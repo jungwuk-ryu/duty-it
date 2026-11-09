@@ -1,0 +1,343 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
+import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+class _Api extends ApiClient {
+  @override
+  void onInit() {}
+
+  final operations = <String>[];
+  List<NotificationSubscription> existing = [];
+  Future<RequestResult<List<NotificationSubscription>>> Function()? fetch;
+  Future<RequestResult<NotificationSubscription>> Function(
+    NotificationSubscriptionDraft draft,
+  )?
+  create;
+
+  @override
+  Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
+    NotificationSubscriptionType? type,
+  }) async => await fetch?.call() ?? RequestSuccess(existing);
+
+  @override
+  Future<RequestResult<NotificationSubscription>> createSubscription(
+    NotificationSubscriptionDraft draft,
+  ) async {
+    operations.add('create:${draft.key}');
+    return await create?.call(draft) ??
+        RequestSuccess(
+          NotificationSubscription(
+            id: operations.length,
+            type: draft.type,
+            keyword: draft.keyword,
+            eventType: draft.eventType,
+            host: draft.host,
+          ),
+        );
+  }
+
+  @override
+  Future<RequestResult<bool>> deleteSubscription(int id) async {
+    operations.add('delete:$id');
+    return RequestSuccess(true);
+  }
+}
+
+void main() {
+  late _Api api;
+  late String? uid;
+  late NotificationFilterController controller;
+  late Future<PermissionStatus> Function() permission;
+  var permissions = 0;
+
+  setUp(() {
+    Get.reset();
+    Get.testMode = true;
+    uid = 'A';
+    permissions = 0;
+    api = Get.put<ApiClient>(_Api()) as _Api;
+    permission = () async => PermissionStatus.granted;
+    controller = NotificationFilterController(
+      currentUid: () => uid,
+      requestPermission: () async {
+        permissions++;
+        api.operations.add('permission');
+        return permission();
+      },
+    );
+  });
+  tearDown(Get.reset);
+
+  Future<void> mount(
+    WidgetTester tester, {
+    double scale = 1,
+    double keyboard = 0,
+    bool hinge = false,
+  }) async {
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+            viewInsets: EdgeInsets.only(bottom: keyboard),
+            displayFeatures: hinge
+                ? const [
+                    ui.DisplayFeature(
+                      bounds: Rect.fromLTWH(480, 0, 24, 700),
+                      type: ui.DisplayFeatureType.hinge,
+                      state: ui.DisplayFeatureState.postureHalfOpened,
+                    ),
+                  ]
+                : [],
+          ),
+          child: Overlay(
+            initialEntries: [OverlayEntry(builder: (_) => child!)],
+          ),
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (_) => TextButton(
+              onPressed: () => Get.to(
+                () => const NotificationFilterView(),
+                arguments: NotificationFilterMode.event,
+                binding: BindingsBuilder(
+                  () => Get.put<NotificationFilterController>(controller),
+                ),
+              ),
+              child: const Text('알림 설정 열기'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('알림 설정 열기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+  }
+
+  Future<void> finish(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  }
+
+  for (final (size, scale, keyboard, hinge) in [
+    (const Size(320, 568), 2.0, 0.0, false),
+    (const Size(390, 844), 1.0, 300.0, false),
+    (const Size(1280, 800), 1.0, 0.0, false),
+    (const Size(1000, 700), 1.0, 0.0, true),
+  ]) {
+    testWidgets(
+      'settings remain usable in $size / $scale / keyboard $keyboard / hinge $hinge',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await mount(tester, scale: scale, keyboard: keyboard, hinge: hinge);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final save = find.widgetWithText(FilledButton, '이 조건으로 알림 받기');
+        expect(save.hitTestable(), findsOneWidget);
+        final bounds = tester.getRect(save);
+        expect(bounds.bottom, lessThanOrEqualTo(size.height - keyboard));
+        expect(bounds.right, lessThanOrEqualTo(hinge ? 480 : size.width));
+        await tester.scrollUntilVisible(
+          find.text('찾으시는 주최기관을 검색해 보세요.'),
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('찾으시는 주최기관을 검색해 보세요.').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await finish(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'loading and failed reads disable saving, and retry restores the form',
+    (tester) async {
+      final response =
+          Completer<RequestResult<List<NotificationSubscription>>>();
+      api.fetch = () => response.future;
+      await mount(tester);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      response.complete(RequestFail(null));
+      await tester.pumpAndSettle();
+      expect(find.text('알림 조건을 불러오지 못했어요.'), findsOneWidget);
+      expect(permissions, 0);
+      api.fetch = null;
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNotNull,
+      );
+      expect(find.text('선택한 조건 중 하나라도 맞는 새 행사를 알려드려요.'), findsOneWidget);
+      await finish(tester);
+    },
+  );
+
+  testWidgets('empty conditions never subscribe or ask for permission', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(find.text('이 조건으로 알림 받기'));
+    await tester.pumpAndSettle();
+    expect(api.operations, isEmpty);
+    expect(permissions, 0);
+    expect(find.text('알림 받을 조건을 하나 이상 골라주세요.'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets(
+    'permission is requested after successful explicit selection and save',
+    (tester) async {
+      final response = Completer<RequestResult<NotificationSubscription>>();
+      api.create = (_) => response.future;
+      await mount(tester);
+      controller.toggleEventType(EventType.CONTINUING_EDUCATION);
+      await tester.pump();
+      await tester.tap(find.text('이 조건으로 알림 받기'));
+      await tester.pump();
+      expect(api.operations, ['create:EVENT_TYPE:CONTINUING_EDUCATION']);
+      expect(permissions, 0);
+      controller.resetDrafts();
+      expect(controller.drafts.length, 1);
+      response.complete(
+        RequestSuccess(
+          const NotificationSubscription(
+            id: 1,
+            type: NotificationSubscriptionType.eventType,
+            eventType: EventType.CONTINUING_EDUCATION,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(api.operations.last, 'permission');
+      expect(find.byType(NotificationFilterView), findsNothing);
+      expect(permissions, 1);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'a partial save retries only the remaining condition and keeps the draft',
+    (tester) async {
+      var failing = true;
+      api.create = (draft) async {
+        if (draft.eventType == EventType.VOLUNTEER && failing) {
+          return RequestFail(null);
+        }
+        return RequestSuccess(
+          NotificationSubscription(
+            id: 1,
+            type: draft.type,
+            eventType: draft.eventType,
+          ),
+        );
+      };
+      await mount(tester);
+      controller.toggleEventType(EventType.CONTINUING_EDUCATION);
+      controller.toggleEventType(EventType.VOLUNTEER);
+      await controller.apply();
+      await tester.pumpAndSettle();
+      expect(permissions, 0);
+      expect(controller.drafts.length, 2);
+      failing = false;
+      await controller.apply();
+      await tester.pumpAndSettle();
+      expect(api.operations, [
+        'create:EVENT_TYPE:CONTINUING_EDUCATION',
+        'create:EVENT_TYPE:VOLUNTEER',
+        'create:EVENT_TYPE:VOLUNTEER',
+        'permission',
+      ]);
+      await finish(tester);
+    },
+  );
+
+  testWidgets('removing subscriptions asks for no permission', (tester) async {
+    api.existing = const [
+      NotificationSubscription(
+        id: 4,
+        type: NotificationSubscriptionType.eventType,
+        eventType: EventType.VOLUNTEER,
+      ),
+    ];
+    await mount(tester);
+    controller.resetDrafts();
+    await tester.pump();
+    await tester.tap(find.text('맞춤 알림 해제'));
+    await tester.pumpAndSettle();
+    expect(api.operations, ['delete:4']);
+    expect(permissions, 0);
+    await finish(tester);
+  });
+
+  testWidgets(
+    'denied permission preserves the saved condition and gives accurate feedback',
+    (tester) async {
+      permission = () async => PermissionStatus.permanentlyDenied;
+      await mount(tester);
+      controller.toggleEventType(EventType.VOLUNTEER);
+      await controller.apply();
+      await tester.pumpAndSettle();
+      expect(api.operations, ['create:EVENT_TYPE:VOLUNTEER', 'permission']);
+      expect(
+        find.text('조건은 저장했어요. 푸시 알림을 받으려면 기기 알림 설정을 확인해 주세요.'),
+        findsOneWidget,
+      );
+      expect(find.byType(NotificationFilterView), findsNothing);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'switching account during a write prevents remaining writes and permission prompts',
+    (tester) async {
+      final response = Completer<RequestResult<NotificationSubscription>>();
+      api.create = (_) => response.future;
+      await mount(tester);
+      controller.toggleEventType(EventType.VOLUNTEER);
+      controller.toggleEventType(EventType.CONFERENCE);
+      final saving = controller.apply();
+      await tester.pump();
+      uid = 'B';
+      response.complete(
+        RequestSuccess(
+          const NotificationSubscription(
+            id: 1,
+            type: NotificationSubscriptionType.eventType,
+          ),
+        ),
+      );
+      await saving;
+      expect(api.operations.length, 1);
+      expect(permissions, 0);
+      await finish(tester);
+    },
+  );
+}

@@ -35,17 +35,8 @@ void main() async {
   /* Firebase init start */
   await _initFirebase();
 
-  // 권한 요청
-  FirebaseMessaging.instance
-      .requestPermission(alert: true, badge: true, sound: true)
-      .then(
-        (v) => FirebaseMessaging.instance
-            .setForegroundNotificationPresentationOptions(
-              alert: true,
-              badge: true,
-              sound: true,
-            ),
-      );
+  // Ask for permission only after a user chooses to receive notifications.
+  unawaited(_configureNotificationPresentation());
 
   /* Firebase init end */
   await Future.wait([dotenvFuture]);
@@ -87,6 +78,19 @@ void main() async {
       ],
     ),
   );
+}
+
+Future<void> _configureNotificationPresentation() async {
+  try {
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+  } catch (error, stack) {
+    await FirebaseCrashlytics.instance.recordError(error, stack);
+  }
 }
 
 Future<void> _initDeepLinks() async {

@@ -7,6 +7,9 @@ import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/home/widgets/events_first_page_error_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
+import 'package:duty_it/app/modules/home/widgets/event_subscription_prompt.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
@@ -180,7 +183,7 @@ class HomeView extends GetView<HomeViewController> {
       ],
     );
 
-    return useCupertinoRefreshControl
+    final content = useCupertinoRefreshControl
         ? scrollView
         : RefreshIndicator.noSpinner(
             onStatusChange: controller.updateRefreshIndicatorStatus,
@@ -190,5 +193,19 @@ class HomeView extends GetView<HomeViewController> {
               child: scrollView,
             ),
           );
+    return EventSubscriptionPrompt(
+      canOffer: () =>
+          controller.selectedTab == HomeTab.event &&
+          !controller.onlyFinishedMode &&
+          controller.searchQuery.value.isEmpty &&
+          !controller.isPullToRefreshing &&
+          !controller.pagingState.isLoading &&
+          controller.pagingState.error == null &&
+          (controller.pagingState.items?.isNotEmpty ?? false) &&
+          !Get.find<SearchFilterService>().hasFilterChanges() &&
+          Get.isRegistered<MainViewController>() &&
+          Get.find<MainViewController>().pageIndex.value == 0,
+      child: content,
+    );
   }
 }
