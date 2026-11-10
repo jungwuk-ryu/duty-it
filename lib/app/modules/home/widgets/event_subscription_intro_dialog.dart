@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:flutter/material.dart';
 
 class EventSubscriptionIntroDialog extends StatelessWidget {
@@ -82,23 +83,9 @@ class EventSubscriptionIntroDialog extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('관심 행사 고르기', textAlign: TextAlign.center),
+                AppNormalButton(
+                  text: '관심 행사 고르기',
+                  onTap: () => Navigator.of(context).pop(true),
                 ),
                 const SizedBox(height: 4),
                 TextButton(

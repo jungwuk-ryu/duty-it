@@ -7,6 +7,10 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -83,10 +87,12 @@ void main() {
     double scale = 1,
     double keyboard = 0,
     bool hinge = false,
+    String? edge,
+    bool dark = false,
   }) async {
     await tester.pumpWidget(
       GetMaterialApp(
-        theme: AppTheme.light,
+        theme: dark ? AppTheme.dark : AppTheme.light,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(scale),
@@ -101,8 +107,11 @@ void main() {
                   ]
                 : [],
           ),
-          child: Overlay(
-            initialEntries: [OverlayEntry(builder: (_) => child!)],
+          child: DuoLayoutScope(
+            data: DuoLayoutData(isDuo: edge != null, verticalBarEdge: edge),
+            child: Overlay(
+              initialEntries: [OverlayEntry(builder: (_) => child!)],
+            ),
           ),
         ),
         home: Scaffold(
@@ -150,7 +159,7 @@ void main() {
         await mount(tester, scale: scale, keyboard: keyboard, hinge: hinge);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        final save = find.widgetWithText(FilledButton, '이 조건으로 알림 받기');
+        final save = find.widgetWithText(AppNormalButton, '이 조건으로 알림 받기');
         expect(save.hitTestable(), findsOneWidget);
         final bounds = tester.getRect(save);
         expect(bounds.bottom, lessThanOrEqualTo(size.height - keyboard));
@@ -173,6 +182,32 @@ void main() {
     );
   }
 
+  for (final edge in ['left', 'right']) {
+    for (final dark in [false, true]) {
+      testWidgets(
+        'subscription form reuses detail chrome and avoids the Duo $edge rail (dark $dark)',
+        (tester) async {
+          tester.view.physicalSize = const Size(466, 678);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await mount(tester, edge: edge, dark: dark);
+          await tester.pumpAndSettle();
+          expect(find.byType(DuitDetailScaffold), findsOneWidget);
+          expect(find.byType(DuitAppBarActions), findsNWidgets(2));
+          final save = tester.getRect(find.byType(AppNormalButton));
+          final action = tester.getRect(find.byTooltip('알림 조건 초기화'));
+          if (edge == 'right') {
+            expect(save.right, lessThanOrEqualTo(action.left));
+          } else {
+            expect(save.left, greaterThanOrEqualTo(action.right));
+          }
+          expect(tester.takeException(), isNull);
+          await finish(tester);
+        },
+      );
+    }
+  }
+
   testWidgets(
     'loading and failed reads disable saving, and retry restores the form',
     (tester) async {
@@ -181,8 +216,8 @@ void main() {
       api.fetch = () => response.future;
       await mount(tester);
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNull,
+        tester.widget<AppNormalButton>(find.byType(AppNormalButton)).enabled,
+        isFalse,
       );
       response.complete(RequestFail(null));
       await tester.pumpAndSettle();
@@ -192,8 +227,8 @@ void main() {
       await tester.tap(find.text('다시 시도'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNotNull,
+        tester.widget<AppNormalButton>(find.byType(AppNormalButton)).enabled,
+        isTrue,
       );
       expect(find.text('선택한 조건 중 하나라도 맞는 새 행사를 알려드려요.'), findsOneWidget);
       await finish(tester);

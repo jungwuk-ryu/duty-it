@@ -1,7 +1,10 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
-import 'package:duty_it/app/widgets/simple_app_bar.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -11,32 +14,35 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.colors.canvas,
+    final layout = DuoLayoutData.of(context);
+    final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
+    return DuitDetailScaffold(
+      title: Text(controller.mode.title),
+      onBack: Get.back,
+      actions: Obx(
+        () => IconButton(
+          tooltip: '알림 조건 초기화',
+          onPressed: controller.canApply ? controller.resetDrafts : null,
+          icon: const Icon(Icons.restart_alt_rounded),
+          style: IconButton.styleFrom(
+            minimumSize: const Size.square(DuitAppBarActions.buttonExtent),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      ),
       body: DisplayFeatureSubScreen(
         child: SafeArea(
+          top: false,
+          minimum: EdgeInsets.only(
+            left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
+            right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
+          ),
           child: AdaptiveContent(
             maxWidth: 720,
             avoidFold: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SimpleAppBar(
-                  title: controller.mode.title,
-                  bottomMargin: 0,
-                  endChildren: [
-                    Obx(
-                      () => TextButton(
-                        onPressed:
-                            controller.isSaving.value ||
-                                controller.isLoading.value
-                            ? null
-                            : controller.resetDrafts,
-                        child: const Text('초기화'),
-                      ),
-                    ),
-                  ],
-                ),
                 Expanded(
                   child: Obx(() {
                     if (controller.isLoading.value) {
@@ -138,28 +144,14 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                   child: SizedBox(
                     width: double.infinity,
                     child: Obx(
-                      () => FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: controller.canApply
-                            ? controller.apply
-                            : null,
-                        child: Text(
-                          controller.isSaving.value
-                              ? '저장 중'
-                              : controller.willClearSubscriptions
-                              ? '맞춤 알림 해제'
-                              : '이 조건으로 알림 받기',
-                          textAlign: TextAlign.center,
-                        ),
+                      () => AppNormalButton(
+                        enabled: controller.canApply,
+                        onTap: controller.apply,
+                        text: controller.isSaving.value
+                            ? '저장 중'
+                            : controller.willClearSubscriptions
+                            ? '맞춤 알림 해제'
+                            : '이 조건으로 알림 받기',
                       ),
                     ),
                   ),
@@ -350,7 +342,7 @@ class _SelectedDraftsWrap extends StatelessWidget {
 
     return Wrap(
       spacing: 8,
-      runSpacing: 8,
+      runSpacing: 0,
       children: drafts
           .map(
             (draft) => _FilterChip(
@@ -374,7 +366,7 @@ class _EventTypeChips extends StatelessWidget {
     return Obx(
       () => Wrap(
         spacing: 8,
-        runSpacing: 8,
+        runSpacing: 0,
         children: controller.eventTypes
             .map(
               (eventType) => _FilterChip(
