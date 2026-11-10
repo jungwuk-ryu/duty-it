@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_view.dart';
+import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
@@ -32,7 +33,12 @@ class MainViewController extends GetxController {
   @override
   void onReady() {
     super.onReady();
+    final arguments = Get.arguments;
     EventDeepLinkService.ensureRegistered().markNavigationReady();
+    if (arguments is NotificationFilterMode &&
+        Get.find<AuthService>().isLoggined()) {
+      Get.toNamed(Routes.NOTIFICATION_FILTER, arguments: arguments);
+    }
   }
 
   void openEndDrawer() {

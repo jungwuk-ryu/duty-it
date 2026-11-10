@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -106,11 +107,17 @@ class NotificationFilterController extends GetxController {
   }
 
   Future<void> load() async {
-    if (isLoading.value || isSaving.value) return;
+    if (isClosed || isLoading.value || isSaving.value) return;
     _ownerUid = _currentUid();
     _hasLoaded = false;
     hasLoadError.value = false;
     isLoading.value = true;
+    if (_ownerUid == null) {
+      // This route can also be opened directly, outside the signed-in prompt.
+      // Replace it so cancelling login returns to the original screen.
+      Get.offNamed(Routes.LOGIN, arguments: mode);
+      return;
+    }
     try {
       _hasLoaded = _sameOwner && await _fetchSubscriptions();
       if (!_hasLoaded) {

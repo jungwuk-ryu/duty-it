@@ -42,9 +42,9 @@ class AppUtils {
     return dt1.day == dt2.day && dt1.month == dt2.month && dt1.year == dt2.year;
   }
 
-  static Future<void> resetApp() async {
+  static Future<void> resetApp({Object? arguments}) async {
     await Get.deleteAll(force: true);
-    Get.offAllNamed(Routes.SPLASH);
+    Get.offAllNamed(Routes.SPLASH, arguments: arguments);
   }
 
   static Uri setDuitUtmSource(Uri uri) {

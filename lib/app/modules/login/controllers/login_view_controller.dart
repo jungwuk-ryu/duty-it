@@ -1,6 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/login/models/login_result.dart';
+import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
@@ -12,6 +13,8 @@ import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 
 class LoginViewController extends GetxController {
+  NotificationFilterMode? _notificationFilterMode;
+  bool _loginStarted = false;
   final RxBool _isLogining = RxBool(false);
   bool get isLogining => _isLogining.value;
   set isLogining(v) => _isLogining.value = v;
@@ -19,16 +22,29 @@ class LoginViewController extends GetxController {
   final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
 
   @override
+  void onInit() {
+    super.onInit();
+    final arguments = Get.arguments;
+    if (arguments is NotificationFilterMode) {
+      _notificationFilterMode = arguments;
+    }
+  }
+
+  @override
   void onReady() {
     super.onReady();
+    if (isClosed) return;
 
-    if (Get.find<AuthService>().isLoggined()) Get.offAllNamed(AppPages.INITIAL);
+    if (!_loginStarted && Get.find<AuthService>().isLoggined()) {
+      Get.offAllNamed(AppPages.INITIAL, arguments: _notificationFilterMode);
+    }
 
     AssetLottie(Assets.lottie.loadingDots).load();
   }
 
   Future<void> onLoginButtonTap(SocialProvider provider) async {
     if (isLogining) return;
+    _loginStarted = true;
     isLogining = true;
 
     _analytics.logLogin(loginMethod: provider.displayName);
@@ -44,24 +60,30 @@ class LoginViewController extends GetxController {
               .loginAndRefreshToken();
 
           if (rp is RequestSuccess) {
-            AppUtils.resetApp();
-            _analytics.logEvent(name: "login_success", parameters: {'provider': provider.displayName});
+            AppUtils.resetApp(arguments: _notificationFilterMode);
+            _analytics.logEvent(
+              name: "login_success",
+              parameters: {'provider': provider.displayName},
+            );
           } else {
             var fail = rp as RequestFail;
             AppUtils.showSnackBar(fail.serverFail?.message ?? "null");
-            _analytics.logEvent(name: "login_fail", parameters: {'provider': provider.displayName});
+            _analytics.logEvent(
+              name: "login_fail",
+              parameters: {'provider': provider.displayName},
+            );
           }
         case SocialLoginFail r:
           AppUtils.showSnackBar(r.reason);
       }
     } catch (e, s) {
       AppUtils.showSnackBar("로그인 중 오류가 발생하였습니다.");
-      
+
       if (kDebugMode) {
         AppUtils.showSnackBar("$e");
         AppUtils.showSnackBar("$s");
       }
-      
+
       FirebaseCrashlytics.instance.recordError(
         e,
         s,
@@ -69,7 +91,10 @@ class LoginViewController extends GetxController {
         information: ['provider: ${provider.name}'],
       );
 
-      _analytics.logEvent(name: "login_error", parameters: {'provider': provider.displayName, 'error': e.toString()});
+      _analytics.logEvent(
+        name: "login_error",
+        parameters: {'provider': provider.displayName, 'error': e.toString()},
+      );
     } finally {
       isLogining = false;
     }
