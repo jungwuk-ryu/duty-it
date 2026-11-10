@@ -16,6 +16,7 @@ class SettingsViewController extends GetxController {
   ApiClient get api => Get.find<ApiClient>();
   AppSettingsService get appSettingsService => Get.find<AppSettingsService>();
   AuthService get authService => Get.find<AuthService>();
+  bool get canManageNotifications => authService.isLoggined();
 
   // 북마크 알림
   bool get bookmarkNoti => settings?.bookmark ?? false;
@@ -77,6 +78,8 @@ class SettingsViewController extends GetxController {
   }
 
   Future<void> openNotificationSettings() async {
+    if (!canManageNotifications) return;
+
     HapticFeedback.mediumImpact();
     await Get.toNamed(Routes.NOTIFICATION_SETTINGS);
     await _initialize();
@@ -122,8 +125,8 @@ class SettingsViewController extends GetxController {
   }
 
   Future<void> _initialize() async {
-    await _updatePermissionStatus();
-    if (authService.isLoggined()) {
+    if (canManageNotifications) {
+      await _updatePermissionStatus();
       await _ensureAppUserLoaded();
     }
 

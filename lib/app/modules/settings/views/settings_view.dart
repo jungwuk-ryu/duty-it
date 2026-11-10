@@ -41,11 +41,13 @@ class SettingsView extends GetView<SettingsViewController> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _SettingsNavigationRow(
-                          title: '알림 설정',
-                          onTap: controller.openNotificationSettings,
-                        ),
-                        const SizedBox(height: 28),
+                        if (controller.canManageNotifications) ...[
+                          _SettingsNavigationRow(
+                            title: '알림 설정',
+                            onTap: controller.openNotificationSettings,
+                          ),
+                          const SizedBox(height: 28),
+                        ],
                         Obx(
                           () => _SettingsToggleRow(
                             title: '기본 캘린더 일정을 듀잇 캘린더에서 보기',

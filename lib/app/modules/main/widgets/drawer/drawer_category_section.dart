@@ -1,6 +1,5 @@
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
@@ -25,14 +24,13 @@ class DrawerCategorySection extends StatelessWidget {
             height: 1.60,
           ),
         ),
-        if (Get.find<AuthService>().isLoggined())
-          _PageItemButton(
-            title: "앱 설정",
-            onTap: () {
-              Get.toNamed(Routes.SETTINGS);
-              Get.find<MainViewController>().closeEndDrawer();
-            },
-          ),
+        _PageItemButton(
+          title: "앱 설정",
+          onTap: () {
+            Get.toNamed(Routes.SETTINGS);
+            Get.find<MainViewController>().closeEndDrawer();
+          },
+        ),
         _PageItemButton(
           title: "행사 제보하기",
           onTap: () async {

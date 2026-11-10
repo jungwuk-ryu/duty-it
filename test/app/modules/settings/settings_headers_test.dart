@@ -20,6 +20,8 @@ class _Settings extends SettingsViewController {
   void onInit() {}
   final include = false.obs;
   @override
+  bool get canManageNotifications => true;
+  @override
   bool get includeDeviceEvents => include.value;
 }
 
