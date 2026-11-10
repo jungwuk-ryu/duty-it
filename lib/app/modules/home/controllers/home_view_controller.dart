@@ -119,9 +119,10 @@ class HomeViewController extends GetxController {
       _settingsService.eventSortingType.value,
     );
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (v) async {
       analytics.logSearch(searchTerm: searchQuery.value);

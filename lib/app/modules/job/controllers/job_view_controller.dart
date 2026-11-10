@@ -97,9 +97,10 @@ class JobViewController extends GetxController {
       _settingsService.jobSortingType.value,
     );
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (_) async {
       analytics.logSearch(searchTerm: searchQuery.value);
