@@ -17,7 +17,9 @@ class SearchFilterService extends GetxService {
     if (json != null) {
       try {
         if (json is Map) {
-          filterRx.value = SearchFilter.fromJson(Map<String, dynamic>.from(json));
+          filterRx.value = SearchFilter.fromJson(
+            Map<String, dynamic>.from(json),
+          );
         } else {
           box.remove('filter');
         }
@@ -36,12 +38,17 @@ class SearchFilterService extends GetxService {
   }
 
   bool hasFilterChanges() {
-    return filter.categories.isNotEmpty || filter.host != null || !filter.showEnded;
+    return filter.categories.isNotEmpty ||
+        filter.host != null ||
+        !filter.showEnded ||
+        filter.eventDateFrom != null ||
+        filter.eventDateTo != null ||
+        filter.recruitment != RecruitmentFilter.all;
   }
 
   void resetFilter(bool softReset) {
     var newFilter = SearchFilter();
-    
+
     updateFilter(newFilter);
   }
 }

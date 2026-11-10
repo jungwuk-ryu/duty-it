@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -20,6 +21,34 @@ class SearchFilterViewController extends GetxController {
   bool get showEnded => _filter.showEnded;
   set showEnded(bool v) => _filterRx(_filter.copyWith(showEnded: v));
 
+  RecruitmentFilter get recruitment => _filter.recruitment;
+  set recruitment(RecruitmentFilter value) =>
+      _filterRx(_filter.copyWith(recruitment: value));
+
+  DateTime? get eventDateFrom => _filter.eventDateFrom;
+  set eventDateFrom(DateTime? value) =>
+      _filterRx(_filter.copyWith(eventDateFrom: value));
+  DateTime? get eventDateTo => _filter.eventDateTo;
+  set eventDateTo(DateTime? value) =>
+      _filterRx(_filter.copyWith(eventDateTo: value));
+  DateTime? get recruitmentDateFrom => _filter.recruitmentDateFrom;
+  set recruitmentDateFrom(DateTime? value) =>
+      _filterRx(_filter.copyWith(recruitmentDateFrom: value));
+  DateTime? get recruitmentDateTo => _filter.recruitmentDateTo;
+  set recruitmentDateTo(DateTime? value) =>
+      _filterRx(_filter.copyWith(recruitmentDateTo: value));
+
+  bool _ordered(DateTime? from, DateTime? to) =>
+      from == null ||
+      to == null ||
+      !AppUtils.calendarDay(from).isAfter(AppUtils.calendarDay(to));
+
+  bool get canApply =>
+      _ordered(eventDateFrom, eventDateTo) &&
+      (recruitment != RecruitmentFilter.dateRange ||
+          ((recruitmentDateFrom != null || recruitmentDateTo != null) &&
+              _ordered(recruitmentDateFrom, recruitmentDateTo)));
+
   @override
   void onInit() {
     super.onInit();
@@ -35,7 +64,13 @@ class SearchFilterViewController extends GetxController {
   }
 
   void onApplyButtonClicked() {
-    service.updateFilter(_filter);
+    if (!canApply) return;
+    service.updateFilter(
+      _filter.copyWith(
+        recruitmentDateFrom: _filter.effectiveRecruitmentFrom,
+        recruitmentDateTo: _filter.effectiveRecruitmentTo,
+      ),
+    );
     Get.back();
   }
 

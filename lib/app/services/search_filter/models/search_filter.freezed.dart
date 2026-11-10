@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SearchFilter implements DiagnosticableTreeMixin {
 
- Set<String> get categories; Host? get host; bool get showEnded;
+ Set<String> get categories; Host? get host; bool get showEnded; DateTime? get eventDateFrom; DateTime? get eventDateTo;@JsonKey(unknownEnumValue: RecruitmentFilter.all) RecruitmentFilter get recruitment; DateTime? get recruitmentDateFrom; DateTime? get recruitmentDateTo;
 /// Create a copy of SearchFilter
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,26 +31,26 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
   final _this = this as SearchFilter;
   properties
     ..add(DiagnosticsProperty('type', 'SearchFilter'))
-    ..add(DiagnosticsProperty('categories', _this.categories))..add(DiagnosticsProperty('host', _this.host))..add(DiagnosticsProperty('showEnded', _this.showEnded));
+    ..add(DiagnosticsProperty('categories', _this.categories))..add(DiagnosticsProperty('host', _this.host))..add(DiagnosticsProperty('showEnded', _this.showEnded))..add(DiagnosticsProperty('eventDateFrom', _this.eventDateFrom))..add(DiagnosticsProperty('eventDateTo', _this.eventDateTo))..add(DiagnosticsProperty('recruitment', _this.recruitment))..add(DiagnosticsProperty('recruitmentDateFrom', _this.recruitmentDateFrom))..add(DiagnosticsProperty('recruitmentDateTo', _this.recruitmentDateTo));
 }
 
 @override
 bool operator ==(Object other) {
   final _this = this as SearchFilter;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SearchFilter&&const DeepCollectionEquality().equals(other.categories, _this.categories)&&(identical(other.host, _this.host) || other.host == _this.host)&&(identical(other.showEnded, _this.showEnded) || other.showEnded == _this.showEnded));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SearchFilter&&const DeepCollectionEquality().equals(other.categories, _this.categories)&&(identical(other.host, _this.host) || other.host == _this.host)&&(identical(other.showEnded, _this.showEnded) || other.showEnded == _this.showEnded)&&(identical(other.eventDateFrom, _this.eventDateFrom) || other.eventDateFrom == _this.eventDateFrom)&&(identical(other.eventDateTo, _this.eventDateTo) || other.eventDateTo == _this.eventDateTo)&&(identical(other.recruitment, _this.recruitment) || other.recruitment == _this.recruitment)&&(identical(other.recruitmentDateFrom, _this.recruitmentDateFrom) || other.recruitmentDateFrom == _this.recruitmentDateFrom)&&(identical(other.recruitmentDateTo, _this.recruitmentDateTo) || other.recruitmentDateTo == _this.recruitmentDateTo));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SearchFilter;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.categories),_this.host,_this.showEnded);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.categories),_this.host,_this.showEnded,_this.eventDateFrom,_this.eventDateTo,_this.recruitment,_this.recruitmentDateFrom,_this.recruitmentDateTo);
 }
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as SearchFilter;
-  return 'SearchFilter(categories: ${_this.categories}, host: ${_this.host}, showEnded: ${_this.showEnded})';
+  return 'SearchFilter(categories: ${_this.categories}, host: ${_this.host}, showEnded: ${_this.showEnded}, eventDateFrom: ${_this.eventDateFrom}, eventDateTo: ${_this.eventDateTo}, recruitment: ${_this.recruitment}, recruitmentDateFrom: ${_this.recruitmentDateFrom}, recruitmentDateTo: ${_this.recruitmentDateTo})';
 }
 
 
@@ -61,7 +61,7 @@ abstract mixin class $SearchFilterCopyWith<$Res>  {
   factory $SearchFilterCopyWith(SearchFilter value, $Res Function(SearchFilter) _then) = _$SearchFilterCopyWithImpl;
 @useResult
 $Res call({
- Set<String> categories, Host? host, bool showEnded
+ Set<String> categories, Host? host, bool showEnded, DateTime? eventDateFrom, DateTime? eventDateTo,@JsonKey(unknownEnumValue: RecruitmentFilter.all) RecruitmentFilter recruitment, DateTime? recruitmentDateFrom, DateTime? recruitmentDateTo
 });
 
 
@@ -78,12 +78,17 @@ class _$SearchFilterCopyWithImpl<$Res>
 
 /// Create a copy of SearchFilter
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? categories = null,Object? host = freezed,Object? showEnded = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? categories = null,Object? host = freezed,Object? showEnded = null,Object? eventDateFrom = freezed,Object? eventDateTo = freezed,Object? recruitment = null,Object? recruitmentDateFrom = freezed,Object? recruitmentDateTo = freezed,}) {
   return _then(SearchFilter(
 categories: null == categories ? _self.categories : categories // ignore: cast_nullable_to_non_nullable
 as Set<String>,host: freezed == host ? _self.host : host // ignore: cast_nullable_to_non_nullable
 as Host?,showEnded: null == showEnded ? _self.showEnded : showEnded // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,eventDateFrom: freezed == eventDateFrom ? _self.eventDateFrom : eventDateFrom // ignore: cast_nullable_to_non_nullable
+as DateTime?,eventDateTo: freezed == eventDateTo ? _self.eventDateTo : eventDateTo // ignore: cast_nullable_to_non_nullable
+as DateTime?,recruitment: null == recruitment ? _self.recruitment : recruitment // ignore: cast_nullable_to_non_nullable
+as RecruitmentFilter,recruitmentDateFrom: freezed == recruitmentDateFrom ? _self.recruitmentDateFrom : recruitmentDateFrom // ignore: cast_nullable_to_non_nullable
+as DateTime?,recruitmentDateTo: freezed == recruitmentDateTo ? _self.recruitmentDateTo : recruitmentDateTo // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 /// Create a copy of SearchFilter
@@ -180,10 +185,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Set<String> categories,  Host? host,  bool showEnded)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Set<String> categories,  Host? host,  bool showEnded,  DateTime? eventDateFrom,  DateTime? eventDateTo, @JsonKey(unknownEnumValue: RecruitmentFilter.all)  RecruitmentFilter recruitment,  DateTime? recruitmentDateFrom,  DateTime? recruitmentDateTo)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SearchFilter() when $default != null:
-return $default(_that.categories,_that.host,_that.showEnded);case _:
+return $default(_that.categories,_that.host,_that.showEnded,_that.eventDateFrom,_that.eventDateTo,_that.recruitment,_that.recruitmentDateFrom,_that.recruitmentDateTo);case _:
   return orElse();
 
 }
@@ -201,10 +206,10 @@ return $default(_that.categories,_that.host,_that.showEnded);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Set<String> categories,  Host? host,  bool showEnded)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Set<String> categories,  Host? host,  bool showEnded,  DateTime? eventDateFrom,  DateTime? eventDateTo, @JsonKey(unknownEnumValue: RecruitmentFilter.all)  RecruitmentFilter recruitment,  DateTime? recruitmentDateFrom,  DateTime? recruitmentDateTo)  $default,) {final _that = this;
 switch (_that) {
 case _SearchFilter():
-return $default(_that.categories,_that.host,_that.showEnded);case _:
+return $default(_that.categories,_that.host,_that.showEnded,_that.eventDateFrom,_that.eventDateTo,_that.recruitment,_that.recruitmentDateFrom,_that.recruitmentDateTo);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -221,10 +226,10 @@ return $default(_that.categories,_that.host,_that.showEnded);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Set<String> categories,  Host? host,  bool showEnded)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Set<String> categories,  Host? host,  bool showEnded,  DateTime? eventDateFrom,  DateTime? eventDateTo, @JsonKey(unknownEnumValue: RecruitmentFilter.all)  RecruitmentFilter recruitment,  DateTime? recruitmentDateFrom,  DateTime? recruitmentDateTo)?  $default,) {final _that = this;
 switch (_that) {
 case _SearchFilter() when $default != null:
-return $default(_that.categories,_that.host,_that.showEnded);case _:
+return $default(_that.categories,_that.host,_that.showEnded,_that.eventDateFrom,_that.eventDateTo,_that.recruitment,_that.recruitmentDateFrom,_that.recruitmentDateTo);case _:
   return null;
 
 }
@@ -235,8 +240,8 @@ return $default(_that.categories,_that.host,_that.showEnded);case _:
 /// @nodoc
 @JsonSerializable()
 
-class _SearchFilter with DiagnosticableTreeMixin implements SearchFilter {
-  const _SearchFilter({ Set<String> categories = const <String>{}, this.host, this.showEnded = true}): _categories = categories;
+class _SearchFilter extends SearchFilter with DiagnosticableTreeMixin {
+  const _SearchFilter({ Set<String> categories = const <String>{}, this.host, this.showEnded = true, this.eventDateFrom, this.eventDateTo, @JsonKey(unknownEnumValue: RecruitmentFilter.all) this.recruitment = RecruitmentFilter.all, this.recruitmentDateFrom, this.recruitmentDateTo}): _categories = categories,super._();
   factory _SearchFilter.fromJson(Map<String, dynamic> json) => _$SearchFilterFromJson(json);
 
  final  Set<String> _categories;
@@ -248,6 +253,11 @@ class _SearchFilter with DiagnosticableTreeMixin implements SearchFilter {
 
 @override final  Host? host;
 @override@JsonKey() final  bool showEnded;
+@override final  DateTime? eventDateFrom;
+@override final  DateTime? eventDateTo;
+@override@JsonKey(unknownEnumValue: RecruitmentFilter.all) final  RecruitmentFilter recruitment;
+@override final  DateTime? recruitmentDateFrom;
+@override final  DateTime? recruitmentDateTo;
 
 /// Create a copy of SearchFilter
 /// with the given fields replaced by the non-null parameter values.
@@ -263,23 +273,23 @@ Map<String, dynamic> toJson() {
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     properties
     ..add(DiagnosticsProperty('type', 'SearchFilter'))
-    ..add(DiagnosticsProperty('categories', categories))..add(DiagnosticsProperty('host', host))..add(DiagnosticsProperty('showEnded', showEnded));
+    ..add(DiagnosticsProperty('categories', categories))..add(DiagnosticsProperty('host', host))..add(DiagnosticsProperty('showEnded', showEnded))..add(DiagnosticsProperty('eventDateFrom', eventDateFrom))..add(DiagnosticsProperty('eventDateTo', eventDateTo))..add(DiagnosticsProperty('recruitment', recruitment))..add(DiagnosticsProperty('recruitmentDateFrom', recruitmentDateFrom))..add(DiagnosticsProperty('recruitmentDateTo', recruitmentDateTo));
 }
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SearchFilter&&const DeepCollectionEquality().equals(other.categories, _categories)&&(identical(other.host, host) || other.host == host)&&(identical(other.showEnded, showEnded) || other.showEnded == showEnded));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SearchFilter&&const DeepCollectionEquality().equals(other.categories, _categories)&&(identical(other.host, host) || other.host == host)&&(identical(other.showEnded, showEnded) || other.showEnded == showEnded)&&(identical(other.eventDateFrom, eventDateFrom) || other.eventDateFrom == eventDateFrom)&&(identical(other.eventDateTo, eventDateTo) || other.eventDateTo == eventDateTo)&&(identical(other.recruitment, recruitment) || other.recruitment == recruitment)&&(identical(other.recruitmentDateFrom, recruitmentDateFrom) || other.recruitmentDateFrom == recruitmentDateFrom)&&(identical(other.recruitmentDateTo, recruitmentDateTo) || other.recruitmentDateTo == recruitmentDateTo));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_categories),host,showEnded);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_categories),host,showEnded,eventDateFrom,eventDateTo,recruitment,recruitmentDateFrom,recruitmentDateTo);
 }
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-    return 'SearchFilter(categories: $categories, host: $host, showEnded: $showEnded)';
+    return 'SearchFilter(categories: $categories, host: $host, showEnded: $showEnded, eventDateFrom: $eventDateFrom, eventDateTo: $eventDateTo, recruitment: $recruitment, recruitmentDateFrom: $recruitmentDateFrom, recruitmentDateTo: $recruitmentDateTo)';
 }
 
 
@@ -290,7 +300,7 @@ abstract mixin class _$SearchFilterCopyWith<$Res> implements $SearchFilterCopyWi
   factory _$SearchFilterCopyWith(_SearchFilter value, $Res Function(_SearchFilter) _then) = __$SearchFilterCopyWithImpl;
 @override @useResult
 $Res call({
- Set<String> categories, Host? host, bool showEnded
+ Set<String> categories, Host? host, bool showEnded, DateTime? eventDateFrom, DateTime? eventDateTo,@JsonKey(unknownEnumValue: RecruitmentFilter.all) RecruitmentFilter recruitment, DateTime? recruitmentDateFrom, DateTime? recruitmentDateTo
 });
 
 
@@ -307,12 +317,17 @@ class __$SearchFilterCopyWithImpl<$Res>
 
 /// Create a copy of SearchFilter
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? categories = null,Object? host = freezed,Object? showEnded = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? categories = null,Object? host = freezed,Object? showEnded = null,Object? eventDateFrom = freezed,Object? eventDateTo = freezed,Object? recruitment = null,Object? recruitmentDateFrom = freezed,Object? recruitmentDateTo = freezed,}) {
   return _then(_SearchFilter(
 categories: null == categories ? _self._categories : categories // ignore: cast_nullable_to_non_nullable
 as Set<String>,host: freezed == host ? _self.host : host // ignore: cast_nullable_to_non_nullable
 as Host?,showEnded: null == showEnded ? _self.showEnded : showEnded // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,eventDateFrom: freezed == eventDateFrom ? _self.eventDateFrom : eventDateFrom // ignore: cast_nullable_to_non_nullable
+as DateTime?,eventDateTo: freezed == eventDateTo ? _self.eventDateTo : eventDateTo // ignore: cast_nullable_to_non_nullable
+as DateTime?,recruitment: null == recruitment ? _self.recruitment : recruitment // ignore: cast_nullable_to_non_nullable
+as RecruitmentFilter,recruitmentDateFrom: freezed == recruitmentDateFrom ? _self.recruitmentDateFrom : recruitmentDateFrom // ignore: cast_nullable_to_non_nullable
+as DateTime?,recruitmentDateTo: freezed == recruitmentDateTo ? _self.recruitmentDateTo : recruitmentDateTo // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 

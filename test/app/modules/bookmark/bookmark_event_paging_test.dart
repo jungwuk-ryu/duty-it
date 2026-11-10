@@ -87,6 +87,8 @@ class _Api extends ApiClient {
           int? host,
           String? search,
           List<EventType> types,
+          bool recruitingOnly,
+          (DateTime?, DateTime?, DateTime?, DateTime?) dates,
         })
       >[];
 
@@ -100,6 +102,11 @@ class _Api extends ApiClient {
     required List<EventType> types,
     int? hostId,
     String? searchKeyword,
+    bool recruitingOnly = false,
+    DateTime? eventDateFrom,
+    DateTime? eventDateTo,
+    DateTime? recruitmentDateFrom,
+    DateTime? recruitmentDateTo,
   }) async {
     calls.add((
       finished: finished,
@@ -108,6 +115,13 @@ class _Api extends ApiClient {
       host: hostId,
       search: searchKeyword,
       types: types,
+      recruitingOnly: recruitingOnly,
+      dates: (
+        eventDateFrom,
+        eventDateTo,
+        recruitmentDateFrom,
+        recruitmentDateTo,
+      ),
     ));
     return await responses.removeAt(0);
   }
@@ -193,6 +207,46 @@ void main() {
       expect(controller.eventPagingState.hasNextPage, isFalse);
     },
   );
+
+  test(
+    'open bookmarked applications stop without requesting finished events',
+    () async {
+      filters.updateFilter(
+        const SearchFilter(recruitment: RecruitmentFilter.open),
+      );
+      api.responses.add(_page([active]));
+      await controller.fetchNextEventPage(clearPage: true);
+      expect(api.calls.single.recruitingOnly, isTrue);
+      expect(api.calls.single.bookmarked, isTrue);
+      expect(controller.eventPagingState.hasNextPage, isFalse);
+    },
+  );
+
+  test('finished-only bookmarked events retain both date ranges', () async {
+    final dates = (
+      DateTime(2026, 11, 1),
+      DateTime(2026, 11, 30),
+      DateTime(2026, 10, 1),
+      DateTime(2026, 10, 31),
+    );
+    filters.updateFilter(
+      SearchFilter(
+        eventDateFrom: dates.$1,
+        eventDateTo: dates.$2,
+        recruitment: RecruitmentFilter.dateRange,
+        recruitmentDateFrom: dates.$3,
+        recruitmentDateTo: dates.$4,
+      ),
+    );
+    api.responses.addAll([
+      _page([]),
+      _page([ended]),
+    ]);
+    await controller.fetchNextEventPage(clearPage: true);
+    expect(api.calls.map((request) => request.dates), [dates, dates]);
+    expect(api.calls.map((request) => request.finished), [false, true]);
+    expect(controller.eventPagingState.items!.single.value.id, ended.id);
+  });
 
   test(
     'a genuinely empty bookmark list checks both groups before finishing',

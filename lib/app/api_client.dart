@@ -18,6 +18,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/login/models/login_result.dart';
 import 'package:duty_it/app/core/models/server_fail.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -415,17 +416,33 @@ class ApiClient extends GetConnect {
     required List<EventType> types,
     int? hostId,
     String? searchKeyword,
+    bool recruitingOnly = false,
+    DateTime? eventDateFrom,
+    DateTime? eventDateTo,
+    DateTime? recruitmentDateFrom,
+    DateTime? recruitmentDateTo,
   }) async {
     final query = Uri(
       queryParameters: {
         'bookmarked': bookmarked.toString(),
         'size': size.toString(),
         'field': field,
-        'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
+        if (recruitingOnly)
+          'status': 'RECRUITING'
+        else
+          'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
         if (cursor != null) 'cursor': cursor,
         if (types.isNotEmpty) 'types': types.map((type) => type.name),
         if (hostId != null) 'hostId': hostId.toString(),
         if (searchKeyword != null) 'searchKeyword': searchKeyword,
+        if (eventDateFrom != null)
+          'eventDateFrom': AppUtils.formatIsoDate(eventDateFrom),
+        if (eventDateTo != null)
+          'eventDateTo': AppUtils.formatIsoDate(eventDateTo),
+        if (recruitmentDateFrom != null)
+          'recruitmentDateFrom': AppUtils.formatIsoDate(recruitmentDateFrom),
+        if (recruitmentDateTo != null)
+          'recruitmentDateTo': AppUtils.formatIsoDate(recruitmentDateTo),
       },
     ).query;
 

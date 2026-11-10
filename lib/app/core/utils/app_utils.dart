@@ -11,6 +11,12 @@ class AppUtils {
   static DateTime calendarDay(DateTime date) =>
       DateTime.utc(date.year, date.month, date.day);
 
+  /// Calendar dates retain the selected day regardless of the device time zone.
+  static String formatIsoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
   static DateTime endOfMonth(DateTime date) {
     return DateTime(date.year, date.month + 1, 0);
   }

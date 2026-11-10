@@ -31,6 +31,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   get: ^4.7.2
   http: ^1.5.0
   infinite_scroll_pagination: ^5.0.0

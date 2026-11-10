@@ -326,10 +326,10 @@ class HomeViewController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
-    final loadCache = loadEventListFromCache;
+    final sfService = Get.find<SearchFilterService>();
+    final loadCache = loadEventListFromCache && !sfService.hasFilterChanges();
     loadEventListFromCache = false;
 
-    SearchFilterService sfService = Get.find<SearchFilterService>();
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -366,11 +366,10 @@ class HomeViewController extends GetxController {
       types.add(EventType.getByDisplayName(category));
     }
 
-    if (!onlyFinishedMode) {
-      if (pageKey == null &&
-          sfService.filter.showEnded &&
-          currentKeys.isNotEmpty) {
-        onlyFinishedMode = true;
+    var onlyFinished = onlyFinishedMode;
+    if (!onlyFinished) {
+      if (pageKey == null && filter.includeFinished && currentKeys.isNotEmpty) {
+        onlyFinished = true;
       }
     }
 
@@ -406,16 +405,34 @@ class HomeViewController extends GetxController {
     bool hasError = false;
     try {
       var apiClient = Get.find<ApiClient>();
-      var reqResult = await apiClient.getEvents(
-        finished: onlyFinishedMode,
-        bookmarked: selectedTab == HomeTab.bookmark,
-        cursor: pageKey,
-        size: size,
-        field: sortingType.field,
-        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-        hostId: hostId,
-        types: types,
-      );
+      Future<RequestResult<EventsResponse>> requestPage() =>
+          apiClient.getEvents(
+            finished: onlyFinished,
+            bookmarked: selectedTab == HomeTab.bookmark,
+            cursor: pageKey,
+            size: size,
+            field: sortingType.field,
+            searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+            hostId: hostId,
+            types: types,
+            recruitingOnly: filter.onlyRecruiting,
+            eventDateFrom: filter.eventDateFrom,
+            eventDateTo: filter.eventDateTo,
+            recruitmentDateFrom: filter.effectiveRecruitmentFrom,
+            recruitmentDateTo: filter.effectiveRecruitmentTo,
+          );
+      var reqResult = await requestPage();
+      if (!_isCurrentRequest(uid, revision)) return;
+      if (!onlyFinished &&
+          filter.includeFinished &&
+          reqResult is RequestSuccess<EventsResponse> &&
+          reqResult.data.events.isEmpty &&
+          !reqResult.data.pageInfo.hasNext) {
+        // Resolve finished matches before the paged view declares no results.
+        onlyFinished = true;
+        pageKey = null;
+        reqResult = await requestPage();
+      }
       // A host/filter change can happen while the previous request is pending.
       if (!_isCurrentRequest(uid, revision)) return;
       if (reqResult is RequestSuccess) {
@@ -425,8 +442,8 @@ class HomeViewController extends GetxController {
         var events = response.events;
 
         bool hasNext;
-        if (sfService.filter.showEnded) {
-          if (onlyFinishedMode) {
+        if (filter.includeFinished) {
+          if (onlyFinished) {
             hasNext = pageInfo.hasNext;
           } else {
             hasNext = true;
@@ -435,6 +452,7 @@ class HomeViewController extends GetxController {
           hasNext = pageInfo.hasNext;
         }
 
+        onlyFinishedMode = onlyFinished;
         pagingState = pagingState.copyWith(
           keys: [...(!loadCache ? currentKeys : []), pageInfo.nextCursor],
           pages: [
@@ -449,6 +467,7 @@ class HomeViewController extends GetxController {
 
         if (clearPage &&
             searchQuery.isEmpty &&
+            !sfService.hasFilterChanges() &&
             _selectedTab.value == HomeTab.event) {
           try {
             await _cache.saveEvents(uid, response);

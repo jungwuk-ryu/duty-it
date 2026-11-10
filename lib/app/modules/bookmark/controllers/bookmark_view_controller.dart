@@ -234,7 +234,7 @@ class BookmarkViewController extends GetxController {
 
     if (!onlyFinished &&
         pageKey == null &&
-        filter.showEnded &&
+        filter.includeFinished &&
         currentKeys.isNotEmpty) {
       onlyFinished = true;
     }
@@ -255,6 +255,11 @@ class BookmarkViewController extends GetxController {
           searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
           hostId: filter.host?.id,
           types: types,
+          recruitingOnly: filter.onlyRecruiting,
+          eventDateFrom: filter.eventDateFrom,
+          eventDateTo: filter.eventDateTo,
+          recruitmentDateFrom: filter.effectiveRecruitmentFrom,
+          recruitmentDateTo: filter.effectiveRecruitmentTo,
         );
 
         if (reqResult is! RequestSuccess<EventsResponse>) {
@@ -265,7 +270,7 @@ class BookmarkViewController extends GetxController {
         final pageInfo = response.pageInfo;
 
         if (!onlyFinished &&
-            filter.showEnded &&
+            filter.includeFinished &&
             response.events.isEmpty &&
             !pageInfo.hasNext) {
           // An empty active page cannot trigger the paged view's next request.
@@ -274,7 +279,7 @@ class BookmarkViewController extends GetxController {
           pageKey = null;
           continue;
         }
-        final hasNext = filter.showEnded
+        final hasNext = filter.includeFinished
             ? (onlyFinished ? pageInfo.hasNext : true)
             : pageInfo.hasNext;
 
