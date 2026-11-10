@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/home/widgets/home_header.dart';
 import 'package:duty_it/app/modules/home/widgets/event_subscription_prompt.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
@@ -193,8 +194,8 @@ class HomeView extends GetView<HomeViewController> {
               child: scrollView,
             ),
           );
-    return EventSubscriptionPrompt(
-      canOffer: () =>
+    return Obx(() {
+      final ready =
           controller.selectedTab == HomeTab.event &&
           !controller.onlyFinishedMode &&
           controller.searchQuery.value.isEmpty &&
@@ -204,8 +205,10 @@ class HomeView extends GetView<HomeViewController> {
           (controller.pagingState.items?.isNotEmpty ?? false) &&
           !Get.find<SearchFilterService>().hasFilterChanges() &&
           Get.isRegistered<MainViewController>() &&
-          Get.find<MainViewController>().pageIndex.value == 0,
-      child: content,
-    );
+          Get.find<MainViewController>().pageIndex.value == 0 &&
+          Get.isRegistered<EventSubscriptionPromptService>() &&
+          Get.find<EventSubscriptionPromptService>().isSessionReady();
+      return EventSubscriptionPrompt(canOffer: () => ready, child: content);
+    });
   }
 }

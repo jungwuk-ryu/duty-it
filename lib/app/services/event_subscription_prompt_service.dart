@@ -1,5 +1,6 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -13,7 +14,8 @@ class EventSubscriptionPromptService extends GetxService {
     required this.hasSeen,
     required this.markSeen,
     required this.loadSubscriptions,
-  });
+    bool Function()? isSessionReady,
+  }) : isSessionReady = isSessionReady ?? (() => true);
 
   factory EventSubscriptionPromptService.firebase(ApiClient api) {
     final auth = FirebaseAuth.instance;
@@ -25,6 +27,7 @@ class EventSubscriptionPromptService extends GetxService {
     return EventSubscriptionPromptService(
       currentUid: () => auth.currentUser?.uid,
       authChanges: auth.authStateChanges().map((user) => user?.uid),
+      isSessionReady: () => Get.find<AuthService>().appUser != null,
       hasSeen: (uid) async =>
           (await box()).read<bool>('introduced:$uid') ?? false,
       markSeen: (uid) async => (await box()).write('introduced:$uid', true),
@@ -34,6 +37,7 @@ class EventSubscriptionPromptService extends GetxService {
 
   final String? Function() currentUid;
   final Stream<String?> authChanges;
+  final bool Function() isSessionReady;
   final Future<bool> Function(String uid) hasSeen;
   final Future<void> Function(String uid) markSeen;
   final Future<RequestResult<List<NotificationSubscription>>> Function()
@@ -47,10 +51,10 @@ class EventSubscriptionPromptService extends GetxService {
     if (isClosed || uid == null || _checking || _attempted.contains(uid)) {
       return false;
     }
-    if (!canPresent()) return false;
+    if (!isSessionReady() || !canPresent()) return false;
     _checking = true;
     _attempted.add(uid);
-    bool sameAccount() => !isClosed && currentUid() == uid;
+    bool sameAccount() => !isClosed && currentUid() == uid && isSessionReady();
     try {
       if (await hasSeen(uid) || !sameAccount() || !canPresent()) return false;
       final result = await loadSubscriptions().timeout(

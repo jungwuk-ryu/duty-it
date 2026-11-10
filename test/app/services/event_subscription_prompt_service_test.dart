@@ -12,10 +12,12 @@ class _Account {
   int reads = 0;
   Future<RequestResult<List<NotificationSubscription>>> Function()? fetch;
   bool storageFails = false;
+  bool sessionReady = true;
 
   EventSubscriptionPromptService service() => EventSubscriptionPromptService(
     currentUid: () => uid,
     authChanges: changes.stream,
+    isSessionReady: () => sessionReady,
     hasSeen: (uid) async => seen.contains(uid),
     markSeen: (uid) async {
       if (storageFails) throw StateError('storage unavailable');
@@ -32,6 +34,28 @@ void main() {
   late _Account account;
   setUp(() => account = _Account());
   tearDown(() => account.changes.close());
+
+  test(
+    'a provider session does not count as a completed server login',
+    () async {
+      account.sessionReady = false;
+      final service = account.service();
+      expect(await service.claim(canPresent: () => true), isFalse);
+      expect(account.reads, 0);
+      expect(account.seen, isEmpty);
+      account.sessionReady = true;
+      expect(await service.claim(canPresent: () => true), isTrue);
+    },
+  );
+
+  test(
+    'an earlier dismissal remains respected after updating or signing in again',
+    () async {
+      account.seen.add('A');
+      expect(await account.service().claim(canPresent: () => true), isFalse);
+      expect(account.reads, 0);
+    },
+  );
 
   test(
     'guests and an unavailable foreground do not fetch or consume the offer',

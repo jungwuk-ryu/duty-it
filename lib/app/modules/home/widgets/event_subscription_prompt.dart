@@ -7,11 +7,10 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
-/// Wait for deliberate browsing to settle; never interrupt typing, navigation,
-/// an existing modal, or an assistive-technology reading session.
+/// Introduce subscriptions after an authenticated, ready list settles. This
+/// also reaches existing signed-in accounts after updating, without a re-login.
 class EventSubscriptionPrompt extends StatefulWidget {
   const EventSubscriptionPrompt({
     super.key,
@@ -38,7 +37,8 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
   Timer? _idle;
   Route<dynamic>? _dialogRoute;
   String? _dialogUid;
-  bool _userScrolled = false;
+  bool _scrolling = false;
+  bool _pointerDown = false;
 
   @override
   void initState() {
@@ -51,13 +51,43 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
             : null);
     _authSubscription = _service?.authChanges.listen((_) {
       _idle?.cancel();
-      _userScrolled = false;
+      _scrolling = false;
       if (_dialogUid != _service?.currentUid()) _removeDialog();
+      _scheduleOffer();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleOffer());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleOffer();
+  }
+
+  @override
+  void didUpdateWidget(covariant EventSubscriptionPrompt oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleOffer();
+  }
+
+  void _scheduleOffer() {
+    _idle?.cancel();
+    _idle = null;
+    if (_service?.currentUid() == null || !_canPresent()) return;
+    _idle = Timer(const Duration(seconds: 3), () {
+      _idle = null;
+      _offer();
     });
   }
 
   bool _canPresent() {
-    if (!mounted || !widget.canOffer()) return false;
+    if (!mounted ||
+        _scrolling ||
+        _pointerDown ||
+        _service?.isSessionReady() != true ||
+        !widget.canOffer()) {
+      return false;
+    }
     final media = MediaQuery.of(context);
     final rootMedia = MediaQuery.of(
       Navigator.of(context, rootNavigator: true).context,
@@ -85,20 +115,11 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
     if (notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification) {
       _idle?.cancel();
+      _scrolling = true;
     }
-    if ((notification is ScrollStartNotification &&
-            notification.dragDetails != null) ||
-        (notification is UserScrollNotification &&
-            notification.direction != ScrollDirection.idle)) {
-      _userScrolled = true;
-    }
-    if (notification is ScrollEndNotification &&
-        _userScrolled &&
-        notification.metrics.pixels >=
-            math.max(160, notification.metrics.viewportDimension * .4) &&
-        _canPresent()) {
-      _idle?.cancel();
-      _idle = Timer(const Duration(milliseconds: 700), _offer);
+    if (notification is ScrollEndNotification) {
+      _scrolling = false;
+      _scheduleOffer();
     }
     return false;
   }
@@ -167,7 +188,11 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _idle?.cancel();
+    if (state == AppLifecycleState.resumed) {
+      _scheduleOffer();
+    } else {
+      _idle?.cancel();
+    }
   }
 
   @override
@@ -183,6 +208,20 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
   Widget build(BuildContext context) =>
       NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
-        child: widget.child,
+        child: Listener(
+          onPointerDown: (_) {
+            _pointerDown = true;
+            _idle?.cancel();
+          },
+          onPointerUp: (_) {
+            _pointerDown = false;
+            _scheduleOffer();
+          },
+          onPointerCancel: (_) {
+            _pointerDown = false;
+            _scheduleOffer();
+          },
+          child: widget.child,
+        ),
       );
 }

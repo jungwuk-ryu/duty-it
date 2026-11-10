@@ -182,7 +182,146 @@ void main() {
   );
 
   testWidgets(
-    'offer waits for deliberate scrolling to stop; choosing opens settings once',
+    'existing signed-in users receive the introduction after idle without scrolling, and never twice',
+    (tester) async {
+      final changes = StreamController<String?>.broadcast();
+      final seen = <String>{};
+      var reads = 0;
+      final service = EventSubscriptionPromptService(
+        currentUid: () => 'A',
+        authChanges: changes.stream,
+        hasSeen: (uid) async => seen.contains(uid),
+        markSeen: (uid) async => seen.add(uid),
+        loadSubscriptions: () async {
+          reads++;
+          return RequestSuccess([]);
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EventSubscriptionPrompt(
+              service: service,
+              canOffer: () => true,
+              child: const Text('전체 행사 목록'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 2900));
+      expect(reads, 0);
+      await tester.pump(const Duration(milliseconds: 101));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventSubscriptionIntroDialog), findsOneWidget);
+      await tester.tap(find.text('나중에'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.byType(EventSubscriptionIntroDialog), findsNothing);
+      expect(reads, 1);
+      expect(seen, {'A'});
+      await tester.pumpWidget(const SizedBox());
+      await changes.close();
+    },
+  );
+
+  testWidgets(
+    'a successful login waits for a ready list; guests and incomplete login are never prompted',
+    (tester) async {
+      final changes = StreamController<String?>.broadcast(sync: true);
+      String? uid;
+      var ready = false;
+      var sessionReady = false;
+      var reads = 0;
+      late StateSetter rebuild;
+      final service = EventSubscriptionPromptService(
+        currentUid: () => uid,
+        authChanges: changes.stream,
+        isSessionReady: () => sessionReady,
+        hasSeen: (_) async => false,
+        markSeen: (_) async {},
+        loadSubscriptions: () async {
+          reads++;
+          return RequestSuccess([]);
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (_, setState) {
+                rebuild = setState;
+                return EventSubscriptionPrompt(
+                  service: service,
+                  canOffer: () => ready,
+                  child: const Text('전체 행사 목록'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      expect(reads, 0);
+      uid = 'A';
+      changes.add(uid);
+      await tester.pump(const Duration(seconds: 5));
+      expect(reads, 0);
+      sessionReady = true;
+      rebuild(() => ready = true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 2900));
+      expect(reads, 0);
+      await tester.pump(const Duration(milliseconds: 101));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventSubscriptionIntroDialog), findsOneWidget);
+      expect(reads, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await changes.close();
+    },
+  );
+
+  testWidgets(
+    'holding a pointer delays the prompt until interaction finishes',
+    (tester) async {
+      final changes = StreamController<String?>.broadcast();
+      var reads = 0;
+      final service = EventSubscriptionPromptService(
+        currentUid: () => 'A',
+        authChanges: changes.stream,
+        hasSeen: (_) async => false,
+        markSeen: (_) async {},
+        loadSubscriptions: () async {
+          reads++;
+          return RequestSuccess([]);
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EventSubscriptionPrompt(
+              service: service,
+              canOffer: () => true,
+              child: const SizedBox.expand(child: Text('전체 행사 목록')),
+            ),
+          ),
+        ),
+      );
+      final pointer = await tester.startGesture(const Offset(100, 100));
+      await tester.pump(const Duration(seconds: 5));
+      expect(reads, 0);
+      await pointer.up();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventSubscriptionIntroDialog), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await changes.close();
+    },
+  );
+
+  testWidgets(
+    'offer waits for browsing to settle; choosing opens settings once',
     (tester) async {
       final changes = StreamController<String?>.broadcast(sync: true);
       final seen = <String>{};
@@ -220,7 +359,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -550));
       await tester.pumpAndSettle();
       expect(find.byType(EventSubscriptionIntroDialog), findsNothing);
-      await tester.pump(const Duration(milliseconds: 701));
+      await tester.pump(const Duration(milliseconds: 3001));
       await tester.pumpAndSettle();
       expect(find.byType(EventSubscriptionIntroDialog), findsOneWidget);
       expect(seen, {'A'});
@@ -229,7 +368,7 @@ void main() {
       expect(chosen, 1);
       await tester.drag(find.byType(ListView), const Offset(0, -550));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 4));
       expect(find.byType(EventSubscriptionIntroDialog), findsNothing);
       expect(reads, 1);
       await tester.pumpWidget(const SizedBox());
@@ -279,7 +418,7 @@ void main() {
       );
       await tester.drag(find.byType(ListView), const Offset(0, -550));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 4));
       expect(find.byType(EventSubscriptionIntroDialog), findsNothing);
       expect(reads, 0);
       await tester.pumpWidget(const SizedBox());
@@ -316,7 +455,7 @@ void main() {
     );
     await tester.drag(find.byType(ListView), const Offset(0, -550));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 701));
+    await tester.pump(const Duration(milliseconds: 3001));
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(EventSubscriptionIntroDialog));
     Navigator.of(context).push(
