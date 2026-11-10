@@ -57,7 +57,11 @@ class SettingsView extends GetView<SettingsViewController> {
                           ),
                         ),
                         const SizedBox(height: 36),
-                        const _SettingsTextRow(title: '개인 정보 처리 방침'),
+                        _SettingsTextRow(
+                          title: '개인 정보 처리 방침',
+                          onTap: () =>
+                              launchUrlString('https://www.dutyit.net/privacy'),
+                        ),
                         const SizedBox(height: 26),
                         _SettingsTextRow(
                           title: '오픈소스 라이선스',
