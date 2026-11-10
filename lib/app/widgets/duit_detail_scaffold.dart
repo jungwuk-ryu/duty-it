@@ -10,14 +10,14 @@ class DuitDetailScaffold extends StatelessWidget {
   const DuitDetailScaffold({
     super.key,
     required this.title,
-    required this.actions,
+    this.actions,
     required this.onBack,
     required this.body,
     this.bottomNavigationBar,
   });
 
   final Widget title;
-  final Widget actions;
+  final Widget? actions;
   final VoidCallback onBack;
   final Widget body;
   final Widget? bottomNavigationBar;
@@ -75,10 +75,10 @@ class DuitDetailScaffold extends StatelessWidget {
           child: title,
         ),
         actions: [
-          if (edge == null)
+          if (actions != null && edge == null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: DuitAppBarActions(children: [actions]),
+              child: DuitAppBarActions(children: [actions!]),
             )
           else
             const SizedBox(width: actionExtent + 32),
@@ -88,14 +88,14 @@ class DuitDetailScaffold extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           body,
-          if (edge != null)
+          if (actions != null && edge != null)
             Positioned(
               left: edge == 'left' ? sideInset : null,
               right: edge == 'right' ? sideInset : null,
               top: math.max(0.0, layout.sideControlsTop(media) - bodyTop) + 8,
               width: actionExtent,
               height: actionExtent,
-              child: DuitAppBarActions(vertical: true, children: [actions]),
+              child: DuitAppBarActions(vertical: true, children: [actions!]),
             ),
         ],
       ),

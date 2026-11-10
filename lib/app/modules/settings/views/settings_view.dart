@@ -1,6 +1,8 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
-import 'package:duty_it/app/widgets/simple_app_bar.dart';
+import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -15,64 +17,79 @@ class SettingsView extends GetView<SettingsViewController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.colors.canvas,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SimpleAppBar(title: '앱 설정', bottomMargin: 0),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 44, 14, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SettingsNavigationRow(
-                      title: '알림 설정',
-                      onTap: controller.openNotificationSettings,
+    final layout = DuoLayoutData.of(context);
+    final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
+    return DuitDetailScaffold(
+      title: const Text('앱 설정'),
+      onBack: Get.back,
+      body: DisplayFeatureSubScreen(
+        child: SafeArea(
+          top: false,
+          minimum: EdgeInsets.only(
+            left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
+            right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
+          ),
+          child: AdaptiveContent(
+            maxWidth: 720,
+            avoidFold: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(22, 24, 14, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _SettingsNavigationRow(
+                          title: '알림 설정',
+                          onTap: controller.openNotificationSettings,
+                        ),
+                        const SizedBox(height: 28),
+                        Obx(
+                          () => _SettingsToggleRow(
+                            title: '기본 캘린더 일정을 듀잇 캘린더에서 보기',
+                            subtitle: '휴대폰 기본 캘린더의 일정을 듀잇 캘린더에 가져올 수 있어요',
+                            checked: controller.includeDeviceEvents,
+                            onToggleTap: controller.toggleIncludeDeviceEvents,
+                          ),
+                        ),
+                        const SizedBox(height: 36),
+                        const _SettingsTextRow(title: '개인 정보 처리 방침'),
+                        const SizedBox(height: 26),
+                        _SettingsTextRow(
+                          title: '오픈소스 라이선스',
+                          onTap: () =>
+                              Get.to(LicensePage(applicationName: '듀잇')),
+                        ),
+                        const SizedBox(height: 26),
+                        _SettingsTextRow(
+                          title: '문의 메일 : contact@dutyit.net',
+                          onTap: () =>
+                              launchUrlString('mailto:contact@dutyit.net'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 28),
-                    Obx(
-                      () => _SettingsToggleRow(
-                        title: '기본 캘린더 일정을 듀잇 캘린더에서 보기',
-                        subtitle: '휴대폰 기본 캘린더의 일정을 듀잇 캘린더에 가져올 수 있어요',
-                        checked: controller.includeDeviceEvents,
-                        onToggleTap: controller.toggleIncludeDeviceEvents,
-                      ),
-                    ),
-                    const SizedBox(height: 36),
-                    const _SettingsTextRow(title: '개인 정보 처리 방침'),
-                    const SizedBox(height: 26),
-                    _SettingsTextRow(
-                      title: '오픈소스 라이선스',
-                      onTap: () => Get.to(LicensePage(applicationName: '듀잇')),
-                    ),
-                    const SizedBox(height: 26),
-                    _SettingsTextRow(
-                      title: '문의 메일 : contact@dutyit.net',
-                      onTap: () => launchUrlString('mailto:contact@dutyit.net'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, 18),
-              child: Center(
-                child: Text(
-                  _registrationNumber,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: context.colors.disabled,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    height: 1.35,
                   ),
                 ),
-              ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 18),
+                  child: Center(
+                    child: Text(
+                      _registrationNumber,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: context.colors.disabled,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
