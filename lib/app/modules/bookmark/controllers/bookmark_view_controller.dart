@@ -228,13 +228,14 @@ class BookmarkViewController extends GetxController {
         : List<List<Rx<Event>>>.from(
             eventPagingState.pages ?? const <List<Rx<Event>>>[],
           );
-    final pageKey = currentKeys.isEmpty ? null : currentKeys.last;
+    var pageKey = currentKeys.isEmpty ? null : currentKeys.last;
+    var onlyFinished = _eventOnlyFinishedMode;
 
-    if (!_eventOnlyFinishedMode &&
+    if (!onlyFinished &&
         pageKey == null &&
         filter.showEnded &&
         currentKeys.isNotEmpty) {
-      _eventOnlyFinishedMode = true;
+      onlyFinished = true;
     }
 
     final types = filter.categories
@@ -243,38 +244,55 @@ class BookmarkViewController extends GetxController {
 
     var hasError = false;
     try {
-      final reqResult = await Get.find<ApiClient>().getEvents(
-        finished: _eventOnlyFinishedMode,
-        bookmarked: true,
-        cursor: pageKey,
-        size: _eventPageSize,
-        field: eventSortingType.field,
-        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-        hostId: filter.host?.id,
-        types: types,
-      );
+      while (true) {
+        final reqResult = await Get.find<ApiClient>().getEvents(
+          finished: onlyFinished,
+          bookmarked: true,
+          cursor: pageKey,
+          size: _eventPageSize,
+          field: eventSortingType.field,
+          searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+          hostId: filter.host?.id,
+          types: types,
+        );
 
-      if (reqResult is! RequestSuccess<EventsResponse>) {
-        throw _BookmarkRequestFailure(reqResult as RequestFail);
+        if (reqResult is! RequestSuccess<EventsResponse>) {
+          throw _BookmarkRequestFailure(reqResult as RequestFail);
+        }
+
+        final response = reqResult.data;
+        final pageInfo = response.pageInfo;
+
+        if (!onlyFinished &&
+            filter.showEnded &&
+            response.events.isEmpty &&
+            !pageInfo.hasNext) {
+          // An empty active page cannot trigger the paged view's next request.
+          // Resolve the finished bookmarks before publishing an empty result.
+          onlyFinished = true;
+          pageKey = null;
+          continue;
+        }
+        final hasNext = filter.showEnded
+            ? (onlyFinished ? pageInfo.hasNext : true)
+            : pageInfo.hasNext;
+
+        // Commit the phase and cursor together. If the finished request fails,
+        // a retry must not reuse an active-page cursor for the finished group.
+        _eventOnlyFinishedMode = onlyFinished;
+        eventPagingState = eventPagingState.copyWith(
+          keys: [...currentKeys, pageInfo.nextCursor],
+          pages: [
+            ...currentPages,
+            List<Rx<Event>>.generate(
+              response.events.length,
+              (i) => Rx(response.events[i]),
+            ),
+          ],
+          hasNextPage: hasNext,
+        );
+        break;
       }
-
-      final response = reqResult.data;
-      final pageInfo = response.pageInfo;
-      final hasNext = filter.showEnded
-          ? (_eventOnlyFinishedMode ? pageInfo.hasNext : true)
-          : pageInfo.hasNext;
-
-      eventPagingState = eventPagingState.copyWith(
-        keys: [...currentKeys, pageInfo.nextCursor],
-        pages: [
-          ...currentPages,
-          List<Rx<Event>>.generate(
-            response.events.length,
-            (i) => Rx(response.events[i]),
-          ),
-        ],
-        hasNextPage: hasNext,
-      );
     } catch (e, st) {
       hasError = true;
       if (kDebugMode && e is _BookmarkRequestFailure) {
