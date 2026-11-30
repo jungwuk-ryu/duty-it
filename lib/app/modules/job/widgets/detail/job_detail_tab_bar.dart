@@ -92,13 +92,46 @@ class JobDetailTabHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   double get maxExtent => JobDetailTabBar._height;
 
+  static const double _fadeHeight = 32;
+
   @override
   Widget build(
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return JobDetailTabBar(selectedIndex: selectedIndex, onTap: onTap);
+    // Pinned under a translucent app bar, content that has passed the tabs
+    // shows above them. Fade it into the tabs instead of a sharp strip.
+    final fade = (shrinkOffset / _fadeHeight).clamp(0.0, 1.0);
+    final color = context.colors.surface;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: maxExtent,
+          height: _fadeHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    color.withValues(alpha: 0),
+                    color.withValues(alpha: color.a * fade),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: JobDetailTabBar(selectedIndex: selectedIndex, onTap: onTap),
+        ),
+      ],
+    );
   }
 
   @override
