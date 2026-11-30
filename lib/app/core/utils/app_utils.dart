@@ -53,14 +53,20 @@ class AppUtils {
     Get.offAllNamed(Routes.SPLASH, arguments: arguments);
   }
 
+  /// Appends the source without decoding the organizer's query: decoding
+  /// fails on legacy EUC-KR escapes and merges repeated parameters.
   static Uri setDuitUtmSource(Uri uri) {
-    return uri.replace(
-      queryParameters: {...uri.queryParameters, 'utm_source': 'www.dutyit.net'},
-    );
+    final parts = [
+      for (final part in uri.query.split('&'))
+        if (part.isNotEmpty && part.split('=').first != 'utm_source') part,
+      'utm_source=www.dutyit.net',
+    ];
+    return uri.replace(query: parts.join('&'));
   }
 
   static String setDuitUtmSourceString(String uri) {
-    return setDuitUtmSource(Uri.parse(uri)).toString();
+    final parsed = Uri.tryParse(uri);
+    return parsed == null ? uri : setDuitUtmSource(parsed).toString();
   }
 
   static void showSnackBar(String content, {Widget? mainButton}) {

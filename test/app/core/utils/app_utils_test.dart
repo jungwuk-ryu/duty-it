@@ -73,4 +73,34 @@ void main() {
       isTrue,
     );
   });
+
+  group('organizer links keep their query when tagged', () {
+    String tag(String url) => AppUtils.setDuitUtmSourceString(url);
+
+    test('legacy EUC-KR escapes are passed through', () {
+      expect(
+        tag('https://nurse.example.kr/board.asp?keyword=%B0%A3%C8%A3&page=1'),
+        'https://nurse.example.kr/board.asp'
+        '?keyword=%B0%A3%C8%A3&page=1&utm_source=www.dutyit.net',
+      );
+    });
+
+    test('repeated parameters and fragments survive', () {
+      expect(
+        tag('https://example.com/apply?id=1&id=2#form'),
+        'https://example.com/apply?id=1&id=2&utm_source=www.dutyit.net#form',
+      );
+    });
+
+    test('an existing source is replaced once', () {
+      expect(
+        tag('https://example.com/?utm_source=old&a=1'),
+        'https://example.com/?a=1&utm_source=www.dutyit.net',
+      );
+      expect(
+        tag('https://example.com/event'),
+        'https://example.com/event?utm_source=www.dutyit.net',
+      );
+    });
+  });
 }
