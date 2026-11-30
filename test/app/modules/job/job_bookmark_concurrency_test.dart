@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,9 +28,18 @@ class _Auth extends AuthService {
 class _Api extends ApiClient {
   final calls = <int>[];
   final responses = <Completer<RequestResult<bool>>>[];
+  final details = <Completer<RequestResult<JobPosting>>>[];
 
   @override
   void onInit() {}
+
+  @override
+  Future<RequestResult<JobPosting>> getJobPostingDetail(int id) {
+    final response = Completer<RequestResult<JobPosting>>();
+    details.add(response);
+    return response.future;
+  }
+
   @override
   Future<RequestResult<bool>> toggleJobBookmark(int id) {
     calls.add(id);
@@ -78,4 +88,48 @@ void main() {
       expect(job.value.isBookmarked, isFalse);
     },
   );
+
+  group('a bookmark toggled while the detail loads', () {
+    const listCopy = JobPosting(id: 7, title: '목록');
+    const detail = JobPosting(id: 7, title: '상세', jobCont: '본문');
+
+    test('keeps the newer bookmark over a stale detail response', () async {
+      final auth = Get.put<AuthService>(_Auth()) as _Auth;
+      final api = Get.put<ApiClient>(_Api()) as _Api;
+      auth.profile.complete(const AppUser(id: 1));
+      final screen = JobDetailViewController()..jobRx = listCopy.obs;
+
+      final load = screen.loadJobDetail();
+      final toggle = JobViewController().onBookmarkButtonClick(screen.jobRx);
+      await Future<void>.delayed(Duration.zero);
+      api.responses.single.complete(RequestSuccess(true));
+      await toggle;
+      // The server answered the detail request before the bookmark.
+      api.details.single.complete(RequestSuccess(detail));
+      await load;
+
+      expect(screen.job.isBookmarked, isTrue);
+      expect(screen.job.jobCont, '본문');
+    });
+
+    test('keeps the loaded detail when the bookmark resolves later', () async {
+      final auth = Get.put<AuthService>(_Auth()) as _Auth;
+      final api = Get.put<ApiClient>(_Api()) as _Api;
+      auth.profile.complete(const AppUser(id: 1));
+      final screen = JobDetailViewController()..jobRx = listCopy.obs;
+
+      final load = screen.loadJobDetail();
+      final toggle = JobViewController().onBookmarkButtonClick(screen.jobRx);
+      await Future<void>.delayed(Duration.zero);
+      api.details.single.complete(RequestSuccess(detail));
+      await load;
+      expect(screen.job.isBookmarked, isTrue);
+      api.responses.single.complete(RequestSuccess(true));
+      await toggle;
+
+      expect(screen.job.title, '상세');
+      expect(screen.job.jobCont, '본문');
+      expect(screen.job.isBookmarked, isTrue);
+    });
+  });
 }

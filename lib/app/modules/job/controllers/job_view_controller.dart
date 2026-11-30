@@ -370,15 +370,16 @@ class JobViewController extends GetxController {
       jobRx.value = job.copyWith(isBookmarked: !job.isBookmarked);
 
       final result = await Get.find<ApiClient>().toggleJobBookmark(job.id);
+      // The detail screen may have replaced the posting while this was pending.
       if (result is RequestSuccess<bool>) {
-        jobRx.value = job.copyWith(isBookmarked: result.data);
+        jobRx.value = jobRx.value.copyWith(isBookmarked: result.data);
         if (selectedTab == JobTab.bookmark && !result.data) {
           await fetchNextPage(clearPage: true);
         }
         return;
       }
 
-      jobRx.value = job;
+      jobRx.value = jobRx.value.copyWith(isBookmarked: job.isBookmarked);
       AppUtils.showSnackBar(
         (result as RequestFail).serverFail?.message ?? '북마크를 수정하지 못했습니다.',
       );
