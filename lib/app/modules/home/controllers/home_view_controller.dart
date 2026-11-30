@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event/events/event_bookmark_event.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -530,11 +531,20 @@ class HomeViewController extends GetxController {
       eventRx.value = event.copyWith(isBookmarked: !event.isBookmarked);
       final saved = await toggleBookmark(event);
       eventRx.value = eventRx.value.copyWith(isBookmarked: saved);
+      BookmarkSync.event(event.id, saved);
     } catch (_) {
       eventRx.value = eventRx.value.copyWith(isBookmarked: event.isBookmarked);
       AppUtils.showSnackBar('북마크를 수정하지 못했어요. 다시 시도해 주세요.');
     } finally {
       _bookmarkRequests.remove(event.id);
+    }
+  }
+
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    for (final card in pagingState.items ?? const <EventCard>[]) {
+      final eventRx = card.eventRx;
+      if (eventRx.value.id != eventId) continue;
+      eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
     }
   }
 

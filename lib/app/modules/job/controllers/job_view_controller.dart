@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -373,6 +374,7 @@ class JobViewController extends GetxController {
       // The detail screen may have replaced the posting while this was pending.
       if (result is RequestSuccess<bool>) {
         jobRx.value = jobRx.value.copyWith(isBookmarked: result.data);
+        BookmarkSync.job(id, result.data);
         if (selectedTab == JobTab.bookmark && !result.data) {
           await fetchNextPage(clearPage: true);
         }
@@ -385,6 +387,13 @@ class JobViewController extends GetxController {
       );
     } finally {
       _bookmarkRequests.remove(id);
+    }
+  }
+
+  void applyJobBookmark(int jobId, bool isBookmarked) {
+    for (final jobRx in pagingState.items ?? const <Rx<JobPosting>>[]) {
+      if (jobRx.value.id != jobId) continue;
+      jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
     }
   }
 
