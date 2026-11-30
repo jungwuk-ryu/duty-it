@@ -30,6 +30,9 @@ class FakeApiClient extends ApiClient {
 }
 
 void main() {
+  // Parallel test runs share the system temp root; a shared box file there
+  // fails GetStorage's non-blocking lock in whichever run flushes second.
+  final storage = Directory.systemTemp.createTempSync('duit-settings-');
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const authBoxName = 'settingsAuthServiceTestBox';
@@ -38,7 +41,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, (methodCall) async {
           if (methodCall.method == 'getApplicationDocumentsDirectory') {
-            return Directory.systemTemp.path;
+            return storage.path;
           }
           return null;
         });
@@ -66,6 +69,7 @@ void main() {
         .setMockMethodCallHandler(pathProviderChannel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
+    storage.deleteSync(recursive: true);
   });
 
   test(

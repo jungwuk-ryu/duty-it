@@ -12,6 +12,9 @@ import 'package:get_storage/get_storage.dart';
 import '../../helpers/fake_firebase_auth.dart';
 
 void main() {
+  // Parallel test runs share the system temp root; a shared box file there
+  // fails GetStorage's non-blocking lock in whichever run flushes second.
+  final storage = Directory.systemTemp.createTempSync('duit-auth-');
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const authBoxName = 'authServiceTestBox';
@@ -21,7 +24,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, (methodCall) async {
           if (methodCall.method == 'getApplicationDocumentsDirectory') {
-            return Directory.systemTemp.path;
+            return storage.path;
           }
           return null;
         });
@@ -43,6 +46,7 @@ void main() {
   tearDownAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, null);
+    storage.deleteSync(recursive: true);
   });
 
   test('loads app user when login state is true and cache is empty', () async {
