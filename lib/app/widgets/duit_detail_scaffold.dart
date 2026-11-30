@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/widgets/duit_scroll_edge_blur.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ class DuitDetailScaffold extends StatelessWidget {
     required this.onBack,
     required this.body,
     this.bottomNavigationBar,
+    this.extendBodyBehindAppBar = false,
   });
 
   final Widget title;
@@ -21,6 +23,10 @@ class DuitDetailScaffold extends StatelessWidget {
   final VoidCallback onBack;
   final Widget body;
   final Widget? bottomNavigationBar;
+
+  /// Lets the body scroll under a progressively blurred app bar. The body
+  /// receives the bar's height as top padding and must apply it.
+  final bool extendBodyBehindAppBar;
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +36,18 @@ class DuitDetailScaffold extends StatelessWidget {
     const actionExtent = DuitAppBarActions.extent;
     const toolbarHeight = actionExtent + 16;
     final sideInset = (layout.sideBarWidth(media) - actionExtent) / 2;
-    final bodyTop = media.padding.top + toolbarHeight;
+    final barBottom = media.padding.top + toolbarHeight;
+    final bodyTop = extendBodyBehindAppBar ? 0.0 : barBottom;
     return Scaffold(
       backgroundColor: context.colors.canvas,
+      extendBodyBehindAppBar: extendBodyBehindAppBar,
       appBar: AppBar(
-        backgroundColor: context.colors.canvas,
+        backgroundColor: extendBodyBehindAppBar
+            ? Colors.transparent
+            : context.colors.canvas,
+        flexibleSpace: extendBodyBehindAppBar
+            ? const DuitScrollEdgeBlur()
+            : null,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -92,7 +105,10 @@ class DuitDetailScaffold extends StatelessWidget {
             Positioned(
               left: edge == 'left' ? sideInset : null,
               right: edge == 'right' ? sideInset : null,
-              top: math.max(0.0, layout.sideControlsTop(media) - bodyTop) + 8,
+              top:
+                  math.max(barBottom, layout.sideControlsTop(media)) -
+                  bodyTop +
+                  8,
               width: actionExtent,
               height: actionExtent,
               child: DuitAppBarActions(vertical: true, children: [actions!]),

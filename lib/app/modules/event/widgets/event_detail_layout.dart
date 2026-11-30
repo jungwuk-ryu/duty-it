@@ -13,11 +13,15 @@ class EventDetailLayout extends StatelessWidget {
     required this.safeLeft,
     required this.actions,
     this.contentInsets = EdgeInsets.zero,
+    this.header,
   });
   final Widget poster;
   final Widget information;
   final double safeLeft;
   final Widget actions;
+
+  /// Full-width content above the poster that scrolls with the page.
+  final Widget? header;
 
   /// Reserve space for side controls without cutting the footer's background.
   final EdgeInsets contentInsets;
@@ -87,8 +91,25 @@ class EventDetailLayout extends StatelessWidget {
               child: Padding(
                 padding: contentInsets,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(inset, inset, inset, 32),
-                  child: content,
+                  // Start below an app bar the body scrolls under.
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.paddingOf(context).top,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (header != null) header!,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          inset,
+                          inset,
+                          inset,
+                          32,
+                        ),
+                        child: content,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

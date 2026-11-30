@@ -258,36 +258,32 @@ class _EventDetailViewState extends State<_EventDetailContent> {
       title: const SizedBox.shrink(),
       actions: menu,
       onBack: Get.back,
-      body: MediaQuery.removePadding(
-        context: context,
-        removeLeft: true,
-        removeRight: true,
-        child: Obx(() {
-          final event = widget.eventRx.value;
-          return Column(
-            children: [
-              if (_loading)
-                LinearProgressIndicator(
-                  minHeight: 2,
-                  color: context.colors.accent,
-                ),
-              if (_loadFailed)
-                Padding(
-                  padding: contentInsets,
-                  child: MaterialBanner(
-                    content: const Text('최신 행사 정보를 불러오지 못했어요.'),
-                    backgroundColor: context.colors.subtleSurface,
-                    actions: [
-                      TextButton(
-                        onPressed: _loadDetail,
-                        child: const Text('다시 시도'),
-                      ),
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: EventDetailLayout(
+      extendBodyBehindAppBar: true,
+      // Read the top padding the scaffold reserves for its app bar.
+      body: Builder(
+        builder: (context) => MediaQuery.removePadding(
+          context: context,
+          removeLeft: true,
+          removeRight: true,
+          child: Obx(() {
+            final event = widget.eventRx.value;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                EventDetailLayout(
                   contentInsets: contentInsets,
+                  header: _loadFailed
+                      ? MaterialBanner(
+                          content: const Text('최신 행사 정보를 불러오지 못했어요.'),
+                          backgroundColor: context.colors.subtleSurface,
+                          actions: [
+                            TextButton(
+                              onPressed: _loadDetail,
+                              child: const Text('다시 시도'),
+                            ),
+                          ],
+                        )
+                      : null,
                   safeLeft: edge == 'left' ? sideWidth : media.padding.left,
                   poster: _poster(event),
                   actions: _bottomBar(event),
@@ -404,10 +400,20 @@ class _EventDetailViewState extends State<_EventDetailContent> {
                     ],
                   ),
                 ),
-              ),
-            ],
-          );
-        }),
+                if (_loading)
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top,
+                    left: 0,
+                    right: 0,
+                    child: LinearProgressIndicator(
+                      minHeight: 2,
+                      color: context.colors.accent,
+                    ),
+                  ),
+              ],
+            );
+          }),
+        ),
       ),
     );
   }
