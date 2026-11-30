@@ -22,13 +22,8 @@ class AppUtils {
   }
 
   /// Compare an API event date (stored as a Seoul wall-clock time) to today in KST.
-  static int daysUntilKstDate(DateTime date, {DateTime? now}) {
-    final kstNow = (now ?? DateTime.now()).toUtc().seoulWallTime;
-    final kstDate = date.seoulWallTime;
-    final targetDay = DateTime.utc(kstDate.year, kstDate.month, kstDate.day);
-    final today = DateTime.utc(kstNow.year, kstNow.month, kstNow.day);
-    return targetDay.difference(today).inDays;
-  }
+  static int daysUntilKstDate(DateTime date, {DateTime? now}) =>
+      kstDaysUntil(date, now: now);
 
   static bool isHttpUrl(String value) {
     final uri = Uri.tryParse(value);

@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -148,8 +149,7 @@ void main() {
       final job = JobPosting(
         id: 9,
         sourceType: JobSourceType.saramin,
-        postingUrl:
-            'https://notwork24.go.kr/wk/a/b/1570/empDetailView.do?wantedAuthNo=K150012607090001',
+        postingUrl: 'https://notwork24.go.kr/wk/a/b/1570/empDetailView.do?wantedAuthNo=K150012607090001',
       );
 
       expect(job.externalPostingUrl, job.postingUrl);
@@ -216,6 +216,35 @@ void main() {
       expect(ongoingJob.expiresAtText, '상시채용');
       expect(onHireJob.closeLabel, '채용시 마감');
       expect(onHireJob.expiresAtText, '채용시 마감');
+    });
+  });
+
+  group('deadlines follow the Korean date on any device', () {
+    // 2026-12-01 03:00 in Korea is still 2026-11-30 on a US Pacific device.
+    final earlyMorningInKorea = DateTime.utc(2026, 11, 30, 18);
+    setUp(() => JobPostingX.clock = () => earlyMorningInKorea);
+    tearDown(() => JobPostingX.clock = DateTime.now);
+
+    test('a receipt date of yesterday in Korea is closed', () {
+      const job = JobPosting(id: 1, receiptCloseDt: '20261130');
+      expect(job.closeLabel, '마감');
+      expect(job.isClosed, isTrue);
+    });
+
+    test('a receipt date of today in Korea is D-Day', () {
+      const job = JobPosting(id: 1, receiptCloseDt: '2026-12-01');
+      expect(job.closeLabel, 'D-Day');
+      expect(job.isClosed, isFalse);
+    });
+
+    test('an expiry instant counts by its Korean date', () {
+      final job = JobPosting(
+        id: 1,
+        closeType: JobCloseType.fixed,
+        expiresAt: DateTime.parse('2026-12-02T00:30:00+09:00'),
+      );
+      expect(job.closeLabel, 'D - 01');
+      expect(job.isClosed, isFalse);
     });
   });
 }
