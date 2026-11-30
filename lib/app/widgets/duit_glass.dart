@@ -20,15 +20,20 @@ class DuitGlass extends StatelessWidget {
   final bool showShadow;
   final DuitGlassStyle style;
 
-  @override
-  Widget build(BuildContext context) {
+  /// Whether translucent chrome should use solid fills for the user's
+  /// accessibility settings.
+  static bool prefersOpaque(BuildContext context) {
     final media = MediaQuery.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final opaque =
-        DuoLayoutData.of(context).reduceTransparency ||
+    return DuoLayoutData.of(context).reduceTransparency ||
         media.highContrast ||
         media.disableAnimations ||
         media.accessibleNavigation;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final opaque = prefersOpaque(context);
     final selected = style == DuitGlassStyle.selection;
     final shadows = showShadow
         ? [
