@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -17,6 +18,10 @@ class NotificationsViewController extends GetxController {
   int _listGeneration = 0;
   int _subscriptionsGeneration = 0;
   static const int _pageSize = 20;
+  // Alarms are paged by offset. Deleting a loaded alarm moves every later
+  // alarm up by one, so the next request starts that much earlier.
+  int _lastServerPage = -1;
+  int _deletedSinceFetch = 0;
 
   final Rx<NotificationTab> selectedTab = NotificationTab.all.obs;
   final RxList<NotificationSubscription> subscriptions =
@@ -99,12 +104,20 @@ class NotificationsViewController extends GetxController {
     }
 
     final generation = ++_listGeneration;
+    if (refresh) {
+      _lastServerPage = -1;
+      _deletedSinceFetch = 0;
+    }
     pagingState = refresh
         ? PagingState<int, AppNotification>(isLoading: true)
         : pagingState.copyWith(isLoading: true, error: null);
 
     while (true) {
-      final nextKey = (pagingState.keys?.lastOrNull ?? -1) + 1;
+      final deleted = _deletedSinceFetch;
+      final nextKey = max(
+        0,
+        ((_lastServerPage + 1) * _pageSize - deleted) ~/ _pageSize,
+      );
       final RequestResult<List<AppNotification>> result;
       try {
         result = await _apiClient.getNotificationList(nextKey, size: _pageSize);
@@ -122,12 +135,25 @@ class NotificationsViewController extends GetxController {
       }
 
       final items = (result as RequestSuccess<List<AppNotification>>).data;
-      final pages = [...?pagingState.pages, items];
+      _lastServerPage = nextKey;
+      // Deletions made while this request was pending are still unaccounted.
+      _deletedSinceFetch -= deleted;
+      // A shifted page repeats alarms that are already shown.
+      final shown = {
+        for (final item in pagingState.items ?? const <AppNotification>[])
+          item.id,
+      };
+      final fresh = [
+        for (final item in items)
+          if (shown.add(item.id)) item,
+      ];
+      final pages = [...?pagingState.pages, fresh];
       final hasNext = items.isNotEmpty;
       final needsMore =
           hasNext &&
-          selectedTab.value != NotificationTab.all &&
-          _visibleItems(pages).isEmpty;
+          (fresh.isEmpty ||
+              (selectedTab.value != NotificationTab.all &&
+                  _visibleItems(pages).isEmpty));
       pagingState = pagingState.copyWith(
         isLoading: needsMore,
         pages: pages,
@@ -195,6 +221,9 @@ class NotificationsViewController extends GetxController {
 
     final currentPages = pagingState.pages ?? <List<AppNotification>>[];
     final currentKeys = pagingState.keys ?? <int>[];
+    if (currentPages.any((page) => page.any((n) => n.id == id))) {
+      _deletedSinceFetch++;
+    }
 
     final List<List<AppNotification>> updatedPages = [];
     final List<int> updatedKeys = [];
