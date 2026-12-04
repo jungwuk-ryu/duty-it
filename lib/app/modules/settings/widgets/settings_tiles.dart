@@ -93,11 +93,12 @@ class SettingsGroup extends StatelessWidget {
 
 /// The rounded tile that holds a settings row's icon.
 class SettingsIconTile extends StatelessWidget {
-  const SettingsIconTile(this.icon, {super.key});
+  const SettingsIconTile(this.icon, {super.key, this.enabled = true});
 
   static const size = 36.0;
 
   final IconData icon;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -107,12 +108,17 @@ class SettingsIconTile extends StatelessWidget {
       color: context.colors.mutedSurface,
       borderRadius: BorderRadius.circular(11),
     ),
-    child: Icon(icon, size: 20, color: context.colors.text),
+    child: Icon(
+      icon,
+      size: 20,
+      color: enabled ? context.colors.text : context.colors.disabled,
+    ),
   );
 }
 
 /// One settings row: an icon tile, a title with an optional description, and
-/// a trailing control. The whole row is the touch target when [onTap] is set.
+/// a trailing control. The whole row is the touch target when [onTap] is set;
+/// a row that isn't [enabled] is greyed out and ignores taps.
 class SettingsTile extends StatelessWidget {
   const SettingsTile({
     super.key,
@@ -121,6 +127,7 @@ class SettingsTile extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.enabled = true,
   });
 
   static const _padding = 16.0;
@@ -134,6 +141,7 @@ class SettingsTile extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +152,7 @@ class SettingsTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 12),
         child: Row(
           children: [
-            SettingsIconTile(icon),
+            SettingsIconTile(icon, enabled: enabled),
             const SizedBox(width: _iconGap),
             Expanded(
               child: Column(
@@ -154,7 +162,7 @@ class SettingsTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: colors.text,
+                      color: enabled ? colors.text : colors.disabled,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -.2,
@@ -166,7 +174,7 @@ class SettingsTile extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: TextStyle(
-                        color: colors.muted,
+                        color: enabled ? colors.muted : colors.disabled,
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
                         height: 1.45,
@@ -186,7 +194,8 @@ class SettingsTile extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: SettingsInkWell(onTap: onTap, child: row),
+        enabled: enabled,
+        child: SettingsInkWell(onTap: enabled ? onTap : null, child: row),
       ),
     );
   }
@@ -242,6 +251,7 @@ class SettingsToggleTile extends StatefulWidget {
     this.subtitle,
     required this.checked,
     required this.onToggle,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -249,6 +259,7 @@ class SettingsToggleTile extends StatefulWidget {
   final String? subtitle;
   final bool checked;
   final Future<void> Function() onToggle;
+  final bool enabled;
 
   @override
   State<SettingsToggleTile> createState() => _SettingsToggleTileState();
@@ -258,7 +269,7 @@ class _SettingsToggleTileState extends State<SettingsToggleTile> {
   bool _busy = false;
 
   Future<void> _toggle() async {
-    if (_busy) return;
+    if (_busy || !widget.enabled) return;
     setState(() => _busy = true);
     try {
       await widget.onToggle();
@@ -274,18 +285,21 @@ class _SettingsToggleTileState extends State<SettingsToggleTile> {
     return MergeSemantics(
       child: Semantics(
         toggled: widget.checked,
+        enabled: widget.enabled,
         child: SettingsInkWell(
-          onTap: _toggle,
+          onTap: widget.enabled ? _toggle : null,
           child: SettingsTile(
             icon: widget.icon,
             title: widget.title,
             subtitle: widget.subtitle,
+            enabled: widget.enabled,
             // The row owns the gesture and the semantics; the switch only
             // shows the state, so one tap never toggles twice.
             trailing: IgnorePointer(
               child: ExcludeSemantics(
                 child: AppToggleButton(
                   checked: widget.checked,
+                  enabled: widget.enabled,
                   busy: _busy,
                   onTap: _toggle,
                 ),

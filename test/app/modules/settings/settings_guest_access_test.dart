@@ -180,6 +180,8 @@ void main() {
           label: '휴대폰 캘린더 일정 보기\n듀잇 캘린더에 함께 표시돼요',
           hasToggledState: true,
           isToggled: false,
+          hasEnabledState: true,
+          isEnabled: true,
           isFocusable: true,
           hasTapAction: true,
           hasFocusAction: true,
