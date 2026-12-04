@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class _Auth extends AuthService {
   bool signedIn = false;
@@ -79,6 +80,13 @@ void main() {
   setUpAll(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathChannel, (_) async => directory.path);
+    PackageInfo.setMockInitialValues(
+      appName: '듀잇',
+      packageName: 'com.dutyit.app',
+      version: '1.6.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     await GetStorage.init(AppSettingsService.storageBoxName);
   });
 
@@ -122,6 +130,14 @@ void main() {
         name: Routes.NOTIFICATION_SETTINGS,
         page: () => const Scaffold(body: Text('알림 설정 화면')),
       ),
+      GetPage(
+        name: Routes.LOGIN,
+        page: () => const Scaffold(body: Text('로그인 화면')),
+      ),
+      GetPage(
+        name: Routes.ACCOUNT,
+        page: () => const Scaffold(body: Text('계정 설정 화면')),
+      ),
     ],
   );
 
@@ -135,20 +151,45 @@ void main() {
       expect(Get.currentRoute, Routes.SETTINGS);
       expect(main.drawerClosures, 1);
       expect(find.text('알림 설정'), findsNothing);
-      expect(find.text('기본 캘린더 일정을 듀잇 캘린더에서 보기'), findsOneWidget);
-      expect(find.text('개인 정보 처리 방침'), findsOneWidget);
+      expect(find.text('휴대폰 캘린더 일정 보기'), findsOneWidget);
+      expect(find.text('개인정보 처리방침'), findsOneWidget);
       expect(find.text('오픈소스 라이선스'), findsOneWidget);
-      expect(find.text('문의 메일 : contact@dutyit.net'), findsOneWidget);
+      expect(find.text('문의하기'), findsOneWidget);
+      expect(find.text('contact@dutyit.net'), findsOneWidget);
+      expect(find.text('버전 1.6.0'), findsOneWidget);
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
-      await tester.tap(find.byType(AppToggleButton));
+      // A tap on the switch lands on its row, which owns the gesture.
+      await tester.tap(find.byType(AppToggleButton), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(settings.includeDeviceEvents.value, isFalse);
-      await tester.tap(find.byType(AppToggleButton));
+      await tester.tap(find.byType(AppToggleButton), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(settings.includeDeviceEvents.value, isTrue);
       expect(calendar.permissionRequests, 1);
+
+      // The whole row is the switch, and reads as one to screen readers.
+      final semantics = tester.ensureSemantics();
+      await tester.tap(find.text('휴대폰 캘린더 일정 보기'));
+      await tester.pumpAndSettle();
+      expect(settings.includeDeviceEvents.value, isFalse);
+      expect(
+        tester.getSemantics(find.text('휴대폰 캘린더 일정 보기')),
+        matchesSemantics(
+          label: '휴대폰 캘린더 일정 보기\n듀잇 캘린더에 함께 표시돼요',
+          hasToggledState: true,
+          isToggled: false,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      semantics.dispose();
+      await tester.tap(find.text('휴대폰 캘린더 일정 보기'));
+      await tester.pumpAndSettle();
+      expect(settings.includeDeviceEvents.value, isTrue);
+      expect(calendar.permissionRequests, 2);
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
@@ -159,6 +200,35 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('the profile card invites guests to sign in', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('앱 설정'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('로그인하면 맞춤 알림을 받을 수 있어요'), findsOneWidget);
+    await tester.tap(find.text('로그인이 필요해요'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.LOGIN);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the profile card opens account settings for members', (
+    tester,
+  ) async {
+    auth.signedIn = true;
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('앱 설정'));
+    await tester.pumpAndSettle();
+
+    // The profile has not loaded in this fixture, so the card names the
+    // account generically rather than showing the API's "?" placeholder.
+    expect(find.text('로그인이 필요해요'), findsNothing);
+    await tester.tap(find.text('내 계정'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.ACCOUNT);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('signed-in users retain access to notification settings', (
     tester,
@@ -178,19 +248,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets(
-    'notification settings cannot be opened directly by a guest',
-    (tester) async {
-      await tester.pumpWidget(app());
-      await tester.tap(find.text('앱 설정'));
-      await tester.pumpAndSettle();
+  testWidgets('notification settings cannot be opened directly by a guest', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('앱 설정'));
+    await tester.pumpAndSettle();
 
-      await Get.find<SettingsViewController>().openNotificationSettings();
-      await tester.pumpAndSettle();
-      expect(Get.currentRoute, Routes.SETTINGS);
-      expect(auth.profileLoads, 0);
-      expect(notificationPermissionCalls, isEmpty);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+    await Get.find<SettingsViewController>().openNotificationSettings();
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.SETTINGS);
+    expect(auth.profileLoads, 0);
+    expect(notificationPermissionCalls, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
