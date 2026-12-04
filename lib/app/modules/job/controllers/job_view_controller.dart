@@ -70,6 +70,7 @@ class JobViewController extends GetxController {
 
   final RxString searchQuery = ''.obs;
   final Lock _pageFetchLock = Lock();
+  int _pageRequestRevision = 0;
   final Set<int> _bookmarkRequests = {};
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
@@ -263,13 +264,28 @@ class JobViewController extends GetxController {
   }
 
   Future<void> fetchNextPage({bool clearPage = false}) async {
-    if (!clearPage && pagingState.isLoading) return;
-    await _pageFetchLock.synchronized(
-      () async => _fetchNextPage(clearPage: clearPage),
-    );
+    if (isClosed || (!clearPage && pagingState.isLoading)) return;
+    final uid = _auth.currentUser?.uid;
+    final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
+    await _pageFetchLock.synchronized(() async {
+      if (!_isCurrentRequest(uid, revision)) return;
+      await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
+    });
   }
 
-  Future<void> _fetchNextPage({bool clearPage = false}) async {
+  // A page asked for before a sign-in or sign-out, a newer reload, or the
+  // app resetting on logout no longer belongs on screen: it is dropped
+  // rather than shown or reported as a failure.
+  bool _isCurrentRequest(String? uid, int revision) =>
+      !isClosed &&
+      revision == _pageRequestRevision &&
+      _auth.currentUser?.uid == uid;
+
+  Future<void> _fetchNextPage({
+    required bool clearPage,
+    required int revision,
+    required String? uid,
+  }) async {
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -320,6 +336,7 @@ class JobViewController extends GetxController {
           workRegions: filter.workRegions.toList(growable: false),
           employmentTypes: filter.employmentTypes.toList(growable: false),
         );
+        if (!_isCurrentRequest(uid, revision)) return;
 
         if (reqResult is! RequestSuccess<JobPostingsResponse>) {
           throw _JobPostingRequestFailure(reqResult as RequestFail);
@@ -359,21 +376,23 @@ class JobViewController extends GetxController {
       }
       FirebaseCrashlytics.instance.recordError(e, s);
     } finally {
-      if (hasError) {
-        if (preserveVisibleItems) {
-          pagingState = previousPagingState.copyWith(
-            error: previousPagingState.error,
-          );
-        } else {
-          pagingState = pagingState.copyWith(
-            keys: clearPage ? [] : const Omit(),
-            pages: clearPage ? [] : const Omit(),
-            error: true,
-          );
+      if (_isCurrentRequest(uid, revision)) {
+        if (hasError) {
+          if (preserveVisibleItems) {
+            pagingState = previousPagingState.copyWith(
+              error: previousPagingState.error,
+            );
+          } else {
+            pagingState = pagingState.copyWith(
+              keys: clearPage ? [] : const Omit(),
+              pages: clearPage ? [] : const Omit(),
+              error: true,
+            );
+          }
         }
-      }
 
-      pagingState = pagingState.copyWith(isLoading: false);
+        pagingState = pagingState.copyWith(isLoading: false);
+      }
     }
   }
 
