@@ -3,8 +3,8 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
 class AppNormalButton extends StatefulWidget {
   final String text;
@@ -13,6 +13,10 @@ class AppNormalButton extends StatefulWidget {
   final double width;
   final bool enabled;
 
+  /// Shows progress in place of the label, at the same size, and ignores
+  /// taps while the work the button started is under way.
+  final bool loading;
+
   const AppNormalButton({
     super.key,
     required this.text,
@@ -20,6 +24,7 @@ class AppNormalButton extends StatefulWidget {
     this.width = double.infinity,
     this.color,
     this.enabled = true,
+    this.loading = false,
   });
 
   @override
@@ -27,6 +32,8 @@ class AppNormalButton extends StatefulWidget {
 }
 
 class _AppNormalButtonState extends State<AppNormalButton> {
+  static const _morph = Duration(milliseconds: 200);
+
   bool isCallbackRunning = false;
   bool _focused = false;
 
@@ -67,15 +74,52 @@ class _AppNormalButtonState extends State<AppNormalButton> {
                     ? Border.all(color: AppColors.white, width: 2)
                     : null,
               ),
-              child: Text(
-                widget.text,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: enabled ? AppColors.white : context.colors.disabled,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  height: 1.20,
-                ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // The label keeps the button's size, and names it to screen
+                  // readers, while progress shows in its place.
+                  AnimatedOpacity(
+                    opacity: widget.loading ? 0 : 1,
+                    duration: _morph,
+                    alwaysIncludeSemantics: true,
+                    child: Text(
+                      widget.text,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: enabled
+                            ? AppColors.white
+                            : context.colors.disabled,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        height: 1.20,
+                      ),
+                    ),
+                  ),
+                  AnimatedSwitcher(
+                    duration: _morph,
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween(begin: .8, end: 1.0).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: widget.loading
+                        ? const SizedBox.square(
+                            key: ValueKey(true),
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              strokeCap: StrokeCap.round,
+                              color: AppColors.white,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ),
           ),
@@ -85,7 +129,7 @@ class _AppNormalButtonState extends State<AppNormalButton> {
   }
 
   Future<void> tap() async {
-    if (!widget.enabled || isCallbackRunning) return;
+    if (!widget.enabled || widget.loading || isCallbackRunning) return;
     isCallbackRunning = true;
 
     try {

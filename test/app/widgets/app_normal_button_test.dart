@@ -70,4 +70,51 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('loading shows progress in the label\'s place and ignores taps', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    var loading = false;
+    var calls = 0;
+    late StateSetter rebuild;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: StatefulBuilder(
+              builder: (_, setState) {
+                rebuild = setState;
+                return AppNormalButton(
+                  text: '로그아웃',
+                  loading: loading,
+                  onTap: () => calls++,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final idle = tester.getSize(find.byType(AppNormalButton));
+
+    rebuild(() => loading = true);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.getSize(find.byType(AppNormalButton)), idle);
+    // Screen readers still hear what the button is doing.
+    expect(find.bySemanticsLabel('로그아웃'), findsOneWidget);
+    await tester.tap(find.byType(AppNormalButton));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(calls, 0);
+
+    rebuild(() => loading = false);
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(find.byType(AppNormalButton));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    semantics.dispose();
+  });
 }
