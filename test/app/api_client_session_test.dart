@@ -82,14 +82,14 @@ void main() {
         await sent.future;
         if (nextUid == 'A') api.invalidateSession(); // Normal logout.
         user = _User(nextUid);
-        // The first request of a new session cannot borrow the old bearer.
+        // The first request of a new session cannot borrow the old bearer;
+        // it waits for its own instead of going out anonymous.
         expect(await api.toggleBookmark(7), isA<RequestSuccess>());
         logout.complete();
         expect(await oldMutation, isA<RequestFail>());
         expect(await api.toggleBookmark(8), isA<RequestSuccess>());
         expect(headers, [
           'Bearer access-A-1',
-          null,
           'Bearer access-$nextUid-2',
           'Bearer access-$nextUid-2',
         ]);
