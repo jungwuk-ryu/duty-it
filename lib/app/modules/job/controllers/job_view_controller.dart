@@ -15,6 +15,7 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,9 +27,15 @@ import 'package:synchronized/synchronized.dart';
 enum JobTab { job, bookmark }
 
 class JobViewController extends GetxController {
+  JobViewController({FirebaseAuth? auth}) : _firebaseAuth = auth;
+
   static const double _pullToRefreshTriggerFraction = 0.25;
   static const int _pageSize = 10;
   static const int _localFilterPageSize = 100;
+
+  final FirebaseAuth? _firebaseAuth;
+  FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
+  StreamSubscription<User?>? _authSubscription;
 
   FirebaseAnalytics get analytics => FirebaseAnalytics.instance;
   final ScrollController scrollController = ScrollController();
@@ -116,6 +123,21 @@ class JobViewController extends GetxController {
     ever(_filterService.filterRx, (_) => fetchNextPage(clearPage: true));
     ever(_sortingType, (_) => fetchNextPage(clearPage: true));
 
+    // Postings carry the account's bookmarks, so a login or logout under
+    // this screen reloads them.
+    var lastUid = _auth.currentUser?.uid;
+    _authSubscription = _auth.authStateChanges().listen((user) {
+      if (isClosed || lastUid == user?.uid) return;
+      lastUid = user?.uid;
+      _hasNewNotification.value = false;
+      if (selectedTab == JobTab.bookmark) {
+        selectedTab = JobTab.job;
+      } else {
+        fetchNextPage(clearPage: true);
+      }
+      checkNewNotification();
+    });
+
     checkNewNotification();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchNextPage(clearPage: true);
@@ -124,6 +146,7 @@ class JobViewController extends GetxController {
 
   @override
   void onClose() {
+    _authSubscription?.cancel();
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();

@@ -79,7 +79,7 @@ class _Events extends HomeViewController with _SearchRequests {
 }
 
 class _Jobs extends JobViewController with _SearchRequests {
-  _Jobs(this.analytics);
+  _Jobs(this.analytics, FakeFirebaseAuth auth) : super(auth: auth);
   @override
   final FirebaseAnalytics analytics;
 }
@@ -125,6 +125,22 @@ void main() {
         .setMockMethodCallHandler(pathChannel, null);
   });
 
+  testWidgets('jobs reload their postings when an account signs in', (
+    tester,
+  ) async {
+    final probe = Get.put<JobViewController>(
+      _Jobs(analytics, firebaseAuth),
+    ) as _SearchRequests;
+    await tester.pump();
+    probe.requests.clear(); // Ignore the normal initial page load.
+
+    // A guest's postings carry no bookmarks, so the account reloads them.
+    firebaseAuth.signInAs('A');
+    expect(probe.requests, hasLength(1));
+    firebaseAuth.signInAs('A');
+    expect(probe.requests, hasLength(1));
+  });
+
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     for (final page in ['events', 'jobs', 'bookmarks']) {
       testWidgets('$page only refreshes for changed search text on $platform', (
@@ -144,7 +160,9 @@ void main() {
             );
           })(),
           'jobs' => (() {
-            final controller = Get.put<JobViewController>(_Jobs(analytics));
+            final controller = Get.put<JobViewController>(
+              _Jobs(analytics, firebaseAuth),
+            );
             return (
               controller as _SearchRequests,
               controller.searchTextEditingController,
