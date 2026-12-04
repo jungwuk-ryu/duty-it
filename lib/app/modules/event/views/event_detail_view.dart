@@ -21,6 +21,7 @@ import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,7 +99,8 @@ class _EventDetailContent extends StatefulWidget {
   State<_EventDetailContent> createState() => _EventDetailViewState();
 }
 
-class _EventDetailViewState extends State<_EventDetailContent> {
+class _EventDetailViewState extends State<_EventDetailContent>
+    with SignInRefresh {
   final EventContentService _contentService = EventContentService();
   // Preserve in-flight actions when folding moves the menu between toolbars.
   final _actionsKey = GlobalKey();
@@ -186,6 +188,14 @@ class _EventDetailViewState extends State<_EventDetailContent> {
         _loadFailed = true;
       });
     }
+  }
+
+  // The list's copy of this event shows a guest's bookmark; the account's
+  // own state replaces it, along with the tap that asked for login.
+  @override
+  void onSignedIn() {
+    _bookmarkTouched = false;
+    unawaited(_loadDetail());
   }
 
   Future<void> _toggleBookmark() async {

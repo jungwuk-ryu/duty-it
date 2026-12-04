@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_detail_view.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -22,10 +23,21 @@ class _DetailController extends JobDetailViewController {
   void onInit() {}
 }
 
+class _GuestAuth extends AuthService {
+  @override
+  // The fixture needs a guest without production storage or providers.
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  bool isLoggined() => false;
+}
+
 void main() {
   setUp(() {
     Get.reset();
     Get.testMode = true;
+    Get.put<AuthService>(_GuestAuth());
   });
   tearDown(Get.reset);
 
