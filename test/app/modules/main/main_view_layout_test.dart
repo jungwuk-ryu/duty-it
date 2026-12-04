@@ -4,6 +4,7 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +29,9 @@ class _Main extends _ControllerStub implements MainViewController {
   @override
   void changeTab(int index) => pageIndex.value = index;
   @override
-  void openEndDrawer() => scaffoldKey.currentState!.openEndDrawer();
+  final sidebarKey = GlobalKey<DuitSidebarState>();
+  @override
+  void openEndDrawer() => sidebarKey.currentState!.open();
 }
 
 class _Home extends _ControllerStub implements HomeViewController {

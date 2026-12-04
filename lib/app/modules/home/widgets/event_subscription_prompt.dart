@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/home/widgets/event_subscription_intro_dialog
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -97,15 +98,13 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
             ?.findAncestorStateOfType<EditableTextState>() !=
         null;
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    final scaffold = Scaffold.maybeOf(context);
     return (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
         ModalRoute.of(context)?.isCurrent == true &&
         !media.accessibleNavigation &&
         media.viewInsets.bottom == 0 &&
         rootMedia.viewInsets.bottom == 0 &&
         !editing &&
-        scaffold?.isDrawerOpen != true &&
-        scaffold?.isEndDrawerOpen != true;
+        DuitSidebar.maybeOf(context)?.isOpen != true;
   }
 
   bool _onScroll(ScrollNotification notification) {
