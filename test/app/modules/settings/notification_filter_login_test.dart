@@ -6,6 +6,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/login/bindings/login_binding.dart';
+import 'package:duty_it/app/modules/login/controllers/login_view_controller.dart';
 import 'package:duty_it/app/modules/login/models/login_result.dart';
 import 'package:duty_it/app/modules/login/views/login_view.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -206,8 +207,9 @@ void main() {
   }
 
   Future<void> finishLogin(WidgetTester tester) async {
-    // A finished login leaves right away.
+    // A finished login shows its check briefly, then leaves.
     await tester.pump();
+    await tester.pump(LoginViewController.successHold);
     await tester.pumpAndSettle();
   }
 
