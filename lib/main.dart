@@ -13,6 +13,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/touch_origin.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -65,10 +66,12 @@ void main() async {
       initialRoute: AppPages.INITIAL,
       getPages: AppPages.routes,
       builder: (context, child) {
-        return AppSystemUi(
-          child: DuoLayout(
-            child: Overlay(
-              initialEntries: [OverlayEntry(builder: (_) => child!)],
+        return TouchOrigin(
+          child: AppSystemUi(
+            child: DuoLayout(
+              child: Overlay(
+                initialEntries: [OverlayEntry(builder: (_) => child!)],
+              ),
             ),
           ),
         );

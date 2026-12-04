@@ -13,7 +13,6 @@ import 'package:duty_it/app/modules/settings/controllers/notification_filter_con
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart';
 import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.dart';
-import 'package:duty_it/app/modules/splash/views/splash_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
@@ -178,14 +177,6 @@ void main() {
             binding: LoginBinding(),
           ),
           GetPage(
-            name: Routes.SPLASH,
-            page: () => const SplashView(),
-            binding: BindingsBuilder(() {
-              bindServices();
-              Get.put<SplashViewController>(SplashViewController());
-            }),
-          ),
-          GetPage(
             name: Routes.NOTIFICATION_FILTER,
             page: () => const NotificationFilterView(),
             binding: BindingsBuilder(
@@ -215,13 +206,8 @@ void main() {
   }
 
   Future<void> finishLogin(WidgetTester tester) async {
-    // Splash initialization starts in onReady (a post-frame callback), then
-    // waits one second before rebuilding the main navigation stack.
-    for (var frame = 0; frame < 4; frame++) {
-      // GetStorage was initialized outside the fake clock in setUpAll.
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pump(const Duration(seconds: 1));
-    }
+    // A finished login leaves right away.
+    await tester.pump();
     await tester.pumpAndSettle();
   }
 
@@ -245,26 +231,25 @@ void main() {
   );
 
   for (final mode in NotificationFilterMode.values) {
-    testWidgets(
-      'successful login resumes $mode after the real splash and main controller reset',
-      (tester) async {
-        await mount(tester, mode);
-        await tester.tap(find.text('알림 설정 열기'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Google로 계속하기'));
-        await finishLogin(tester);
-        expect(Get.currentRoute, Routes.NOTIFICATION_FILTER);
-        expect(Get.arguments, mode);
-        expect(find.text(mode.title), findsOneWidget);
-        expect(find.text('다시 시도'), findsNothing);
-        expect(reads, 1);
-        expect(permissions, 0);
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(Get.currentRoute, Routes.MAIN);
-        await finish(tester);
-      },
-    );
+    testWidgets('successful login resumes $mode in place of the login screen', (
+      tester,
+    ) async {
+      await mount(tester, mode);
+      await tester.tap(find.text('알림 설정 열기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Google로 계속하기'));
+      await finishLogin(tester);
+      expect(Get.currentRoute, Routes.NOTIFICATION_FILTER);
+      expect(Get.arguments, mode);
+      expect(find.text(mode.title), findsOneWidget);
+      expect(find.text('다시 시도'), findsNothing);
+      expect(reads, 1);
+      expect(permissions, 0);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, Routes.MAIN);
+      await finish(tester);
+    });
   }
 
   testWidgets('failed server login does not resume protected settings', (
@@ -284,15 +269,18 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('ordinary login keeps its normal home destination', (
+  testWidgets('ordinary login returns to the screen that opened it', (
     tester,
   ) async {
     await mount(tester, NotificationFilterMode.event);
+    final main = Get.find<MainViewController>();
     await tester.tap(find.text('일반 로그인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Google로 계속하기'));
     await finishLogin(tester);
     expect(Get.currentRoute, Routes.MAIN);
+    // The screen below stays as it was instead of the app starting over.
+    expect(Get.find<MainViewController>(), same(main));
     expect(reads, 0);
     expect(permissions, 0);
     await finish(tester);
