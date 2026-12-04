@@ -55,13 +55,15 @@ class AccountViewController extends GetxController {
   Future<void> logout() async {
     showDialog<void>(
       context: Get.context!,
+      barrierColor: Colors.black.withValues(alpha: .32),
       builder: (_) => AccountDialog(
-        title: '로그아웃',
-        content: '로그아웃 하시겠습니까?',
+        title: '로그아웃할까요?',
+        content: '로그아웃하면 이 기기로 알림이 오지 않아요.',
         actionText: '로그아웃',
         action: () async {
           await _authService.logout();
           AppUtils.resetApp();
+          return true;
         },
       ),
     );
@@ -70,13 +72,15 @@ class AccountViewController extends GetxController {
   Future<void> withdraw() async {
     showDialog<void>(
       context: Get.context!,
+      barrierColor: Colors.black.withValues(alpha: .32),
       builder: (_) => AccountDialog(
-        title: '회원 탈퇴',
-        content: '탈퇴 하시겠습니까?\n이 작업은 복구할 수 없습니다.',
-        actionText: '탈퇴',
+        title: '정말 탈퇴할까요?',
+        content: '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요.',
+        actionText: '탈퇴하기',
         action: () async {
-          bool success = await _authService.withdraw();
+          final success = await _authService.withdraw();
           if (success) AppUtils.resetApp();
+          return success;
         },
       ),
     );
