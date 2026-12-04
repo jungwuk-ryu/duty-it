@@ -233,7 +233,7 @@ class SettingsExternalLinkIcon extends StatelessWidget {
 }
 
 /// A switch row. The whole row toggles, and reads as one switch to screen
-/// readers; a toggle still in flight ignores further taps.
+/// readers; a toggle still in flight shows a spinner and ignores taps.
 class SettingsToggleTile extends StatefulWidget {
   const SettingsToggleTile({
     super.key,
@@ -259,13 +259,13 @@ class _SettingsToggleTileState extends State<SettingsToggleTile> {
 
   Future<void> _toggle() async {
     if (_busy) return;
-    _busy = true;
+    setState(() => _busy = true);
     try {
       await widget.onToggle();
     } catch (e, st) {
       FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
     } finally {
-      _busy = false;
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -284,7 +284,11 @@ class _SettingsToggleTileState extends State<SettingsToggleTile> {
             // shows the state, so one tap never toggles twice.
             trailing: IgnorePointer(
               child: ExcludeSemantics(
-                child: AppToggleButton(checked: widget.checked, onTap: _toggle),
+                child: AppToggleButton(
+                  checked: widget.checked,
+                  busy: _busy,
+                  onTap: _toggle,
+                ),
               ),
             ),
           ),
