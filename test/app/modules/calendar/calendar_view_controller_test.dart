@@ -136,6 +136,12 @@ void main() {
     },
   );
 
+  test('a bookmarked event keeps the event its page opens with', () {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final shown = calendar.events2CalendarEvents([aOnly]).single;
+    expect(shown.event, same(aOnly));
+  });
+
   test(
     'only the cache owner sees their bookmarks, even before logout cleanup',
     () async {

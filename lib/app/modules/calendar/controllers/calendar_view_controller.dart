@@ -115,6 +115,7 @@ class CalendarViewController extends GetxController {
         endDate: endDate,
         color: color,
         url: event.uri,
+        event: event,
       );
     }).toList();
   }

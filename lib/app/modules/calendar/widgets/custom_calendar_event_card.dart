@@ -2,13 +2,16 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_event.dart';
+import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
+import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 /// One event of the selected day, in its calendar color, or, without an
-/// event, a quiet note that the day is free.
+/// event, a quiet note that the day is free. A Duit event opens its page; an
+/// event from the device's calendar opens there.
 class CustomCalendarEventCard extends StatelessWidget {
   final CalendarEvent? event;
 
@@ -31,7 +34,7 @@ class CustomCalendarEventCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(_radius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => _open(event),
+            onTap: () => _open(context, event),
             splashFactory: NoSplash.splashFactory,
             highlightColor: colors.text.withValues(alpha: .06),
             child: ConstrainedBox(
@@ -57,7 +60,19 @@ class CustomCalendarEventCard extends StatelessWidget {
     );
   }
 
-  void _open(CalendarEvent event) {
+  void _open(BuildContext context, CalendarEvent event) {
+    final duitEvent = event.event;
+    if (duitEvent != null) {
+      final eventRx = duitEvent.obs;
+      EventDetailView.open(
+        context,
+        eventRx: eventRx,
+        posterHeroTag: ('calendar', ObjectKey(eventRx)),
+        onBookmarkTap: () =>
+            Get.find<HomeViewController>().onBookmarkButtonClick(eventRx),
+      );
+      return;
+    }
     final url = event.url;
     if (url.startsWith(CalendarViewController.deviceEventScheme)) {
       Get.find<CalendarService>().showEventModal(
