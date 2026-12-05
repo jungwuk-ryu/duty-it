@@ -30,6 +30,9 @@ class CalendarViewController extends GetxController {
 
   final FirebaseAuth _auth;
   final RxInt _sessionRevision = 0.obs;
+
+  /// Fires when the calendar's events must be loaded again, dropping any
+  /// load already under way: on a new sign-in, or when a bookmark changes.
   Stream<int> get sessionChanges => _sessionRevision.stream;
   StreamSubscription<User?>? _authSubscription;
 
@@ -50,6 +53,12 @@ class CalendarViewController extends GetxController {
     _sessionRevision.value++;
     var box = await _cacheStorageFuture;
     await box.erase();
+  }
+
+  /// The calendar shows the bookmarked events, so a bookmark changed on any
+  /// screen, such as an event's page opened from here, reloads it.
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    _sessionRevision.value++;
   }
 
   List<CalendarEvent> deviceCalEvents2CalendarEvents(

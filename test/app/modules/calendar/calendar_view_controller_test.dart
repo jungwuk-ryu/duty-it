@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -205,4 +206,30 @@ void main() {
       reply.complete([]);
     },
   );
+
+  test('an open calendar drops an event unbookmarked elsewhere', () async {
+    Get.put(CalendarViewController(auth: auth));
+    api.load = () async => [aOnly];
+    final page = CustomCalendarController(month);
+    final shown = Completer<void>();
+    final listener = page.events.listen((events) {
+      if (events.any((e) => e.title == aOnly.title) && !shown.isCompleted) {
+        shown.complete();
+      }
+    });
+    page.init();
+    addTearDown(page.dispose);
+    addTearDown(listener.cancel);
+    await shown.future;
+
+    final reloaded = Completer<void>();
+    api.load = () async {
+      reloaded.complete();
+      return [];
+    };
+    BookmarkSync.event(aOnly.id, false);
+    await reloaded.future;
+    await pumpEventQueue();
+    expect(page.events, isEmpty);
+  });
 }
