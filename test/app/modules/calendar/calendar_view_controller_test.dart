@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
@@ -9,7 +8,6 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -49,16 +47,12 @@ class _Api extends ApiClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const methodChannel = MethodChannel('plugins.flutter.io/path_provider');
-  final directory = Directory.systemTemp.createTempSync('duit-calendar-test-');
   final month = DateTime(2026, 11);
   const aOnly = Event(id: 1, title: 'A 전용 행사');
   late FakeFirebaseAuth auth;
   late _Api api;
 
   setUpAll(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(methodChannel, (_) async => directory.path);
     for (final name in [
       CalendarService.registeredEventsBoxName,
       AppSettingsService.storageBoxName,
@@ -80,11 +74,6 @@ void main() {
   tearDown(() async {
     Get.reset();
     await auth.changes.close();
-  });
-
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(methodChannel, null);
   });
 
   test(
