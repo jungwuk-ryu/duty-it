@@ -7,62 +7,105 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+/// One event of the selected day, in its calendar color, or, without an
+/// event, a quiet note that the day is free.
 class CustomCalendarEventCard extends StatelessWidget {
   final CalendarEvent? event;
 
   const CustomCalendarEventCard(this.event, {super.key});
 
+  static const _radius = 16.0;
+  static const _minHeight = 64.0;
+
   @override
   Widget build(BuildContext context) {
-    final Widget container = Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-      decoration: BoxDecoration(
-        color: event == null
-            ? context.colors.subtleSurface
-            : context.colors.calendarColor(event!.color),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: event != null ? _EventMetadataColumn(event!) : _NoEventText(),
-    );
+    final event = this.event;
+    if (event == null) return const _NoEventTile();
 
-    return Padding(
-      padding: EdgeInsetsGeometry.only(bottom: 7, left: 16, right: 16),
-      child: InkWell(
-        onTap: () {
-          if (event != null) {
-            String url = event!.url;
-            if (url.startsWith(CalendarViewController.deviceEventScheme)) {
-              Get.find<CalendarService>().showEventModal(
-                url.replaceFirst(CalendarViewController.deviceEventScheme, ""),
-              );
-            } else {
-              launchUrlString(AppUtils.setDuitUtmSourceString(url));
-            }
-          }
-        },
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: 48),
-          child: container,
+    final colors = context.colors;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: colors.calendarColor(event.color),
+          borderRadius: BorderRadius.circular(_radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _open(event),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: colors.text.withValues(alpha: .06),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _minHeight),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                child: Row(
+                  children: [
+                    Expanded(child: _EventMetadataColumn(event)),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: colors.secondaryText.withValues(alpha: .7),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+
+  void _open(CalendarEvent event) {
+    final url = event.url;
+    if (url.startsWith(CalendarViewController.deviceEventScheme)) {
+      Get.find<CalendarService>().showEventModal(
+        url.replaceFirst(CalendarViewController.deviceEventScheme, ''),
+      );
+    } else {
+      launchUrlString(AppUtils.setDuitUtmSourceString(url));
+    }
+  }
 }
 
-class _NoEventText extends StatelessWidget {
+class _NoEventTile extends StatelessWidget {
+  const _NoEventTile();
+
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Text(
-        '일정 없음',
-        style: TextStyle(
-          color: context.colors.text,
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-          height: 1.60,
-        ),
+    final colors = context.colors;
+    return Container(
+      constraints: const BoxConstraints(
+        minHeight: CustomCalendarEventCard._minHeight,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.mutedSurface.withValues(alpha: .7),
+        borderRadius: BorderRadius.circular(CustomCalendarEventCard._radius),
+      ),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              Icons.event_available_outlined,
+              size: 20,
+              color: colors.muted,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '일정 없음',
+              style: TextStyle(
+                color: colors.muted,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                height: 1.40,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -75,38 +118,74 @@ class _EventMetadataColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           event.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: context.colors.text,
-            fontSize: 11,
+            color: colors.text,
+            fontSize: 15,
             fontWeight: FontWeight.w600,
-            height: 1.60,
+            letterSpacing: -.2,
+            height: 1.40,
           ),
         ),
-        Text(
-          '${_formatDateTime(event.startDate)} ~ ${_formatDateTime(event.endDate)}',
-          style: TextStyle(
-            color: context.colors.icon,
-            fontSize: 10,
-            fontWeight: FontWeight.w400,
-            height: 1.60,
-          ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                Icons.schedule_outlined,
+                size: 14,
+                color: colors.secondaryText,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                eventTimeText(event),
+                style: TextStyle(
+                  color: colors.secondaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  height: 1.40,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
-
-  String _formatDateTime(DateTime dt) {
-    String dateText = "${dt.month}월 ${dt.day}일";
-    String weekDayText = AppUtils.weekDay2Text(dt.weekday);
-    String timeText =
-        "${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}";
-
-    return "$dateText ($weekDayText) $timeText";
-  }
 }
+
+/// When the event runs, as briefly as the selected day allows: the header
+/// already names the day, so a one-day event shows only its times.
+@visibleForTesting
+String eventTimeText(CalendarEvent event) {
+  final start = event.startDate;
+  final end = event.endDate;
+  final allDay = _isMidnight(start) && (_isMidnight(end) || _isLastMinute(end));
+  if (AppUtils.isSameDay(start, end)) {
+    if (allDay) return '하루 종일';
+    if (start == end) return _time(start);
+    return '${_time(start)} ~ ${_time(end)}';
+  }
+  if (allDay) return '${_date(start)} ~ ${_date(end)}';
+  return '${_date(start)} ${_time(start)} ~ ${_date(end)} ${_time(end)}';
+}
+
+bool _isMidnight(DateTime dt) => dt.hour == 0 && dt.minute == 0;
+
+bool _isLastMinute(DateTime dt) => dt.hour == 23 && dt.minute == 59;
+
+String _date(DateTime dt) =>
+    '${dt.month}월 ${dt.day}일 (${AppUtils.weekDay2Text(dt.weekday)})';
+
+String _time(DateTime dt) =>
+    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';

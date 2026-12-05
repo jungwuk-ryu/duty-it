@@ -162,17 +162,11 @@ void main() {
           }
           controller.pageIndex.value = 3;
           await tester.pumpAndSettle();
-          final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-          // A phone calendar also avoids the full floating bottom bar. During
-          // keyboard display only the body resizes; the bottom bar stays put.
-          final calendarBottom = effectiveEdge == null && !keyboard
-              ? tester
-                    .getTopLeft(find.byWidget(scaffold.bottomNavigationBar!))
-                    .dy
-              : bottom - (keyboard ? 0 : 34);
+          // The calendar reaches the edge too: its agenda sheet runs on behind
+          // the floating bottom bar and keeps its own list clear of it.
           expect(
             tester.getBottomLeft(find.byKey(const ValueKey('page-3'))).dy,
-            calendarBottom,
+            bottom,
           );
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());

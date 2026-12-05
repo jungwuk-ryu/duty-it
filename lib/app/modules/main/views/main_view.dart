@@ -84,13 +84,8 @@ class MainView extends GetView<MainViewController> {
                                 ),
                               );
                             },
-                            child: Padding(
+                            child: KeyedSubtree(
                               key: ValueKey(controller.pageIndex.value),
-                              padding: EdgeInsets.only(
-                                bottom: controller.pageIndex.value == 3
-                                    ? MediaQuery.paddingOf(context).bottom
-                                    : 0,
-                              ),
                               child:
                                   controller.pages[controller.pageIndex.value],
                             ),

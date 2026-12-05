@@ -58,6 +58,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     double scale = 1,
+    double bottomInset = 0,
     DuoLayoutData layout = const DuoLayoutData(),
   }) async {
     tester.view.physicalSize = size;
@@ -70,6 +71,7 @@ void main() {
           data: MediaQueryData(
             size: size,
             textScaler: TextScaler.linear(scale),
+            padding: EdgeInsets.only(bottom: bottomInset),
           ),
           child: DuoLayoutScope(
             data: layout,
@@ -98,7 +100,10 @@ void main() {
         expect(last.hitTestable(), findsOneWidget);
         await tester.tap(last);
         await tester.pumpAndSettle();
-        expect(find.text('8월 31일 (월)'), findsOneWidget);
+        expect(
+          find.text('8월 31일  월요일', findRichText: true),
+          findsOneWidget,
+        );
         final day = find.byWidgetPredicate(
           (widget) =>
               widget is DayHeader &&
@@ -134,7 +139,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(last.hitTestable(), findsOneWidget);
-      expect(find.text('8월 1일 (토)'), findsOneWidget);
+      expect(
+        find.text('8월 1일  토요일', findRichText: true),
+        findsOneWidget,
+      );
       final node = tester.getSemantics(last);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
       tester
@@ -143,7 +151,10 @@ void main() {
           .semanticsOwner!
           .performAction(node.id, SemanticsAction.tap);
       await tester.pumpAndSettle();
-      expect(find.text('8월 31일 (월)'), findsOneWidget);
+      expect(
+        find.text('8월 31일  월요일', findRichText: true),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -169,6 +180,28 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('phone agenda runs on behind the floating tab bar', (
+    tester,
+  ) async {
+    await show(tester, const Size(392, 600));
+    final openTop = tester.getRect(find.byType(CustomScrollView)).top;
+
+    await show(tester, const Size(392, 700), bottomInset: 100);
+    final agenda = tester.getRect(find.byType(CustomScrollView));
+    // The room above the bar is the same, and the sheet reaches the edge.
+    expect(agenda.top, closeTo(openTop, 1));
+    expect(agenda.bottom, 700);
+    expect(
+      tester.getRect(find.byType(SingleChildScrollView)).bottom,
+      closeTo(agenda.top, 1),
+    );
+    expect(
+      tester.getRect(find.text('일정 없음')).bottom,
+      lessThanOrEqualTo(600),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('phone agenda follows a resized window', (tester) async {
     await show(tester, const Size(392, 600));

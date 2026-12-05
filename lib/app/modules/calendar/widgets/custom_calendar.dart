@@ -81,6 +81,9 @@ class _CustomCalendarState extends State<CustomCalendar> {
         );
         final layout = DuoLayoutData.of(context);
         final fold = layout.verticalFold;
+        // The floating tab bar, or the system's gesture area, at the foot of
+        // the page.
+        final bottomInset = MediaQuery.paddingOf(context).bottom;
         final textScale = math.max(
           1.0,
           MediaQuery.textScalerOf(context).scale(14) / 14,
@@ -93,49 +96,52 @@ class _CustomCalendarState extends State<CustomCalendar> {
         if ((fold != null || constraints.maxWidth >= 840 * textScale) &&
             leftWidth >= 280 * textScale &&
             rightWidth >= 240 * textScale) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: leftWidth,
-                child: _calendar(
-                  weekStarts,
-                  showInlineEvents: fullCalendarHeight <= constraints.maxHeight,
+          return Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: leftWidth,
+                  child: _calendar(
+                    weekStarts,
+                    showInlineEvents:
+                        fullCalendarHeight <=
+                        constraints.maxHeight - bottomInset,
+                  ),
                 ),
-              ),
-              SizedBox(width: gap),
-              Expanded(
-                child: _CalendarEventSheet(
-                  controller: _controller,
-                  showHandle: false,
+                SizedBox(width: gap),
+                Expanded(
+                  child: _CalendarEventSheet(
+                    controller: _controller,
+                    showHandle: false,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         }
+        // The sheet runs on behind the bottom inset, so it is sized for the
+        // height above it and then extended by it.
+        final height = math.max(1.0, constraints.maxHeight - bottomInset);
         final minSheetHeight = math.min(
           _defaultMinSheetHeight,
-          math.max(
-            _minimumSheetHeight,
-            constraints.maxHeight - fullCalendarHeight,
-          ),
+          math.max(_minimumSheetHeight, height - fullCalendarHeight),
         );
         final maxSheetHeight = math.min(
-          constraints.maxHeight - 16,
-          math.max(
-            minSheetHeight + 160,
-            constraints.maxHeight - compactCalendarHeight,
-          ),
+          height - 16,
+          math.max(minSheetHeight + 160, height - compactCalendarHeight),
         );
 
-        final minChildSize = (minSheetHeight / constraints.maxHeight).clamp(
-          0.20,
-          0.55,
-        );
-        final maxChildSize = (maxSheetHeight / constraints.maxHeight).clamp(
-          minChildSize + 0.01,
+        final minVisible = (minSheetHeight / height).clamp(0.20, 0.55);
+        final maxVisible = (maxSheetHeight / height).clamp(
+          minVisible + 0.01,
           0.92,
         );
+        double sheetSize(double visible) =>
+            (visible * height + bottomInset) / constraints.maxHeight;
+        final minChildSize = sheetSize(minVisible);
+        final maxChildSize = sheetSize(maxVisible);
         final inlineEventsToggleExtent =
             minChildSize +
             ((maxChildSize - minChildSize) * _inlineEventsThreshold);
@@ -183,6 +189,7 @@ class _CustomCalendarState extends State<CustomCalendar> {
                     return _CalendarEventSheet(
                       controller: _controller,
                       scrollController: scrollController,
+                      bottomInset: bottomInset,
                     );
                   },
                 ),
@@ -269,81 +276,146 @@ class _AboveSheetLayout extends SingleChildLayoutDelegate {
       maxSize != oldDelegate.maxSize;
 }
 
+/// The selected day's events, on a raised sheet under the month on phones and
+/// on a card beside it on wide windows.
 class _CalendarEventSheet extends StatelessWidget {
   const _CalendarEventSheet({
     required this.controller,
     this.scrollController,
     this.showHandle = true,
+    this.bottomInset = 0,
   });
+
+  static const _radius = 24.0;
+  static const _padding = 20.0;
 
   final CustomCalendarController controller;
   final ScrollController? scrollController;
   final bool showHandle;
 
+  /// How far the sheet runs on behind the floating tab bar, which its list
+  /// leaves clear at the end.
+  final double bottomInset;
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final radius = showHandle
+        ? const BorderRadius.vertical(top: Radius.circular(_radius))
+        : BorderRadius.circular(_radius);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: context.colors.surface,
-        border: Border(top: BorderSide(color: context.colors.mutedSurface)),
-        boxShadow: const [
+        borderRadius: radius,
+        boxShadow: [
           BoxShadow(
-            color: Color(0x146F6F6F),
-            blurRadius: 16,
-            offset: Offset(0, -2),
+            color: dark ? const Color(0x47000000) : const Color(0x141F2937),
+            blurRadius: 24,
+            // A sheet rises from the foot of the page; a card sits on it.
+            offset: Offset(0, showHandle ? -4 : 8),
           ),
         ],
       ),
-      child: CustomScrollView(
-        controller: scrollController,
-        slivers: [
-          if (showHandle)
-            const SliverToBoxAdapter(
-              child: AppBottomSheetHandle(topPadding: 8, bottomPadding: 14),
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.border.withValues(alpha: .8)),
+          borderRadius: radius,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            PinnedHeaderSliver(
+              child: ColoredBox(
+                color: colors.surface,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showHandle)
+                      const AppBottomSheetHandle(
+                        topPadding: 10,
+                        bottomPadding: 12,
+                      )
+                    else
+                      const SizedBox(height: _padding),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        _padding,
+                        0,
+                        _padding,
+                        14,
+                      ),
+                      child: Obx(
+                        () => _SelectedDayTitle(controller.currentDateTime),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          if (!showHandle)
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Obx(() {
-                final selectedDate = controller.currentDateTime;
-                return Text(
-                  _formatSelectedDate(selectedDate),
-                  style: TextStyle(
-                    color: context.colors.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    height: 1.60,
-                  ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                _padding,
+                0,
+                _padding,
+                24 + bottomInset,
+              ),
+              sliver: Obx(() {
+                final events = controller.getEventsByDay(
+                  controller.currentDateTime,
+                );
+                if (events.isEmpty) {
+                  return const SliverToBoxAdapter(
+                    child: CustomCalendarEventCard(null),
+                  );
+                }
+                return SliverList.separated(
+                  itemCount: events.length,
+                  itemBuilder: (_, index) =>
+                      CustomCalendarEventCard(events[index]),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                 );
               }),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 4)),
-          Obx(() {
-            final events = controller.getEventsByDay(
-              controller.currentDateTime,
-            );
-            if (events.isEmpty) {
-              return const SliverToBoxAdapter(
-                child: CustomCalendarEventCard(null),
-              );
-            }
-
-            return SliverList(
-              delegate: SliverChildBuilderDelegate((_, index) {
-                return CustomCalendarEventCard(events[index]);
-              }, childCount: events.length),
-            );
-          }),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
 
-  String _formatSelectedDate(DateTime date) {
-    return "${date.month}월 ${date.day}일 (${AppUtils.weekDay2Text(date.weekday)})";
+/// The selected date, with its weekday set back beside it.
+class _SelectedDayTitle extends StatelessWidget {
+  const _SelectedDayTitle(this.date);
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '${date.month}월 ${date.day}일'),
+          TextSpan(
+            text: '  ${AppUtils.weekDay2Text(date.weekday)}요일',
+            style: TextStyle(
+              color: colors.muted,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0,
+            ),
+          ),
+        ],
+      ),
+      style: TextStyle(
+        color: colors.text,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -.4,
+        height: 1.40,
+      ),
+    );
   }
 }

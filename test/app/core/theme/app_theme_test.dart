@@ -233,18 +233,15 @@ void main() {
         home: Scaffold(body: CustomCalendarEventCard(event)),
       ),
     );
-    final card = tester
-        .widgetList<Container>(
-          find.descendant(
+    final card = tester.widget<Material>(
+      find
+          .descendant(
             of: find.byType(CustomCalendarEventCard),
-            matching: find.byType(Container),
-          ),
-        )
-        .firstWhere((widget) => widget.decoration is BoxDecoration);
-    expect(
-      (card.decoration! as BoxDecoration).color,
-      AppPalette.dark.calendarPink,
+            matching: find.byType(Material),
+          )
+          .first,
     );
+    expect(card.color, AppPalette.dark.calendarPink);
     expect(event.color, AppColors.cal2);
     expect(
       tester.widget<Text>(find.text('저장된 일정')).style!.color,
