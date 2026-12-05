@@ -9,6 +9,9 @@ class CalendarEvent {
   final Color color;
   final String url;
 
+  /// 행사 기간이 없는 행사(공모전·서포터즈)는 모집 기간으로 그린다.
+  final bool isRecruitmentPeriod;
+
   late final DateTime startDay = AppUtils.calendarDay(startDate);
   late final DateTime endDay = AppUtils.calendarDay(endDate);
 
@@ -21,5 +24,6 @@ class CalendarEvent {
     required this.endDate,
     required this.color,
     required this.url,
+    this.isRecruitmentPeriod = false,
   });
 }

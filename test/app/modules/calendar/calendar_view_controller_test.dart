@@ -135,6 +135,24 @@ void main() {
     },
   );
 
+  test('contests without an event period span their recruitment period', () {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final page = CustomCalendarController(month);
+    final event = Event.fromJson({
+      'id': 1017,
+      'startAt': null,
+      'endAt': null,
+      'recruitmentStartAt': '2026-11-03T00:00:00',
+      'recruitmentEndAt': '2026-11-05T23:59:00',
+    });
+    page.events = calendar.events2CalendarEvents([event]);
+    expect(page.getEventsByDay(DateTime(2026, 11, 2)), isEmpty);
+    expect(page.getEventsByDay(DateTime(2026, 11, 3)), hasLength(1));
+    final shown = page.getEventsByDay(DateTime(2026, 11, 5)).single;
+    expect(shown.isRecruitmentPeriod, isTrue);
+    expect(page.getEventsByDay(DateTime(2026, 11, 6)), isEmpty);
+  });
+
   test(
     'only the cache owner sees their bookmarks, even before logout cleanup',
     () async {

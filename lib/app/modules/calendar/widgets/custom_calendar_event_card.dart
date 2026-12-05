@@ -89,7 +89,7 @@ class _EventMetadataColumn extends StatelessWidget {
           ),
         ),
         Text(
-          '${_formatDateTime(event.startDate)} ~ ${_formatDateTime(event.endDate)}',
+          _periodText,
           style: TextStyle(
             color: context.colors.icon,
             fontSize: 10,
@@ -99,6 +99,16 @@ class _EventMetadataColumn extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  String get _periodText {
+    final start = _formatDateTime(event.startDate);
+    final period = '$start ~ ${_formatDateTime(event.endDate)}';
+    if (!event.isRecruitmentPeriod) return period;
+    // 모집 시작이 없는 공모전은 마감 시각 하나만 있다.
+    return event.startDate.isAtSameMomentAs(event.endDate)
+        ? '신청 마감 · $start'
+        : '모집 · $period';
   }
 
   String _formatDateTime(DateTime dt) {
