@@ -170,6 +170,17 @@ void main() {
     },
   );
 
+  testWidgets('phone agenda follows a resized window', (tester) async {
+    await show(tester, const Size(392, 600));
+    await show(tester, const Size(392, 700));
+    final agenda = tester.getRect(find.byType(CustomScrollView));
+    expect(
+      tester.getRect(find.byType(SingleChildScrollView)).bottom,
+      closeTo(agenda.top, 1),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Duo calendar and agenda stay on opposite sides of the fold', (
     tester,
   ) async {

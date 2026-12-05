@@ -145,20 +145,17 @@ class _CustomCalendarState extends State<CustomCalendar> {
           screenLeft: layout.contentBounds.left,
           child: Stack(
             children: [
-              AnimatedBuilder(
-                animation: _sheetController,
-                child: _calendar(
-                  weekStarts,
-                  showInlineEvents: _showInlineEvents,
-                ),
-                builder: (context, child) => Positioned.fill(
-                  bottom:
-                      (_sheetController.isAttached
-                              ? _sheetController.size
-                              : minChildSize)
-                          .clamp(minChildSize, maxChildSize) *
-                      constraints.maxHeight,
-                  child: child!,
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _AboveSheetLayout(
+                    sheet: _sheetController,
+                    minSize: minChildSize,
+                    maxSize: maxChildSize,
+                  ),
+                  child: _calendar(
+                    weekStarts,
+                    showInlineEvents: _showInlineEvents,
+                  ),
                 ),
               ),
               NotificationListener<DraggableScrollableNotification>(
@@ -235,6 +232,41 @@ class _CustomCalendarState extends State<CustomCalendar> {
       ),
     ),
   );
+}
+
+/// Fits the month into the room the agenda sheet leaves above it.
+///
+/// It follows the sheet in layout rather than by rebuilding: the sheet also
+/// moves while it is being rebuilt, as when the window is resized, and a
+/// rebuild requested then would come in the middle of one.
+class _AboveSheetLayout extends SingleChildLayoutDelegate {
+  _AboveSheetLayout({
+    required this.sheet,
+    required this.minSize,
+    required this.maxSize,
+  }) : super(relayout: sheet);
+
+  final DraggableScrollableController sheet;
+  final double minSize;
+  final double maxSize;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = (sheet.isAttached ? sheet.size : minSize).clamp(
+      minSize,
+      maxSize,
+    );
+    return BoxConstraints.tightFor(
+      width: constraints.maxWidth,
+      height: constraints.maxHeight * (1 - size),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_AboveSheetLayout oldDelegate) =>
+      sheet != oldDelegate.sheet ||
+      minSize != oldDelegate.minSize ||
+      maxSize != oldDelegate.maxSize;
 }
 
 class _CalendarEventSheet extends StatelessWidget {
