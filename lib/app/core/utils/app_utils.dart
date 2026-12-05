@@ -43,9 +43,52 @@ class AppUtils {
     return dt1.day == dt2.day && dt1.month == dt2.month && dt1.year == dt2.year;
   }
 
+  /// Starts the app over from the splash, with a new session.
+  ///
+  /// The splash first comes in as usual, as a stand-in without its binding,
+  /// over the old session's screens: they stay on until it is fully in, and
+  /// redraw from that session's controllers. Only once they are gone is the
+  /// session cleared and the splash itself, which starts the new session, put
+  /// in its stand-in's place.
   static Future<void> resetApp({Object? arguments}) async {
+    final splash = Get.routeTree.matchRoute(Routes.SPLASH).route!;
+    final screens = <TransitionRoute<dynamic>>[];
+    Get.key.currentState!.pushAndRemoveUntil(
+      GetPageRoute<void>(
+        page: splash.page,
+        // Named for GetX, so the app is on the splash, but without settings,
+        // so analytics counts the splash once.
+        routeName: Routes.SPLASH,
+        opaque: splash.opaque,
+        curve: splash.curve,
+        alignment: splash.alignment,
+        transition: splash.transition,
+        customTransition: splash.customTransition,
+        transitionDuration:
+            splash.transitionDuration ?? Get.defaultTransitionDuration,
+        showCupertinoParallax: splash.showCupertinoParallax,
+        popGesture: splash.popGesture,
+        gestureWidth: splash.gestureWidth,
+        fullscreenDialog: splash.fullscreenDialog,
+      ),
+      (screen) {
+        if (screen is TransitionRoute) screens.add(screen);
+        return false;
+      },
+    );
+    // A screen's route completes once all of its widgets are gone.
+    await Future.wait([for (final screen in screens) screen.completed]);
+
     await Get.deleteAll(force: true);
-    Get.offAllNamed(Routes.SPLASH, arguments: arguments);
+    Get.offAll<void>(
+      splash.page,
+      routeName: Routes.SPLASH,
+      arguments: arguments,
+      binding: splash.binding,
+      opaque: splash.opaque,
+      transition: Transition.noTransition,
+      duration: Duration.zero,
+    );
   }
 
   /// Appends the source without decoding the organizer's query: decoding
