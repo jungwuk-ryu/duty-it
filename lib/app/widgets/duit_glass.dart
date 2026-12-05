@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 enum DuitGlassStyle { regular, selection, compact }
@@ -99,6 +100,93 @@ class DuitGlass extends StatelessWidget {
     );
     // A tab's selection refracts its containing bar. Both layers stay inside
     // the bar's bounded capture instead of copying the screen independently.
-    return selected ? glass : LiquidGlassCapture(child: glass);
+    if (selected) return glass;
+    return _RepaintWhileArriving(
+      route: ModalRoute.of(context),
+      child: LiquidGlassCapture(child: glass),
+    );
+  }
+}
+
+/// Paints its child again as its route moves, while the child was last
+/// painted off the screen.
+///
+/// A [LiquidGlassCapture] that is clipped away paints nothing, its child
+/// included, and a route moves its page without painting it again. Glass that
+/// a route slides in from off the screen, such as an action at the far edge of
+/// a page, would otherwise stay blank until something else repainted it.
+class _RepaintWhileArriving extends SingleChildRenderObjectWidget {
+  const _RepaintWhileArriving({required this.route, required super.child});
+
+  final ModalRoute<Object?>? route;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRepaintWhileArriving(route);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderRepaintWhileArriving renderObject,
+  ) {
+    renderObject.route = route;
+  }
+}
+
+class _RenderRepaintWhileArriving extends RenderProxyBox {
+  _RenderRepaintWhileArriving(this._route);
+
+  ModalRoute<Object?>? _route;
+  set route(ModalRoute<Object?>? value) {
+    if (identical(value, _route)) return;
+    if (attached) _follow(false);
+    _route = value;
+    if (attached) _follow(true);
+  }
+
+  /// Whether the child was off the screen when it was last painted.
+  bool _offScreen = false;
+
+  // Repaints only the glass, not the page around it.
+  @override
+  bool get isRepaintBoundary => true;
+
+  /// Starts or stops following the route as it enters, leaves, or is covered.
+  void _follow(bool follow) {
+    for (final animation in [_route?.animation, _route?.secondaryAnimation]) {
+      if (follow) {
+        animation?.addListener(_moved);
+      } else {
+        animation?.removeListener(_moved);
+      }
+    }
+  }
+
+  void _moved() {
+    if (_offScreen) markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _follow(true);
+  }
+
+  @override
+  void detach() {
+    _follow(false);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (owner?.rootNode case final RenderView view) {
+      final bounds = MatrixUtils.transformRect(
+        getTransformTo(null),
+        Offset.zero & size,
+      );
+      _offScreen = !bounds.overlaps(Offset.zero & view.size);
+    }
+    super.paint(context, offset);
   }
 }

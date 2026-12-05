@@ -84,4 +84,55 @@ void main() {
     expect(toggled, [1, 2]);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('glass a route slides in from off the screen is painted', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final navigator = GlobalKey<NavigatorState>();
+    var paints = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        home: const Scaffold(),
+      ),
+    );
+
+    // An action at the far edge of a page, as the page slides in from the
+    // right.
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: Align(
+            alignment: Alignment.topRight,
+            child: DuitGlass(
+              child: CustomPaint(
+                size: const Size.square(48),
+                painter: _PaintCounter(() => paints++),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(paints, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _PaintCounter extends CustomPainter {
+  _PaintCounter(this.onPaint);
+
+  final VoidCallback onPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint();
+
+  @override
+  bool shouldRepaint(_PaintCounter oldDelegate) => false;
 }
