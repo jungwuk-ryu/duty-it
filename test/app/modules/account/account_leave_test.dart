@@ -66,6 +66,9 @@ void main() {
         ],
       ),
     );
+    // Withdrawal sits at the foot of the page, below the fold here.
+    await tester.ensureVisible(find.text(row));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(row));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(AppNormalButton, action));

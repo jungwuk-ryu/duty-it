@@ -10,7 +10,9 @@ import 'package:get/get.dart';
 
 class AccountViewController extends GetxController {
   final AuthService _authService = Get.find<AuthService>();
-  String get providerName => _authService.getLastUsedProvider().displayName;
+
+  /// The service the member signs in with.
+  SocialProvider get provider => _authService.getLastUsedProvider();
 
   /// The profile kept on screen while its account logs out or withdraws:
   /// the app restarts once that is done, and the screen goes with it as it
@@ -30,8 +32,14 @@ class AccountViewController extends GetxController {
     await Get.find<ApiClient>().getCurrentUser();
   }
 
+  /// Null until the profile loads.
+  String? get nickname => _user?.nickname;
+
+  /// The address of the signed-in account; null until the profile loads.
+  String? get email => _user?.email;
+
   String getUserName() {
-    return _user?.nickname ?? '불러오지 못했어요 :(';
+    return nickname ?? '불러오지 못했어요 :(';
   }
 
   void onUserNameEditButtonClicked() {
@@ -54,10 +62,6 @@ class AccountViewController extends GetxController {
   Future<bool> isNicknameAvailable(String nickname) async {
     return await Get.find<ApiClient>().isNicknameAvailable(nickname)
         is RequestSuccess;
-  }
-
-  String getAccountId() {
-    return _user?.email ?? '불러오지 못했어요 :(';
   }
 
   Future<void> logout() async {
