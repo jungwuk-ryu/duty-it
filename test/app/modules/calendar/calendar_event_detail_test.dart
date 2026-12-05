@@ -1,13 +1,14 @@
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
-import 'package:duty_it/app/modules/calendar/models/calendar_event.dart';
-import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_event_card.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
@@ -95,13 +96,12 @@ void main() {
       GetMaterialApp(
         theme: AppTheme.light,
         home: Scaffold(
-          body: CustomCalendarEventCard(
-            CalendarEvent(
+          body: CalendarEntryCard(
+            CalendarEntry(
+              type: CalendarEntryType.eventDays,
               title: _event.title,
               startDate: DateTime(2026, 12, 12, 15),
               endDate: DateTime(2026, 12, 12, 17),
-              color: AppColors.cal2,
-              url: _event.uri,
               event: _event,
             ),
           ),
@@ -109,12 +109,46 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byType(CustomCalendarEventCard));
+    await tester.tap(find.byType(CalendarEntryCard));
     await tester.pumpAndSettle();
 
     expect(find.byType(EventDetailView), findsOneWidget);
     expect(Get.currentRoute, '/events/7');
     expect(launcher.calls, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a job posting opens its page with the card\'s copy', (
+    tester,
+  ) async {
+    final job = JobPosting(
+      id: 9,
+      title: '병동 간호사',
+      companyName: '듀잇병원',
+      postedAt: DateTime(2026, 12, 1),
+    );
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        initialRoute: '/',
+        getPages: [
+          GetPage(
+            name: '/',
+            page: () => Scaffold(
+              body: CalendarEntryCard(CalendarEntry.forJob(job).single),
+            ),
+          ),
+          GetPage(name: Routes.JOB_DETAIL, page: () => const Text('채용 상세')),
+        ],
+      ),
+    );
+
+    await tester.tap(find.byType(CalendarEntryCard));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.JOB_DETAIL);
+    final shared = (Get.arguments as Map)['jobRx'] as Rx<JobPosting>;
+    expect(shared.value, same(job));
+    expect(launcher.calls, isEmpty);
   });
 }

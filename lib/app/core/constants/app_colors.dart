@@ -46,6 +46,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.calendarNeutral,
     required this.calendarPink,
     required this.calendarBlue,
+    required this.calendarGreen,
+    required this.positive,
   });
 
   final Color canvas;
@@ -65,6 +67,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color calendarPink;
   final Color calendarBlue;
 
+  /// The calendar's openings: when applications open or a posting goes up.
+  final Color calendarGreen;
+
+  /// An open or positive state, such as applications that have opened.
+  final Color positive;
+
   static const light = AppPalette(
     canvas: AppColors.white,
     surface: AppColors.white,
@@ -82,6 +90,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarNeutral: AppColors.cal1,
     calendarPink: AppColors.cal2,
     calendarBlue: AppColors.cal3,
+    calendarGreen: Color(0xFFE2F5EA),
+    positive: Color(0xFF0E7C4B),
   );
 
   static const dark = AppPalette(
@@ -101,15 +111,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarNeutral: Color(0xFF303238),
     calendarPink: Color(0xFF482C32),
     calendarBlue: Color(0xFF243A4C),
+    calendarGreen: Color(0xFF1F3A2C),
+    positive: Color(0xFF5CD49B),
   );
-
-  /// Calendar models keep their category color; resolve it when rendering.
-  Color calendarColor(Color color) => switch (color) {
-    AppColors.cal1 => calendarNeutral,
-    AppColors.cal2 => calendarPink,
-    AppColors.cal3 => calendarBlue,
-    _ => color,
-  };
 
   @override
   AppPalette copyWith({
@@ -129,6 +133,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? calendarNeutral,
     Color? calendarPink,
     Color? calendarBlue,
+    Color? calendarGreen,
+    Color? positive,
   }) => AppPalette(
     canvas: canvas ?? this.canvas,
     surface: surface ?? this.surface,
@@ -146,6 +152,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarNeutral: calendarNeutral ?? this.calendarNeutral,
     calendarPink: calendarPink ?? this.calendarPink,
     calendarBlue: calendarBlue ?? this.calendarBlue,
+    calendarGreen: calendarGreen ?? this.calendarGreen,
+    positive: positive ?? this.positive,
   );
 
   @override
@@ -168,6 +176,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
       calendarNeutral: Color.lerp(calendarNeutral, other.calendarNeutral, t)!,
       calendarPink: Color.lerp(calendarPink, other.calendarPink, t)!,
       calendarBlue: Color.lerp(calendarBlue, other.calendarBlue, t)!,
+      calendarGreen: Color.lerp(calendarGreen, other.calendarGreen, t)!,
+      positive: Color.lerp(positive, other.positive, t)!,
     );
   }
 }

@@ -33,5 +33,8 @@ abstract final class BookmarkSync {
     if (Get.isRegistered<BookmarkViewController>()) {
       Get.find<BookmarkViewController>().applyJobBookmark(jobId, isBookmarked);
     }
+    if (Get.isRegistered<CalendarViewController>()) {
+      Get.find<CalendarViewController>().applyJobBookmark(jobId, isBookmarked);
+    }
   }
 }

@@ -1,0 +1,246 @@
+import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
+import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
+
+/// What a date asks of the user, which sets its color: something to act on by
+/// then, something taking place, something opening, or their own plans.
+enum CalendarTone { deadline, event, opening, neutral }
+
+/// The kinds of dates the calendar marks, in the order a day lists them.
+enum CalendarEntryType {
+  recruitmentEnd('모집 마감', CalendarTone.deadline),
+  eventDays('행사', CalendarTone.event),
+  recruitmentStart('모집 시작', CalendarTone.opening),
+  device('내 캘린더', CalendarTone.neutral),
+  jobDeadline('채용 마감', CalendarTone.deadline),
+  jobPosted('신규 공고', CalendarTone.opening);
+
+  const CalendarEntryType(this.label, this.tone);
+
+  final String label;
+  final CalendarTone tone;
+
+  bool get isJob => this == jobDeadline || this == jobPosted;
+}
+
+/// One date on the calendar: the days an event runs, the moment its
+/// applications open or close, a job posting going up or closing, or an event
+/// of the device's own calendar.
+class CalendarEntry {
+  CalendarEntry({
+    required this.type,
+    required this.title,
+    required this.startDate,
+    required this.endDate,
+    this.event,
+    this.job,
+    this.deviceEventId,
+  });
+
+  /// Over a week, an event is a program, such as a semester of volunteering.
+  /// The month marks only its first day and the agenda lists it as ongoing on
+  /// the rest, so that long runs do not bury the dates in between.
+  static const programDays = 7;
+
+  final CalendarEntryType type;
+  final String title;
+
+  /// Korean wall times for Duit dates, device times for the device's own.
+  final DateTime startDate;
+  final DateTime endDate;
+
+  final Event? event;
+  final JobPosting? job;
+  final String? deviceEventId;
+
+  late final DateTime startDay = AppUtils.calendarDay(startDate);
+  late final DateTime endDay = AppUtils.calendarDay(endDate);
+
+  /// Days it runs, counting both ends.
+  int get dayCount => endDay.difference(startDay).inDays + 1;
+
+  bool get isProgram =>
+      type == CalendarEntryType.eventDays && dayCount > programDays;
+
+  /// The last day the month draws it on.
+  DateTime get lastDrawnDay => isProgram ? startDay : endDay;
+
+  bool includesDay(DateTime day) =>
+      !day.isBefore(startDay) && !day.isAfter(endDay);
+
+  /// Whether [day] falls in the middle of a program rather than on one of its
+  /// dates.
+  bool isOngoingOn(DateTime day) =>
+      isProgram && day != startDay && includesDay(day);
+
+  /// The same for the same date across reloads.
+  String get key =>
+      '${type.name}:${event?.id ?? job?.id ?? deviceEventId}:$startDate';
+
+  /// The order of one day's entries: by kind, then by time.
+  static int compareInDay(CalendarEntry a, CalendarEntry b) {
+    final byType = a.type.index.compareTo(b.type.index);
+    if (byType != 0) return byType;
+    final byTime = a.startDate.compareTo(b.startDate);
+    if (byTime != 0) return byTime;
+    return a.title.compareTo(b.title);
+  }
+
+  /// The dates of a Duit event: the days it runs, and when its applications
+  /// open and close.
+  static List<CalendarEntry> forEvent(
+    Event event, {
+    bool eventDays = true,
+    bool recruitment = true,
+  }) {
+    final entries = <CalendarEntry>[];
+    final start = event.startAt?.seoulWallTime;
+    if (eventDays && start != null) {
+      var end = (event.endAt ?? event.startAt!).seoulWallTime;
+      if (end.isBefore(start)) end = start;
+      entries.add(
+        CalendarEntry(
+          type: CalendarEntryType.eventDays,
+          title: event.title,
+          startDate: start,
+          endDate: end,
+          event: event,
+        ),
+      );
+    }
+    if (recruitment) {
+      final opens = event.recruitmentStartAt?.seoulWallTime;
+      final closes = event.recruitmentEndAt?.seoulWallTime;
+      // Applications that open and close on one day are marked once, by
+      // their deadline.
+      if (opens != null &&
+          (closes == null || !AppUtils.isSameDay(opens, closes))) {
+        entries.add(
+          _moment(
+            CalendarEntryType.recruitmentStart,
+            event.title,
+            opens,
+            event: event,
+          ),
+        );
+      }
+      if (closes != null) {
+        entries.add(
+          _moment(
+            CalendarEntryType.recruitmentEnd,
+            event.title,
+            closes,
+            event: event,
+          ),
+        );
+      }
+    }
+    return entries;
+  }
+
+  /// The dates of a job posting: when it went up and when it closes. One open
+  /// until filled has only the first.
+  static List<CalendarEntry> forJob(JobPosting job) {
+    final posted = job.postedAt?.seoulWallTime;
+    final closes = job.expiresAt?.seoulWallTime;
+    return [
+      if (posted != null &&
+          (closes == null || !AppUtils.isSameDay(posted, closes)))
+        _moment(CalendarEntryType.jobPosted, job.title, posted, job: job),
+      if (closes != null)
+        _moment(CalendarEntryType.jobDeadline, job.title, closes, job: job),
+    ];
+  }
+
+  /// An event of the device's calendar. An all-day event there ends at the
+  /// midnight after its last day.
+  static CalendarEntry forDeviceEvent(dcp.Event event) {
+    var end = event.endDate;
+    if (event.isAllDay &&
+        end.hour == 0 &&
+        end.minute == 0 &&
+        !AppUtils.isSameDay(event.startDate, end)) {
+      end = end.subtract(const Duration(minutes: 1));
+    }
+    return CalendarEntry(
+      type: CalendarEntryType.device,
+      title: event.title,
+      startDate: event.startDate,
+      endDate: end,
+      deviceEventId: event.eventId,
+    );
+  }
+
+  static CalendarEntry _moment(
+    CalendarEntryType type,
+    String title,
+    DateTime at, {
+    Event? event,
+    JobPosting? job,
+  }) => CalendarEntry(
+    type: type,
+    title: title,
+    startDate: at,
+    endDate: at,
+    event: event,
+    job: job,
+  );
+}
+
+/// One kind of entry on the selected day, as the agenda lists it.
+class CalendarAgendaSection {
+  const CalendarAgendaSection({
+    required this.key,
+    required this.label,
+    required this.tone,
+    required this.entries,
+    this.limit,
+  });
+
+  /// Postings can come by the dozen on a day, so their sections open with a
+  /// few; so do the programs running on through the day.
+  static const jobLimit = 3;
+  static const ongoingLimit = 2;
+
+  final String key;
+  final String label;
+  final CalendarTone tone;
+  final List<CalendarEntry> entries;
+
+  /// How many it lists before it is expanded, or null for all of them.
+  final int? limit;
+
+  /// Groups the entries of [day] by kind, with programs that only run on
+  /// through it last.
+  static List<CalendarAgendaSection> forDay(
+    DateTime day,
+    List<CalendarEntry> entries,
+  ) {
+    final ongoing = [
+      for (final entry in entries)
+        if (entry.isOngoingOn(day)) entry,
+    ];
+    return [
+      for (final type in CalendarEntryType.values)
+        if (entries.where((e) => e.type == type && !e.isOngoingOn(day))
+            case final ofType when ofType.isNotEmpty)
+          CalendarAgendaSection(
+            key: type.name,
+            label: type.label,
+            tone: type.tone,
+            entries: ofType.toList(),
+            limit: type.isJob ? jobLimit : null,
+          ),
+      if (ongoing.isNotEmpty)
+        CalendarAgendaSection(
+          key: 'ongoing',
+          label: '진행 중인 행사',
+          tone: CalendarTone.event,
+          entries: ongoing,
+          limit: ongoingLimit,
+        ),
+    ];
+  }
+}

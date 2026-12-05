@@ -1,0 +1,38 @@
+import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/models/app_setting.dart';
+import 'package:get/get.dart';
+
+/// A setting kept in memory alone, so that nothing a test changes is stored
+/// for the next one.
+class FakeSetting<T> implements AppSetting<T> {
+  FakeSetting(T value) : rxValue = Rx<T>(value);
+
+  @override
+  final Rx<T> rxValue;
+
+  @override
+  T get value => rxValue.value;
+
+  @override
+  set value(T value) => rxValue.value = value;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The calendar's settings at the app's defaults, in memory alone.
+class FakeAppSettings extends GetxService implements AppSettingsService {
+  @override
+  final includeDeviceEvents = FakeSetting(true);
+  @override
+  final calendarBookmarkedOnly = FakeSetting(true);
+  @override
+  final calendarEventDays = FakeSetting(true);
+  @override
+  final calendarRecruitment = FakeSetting(true);
+  @override
+  final calendarJobs = FakeSetting(true);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

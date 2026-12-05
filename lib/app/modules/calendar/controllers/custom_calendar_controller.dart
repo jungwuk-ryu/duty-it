@@ -1,75 +1,152 @@
 import 'dart:async';
 
-import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
-import 'package:duty_it/app/services/app_settings_service.dart';
-import 'package:duty_it/app/services/models/app_setting.dart';
-import 'package:duty_it/app/services/calendar_service.dart';
-import 'package:get/get.dart';
-import 'package:flutter/material.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/calendar/models/calendar_event.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+/// One month of the calendar: what it marks, and which of its days is
+/// selected.
 class CustomCalendarController {
-  final Rx<DateTime> _currentDateTime = DateTime.now().obs;
+  CustomCalendarController(this.calendarMonth);
+
   final DateTime calendarMonth;
-  DateTime get currentDateTime => _currentDateTime.value;
-  set currentDateTime(DateTime value) => _currentDateTime.value = value;
 
-  final RxList<CalendarEvent> _events = RxList();
-  final AppSetting _includeDeviceEventsSetting =
-      Get.find<AppSettingsService>().includeDeviceEvents;
-  StreamSubscription<dynamic>? _includeDeviceEventsSubscription;
-  StreamSubscription<int>? _deviceCalendarSubscription;
-
-  StreamSubscription<List<CalendarEvent>>? _eventsSubscription;
-  StreamSubscription<int>? _sessionSubscription;
   late final CalendarViewController _calendar =
       Get.find<CalendarViewController>();
+  AppSettingsService get _settings => Get.find<AppSettingsService>();
 
-  RxList<CalendarEvent> get events => _events;
-  set events(List<CalendarEvent> events) => _events.value = events;
+  /// What has loaded of the month, or null before anything has.
+  final Rxn<CalendarMonthData> data = Rxn();
 
-  CustomCalendarController(this.calendarMonth) {
-    if (!DateUtils.isSameMonth(currentDateTime, calendarMonth)) {
-      currentDateTime = DateUtils.dateOnly(calendarMonth).copyWith(day: 1);
+  /// The month's entries for the layers turned on.
+  final RxList<CalendarEntry> entries = RxList();
+
+  /// The entries on each day of the month, in the order the agenda lists
+  /// them.
+  final Rx<Map<DateTime, List<CalendarEntry>>> byDay = Rx(const {});
+
+  /// The marks the month draws for its entries.
+  final RxList<CalendarChip> chips = RxList();
+
+  /// The agenda sections opened in full on the selected day.
+  final RxSet<String> expanded = RxSet();
+
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  StreamSubscription<CalendarMonthData>? _loading;
+  String? _loadedScope;
+
+  /// Whether nothing can be shown yet: before the first answer, unless a
+  /// cache has already filled the month.
+  bool get isLoading {
+    final loaded = data.value;
+    return loaded == null || (!loaded.settled && entries.isEmpty);
+  }
+
+  DateTime get selectedDay => _calendar.selectedDayIn(calendarMonth);
+
+  bool isInMonth(DateTime day) => DateUtils.isSameMonth(day, calendarMonth);
+
+  /// Selects [day], turning to its month when it is one of the days shown
+  /// around this one.
+  void selectDay(DateTime day, {bool animate = true}) {
+    if (isInMonth(day)) {
+      _calendar.selectDay(day);
+    } else {
+      _calendar.showDay(day, animate: animate);
     }
   }
 
-  List<CalendarEvent> getEventsByDay(DateTime date) {
-    final day = AppUtils.calendarDay(date);
-    return events.where((event) => event.includesDay(day)).toList();
+  /// The entries on [day] of the month, in the order the agenda lists them.
+  List<CalendarEntry> entriesOn(DateTime day) =>
+      byDay.value[AppUtils.calendarDay(day)] ?? const [];
+
+  /// The first day of the month after [day] on which something begins, for a
+  /// day with nothing on it.
+  DateTime? nextDayWithEntries(DateTime day) {
+    final last = AppUtils.calendarDay(AppUtils.endOfMonth(calendarMonth));
+    DateTime? next;
+    for (final entry in entries) {
+      final start = entry.startDay;
+      if (!start.isAfter(day) || start.isAfter(last)) continue;
+      if (next == null || start.isBefore(next)) next = start;
+    }
+    return next;
   }
 
+  void retry() => _load();
+
   void init() {
-    _loadCalendarEvents();
-    _sessionSubscription = _calendar.sessionChanges.listen(
-      (_) => _loadCalendarEvents(),
-    );
-    _deviceCalendarSubscription = Get.find<CalendarService>().revision.listen((
-      _,
-    ) {
-      _loadCalendarEvents();
-    });
-    _includeDeviceEventsSubscription = _includeDeviceEventsSetting.rxValue
-        .listen((_) {
-          _loadCalendarEvents();
-        });
+    _load();
+    final deviceCalendar = Get.find<CalendarService>();
+    _subscriptions.addAll([
+      _calendar.sessionChanges.listen((_) => _load()),
+      deviceCalendar.revision.listen((_) => _load()),
+      _settings.includeDeviceEvents.rxValue.listen((_) => _load()),
+      _settings.calendarBookmarkedOnly.rxValue.listen((_) => _load()),
+      _settings.calendarJobs.rxValue.listen((on) {
+        if (on && data.value?.jobs == null) {
+          _load();
+        } else {
+          _rebuild();
+        }
+      }),
+      _settings.calendarEventDays.rxValue.listen((_) => _rebuild()),
+      _settings.calendarRecruitment.rxValue.listen((_) => _rebuild()),
+      _calendar.selectedDayChanges.listen((_) => expanded.clear()),
+    ]);
   }
 
   void dispose() {
-    _eventsSubscription?.cancel();
-    _sessionSubscription?.cancel();
-    _includeDeviceEventsSubscription?.cancel();
-    _deviceCalendarSubscription?.cancel();
+    _loading?.cancel();
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
   }
 
-  void _loadCalendarEvents() {
-    _eventsSubscription?.cancel();
-    events.clear();
-    _eventsSubscription = _calendar.getCalendarEvents(calendarMonth).listen((
-      updated,
-    ) {
-      events = updated;
+  /// Loads the month again. The previous account's or scope's events leave
+  /// at once; a reload for the same, such as after a bookmark, keeps them up
+  /// until the new ones arrive.
+  void _load() {
+    _loading?.cancel();
+    final scope = _calendar.scope;
+    if (scope != _loadedScope) {
+      _loadedScope = scope;
+      data.value = null;
+      _rebuild();
+    }
+    _loading = _calendar.loadMonth(calendarMonth).listen((loaded) {
+      data.value = loaded;
+      _rebuild();
     });
+  }
+
+  void _rebuild() {
+    final loaded = data.value;
+    final all = loaded == null
+        ? const <CalendarEntry>[]
+        : _calendar.entriesFor(loaded);
+    final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
+    final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
+    final days = <DateTime, List<CalendarEntry>>{};
+    for (final entry in all) {
+      var day = entry.startDay.isBefore(first) ? first : entry.startDay;
+      final end = entry.endDay.isAfter(last) ? last : entry.endDay;
+      while (!day.isAfter(end)) {
+        days.putIfAbsent(day, () => []).add(entry);
+        day = day.add(const Duration(days: 1));
+      }
+    }
+    for (final entries in days.values) {
+      entries.sort(CalendarEntry.compareInDay);
+    }
+    byDay.value = days;
+    chips.value = CalendarChip.forEntries(all);
+    entries.value = all;
   }
 }
