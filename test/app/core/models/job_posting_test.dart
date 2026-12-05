@@ -200,6 +200,25 @@ void main() {
       expect(job.title, '공고 이름');
     });
 
+    test('reads a calendar posting with its company at the top level', () {
+      final job = JobPosting.fromJson({
+        'id': 7030,
+        'wantedTitle': '병동 간호사 선생님 구합니다.',
+        'corpNm': ' 여기 한방병원 ',
+        'sourceType': 'WORK24',
+        'receiptCloseDt': '20261211',
+        'postedAt': '2026-10-12T00:00:00',
+        'expiresAt': '2026-12-11T00:00:00',
+        'isBookmarked': true,
+      });
+
+      expect(job.title, '병동 간호사 선생님 구합니다.');
+      expect(job.companyName, '여기 한방병원');
+      expect(job.postedAt, DateTime(2026, 10, 12));
+      expect(job.expiresAt, DateTime(2026, 12, 11));
+      expect(job.isBookmarked, isTrue);
+    });
+
     test('distinguishes ongoing close text from on-hire close text', () {
       final ongoingJob = JobPosting.fromJson({
         'id': 3,

@@ -39,6 +39,7 @@ class _Api extends ApiClient {
   Future<RequestResult<List<Event>>> getEventsForCalendar({
     required int year,
     required int month,
+    bool bookmarked = true,
     EventType? type,
   }) async {
     requests.add((year, month));
