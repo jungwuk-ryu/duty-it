@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
@@ -10,7 +9,6 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -79,7 +77,7 @@ class _Events extends HomeViewController with _SearchRequests {
 }
 
 class _Jobs extends JobViewController with _SearchRequests {
-  _Jobs(this.analytics);
+  _Jobs(this.analytics, FakeFirebaseAuth auth) : super(auth: auth);
   @override
   final FirebaseAnalytics analytics;
 }
@@ -92,14 +90,10 @@ class _Bookmarks extends BookmarkViewController with _SearchRequests {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
-  final directory = Directory.systemTemp.createTempSync('duit-search-focus-');
   late FakeFirebaseAuth firebaseAuth;
   late _Analytics analytics;
 
   setUpAll(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathChannel, (_) async => directory.path);
     await GetStorage.init(AppSettingsService.storageBoxName);
   });
 
@@ -120,9 +114,20 @@ void main() {
     await firebaseAuth.changes.close();
   });
 
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathChannel, null);
+  testWidgets('jobs reload their postings when an account signs in', (
+    tester,
+  ) async {
+    final probe = Get.put<JobViewController>(
+      _Jobs(analytics, firebaseAuth),
+    ) as _SearchRequests;
+    await tester.pump();
+    probe.requests.clear(); // Ignore the normal initial page load.
+
+    // A guest's postings carry no bookmarks, so the account reloads them.
+    firebaseAuth.signInAs('A');
+    expect(probe.requests, hasLength(1));
+    firebaseAuth.signInAs('A');
+    expect(probe.requests, hasLength(1));
   });
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
@@ -144,7 +149,9 @@ void main() {
             );
           })(),
           'jobs' => (() {
-            final controller = Get.put<JobViewController>(_Jobs(analytics));
+            final controller = Get.put<JobViewController>(
+              _Jobs(analytics, firebaseAuth),
+            );
             return (
               controller as _SearchRequests,
               controller.searchTextEditingController,

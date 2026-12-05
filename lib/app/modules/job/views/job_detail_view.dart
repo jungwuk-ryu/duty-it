@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/job/widgets/detail/job_detail_tab_bar.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ class JobDetailView extends StatefulWidget {
   State<JobDetailView> createState() => _JobDetailViewState();
 }
 
-class _JobDetailViewState extends State<JobDetailView> {
+class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   final JobDetailViewController controller =
       Get.find<JobDetailViewController>();
   final ScrollController _scrollController = ScrollController();
@@ -38,6 +39,10 @@ class _JobDetailViewState extends State<JobDetailView> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  // The posting came from a guest's list; reload its bookmark for the account.
+  @override
+  void onSignedIn() => controller.loadJobDetail();
 
   @override
   Widget build(BuildContext context) {

@@ -9,15 +9,25 @@ import 'package:duty_it/gen/assets.gen.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 
 class LoginViewController extends GetxController {
+  /// How long a finished login shows its check before the screen closes.
+  static const successHold = Duration(milliseconds: 420);
+
   NotificationFilterMode? _notificationFilterMode;
   bool _loginStarted = false;
-  final RxBool _isLogining = RxBool(false);
-  bool get isLogining => _isLogining.value;
-  set isLogining(v) => _isLogining.value = v;
+  final Rxn<SocialProvider> _activeProvider = Rxn<SocialProvider>();
+  final RxBool _succeeded = false.obs;
+
+  /// The provider being signed in with, or null while no login runs.
+  SocialProvider? get activeProvider => _activeProvider.value;
+  bool get isLogining => activeProvider != null;
+
+  /// Whether the login finished and the screen is about to close.
+  bool get succeeded => _succeeded.value;
 
   final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
 
@@ -36,19 +46,25 @@ class LoginViewController extends GetxController {
     if (isClosed) return;
 
     if (!_loginStarted && Get.find<AuthService>().isLoggined()) {
-      Get.offAllNamed(AppPages.INITIAL, arguments: _notificationFilterMode);
+      _leave();
+      return;
     }
 
     AssetLottie(Assets.lottie.loadingDots).load();
   }
 
+  /// Leaves without signing in.
+  void close() => _pop();
+
   Future<void> onLoginButtonTap(SocialProvider provider) async {
     if (isLogining) return;
     _loginStarted = true;
-    isLogining = true;
+    _activeProvider.value = provider;
+    HapticFeedback.lightImpact();
 
     _analytics.logLogin(loginMethod: provider.displayName);
 
+    var signedIn = false;
     try {
       var service = Get.find<AuthService>();
       var result = await service.socialLogin(provider);
@@ -60,7 +76,7 @@ class LoginViewController extends GetxController {
               .loginAndRefreshToken();
 
           if (rp is RequestSuccess) {
-            AppUtils.resetApp(arguments: _notificationFilterMode);
+            signedIn = true;
             _analytics.logEvent(
               name: "login_success",
               parameters: {'provider': provider.displayName},
@@ -98,7 +114,40 @@ class LoginViewController extends GetxController {
         parameters: {'provider': provider.displayName, 'error': e.toString()},
       );
     } finally {
-      isLogining = false;
+      if (!signedIn && !isClosed) _activeProvider.value = null;
+    }
+
+    if (signedIn) await _finish();
+  }
+
+  Future<void> _finish() async {
+    _succeeded.value = true;
+    HapticFeedback.mediumImpact();
+    // The check registers before the screen flows back.
+    await Future<void>.delayed(successHold);
+    if (!isClosed) _leave();
+  }
+
+  // Resumes the notification settings that asked for login in its place, or
+  // returns to the screen that opened login, which reloads for the account.
+  void _leave() {
+    final mode = _notificationFilterMode;
+    if (mode == null) {
+      _pop();
+      return;
+    }
+    if (Get.isSnackbarOpen) Get.closeAllSnackbars();
+    Get.offNamed(Routes.NOTIFICATION_FILTER, arguments: mode);
+  }
+
+  void _pop() {
+    // Get.back would only close an open snackbar and keep this screen.
+    if (Get.isSnackbarOpen) Get.closeAllSnackbars();
+    final navigator = Get.key.currentState;
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+    } else {
+      Get.offAllNamed(Routes.MAIN);
     }
   }
 }

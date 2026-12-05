@@ -15,6 +15,7 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,9 +27,15 @@ import 'package:synchronized/synchronized.dart';
 enum JobTab { job, bookmark }
 
 class JobViewController extends GetxController {
+  JobViewController({FirebaseAuth? auth}) : _firebaseAuth = auth;
+
   static const double _pullToRefreshTriggerFraction = 0.25;
   static const int _pageSize = 10;
   static const int _localFilterPageSize = 100;
+
+  final FirebaseAuth? _firebaseAuth;
+  FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
+  StreamSubscription<User?>? _authSubscription;
 
   FirebaseAnalytics get analytics => FirebaseAnalytics.instance;
   final ScrollController scrollController = ScrollController();
@@ -63,6 +70,7 @@ class JobViewController extends GetxController {
 
   final RxString searchQuery = ''.obs;
   final Lock _pageFetchLock = Lock();
+  int _pageRequestRevision = 0;
   final Set<int> _bookmarkRequests = {};
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
@@ -116,6 +124,21 @@ class JobViewController extends GetxController {
     ever(_filterService.filterRx, (_) => fetchNextPage(clearPage: true));
     ever(_sortingType, (_) => fetchNextPage(clearPage: true));
 
+    // Postings carry the account's bookmarks, so a login or logout under
+    // this screen reloads them.
+    var lastUid = _auth.currentUser?.uid;
+    _authSubscription = _auth.authStateChanges().listen((user) {
+      if (isClosed || lastUid == user?.uid) return;
+      lastUid = user?.uid;
+      _hasNewNotification.value = false;
+      if (selectedTab == JobTab.bookmark) {
+        selectedTab = JobTab.job;
+      } else {
+        fetchNextPage(clearPage: true);
+      }
+      checkNewNotification();
+    });
+
     checkNewNotification();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchNextPage(clearPage: true);
@@ -124,6 +147,7 @@ class JobViewController extends GetxController {
 
   @override
   void onClose() {
+    _authSubscription?.cancel();
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
@@ -240,13 +264,28 @@ class JobViewController extends GetxController {
   }
 
   Future<void> fetchNextPage({bool clearPage = false}) async {
-    if (!clearPage && pagingState.isLoading) return;
-    await _pageFetchLock.synchronized(
-      () async => _fetchNextPage(clearPage: clearPage),
-    );
+    if (isClosed || (!clearPage && pagingState.isLoading)) return;
+    final uid = _auth.currentUser?.uid;
+    final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
+    await _pageFetchLock.synchronized(() async {
+      if (!_isCurrentRequest(uid, revision)) return;
+      await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
+    });
   }
 
-  Future<void> _fetchNextPage({bool clearPage = false}) async {
+  // A page asked for before a sign-in or sign-out, a newer reload, or the
+  // app resetting on logout no longer belongs on screen: it is dropped
+  // rather than shown or reported as a failure.
+  bool _isCurrentRequest(String? uid, int revision) =>
+      !isClosed &&
+      revision == _pageRequestRevision &&
+      _auth.currentUser?.uid == uid;
+
+  Future<void> _fetchNextPage({
+    required bool clearPage,
+    required int revision,
+    required String? uid,
+  }) async {
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -297,6 +336,7 @@ class JobViewController extends GetxController {
           workRegions: filter.workRegions.toList(growable: false),
           employmentTypes: filter.employmentTypes.toList(growable: false),
         );
+        if (!_isCurrentRequest(uid, revision)) return;
 
         if (reqResult is! RequestSuccess<JobPostingsResponse>) {
           throw _JobPostingRequestFailure(reqResult as RequestFail);
@@ -336,21 +376,23 @@ class JobViewController extends GetxController {
       }
       FirebaseCrashlytics.instance.recordError(e, s);
     } finally {
-      if (hasError) {
-        if (preserveVisibleItems) {
-          pagingState = previousPagingState.copyWith(
-            error: previousPagingState.error,
-          );
-        } else {
-          pagingState = pagingState.copyWith(
-            keys: clearPage ? [] : const Omit(),
-            pages: clearPage ? [] : const Omit(),
-            error: true,
-          );
+      if (_isCurrentRequest(uid, revision)) {
+        if (hasError) {
+          if (preserveVisibleItems) {
+            pagingState = previousPagingState.copyWith(
+              error: previousPagingState.error,
+            );
+          } else {
+            pagingState = pagingState.copyWith(
+              keys: clearPage ? [] : const Omit(),
+              pages: clearPage ? [] : const Omit(),
+              error: true,
+            );
+          }
         }
-      }
 
-      pagingState = pagingState.copyWith(isLoading: false);
+        pagingState = pagingState.copyWith(isLoading: false);
+      }
     }
   }
 

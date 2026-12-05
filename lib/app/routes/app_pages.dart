@@ -1,3 +1,4 @@
+import 'package:duty_it/app/widgets/fluid_route_transition.dart';
 import 'package:get/get.dart';
 
 import '../modules/account/bindings/account_binding.dart';
@@ -36,6 +37,14 @@ class AppPages {
       name: _Paths.LOGIN,
       page: () => const LoginView(),
       binding: LoginBinding(),
+      // Login grows out of the control that asked for it and flows back
+      // into it, so the screen below stays where it was.
+      customTransition: FluidRouteTransition(),
+      transitionDuration: FluidRouteTransition.duration,
+      showCupertinoParallax: false,
+      // Keeps the screen below laid out, so closing does not wait a frame on
+      // rebuilding it and lose the start of the motion.
+      opaque: false,
     ),
     GetPage(
       name: _Paths.SPLASH,

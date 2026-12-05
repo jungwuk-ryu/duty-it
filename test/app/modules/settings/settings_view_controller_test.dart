@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -32,20 +31,10 @@ class FakeApiClient extends ApiClient {
 void main() {
   // Parallel test runs share the system temp root; a shared box file there
   // fails GetStorage's non-blocking lock in whichever run flushes second.
-  final storage = Directory.systemTemp.createTempSync('duit-settings-');
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const authBoxName = 'settingsAuthServiceTestBox';
 
   setUpAll(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, (methodCall) async {
-          if (methodCall.method == 'getApplicationDocumentsDirectory') {
-            return storage.path;
-          }
-          return null;
-        });
-
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (methodCall) async {
           if (methodCall.method == 'HapticFeedback.vibrate') {
@@ -66,10 +55,7 @@ void main() {
 
   tearDownAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
-    storage.deleteSync(recursive: true);
   });
 
   test(

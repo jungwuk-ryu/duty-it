@@ -66,7 +66,12 @@ class ApiClient extends GetConnect {
 
       final uid = _requestUid();
       final deviceRequest = path.contains('/v1/users/device/');
-      if (deviceRequest && uid != null && uid != _tokenUid) {
+      // An account's first request, such as a list reloading the moment it
+      // signs in, starts that account's login: sent anonymous, it would get
+      // a guest's answer, such as postings without their bookmarks.
+      if (uid != null &&
+          uid != _tokenUid &&
+          (deviceRequest || _loginUid != uid)) {
         await loginAndRefreshToken();
       } else if (_loginUid == uid) {
         await _loginFuture;
