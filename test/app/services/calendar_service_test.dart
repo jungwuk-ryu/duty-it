@@ -1,29 +1,15 @@
-import 'dart:io';
 import 'package:device_calendar_plus/device_calendar_plus.dart';
 
 import 'package:duty_it/app/services/calendar_service.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import '../../helpers/fake_device_calendar.dart';
 
 void main() {
-  // Parallel test runs share the system temp root; a shared box file there
-  // fails GetStorage's non-blocking lock in whichever run flushes second.
-  final storage = Directory.systemTemp.createTempSync('duit-calendar-');
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
 
   setUpAll(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, (methodCall) async {
-          if (methodCall.method == 'getApplicationDocumentsDirectory') {
-            return storage.path;
-          }
-          return null;
-        });
-
     await GetStorage.init(CalendarService.registeredEventsBoxName);
   });
 
@@ -33,12 +19,6 @@ void main() {
   });
 
   tearDown(Get.reset);
-
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, null);
-    storage.deleteSync(recursive: true);
-  });
 
   test('service methods can read storage immediately after registration', () {
     final service = Get.put(CalendarService());

@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
@@ -65,11 +64,9 @@ class _Main extends GetxController implements MainViewController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
   const permissionChannel = MethodChannel(
     'flutter.baseflow.com/permissions/methods',
   );
-  final directory = Directory.systemTemp.createTempSync('duit-guest-settings-');
   late _Auth auth;
   late _Calendar calendar;
   late _Main main;
@@ -77,8 +74,6 @@ void main() {
   late List<String> notificationPermissionCalls;
 
   setUpAll(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathChannel, (_) async => directory.path);
     await GetStorage.init(AppSettingsService.storageBoxName);
   });
 
@@ -102,11 +97,6 @@ void main() {
     Get.reset();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionChannel, null);
-  });
-
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathChannel, null);
   });
 
   Widget app() => GetMaterialApp(

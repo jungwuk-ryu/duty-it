@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
@@ -16,7 +15,6 @@ import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -126,21 +124,12 @@ class _Api extends ApiClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
   late HomeViewController controller;
   late _FirebaseAuth firebaseAuth;
   late _Api api;
   late SearchFilterService filters;
 
   setUpAll(() async {
-    final storageDirectory = await Directory.systemTemp.createTemp(
-      'duit_host_events_',
-    );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          pathProvider,
-          (_) async => storageDirectory.path,
-        );
     await GetStorage.init(SearchFilterService.storageBoxName);
     await GetStorage.init(HomeViewCache.boxName);
   });
@@ -163,11 +152,6 @@ void main() {
   tearDown(() async {
     controller.onClose();
     Get.reset();
-  });
-
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProvider, null);
   });
 
   const host = Host(id: 60, name: '한국재활간호학회');

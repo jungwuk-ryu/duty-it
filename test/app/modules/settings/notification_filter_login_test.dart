@@ -1,6 +1,5 @@
 // ignore_for_file: depend_on_referenced_packages
 
-import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -75,10 +74,8 @@ class _Api extends ApiClient {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const analytics = MethodChannel('plugins.flutter.io/firebase_analytics');
-  const paths = MethodChannel('plugins.flutter.io/path_provider');
   const logEventChannel =
       'dev.flutter.pigeon.firebase_analytics_platform_interface.FirebaseAnalyticsHostApi.logEvent';
-  late Directory storage;
   String? uid;
   var reads = 0;
   var permissions = 0;
@@ -87,7 +84,6 @@ void main() {
   setUpAll(() async {
     setupFirebaseCoreMocks();
     await Firebase.initializeApp();
-    storage = await Directory.systemTemp.createTemp('duit-login-return-');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(analytics, (_) async => null);
@@ -95,7 +91,6 @@ void main() {
       logEventChannel,
       (_) async => const StandardMessageCodec().encodeMessage([null]),
     );
-    messenger.setMockMethodCallHandler(paths, (_) async => storage.path);
     PackageInfo.setMockInitialValues(
       appName: '듀잇',
       packageName: 'com.dutyit.app',
@@ -107,13 +102,11 @@ void main() {
       SplashViewController.storageBoxNames.map(GetStorage.init),
     );
   });
-  tearDownAll(() async {
+  tearDownAll(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(analytics, null);
     messenger.setMockMessageHandler(logEventChannel, null);
-    messenger.setMockMethodCallHandler(paths, null);
-    await storage.delete(recursive: true);
   });
   setUp(() {
     Get.reset();
