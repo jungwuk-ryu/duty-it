@@ -264,6 +264,35 @@ void main() {
   });
 
   test(
+    'contests without an event period are marked by their recruitment dates',
+    () async {
+      Get.put(CalendarViewController(auth: auth));
+      api.events = () async => [
+        Event.fromJson({
+          'id': 1017,
+          'title': '간호 공모전',
+          'startAt': null,
+          'endAt': null,
+          'recruitmentStartAt': '2026-11-03T00:00:00',
+          'recruitmentEndAt': '2026-11-05T23:59:00',
+        }),
+      ];
+
+      final page = await open(month);
+      List<CalendarEntryType> on(int day) => [
+        for (final entry in page.entriesOn(DateTime(2026, 11, day))) entry.type,
+      ];
+
+      // Its dates read as when applications open and close, not event days.
+      expect(on(2), isEmpty);
+      expect(on(3), [CalendarEntryType.recruitmentStart]);
+      expect(on(4), isEmpty);
+      expect(on(5), [CalendarEntryType.recruitmentEnd]);
+      expect(on(6), isEmpty);
+    },
+  );
+
+  test(
     'only the cache owner sees their bookmarks, even before logout cleanup',
     () async {
       final box = GetStorage('calendarCache');
