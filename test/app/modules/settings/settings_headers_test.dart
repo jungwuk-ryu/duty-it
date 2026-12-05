@@ -20,7 +20,12 @@ class _Settings extends SettingsViewController {
   void onInit() {}
   final include = false.obs;
   @override
-  bool get canManageNotifications => true;
+  bool get isSignedIn => true;
+  final name = '듀잇'.obs;
+  @override
+  String? get accountName => name.value;
+  @override
+  String? get accountEmail => 'review@example.test';
   @override
   bool get includeDeviceEvents => include.value;
 }
@@ -122,4 +127,37 @@ void main() {
       );
     }
   }
+
+  testWidgets('app settings fits 2x text on a small phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        builder: (_, child) =>
+            DuoLayoutScope(data: const DuoLayoutData(), child: child!),
+        home: const SettingsView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // The footer follows the groups instead of overlapping them.
+    final footer = find.textContaining('신고번호');
+    await tester.scrollUntilVisible(
+      footer,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(footer).dy,
+      greaterThan(tester.getBottomLeft(find.text('오픈소스 라이선스')).dy),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
