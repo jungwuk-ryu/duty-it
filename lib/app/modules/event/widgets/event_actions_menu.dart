@@ -68,12 +68,14 @@ class _EventActionsMenuState extends State<EventActionsMenu> {
           widget.event.isBookmarked ? '북마크 해제' : '북마크',
           enabled: !widget.bookmarkBusy,
         ),
-        _item(
-          _EventAction.calendar,
-          Icons.event_available_outlined,
-          _calendarBusy ? '캘린더 확인 중…' : '캘린더에 추가',
-          enabled: !_calendarBusy,
-        ),
+        // 행사 기간이 없는 행사(공모전·서포터즈)는 저장할 일시가 없다.
+        if (widget.event.hasEventPeriod)
+          _item(
+            _EventAction.calendar,
+            Icons.event_available_outlined,
+            _calendarBusy ? '캘린더 확인 중…' : '캘린더에 추가',
+            enabled: !_calendarBusy,
+          ),
       ],
     );
   }

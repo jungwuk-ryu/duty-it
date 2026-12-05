@@ -20,7 +20,7 @@ class EventCalendarDraft {
   });
 
   static EventCalendarDraft? fromEvent(Event event) {
-    if (event.startAt == null) return null;
+    if (!event.hasEventPeriod) return null;
     final start = event.startAt!.eventInstantUtc;
     final suppliedEnd = event.endAt?.eventInstantUtc;
     return EventCalendarDraft(
