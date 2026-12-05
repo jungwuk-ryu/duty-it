@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/settings/controllers/settings_view_controlle
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/views/notification_settings_view.dart';
 import 'package:duty_it/app/modules/settings/views/settings_view.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -41,13 +42,15 @@ class _Notifications extends NotificationSettingsController {
 
 class _Account extends GetxController implements AccountViewController {
   final name = '듀잇'.obs;
-  final email = 'review@example.test'.obs;
+  final mail = 'review@example.test'.obs;
   @override
-  String get providerName => 'Google';
+  SocialProvider get provider => SocialProvider.google;
+  @override
+  String? get nickname => name.value;
+  @override
+  String? get email => mail.value;
   @override
   String getUserName() => name.value;
-  @override
-  String getAccountId() => email.value;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
