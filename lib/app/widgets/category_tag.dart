@@ -11,6 +11,13 @@ class CategoryTag extends StatelessWidget {
   final Color? backgroundColor;
   final Color? textColor;
 
+  /// Outlines the pill, as for a filter that is turned off.
+  final Color? borderColor;
+
+  /// Draws a smaller pill in the same tap area, for filters that sit lightly
+  /// above content rather than lead a page.
+  final bool compact;
+
   const CategoryTag({
     super.key,
     required this.isSelected,
@@ -20,6 +27,8 @@ class CategoryTag extends StatelessWidget {
     this.imageColor,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
+    this.compact = false,
   });
 
   @override
@@ -40,43 +49,49 @@ class CategoryTag extends StatelessWidget {
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Container(
-            decoration: BoxDecoration(
-              color: effectiveBackgroundColor,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Padding(
-              padding: EdgeInsetsGeometry.symmetric(
-                horizontal: 15,
-                vertical: 7,
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: compact ? 8 : 0),
+            child: Container(
+              decoration: BoxDecoration(
+                color: effectiveBackgroundColor,
+                border: borderColor == null
+                    ? null
+                    : Border.all(color: borderColor!),
+                borderRadius: BorderRadius.circular(24),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (imageAsset != null)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        AppAssetIcon(
-                          asset: imageAsset!,
-                          width: 16,
-                          height: 16,
-                          color: imageColor ?? effectiveTextColor,
-                        ),
-                        SizedBox(width: 4),
-                      ],
+              child: Padding(
+                padding: EdgeInsetsGeometry.symmetric(
+                  horizontal: compact ? 12 : 15,
+                  vertical: 7,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (imageAsset != null)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          AppAssetIcon(
+                            asset: imageAsset!,
+                            width: 16,
+                            height: 16,
+                            color: imageColor ?? effectiveTextColor,
+                          ),
+                          SizedBox(width: 4),
+                        ],
+                      ),
+                    Text(
+                      name,
+                      style: TextStyle(
+                        color: effectiveTextColor,
+                        fontWeight: FontWeight.w600,
+                        height: compact ? 1.40 : 1.60,
+                        fontSize: 13,
+                      ),
                     ),
-                  Text(
-                    name,
-                    style: TextStyle(
-                      color: effectiveTextColor,
-                      fontWeight: FontWeight.w600,
-                      height: 1.60,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
