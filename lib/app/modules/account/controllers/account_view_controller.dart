@@ -1,4 +1,5 @@
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/account/widgets/account_bottom_modal.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
@@ -10,6 +11,13 @@ import 'package:get/get.dart';
 class AccountViewController extends GetxController {
   final AuthService _authService = Get.find<AuthService>();
   String get providerName => _authService.getLastUsedProvider().displayName;
+
+  /// The profile kept on screen while its account logs out or withdraws:
+  /// the app restarts once that is done, and the screen goes with it as it
+  /// was, rather than showing the profile gone just before.
+  final Rxn<AppUser> _leavingUser = Rxn();
+
+  AppUser? get _user => _leavingUser.value ?? _authService.appUser;
 
   @override
   void onInit() {
@@ -23,7 +31,7 @@ class AccountViewController extends GetxController {
   }
 
   String getUserName() {
-    return _authService.appUser?.nickname ?? '불러오지 못했어요 :(';
+    return _user?.nickname ?? '불러오지 못했어요 :(';
   }
 
   void onUserNameEditButtonClicked() {
@@ -49,7 +57,7 @@ class AccountViewController extends GetxController {
   }
 
   String getAccountId() {
-    return _authService.appUser?.email ?? '불러오지 못했어요 :(';
+    return _user?.email ?? '불러오지 못했어요 :(';
   }
 
   Future<void> logout() async {
@@ -60,11 +68,11 @@ class AccountViewController extends GetxController {
         title: '로그아웃할까요?',
         content: '로그아웃하면 이 기기로 알림이 오지 않아요.',
         actionText: '로그아웃',
-        action: () async {
+        action: () => _leave(() async {
           await _authService.logout();
           AppUtils.resetApp();
           return true;
-        },
+        }),
       ),
     );
   }
@@ -77,12 +85,25 @@ class AccountViewController extends GetxController {
         title: '정말 탈퇴할까요?',
         content: '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요.',
         actionText: '탈퇴하기',
-        action: () async {
+        action: () => _leave(() async {
           final success = await _authService.withdraw();
           if (success) AppUtils.resetApp();
           return success;
-        },
+        }),
       ),
     );
+  }
+
+  /// Runs [change], which logs the account out of the app, with its profile
+  /// kept on screen. One that does not go through lets the profile follow the
+  /// account again.
+  Future<bool> _leave(Future<bool> Function() change) async {
+    _leavingUser.value = _authService.appUser;
+    var done = false;
+    try {
+      return done = await change();
+    } finally {
+      if (!done) _leavingUser.value = null;
+    }
   }
 }
