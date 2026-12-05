@@ -60,9 +60,12 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
     TextDirection direction = TextDirection.ltr,
     bool sideControls = false,
+    Event? event,
   }) async {
     final menu = EventActionsMenu(
-      event: Event(id: 42, title: '간호 학술대회', startAt: DateTime(2026, 10, 1, 9)),
+      event:
+          event ??
+          Event(id: 42, title: '간호 학술대회', startAt: DateTime(2026, 10, 1, 9)),
       bookmarkBusy: bookmarkBusy,
       onBookmarkTap: bookmark ?? () async {},
     );
@@ -384,6 +387,23 @@ void main() {
       expect(title, findsNothing);
     },
   );
+
+  testWidgets('events without an event period offer no calendar save', (
+    tester,
+  ) async {
+    Get.put<CalendarService>(FakeCalendarService());
+    await mount(
+      tester,
+      event: Event(
+        id: 1017,
+        title: '공모전',
+        recruitmentEndAt: DateTime(2026, 12, 20, 23, 59),
+      ),
+    );
+    await openMenu(tester);
+    expect(find.text('링크 복사'), findsOneWidget);
+    expect(find.text('캘린더에 추가'), findsNothing);
+  });
 
   testWidgets('saving requires calendar selection and explicit confirmation', (
     tester,

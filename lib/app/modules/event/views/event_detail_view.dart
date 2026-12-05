@@ -717,7 +717,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
       case 'PENDING':
         return '승인 대기';
     }
-    final end = event.endAt ?? event.startAt;
+    final end = event.finishesAt;
     return end != null && AppUtils.daysUntilKstDate(end) < 0 ? '종료' : '행사 안내';
   }
 
@@ -728,10 +728,10 @@ class _EventDetailViewState extends State<_EventDetailContent>
   }
 
   String _eventPeriod(Event event) {
-    final start = event.startAt?.seoulWallTime;
+    // 공모전·서포터즈처럼 모집 기간만 있는 행사. 신청 마감은 아래 줄에 나온다.
+    if (!event.hasEventPeriod) return '별도 행사 일정 없음';
+    final start = event.startAt!.seoulWallTime;
     final end = event.endAt?.seoulWallTime;
-    if (start == null && end == null) return '주최 페이지에서 확인해 주세요';
-    if (start == null) return '${_dateTime(end!)}까지';
     if (end == null || start.isAtSameMomentAs(end)) return _dateTime(start);
     if (DateUtils.isSameDay(start, end)) {
       return '${_dateTime(start)} – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
