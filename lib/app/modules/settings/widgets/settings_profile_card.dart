@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/modules/settings/widgets/profile_monogram.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:flutter/material.dart';
 
@@ -38,7 +39,7 @@ class SettingsProfileCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
               child: Row(
                 children: [
-                  _Monogram(name: signedIn ? displayName : null),
+                  ProfileMonogram(name: signedIn ? displayName : null),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -77,67 +78,6 @@ class SettingsProfileCard extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A brand-red disc with the member's initial; a neutral person for guests.
-class _Monogram extends StatelessWidget {
-  const _Monogram({this.name});
-
-  static const _size = 56.0;
-
-  final String? name;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name?.characters.first;
-    if (initial == null) {
-      return Container(
-        width: _size,
-        height: _size,
-        decoration: BoxDecoration(
-          color: context.colors.mutedSurface,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.person_rounded,
-          size: 30,
-          color: context.colors.disabled,
-        ),
-      );
-    }
-
-    return Container(
-      width: _size,
-      height: _size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE2655B), AppColors.main],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.main.withValues(alpha: .28),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ExcludeSemantics(
-        child: Text(
-          initial.toUpperCase(),
-          style: const TextStyle(
-            color: AppColors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            height: 1,
           ),
         ),
       ),
