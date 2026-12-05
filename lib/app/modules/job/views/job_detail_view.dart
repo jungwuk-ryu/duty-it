@@ -17,6 +17,7 @@ import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
 class JobDetailView extends StatefulWidget {
@@ -160,13 +161,29 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   void _scrollToSection(int index) {
     setState(() => _selectedTabIndex = index);
     final context = _sectionKeys[index].currentContext;
-    if (context == null) return;
+    final section = context?.findRenderObject();
+    if (context == null ||
+        section is! RenderBox ||
+        !_scrollController.hasClients) {
+      return;
+    }
 
-    Scrollable.ensureVisible(
-      context,
+    // Lands the section's title clear of the app bar, the pinned tabs and
+    // the fade below them.
+    final landing =
+        MediaQuery.paddingOf(context).top +
+        JobDetailTabHeaderDelegate.coveredExtent +
+        8;
+    final viewport = RenderAbstractViewport.of(section);
+    final top = section.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final position = _scrollController.position;
+    _scrollController.animateTo(
+      (position.pixels + top - landing).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
-      alignment: 0.04,
     );
   }
 
