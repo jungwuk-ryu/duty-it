@@ -1,32 +1,18 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
-import 'package:duty_it/app/modules/calendar/models/calendar_event.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
-import 'package:duty_it/app/services/models/app_setting.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
-class _Setting implements AppSetting<bool> {
-  @override
-  final rxValue = false.obs;
-  @override
-  bool get value => rxValue.value;
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Settings extends GetxService implements AppSettingsService {
-  @override
-  final includeDeviceEvents = _Setting();
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../../helpers/fake_app_settings.dart';
+import '../../../helpers/fake_firebase_auth.dart';
 
 class _DeviceCalendar extends GetxService implements CalendarService {
   @override
@@ -35,20 +21,23 @@ class _DeviceCalendar extends GetxService implements CalendarService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Calendar extends GetxController implements CalendarViewController {
+class _Calendar extends CalendarViewController {
+  _Calendar() : super(auth: FakeFirebaseAuth());
+
   @override
-  Stream<int> get sessionChanges => const Stream.empty();
+  // The fixture keeps no storage and follows no account.
+  // ignore: must_call_super
+  void onInit() {}
+
   @override
-  Stream<List<CalendarEvent>> getCalendarEvents(DateTime date) =>
-      Stream.value([]);
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Stream<CalendarMonthData> loadMonth(DateTime month) =>
+      Stream.value(const CalendarMonthData(settled: true));
 }
 
 void main() {
   setUp(() {
     Get.testMode = true;
-    Get.put<AppSettingsService>(_Settings());
+    Get.put<AppSettingsService>(FakeAppSettings());
     Get.put<CalendarService>(_DeviceCalendar());
     Get.put<CalendarViewController>(_Calendar());
   });
@@ -58,6 +47,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     double scale = 1,
+    double bottomInset = 0,
     DuoLayoutData layout = const DuoLayoutData(),
   }) async {
     tester.view.physicalSize = size;
@@ -70,6 +60,7 @@ void main() {
           data: MediaQueryData(
             size: size,
             textScaler: TextScaler.linear(scale),
+            padding: EdgeInsets.only(bottom: bottomInset),
           ),
           child: DuoLayoutScope(
             data: layout,
@@ -98,7 +89,10 @@ void main() {
         expect(last.hitTestable(), findsOneWidget);
         await tester.tap(last);
         await tester.pumpAndSettle();
-        expect(find.text('8월 31일 (월)'), findsOneWidget);
+        expect(
+          find.text('8월 31일  월요일', findRichText: true),
+          findsOneWidget,
+        );
         final day = find.byWidgetPredicate(
           (widget) =>
               widget is DayHeader &&
@@ -134,7 +128,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(last.hitTestable(), findsOneWidget);
-      expect(find.text('8월 1일 (토)'), findsOneWidget);
+      expect(
+        find.text('8월 1일  토요일', findRichText: true),
+        findsOneWidget,
+      );
       final node = tester.getSemantics(last);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
       tester
@@ -143,7 +140,10 @@ void main() {
           .semanticsOwner!
           .performAction(node.id, SemanticsAction.tap);
       await tester.pumpAndSettle();
-      expect(find.text('8월 31일 (월)'), findsOneWidget);
+      expect(
+        find.text('8월 31일  월요일', findRichText: true),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -169,6 +169,39 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('phone agenda runs on behind the floating tab bar', (
+    tester,
+  ) async {
+    await show(tester, const Size(392, 600));
+    final openTop = tester.getRect(find.byType(CustomScrollView)).top;
+
+    await show(tester, const Size(392, 700), bottomInset: 100);
+    final agenda = tester.getRect(find.byType(CustomScrollView));
+    // The room above the bar is the same, and the sheet reaches the edge.
+    expect(agenda.top, closeTo(openTop, 1));
+    expect(agenda.bottom, 700);
+    expect(
+      tester.getRect(find.byType(SingleChildScrollView)).bottom,
+      closeTo(agenda.top, 1),
+    );
+    expect(
+      tester.getRect(find.text('일정 없음')).bottom,
+      lessThanOrEqualTo(600),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone agenda follows a resized window', (tester) async {
+    await show(tester, const Size(392, 600));
+    await show(tester, const Size(392, 700));
+    final agenda = tester.getRect(find.byType(CustomScrollView));
+    expect(
+      tester.getRect(find.byType(SingleChildScrollView)).bottom,
+      closeTo(agenda.top, 1),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Duo calendar and agenda stay on opposite sides of the fold', (
     tester,

@@ -9,8 +9,9 @@ import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/theme/app_system_ui.dart';
-import 'package:duty_it/app/modules/calendar/models/calendar_event.dart';
-import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_event_card.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
@@ -47,6 +48,7 @@ void main() {
       colors.calendarNeutral,
       colors.calendarPink,
       colors.calendarBlue,
+      colors.calendarGreen,
     ]) {
       for (final foreground in [
         colors.text,
@@ -217,35 +219,58 @@ void main() {
     },
   );
 
-  testWidgets('cached calendar category colors resolve at render time', (
+  test('calendar marks keep readable text in both themes', () {
+    for (final colors in [AppPalette.light, AppPalette.dark]) {
+      for (final tone in CalendarTone.values) {
+        expect(
+          _contrast(colors.toneText(tone), colors.toneFill(tone)),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrast(colors.toneInk(tone), colors.surface),
+          greaterThanOrEqualTo(3),
+        );
+      }
+    }
+  });
+
+  testWidgets('calendar entries take their colors from the theme', (
     tester,
   ) async {
-    final event = CalendarEvent(
+    final entry = CalendarEntry(
+      type: CalendarEntryType.recruitmentEnd,
       title: '저장된 일정',
-      startDate: DateTime(2026, 11, 9, 10),
-      endDate: DateTime(2026, 11, 9, 11),
-      color: AppColors.cal2,
-      url: 'https://www.dutyit.net',
+      startDate: DateTime(2026, 11, 9, 18),
+      endDate: DateTime(2026, 11, 9, 18),
     );
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
-        home: Scaffold(body: CustomCalendarEventCard(event)),
+        home: Scaffold(body: CalendarEntryCard(entry)),
       ),
     );
-    final card = tester
-        .widgetList<Container>(
-          find.descendant(
-            of: find.byType(CustomCalendarEventCard),
-            matching: find.byType(Container),
-          ),
-        )
-        .firstWhere((widget) => widget.decoration is BoxDecoration);
-    expect(
-      (card.decoration! as BoxDecoration).color,
-      AppPalette.dark.calendarPink,
+    final card = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(CalendarEntryCard),
+            matching: find.byType(Material),
+          )
+          .first,
     );
-    expect(event.color, AppColors.cal2);
+    expect(card.color, AppPalette.dark.mutedSurface);
+    expect(
+      find.descendant(
+        of: find.byType(CalendarEntryCard),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color ==
+                  AppPalette.dark.accent,
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(
       tester.widget<Text>(find.text('저장된 일정')).style!.color,
       AppPalette.dark.text,

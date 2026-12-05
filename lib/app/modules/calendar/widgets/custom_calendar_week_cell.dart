@@ -1,342 +1,230 @@
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
-import 'package:duty_it/app/modules/calendar/models/calendar_event.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.dart';
 import 'package:flutter/widgets.dart';
 
-class CustomCalendarWeekCell extends StatelessWidget {
-  static double heightFor(
-    BuildContext context, {
-    required bool showInlineEvents,
-  }) => DayHeader.heightFor(context) + (showInlineEvents ? 54 : 0);
-  final CustomCalendarController controller;
-  final int calendarMonth;
-  final DateTime date;
-  final List<CalendarEvent> events;
-  final bool showInlineEvents;
+/// The sizes of the month grid, which grow with the text.
+class CalendarGridMetrics {
+  CalendarGridMetrics.of(BuildContext context)
+    : _scaler = MediaQuery.textScalerOf(context);
 
+  /// Rows of marks a week can have, however tall it is.
+  static const maxRows = 5;
+
+  /// How tall a week grows when there is room to spare, so that its marks
+  /// stay close to their day.
+  static const maxWeekHeight = 112.0;
+
+  final TextScaler _scaler;
+
+  double get diameter => math.max(22, _scaler.scale(12) * 1.3 + 6);
+
+  double get dayRow => diameter + 3;
+
+  double get chipHeight => _scaler.scale(9) * 1.2 + 3;
+
+  double get rowExtent => chipHeight + 2;
+
+  /// A week with only its numbers and dots.
+  double get compactWeek => math.max(40, dayRow + 12);
+
+  /// A week with [rows] rows of marks, or a compact one for none.
+  double weekHeight(int rows) =>
+      rows == 0 ? compactWeek : dayRow + 2 + rows * rowExtent + 1;
+
+  /// The rows of marks a week of [height] has room for.
+  int rowsFor(double height) =>
+      ((height - dayRow - 3 + .01) / rowExtent).floor().clamp(0, maxRows);
+}
+
+/// One week of the month: its days, and the marks of what they hold. Where
+/// there is no room for a row of marks, each day shows dots instead.
+class CustomCalendarWeekCell extends StatelessWidget {
   const CustomCalendarWeekCell({
     super.key,
-    required this.date,
-    required this.calendarMonth,
-    required this.events,
-    required this.controller,
-    required this.showInlineEvents,
+    required this.weekStart,
+    required this.month,
+    required this.metrics,
+    required this.height,
+    required this.chips,
+    required this.entriesOn,
+    required this.selectedDay,
+    required this.today,
+    required this.onSelect,
   });
 
-  DateTime getStartOfWeekSunday(DateTime date) {
-    int offset = date.weekday % 7;
-    return AppUtils.calendarDay(date).subtract(Duration(days: offset));
-  }
+  /// Its Sunday, as a calendar day.
+  final DateTime weekStart;
+  final DateTime month;
+  final CalendarGridMetrics metrics;
+  final double height;
+
+  /// The month's marks, of which the week draws its own.
+  final List<CalendarChip> chips;
+  final List<CalendarEntry> Function(DateTime day) entriesOn;
+  final DateTime selectedDay;
+  final DateTime today;
+  final ValueChanged<DateTime> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final DateTime now = DateTime.now();
-    final DateTime startOfWeek = getStartOfWeekSunday(date);
-    final DateTime endOfWeek = startOfWeek.add(Duration(days: 6));
-
-    return LayoutBuilder(
-      builder: (context, constraints) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        excludeFromSemantics: true,
-        onTapUp: (details) {
-          controller.currentDateTime = startOfWeek.add(
-            Duration(
-              days: (details.localPosition.dx / (constraints.maxWidth / 7))
-                  .floor()
-                  .clamp(0, 6),
+    final rows = metrics.rowsFor(height);
+    final days = [for (var i = 0; i < 7; i++) weekStart.add(Duration(days: i))];
+    final inMonth = [
+      for (final day in days)
+        day.year == month.year && day.month == month.month,
+    ];
+    final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, day) in days.indexed)
+          Expanded(child: _dayHeader(day, inMonth[i], compact: rows == 0)),
+      ],
+    );
+    return SizedBox(
+      height: height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columnWidth = constraints.maxWidth / 7;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTapUp: (details) => onSelect(
+              days[(details.localPosition.dx / columnWidth).floor().clamp(
+                0,
+                6,
+              )],
             ),
+            child: rows == 0
+                ? Align(alignment: Alignment.topCenter, child: header)
+                : Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(top: 0, left: 0, right: 0, child: header),
+                      ..._marks(rows, columnWidth, inMonth),
+                    ],
+                  ),
           );
         },
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          alignment: Alignment.topCenter,
-          child: showInlineEvents
-              ? _ExpandedWeekContent(
-                  now: now,
-                  startOfWeek: startOfWeek,
-                  endOfWeek: endOfWeek,
-                  calendarMonth: calendarMonth,
-                  controller: controller,
-                  events: events,
-                )
-              : SizedBox(
-                  height: DayHeader.heightFor(context),
-                  child: Row(
-                    children: List.generate(7, (i) {
-                      final currentDate = startOfWeek.add(Duration(days: i));
-                      return Expanded(
-                        child: DayHeader(
-                          today: now,
-                          date: currentDate,
-                          calendarMonth: calendarMonth,
-                          controller: controller,
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-        ),
       ),
     );
   }
-}
 
-class _ExpandedWeekContent extends StatelessWidget {
-  const _ExpandedWeekContent({
-    required this.now,
-    required this.startOfWeek,
-    required this.endOfWeek,
-    required this.calendarMonth,
-    required this.controller,
-    required this.events,
-  });
-
-  final DateTime now;
-  final DateTime startOfWeek;
-  final DateTime endOfWeek;
-  final int calendarMonth;
-  final CustomCalendarController controller;
-  final List<CalendarEvent> events;
-
-  @override
-  Widget build(BuildContext context) {
-    const maxLines = 2;
-    final (rows, usedEvents) = _distributeEvents(
-      events,
-      maxLines,
-      startOfWeek,
-      endOfWeek,
-    );
-    final notUsedEvents = events.where((e) => !usedEvents.contains(e)).toList();
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
-      children: [
-        Row(
-          children: List.generate(7, (i) {
-            final currentDate = startOfWeek.add(Duration(days: i));
-            return Expanded(
-              child: DayHeader(
-                today: now,
-                date: currentDate,
-                calendarMonth: calendarMonth,
-                controller: controller,
-              ),
-            );
-          }),
-        ),
-        SizedBox(
-          height: 16,
-          child: _WeekEventRow(
-            startOfWeek: startOfWeek,
-            endOfWeek: endOfWeek,
-            events: rows[0],
-          ),
-        ),
-        SizedBox(
-          height: 16,
-          child: _WeekEventRow(
-            startOfWeek: startOfWeek,
-            endOfWeek: endOfWeek,
-            events: rows[1],
-          ),
-        ),
-        SizedBox(
-          height: 16,
-          child: _WeekEventLastRow(
-            startOfWeek: startOfWeek,
-            endOfWeek: endOfWeek,
-            events: notUsedEvents,
-          ),
-        ),
-      ],
+  Widget _dayHeader(DateTime day, bool inMonth, {required bool compact}) {
+    final entries = inMonth ? entriesOn(day) : const <CalendarEntry>[];
+    return DayHeader(
+      date: day,
+      metrics: metrics,
+      inMonth: inMonth,
+      isSelected: inMonth && day == selectedDay,
+      isToday: day == today,
+      count: entries.length,
+      onTap: () => onSelect(day),
+      tones: compact
+          ? [
+              for (final tone in CalendarTone.values)
+                if (entries.any(
+                  (e) => e.type.tone == tone && !e.isOngoingOn(day),
+                ))
+                  tone,
+            ]
+          : null,
     );
   }
 
-  (List<List<CalendarEvent>>, Set<CalendarEvent>) _distributeEvents(
-    List<CalendarEvent> events,
-    int maxLines,
-    DateTime startOfWeek,
-    DateTime endOfWeek,
-  ) {
-    final rows = List.generate(maxLines, (_) => <CalendarEvent>[]);
-    final used = <CalendarEvent>{};
-
-    for (final event in events) {
-      for (int i = 0; i < maxLines; i++) {
-        final row = rows[i];
-        final hasOverlap = row.any(
-          (e) =>
-              !event.endDay.isBefore(e.startDay) &&
-              !event.startDay.isAfter(e.endDay),
+  Iterable<Widget> _marks(
+    int rows,
+    double columnWidth,
+    List<bool> inMonth,
+  ) sync* {
+    final first = inMonth.indexOf(true);
+    if (first < 0) return;
+    final layout = layOutCalendarWeek(
+      chips,
+      weekStart: weekStart,
+      rows: rows,
+      firstColumn: first,
+      lastColumn: inMonth.lastIndexOf(true),
+    );
+    for (final (row, segments) in layout.indexed) {
+      for (final segment in segments) {
+        yield Positioned(
+          left: segment.first * columnWidth,
+          width: (segment.last - segment.first + 1) * columnWidth,
+          top: metrics.dayRow + 2 + row * metrics.rowExtent,
+          height: metrics.chipHeight,
+          child: ExcludeSemantics(child: _Mark(segment)),
         );
-
-        if (!hasOverlap) {
-          row.add(event);
-          used.add(event);
-          break;
-        }
       }
     }
-
-    return (rows, used);
   }
 }
 
-class _WeekEventRow extends StatelessWidget {
-  final List<CalendarEvent> events;
-  final DateTime startOfWeek;
-  final DateTime endOfWeek;
+/// A mark over one or more days, or the count of those a day has no room
+/// for.
+class _Mark extends StatelessWidget {
+  const _Mark(this.segment);
 
-  const _WeekEventRow({
-    required this.events,
-    required this.startOfWeek,
-    required this.endOfWeek,
-  });
+  final CalendarSegment segment;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (_, constraints) {
-        final double width = constraints.maxWidth / 7;
-
-        List<Widget> children = [];
-
-        int i = 0;
-        while (i < 7) {
-          final currentDate = startOfWeek.add(Duration(days: i));
-
-          int eventIdx = 0;
-          bool foundEvent = false;
-          while (eventIdx < events.length) {
-            var event = events[eventIdx];
-
-            if (event.includesDay(currentDate)) {
-              foundEvent = true;
-              break;
-            }
-
-            eventIdx++;
-          }
-
-          if (!foundEvent) {
-            children.add(SizedBox(width: width));
-            i++;
-            continue;
-          }
-
-          var event = events[eventIdx++];
-          int diffDays = min(
-            event.endDay.difference(currentDate).inDays,
-            endOfWeek.difference(currentDate).inDays,
-          );
-          final rowEndDate = currentDate.add(Duration(days: diffDays));
-
-          bool isStart = AppUtils.isSameDay(event.startDate, currentDate);
-          bool isEnd = !rowEndDate.isBefore(event.endDay);
-
-          double widgetWidth = width * (diffDays + 1);
-          if (isStart) widgetWidth -= 2;
-          if (isEnd) widgetWidth -= 2;
-
-          children.add(
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              margin: EdgeInsets.only(
-                left: isStart ? 2 : 0,
-                right: isEnd ? 2 : 0,
-              ),
-              width: widgetWidth,
-              decoration: BoxDecoration(
-                color: context.colors.calendarColor(event.color),
-                borderRadius: BorderRadius.horizontal(
-                  left: Radius.circular(isStart ? 4 : 0),
-                  right: Radius.circular(isEnd ? 4 : 0),
-                ),
-              ),
-              child: Text(
-                event.title,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  color: context.colors.text,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w500,
-                  height: 1.60,
-                ),
+    final colors = context.colors;
+    final chip = segment.chip;
+    if (chip == null) {
+      return Center(
+        child: Text(
+          '+${segment.more}',
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            color: colors.secondaryText,
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+            height: 1.20,
+          ),
+        ),
+      );
+    }
+    final tone = chip.type.tone;
+    const radius = Radius.circular(3);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: segment.startsHere ? 2 : 0,
+        right: segment.endsHere ? 2 : 0,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.toneFill(tone),
+          borderRadius: BorderRadius.horizontal(
+            left: segment.startsHere ? radius : Radius.zero,
+            right: segment.endsHere ? radius : Radius.zero,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              chip.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.clip,
+              style: TextStyle(
+                color: colors.toneText(tone),
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                height: 1.20,
+                letterSpacing: -.2,
               ),
             ),
-          );
-
-          i += diffDays + 1;
-        }
-
-        return Row(children: children);
-      },
-    );
-  }
-}
-
-class _WeekEventLastRow extends StatelessWidget {
-  final List<CalendarEvent> events;
-  final DateTime startOfWeek;
-  final DateTime endOfWeek;
-
-  const _WeekEventLastRow({
-    required this.events,
-    required this.startOfWeek,
-    required this.endOfWeek,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (_, constraints) {
-        final double width = constraints.maxWidth / 7;
-
-        List<Widget> children = [];
-
-        for (int i = 0; i < 7; i++) {
-          final currentDate = startOfWeek.add(Duration(days: i));
-
-          int eventCount = 0;
-          for (int eventIdx = 0; eventIdx < events.length; eventIdx++) {
-            var event = events[eventIdx];
-            if (event.includesDay(currentDate)) {
-              eventCount++;
-            }
-          }
-
-          if (eventCount < 1) {
-            children.add(SizedBox(width: width));
-          } else {
-            children.add(
-              SizedBox(
-                width: width,
-                child: Center(
-                  child: Text(
-                    "+ $eventCount개",
-                    style: TextStyle(
-                      color: context.colors.icon,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w500,
-                      height: 1.60,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-        }
-
-        return Row(children: children);
-      },
+          ),
+        ),
+      ),
     );
   }
 }

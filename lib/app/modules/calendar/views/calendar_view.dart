@@ -1,55 +1,66 @@
-import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_filter_bar.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_view_title_section.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
-
 import 'package:get/get.dart';
 
 import '../controllers/calendar_view_controller.dart';
 
 class CalendarView extends GetView<CalendarViewController> {
   const CalendarView({super.key});
+
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
           height: DuitTopAppBar.height,
           child: ColoredBox(
             color: context.colors.canvas,
-            child: Padding(
+            child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: HomeAppBar(),
             ),
           ),
         ),
-        const SizedBox(height: 15),
         Padding(
-          padding: EdgeInsetsGeometry.only(left: 16),
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => controller.showDateSelectionBottomModal(),
-            child: Obx(
-              () => CalendarViewTitleSection(dt: controller.currentDate),
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
+          child: Row(
+            children: [
+              Semantics(
+                button: true,
+                hint: '다른 달 보기',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: controller.showDateSelectionBottomModal,
+                  child: Obx(
+                    () => CalendarViewTitleSection(dt: controller.currentDate),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Obx(
+                () => _TodayButton(
+                  visible: !controller.isTodaySelected,
+                  onPressed: () => controller.showToday(
+                    animate: !MediaQuery.disableAnimationsOf(context),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        Container(
-          width: double.infinity,
-          height: 1,
-          decoration: BoxDecoration(color: context.colors.border),
-        ),
-        SizedBox(height: 16),
+        const CalendarFilterBar(),
+        Divider(height: 1, thickness: 1, color: context.colors.border),
         Expanded(
           child: PageView.builder(
             controller: controller.pageController,
-            scrollDirection: Axis.horizontal,
-            onPageChanged: (i) {
-              controller.currentDate = controller.monthForPage(i);
-            },
+            onPageChanged: controller.onPageChanged,
             itemBuilder: (_, i) {
               final month = controller.monthForPage(i);
               return CustomCalendar(key: ValueKey(month), date: month);
@@ -57,6 +68,45 @@ class CalendarView extends GetView<CalendarViewController> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Brings back today, once another day or month is on screen.
+class _TodayButton extends StatelessWidget {
+  const _TodayButton({required this.visible, required this.onPressed});
+
+  final bool visible;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: DuoMotion.durationOf(context) ~/ 2,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: ExcludeSemantics(
+          excluding: !visible,
+          child: TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              shape: const StadiumBorder(),
+              backgroundColor: colors.mutedSurface,
+              foregroundColor: colors.text,
+              minimumSize: const Size(52, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.40,
+              ),
+            ),
+            child: const Text('오늘'),
+          ),
+        ),
+      ),
     );
   }
 }

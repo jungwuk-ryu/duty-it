@@ -1,4 +1,5 @@
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:get/get.dart';
@@ -17,6 +18,12 @@ abstract final class BookmarkSync {
         isBookmarked,
       );
     }
+    if (Get.isRegistered<CalendarViewController>()) {
+      Get.find<CalendarViewController>().applyEventBookmark(
+        eventId,
+        isBookmarked,
+      );
+    }
   }
 
   static void job(int jobId, bool isBookmarked) {
@@ -25,6 +32,9 @@ abstract final class BookmarkSync {
     }
     if (Get.isRegistered<BookmarkViewController>()) {
       Get.find<BookmarkViewController>().applyJobBookmark(jobId, isBookmarked);
+    }
+    if (Get.isRegistered<CalendarViewController>()) {
+      Get.find<CalendarViewController>().applyJobBookmark(jobId, isBookmarked);
     }
   }
 }
