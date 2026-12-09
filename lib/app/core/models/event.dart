@@ -38,3 +38,15 @@ abstract class Event with _$Event {
 
   factory Event.fromJson(Map<String, dynamic> json) => _$EventFromJson(json);
 }
+
+extension EventSchedule on Event {
+  /// 공모전·서포터즈처럼 행사 기간 없이 모집 기간만 있는 행사는
+  /// [Event.startAt]이 null이다. 서버는 이때 [Event.endAt]도 받지 않는다.
+  bool get hasEventPeriod => startAt != null;
+
+  /// 행사가 끝나는 시점. 행사 기간이 없는 행사는 모집 마감에 끝난다.
+  /// 서버의 행사 상태 계산(Event.isFinished)과 같은 필드를 쓴다. 화면은 이
+  /// 값을 한국 날짜 단위로 비교하므로, 서버보다 늦게(다음 날부터) 종료로 본다.
+  DateTime? get finishesAt =>
+      hasEventPeriod ? endAt ?? startAt : recruitmentEndAt;
+}

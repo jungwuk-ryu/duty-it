@@ -24,17 +24,19 @@ class SplashViewController extends GetxController {
   @override
   void onReady() async {
     super.onReady();
+    final arguments = Get.arguments;
 
     var results = await Future.wait([
       PackageInfo.fromPlatform(),
       ...storageBoxNames.map(GetStorage.init),
       Future.delayed(Duration(seconds: 1)),
     ]);
+    if (isClosed) return;
     PackageInfo packageInfo = results[0];
     GetStorage appInfoBox = GetStorage(appInfoBoxName);
     //String? oldVersion = appInfoBox.read('old_version');
     appInfoBox.write('old_version', packageInfo.version);
 
-    Get.offAllNamed(Routes.MAIN);
+    Get.offAllNamed(Routes.MAIN, arguments: arguments);
   }
 }

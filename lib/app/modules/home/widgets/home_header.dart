@@ -4,6 +4,7 @@ import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/event_filter_summary.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -63,25 +64,7 @@ class HomeHeader extends StatelessWidget {
             }),
           ),
 
-          Obx(() {
-            final service = Get.find<SearchFilterService>();
-            final host = service.filter.host;
-            if (host == null) return const SizedBox.shrink();
-
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InputChip(
-                  avatar: const Icon(Icons.business_outlined, size: 18),
-                  label: Text(host.name, overflow: TextOverflow.ellipsis),
-                  deleteButtonTooltipMessage: '주최 필터 해제',
-                  onDeleted: () =>
-                      service.updateFilter(service.filter.copyWith(host: null)),
-                ),
-              ),
-            );
-          }),
+          const EventFilterSummary(),
         ],
       ),
     );

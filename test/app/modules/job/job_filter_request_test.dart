@@ -12,6 +12,8 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/fake_firebase_auth.dart';
+
 class RecordingJobApiClient extends ApiClient {
   final List<JobPostingsCall> calls = [];
 
@@ -110,7 +112,7 @@ void main() {
         ),
       );
 
-      final controller = JobViewController();
+      final controller = JobViewController(auth: FakeFirebaseAuth());
       addTearDown(controller.onClose);
 
       await controller.fetchNextPage(clearPage: true);
@@ -144,7 +146,7 @@ void main() {
         ),
       );
 
-      final controller = JobViewController();
+      final controller = JobViewController(auth: FakeFirebaseAuth());
       addTearDown(controller.onClose);
 
       await controller.fetchNextPage(clearPage: true);

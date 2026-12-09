@@ -36,16 +36,26 @@ class JobDetailViewController extends GetxController {
 
   Future<void> loadJobDetail() async {
     isLoading.value = true;
+    // A bookmark toggled while the detail loads is newer than the response.
+    var bookmarked = job.isBookmarked;
+    var bookmarkTouched = false;
+    final bookmarkChanges = jobRx.listen((value) {
+      if (value.isBookmarked != bookmarked) bookmarkTouched = true;
+      bookmarked = value.isBookmarked;
+    });
     try {
       final result = await Get.find<ApiClient>().getJobPostingDetail(job.id);
       if (result is RequestSuccess<JobPosting>) {
-        jobRx.value = result.data;
+        jobRx.value = bookmarkTouched
+            ? result.data.copyWith(isBookmarked: job.isBookmarked)
+            : result.data;
       } else if (result is RequestFail && kDebugMode) {
         AppUtils.showSnackBar(
           result.serverFail?.message ?? '채용 정보를 불러오지 못했습니다.',
         );
       }
     } finally {
+      await bookmarkChanges.cancel();
       isLoading.value = false;
     }
   }

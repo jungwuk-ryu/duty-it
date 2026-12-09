@@ -1,24 +1,28 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
+import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 
 class _Calendar extends CalendarService {
   bool granted = false;
   final queries = <(DateTime, DateTime)>[];
+  final registered = <String, String>{};
 
   @override
   Future<bool> checkPermission() async => granted;
@@ -28,40 +32,93 @@ class _Calendar extends CalendarService {
     queries.add((start, end));
     return [];
   }
+
+  @override
+  String? getRegisteredEventId(String id) => registered[id];
 }
 
 class _Api extends ApiClient {
   @override
   void onInit() {}
 
-  final requests = <(int, int)>[];
-  Future<List<Event>> Function() load = () async => [];
+  /// The calendars asked for: which, for what month, and whether only
+  /// bookmarks.
+  final requests = <(String, int, int, bool)>[];
+  Future<List<Event>> Function() events = () async => [];
+  Future<List<JobPosting>> Function() jobs = () async => [];
+
+  Iterable<(String, int, int, bool)> get eventRequests =>
+      requests.where((request) => request.$1 == 'events');
+
   @override
   Future<RequestResult<List<Event>>> getEventsForCalendar({
     required int year,
     required int month,
+    bool bookmarked = true,
     EventType? type,
   }) async {
-    requests.add((year, month));
-    return RequestSuccess(await load());
+    requests.add(('events', year, month, bookmarked));
+    return RequestSuccess(await events());
   }
+
+  @override
+  Future<RequestResult<List<JobPosting>>> getJobPostingsForCalendar({
+    required int year,
+    required int month,
+    bool bookmarked = false,
+  }) async {
+    requests.add(('jobs', year, month, bookmarked));
+    return RequestSuccess(await jobs());
+  }
+}
+
+dcp.Event _deviceEvent(String id, String title) => dcp.Event(
+  eventId: id,
+  instanceId: '$id@0',
+  calendarId: 'personal',
+  title: title,
+  startDate: DateTime(2026, 11, 9, 10),
+  endDate: DateTime(2026, 11, 9, 11),
+  isAllDay: false,
+  availability: dcp.EventAvailability.busy,
+  status: dcp.EventStatus.confirmed,
+  isRecurring: false,
+);
+
+/// Waits for [condition], which the calendar's loads, storage included, meet
+/// within moments.
+Future<void> _until(bool Function() condition) async {
+  for (var turn = 0; turn < 200 && !condition(); turn++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(condition(), isTrue);
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const methodChannel = MethodChannel('plugins.flutter.io/path_provider');
-  final directory = Directory.systemTemp.createTempSync('duit-calendar-test-');
   final month = DateTime(2026, 11);
-  const aOnly = Event(id: 1, title: 'A 전용 행사');
+  final aOnly = Event(
+    id: 1,
+    title: 'A 전용 행사',
+    startAt: DateTime.utc(2026, 11, 9, 1),
+    isBookmarked: true,
+  );
+  final job = JobPosting(
+    id: 7,
+    title: '병동 간호사',
+    companyName: '듀잇병원',
+    postedAt: DateTime(2026, 11, 2),
+    expiresAt: DateTime(2026, 11, 20, 23, 59),
+    isBookmarked: true,
+  );
   late FakeFirebaseAuth auth;
+  late FakeAppSettings settings;
+  late _Calendar device;
   late _Api api;
 
   setUpAll(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(methodChannel, (_) async => directory.path);
     for (final name in [
       CalendarService.registeredEventsBoxName,
-      AppSettingsService.storageBoxName,
       'calendarCache',
     ]) {
       await GetStorage.init(name);
@@ -71,8 +128,10 @@ void main() {
   setUp(() async {
     await GetStorage('calendarCache').erase();
     auth = FakeFirebaseAuth()..signInAs('A');
-    Get.put(AppSettingsService());
-    Get.put<CalendarService>(_Calendar());
+    settings = FakeAppSettings();
+    Get.put<AppSettingsService>(settings);
+    device = _Calendar();
+    Get.put<CalendarService>(device);
     api = _Api();
     Get.put<ApiClient>(api);
   });
@@ -82,10 +141,13 @@ void main() {
     await auth.changes.close();
   });
 
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(methodChannel, null);
-  });
+  /// Opens [month] as its page does, once the server has answered.
+  Future<CustomCalendarController> open(DateTime month) async {
+    final page = CustomCalendarController(month)..init();
+    addTearDown(page.dispose);
+    await _until(() => page.data.value?.settled ?? false);
+    return page;
+  }
 
   test(
     'swiping from January 31 opens February and includes its final day',
@@ -97,52 +159,136 @@ void main() {
         CalendarViewController.initPage + 1,
       );
       expect(february, DateTime(2027, 2));
-      final device = Get.find<CalendarService>() as _Calendar;
       device.granted = true;
-      await calendar.getCalendarEvents(february).drain<void>();
+      await calendar.loadMonth(february).drain<void>();
       expect(device.queries.single, (DateTime(2027, 2), DateTime(2027, 3)));
-      expect(api.requests.single, (2027, 2));
+      expect(api.requests, [
+        ('events', 2027, 2, true),
+        ('jobs', 2027, 2, true),
+      ]);
     },
   );
 
-  test(
-    'the same month next year loads that page even after selecting a spillover day',
-    () async {
-      Get.put(CalendarViewController(auth: auth));
-      final today = DateTime.now();
-      final month = DateTime(today.year + 1, today.month);
-      final page = CustomCalendarController(month);
-      expect(page.currentDateTime, month);
-      page.currentDateTime = month.subtract(const Duration(days: 1));
-      final loaded = Completer<void>();
-      api.load = () async {
-        loaded.complete();
-        return [];
-      };
-      page.init();
-      addTearDown(page.dispose);
-      await loaded.future;
-      expect(api.requests.single, (month.year, month.month));
-    },
-  );
+  test('a page loads its own month, whatever day is selected', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final today = DateTime.now();
+    final month = DateTime(today.year + 1, today.month);
+    calendar.selectDay(month.subtract(const Duration(days: 1)));
 
-  test(
-    'bookmarked events near midnight appear on their Seoul calendar day',
-    () {
-      final calendar = Get.put(CalendarViewController(auth: auth));
-      final page = CustomCalendarController(month);
-      final event = Event.fromJson({
+    final page = await open(month);
+
+    expect(api.eventRequests.single, ('events', month.year, month.month, true));
+    expect(page.selectedDay, DateTime.utc(month.year, month.month));
+  });
+
+  test('events near midnight appear on their Seoul calendar day', () async {
+    Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [
+      Event.fromJson({
         'id': 3,
+        'title': '자정 행사',
         'startAt': '2026-11-07T00:30:00+09:00',
         'endAt': '2026-11-07T12:00:00',
-      });
-      page.events = calendar.events2CalendarEvents([event]);
-      expect(page.getEventsByDay(DateTime(2026, 11, 6)), isEmpty);
-      final shown = page.getEventsByDay(DateTime(2026, 11, 7)).single;
-      expect(shown.startDate.hour, 0);
-      expect(shown.startDate.minute, 30);
-      expect(shown.endDate.hour, 12);
-      expect(page.getEventsByDay(DateTime(2026, 11, 8)), isEmpty);
+      }),
+    ];
+
+    final page = await open(month);
+
+    expect(page.entriesOn(DateTime(2026, 11, 6)), isEmpty);
+    final shown = page.entriesOn(DateTime(2026, 11, 7)).single;
+    expect(shown.startDate.hour, 0);
+    expect(shown.startDate.minute, 30);
+    expect(shown.endDate.hour, 12);
+    expect(page.entriesOn(DateTime(2026, 11, 8)), isEmpty);
+  });
+
+  test('a day with nothing on it points to the next day that has', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [aOnly];
+
+    final page = await open(month);
+
+    expect(
+      page.nextDayWithEntries(DateTime.utc(2026, 11, 1)),
+      DateTime.utc(2026, 11, 9),
+    );
+    expect(page.nextDayWithEntries(DateTime.utc(2026, 11, 9)), isNull);
+    // A section opened in full closes on another day.
+    page.expanded.add(CalendarEntryType.jobDeadline.name);
+    calendar.selectDay(DateTime(2026, 11, 10));
+    expect(page.expanded, isEmpty);
+  });
+
+  test('entries keep their event, and show only the layers turned on', () {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final event = Event(
+      id: 5,
+      title: '세미나',
+      startAt: DateTime.utc(2026, 11, 9, 1),
+      recruitmentEndAt: DateTime.utc(2026, 11, 5, 9),
+    );
+    // The app put the event on the device's calendar, as another event.
+    device.registered['5'] = 'device-5';
+    final data = CalendarMonthData(
+      events: [event],
+      jobs: [job],
+      deviceEvents: [
+        _deviceEvent('device-5', '세미나'),
+        _deviceEvent('device-9', '치과'),
+      ],
+    );
+    List<CalendarEntryType> types() => [
+      for (final entry in calendar.entriesFor(data)) entry.type,
+    ];
+
+    expect(calendar.entriesFor(data).first.event, same(event));
+    expect(types(), [
+      CalendarEntryType.eventDays,
+      CalendarEntryType.recruitmentEnd,
+      CalendarEntryType.jobPosted,
+      CalendarEntryType.jobDeadline,
+      CalendarEntryType.device,
+    ]);
+    // Without the event's days, its copy is the one to show them.
+    settings.calendarEventDays.value = false;
+    expect(types(), [
+      CalendarEntryType.recruitmentEnd,
+      CalendarEntryType.jobPosted,
+      CalendarEntryType.jobDeadline,
+      CalendarEntryType.device,
+      CalendarEntryType.device,
+    ]);
+    settings.calendarRecruitment.value = false;
+    settings.calendarJobs.value = false;
+    expect(types(), [CalendarEntryType.device, CalendarEntryType.device]);
+  });
+
+  test(
+    'contests without an event period are marked by their recruitment dates',
+    () async {
+      Get.put(CalendarViewController(auth: auth));
+      api.events = () async => [
+        Event.fromJson({
+          'id': 1017,
+          'title': '간호 공모전',
+          'startAt': null,
+          'endAt': null,
+          'recruitmentStartAt': '2026-11-03T00:00:00',
+          'recruitmentEndAt': '2026-11-05T23:59:00',
+        }),
+      ];
+
+      final page = await open(month);
+      List<CalendarEntryType> on(int day) => [
+        for (final entry in page.entriesOn(DateTime(2026, 11, day))) entry.type,
+      ];
+
+      // Its dates read as when applications open and close, not event days.
+      expect(on(2), isEmpty);
+      expect(on(3), [CalendarEntryType.recruitmentStart]);
+      expect(on(4), isEmpty);
+      expect(on(5), [CalendarEntryType.recruitmentEnd]);
+      expect(on(6), isEmpty);
     },
   );
 
@@ -151,18 +297,23 @@ void main() {
     () async {
       final box = GetStorage('calendarCache');
       await box.write('2026-11', [aOnly.toJson()]);
-      final calendar = Get.put(CalendarViewController(auth: auth));
-      api.load = () async => [aOnly];
-      final initial = await calendar.getCalendarEvents(month).toList();
-      expect(initial.first, isEmpty);
+      var calendar = Get.put(CalendarViewController(auth: auth));
+      api.events = () async => [aOnly];
+      final initial = await calendar.loadMonth(month).toList();
+      expect(initial.single.events.single.title, aOnly.title);
       expect(box.hasData('2026-11'), isFalse);
-      final cached = await calendar.getCalendarEvents(month).first;
-      expect(cached.single.title, aOnly.title);
+
+      // The next launch shows the stored month before the server answers.
+      await Get.delete<CalendarViewController>();
+      calendar = Get.put(CalendarViewController(auth: auth));
+      final cached = await calendar.loadMonth(month).first;
+      expect(cached.settled, isFalse);
+      expect(cached.events.single.title, aOnly.title);
 
       auth.signInAs('B');
-      api.load = () async => [];
-      final next = await calendar.getCalendarEvents(month).toList();
-      expect(next, everyElement(isEmpty));
+      api.events = () async => [];
+      final next = await calendar.loadMonth(month).toList();
+      expect(next.single.events, isEmpty);
     },
   );
 
@@ -172,17 +323,45 @@ void main() {
       final calendar = Get.put(CalendarViewController(auth: auth));
       final started = Completer<void>();
       final reply = Completer<List<Event>>();
-      api.load = () {
+      api.events = () {
         started.complete();
         return reply.future;
       };
-      final loading = calendar.getCalendarEvents(month).toList();
+      final loading = calendar.loadMonth(month).toList();
       await started.future;
       auth.signInAs(null);
       await calendar.clearCache();
       auth.signInAs('A');
       reply.complete([aOnly]);
-      expect(await loading, everyElement(isEmpty));
+      expect(await loading, isEmpty);
+      expect(GetStorage('calendarCache').getKeys<Iterable<String>>(), isEmpty);
+    },
+  );
+
+  test('a guest is shown every event and posting', () async {
+    auth.signInAs(null);
+    final calendar = Get.put(CalendarViewController(auth: auth));
+
+    expect(calendar.showsBookmarksOnly, isFalse);
+    await calendar.loadMonth(month).drain<void>();
+    expect(api.requests, [
+      ('events', 2026, 11, false),
+      ('jobs', 2026, 11, false),
+    ]);
+  });
+
+  test(
+    'everything is kept in memory alone, not stored for the account',
+    () async {
+      final calendar = Get.put(CalendarViewController(auth: auth));
+      settings.calendarBookmarkedOnly.value = false;
+      api.events = () async => [aOnly];
+
+      await calendar.loadMonth(month).drain<void>();
+      final again = await calendar.loadMonth(month).first;
+
+      expect(api.eventRequests.first, ('events', 2026, 11, false));
+      expect(again.events.single.title, aOnly.title);
       expect(GetStorage('calendarCache').getKeys<Iterable<String>>(), isEmpty);
     },
   );
@@ -191,29 +370,124 @@ void main() {
     'an open calendar clears the previous account while the new account loads',
     () async {
       Get.put(CalendarViewController(auth: auth));
-      api.load = () async => [aOnly];
-      final page = CustomCalendarController(month);
-      final shown = Completer<void>();
-      final listener = page.events.listen((events) {
-        if (events.any((e) => e.title == aOnly.title) && !shown.isCompleted) {
-          shown.complete();
-        }
-      });
-      page.init();
-      addTearDown(page.dispose);
-      addTearDown(listener.cancel);
-      await shown.future;
+      api.events = () async => [aOnly];
+      api.jobs = () async => [job];
+      final page = await open(month);
+      expect(page.entries, isNotEmpty);
+      expect(page.byDay.value, isNotEmpty);
+      expect(page.chips, isNotEmpty);
 
       final started = Completer<void>();
       final reply = Completer<List<Event>>();
-      api.load = () {
+      api.events = () {
         started.complete();
         return reply.future;
       };
       auth.signInAs('B');
       await started.future;
-      expect(page.events, isEmpty);
+      expect(page.data.value, isNull);
+      expect(page.entries, isEmpty);
+      expect(page.byDay.value, isEmpty);
+      expect(page.chips, isEmpty);
       reply.complete([]);
     },
   );
+
+  test('switching to everything empties the month and asks again', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [aOnly];
+    final page = await open(month);
+    expect(page.entries, isNotEmpty);
+
+    final started = Completer<void>();
+    final reply = Completer<List<Event>>();
+    api.events = () {
+      started.complete();
+      return reply.future;
+    };
+    calendar.toggleBookmarksOnly();
+    await started.future;
+    expect(calendar.showsBookmarksOnly, isFalse);
+    expect(page.entries, isEmpty);
+    expect(api.eventRequests.last, ('events', 2026, 11, false));
+
+    reply.complete([aOnly]);
+    await _until(() => page.entries.isNotEmpty);
+  });
+
+  test('job postings are asked for only while they are shown', () async {
+    Get.put(CalendarViewController(auth: auth));
+    settings.calendarJobs.value = false;
+    api.jobs = () async => [job];
+    final page = await open(month);
+    expect(api.requests, [('events', 2026, 11, true)]);
+    expect(page.data.value!.jobs, isNull);
+
+    settings.calendarJobs.value = true;
+    await _until(() => page.entries.any((entry) => entry.job != null));
+    expect(api.requests.last, ('jobs', 2026, 11, true));
+
+    // Turned off again, they are hidden without asking.
+    settings.calendarJobs.value = false;
+    await pumpEventQueue();
+    expect(page.entries.where((entry) => entry.job != null), isEmpty);
+    expect(api.requests.where((request) => request.$1 == 'jobs'), hasLength(1));
+  });
+
+  test('an open calendar drops an event unbookmarked elsewhere', () async {
+    Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [aOnly];
+    final page = await open(month);
+    expect(page.entries, isNotEmpty);
+
+    api.events = () async => [];
+    BookmarkSync.event(aOnly.id, false);
+    // It leaves at once, before the server confirms it.
+    await _until(() => page.entries.isEmpty);
+    await _until(() => api.eventRequests.length == 2);
+  });
+
+  test('an open calendar drops a posting unbookmarked elsewhere', () async {
+    Get.put(CalendarViewController(auth: auth));
+    api.jobs = () async => [job];
+    final page = await open(month);
+    expect(page.entries.where((entry) => entry.job != null), hasLength(2));
+
+    api.jobs = () async => [];
+    BookmarkSync.job(job.id, false);
+    await _until(() => page.entries.isEmpty);
+  });
+
+  test('a month shows the selected day, or else today or its first', () {
+    final year = DateTime.now().year + 2;
+    final calendar = Get.put(
+      CalendarViewController(auth: auth, initialDate: DateTime(year, 1, 31)),
+    );
+
+    expect(calendar.selectedDayIn(DateTime(year)), DateTime.utc(year, 1, 31));
+    expect(calendar.selectedDayIn(DateTime(year, 2)), DateTime.utc(year, 2));
+    expect(calendar.isTodaySelected, isFalse);
+
+    calendar.onPageChanged(CalendarViewController.initPage + 1);
+    expect(calendar.currentDate, DateTime(year, 2));
+    expect(calendar.selectedDay, DateTime.utc(year, 2));
+
+    // A day of the month on screen stays selected as its page settles.
+    calendar.selectDay(DateTime(year, 2, 14));
+    calendar.onPageChanged(CalendarViewController.initPage + 1);
+    expect(calendar.selectedDay, DateTime.utc(year, 2, 14));
+  });
+
+  test('a day shown before the pages are laid out is selected', () {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final page = CustomCalendarController(month);
+    expect(calendar.isTodaySelected, isTrue);
+
+    // One of the days shown around the month turns to its own.
+    page.selectDay(DateTime(2026, 12, 1));
+    expect(calendar.selectedDay, DateTime.utc(2026, 12, 1));
+
+    calendar.showToday();
+    expect(calendar.isTodaySelected, isTrue);
+  });
 }

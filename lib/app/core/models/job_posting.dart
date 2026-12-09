@@ -106,8 +106,10 @@ Object? _readTitle(Map json, String key) {
 }
 
 Object? _readCompanyName(Map json, String key) {
+  // The calendar's posting names its company at the top level.
   return _cleanJsonString(
-    _firstJsonValue(json, [key]) ?? _nestedJsonValue(json, 'company', 'corpNm'),
+    _firstJsonValue(json, [key, 'corpNm']) ??
+        _nestedJsonValue(json, 'company', 'corpNm'),
   );
 }
 

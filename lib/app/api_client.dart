@@ -18,6 +18,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/login/models/login_result.dart';
 import 'package:duty_it/app/core/models/server_fail.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -65,7 +66,12 @@ class ApiClient extends GetConnect {
 
       final uid = _requestUid();
       final deviceRequest = path.contains('/v1/users/device/');
-      if (deviceRequest && uid != null && uid != _tokenUid) {
+      // An account's first request, such as a list reloading the moment it
+      // signs in, starts that account's login: sent anonymous, it would get
+      // a guest's answer, such as postings without their bookmarks.
+      if (uid != null &&
+          uid != _tokenUid &&
+          (deviceRequest || _loginUid != uid)) {
         await loginAndRefreshToken();
       } else if (_loginUid == uid) {
         await _loginFuture;
@@ -415,17 +421,33 @@ class ApiClient extends GetConnect {
     required List<EventType> types,
     int? hostId,
     String? searchKeyword,
+    bool recruitingOnly = false,
+    DateTime? eventDateFrom,
+    DateTime? eventDateTo,
+    DateTime? recruitmentDateFrom,
+    DateTime? recruitmentDateTo,
   }) async {
     final query = Uri(
       queryParameters: {
         'bookmarked': bookmarked.toString(),
         'size': size.toString(),
         'field': field,
-        'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
+        if (recruitingOnly)
+          'status': 'RECRUITING'
+        else
+          'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
         if (cursor != null) 'cursor': cursor,
         if (types.isNotEmpty) 'types': types.map((type) => type.name),
         if (hostId != null) 'hostId': hostId.toString(),
         if (searchKeyword != null) 'searchKeyword': searchKeyword,
+        if (eventDateFrom != null)
+          'eventDateFrom': AppUtils.formatIsoDate(eventDateFrom),
+        if (eventDateTo != null)
+          'eventDateTo': AppUtils.formatIsoDate(eventDateTo),
+        if (recruitmentDateFrom != null)
+          'recruitmentDateFrom': AppUtils.formatIsoDate(recruitmentDateFrom),
+        if (recruitmentDateTo != null)
+          'recruitmentDateTo': AppUtils.formatIsoDate(recruitmentDateTo),
       },
     ).query;
 
@@ -455,16 +477,25 @@ class ApiClient extends GetConnect {
     );
   }
 
-  /// 북마크한 행사 달력 조회 (/events/calendar) - GET
+  /// 행사 달력 조회 (/v1/events/calendar) - GET
+  ///
+  /// 행사 기간이나 모집 기간이 그 달에 걸치는 행사. [bookmarked] 가 false 면
+  /// 승인된 행사 전체를 로그인 없이도 주고, 로그인했으면 북마크 여부를 채운다.
   Future<RequestResult<List<Event>>> getEventsForCalendar({
     required int year,
     required int month,
+    bool bookmarked = true,
     EventType? type, // 'CONFERENCE' | ... | 'ETC'
   }) async {
     return _send(
       () async => await get(
         '/v1/events/calendar',
-        query: _cleanQuery({'year': year, 'month': month, 'type': type?.name}),
+        query: _cleanQuery({
+          'year': year,
+          'month': month,
+          'bookmarked': bookmarked,
+          'type': type?.name,
+        }),
       ),
       map: (rp) {
         List<Event> events = [];
@@ -509,6 +540,32 @@ class ApiClient extends GetConnect {
     return _send(
       () async => await get('/v1/job-postings?$query'),
       map: (rp) => JobPostingsResponse.fromJson(json.decode(rp.bodyString!)),
+    );
+  }
+
+  /// 채용공고 달력 조회 (/v1/job-postings/calendar) - GET
+  ///
+  /// 등록일이나 마감일이 그 달에 있는 공고를 페이지 없이 모두 준다. 마감일이
+  /// 없는 채용시까지·상시 공고는 등록일에만 걸린다. [bookmarked] 는 로그인이
+  /// 필요하다.
+  Future<RequestResult<List<JobPosting>>> getJobPostingsForCalendar({
+    required int year,
+    required int month,
+    bool bookmarked = false,
+  }) async {
+    return _send(
+      () async => await get(
+        '/v1/job-postings/calendar',
+        query: _cleanQuery({
+          'year': year,
+          'month': month,
+          'bookmarked': bookmarked,
+        }),
+      ),
+      map: (rp) => [
+        for (final item in json.decode(rp.bodyString!) as List)
+          JobPosting.fromJson(item as Map<String, dynamic>),
+      ],
     );
   }
 

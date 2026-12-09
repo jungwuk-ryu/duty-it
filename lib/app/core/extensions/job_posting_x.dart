@@ -1,9 +1,16 @@
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:flutter/material.dart';
 
 extension JobPostingX on JobPosting {
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
+  // Deadlines are Korean dates, whatever time zone the device is set to.
+  static int _daysUntil(DateTime date) => kstDaysUntil(date, now: clock());
+
   bool get isClosed {
     if (!isActive) return true;
 
@@ -16,9 +23,7 @@ extension JobPostingX on JobPosting {
       final targetDate = _parseReceiptCloseDate(receiptCloseDate);
       if (targetDate == null) return false;
 
-      final today = DateUtils.dateOnly(DateTime.now());
-      final target = DateUtils.dateOnly(targetDate);
-      return target.isBefore(today);
+      return _daysUntil(targetDate) < 0;
     }
 
     switch (closeType) {
@@ -30,9 +35,7 @@ extension JobPostingX on JobPosting {
         final targetDate = expiresAt;
         if (targetDate == null) return false;
 
-        final today = DateUtils.dateOnly(DateTime.now());
-        final target = DateUtils.dateOnly(targetDate);
-        return target.isBefore(today);
+        return _daysUntil(targetDate) < 0;
     }
   }
 
@@ -69,9 +72,7 @@ extension JobPostingX on JobPosting {
         return receiptCloseDate;
       }
 
-      final today = DateUtils.dateOnly(DateTime.now());
-      final target = DateUtils.dateOnly(targetDate);
-      final diff = target.difference(today).inDays;
+      final diff = _daysUntil(targetDate);
       if (diff < 0) {
         return '마감';
       }
@@ -91,9 +92,7 @@ extension JobPostingX on JobPosting {
           return '상시채용';
         }
 
-        final today = DateUtils.dateOnly(DateTime.now());
-        final target = DateUtils.dateOnly(targetDate);
-        final diff = target.difference(today).inDays;
+        final diff = _daysUntil(targetDate);
         if (diff < 0) {
           return '마감';
         }

@@ -10,11 +10,13 @@ class FilterPageScaffold extends StatelessWidget {
     required this.header,
     required this.sections,
     required this.onApply,
+    this.canApply = true,
   });
 
   final Widget header;
   final List<Widget> sections;
   final VoidCallback onApply;
+  final bool canApply;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -42,7 +44,11 @@ class FilterPageScaffold extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                child: AppNormalButton(text: '필터 적용', onTap: onApply),
+                child: AppNormalButton(
+                  text: '필터 적용',
+                  onTap: onApply,
+                  enabled: canApply,
+                ),
               ),
             ],
           ),

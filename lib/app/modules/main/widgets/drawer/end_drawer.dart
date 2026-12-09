@@ -1,40 +1,30 @@
-import 'package:duty_it/app/widgets/section_divider.dart';
 import 'package:flutter/material.dart';
 
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_accout_section.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
 
+/// The main menu's items, shown full-screen over the main view.
 class EndDrawer extends StatelessWidget {
   const EndDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Drawer(
-      clipBehavior: Clip.none,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(0)),
-      ),
-      width: 256,
-
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(height: 100),
-
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: DrawerAccoutSection(),
+    return SafeArea(
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: const SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DrawerCategorySection(),
+                SizedBox(height: 36),
+                DrawerAccoutSection(),
+              ],
             ),
-
-            SizedBox(height: 38),
-            SectionDivider(),
-            SizedBox(height: 10),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: DrawerCategorySection(),
-            ),
-          ],
+          ),
         ),
       ),
     );

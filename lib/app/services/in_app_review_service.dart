@@ -102,8 +102,10 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   }
 
   void _startTimer() {
-    if (bookmarkCount < 3 && requestCount < 2) {
-      return; // 북마크 3회 이상, 리뷰 요청 2회 미만일 경우에만 체류시간 측정
+    // 북마크 3회 이상, 리뷰 요청 2회 미만일 경우에만 체류시간 측정
+    if (bookmarkCount < 3 || requestCount >= 2) {
+      _stopTimer();
+      return;
     }
 
     timer?.cancel();

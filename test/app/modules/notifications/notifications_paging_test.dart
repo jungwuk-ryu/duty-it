@@ -46,6 +46,41 @@ class _Api extends ApiClient {
   }
 }
 
+/// Pages alarms by offset like the server, newest first.
+class _OffsetApi extends ApiClient {
+  _OffsetApi(int count)
+    : alarms = [
+        for (var i = 0; i < count; i++)
+          AppNotification(id: 1000 - i, type: 'EVENT_START', isRead: true),
+      ];
+
+  final List<AppNotification> alarms;
+
+  @override
+  void onInit() {}
+
+  @override
+  Future<RequestResult<List<AppNotification>>> getNotificationList(
+    int page, {
+    int size = 10,
+  }) async => RequestSuccess(alarms.skip(page * size).take(size).toList());
+
+  @override
+  Future<RequestResult<bool>> deleteNotification(int alarmId) async {
+    alarms.removeWhere((alarm) => alarm.id == alarmId);
+    return RequestSuccess(true);
+  }
+
+  @override
+  Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
+    NotificationSubscriptionType? type,
+  }) async => RequestSuccess([]);
+
+  @override
+  Future<RequestResult<bool>> readAllNotification() async =>
+      RequestSuccess(true);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Api api;
@@ -135,4 +170,48 @@ void main() {
       expect(api.markAsReadCount, 0);
     },
   );
+
+  group('offset pages after the list changes', () {
+    Future<NotificationsViewController> loadTwoPages(_OffsetApi server) async {
+      Get.reset();
+      Get.put<ApiClient>(server);
+      final controller = Get.put(NotificationsViewController());
+      await Future<void>.delayed(Duration.zero);
+      await controller.fetchNotificationList();
+      expect(controller.filteredNotifications, hasLength(40));
+      return controller;
+    }
+
+    Future<void> loadRest(NotificationsViewController controller) async {
+      while (controller.hasNextPage) {
+        await controller.fetchNotificationList();
+      }
+    }
+
+    test('deleting a loaded alarm does not skip the next one', () async {
+      final server = _OffsetApi(45);
+      final controller = await loadTwoPages(server);
+
+      await controller.deleteNotification(1000);
+      await controller.deleteNotification(980);
+      await loadRest(controller);
+
+      final shown = controller.filteredNotifications.map((alarm) => alarm.id);
+      expect(shown, server.alarms.map((alarm) => alarm.id));
+    });
+
+    test('alarms that arrive meanwhile are not shown twice', () async {
+      final server = _OffsetApi(45);
+      final controller = await loadTwoPages(server);
+
+      server.alarms.insertAll(0, [
+        const AppNotification(id: 2001, type: 'EVENT_START', isRead: false),
+        const AppNotification(id: 2002, type: 'EVENT_START', isRead: false),
+      ]);
+      await loadRest(controller);
+
+      final shown = controller.filteredNotifications.map((alarm) => alarm.id);
+      expect(shown, [for (var id = 1000; id > 955; id--) id]);
+    });
+  });
 }

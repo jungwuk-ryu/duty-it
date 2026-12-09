@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
@@ -16,7 +15,6 @@ import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -27,6 +25,7 @@ class _Analytics extends Fake implements FirebaseAnalytics {
   Future<void> logEvent({
     required String name,
     Map<String, Object>? parameters,
+    List<AnalyticsEventItem>? items,
     AnalyticsCallOptions? callOptions,
   }) async {}
 }
@@ -61,6 +60,8 @@ class _Api extends ApiClient {
           bool finished,
           List<EventType> types,
           String? cursor,
+          bool recruitingOnly,
+          (DateTime?, DateTime?, DateTime?, DateTime?) dates,
         })
       >[];
   final responses = <Completer<RequestResult<EventsResponse>>>[];
@@ -79,6 +80,11 @@ class _Api extends ApiClient {
     required List<EventType> types,
     int? hostId,
     String? searchKeyword,
+    bool recruitingOnly = false,
+    DateTime? eventDateFrom,
+    DateTime? eventDateTo,
+    DateTime? recruitmentDateFrom,
+    DateTime? recruitmentDateTo,
   }) {
     requests.add((
       hostId: hostId,
@@ -87,6 +93,13 @@ class _Api extends ApiClient {
       finished: finished,
       types: types,
       cursor: cursor,
+      recruitingOnly: recruitingOnly,
+      dates: (
+        eventDateFrom,
+        eventDateTo,
+        recruitmentDateFrom,
+        recruitmentDateTo,
+      ),
     ));
     final response = Completer<RequestResult<EventsResponse>>();
     responses.add(response);
@@ -111,21 +124,12 @@ class _Api extends ApiClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
   late HomeViewController controller;
   late _FirebaseAuth firebaseAuth;
   late _Api api;
   late SearchFilterService filters;
 
   setUpAll(() async {
-    final storageDirectory = await Directory.systemTemp.createTemp(
-      'duit_host_events_',
-    );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          pathProvider,
-          (_) async => storageDirectory.path,
-        );
     await GetStorage.init(SearchFilterService.storageBoxName);
     await GetStorage.init(HomeViewCache.boxName);
   });
@@ -150,12 +154,81 @@ void main() {
     Get.reset();
   });
 
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProvider, null);
-  });
-
   const host = Host(id: 60, name: '한국재활간호학회');
+
+  test(
+    'a past date range finds finished-only events in the first loading cycle',
+    () async {
+      final from = DateTime(2026, 10, 1);
+      filters.updateFilter(SearchFilter(eventDateFrom: from));
+      final load = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, []);
+      await pumpEventQueue();
+      expect(api.requests, hasLength(2));
+      expect(api.requests.last.finished, isTrue);
+      expect(api.requests.last.dates.$1, from);
+      expect(controller.pagingState.isLoading, isTrue);
+      api.complete(1, [const Event(id: 3)]);
+      await load;
+      expect(controller.pagingState.pages!.single.single.eventRx.value.id, 3);
+      expect(controller.pagingState.hasNextPage, isFalse);
+    },
+  );
+
+  test(
+    'date filters survive the transition from active to finished event pages',
+    () async {
+      final dates = (
+        DateTime(2026, 11, 1),
+        DateTime(2026, 11, 30),
+        DateTime(2026, 10, 1),
+        DateTime(2026, 10, 31),
+      );
+      filters.updateFilter(
+        SearchFilter(
+          eventDateFrom: dates.$1,
+          eventDateTo: dates.$2,
+          recruitment: RecruitmentFilter.dateRange,
+          recruitmentDateFrom: dates.$3,
+          recruitmentDateTo: dates.$4,
+        ),
+      );
+      final first = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)]);
+      await first;
+      final next = controller.fetchNextPage();
+      await pumpEventQueue();
+      api.complete(1, [const Event(id: 2)]);
+      await next;
+      expect(api.requests.map((request) => request.dates), [dates, dates]);
+      expect(api.requests.map((request) => request.finished), [false, true]);
+    },
+  );
+
+  test('open applications do not enter finished pagination or reuse a general cached page', () async {
+    await HomeViewCache().saveEvents(
+      null,
+      const EventsResponse(
+        events: [Event(id: 99)],
+        pageInfo: EventsPageInfo(hasNext: false, nextCursor: null, pageSize: 1),
+      ),
+    );
+    controller.loadEventListFromCache = true;
+    filters.updateFilter(
+      const SearchFilter(recruitment: RecruitmentFilter.open),
+    );
+    final load = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    expect(controller.pagingState.pages, isNull);
+    expect(api.requests.single.recruitingOnly, isTrue);
+    expect(api.requests.single.finished, isFalse);
+    api.complete(0, [const Event(id: 1)]);
+    await load;
+    expect(controller.pagingState.hasNextPage, isFalse);
+    expect(HomeViewCache().getEvents(null)?.events.single.id, 99);
+  });
 
   test(
     'opens all events from the host without previous search or bookmark filters',

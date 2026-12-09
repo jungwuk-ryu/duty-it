@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,6 +20,7 @@ class MainViewController extends GetxController {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   get scaffoldKey => _scaffoldKey;
+  final sidebarKey = GlobalKey<DuitSidebarState>();
 
   MainViewController() {
     pages = [
@@ -36,11 +38,11 @@ class MainViewController extends GetxController {
   }
 
   void openEndDrawer() {
-    _scaffoldKey.currentState!.openEndDrawer();
+    sidebarKey.currentState?.open();
   }
 
   void closeEndDrawer() {
-    _scaffoldKey.currentState!.closeEndDrawer();
+    sidebarKey.currentState?.close();
   }
 
   void changeTab(int index) {

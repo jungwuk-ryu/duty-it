@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event/events/event_bookmark_event.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -119,9 +120,10 @@ class HomeViewController extends GetxController {
       _settingsService.eventSortingType.value,
     );
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (v) async {
       analytics.logSearch(searchTerm: searchQuery.value);
@@ -325,10 +327,10 @@ class HomeViewController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
-    final loadCache = loadEventListFromCache;
+    final sfService = Get.find<SearchFilterService>();
+    final loadCache = loadEventListFromCache && !sfService.hasFilterChanges();
     loadEventListFromCache = false;
 
-    SearchFilterService sfService = Get.find<SearchFilterService>();
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -365,11 +367,10 @@ class HomeViewController extends GetxController {
       types.add(EventType.getByDisplayName(category));
     }
 
-    if (!onlyFinishedMode) {
-      if (pageKey == null &&
-          sfService.filter.showEnded &&
-          currentKeys.isNotEmpty) {
-        onlyFinishedMode = true;
+    var onlyFinished = onlyFinishedMode;
+    if (!onlyFinished) {
+      if (pageKey == null && filter.includeFinished && currentKeys.isNotEmpty) {
+        onlyFinished = true;
       }
     }
 
@@ -405,16 +406,34 @@ class HomeViewController extends GetxController {
     bool hasError = false;
     try {
       var apiClient = Get.find<ApiClient>();
-      var reqResult = await apiClient.getEvents(
-        finished: onlyFinishedMode,
-        bookmarked: selectedTab == HomeTab.bookmark,
-        cursor: pageKey,
-        size: size,
-        field: sortingType.field,
-        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-        hostId: hostId,
-        types: types,
-      );
+      Future<RequestResult<EventsResponse>> requestPage() =>
+          apiClient.getEvents(
+            finished: onlyFinished,
+            bookmarked: selectedTab == HomeTab.bookmark,
+            cursor: pageKey,
+            size: size,
+            field: sortingType.field,
+            searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+            hostId: hostId,
+            types: types,
+            recruitingOnly: filter.onlyRecruiting,
+            eventDateFrom: filter.eventDateFrom,
+            eventDateTo: filter.eventDateTo,
+            recruitmentDateFrom: filter.effectiveRecruitmentFrom,
+            recruitmentDateTo: filter.effectiveRecruitmentTo,
+          );
+      var reqResult = await requestPage();
+      if (!_isCurrentRequest(uid, revision)) return;
+      if (!onlyFinished &&
+          filter.includeFinished &&
+          reqResult is RequestSuccess<EventsResponse> &&
+          reqResult.data.events.isEmpty &&
+          !reqResult.data.pageInfo.hasNext) {
+        // Resolve finished matches before the paged view declares no results.
+        onlyFinished = true;
+        pageKey = null;
+        reqResult = await requestPage();
+      }
       // A host/filter change can happen while the previous request is pending.
       if (!_isCurrentRequest(uid, revision)) return;
       if (reqResult is RequestSuccess) {
@@ -424,8 +443,8 @@ class HomeViewController extends GetxController {
         var events = response.events;
 
         bool hasNext;
-        if (sfService.filter.showEnded) {
-          if (onlyFinishedMode) {
+        if (filter.includeFinished) {
+          if (onlyFinished) {
             hasNext = pageInfo.hasNext;
           } else {
             hasNext = true;
@@ -434,6 +453,7 @@ class HomeViewController extends GetxController {
           hasNext = pageInfo.hasNext;
         }
 
+        onlyFinishedMode = onlyFinished;
         pagingState = pagingState.copyWith(
           keys: [...(!loadCache ? currentKeys : []), pageInfo.nextCursor],
           pages: [
@@ -448,6 +468,7 @@ class HomeViewController extends GetxController {
 
         if (clearPage &&
             searchQuery.isEmpty &&
+            !sfService.hasFilterChanges() &&
             _selectedTab.value == HomeTab.event) {
           try {
             await _cache.saveEvents(uid, response);
@@ -510,11 +531,20 @@ class HomeViewController extends GetxController {
       eventRx.value = event.copyWith(isBookmarked: !event.isBookmarked);
       final saved = await toggleBookmark(event);
       eventRx.value = eventRx.value.copyWith(isBookmarked: saved);
+      BookmarkSync.event(event.id, saved);
     } catch (_) {
       eventRx.value = eventRx.value.copyWith(isBookmarked: event.isBookmarked);
       AppUtils.showSnackBar('북마크를 수정하지 못했어요. 다시 시도해 주세요.');
     } finally {
       _bookmarkRequests.remove(event.id);
+    }
+  }
+
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    for (final card in pagingState.items ?? const <EventCard>[]) {
+      final eventRx = card.eventRx;
+      if (eventRx.value.id != eventId) continue;
+      eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
     }
   }
 

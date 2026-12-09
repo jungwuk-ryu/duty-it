@@ -30,7 +30,7 @@ class EventTile extends StatelessWidget {
     final daysUntilStart = start == null
         ? null
         : AppUtils.daysUntilKstDate(start);
-    final lastDay = event.endAt ?? start;
+    final lastDay = event.finishesAt;
     final ended = lastDay != null && AppUtils.daysUntilKstDate(lastDay) < 0;
 
     return Semantics(

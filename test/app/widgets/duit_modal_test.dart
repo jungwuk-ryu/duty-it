@@ -2,6 +2,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/modules/account/controllers/account_view_controller.dart';
+import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
@@ -9,6 +10,7 @@ import 'package:duty_it/app/modules/settings/controllers/notification_filter_con
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -239,19 +241,10 @@ void main() {
       }, folded: true);
       final cancel = tester.getRect(find.text('취소'));
       expect(cancel.right, lessThan(480));
-      expect(
-        tester
-            .getRect(
-              find.text(
-                withdraw ? '탈퇴 하시겠습니까?\n이 작업은 복구할 수 없습니다.' : '로그아웃 하시겠습니까?',
-              ),
-            )
-            .right,
-        lessThan(480),
-      );
+      expect(tester.getRect(find.byType(AppNormalButton)).right, lessThan(480));
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(AccountDialog), findsNothing);
       expect(find.text('열기'), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }

@@ -75,14 +75,19 @@ void main() {
       ),
     );
 
-    final borderBox = find
-        .descendant(
-          of: find.byType(JobDetailTabBar),
-          matching: find.byType(DecoratedBox),
-        )
-        .first;
+    final tabs = find.descendant(
+      of: find.byType(JobDetailTabBar),
+      matching: find.byType(GestureDetector),
+    );
 
-    expect(tester.getSize(borderBox).width, 392);
+    final bar = tester.getRect(find.byType(JobDetailTabBar));
+    expect(bar.width, 392);
+    expect(tabs, findsNWidgets(4));
+    expect(tester.getRect(tabs.first).left, bar.left);
+    expect(tester.getRect(tabs.last).right, bar.right);
+    for (final tab in tabs.evaluate()) {
+      expect(tester.getSize(find.byWidget(tab.widget)).width, 392 / 4);
+    }
   });
 
   testWidgets('footer background fills the detail page width', (tester) async {

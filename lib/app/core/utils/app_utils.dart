@@ -11,18 +11,19 @@ class AppUtils {
   static DateTime calendarDay(DateTime date) =>
       DateTime.utc(date.year, date.month, date.day);
 
+  /// Calendar dates retain the selected day regardless of the device time zone.
+  static String formatIsoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
   static DateTime endOfMonth(DateTime date) {
     return DateTime(date.year, date.month + 1, 0);
   }
 
   /// Compare an API event date (stored as a Seoul wall-clock time) to today in KST.
-  static int daysUntilKstDate(DateTime date, {DateTime? now}) {
-    final kstNow = (now ?? DateTime.now()).toUtc().seoulWallTime;
-    final kstDate = date.seoulWallTime;
-    final targetDay = DateTime.utc(kstDate.year, kstDate.month, kstDate.day);
-    final today = DateTime.utc(kstNow.year, kstNow.month, kstNow.day);
-    return targetDay.difference(today).inDays;
-  }
+  static int daysUntilKstDate(DateTime date, {DateTime? now}) =>
+      kstDaysUntil(date, now: now);
 
   static bool isHttpUrl(String value) {
     final uri = Uri.tryParse(value);
@@ -42,19 +43,68 @@ class AppUtils {
     return dt1.day == dt2.day && dt1.month == dt2.month && dt1.year == dt2.year;
   }
 
-  static Future<void> resetApp() async {
-    await Get.deleteAll(force: true);
-    Get.offAllNamed(Routes.SPLASH);
-  }
+  /// Starts the app over from the splash, with a new session.
+  ///
+  /// The splash first comes in as usual, as a stand-in without its binding,
+  /// over the old session's screens: they stay on until it is fully in, and
+  /// redraw from that session's controllers. Only once they are gone is the
+  /// session cleared and the splash itself, which starts the new session, put
+  /// in its stand-in's place.
+  static Future<void> resetApp({Object? arguments}) async {
+    final splash = Get.routeTree.matchRoute(Routes.SPLASH).route!;
+    final screens = <TransitionRoute<dynamic>>[];
+    Get.key.currentState!.pushAndRemoveUntil(
+      GetPageRoute<void>(
+        page: splash.page,
+        // Named for GetX, so the app is on the splash, but without settings,
+        // so analytics counts the splash once.
+        routeName: Routes.SPLASH,
+        opaque: splash.opaque,
+        curve: splash.curve,
+        alignment: splash.alignment,
+        transition: splash.transition,
+        customTransition: splash.customTransition,
+        transitionDuration:
+            splash.transitionDuration ?? Get.defaultTransitionDuration,
+        showCupertinoParallax: splash.showCupertinoParallax,
+        popGesture: splash.popGesture,
+        gestureWidth: splash.gestureWidth,
+        fullscreenDialog: splash.fullscreenDialog,
+      ),
+      (screen) {
+        if (screen is TransitionRoute) screens.add(screen);
+        return false;
+      },
+    );
+    // A screen's route completes once all of its widgets are gone.
+    await Future.wait([for (final screen in screens) screen.completed]);
 
-  static Uri setDuitUtmSource(Uri uri) {
-    return uri.replace(
-      queryParameters: {...uri.queryParameters, 'utm_source': 'www.dutyit.net'},
+    await Get.deleteAll(force: true);
+    Get.offAll<void>(
+      splash.page,
+      routeName: Routes.SPLASH,
+      arguments: arguments,
+      binding: splash.binding,
+      opaque: splash.opaque,
+      transition: Transition.noTransition,
+      duration: Duration.zero,
     );
   }
 
+  /// Appends the source without decoding the organizer's query: decoding
+  /// fails on legacy EUC-KR escapes and merges repeated parameters.
+  static Uri setDuitUtmSource(Uri uri) {
+    final parts = [
+      for (final part in uri.query.split('&'))
+        if (part.isNotEmpty && part.split('=').first != 'utm_source') part,
+      'utm_source=www.dutyit.net',
+    ];
+    return uri.replace(query: parts.join('&'));
+  }
+
   static String setDuitUtmSourceString(String uri) {
-    return setDuitUtmSource(Uri.parse(uri)).toString();
+    final parsed = Uri.tryParse(uri);
+    return parsed == null ? uri : setDuitUtmSource(parsed).toString();
   }
 
   static void showSnackBar(String content, {Widget? mainButton}) {

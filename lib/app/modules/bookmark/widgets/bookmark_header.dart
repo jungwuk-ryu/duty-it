@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_tab_button.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/event_filter_summary.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -93,6 +94,11 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
               ],
             );
           }),
+          Obx(
+            () => controller.isEventTab
+                ? const EventFilterSummary()
+                : const SizedBox.shrink(),
+          ),
           const SizedBox(height: 16),
         ],
       ),

@@ -6,6 +6,9 @@ import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view
 import 'package:get/get.dart';
 
 class HostSelectionController extends GetxController {
+  static const int _pageSize = 500;
+  static const int _maxPages = 20;
+
   final void Function(Host host)? onHostSelected;
   final SortDirection? sortDirection;
   final String? field;
@@ -41,19 +44,31 @@ class HostSelectionController extends GetxController {
   }
 
   Future<void> _fetchHosts() async {
-    RequestResult<List<Host>> reqResult = await Get.find<ApiClient>().getHosts(
-      size: 500,
-      sortDirection: sortDirection,
-      field: field,
-    );
-    if (reqResult is RequestFail) {
-      var fail = reqResult.serverFail;
-      AppUtils.showSnackBar('주최 목록을 불러오지 못했어요.\n${fail?.message ?? ''}');
-      return;
+    final hosts = <Host>[];
+    final ids = <int>{};
+    // Read every page; a single large page silently dropped later hosts.
+    for (var page = 0; page < _maxPages; page++) {
+      final reqResult = await Get.find<ApiClient>().getHosts(
+        page: page,
+        size: _pageSize,
+        sortDirection: sortDirection,
+        field: field,
+      );
+      if (isClosed) return;
+      if (reqResult is RequestFail) {
+        if (hosts.isNotEmpty) break;
+        final fail = reqResult.serverFail;
+        AppUtils.showSnackBar('주최 목록을 불러오지 못했어요.\n${fail?.message ?? ''}');
+        return;
+      }
+
+      final pageHosts = (reqResult as RequestSuccess<List<Host>>).data;
+      final added = pageHosts.where((host) => ids.add(host.id)).toList();
+      hosts.addAll(added);
+      if (added.isEmpty || pageHosts.length < _pageSize) break;
     }
 
-    var success = reqResult as RequestSuccess<List<Host>>;
-    _hosts.assignAll(success.data);
+    _hosts.assignAll(hosts);
     _searchHosts();
   }
 

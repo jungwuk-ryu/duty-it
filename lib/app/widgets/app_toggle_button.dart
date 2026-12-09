@@ -7,11 +7,17 @@ class AppToggleButton extends StatefulWidget {
   final Function() onTap;
   final bool enabled;
 
+  /// Shows the pending spinner for a caller that runs the toggle itself, such
+  /// as a settings row that owns the tap. When null, the button tracks its
+  /// own taps.
+  final bool? busy;
+
   const AppToggleButton({
     super.key,
     required this.checked,
     required this.onTap,
     this.enabled = true,
+    this.busy,
   });
 
   @override
@@ -70,7 +76,7 @@ class _AppToggleButtonState extends State<AppToggleButton> {
               ),
               child: Center(
                 child: Visibility(
-                  visible: loading,
+                  visible: widget.busy ?? loading,
                   child: CupertinoActivityIndicator(color: AppColors.g06),
                 ),
               ),

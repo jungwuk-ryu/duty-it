@@ -4,7 +4,6 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
-import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -12,6 +11,7 @@ import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
@@ -35,6 +35,7 @@ class BookmarkViewController extends GetxController {
   static const int _eventPageSize = 5;
   static const int _jobPageSize = 10;
   static const int _localFilterJobPageSize = 100;
+  static const int _bookmarkPageIndex = 2;
 
   final ScrollController scrollController = ScrollController();
   final TextEditingController searchTextEditingController =
@@ -102,9 +103,10 @@ class BookmarkViewController extends GetxController {
       _settingsService.jobSortingType.value,
     );
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (_) async {
       analytics.logSearch(searchTerm: searchQuery.value);
@@ -228,13 +230,14 @@ class BookmarkViewController extends GetxController {
         : List<List<Rx<Event>>>.from(
             eventPagingState.pages ?? const <List<Rx<Event>>>[],
           );
-    final pageKey = currentKeys.isEmpty ? null : currentKeys.last;
+    var pageKey = currentKeys.isEmpty ? null : currentKeys.last;
+    var onlyFinished = _eventOnlyFinishedMode;
 
-    if (!_eventOnlyFinishedMode &&
+    if (!onlyFinished &&
         pageKey == null &&
-        filter.showEnded &&
+        filter.includeFinished &&
         currentKeys.isNotEmpty) {
-      _eventOnlyFinishedMode = true;
+      onlyFinished = true;
     }
 
     final types = filter.categories
@@ -243,38 +246,60 @@ class BookmarkViewController extends GetxController {
 
     var hasError = false;
     try {
-      final reqResult = await Get.find<ApiClient>().getEvents(
-        finished: _eventOnlyFinishedMode,
-        bookmarked: true,
-        cursor: pageKey,
-        size: _eventPageSize,
-        field: eventSortingType.field,
-        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-        hostId: filter.host?.id,
-        types: types,
-      );
+      while (true) {
+        final reqResult = await Get.find<ApiClient>().getEvents(
+          finished: onlyFinished,
+          bookmarked: true,
+          cursor: pageKey,
+          size: _eventPageSize,
+          field: eventSortingType.field,
+          searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+          hostId: filter.host?.id,
+          types: types,
+          recruitingOnly: filter.onlyRecruiting,
+          eventDateFrom: filter.eventDateFrom,
+          eventDateTo: filter.eventDateTo,
+          recruitmentDateFrom: filter.effectiveRecruitmentFrom,
+          recruitmentDateTo: filter.effectiveRecruitmentTo,
+        );
 
-      if (reqResult is! RequestSuccess<EventsResponse>) {
-        throw _BookmarkRequestFailure(reqResult as RequestFail);
+        if (reqResult is! RequestSuccess<EventsResponse>) {
+          throw _BookmarkRequestFailure(reqResult as RequestFail);
+        }
+
+        final response = reqResult.data;
+        final pageInfo = response.pageInfo;
+
+        if (!onlyFinished &&
+            filter.includeFinished &&
+            response.events.isEmpty &&
+            !pageInfo.hasNext) {
+          // An empty active page cannot trigger the paged view's next request.
+          // Resolve the finished bookmarks before publishing an empty result.
+          onlyFinished = true;
+          pageKey = null;
+          continue;
+        }
+        final hasNext = filter.includeFinished
+            ? (onlyFinished ? pageInfo.hasNext : true)
+            : pageInfo.hasNext;
+
+        // Commit the phase and cursor together. If the finished request fails,
+        // a retry must not reuse an active-page cursor for the finished group.
+        _eventOnlyFinishedMode = onlyFinished;
+        eventPagingState = eventPagingState.copyWith(
+          keys: [...currentKeys, pageInfo.nextCursor],
+          pages: [
+            ...currentPages,
+            List<Rx<Event>>.generate(
+              response.events.length,
+              (i) => Rx(response.events[i]),
+            ),
+          ],
+          hasNextPage: hasNext,
+        );
+        break;
       }
-
-      final response = reqResult.data;
-      final pageInfo = response.pageInfo;
-      final hasNext = filter.showEnded
-          ? (_eventOnlyFinishedMode ? pageInfo.hasNext : true)
-          : pageInfo.hasNext;
-
-      eventPagingState = eventPagingState.copyWith(
-        keys: [...currentKeys, pageInfo.nextCursor],
-        pages: [
-          ...currentPages,
-          List<Rx<Event>>.generate(
-            response.events.length,
-            (i) => Rx(response.events[i]),
-          ),
-        ],
-        hasNextPage: hasNext,
-      );
     } catch (e, st) {
       hasError = true;
       if (kDebugMode && e is _BookmarkRequestFailure) {
@@ -391,49 +416,46 @@ class BookmarkViewController extends GetxController {
     }
   }
 
-  Future<void> unbookmarkEvent(Rx<Event> eventRx) async {
-    if (!Get.find<AuthService>().isLoggined()) {
-      Get.toNamed(Routes.LOGIN);
-      return;
+  // The shared toggles own the in-flight guard and publish the confirmed
+  // result back to this list, which then drops the unbookmarked item.
+  Future<void> unbookmarkEvent(Rx<Event> eventRx) =>
+      Get.find<HomeViewController>().onBookmarkButtonClick(eventRx);
+
+  Future<void> unbookmarkJob(Rx<JobPosting> jobRx) =>
+      Get.find<JobViewController>().onBookmarkButtonClick(jobRx);
+
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    final events = eventPagingState.items;
+    if (events == null) return;
+    final copies = events.where((eventRx) => eventRx.value.id == eventId);
+    for (final eventRx in copies) {
+      eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
     }
-
-    final previous = eventRx.value;
-    await Get.find<HomeViewController>().onBookmarkButtonClick(eventRx);
-
-    if (!eventRx.value.isBookmarked) {
-      _removeEvent(previous.id);
-      _refreshHomeList();
+    if (!isBookmarked) {
+      _removeEvent(eventId);
+    } else if (copies.isEmpty && isEventTab && _isShowing) {
+      unawaited(fetchNextEventPage(clearPage: true));
     }
   }
 
-  Future<void> unbookmarkJob(Rx<JobPosting> jobRx) async {
-    if (!Get.find<AuthService>().isLoggined()) {
-      Get.toNamed(Routes.LOGIN);
-      return;
+  void applyJobBookmark(int jobId, bool isBookmarked) {
+    final jobs = jobPagingState.items;
+    if (jobs == null) return;
+    final copies = jobs.where((jobRx) => jobRx.value.id == jobId);
+    for (final jobRx in copies) {
+      jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
     }
-
-    final user = await _ensureAppUserLoaded();
-    if (user == null) return;
-
-    final previous = jobRx.value;
-    jobRx.value = previous.copyWith(isBookmarked: false);
-
-    final result = await Get.find<ApiClient>().toggleJobBookmark(previous.id);
-    if (result is RequestSuccess<bool>) {
-      if (result.data) {
-        jobRx.value = previous.copyWith(isBookmarked: true);
-        return;
-      }
-      _removeJob(previous.id);
-      _refreshJobList();
-      return;
+    if (!isBookmarked) {
+      _removeJob(jobId);
+    } else if (copies.isEmpty && isJobTab && _isShowing) {
+      unawaited(fetchNextJobPage(clearPage: true));
     }
-
-    jobRx.value = previous;
-    AppUtils.showSnackBar(
-      (result as RequestFail).serverFail?.message ?? '북마크를 수정하지 못했습니다.',
-    );
   }
+
+  // A detail screen opened from this tab can bookmark the posting again.
+  bool get _isShowing =>
+      Get.isRegistered<MainViewController>() &&
+      Get.find<MainViewController>().pageIndex.value == _bookmarkPageIndex;
 
   void openJobDetail(Rx<JobPosting> jobRx) {
     Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': jobRx});
@@ -464,26 +486,6 @@ class BookmarkViewController extends GetxController {
           )
           .toList(),
     );
-  }
-
-  void _refreshHomeList() {
-    if (!Get.isRegistered<HomeViewController>()) return;
-
-    unawaited(Get.find<HomeViewController>().fetchNextPage(clearPage: true));
-  }
-
-  void _refreshJobList() {
-    if (!Get.isRegistered<JobViewController>()) return;
-
-    unawaited(Get.find<JobViewController>().fetchNextPage(clearPage: true));
-  }
-
-  Future<AppUser?> _ensureAppUserLoaded() async {
-    final user = await Get.find<AuthService>().ensureAppUserLoaded();
-    if (user != null) return user;
-
-    AppUtils.showSnackBar('사용자 정보를 불러오지 못했어요. 다시 시도해 주세요.');
-    return null;
   }
 
   bool _requiresLocalFiltering(JobFilter filter) {

@@ -5,10 +5,13 @@ import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 enum NotificationFilterMode {
   event,
@@ -26,11 +29,26 @@ enum NotificationFilterMode {
 }
 
 class NotificationFilterController extends GetxController {
+  NotificationFilterController({
+    Future<PermissionStatus> Function()? requestPermission,
+    String? Function()? currentUid,
+  }) : _requestPermission =
+           requestPermission ?? (() => Permission.notification.request()),
+       _currentUid =
+           currentUid ?? (() => FirebaseAuth.instance.currentUser?.uid);
+
+  final Future<PermissionStatus> Function() _requestPermission;
+  final String? Function() _currentUid;
+  String? _ownerUid;
+  bool _hasLoaded = false;
+  bool _createdConditions = false;
+
   final TextEditingController keywordController = TextEditingController();
   final TextEditingController targetSearchController = TextEditingController();
 
   final RxBool isLoading = false.obs;
   final RxBool isSaving = false.obs;
+  final RxBool hasLoadError = false.obs;
   final RxMap<String, NotificationSubscriptionDraft> drafts =
       <String, NotificationSubscriptionDraft>{}.obs;
   final RxList<NotificationCompany> companies = <NotificationCompany>[].obs;
@@ -44,6 +62,12 @@ class NotificationFilterController extends GetxController {
   late final NotificationFilterMode mode;
 
   bool get isEventMode => mode == NotificationFilterMode.event;
+  bool get canApply => !isLoading.value && !isSaving.value && _hasLoaded;
+  bool get willClearSubscriptions =>
+      _existingSubscriptions.isNotEmpty && drafts.isEmpty;
+
+  bool get _sameOwner =>
+      !isClosed && _ownerUid != null && _ownerUid == _currentUid();
 
   List<EventType> get eventTypes => EventType.values;
 
@@ -83,18 +107,33 @@ class NotificationFilterController extends GetxController {
   }
 
   Future<void> load() async {
+    if (isClosed || isLoading.value || isSaving.value) return;
+    _ownerUid = _currentUid();
+    _hasLoaded = false;
+    hasLoadError.value = false;
     isLoading.value = true;
+    if (_ownerUid == null) {
+      // This route can also be opened directly, outside the signed-in prompt.
+      // Replace it so cancelling login returns to the original screen.
+      Get.offNamed(Routes.LOGIN, arguments: mode);
+      return;
+    }
     try {
-      await _fetchSubscriptions();
-      if (!isEventMode) {
+      _hasLoaded = _sameOwner && await _fetchSubscriptions();
+      if (!_hasLoaded) {
+        hasLoadError.value = true;
+      } else if (!isEventMode) {
         await _fetchCompanies();
       }
+    } catch (_) {
+      if (!isClosed) hasLoadError.value = true;
     } finally {
-      isLoading.value = false;
+      if (!isClosed) isLoading.value = false;
     }
   }
 
   void addKeyword() {
+    if (isSaving.value) return;
     final keyword = keywordController.text.trim();
     if (keyword.isEmpty) return;
     if (keyword.length > 50) {
@@ -115,6 +154,7 @@ class NotificationFilterController extends GetxController {
   }
 
   void removeDraft(String key) {
+    if (isSaving.value) return;
     drafts.remove(key);
     HapticFeedback.lightImpact();
   }
@@ -186,6 +226,7 @@ class NotificationFilterController extends GetxController {
   }
 
   void resetDrafts() {
+    if (isSaving.value) return;
     drafts.clear();
     keywordController.clear();
     targetSearchController.clear();
@@ -193,6 +234,14 @@ class NotificationFilterController extends GetxController {
 
   Future<void> apply() async {
     if (isSaving.value) return;
+    if (!_hasLoaded || !_sameOwner) {
+      AppUtils.showSnackBar('알림 조건을 다시 불러온 뒤 저장해 주세요.');
+      return;
+    }
+    if (drafts.isEmpty && _existingSubscriptions.isEmpty) {
+      AppUtils.showSnackBar('알림 받을 조건을 하나 이상 골라주세요.');
+      return;
+    }
     isSaving.value = true;
 
     try {
@@ -200,45 +249,71 @@ class NotificationFilterController extends GetxController {
       final existingKeys = _existingSubscriptions.keys.toSet();
 
       for (final key in desiredKeys.difference(existingKeys)) {
+        if (!_sameOwner) return;
         final draft = drafts[key];
         if (draft == null) continue;
 
         final result = await api.createSubscription(draft);
+        if (!_sameOwner) return;
         if (result is RequestFail) {
           AppUtils.showSnackBar(
             result.serverFail?.message ?? '맞춤 알림 조건을 저장하지 못했어요.',
           );
           return;
         }
+        _existingSubscriptions[key] =
+            (result as RequestSuccess<NotificationSubscription>).data;
+        _createdConditions = true;
       }
 
       for (final key in existingKeys.difference(desiredKeys)) {
+        if (!_sameOwner) return;
         final subscription = _existingSubscriptions[key];
         if (subscription == null) continue;
 
         final result = await api.deleteSubscription(subscription.id);
+        if (!_sameOwner) return;
         if (result is RequestFail) {
           AppUtils.showSnackBar(
             result.serverFail?.message ?? '맞춤 알림 조건을 삭제하지 못했어요.',
           );
-          await _fetchSubscriptions();
           return;
         }
+        _existingSubscriptions.remove(key);
       }
 
+      PermissionStatus? permission;
+      if (_createdConditions && drafts.isNotEmpty) {
+        try {
+          permission = await _requestPermission();
+        } catch (_) {
+          permission = PermissionStatus.denied;
+        }
+      }
+      if (!_sameOwner) return;
       Get.back(result: true);
+      if (permission != null &&
+          !permission.isGranted &&
+          !permission.isProvisional) {
+        AppUtils.showSnackBar('조건은 저장했어요. 푸시 알림을 받으려면 기기 알림 설정을 확인해 주세요.');
+      }
+    } catch (_) {
+      if (_sameOwner) {
+        AppUtils.showSnackBar('알림 조건을 저장하지 못했어요. 다시 시도해 주세요.');
+      }
     } finally {
-      isSaving.value = false;
+      if (!isClosed) isSaving.value = false;
     }
   }
 
-  Future<void> _fetchSubscriptions() async {
+  Future<bool> _fetchSubscriptions() async {
     final result = await api.getSubscriptions();
+    if (!_sameOwner) return false;
     if (result is RequestFail) {
       AppUtils.showSnackBar(
         result.serverFail?.message ?? '맞춤 알림 조건을 불러오지 못했어요.',
       );
-      return;
+      return false;
     }
 
     final all = (result as RequestSuccess<List<NotificationSubscription>>).data;
@@ -263,6 +338,7 @@ class NotificationFilterController extends GetxController {
         }),
       ),
     );
+    return true;
   }
 
   Future<void> _fetchCompanies() async {
@@ -278,6 +354,7 @@ class NotificationFilterController extends GetxController {
   }
 
   void _toggleDraft(NotificationSubscriptionDraft draft) {
+    if (isSaving.value) return;
     if (drafts.containsKey(draft.key)) {
       drafts.remove(draft.key);
     } else {

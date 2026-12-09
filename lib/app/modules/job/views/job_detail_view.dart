@@ -13,9 +13,11 @@ import 'package:duty_it/app/modules/job/widgets/detail/job_detail_tab_bar.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
 class JobDetailView extends StatefulWidget {
@@ -25,7 +27,7 @@ class JobDetailView extends StatefulWidget {
   State<JobDetailView> createState() => _JobDetailViewState();
 }
 
-class _JobDetailViewState extends State<JobDetailView> {
+class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   final JobDetailViewController controller =
       Get.find<JobDetailViewController>();
   final ScrollController _scrollController = ScrollController();
@@ -38,6 +40,10 @@ class _JobDetailViewState extends State<JobDetailView> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  // The posting came from a guest's list; reload its bookmark for the account.
+  @override
+  void onSignedIn() => controller.loadJobDetail();
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +64,7 @@ class _JobDetailViewState extends State<JobDetailView> {
         ),
       ),
       onBack: Get.back,
+      extendBodyBehindAppBar: true,
       body: SafeArea(
         top: false,
         bottom: false,
@@ -77,6 +84,7 @@ class _JobDetailViewState extends State<JobDetailView> {
                   child: CustomScrollView(
                     controller: _scrollController,
                     slivers: [
+                      const _AppBarInset(),
                       SliverToBoxAdapter(child: _HeaderContent(job: job)),
                       SliverPersistentHeader(
                         pinned: true,
@@ -121,10 +129,18 @@ class _JobDetailViewState extends State<JobDetailView> {
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: LinearProgressIndicator(
-                      minHeight: 2,
-                      color: context.colors.accent,
-                      backgroundColor: context.colors.mutedSurface,
+                    // Sit below the app bar the content scrolls under.
+                    child: Builder(
+                      builder: (context) => Padding(
+                        padding: EdgeInsets.only(
+                          top: MediaQuery.paddingOf(context).top,
+                        ),
+                        child: LinearProgressIndicator(
+                          minHeight: 2,
+                          color: context.colors.accent,
+                          backgroundColor: context.colors.mutedSurface,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -145,13 +161,29 @@ class _JobDetailViewState extends State<JobDetailView> {
   void _scrollToSection(int index) {
     setState(() => _selectedTabIndex = index);
     final context = _sectionKeys[index].currentContext;
-    if (context == null) return;
+    final section = context?.findRenderObject();
+    if (context == null ||
+        section is! RenderBox ||
+        !_scrollController.hasClients) {
+      return;
+    }
 
-    Scrollable.ensureVisible(
-      context,
+    // Lands the section's title clear of the app bar, the pinned tabs and
+    // the fade below them.
+    final landing =
+        MediaQuery.paddingOf(context).top +
+        JobDetailTabHeaderDelegate.coveredExtent +
+        8;
+    final viewport = RenderAbstractViewport.of(section);
+    final top = section.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final position = _scrollController.position;
+    _scrollController.animateTo(
+      (position.pixels + top - landing).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
-      alignment: 0.04,
     );
   }
 
@@ -326,6 +358,41 @@ class _JobDetailViewState extends State<JobDetailView> {
       ),
     );
   }
+}
+
+/// Reserves the app bar's height and stays pinned, so content scrolls under
+/// the bar while the tab bar pins just below it.
+class _AppBarInset extends StatelessWidget {
+  const _AppBarInset();
+
+  @override
+  Widget build(BuildContext context) => SliverPersistentHeader(
+    pinned: true,
+    delegate: _AppBarInsetDelegate(MediaQuery.paddingOf(context).top),
+  );
+}
+
+class _AppBarInsetDelegate extends SliverPersistentHeaderDelegate {
+  const _AppBarInsetDelegate(this.extent);
+
+  final double extent;
+
+  @override
+  double get minExtent => extent;
+
+  @override
+  double get maxExtent => extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => const SizedBox.expand(); // A header's paint extent is its child's size.
+
+  @override
+  bool shouldRebuild(_AppBarInsetDelegate oldDelegate) =>
+      extent != oldDelegate.extent;
 }
 
 class _HeaderContent extends StatelessWidget {

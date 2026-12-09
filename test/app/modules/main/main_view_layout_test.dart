@@ -4,6 +4,7 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +29,9 @@ class _Main extends _ControllerStub implements MainViewController {
   @override
   void changeTab(int index) => pageIndex.value = index;
   @override
-  void openEndDrawer() => scaffoldKey.currentState!.openEndDrawer();
+  final sidebarKey = GlobalKey<DuitSidebarState>();
+  @override
+  void openEndDrawer() => sidebarKey.currentState!.open();
 }
 
 class _Home extends _ControllerStub implements HomeViewController {
@@ -159,17 +162,11 @@ void main() {
           }
           controller.pageIndex.value = 3;
           await tester.pumpAndSettle();
-          final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-          // A phone calendar also avoids the full floating bottom bar. During
-          // keyboard display only the body resizes; the bottom bar stays put.
-          final calendarBottom = effectiveEdge == null && !keyboard
-              ? tester
-                    .getTopLeft(find.byWidget(scaffold.bottomNavigationBar!))
-                    .dy
-              : bottom - (keyboard ? 0 : 34);
+          // The calendar reaches the edge too: its agenda sheet runs on behind
+          // the floating bottom bar and keeps its own list clear of it.
           expect(
             tester.getBottomLeft(find.byKey(const ValueKey('page-3'))).dy,
-            calendarBottom,
+            bottom,
           );
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());

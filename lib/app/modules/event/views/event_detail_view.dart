@@ -21,6 +21,7 @@ import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,7 +99,8 @@ class _EventDetailContent extends StatefulWidget {
   State<_EventDetailContent> createState() => _EventDetailViewState();
 }
 
-class _EventDetailViewState extends State<_EventDetailContent> {
+class _EventDetailViewState extends State<_EventDetailContent>
+    with SignInRefresh {
   final EventContentService _contentService = EventContentService();
   // Preserve in-flight actions when folding moves the menu between toolbars.
   final _actionsKey = GlobalKey();
@@ -188,6 +190,14 @@ class _EventDetailViewState extends State<_EventDetailContent> {
     }
   }
 
+  // The list's copy of this event shows a guest's bookmark; the account's
+  // own state replaces it, along with the tap that asked for login.
+  @override
+  void onSignedIn() {
+    _bookmarkTouched = false;
+    unawaited(_loadDetail());
+  }
+
   Future<void> _toggleBookmark() async {
     if (_bookmarkBusy) return;
     setState(() => _bookmarkBusy = true);
@@ -258,36 +268,32 @@ class _EventDetailViewState extends State<_EventDetailContent> {
       title: const SizedBox.shrink(),
       actions: menu,
       onBack: Get.back,
-      body: MediaQuery.removePadding(
-        context: context,
-        removeLeft: true,
-        removeRight: true,
-        child: Obx(() {
-          final event = widget.eventRx.value;
-          return Column(
-            children: [
-              if (_loading)
-                LinearProgressIndicator(
-                  minHeight: 2,
-                  color: context.colors.accent,
-                ),
-              if (_loadFailed)
-                Padding(
-                  padding: contentInsets,
-                  child: MaterialBanner(
-                    content: const Text('최신 행사 정보를 불러오지 못했어요.'),
-                    backgroundColor: context.colors.subtleSurface,
-                    actions: [
-                      TextButton(
-                        onPressed: _loadDetail,
-                        child: const Text('다시 시도'),
-                      ),
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: EventDetailLayout(
+      extendBodyBehindAppBar: true,
+      // Read the top padding the scaffold reserves for its app bar.
+      body: Builder(
+        builder: (context) => MediaQuery.removePadding(
+          context: context,
+          removeLeft: true,
+          removeRight: true,
+          child: Obx(() {
+            final event = widget.eventRx.value;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                EventDetailLayout(
                   contentInsets: contentInsets,
+                  header: _loadFailed
+                      ? MaterialBanner(
+                          content: const Text('최신 행사 정보를 불러오지 못했어요.'),
+                          backgroundColor: context.colors.subtleSurface,
+                          actions: [
+                            TextButton(
+                              onPressed: _loadDetail,
+                              child: const Text('다시 시도'),
+                            ),
+                          ],
+                        )
+                      : null,
                   safeLeft: edge == 'left' ? sideWidth : media.padding.left,
                   poster: _poster(event),
                   actions: _bottomBar(event),
@@ -404,10 +410,20 @@ class _EventDetailViewState extends State<_EventDetailContent> {
                     ],
                   ),
                 ),
-              ),
-            ],
-          );
-        }),
+                if (_loading)
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top,
+                    left: 0,
+                    right: 0,
+                    child: LinearProgressIndicator(
+                      minHeight: 2,
+                      color: context.colors.accent,
+                    ),
+                  ),
+              ],
+            );
+          }),
+        ),
       ),
     );
   }
@@ -701,7 +717,7 @@ class _EventDetailViewState extends State<_EventDetailContent> {
       case 'PENDING':
         return '승인 대기';
     }
-    final end = event.endAt ?? event.startAt;
+    final end = event.finishesAt;
     return end != null && AppUtils.daysUntilKstDate(end) < 0 ? '종료' : '행사 안내';
   }
 
@@ -712,10 +728,10 @@ class _EventDetailViewState extends State<_EventDetailContent> {
   }
 
   String _eventPeriod(Event event) {
-    final start = event.startAt?.seoulWallTime;
+    // 공모전·서포터즈처럼 모집 기간만 있는 행사. 신청 마감은 아래 줄에 나온다.
+    if (!event.hasEventPeriod) return '별도 행사 일정 없음';
+    final start = event.startAt!.seoulWallTime;
     final end = event.endAt?.seoulWallTime;
-    if (start == null && end == null) return '주최 페이지에서 확인해 주세요';
-    if (start == null) return '${_dateTime(end!)}까지';
     if (end == null || start.isAtSameMomentAs(end)) return _dateTime(start);
     if (DateUtils.isSameDay(start, end)) {
       return '${_dateTime(start)} – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';

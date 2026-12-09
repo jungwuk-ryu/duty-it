@@ -1,5 +1,6 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
@@ -7,15 +8,42 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:synchronized/synchronized.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 class SettingsViewController extends GetxController {
+  static const contactEmail = 'contact@dutyit.net';
+  static const privacyPolicyUrl = 'https://www.dutyit.net/privacy';
+
   RxBool hasPermission = RxBool(false);
+
+  /// The installed version, empty until read or if the platform can't say.
+  final RxString appVersion = ''.obs;
   final Lock _settingUpdateLock = Lock();
   ApiClient get api => Get.find<ApiClient>();
   AppSettingsService get appSettingsService => Get.find<AppSettingsService>();
   AuthService get authService => Get.find<AuthService>();
+  bool get isSignedIn => authService.isLoggined();
+  bool get canManageNotifications => isSignedIn;
+
+  // The account getters read the observable profile before the sign-in check,
+  // so an Obx built on them always subscribes, even for a guest.
+
+  /// The member's nickname; null for guests, while the profile loads, and
+  /// for the API's "?" placeholder.
+  String? get accountName {
+    final name = authService.appUser?.nickname.trim();
+    if (!isSignedIn || name == null || name.isEmpty || name == '?') return null;
+    return name;
+  }
+
+  /// The member's address, or null when the profile has none on record.
+  String? get accountEmail {
+    final email = authService.appUser?.email;
+    return isSignedIn && email != null && email.contains('@') ? email : null;
+  }
 
   // 북마크 알림
   bool get bookmarkNoti => settings?.bookmark ?? false;
@@ -38,6 +66,29 @@ class SettingsViewController extends GetxController {
   void onInit() {
     super.onInit();
     _initialize();
+    _loadAppVersion();
+  }
+
+  /// Account settings for members; sign-in for guests.
+  void openAccount() {
+    HapticFeedback.selectionClick();
+    Get.toNamed(isSignedIn ? Routes.ACCOUNT : Routes.LOGIN);
+  }
+
+  /// Opens the mail app, or copies the address when no app can send mail.
+  Future<void> contactByEmail() async {
+    if (await _launch('mailto:$contactEmail')) return;
+    try {
+      await Clipboard.setData(const ClipboardData(text: contactEmail));
+      AppUtils.showSnackBar('메일 앱을 열 수 없어 주소를 복사했어요');
+    } on PlatformException {
+      AppUtils.showSnackBar('$contactEmail 으로 문의해 주세요');
+    }
+  }
+
+  Future<void> openPrivacyPolicy() async {
+    if (await _launch(privacyPolicyUrl)) return;
+    AppUtils.showSnackBar('페이지를 열 수 없어요. 잠시 후 다시 시도해 주세요');
   }
 
   Future toggleBookmarkNoti() async {
@@ -77,6 +128,8 @@ class SettingsViewController extends GetxController {
   }
 
   Future<void> openNotificationSettings() async {
+    if (!canManageNotifications) return;
+
     HapticFeedback.mediumImpact();
     await Get.toNamed(Routes.NOTIFICATION_SETTINGS);
     await _initialize();
@@ -122,8 +175,8 @@ class SettingsViewController extends GetxController {
   }
 
   Future<void> _initialize() async {
-    await _updatePermissionStatus();
-    if (authService.isLoggined()) {
+    if (canManageNotifications) {
+      await _updatePermissionStatus();
       await _ensureAppUserLoaded();
     }
 
@@ -132,6 +185,24 @@ class SettingsViewController extends GetxController {
     var calService = Get.find<CalendarService>();
     var hasPermission = await calService.checkPermission();
     if (!hasPermission && includeDeviceEvents) toggleIncludeDeviceEvents();
+  }
+
+  /// Whether a handler took [url]; a missing app throws on some platforms.
+  Future<bool> _launch(String url) async {
+    try {
+      return await launchUrlString(url);
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!isClosed) appVersion.value = info.version;
+    } catch (_) {
+      // The footer leaves the version out rather than failing the page.
+    }
   }
 
   Future _updatePermissionStatus() async {
