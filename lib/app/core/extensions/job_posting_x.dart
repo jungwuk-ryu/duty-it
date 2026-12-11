@@ -164,6 +164,10 @@ extension JobPostingX on JobPosting {
 
   String? get wantedAuthNoText => _cleanInline(wantedAuthNo);
 
+  /// 구인인증번호 is a Work24 number; other sources only carry an internal id
+  /// such as `ALIO-307980`.
+  bool get showsWantedAuthNo => sourceType == JobSourceType.work24;
+
   String get externalPostingUrl => externalPostingUri?.toString() ?? '';
 
   Uri? get externalPostingUri {

@@ -169,6 +169,7 @@ Map<String, dynamic> _$JobPostingToJson(_JobPosting instance) =>
 const _$JobSourceTypeEnumMap = {
   JobSourceType.saramin: 'SARAMIN',
   JobSourceType.work24: 'WORK24',
+  JobSourceType.alio: 'ALIO',
   JobSourceType.unknown: 'unknown',
 };
 
