@@ -235,6 +235,11 @@ void main() {
         'https://job.alio.go.kr/recruitview.do?idx=307980',
       );
       expect(job.toJson()['sourceType'], 'ALIO');
+      expect(job.showsWantedAuthNo, isFalse);
+      expect(
+        JobPosting(id: 1, sourceType: JobSourceType.work24).showsWantedAuthNo,
+        isTrue,
+      );
     });
 
     test('leaves an unrecognised source unnamed', () {

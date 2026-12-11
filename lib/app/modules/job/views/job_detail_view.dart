@@ -298,7 +298,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
       rows: [
         _row('병역 특례 복무자 채용', job.militaryServiceText),
         _row('그 밖의 희망사항', job.etcHopeText),
-        _row('구인인증번호', job.wantedAuthNoText),
+        if (job.showsWantedAuthNo) _row('구인인증번호', job.wantedAuthNoText),
         _row('등록일', job.postedAtText),
         _row('마감일', job.expiresAtText, valueColor: context.colors.accent),
         _row('정보 출처', job.sourceText),
