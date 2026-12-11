@@ -14,7 +14,7 @@ import 'package:get/get.dart';
 
 import '../controllers/notifications_view_controller.dart';
 
-/// The alarm list, grouped by the day each alarm came, under a blurred bar.
+/// The alarm list under a blurred bar, grouped by the day each alarm came.
 class NotificationsView extends GetView<NotificationsViewController> {
   const NotificationsView({super.key});
 
@@ -72,7 +72,6 @@ class NotificationsView extends GetView<NotificationsViewController> {
       // Keywords name the reason for a keyword alarm once they load.
       final subscriptions = controller.subscriptions.toList();
       final now = NotificationSummary.clock();
-      final entries = _entriesOf(items, now);
       return NotificationListener<ScrollNotification>(
         onNotification: (notification) {
           if (controller.hasNextPage &&
@@ -98,7 +97,7 @@ class NotificationsView extends GetView<NotificationsViewController> {
             if (condition != null)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: _ConditionCard(
                     title: condition,
                     onTap: controller.openSelectedConditionSettings,
@@ -134,24 +133,26 @@ class NotificationsView extends GetView<NotificationsViewController> {
                 ),
               )
             else
-              SliverList.builder(
-                itemCount: entries.length,
-                itemBuilder: (_, index) {
-                  final entry = entries[index];
-                  final item = entry.item;
-                  if (item == null) return _SectionHeader(entry.period!);
-                  return NotificationItem(
-                    item,
-                    key: ValueKey(item.id),
+              for (final (index, (period, alarms)) in _daysOf(
+                items,
+                now,
+              ).indexed) ...[
+                SliverToBoxAdapter(
+                  child: _SectionHeader(period, first: index == 0),
+                ),
+                SliverList.builder(
+                  itemCount: alarms.length,
+                  itemBuilder: (_, i) => NotificationItem(
+                    alarms[i],
+                    key: ValueKey(alarms[i].id),
                     summary: NotificationSummary.of(
-                      item,
+                      alarms[i],
                       subscriptions: subscriptions,
                       now: now,
                     ),
-                    divider: entry.divider,
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
             if (items.isNotEmpty && controller.isLoadingMore)
               const SliverToBoxAdapter(child: _NextPageLoadingIndicator()),
             if (items.isNotEmpty && controller.pageError != null)
@@ -167,35 +168,23 @@ class NotificationsView extends GetView<NotificationsViewController> {
     }),
   );
 
-  /// The alarms with a header before the first of each day group. The server
-  /// lists them newest first, so each group comes once.
-  static List<_Entry> _entriesOf(List<AppNotification> items, DateTime now) {
-    final periods = [
-      for (final item in items) NotificationPeriod.of(item.createdAt, now),
-    ];
-    return [
-      for (var i = 0; i < items.length; i++) ...[
-        if (i == 0 || periods[i] != periods[i - 1]) _Entry.header(periods[i]),
-        _Entry.item(
-          items[i],
-          divider: i + 1 < items.length && periods[i + 1] == periods[i],
-        ),
-      ],
-    ];
+  /// The alarms by the day group each came in. The server lists them newest
+  /// first, so each group comes once.
+  static List<(NotificationPeriod, List<AppNotification>)> _daysOf(
+    List<AppNotification> items,
+    DateTime now,
+  ) {
+    final days = <(NotificationPeriod, List<AppNotification>)>[];
+    for (final item in items) {
+      final period = NotificationPeriod.of(item.createdAt, now);
+      if (days.isNotEmpty && days.last.$1 == period) {
+        days.last.$2.add(item);
+      } else {
+        days.add((period, [item]));
+      }
+    }
+    return days;
   }
-}
-
-class _Entry {
-  const _Entry.header(NotificationPeriod this.period)
-    : item = null,
-      divider = false;
-
-  const _Entry.item(AppNotification this.item, {required this.divider})
-    : period = null;
-
-  final NotificationPeriod? period;
-  final AppNotification? item;
-  final bool divider;
 }
 
 class _NotificationTabs extends StatelessWidget {
@@ -227,14 +216,15 @@ class _NotificationTabs extends StatelessWidget {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.period);
+  const _SectionHeader(this.period, {required this.first});
 
   final NotificationPeriod period;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 2),
+      padding: EdgeInsets.fromLTRB(20, first ? 18 : 26, 20, 4),
       child: Semantics(
         header: true,
         child: Text(

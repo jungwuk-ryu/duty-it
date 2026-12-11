@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
@@ -5,7 +6,10 @@ import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
 import 'package:duty_it/app/modules/notifications/views/notifications_view.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/widgets/app_asset_icon.dart';
+import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -97,6 +101,64 @@ void main() {
         tester.getTopLeft(row).dy,
     ];
     expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('an event alarm leads with its poster, a posting with the jobs '
+      'icon', (tester) async {
+    const poster = 'https://example.invalid/poster.png';
+    await tester.runAsync(() async {
+      final image = await createTestImage();
+      tester.binding.imageCache.putIfAbsent(
+        const CachedNetworkImageProvider(poster),
+        () =>
+            OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image))),
+      );
+    });
+    addTearDown(tester.binding.imageCache.clear);
+
+    await open(tester, [
+      AppNotification.fromJson({
+        'id': 2,
+        'type': 'EVENT_SUBSCRIPTION_KEYWORD',
+        'isRead': true,
+        'createdAt': '2026-12-05T14:32:00',
+        'target': {
+          'targetType': 'EVENT',
+          'event': {'id': 2, 'title': '행사 2', 'thumbnail': poster},
+        },
+      }),
+      AppNotification.fromJson({
+        'id': 1,
+        'type': 'JOB_SUBSCRIPTION_KEYWORD',
+        'isRead': true,
+        'createdAt': '2026-12-05T09:12:00',
+        'target': {
+          'targetType': 'JOB_POSTING',
+          'jobPosting': {
+            'id': 1,
+            'wantedTitle': '병동 간호사 모집',
+            'corpNm': '엔케이세종병원',
+            'receiptCloseDt': '20261231',
+          },
+        },
+      }),
+    ]);
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image == const CachedNetworkImageProvider(poster),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppAssetIcon && widget.asset == Assets.icons.job.path,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('screen readers hear an unread alarm and can delete it', (

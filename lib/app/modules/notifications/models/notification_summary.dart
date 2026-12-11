@@ -7,33 +7,23 @@ import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
-import 'package:flutter/material.dart';
 
 /// Why an alarm was sent: a date of a bookmarked event, or a new posting that
 /// matched one of the user's conditions.
 enum NotificationKind {
-  eventStart('행사 시작', Icons.event_outlined, CalendarTone.event),
-  recruitmentStart('모집 시작', Icons.how_to_reg_outlined, CalendarTone.opening),
-  recruitmentEnd(
-    '모집 마감',
-    Icons.hourglass_bottom_rounded,
-    CalendarTone.deadline,
-  ),
-  eventKeyword('새 행사', Icons.manage_search_rounded),
-  eventHost('새 행사', Icons.manage_search_rounded),
-  eventType('새 행사', Icons.manage_search_rounded),
-  jobKeyword('새 채용공고', Icons.work_outline_rounded),
-  jobCompany('새 채용공고', Icons.work_outline_rounded),
-  unknown('새 알림', Icons.notifications_none_rounded);
+  eventStart('행사 시작'),
+  recruitmentStart('모집 시작'),
+  recruitmentEnd('모집 마감'),
+  eventKeyword('새 행사'),
+  eventHost('새 행사'),
+  eventType('새 행사'),
+  jobKeyword('새 채용공고'),
+  jobCompany('새 채용공고'),
+  unknown('새 알림');
 
-  const NotificationKind(this.label, this.icon, [this.tone]);
+  const NotificationKind(this.label);
 
   final String label;
-  final IconData icon;
-
-  /// The calendar's color for the date the alarm is about. New postings are
-  /// not about a date and have none.
-  final CalendarTone? tone;
 
   static NotificationKind of(String type) => switch (type) {
     'EVENT_START' => eventStart,
@@ -70,8 +60,8 @@ enum NotificationPeriod {
   }
 }
 
-/// One fact under an alarm's title. A [tone] colors a date that is close; a
-/// [past] fact has gone by.
+/// One fact under an alarm's title. A [tone] marks a date that is close or a
+/// state under way; a [past] fact has gone by.
 typedef NotificationFact = ({String text, CalendarTone? tone, bool past});
 
 NotificationFact _fact(String text, {CalendarTone? tone, bool past = false}) =>
@@ -124,6 +114,25 @@ class NotificationSummary {
   /// The line above the title: what happened, and why the user got it.
   String get headline =>
       reason.isEmpty ? kind.label : '${kind.label} · $reason';
+
+  /// What matters about it now, shown first as a tag in the calendar's
+  /// colors: a date of today or tomorrow, or a state under way. Most alarms
+  /// have none, so the few that do stand out.
+  NotificationFact? get status {
+    final index = _statusIndex;
+    return index < 0 ? null : facts[index];
+  }
+
+  /// The other facts, in plain text after the tag.
+  List<NotificationFact> get details {
+    final index = _statusIndex;
+    return [
+      for (final (i, fact) in facts.indexed)
+        if (i != index) fact,
+    ];
+  }
+
+  int get _statusIndex => facts.indexWhere((fact) => fact.tone != null);
 
   /// The time of day for alarms of today and yesterday, whose group names the
   /// day, and the date for older ones.
@@ -249,9 +258,13 @@ class NotificationSummary {
       ];
     }
     if (end == null || now.isBefore(end)) {
+      final closing = end == null
+          ? null
+          : _until(end, now, '마감', CalendarTone.deadline);
       return [
-        _fact('모집 중', tone: CalendarTone.opening),
-        if (end != null) _until(end, now, '마감', CalendarTone.deadline),
+        // A deadline that is close says more than that applications are open.
+        if (closing?.tone == null) _fact('모집 중', tone: CalendarTone.opening),
+        ?closing,
       ];
     }
     return [_fact('모집 마감됨', past: true)];

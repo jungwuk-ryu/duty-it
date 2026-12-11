@@ -136,9 +136,22 @@ void main() {
         ),
       );
       expect(_texts(opensTomorrow), ['내일 10:00 시작', '12월 27일 마감']);
-      expect(opensTomorrow.facts.first.tone, CalendarTone.opening);
+      expect(opensTomorrow.status?.tone, CalendarTone.opening);
 
       final open = _summary(
+        _alarm(
+          'RECRUITMENT_START',
+          event: _event(
+            recruitmentStartAt: '2026-12-01T10:00:00',
+            recruitmentEndAt: '2026-12-27T23:59:00',
+          ),
+        ),
+      );
+      expect(_texts(open), ['모집 중', '12월 27일 (일) 마감']);
+      expect(open.status?.text, '모집 중');
+
+      // A close deadline says more than that applications are open.
+      final closing = _summary(
         _alarm(
           'RECRUITMENT_START',
           event: _event(
@@ -147,8 +160,8 @@ void main() {
           ),
         ),
       );
-      expect(_texts(open), ['모집 중', '오늘 마감']);
-      expect(open.facts.last.tone, CalendarTone.deadline);
+      expect(_texts(closing), ['오늘 마감']);
+      expect(closing.status?.tone, CalendarTone.deadline);
     });
   });
 
@@ -216,6 +229,19 @@ void main() {
       expect(deadline('20261231'), ['엔케이세종병원', 'D-26']);
       expect(deadline('20261201'), ['엔케이세종병원', '마감된 공고']);
     });
+  });
+
+  test('what matters now is tagged first, and the rest follows', () {
+    final closesToday = _summary(
+      _alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job(receiptCloseDt: '20261205')),
+    );
+    expect(closesToday.status?.text, '오늘 마감');
+    expect([for (final fact in closesToday.details) fact.text], ['엔케이세종병원']);
+
+    // Most alarms have nothing that close.
+    final later = _summary(_alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job()));
+    expect(later.status, isNull);
+    expect([for (final fact in later.details) fact.text], ['엔케이세종병원', 'D-26']);
   });
 
   test('an alarm of a newer kind still shows what it is about', () {

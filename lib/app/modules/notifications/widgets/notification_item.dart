@@ -8,38 +8,27 @@ import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
-import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/app_asset_icon.dart';
+import 'package:duty_it/app/widgets/event_poster_image.dart';
+import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:get/get.dart';
 
-/// One alarm: an icon in the color of the date it is about, what happened and
-/// why, the event or posting, and where that stands now. An unread alarm has
-/// a dot on its icon. Swiping it away deletes it.
+/// One alarm: the poster of its event, what happened and why, and where the
+/// event or posting stands now, tagged in the calendar's colors when it is
+/// close or under way. An unread alarm has a dot on its poster and a bolder
+/// title. Swiping it away deletes it.
 class NotificationItem extends StatelessWidget {
-  const NotificationItem(
-    this.noti, {
-    super.key,
-    required this.summary,
-    this.divider = true,
-  });
-
-  static const _padding = 20.0;
-  static const _iconGap = 14.0;
-
-  /// Where the row's text starts, so dividers line up beneath it.
-  static const textInset = _padding + IconTile.size + _iconGap;
+  const NotificationItem(this.noti, {super.key, required this.summary});
 
   final AppNotification noti;
   final NotificationSummary summary;
 
-  /// Draws a hairline under the row, for all but the last of its day.
-  final bool divider;
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final facts = summary.facts;
+    final unread = !noti.isRead;
     return Dismissible(
       key: ValueKey(noti.id),
       direction: DismissDirection.endToStart,
@@ -48,10 +37,11 @@ class NotificationItem extends StatelessWidget {
       child: Semantics(
         button: true,
         label: [
-          if (!noti.isRead) '읽지 않음',
+          if (unread) '읽지 않음',
           summary.headline,
           summary.title,
-          for (final fact in facts) fact.text,
+          ?summary.status?.text,
+          for (final fact in summary.details) fact.text,
           if (summary.time.isNotEmpty) summary.time,
         ].join(', '),
         onTap: _open,
@@ -63,28 +53,16 @@ class NotificationItem extends StatelessWidget {
           onTap: _open,
           splashFactory: NoSplash.splashFactory,
           highlightColor: colors.text.withValues(alpha: .05),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(_padding, 15, _padding, 15),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _KindIcon(kind: summary.kind, unread: !noti.isRead),
-                    const SizedBox(width: _iconGap),
-                    Expanded(child: _Text(summary)),
-                  ],
-                ),
-              ),
-              if (divider)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: textInset,
-                  color: colors.border.withValues(alpha: .7),
-                ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Thumbnail(noti),
+                const SizedBox(width: 14),
+                Expanded(child: _Text(summary, unread: unread)),
+              ],
+            ),
           ),
         ),
       ),
@@ -109,60 +87,110 @@ class NotificationItem extends StatelessWidget {
   }
 }
 
-class _KindIcon extends StatelessWidget {
-  const _KindIcon({required this.kind, required this.unread});
+/// What the alarm is about, at a glance: the event's own poster, as the event
+/// lists show it, or the jobs tab's icon for a posting. A dot marks it unread.
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail(this.noti);
 
-  final NotificationKind kind;
-  final bool unread;
+  static const _size = 48.0;
+  static const _radius = 12.0;
+
+  final AppNotification noti;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final tone = kind.tone;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        IconTile(
-          kind.icon,
-          background: tone == null ? null : colors.toneFill(tone),
-          color: tone == null ? null : colors.toneInk(tone),
-        ),
-        if (unread)
-          Positioned(
-            top: -3,
-            right: -3,
-            child: Container(
-              width: 11,
-              height: 11,
-              decoration: BoxDecoration(
-                color: colors.accent,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.canvas, width: 2),
+    final event = noti.event;
+    return SizedBox.square(
+      dimension: _size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: event != null
+                ? EventPosterImage(
+                    imageUrl: event.thumbnail,
+                    radius: _radius,
+                    placeholderSize: 26,
+                  )
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.mutedSurface,
+                      borderRadius: BorderRadius.circular(_radius),
+                    ),
+                    child: Center(
+                      child: AppAssetIcon(
+                        asset: noti.jobPosting != null
+                            ? Assets.icons.job.path
+                            : Assets.icons.bell.path,
+                        width: 22,
+                        height: 22,
+                        color: colors.icon,
+                      ),
+                    ),
+                  ),
+          ),
+          // A hairline keeps a pale poster from melting into the page.
+          if (event != null)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(_radius),
+                  border: Border.all(color: colors.text.withValues(alpha: .06)),
+                ),
               ),
             ),
-          ),
-      ],
+          if (!noti.isRead)
+            Positioned(
+              top: -3,
+              right: -3,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: colors.accent,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.canvas, width: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
 class _Text extends StatelessWidget {
-  const _Text(this.summary);
+  const _Text(this.summary, {required this.unread});
 
   final NotificationSummary summary;
+  final bool unread;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final facts = summary.facts;
+    final reason = summary.reason;
+    final status = summary.status;
+    final details = summary.details;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Expanded(
-              child: Text(
-                summary.headline,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: summary.kind.label,
+                      style: TextStyle(
+                        color: colors.secondaryText,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (reason.isNotEmpty) TextSpan(text: ' · $reason'),
+                  ],
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -182,6 +210,7 @@ class _Text extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                   height: 1.40,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -195,33 +224,35 @@ class _Text extends StatelessWidget {
           style: TextStyle(
             color: colors.text,
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            // Read alarms step back, so the new ones lead.
+            fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
             letterSpacing: -.2,
             height: 1.40,
           ),
         ),
-        if (facts.isNotEmpty) ...[
-          const SizedBox(height: 4),
+        if (status != null || details.isNotEmpty) ...[
+          const SizedBox(height: 6),
           Text.rich(
             TextSpan(
               children: [
-                for (final (index, fact) in facts.indexed) ...[
+                if (status != null)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: details.isEmpty ? 0 : 8),
+                      child: _StatusTag(status),
+                    ),
+                  ),
+                for (final (index, fact) in details.indexed) ...[
                   if (index > 0)
                     TextSpan(
-                      text: '  ·  ',
+                      text: ' · ',
                       style: TextStyle(color: colors.disabled),
                     ),
                   TextSpan(
                     text: fact.text,
                     style: TextStyle(
-                      color: fact.past
-                          ? colors.muted
-                          : fact.tone == null
-                          ? colors.secondaryText
-                          : colors.toneInk(fact.tone!),
-                      fontWeight: fact.tone != null && !fact.past
-                          ? FontWeight.w600
-                          : FontWeight.w500,
+                      color: fact.past ? colors.muted : colors.secondaryText,
                     ),
                   ),
                 ],
@@ -229,10 +260,45 @@ class _Text extends StatelessWidget {
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, height: 1.40),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              height: 1.40,
+            ),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// What matters about an alarm now, marked as the calendar marks a date.
+class _StatusTag extends StatelessWidget {
+  const _StatusTag(this.fact);
+
+  final NotificationFact fact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final tone = fact.tone!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.toneFill(tone),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        child: Text(
+          fact.text,
+          style: TextStyle(
+            color: colors.toneText(tone),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            height: 1.40,
+          ),
+        ),
+      ),
     );
   }
 }
