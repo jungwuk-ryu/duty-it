@@ -224,16 +224,16 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, first ? 18 : 26, 20, 4),
+      padding: EdgeInsets.fromLTRB(20, first ? 20 : 30, 20, 8),
       child: Semantics(
         header: true,
         child: Text(
           period.label,
           style: TextStyle(
-            color: context.colors.muted,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .2,
+            color: context.colors.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.3,
             height: 1.40,
           ),
         ),

@@ -17,8 +17,9 @@ import 'package:get/get.dart';
 
 /// One alarm: the poster of its event, what happened and why, and where the
 /// event or posting stands now, tagged in the calendar's colors when it is
-/// close or under way. An unread alarm has a dot on its poster and a bolder
-/// title. Swiping it away deletes it.
+/// close or under way. An alarm that came since the last visit is washed in
+/// the brand color, with a dot on its poster and a bolder title. Swiping it
+/// away deletes it.
 class NotificationItem extends StatelessWidget {
   const NotificationItem(this.noti, {super.key, required this.summary});
 
@@ -29,6 +30,10 @@ class NotificationItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final unread = !noti.isRead;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final wash = unread
+        ? colors.accent.withValues(alpha: dark ? .12 : .05)
+        : Colors.transparent;
     return Dismissible(
       key: ValueKey(noti.id),
       direction: DismissDirection.endToStart,
@@ -49,19 +54,23 @@ class NotificationItem extends StatelessWidget {
           const CustomSemanticsAction(label: '삭제'): () => unawaited(_delete()),
         },
         excludeSemantics: true,
-        child: InkWell(
-          onTap: _open,
-          splashFactory: NoSplash.splashFactory,
-          highlightColor: colors.text.withValues(alpha: .05),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Thumbnail(noti),
-                const SizedBox(width: 14),
-                Expanded(child: _Text(summary, unread: unread)),
-              ],
+        // The wash is a Material, so a press shows on it.
+        child: Material(
+          color: wash,
+          child: InkWell(
+            onTap: _open,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: colors.text.withValues(alpha: .05),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Thumbnail(noti, ring: Color.alphaBlend(wash, colors.canvas)),
+                  const SizedBox(width: 14),
+                  Expanded(child: _Text(summary, unread: unread)),
+                ],
+              ),
             ),
           ),
         ),
@@ -90,12 +99,15 @@ class NotificationItem extends StatelessWidget {
 /// What the alarm is about, at a glance: the event's own poster, as the event
 /// lists show it, or the jobs tab's icon for a posting. A dot marks it unread.
 class _Thumbnail extends StatelessWidget {
-  const _Thumbnail(this.noti);
+  const _Thumbnail(this.noti, {required this.ring});
 
-  static const _size = 48.0;
-  static const _radius = 12.0;
+  static const _size = 52.0;
+  static const _radius = 13.0;
 
   final AppNotification noti;
+
+  /// The row's color, around the unread dot.
+  final Color ring;
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +162,7 @@ class _Thumbnail extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colors.accent,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.canvas, width: 2),
+                  border: Border.all(color: ring, width: 2),
                 ),
               ),
             ),
