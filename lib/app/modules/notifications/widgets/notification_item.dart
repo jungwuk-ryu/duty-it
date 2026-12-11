@@ -1,93 +1,89 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
-import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
+/// One alarm: an icon in the color of the date it is about, what happened and
+/// why, the event or posting, and where that stands now. An unread alarm has
+/// a dot on its icon. Swiping it away deletes it.
 class NotificationItem extends StatelessWidget {
-  final AppNotification noti;
+  const NotificationItem(
+    this.noti, {
+    super.key,
+    required this.summary,
+    this.divider = true,
+  });
 
-  const NotificationItem(this.noti, {super.key});
+  static const _padding = 20.0;
+  static const _iconGap = 14.0;
+
+  /// Where the row's text starts, so dividers line up beneath it.
+  static const textInset = _padding + IconTile.size + _iconGap;
+
+  final AppNotification noti;
+  final NotificationSummary summary;
+
+  /// Draws a hairline under the row, for all but the last of its day.
+  final bool divider;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final facts = summary.facts;
     return Dismissible(
-      background: Container(
-        color: AppColors.main,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Text(
-              '삭제',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                height: 1.60,
-              ),
-            ),
-            SizedBox(width: 16),
-          ],
-        ),
-      ),
-      key: Key("${noti.id}"),
-      confirmDismiss: (_) async {
-        NotificationsViewController con =
-            Get.find<NotificationsViewController>();
-        return await con.deleteNotification(noti.id);
-      },
-      child: InkWell(
-        onTap: () => _openNotificationTarget(noti),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(22, 13, 22, 12),
-          decoration: BoxDecoration(
-            color: !noti.isRead
-                ? context.colors.calendarPink
-                : context.colors.surface,
-          ),
+      key: ValueKey(noti.id),
+      direction: DismissDirection.endToStart,
+      background: const _DeleteBackground(),
+      confirmDismiss: (_) => _delete(),
+      child: Semantics(
+        button: true,
+        label: [
+          if (!noti.isRead) '읽지 않음',
+          summary.headline,
+          summary.title,
+          for (final fact in facts) fact.text,
+          if (summary.time.isNotEmpty) summary.time,
+        ].join(', '),
+        onTap: _open,
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: '삭제'): () => unawaited(_delete()),
+        },
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: _open,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: colors.text.withValues(alpha: .05),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _getTitle(noti),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: context.colors.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  height: 1.60,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(_padding, 15, _padding, 15),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _KindIcon(kind: summary.kind, unread: !noti.isRead),
+                    const SizedBox(width: _iconGap),
+                    Expanded(child: _Text(summary)),
+                  ],
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                _getContent(noti),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: context.colors.icon,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  height: 1.50,
+              if (divider)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: textInset,
+                  color: colors.border.withValues(alpha: .7),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _formatDateTime(noti.createdAt),
-                style: TextStyle(
-                  color: context.colors.muted,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w500,
-                  height: 1.60,
-                ),
-              ),
             ],
           ),
         ),
@@ -95,74 +91,179 @@ class NotificationItem extends StatelessWidget {
     );
   }
 
-  static String _formatDateTime(DateTime? dt) {
-    if (dt == null) return "";
-    return '${dt.year}. ${dt.month.toString().padLeft(2, '0')}. ${dt.day.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-  }
+  Future<bool> _delete() =>
+      Get.find<NotificationsViewController>().deleteNotification(noti.id);
 
-  static String _getTitle(AppNotification noti) {
-    String type = noti.type;
-    final prefix = _getCategoryPrefix(noti);
-    switch (type) {
-      case "EVENT_START":
-        return "$prefix 북마크한 행사가 곧 시작돼요";
-      case "RECRUITMENT_START":
-        return "$prefix 북마크한 행사의 모집이 시작돼요";
-      case "RECRUITMENT_END":
-        return "$prefix 북마크한 행사의 모집이 마감돼요";
-      case "EVENT_SUBSCRIPTION_KEYWORD":
-      case "EVENT_SUBSCRIPTION_HOST":
-      case "EVENT_SUBSCRIPTION_TYPE":
-        return "$prefix 새로운 공고가 등록 되었어요";
-      case "JOB_SUBSCRIPTION_KEYWORD":
-      case "JOB_SUBSCRIPTION_COMPANY":
-        return "$prefix 새로운 공고가 등록 되었어요";
-    }
-
-    return "앱을 업데이트 해주세요";
-  }
-
-  static String _getContent(AppNotification noti) {
-    String type = noti.type;
-    Event? event = noti.event;
-    switch (type) {
-      case "EVENT_START":
-        return "[${event?.title ?? '행사공고'}]가 내일 ${event?.startAt?.seoulWallTime.hour ?? ''}시에 시작됩니다.";
-      case "RECRUITMENT_START":
-        return "[${event?.title ?? '행사공고'}]의 모집이 내일 ${event?.recruitmentStartAt?.seoulWallTime.hour ?? ''}시부터 시작됩니다.";
-      case "RECRUITMENT_END":
-        return "[${event?.title ?? '행사공고'}]의 모집이 내일 ${event?.recruitmentEndAt?.seoulWallTime.hour ?? ''}시에 마감됩니다.";
-      case "EVENT_SUBSCRIPTION_KEYWORD":
-      case "EVENT_SUBSCRIPTION_HOST":
-      case "EVENT_SUBSCRIPTION_TYPE":
-        return "[${event?.title ?? '행사공고'}]를 확인해 보세요.";
-      case "JOB_SUBSCRIPTION_KEYWORD":
-      case "JOB_SUBSCRIPTION_COMPANY":
-        return "[${noti.jobPosting?.companyName ?? '채용기업'}] ${noti.jobPosting?.title ?? '채용공고'}";
-    }
-
-    return "앱을 업데이트 해주세요";
-  }
-
-  static String _getCategoryPrefix(AppNotification noti) {
-    if (noti.jobPosting != null || noti.type.startsWith('JOB_')) {
-      return '[채용]';
-    }
-    return '[행사]';
-  }
-
-  static Future<void> _openNotificationTarget(AppNotification noti) async {
-    final Event? event = noti.event;
+  /// Opens what the alarm is about, as tapping its push does: an event is
+  /// loaded afresh, since an alarm does not carry the user's bookmark of it.
+  void _open() {
+    final event = noti.event;
     if (event != null) {
-      if (await canLaunchUrlString(event.uri)) {
-        launchUrlString(AppUtils.setDuitUtmSourceString(event.uri));
-      }
+      unawaited(EventDeepLinkService.ensureRegistered().openEvent(event.id));
       return;
     }
-
-    final JobPosting? jobPosting = noti.jobPosting;
-    if (jobPosting != null) {
-      Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': jobPosting.obs});
+    final job = noti.jobPosting;
+    if (job != null) {
+      Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job.obs});
     }
   }
+}
+
+class _KindIcon extends StatelessWidget {
+  const _KindIcon({required this.kind, required this.unread});
+
+  final NotificationKind kind;
+  final bool unread;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final tone = kind.tone;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconTile(
+          kind.icon,
+          background: tone == null ? null : colors.toneFill(tone),
+          color: tone == null ? null : colors.toneInk(tone),
+        ),
+        if (unread)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                color: colors.accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.canvas, width: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Text extends StatelessWidget {
+  const _Text(this.summary);
+
+  final NotificationSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final facts = summary.facts;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                summary.headline,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  height: 1.40,
+                ),
+              ),
+            ),
+            if (summary.time.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Text(
+                summary.time,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  height: 1.40,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          AppUtils.keepWords(summary.title),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: colors.text,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -.2,
+            height: 1.40,
+          ),
+        ),
+        if (facts.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(
+              children: [
+                for (final (index, fact) in facts.indexed) ...[
+                  if (index > 0)
+                    TextSpan(
+                      text: '  ·  ',
+                      style: TextStyle(color: colors.disabled),
+                    ),
+                  TextSpan(
+                    text: fact.text,
+                    style: TextStyle(
+                      color: fact.past
+                          ? colors.muted
+                          : fact.tone == null
+                          ? colors.secondaryText
+                          : colors.toneInk(fact.tone!),
+                      fontWeight: fact.tone != null && !fact.past
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, height: 1.40),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DeleteBackground extends StatelessWidget {
+  const _DeleteBackground();
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+    color: AppColors.main,
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: Padding(
+        padding: EdgeInsets.only(right: 24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.delete_outline_rounded, color: Colors.white, size: 20),
+            SizedBox(width: 6),
+            Text(
+              '삭제',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                height: 1.40,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
