@@ -219,6 +219,35 @@ void main() {
       expect(job.isBookmarked, isTrue);
     });
 
+    test('reads JOB-ALIO postings as their own source', () {
+      final job = JobPosting.fromJson({
+        'id': 8236,
+        'wantedAuthNo': 'ALIO-307980',
+        'sourceType': 'ALIO',
+        'dtlRecrContUrl': 'https://job.alio.go.kr/recruitview.do?idx=307980',
+        'isBookmarked': false,
+      });
+
+      expect(job.sourceType, JobSourceType.alio);
+      expect(job.sourceText, '잡알리오');
+      expect(
+        job.externalPostingUri.toString(),
+        'https://job.alio.go.kr/recruitview.do?idx=307980',
+      );
+      expect(job.toJson()['sourceType'], 'ALIO');
+    });
+
+    test('leaves an unrecognised source unnamed', () {
+      final job = JobPosting.fromJson({
+        'id': 1,
+        'sourceType': 'NEW_SOURCE',
+        'isBookmarked': false,
+      });
+
+      expect(job.sourceType, JobSourceType.unknown);
+      expect(job.sourceText, isNull);
+    });
+
     test('distinguishes ongoing close text from on-hire close text', () {
       final ongoingJob = JobPosting.fromJson({
         'id': 3,
