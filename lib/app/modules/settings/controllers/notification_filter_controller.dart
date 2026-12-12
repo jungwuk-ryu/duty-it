@@ -1,11 +1,14 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,8 +57,21 @@ class NotificationFilterController extends GetxController {
   final RxList<NotificationCompany> companies = <NotificationCompany>[].obs;
   final RxString targetQuery = ''.obs;
 
-  final Map<String, NotificationSubscription> _existingSubscriptions =
-      <String, NotificationSubscription>{};
+  /// Companies the server found for the typed name, beyond the bookmarked.
+  final RxList<NotificationCompany> companyResults =
+      <NotificationCompany>[].obs;
+  final RxBool isSearchingCompanies = false.obs;
+
+  /// Whether the last company search failed, so the empty list is not read
+  /// as "no such company".
+  final RxBool hasCompanySearchError = false.obs;
+  int _companySearch = 0;
+
+  /// The saved conditions by key. One key can hold more than one: the
+  /// server once kept the same words apart when their order or case
+  /// differed, and the app counts those as one condition.
+  final Map<String, List<NotificationSubscription>> _existingSubscriptions =
+      <String, List<NotificationSubscription>>{};
 
   ApiClient get api => Get.find<ApiClient>();
 
@@ -71,13 +87,29 @@ class NotificationFilterController extends GetxController {
 
   List<EventType> get eventTypes => EventType.values;
 
+  /// The bookmarked companies and the ones already chosen, or, once a name
+  /// is typed, those of them with the name and then the server's results.
   List<NotificationCompany> get filteredCompanies {
-    final query = targetQuery.value.trim().toLowerCase();
-    if (query.isEmpty) return companies;
-
-    return companies
-        .where((company) => company.name.toLowerCase().contains(query))
-        .toList();
+    final query = SubscriptionKeyword.normalize(targetQuery.value);
+    final chosen = [
+      for (final draft in drafts.values)
+        if (draft.type == NotificationSubscriptionType.jobCompany)
+          ?draft.company,
+    ];
+    final seen = <int>{};
+    final local = [
+      for (final company in [...companies, ...chosen])
+        if (seen.add(company.id) &&
+            (query.isEmpty ||
+                SubscriptionKeyword.normalize(company.name).contains(query)))
+          company,
+    ];
+    if (query.isEmpty) return local;
+    return [
+      ...local,
+      for (final company in companyResults)
+        if (seen.add(company.id)) company,
+    ];
   }
 
   @override
@@ -91,6 +123,50 @@ class NotificationFilterController extends GetxController {
     targetSearchController.addListener(() {
       targetQuery.value = targetSearchController.text;
     });
+    if (!isEventMode) {
+      debounce(
+        targetQuery,
+        (_) => _searchCompanies(),
+        time: const Duration(milliseconds: 300),
+      );
+    }
+  }
+
+  /// Searches again for what is typed, after a failed search.
+  Future<void> retryCompanySearch() => _searchCompanies();
+
+  Future<void> _searchCompanies() async {
+    final query = targetQuery.value.trim();
+    final search = ++_companySearch;
+    hasCompanySearchError.value = false;
+    if (query.isEmpty) {
+      companyResults.clear();
+      isSearchingCompanies.value = false;
+      return;
+    }
+    isSearchingCompanies.value = true;
+    try {
+      final result = await api.searchCompanies(keyword: query, size: 20);
+      if (isClosed || search != _companySearch) return;
+      if (result is! RequestSuccess<CompanyPage>) {
+        companyResults.clear();
+        hasCompanySearchError.value = true;
+        return;
+      }
+      companyResults.assignAll([
+        for (final company in result.data.companies)
+          NotificationCompany.of(company),
+      ]);
+    } catch (_) {
+      if (!isClosed && search == _companySearch) {
+        companyResults.clear();
+        hasCompanySearchError.value = true;
+      }
+    } finally {
+      if (!isClosed && search == _companySearch) {
+        isSearchingCompanies.value = false;
+      }
+    }
   }
 
   @override
@@ -134,10 +210,14 @@ class NotificationFilterController extends GetxController {
 
   void addKeyword() {
     if (isSaving.value) return;
-    final keyword = keywordController.text.trim();
+    final keyword = SubscriptionKeyword.clean(keywordController.text);
     if (keyword.isEmpty) return;
-    if (keyword.length > 50) {
+    if (keyword.length > SubscriptionKeyword.maxLength) {
       AppUtils.showSnackBar('키워드는 50자 이내로 입력해 주세요.');
+      return;
+    }
+    if (SubscriptionKeyword.words(keyword).isEmpty) {
+      AppUtils.showSnackBar('키워드에 글자나 숫자를 넣어 주세요.');
       return;
     }
 
@@ -243,6 +323,7 @@ class NotificationFilterController extends GetxController {
       return;
     }
     isSaving.value = true;
+    var changed = false;
 
     try {
       final desiredKeys = drafts.keys.toSet();
@@ -261,23 +342,31 @@ class NotificationFilterController extends GetxController {
           );
           return;
         }
-        _existingSubscriptions[key] =
-            (result as RequestSuccess<NotificationSubscription>).data;
+        _existingSubscriptions[key] = [
+          (result as RequestSuccess<NotificationSubscription>).data,
+        ];
         _createdConditions = true;
+        changed = true;
       }
 
       for (final key in existingKeys.difference(desiredKeys)) {
-        if (!_sameOwner) return;
-        final subscription = _existingSubscriptions[key];
-        if (subscription == null) continue;
+        final subscriptions = _existingSubscriptions[key];
+        if (subscriptions == null) continue;
 
-        final result = await api.deleteSubscription(subscription.id);
-        if (!_sameOwner) return;
-        if (result is RequestFail) {
-          AppUtils.showSnackBar(
-            result.serverFail?.message ?? '맞춤 알림 조건을 삭제하지 못했어요.',
-          );
-          return;
+        // Every condition saved under the key goes, or alerts would keep
+        // coming for a word no longer on the list.
+        for (final subscription in [...subscriptions]) {
+          if (!_sameOwner) return;
+          final result = await api.deleteSubscription(subscription.id);
+          if (!_sameOwner) return;
+          if (result is RequestFail) {
+            AppUtils.showSnackBar(
+              result.serverFail?.message ?? '맞춤 알림 조건을 삭제하지 못했어요.',
+            );
+            return;
+          }
+          subscriptions.remove(subscription);
+          changed = true;
         }
         _existingSubscriptions.remove(key);
       }
@@ -303,6 +392,8 @@ class NotificationFilterController extends GetxController {
       }
     } finally {
       if (!isClosed) isSaving.value = false;
+      // A company's page shows whether its alert is on.
+      if (changed && !isEventMode) CompanyService.alertsChanged();
     }
   }
 
@@ -321,23 +412,17 @@ class NotificationFilterController extends GetxController {
       return isEventMode ? subscription.type.isEvent : subscription.type.isJob;
     }).toList();
 
-    _existingSubscriptions
-      ..clear()
-      ..addEntries(
-        filtered.map((subscription) {
-          final draft = subscription.toDraft();
-          return MapEntry(draft.key, subscription);
-        }),
-      );
+    _existingSubscriptions.clear();
+    for (final subscription in filtered) {
+      _existingSubscriptions
+          .putIfAbsent(subscription.toDraft().key, () => [])
+          .add(subscription);
+    }
 
-    drafts.assignAll(
-      Map.fromEntries(
-        _existingSubscriptions.values.map((subscription) {
-          final draft = subscription.toDraft();
-          return MapEntry(draft.key, draft);
-        }),
-      ),
-    );
+    drafts.assignAll({
+      for (final MapEntry(:key, value: saved) in _existingSubscriptions.entries)
+        key: saved.first.toDraft(),
+    });
     return true;
   }
 
@@ -348,9 +433,10 @@ class NotificationFilterController extends GetxController {
       return;
     }
 
-    companies.assignAll(
-      (result as RequestSuccess<List<NotificationCompany>>).data,
-    );
+    companies.assignAll([
+      for (final company in (result as RequestSuccess<List<Company>>).data)
+        NotificationCompany.of(company),
+    ]);
   }
 
   void _toggleDraft(NotificationSubscriptionDraft draft) {

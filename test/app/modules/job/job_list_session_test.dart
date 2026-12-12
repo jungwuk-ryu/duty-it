@@ -27,6 +27,7 @@ class _PendingJobs extends ApiClient {
     required List<WorkRegion> workRegions,
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
+    int? companyId,
   }) {
     final request = Completer<RequestResult<JobPostingsResponse>>();
     requests.add(request);

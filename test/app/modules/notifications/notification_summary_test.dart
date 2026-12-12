@@ -12,12 +12,14 @@ AppNotification _alarm(
   String type, {
   Map<String, dynamic>? event,
   Map<String, dynamic>? job,
+  String? label,
   String createdAt = '2026-12-04T20:00:00',
 }) => AppNotification.fromJson({
   'id': 1,
   'type': type,
   'isRead': false,
   'createdAt': createdAt,
+  'subscriptionLabel': ?label,
   'target': {
     if (event != null) ...{'targetType': 'EVENT', 'event': event},
     if (job != null) ...{'targetType': 'JOB_POSTING', 'jobPosting': job},
@@ -215,6 +217,63 @@ void main() {
       final company = _summary(_alarm('JOB_SUBSCRIPTION_COMPANY', job: _job()));
       expect(company.headline, '새 채용공고 · 엔케이세종병원');
       expect(_texts(company), ['D-26']);
+    });
+
+    test('the condition the server names is the one shown', () {
+      final keyword = _summary(
+        _alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job(), label: 'ICU 신규'),
+      );
+      // Even with the keyword deleted since.
+      expect(keyword.headline, '새 채용공고 · ‘ICU 신규’ 키워드');
+
+      final company = _summary(
+        _alarm('JOB_SUBSCRIPTION_COMPANY', job: _job(), label: '(주)엔케이'),
+      );
+      expect(company.headline, '새 채용공고 · (주)엔케이');
+
+      final host = _summary(
+        _alarm('EVENT_SUBSCRIPTION_HOST', event: _event(), label: '병원간호사회'),
+      );
+      expect(host.headline, '새 행사 · 병원간호사회');
+
+      final type = _summary(
+        _alarm('EVENT_SUBSCRIPTION_TYPE', event: _event(), label: '봉사'),
+      );
+      expect(type.headline, '새 행사 · 봉사');
+    });
+
+    test('a blank or misplaced condition is not shown', () {
+      final blank = _summary(
+        _alarm('JOB_SUBSCRIPTION_COMPANY', job: _job(), label: '  '),
+      );
+      expect(blank.headline, '새 채용공고 · 엔케이세종병원');
+
+      final bookmark = _summary(
+        _alarm(
+          'RECRUITMENT_END',
+          event: _event(recruitmentEndAt: '2026-12-06T23:59:00'),
+          label: '봉사',
+        ),
+      );
+      expect(bookmark.headline, isNot(contains('봉사')));
+    });
+
+    test('an older alarm finds its keyword in any field, as the server did', () {
+      NotificationSubscription keyword(String keyword) =>
+          NotificationSubscription(
+            id: 1,
+            type: NotificationSubscriptionType.jobKeyword,
+            keyword: keyword,
+          );
+      String headline(String word) => _summary(
+        _alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job()),
+        subscriptions: [keyword(word)],
+      ).headline;
+
+      // ‘세종’ is in the company's name and ‘3교대’ in the title.
+      expect(headline('세종 3교대'), '새 채용공고 · ‘세종 3교대’ 키워드');
+      expect(headline('3 교대'), '새 채용공고 · ‘3 교대’ 키워드');
+      expect(headline('중환자실'), '새 채용공고 · 맞춤 키워드');
     });
 
     test('a job deadline is said as today or tomorrow when that close', () {

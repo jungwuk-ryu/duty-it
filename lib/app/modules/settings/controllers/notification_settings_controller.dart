@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -127,6 +128,8 @@ class NotificationSettingsController extends GetxController {
   Future<void> toggleJobCustomNoti() async {
     if (jobCustomNoti) {
       await _deleteSubscriptions((subscription) => subscription.type.isJob);
+      // Company alerts went with them.
+      CompanyService.alertsChanged();
       return;
     }
 

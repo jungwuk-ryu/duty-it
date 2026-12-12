@@ -1,5 +1,7 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 
 enum NotificationSubscriptionType {
   eventKeyword('EVENT_KEYWORD'),
@@ -30,6 +32,11 @@ class NotificationCompany {
   final String name;
 
   const NotificationCompany({required this.id, required this.name});
+
+  factory NotificationCompany.of(Company company) => NotificationCompany(
+    id: company.id,
+    name: company.name.isEmpty ? '회사명 없음' : company.name,
+  );
 
   factory NotificationCompany.fromJson(Map<String, dynamic> json) {
     final idValue = json['id'];
@@ -123,9 +130,10 @@ class NotificationSubscriptionDraft {
 
   String get key {
     return switch (type) {
+      // Spacing, case and punctuation make no new condition, as on the server.
       NotificationSubscriptionType.eventKeyword ||
       NotificationSubscriptionType.jobKeyword =>
-        '${type.serverValue}:${keyword?.trim().toLowerCase() ?? ''}',
+        '${type.serverValue}:${SubscriptionKeyword.identity(keyword ?? '')}',
       NotificationSubscriptionType.eventHost =>
         '${type.serverValue}:${host?.id ?? 0}',
       NotificationSubscriptionType.eventType =>

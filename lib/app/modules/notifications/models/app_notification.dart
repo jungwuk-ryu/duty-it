@@ -22,6 +22,10 @@ abstract class AppNotification with _$AppNotification {
     required bool isRead,
     @JsonKey(readValue: _readEvent) Event? event,
     @JsonKey(readValue: _readJobPosting) JobPosting? jobPosting,
+
+    /// The condition it matched, as the user set it: the keyword, host, event
+    /// type or company. Alarms from before the server sent it have none.
+    String? subscriptionLabel,
     DateTime? createdAt,
   }) = _AppNotification;
 

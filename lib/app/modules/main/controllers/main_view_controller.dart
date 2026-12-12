@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,7 @@ class MainViewController extends GetxController {
   void onReady() {
     super.onReady();
     EventDeepLinkService.ensureRegistered().markNavigationReady();
+    PushNavigationService.ensureRegistered().markNavigationReady();
   }
 
   void openEndDrawer() {

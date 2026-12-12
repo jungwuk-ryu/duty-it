@@ -37,6 +37,11 @@ class NotificationsViewController extends GetxController {
   void onInit() {
     super.onInit();
 
+    // A digest push opens the list on the tab it is about.
+    final arguments = Get.arguments;
+    if (arguments is Map && arguments['tab'] is NotificationTab) {
+      selectedTab.value = arguments['tab'] as NotificationTab;
+    }
     fetchNotificationList();
     fetchSubscriptions();
   }
