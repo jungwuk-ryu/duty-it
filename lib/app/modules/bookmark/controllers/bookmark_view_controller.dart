@@ -104,6 +104,7 @@ class BookmarkViewController extends GetxController {
   final RxBool hasCompanyError = false.obs;
   bool _companiesLoaded = false;
   int _companyGeneration = 0;
+  final _changesWhileLoading = <CompanyBookmarkChange>[];
   StreamSubscription<CompanyBookmarkChange>? _companyChanges;
 
   List<Company> get visibleCompanies {
@@ -188,8 +189,11 @@ class BookmarkViewController extends GetxController {
   Future<void> fetchCompanies() async {
     if (!Get.find<AuthService>().isLoggined()) return;
     final generation = ++_companyGeneration;
+    if (!isLoadingCompanies.value) _changesWhileLoading.clear();
     isLoadingCompanies.value = true;
     hasCompanyError.value = false;
+    final service = CompanyService.ensureRegistered();
+    final mark = service.mark;
     try {
       final result = await Get.find<ApiClient>().getBookmarkedCompanies();
       if (isClosed || generation != _companyGeneration) return;
@@ -199,11 +203,15 @@ class BookmarkViewController extends GetxController {
           for (final company in result.data)
             company.copyWith(isBookmarked: true),
         ];
-        final service = CompanyService.ensureRegistered()..remember(loaded);
+        service.remember(loaded, since: mark);
         // So each company shows whether its alert is on.
         unawaited(service.loadAlerts());
         companies.assignAll(loaded);
         _companiesLoaded = true;
+        // Bookmarks changed while the list loaded are newer than the answer.
+        final changes = List.of(_changesWhileLoading);
+        _changesWhileLoading.clear();
+        changes.forEach(_applyCompanyBookmark);
       } else {
         hasCompanyError.value = true;
       }
@@ -222,6 +230,12 @@ class BookmarkViewController extends GetxController {
   /// A company bookmarked or let go anywhere in the app.
   @visibleForTesting
   void applyCompanyBookmark(CompanyBookmarkChange change) {
+    // The list on its way is older than this change: it is applied again.
+    if (isLoadingCompanies.value) _changesWhileLoading.add(change);
+    _applyCompanyBookmark(change);
+  }
+
+  void _applyCompanyBookmark(CompanyBookmarkChange change) {
     final id = change.company.id;
     if (!change.isBookmarked) {
       companies.removeWhere((company) => company.id == id);

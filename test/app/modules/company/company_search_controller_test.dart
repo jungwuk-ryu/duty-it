@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/modules/company/controllers/company_search_controller.dart';
+import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/services/company_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
@@ -14,6 +15,30 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:get/get.dart';
 
 typedef _Call = ({String? keyword, int page});
+
+/// The server, for what the search leaves to the company service.
+class _Api extends ApiClient {
+  @override
+  void onInit() {}
+
+  final bookmarks = <int>{};
+
+  @override
+  Future<RequestResult<bool>> toggleCompanyBookmark(int companyId) async {
+    final now = !bookmarks.contains(companyId);
+    if (now) {
+      bookmarks.add(companyId);
+    } else {
+      bookmarks.remove(companyId);
+    }
+    return RequestSuccess(now);
+  }
+
+  @override
+  Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
+    NotificationSubscriptionType? type,
+  }) async => RequestSuccess(const []);
+}
 
 /// The company search, answering each request when the test says.
 class _Search {
@@ -85,6 +110,14 @@ void main() {
     Get.testMode = true;
     searches.clear();
     search = _Search();
+    Get.put<ApiClient>(_Api());
+    // A bookmark tapped gives a light tap back.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
     service = Get.put(
       CompanyService(currentUid: () => 'nurse-a', log: (_, _) {}),
       permanent: true,
@@ -205,6 +238,24 @@ void main() {
     await tester.pump();
     expect(_shown(controller), [1, 2]);
   });
+
+  testWidgets(
+    'an answer asked for before a bookmark changed does not undo it',
+    (tester) async {
+      final controller = open();
+      // Bookmarked on the company's page while the list was on its way.
+      await service.toggleBookmark(
+        const Company(id: 2, name: '회사 2'),
+        offerAlert: false,
+      );
+      search.answer(0, _page([1, 2]));
+      await tester.pump();
+
+      expect(_shown(controller), [1, 2]);
+      expect(service.isBookmarked(const Company(id: 2)), isTrue);
+      expect(service.isBookmarked(const Company(id: 1)), isFalse);
+    },
+  );
 
   testWidgets('pulling to refresh starts from the first page', (tester) async {
     final controller = open();

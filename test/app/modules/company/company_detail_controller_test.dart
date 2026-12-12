@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -17,13 +19,18 @@ class _Api extends ApiClient {
   void onInit() {}
 
   RequestResult<Company> detail = RequestFail(null);
+
+  /// Holds the company's answer until the test lets it through.
+  Completer<void>? holdDetail;
   final jobPages = <RequestResult<JobPostingsResponse>>[];
   final jobRequests = <({String? cursor, int? companyId})>[];
   var bookmarked = false;
 
   @override
-  Future<RequestResult<Company>> getCompanyDetail(int companyId) async =>
-      detail;
+  Future<RequestResult<Company>> getCompanyDetail(int companyId) async {
+    await holdDetail?.future;
+    return detail;
+  }
 
   @override
   Future<RequestResult<JobPostingsResponse>> getJobPostings({
@@ -151,6 +158,24 @@ void main() {
 
       expect(controller.hasLoadError.value, isFalse);
       expect(controller.company.value, _fromList);
+    });
+
+    test('keeps a bookmark made while it loads, and counts it', () async {
+      api.holdDetail = Completer();
+      // Counted before the user's bookmark reached the server.
+      api.detail = RequestSuccess(
+        const Company(id: 7, name: '한빛병원', bookmarkCount: 12),
+      );
+      final controller = open();
+
+      final load = controller.load();
+      await controller.toggleBookmark();
+      api.holdDetail!.complete();
+      await load;
+
+      expect(controller.company.value.isBookmarked, isTrue);
+      expect(controller.company.value.bookmarkCount, 13);
+      expect(service.isBookmarked(controller.company.value), isTrue);
     });
 
     test('is an error when nothing at all is known of it', () async {

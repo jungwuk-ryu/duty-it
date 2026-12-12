@@ -98,6 +98,21 @@ void main() {
     },
   );
 
+  test('a bookmark changed while the list loads is not undone by it', () async {
+    start();
+    final answer = Completer<RequestResult<List<Company>>>();
+    api.responses.add(answer.future);
+
+    final load = controller.fetchCompanies();
+    // While the server answers, one is let go and another bookmarked.
+    controller.applyCompanyBookmark((company: _sejong, isBookmarked: false));
+    controller.applyCompanyBookmark((company: _asan, isBookmarked: true));
+    answer.complete(RequestSuccess([_sejong, _icu]));
+    await load;
+
+    expect(ids(controller.companies), [3, 2]);
+  });
+
   test('a failed load says so, and trying again loads the list', () async {
     start();
     api.responses.addAll([RequestFail(null), RequestSuccess([_sejong])]);

@@ -98,6 +98,7 @@ class CompanySearchController extends GetxController {
     final page = (state.keys?.lastOrNull ?? -1) + 1;
     _state.value = state.copyWith(isLoading: true, error: null);
     final keyword = query.value;
+    final mark = CompanyService.ensureRegistered().mark;
     RequestResult<CompanyPage> result;
     try {
       result = await (search ?? Get.find<ApiClient>().searchCompanies)(
@@ -114,7 +115,7 @@ class CompanySearchController extends GetxController {
       return;
     }
     final found = result.data;
-    CompanyService.ensureRegistered().remember(found.companies);
+    CompanyService.ensureRegistered().remember(found.companies, since: mark);
     total.value = found.total;
     // A company can move to another page between requests.
     final shown = {for (final company in state.items ?? const []) company.id};

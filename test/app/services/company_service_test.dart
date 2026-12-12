@@ -27,6 +27,11 @@ class _Api extends ApiClient {
 
   final subscriptions = <NotificationSubscription>[];
   Object? subscriptionsError;
+
+  /// Holds each list of alerts, as it was when asked for, until the test
+  /// lets it through.
+  var holdSubscriptions = false;
+  final heldSubscriptions = <Completer<void>>[];
   RequestResult<NotificationSubscription>? createResult;
   var deleteSucceeds = true;
 
@@ -46,7 +51,13 @@ class _Api extends ApiClient {
   }) async {
     calls.add('subscriptions ${type?.serverValue}');
     if (subscriptionsError case final error?) throw error;
-    return RequestSuccess([...subscriptions]);
+    final answer = [...subscriptions];
+    if (holdSubscriptions) {
+      final hold = Completer<void>();
+      heldSubscriptions.add(hold);
+      await hold.future;
+    }
+    return RequestSuccess(answer);
   }
 
   @override
@@ -390,6 +401,39 @@ void main() {
       ]);
       expect(harness.service.hasAlert(_hanbit.id), isTrue);
     });
+
+    test('forced, in place of an older answer still on its way', () async {
+      final harness = _Harness();
+      harness.api.subscriptions.add(_alert(90, _hanbit));
+      harness.api.holdSubscriptions = true;
+
+      final older = harness.service.loadAlerts();
+      // Turned off in the alert settings before that answer came.
+      harness.api.subscriptions.clear();
+      final newer = harness.service.loadAlerts(force: true);
+
+      harness.api.heldSubscriptions[1].complete();
+      await newer;
+      harness.api.heldSubscriptions[0].complete();
+      await older;
+
+      expect(harness.service.alertsLoaded.value, isTrue);
+      expect(harness.service.hasAlert(_hanbit.id), isFalse);
+    });
+
+    test('keep an alert turned on while they load', () async {
+      final harness = _Harness();
+      await harness.service.loadAlerts();
+      harness.api.holdSubscriptions = true;
+
+      final load = harness.service.loadAlerts(force: true);
+      expect(await harness.service.toggleAlert(_hanbit), isTrue);
+      // The list the server gave before the alert was turned on.
+      harness.api.heldSubscriptions.single.complete();
+      await load;
+
+      expect(harness.service.hasAlert(_hanbit.id), isTrue);
+    });
   });
 
   test('alerts that failed to load are asked for again', () async {
@@ -452,14 +496,35 @@ void main() {
     service.remember([
       _hanbit.copyWith(isBookmarked: false),
       other.copyWith(isBookmarked: true),
-    ]);
+    ], since: service.mark);
 
     expect(service.isBookmarked(_hanbit), isTrue);
     expect(service.isBookmarked(other), isTrue);
 
     harness.api.holdToggle!.complete();
     await toggle;
-    service.remember([other]);
+    service.remember([other], since: service.mark);
     expect(service.isBookmarked(other), isFalse);
   });
+
+  test(
+    'an answer asked for before a bookmark changed does not undo it',
+    () async {
+      final harness = _Harness();
+      final service = harness.service;
+      final asked = service.mark;
+
+      // The bookmark is made while the server is still answering.
+      await service.toggleBookmark(_hanbit, offerAlert: false);
+      service.remember([_hanbit.copyWith(isBookmarked: false)], since: asked);
+      expect(service.isBookmarked(_hanbit), isTrue);
+
+      // An answer asked for after it is the latest again.
+      final askedAfter = service.mark;
+      service.remember([
+        _hanbit.copyWith(isBookmarked: false),
+      ], since: askedAfter);
+      expect(service.isBookmarked(_hanbit), isFalse);
+    },
+  );
 }

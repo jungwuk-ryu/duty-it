@@ -61,6 +61,21 @@ class CompanyService extends GetxService {
   final _changes = StreamController<CompanyBookmarkChange>.broadcast();
   final RxBool alertsLoaded = false.obs;
   Future<void>? _loadingAlerts;
+  int _alertRequest = 0;
+
+  // Changes made here, in order, so an answer the server gave before one of
+  // them cannot undo it.
+  int _sequence = 0;
+  final _bookmarkChangedAt = <int, int>{};
+  final _alertChangedAt = <int, int>{};
+
+  /// Taken before asking the server about companies, and handed to
+  /// [remember] with its answer.
+  int get mark => _sequence;
+
+  /// Whether the company's bookmark changed here after [mark] was taken.
+  bool bookmarkChangedSince(int companyId, int mark) =>
+      (_bookmarkChangedAt[companyId] ?? -1) > mark;
 
   /// Bookmarks confirmed by the server, newest change last.
   Stream<CompanyBookmarkChange> get changes => _changes.stream;
@@ -82,48 +97,68 @@ class CompanyService extends GetxService {
   bool isBookmarkBusy(int companyId) => _busyBookmarks.contains(companyId);
   bool isAlertBusy(int companyId) => _busyAlerts.contains(companyId);
 
-  /// Takes what the server said of [companies] as the latest, except for one
-  /// whose bookmark is changing right now.
-  void remember(Iterable<Company> companies) {
+  /// Takes what the server said of [companies] as the latest, except for a
+  /// bookmark changing right now or changed here since [since], the [mark]
+  /// taken when the server was asked.
+  void remember(Iterable<Company> companies, {required int since}) {
     _syncOwner();
     for (final company in companies) {
-      if (_busyBookmarks.contains(company.id)) continue;
-      if (_bookmarks[company.id] != company.isBookmarked) {
-        _bookmarks[company.id] = company.isBookmarked;
+      final id = company.id;
+      if (_busyBookmarks.contains(id) || bookmarkChangedSince(id, since)) {
+        continue;
+      }
+      if (_bookmarks[id] != company.isBookmarked) {
+        _bookmarks[id] = company.isBookmarked;
       }
     }
   }
 
-  /// Loads which companies the user gets new-posting alerts for, once per
-  /// account unless [force]d.
+  /// Loads which companies the user gets new-posting alerts for: once per
+  /// account, or again when [force]d, in place of a load under way.
   Future<void> loadAlerts({bool force = false}) {
     _syncOwner();
     if (_owner == null) return Future.value();
-    if (alertsLoaded.value && !force) return Future.value();
-    return _loadingAlerts ??= _fetchAlerts().whenComplete(
-      () => _loadingAlerts = null,
-    );
+    if (!force) {
+      if (alertsLoaded.value) return Future.value();
+      if (_loadingAlerts case final loading?) return loading;
+    }
+    late final Future<void> loading;
+    loading = _fetchAlerts(++_alertRequest).whenComplete(() {
+      if (identical(_loadingAlerts, loading)) _loadingAlerts = null;
+    });
+    return _loadingAlerts = loading;
   }
 
-  Future<void> _fetchAlerts() async {
+  Future<void> _fetchAlerts(int request) async {
     final owner = _owner;
+    final since = _sequence;
     RequestResult<List<NotificationSubscription>> result;
     try {
       result = await _api().getSubscriptions(
         type: NotificationSubscriptionType.jobCompany,
       );
     } catch (_) {
-      // Left unloaded, to be asked again by the next screen that needs it.
+      // Left as it was, to be asked again by the next screen that needs it.
       return;
     }
-    if (owner != _currentUid()) return;
+    if (owner != _currentUid() || request != _alertRequest) return;
     if (result is! RequestSuccess<List<NotificationSubscription>>) return;
-    _alerts.assignAll({
+    final loaded = {
       for (final subscription in result.data)
         if (subscription.company case final company?
             when subscription.type == NotificationSubscriptionType.jobCompany)
           company.id: subscription.id,
-    });
+    };
+    // An alert turned on or off here meanwhile is newer than the answer.
+    for (final MapEntry(key: id, value: at) in _alertChangedAt.entries) {
+      if (at <= since) continue;
+      if (_alerts[id] case final subscriptionId?) {
+        loaded[id] = subscriptionId;
+      } else {
+        loaded.remove(id);
+      }
+    }
+    _alerts.assignAll(loaded);
     alertsLoaded.value = true;
   }
 
@@ -145,10 +180,12 @@ class CompanyService extends GetxService {
     final owner = _owner;
     final before = isBookmarked(company);
     _bookmarks[id] = !before;
+    _bookmarkChangedAt[id] = ++_sequence;
     unawaited(HapticFeedback.lightImpact());
     try {
       final result = await _api().toggleCompanyBookmark(id);
       if (owner != _currentUid()) return null;
+      _bookmarkChangedAt[id] = ++_sequence;
       if (result is RequestSuccess<bool>) {
         final now = result.data;
         _bookmarks[id] = now;
@@ -196,6 +233,7 @@ class CompanyService extends GetxService {
         if (owner != _currentUid()) return null;
         if (result is RequestSuccess<bool> && result.data) {
           _alerts.remove(id);
+          _alertChangedAt[id] = ++_sequence;
           unawaited(HapticFeedback.lightImpact());
           _showMessage('${_name(company)} 새 공고 알림을 껐어요.');
           _log('company_alert_off', {'company_id': id});
@@ -223,6 +261,7 @@ class CompanyService extends GetxService {
         return null;
       }
       _alerts[id] = result.data.id;
+      _alertChangedAt[id] = ++_sequence;
       unawaited(HapticFeedback.mediumImpact());
       _log('company_alert_on', {'company_id': id});
       await _confirmAlertCanReach(company);
@@ -296,8 +335,11 @@ class CompanyService extends GetxService {
     _owner = uid;
     _bookmarks.clear();
     _alerts.clear();
+    _bookmarkChangedAt.clear();
+    _alertChangedAt.clear();
     alertsLoaded.value = false;
     _loadingAlerts = null;
+    _alertRequest++;
   }
 
   static String _name(Company company) =>

@@ -72,12 +72,13 @@ class CompanyDetailController extends GetxController {
   Future<void> _loadCompany() async {
     isLoading.value = true;
     hasLoadError.value = false;
+    final mark = service.mark;
     try {
       final result = await _api().getCompanyDetail(id);
       if (isClosed) return;
       if (result is RequestSuccess<Company>) {
-        company.value = _keepKnown(result.data);
-        service.remember([company.value]);
+        company.value = _keepNewer(_keepKnown(result.data), mark);
+        service.remember([company.value], since: mark);
       } else {
         // The list already showed the company: keep it on screen.
         hasLoadError.value = company.value.name.isEmpty;
@@ -94,6 +95,20 @@ class CompanyDetailController extends GetxController {
     activeJobPostingCount:
         loaded.activeJobPostingCount ?? company.value.activeJobPostingCount,
   );
+
+  /// A bookmark changed while the company loaded is newer than the answer,
+  /// whose count is then off by that change.
+  Company _keepNewer(Company loaded, int mark) {
+    if (!service.bookmarkChangedSince(id, mark)) return loaded;
+    final now = service.isBookmarked(company.value);
+    final count = loaded.bookmarkCount;
+    return loaded.copyWith(
+      isBookmarked: now,
+      bookmarkCount: count == null || now == loaded.isBookmarked
+          ? count
+          : math.max(0, count + (now ? 1 : -1)),
+    );
+  }
 
   Future<void> refreshJobs() async {
     final generation = ++_jobsGeneration;
