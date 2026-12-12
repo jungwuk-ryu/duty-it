@@ -67,8 +67,11 @@ class NotificationFilterController extends GetxController {
   final RxBool hasCompanySearchError = false.obs;
   int _companySearch = 0;
 
-  final Map<String, NotificationSubscription> _existingSubscriptions =
-      <String, NotificationSubscription>{};
+  /// The saved conditions by key. One key can hold more than one: the
+  /// server once kept the same words apart when their order or case
+  /// differed, and the app counts those as one condition.
+  final Map<String, List<NotificationSubscription>> _existingSubscriptions =
+      <String, List<NotificationSubscription>>{};
 
   ApiClient get api => Get.find<ApiClient>();
 
@@ -339,27 +342,33 @@ class NotificationFilterController extends GetxController {
           );
           return;
         }
-        _existingSubscriptions[key] =
-            (result as RequestSuccess<NotificationSubscription>).data;
+        _existingSubscriptions[key] = [
+          (result as RequestSuccess<NotificationSubscription>).data,
+        ];
         _createdConditions = true;
         changed = true;
       }
 
       for (final key in existingKeys.difference(desiredKeys)) {
-        if (!_sameOwner) return;
-        final subscription = _existingSubscriptions[key];
-        if (subscription == null) continue;
+        final subscriptions = _existingSubscriptions[key];
+        if (subscriptions == null) continue;
 
-        final result = await api.deleteSubscription(subscription.id);
-        if (!_sameOwner) return;
-        if (result is RequestFail) {
-          AppUtils.showSnackBar(
-            result.serverFail?.message ?? '맞춤 알림 조건을 삭제하지 못했어요.',
-          );
-          return;
+        // Every condition saved under the key goes, or alerts would keep
+        // coming for a word no longer on the list.
+        for (final subscription in [...subscriptions]) {
+          if (!_sameOwner) return;
+          final result = await api.deleteSubscription(subscription.id);
+          if (!_sameOwner) return;
+          if (result is RequestFail) {
+            AppUtils.showSnackBar(
+              result.serverFail?.message ?? '맞춤 알림 조건을 삭제하지 못했어요.',
+            );
+            return;
+          }
+          subscriptions.remove(subscription);
+          changed = true;
         }
         _existingSubscriptions.remove(key);
-        changed = true;
       }
 
       PermissionStatus? permission;
@@ -403,23 +412,17 @@ class NotificationFilterController extends GetxController {
       return isEventMode ? subscription.type.isEvent : subscription.type.isJob;
     }).toList();
 
-    _existingSubscriptions
-      ..clear()
-      ..addEntries(
-        filtered.map((subscription) {
-          final draft = subscription.toDraft();
-          return MapEntry(draft.key, subscription);
-        }),
-      );
+    _existingSubscriptions.clear();
+    for (final subscription in filtered) {
+      _existingSubscriptions
+          .putIfAbsent(subscription.toDraft().key, () => [])
+          .add(subscription);
+    }
 
-    drafts.assignAll(
-      Map.fromEntries(
-        _existingSubscriptions.values.map((subscription) {
-          final draft = subscription.toDraft();
-          return MapEntry(draft.key, draft);
-        }),
-      ),
-    );
+    drafts.assignAll({
+      for (final MapEntry(:key, value: saved) in _existingSubscriptions.entries)
+        key: saved.first.toDraft(),
+    });
     return true;
   }
 

@@ -343,6 +343,35 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('removing a keyword removes every copy the server kept', (
+    tester,
+  ) async {
+    // Saved before the server counted these as one keyword.
+    api.existing = const [
+      NotificationSubscription(
+        id: 4,
+        type: NotificationSubscriptionType.eventKeyword,
+        keyword: '보수교육 서울',
+      ),
+      NotificationSubscription(
+        id: 5,
+        type: NotificationSubscriptionType.eventKeyword,
+        keyword: '서울 보수교육',
+      ),
+    ];
+    await mount(tester);
+    expect(controller.drafts.length, 1);
+
+    controller.resetDrafts();
+    await tester.pump();
+    await tester.tap(find.text('맞춤 알림 해제'));
+    await tester.pumpAndSettle();
+
+    expect(api.operations, ['delete:4', 'delete:5']);
+    expect(api.existing, isEmpty);
+    await finish(tester);
+  });
+
   testWidgets('a company alert turned off here is off on the company’s page', (
     tester,
   ) async {
