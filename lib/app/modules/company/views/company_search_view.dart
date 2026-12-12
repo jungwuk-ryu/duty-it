@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -10,6 +12,7 @@ import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
@@ -26,107 +29,112 @@ class CompanySearchView extends GetView<CompanySearchController> {
     return DuitDetailScaffold(
       title: const Text('회사 찾기'),
       onBack: Get.back,
-      body: DisplayFeatureSubScreen(
-        child: SafeArea(
-          top: false,
-          bottom: false,
-          minimum: EdgeInsets.only(
-            left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
-            right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
-          ),
-          child: AdaptiveContent(
-            maxWidth: 720,
-            avoidFold: false,
-            child: RefreshIndicator.adaptive(
-              onRefresh: controller.refreshResults,
-              child: CustomScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _SearchHeader(
-                      search: HomeSearchBar(
-                        controller: controller.searchController,
-                        hintText: '회사명으로 찾아보세요',
-                        filled: true,
-                      ),
-                      background: context.colors.canvas,
-                      extent: _SearchHeader.extentFor(context),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Obx(
-                      () => _ListHeader(
-                        browsing: controller.isBrowsing,
-                        total: controller.total.value,
+      body: _ReloadForAccount(
+        onSignedIn: controller.reloadForAccount,
+        child: DisplayFeatureSubScreen(
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            minimum: EdgeInsets.only(
+              left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
+              right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
+            ),
+            child: AdaptiveContent(
+              maxWidth: 720,
+              avoidFold: false,
+              child: RefreshIndicator.adaptive(
+                onRefresh: controller.refreshResults,
+                child: CustomScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _SearchHeader(
+                        search: HomeSearchBar(
+                          controller: controller.searchController,
+                          hintText: '회사명으로 찾아보세요',
+                          filled: true,
+                        ),
+                        background: context.colors.canvas,
+                        extent: _SearchHeader.extentFor(context),
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    sliver: Obx(
-                      () => PagedSliverList<int, Company>(
-                        state: controller.state,
-                        fetchNextPage: controller.fetchNextPage,
-                        builderDelegate: PagedChildBuilderDelegate<Company>(
-                          animateTransitions: true,
-                          itemBuilder: (_, company, index) => CompanyTile(
-                            key: ValueKey(company.id),
-                            company: company,
-                            query: controller.query.value,
-                            rank: controller.isBrowsing ? index + 1 : null,
-                            onTap: () => CompanyDetailView.open(company),
-                          ),
-                          firstPageProgressIndicatorBuilder: (_) =>
-                              const _Loading(),
-                          newPageProgressIndicatorBuilder: (_) => const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Center(
-                              child: SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator.adaptive(),
-                              ),
+                    SliverToBoxAdapter(
+                      child: Obx(
+                        () => _ListHeader(
+                          browsing: controller.isBrowsing,
+                          total: controller.total.value,
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: Obx(
+                        () => PagedSliverList<int, Company>(
+                          state: controller.state,
+                          fetchNextPage: controller.fetchNextPage,
+                          builderDelegate: PagedChildBuilderDelegate<Company>(
+                            animateTransitions: true,
+                            itemBuilder: (_, company, index) => CompanyTile(
+                              key: ValueKey(company.id),
+                              company: company,
+                              query: controller.query.value,
+                              rank: controller.isBrowsing ? index + 1 : null,
+                              onTap: () => CompanyDetailView.open(company),
                             ),
-                          ),
-                          noItemsFoundIndicatorBuilder: (_) =>
-                              controller.isBrowsing
-                              ? const CompanyEmptyState(
-                                  icon: Icons.apartment_rounded,
-                                  title: '아직 채용 중인 회사가 없어요',
-                                  message: '회사명을 입력하면 공고가 없는 회사도 찾을 수 있어요.',
-                                )
-                              : CompanyEmptyState(
-                                  icon: Icons.search_off_rounded,
-                                  title:
-                                      '‘${controller.query.value}’ 회사를 찾지 못했어요',
-                                  message: '회사명의 일부만 입력하거나 다른 이름으로 찾아보세요.',
+                            firstPageProgressIndicatorBuilder: (_) =>
+                                const _Loading(),
+                            newPageProgressIndicatorBuilder: (_) =>
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: Center(
+                                    child: SizedBox.square(
+                                      dimension: 20,
+                                      child:
+                                          CircularProgressIndicator.adaptive(),
+                                    ),
+                                  ),
                                 ),
-                          firstPageErrorIndicatorBuilder: (_) =>
-                              CompanyEmptyState(
-                                icon: Icons.wifi_off_rounded,
-                                title: '회사 목록을 불러오지 못했어요',
-                                message: '연결 상태를 확인하고 다시 시도해 주세요.',
-                                actionLabel: '다시 시도',
-                                onAction: controller.retry,
+                            noItemsFoundIndicatorBuilder: (_) =>
+                                controller.isBrowsing
+                                ? const CompanyEmptyState(
+                                    icon: Icons.apartment_rounded,
+                                    title: '아직 채용 중인 회사가 없어요',
+                                    message: '회사명을 입력하면 공고가 없는 회사도 찾을 수 있어요.',
+                                  )
+                                : CompanyEmptyState(
+                                    icon: Icons.search_off_rounded,
+                                    title:
+                                        '‘${controller.query.value}’ 회사를 찾지 못했어요',
+                                    message: '회사명의 일부만 입력하거나 다른 이름으로 찾아보세요.',
+                                  ),
+                            firstPageErrorIndicatorBuilder: (_) =>
+                                CompanyEmptyState(
+                                  icon: Icons.wifi_off_rounded,
+                                  title: '회사 목록을 불러오지 못했어요',
+                                  message: '연결 상태를 확인하고 다시 시도해 주세요.',
+                                  actionLabel: '다시 시도',
+                                  onAction: controller.retry,
+                                ),
+                            newPageErrorIndicatorBuilder: (_) => Center(
+                              child: TextButton(
+                                onPressed: controller.retry,
+                                child: const Text('더 불러오기'),
                               ),
-                          newPageErrorIndicatorBuilder: (_) => Center(
-                            child: TextButton(
-                              onPressed: controller.retry,
-                              child: const Text('더 불러오기'),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: MediaQuery.paddingOf(context).bottom + 24,
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: MediaQuery.paddingOf(context).bottom + 24,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -134,6 +142,28 @@ class CompanySearchView extends GetView<CompanySearchController> {
       ),
     );
   }
+}
+
+/// Searches again once a sign-in started from this page finishes: the rows a
+/// guest got carry none of the account's bookmarks, so a heart tapped on one
+/// could take away a bookmark the account already has.
+class _ReloadForAccount extends StatefulWidget {
+  const _ReloadForAccount({required this.onSignedIn, required this.child});
+
+  final Future<void> Function() onSignedIn;
+  final Widget child;
+
+  @override
+  State<_ReloadForAccount> createState() => _ReloadForAccountState();
+}
+
+class _ReloadForAccountState extends State<_ReloadForAccount>
+    with SignInRefresh {
+  @override
+  void onSignedIn() => unawaited(widget.onSignedIn());
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _SearchHeader extends SliverPersistentHeaderDelegate {

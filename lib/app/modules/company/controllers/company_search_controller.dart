@@ -87,6 +87,13 @@ class CompanySearchController extends GetxController {
 
   Future<void> refreshResults() => _restart();
 
+  /// After a sign-in from this page: a guest's answer knows none of the
+  /// account's bookmarks or alerts.
+  Future<void> reloadForAccount() {
+    unawaited(CompanyService.ensureRegistered().loadAlerts());
+    return _restart();
+  }
+
   Future<void> _restart() async {
     final generation = ++_generation;
     total.value = null;
