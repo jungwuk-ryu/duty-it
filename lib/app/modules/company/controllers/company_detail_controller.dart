@@ -47,9 +47,21 @@ class CompanyDetailController extends GetxController {
 
   CompanyService get service => _service();
 
+  /// The company pages open now. Each keeps its own copies of postings.
+  static final _open = <CompanyDetailController>{};
+
+  /// A posting bookmarked on another screen, shown on every company page
+  /// that lists it.
+  static void applyJobBookmarkEverywhere(int jobId, bool isBookmarked) {
+    for (final page in _open) {
+      page.applyJobBookmark(jobId, isBookmarked);
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _open.add(this);
     unawaited(
       FirebaseAnalytics.instance
           .logSelectContent(contentType: 'company', itemId: '$id')
@@ -61,6 +73,12 @@ class CompanyDetailController extends GetxController {
   void onReady() {
     super.onReady();
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    _open.remove(this);
+    super.onClose();
   }
 
   /// Loads the company, its alert and its first postings, all afresh. The

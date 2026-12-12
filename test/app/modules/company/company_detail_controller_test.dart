@@ -1,3 +1,5 @@
+// ignore_for_file: depend_on_referenced_packages
+
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
@@ -9,9 +11,13 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 class _Api extends ApiClient {
@@ -84,6 +90,10 @@ List<int> _shown(CompanyDetailController controller) => [
   for (final job in controller.jobs.items ?? const []) job.value.id,
 ];
 
+List<bool> _bookmarked(CompanyDetailController controller) => [
+  for (final job in controller.jobs.items ?? const []) job.value.isBookmarked,
+];
+
 const _fromList = Company(
   id: 7,
   name: '한빛병원',
@@ -93,6 +103,23 @@ const _fromList = Company(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const logEventChannel =
+      'dev.flutter.pigeon.firebase_analytics_platform_interface.FirebaseAnalyticsHostApi.logEvent';
+
+  // An opened page logs that it was seen.
+  setUpAll(() async {
+    setupFirebaseCoreMocks();
+    await Firebase.initializeApp();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMessageHandler(
+          logEventChannel,
+          (_) async => const StandardMessageCodec().encodeMessage([null]),
+        );
+  });
+  tearDownAll(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMessageHandler(logEventChannel, null);
+  });
 
   late _Api api;
   late CompanyService service;
@@ -244,11 +271,33 @@ void main() {
 
       controller.applyJobBookmark(2, true);
 
-      expect(
-        [for (final job in controller.jobs.items!) job.value.isBookmarked],
-        [false, true],
-      );
+      expect(_bookmarked(controller), [false, true]);
     });
+
+    test(
+      'follow a bookmark made on another screen, on each open page',
+      () async {
+        api.jobPages
+          ..add(_jobs([_job(1), _job(2)]))
+          ..add(_jobs([_job(2), _job(3)]));
+        // Two pages open, as when a posting led to a second company page.
+        final first = Get.put(open(), tag: 'first');
+        final second = Get.put(open(), tag: 'second');
+        addTearDown(() => Get.delete<CompanyDetailController>(tag: 'first'));
+        await first.refreshJobs();
+        await second.refreshJobs();
+
+        BookmarkSync.job(2, true);
+        expect(_bookmarked(first), [false, true]);
+        expect(_bookmarked(second), [true, false]);
+
+        // A closed page is told nothing more.
+        await Get.delete<CompanyDetailController>(tag: 'second');
+        BookmarkSync.job(2, false);
+        expect(_bookmarked(first), [false, false]);
+        expect(_bookmarked(second), [true, false]);
+      },
+    );
   });
 
   group('bookmarking from the company’s page', () {
