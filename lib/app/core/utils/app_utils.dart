@@ -32,6 +32,11 @@ class AppUtils {
         (uri.scheme == 'https' || uri.scheme == 'http');
   }
 
+  /// Korean wraps between any two syllables by default, leaving a word split
+  /// over two lines. Joining each word's syllables wraps lines at spaces only.
+  static String keepWords(String text) =>
+      text.split(' ').map((word) => word.characters.join('\u2060')).join(' ');
+
   /// 2025년 00월 00일(일) 형태
   static String formatDateTime(DateTime dt) {
     final mm = dt.month.toString().padLeft(2, '0');

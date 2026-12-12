@@ -104,7 +104,7 @@ void main() {
       api.requests.last.complete(RequestFail(null));
       await tester.pumpAndSettle();
       expect(find.text('알림을 불러오지 못했어요'), findsOneWidget);
-      expect(find.text('알림 목록이 비어 있습니다'), findsNothing);
+      expect(find.text('받은 채용 알림이 없어요'), findsNothing);
 
       await tester.tap(find.text('채용'));
       await controller
