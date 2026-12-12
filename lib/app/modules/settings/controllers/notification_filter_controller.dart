@@ -56,6 +56,16 @@ class NotificationFilterController extends GetxController {
   final RxList<NotificationCompany> companies = <NotificationCompany>[].obs;
   final RxString targetQuery = ''.obs;
 
+  /// Companies the server found for the typed name, beyond the bookmarked.
+  final RxList<NotificationCompany> companyResults =
+      <NotificationCompany>[].obs;
+  final RxBool isSearchingCompanies = false.obs;
+
+  /// Whether the last company search failed, so the empty list is not read
+  /// as "no such company".
+  final RxBool hasCompanySearchError = false.obs;
+  int _companySearch = 0;
+
   final Map<String, NotificationSubscription> _existingSubscriptions =
       <String, NotificationSubscription>{};
 
@@ -73,13 +83,29 @@ class NotificationFilterController extends GetxController {
 
   List<EventType> get eventTypes => EventType.values;
 
+  /// The bookmarked companies and the ones already chosen, or, once a name
+  /// is typed, those of them with the name and then the server's results.
   List<NotificationCompany> get filteredCompanies {
-    final query = targetQuery.value.trim().toLowerCase();
-    if (query.isEmpty) return companies;
-
-    return companies
-        .where((company) => company.name.toLowerCase().contains(query))
-        .toList();
+    final query = SubscriptionKeyword.normalize(targetQuery.value);
+    final chosen = [
+      for (final draft in drafts.values)
+        if (draft.type == NotificationSubscriptionType.jobCompany)
+          ?draft.company,
+    ];
+    final seen = <int>{};
+    final local = [
+      for (final company in [...companies, ...chosen])
+        if (seen.add(company.id) &&
+            (query.isEmpty ||
+                SubscriptionKeyword.normalize(company.name).contains(query)))
+          company,
+    ];
+    if (query.isEmpty) return local;
+    return [
+      ...local,
+      for (final company in companyResults)
+        if (seen.add(company.id)) company,
+    ];
   }
 
   @override
@@ -93,6 +119,50 @@ class NotificationFilterController extends GetxController {
     targetSearchController.addListener(() {
       targetQuery.value = targetSearchController.text;
     });
+    if (!isEventMode) {
+      debounce(
+        targetQuery,
+        (_) => _searchCompanies(),
+        time: const Duration(milliseconds: 300),
+      );
+    }
+  }
+
+  /// Searches again for what is typed, after a failed search.
+  Future<void> retryCompanySearch() => _searchCompanies();
+
+  Future<void> _searchCompanies() async {
+    final query = targetQuery.value.trim();
+    final search = ++_companySearch;
+    hasCompanySearchError.value = false;
+    if (query.isEmpty) {
+      companyResults.clear();
+      isSearchingCompanies.value = false;
+      return;
+    }
+    isSearchingCompanies.value = true;
+    try {
+      final result = await api.searchCompanies(keyword: query, size: 20);
+      if (isClosed || search != _companySearch) return;
+      if (result is! RequestSuccess<CompanyPage>) {
+        companyResults.clear();
+        hasCompanySearchError.value = true;
+        return;
+      }
+      companyResults.assignAll([
+        for (final company in result.data.companies)
+          NotificationCompany.of(company),
+      ]);
+    } catch (_) {
+      if (!isClosed && search == _companySearch) {
+        companyResults.clear();
+        hasCompanySearchError.value = true;
+      }
+    } finally {
+      if (!isClosed && search == _companySearch) {
+        isSearchingCompanies.value = false;
+      }
+    }
   }
 
   @override

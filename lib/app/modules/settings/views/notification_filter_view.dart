@@ -6,6 +6,7 @@ import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -125,7 +126,7 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                             const SizedBox(height: 10),
                             _TargetSearchField(
                               controller: controller.targetSearchController,
-                              hintText: '북마크한 회사를 검색해 보세요.',
+                              hintText: '회사명으로 찾거나 북마크한 회사에서 골라 보세요.',
                               readOnly: controller.isSaving.value,
                             ),
                             const SizedBox(height: 14),
@@ -390,11 +391,27 @@ class _CompanyList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final companies = controller.filteredCompanies;
-      if (controller.companies.isEmpty) {
-        return const _EmptyText('북마크한 회사가 아직 없어요.');
-      }
+      final searching = controller.targetQuery.value.trim().isNotEmpty;
       if (companies.isEmpty) {
-        return const _EmptyText('검색 결과가 없어요.');
+        if (searching && controller.isSearchingCompanies.value) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Center(
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator.adaptive(),
+              ),
+            ),
+          );
+        }
+        if (searching && controller.hasCompanySearchError.value) {
+          return _SearchFailed(onRetry: controller.retryCompanySearch);
+        }
+        return _EmptyText(
+          searching
+              ? '찾는 회사가 없어요. 회사명의 일부만 입력해 보세요.'
+              : '북마크한 회사가 없어요.\n회사명을 입력하면 바로 찾아 고를 수 있어요.',
+        );
       }
 
       return Column(
@@ -509,6 +526,46 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+class _SearchFailed extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _SearchFailed({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 6),
+      child: Column(
+        children: [
+          Text(
+            '회사를 찾지 못했어요.\n연결 상태를 확인하고 다시 시도해 주세요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.colors.muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              height: 1.60,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('다시 시도'),
+            style: TextButton.styleFrom(
+              foregroundColor: context.colors.accent,
+              textStyle: const TextStyle(
+                fontFamily: FontFamily.pretendard,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EmptyText extends StatelessWidget {
   final String text;
 
@@ -521,6 +578,7 @@ class _EmptyText extends StatelessWidget {
       child: Center(
         child: Text(
           text,
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: context.colors.muted,
             fontSize: 14,
