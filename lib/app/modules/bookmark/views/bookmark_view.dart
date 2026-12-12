@@ -9,6 +9,8 @@ import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_event_card.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_header.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_job_card.dart';
+import 'package:duty_it/app/modules/company/widgets/company_empty_state.dart';
+import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
@@ -55,7 +57,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
             child: FoldSafeHeader(
               child: ListPageIntro(
                 title: '내 북마크',
-                description: '다시 보고 싶은 행사와 채용 공고를 모아보세요.',
+                description: '다시 보고 싶은 행사, 채용 공고, 회사를 모아보세요.',
               ),
             ),
           ),
@@ -71,6 +73,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: Obx(() {
+            if (controller.isCompanyTab) return const _CompanyList();
             if (controller.isEventTab) {
               return AdaptivePagedSliver<String?, Rx<Event>>(
                 state: controller.eventPagingState,
@@ -187,5 +190,61 @@ class _NoBookmarkItems extends GetView<BookmarkViewController> {
     return const NoBookmarkedItemIndicator(
       text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
     );
+  }
+}
+
+/// The bookmarked companies, filtered by the search above them.
+class _CompanyList extends GetView<BookmarkViewController> {
+  const _CompanyList();
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final companies = controller.visibleCompanies;
+      final query = controller.searchQuery.value;
+      if (companies.isEmpty) {
+        final Widget child;
+        if (controller.isLoadingCompanies.value) {
+          child = const Padding(
+            padding: EdgeInsets.only(top: 48),
+            child: Center(child: CircularProgressIndicator.adaptive()),
+          );
+        } else if (controller.hasCompanyError.value) {
+          child = CompanyEmptyState(
+            icon: Icons.wifi_off_rounded,
+            title: '북마크한 회사를 불러오지 못했어요',
+            message: '연결 상태를 확인하고 다시 시도해 주세요.',
+            actionLabel: '다시 시도',
+            onAction: controller.fetchCompanies,
+          );
+        } else if (query.isNotEmpty) {
+          child = CompanyEmptyState(
+            icon: Icons.search_off_rounded,
+            title: '‘$query’ 회사가 북마크에 없어요',
+            message: '회사 찾기에서 모든 회사를 찾아볼 수 있어요.',
+            actionLabel: '회사 찾기',
+            onAction: controller.openCompanySearch,
+          );
+        } else {
+          child = CompanyEmptyState(
+            icon: Icons.apartment_rounded,
+            title: '북마크한 회사가 없어요',
+            message: '관심 있는 병원이나 기관을 북마크하고 새 공고 알림을 받아 보세요.',
+            actionLabel: '회사 찾아보기',
+            onAction: controller.openCompanySearch,
+          );
+        }
+        return SliverToBoxAdapter(child: child);
+      }
+      return SliverList.builder(
+        itemCount: companies.length,
+        itemBuilder: (_, index) => CompanyTile(
+          key: ValueKey(companies[index].id),
+          company: companies[index],
+          query: query,
+          onTap: () => controller.openCompany(companies[index]),
+        ),
+      );
+    });
   }
 }

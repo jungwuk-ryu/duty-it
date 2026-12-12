@@ -4,18 +4,22 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -29,7 +33,7 @@ import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:synchronized/synchronized.dart';
 
-enum BookmarkContentTab { event, job }
+enum BookmarkContentTab { event, job, company }
 
 class BookmarkViewController extends GetxController {
   static const int _eventPageSize = 5;
@@ -91,6 +95,26 @@ class BookmarkViewController extends GetxController {
 
   bool get isEventTab => selectedTab == BookmarkContentTab.event;
   bool get isJobTab => selectedTab == BookmarkContentTab.job;
+  bool get isCompanyTab => selectedTab == BookmarkContentTab.company;
+
+  /// Bookmarked companies, the latest first. There are few, so they load at
+  /// once and the search filters them here.
+  final RxList<Company> companies = <Company>[].obs;
+  final RxBool isLoadingCompanies = false.obs;
+  final RxBool hasCompanyError = false.obs;
+  bool _companiesLoaded = false;
+  int _companyGeneration = 0;
+  StreamSubscription<CompanyBookmarkChange>? _companyChanges;
+
+  List<Company> get visibleCompanies {
+    final query = SubscriptionKeyword.normalize(searchQuery.value);
+    if (query.isEmpty) return companies;
+    return [
+      for (final company in companies)
+        if (SubscriptionKeyword.normalize(company.name).contains(query))
+          company,
+    ];
+  }
 
   @override
   void onInit() {
@@ -110,8 +134,13 @@ class BookmarkViewController extends GetxController {
 
     debounce(searchQuery, (_) async {
       analytics.logSearch(searchTerm: searchQuery.value);
-      await refreshCurrent();
+      // The company list filters itself as the user types.
+      if (!isCompanyTab) await refreshCurrent();
     }, time: const Duration(milliseconds: 500));
+
+    _companyChanges = CompanyService.ensureRegistered().changes.listen(
+      applyCompanyBookmark,
+    );
 
     ever(_selectedTab, (_) async {
       HapticFeedback.lightImpact();
@@ -136,6 +165,7 @@ class BookmarkViewController extends GetxController {
 
   @override
   void onClose() {
+    unawaited(_companyChanges?.cancel());
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
@@ -148,8 +178,63 @@ class BookmarkViewController extends GetxController {
       await fetchNextEventPage(clearPage: true);
       return;
     }
+    if (isCompanyTab) {
+      await fetchCompanies();
+      return;
+    }
     await fetchNextJobPage(clearPage: true);
   }
+
+  Future<void> fetchCompanies() async {
+    if (!Get.find<AuthService>().isLoggined()) return;
+    final generation = ++_companyGeneration;
+    isLoadingCompanies.value = true;
+    hasCompanyError.value = false;
+    try {
+      final result = await Get.find<ApiClient>().getBookmarkedCompanies();
+      if (isClosed || generation != _companyGeneration) return;
+      if (result is RequestSuccess<List<Company>>) {
+        // Bookmarked, whatever an older server says of each.
+        final loaded = [
+          for (final company in result.data)
+            company.copyWith(isBookmarked: true),
+        ];
+        final service = CompanyService.ensureRegistered()..remember(loaded);
+        // So each company shows whether its alert is on.
+        unawaited(service.loadAlerts());
+        companies.assignAll(loaded);
+        _companiesLoaded = true;
+      } else {
+        hasCompanyError.value = true;
+      }
+    } catch (e, st) {
+      if (!isClosed && generation == _companyGeneration) {
+        hasCompanyError.value = true;
+      }
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+    } finally {
+      if (!isClosed && generation == _companyGeneration) {
+        isLoadingCompanies.value = false;
+      }
+    }
+  }
+
+  /// A company bookmarked or let go anywhere in the app.
+  @visibleForTesting
+  void applyCompanyBookmark(CompanyBookmarkChange change) {
+    final id = change.company.id;
+    if (!change.isBookmarked) {
+      companies.removeWhere((company) => company.id == id);
+      return;
+    }
+    if (!_companiesLoaded) return;
+    if (companies.any((company) => company.id == id)) return;
+    companies.insert(0, change.company.copyWith(isBookmarked: true));
+  }
+
+  void openCompanySearch() => Get.toNamed(Routes.COMPANIES);
+
+  void openCompany(Company company) => CompanyDetailView.open(company);
 
   Future<void> onPullToRefresh() async {
     await refreshCurrent();
@@ -167,6 +252,7 @@ class BookmarkViewController extends GetxController {
   }
 
   void resetCurrentFilter() {
+    if (isCompanyTab) return;
     if (isEventTab) {
       _eventFilterService.resetFilter(false);
       return;
@@ -175,6 +261,7 @@ class BookmarkViewController extends GetxController {
   }
 
   void openCurrentFilterPage() {
+    if (isCompanyTab) return;
     Get.toNamed(isEventTab ? Routes.SEARCH_FILTER : Routes.JOB_FILTER);
   }
 
