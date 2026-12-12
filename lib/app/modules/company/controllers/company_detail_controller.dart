@@ -169,12 +169,14 @@ class CompanyDetailController extends GetxController {
       return;
     }
     final response = result.data;
+    // Every posting the company filter returns names this company.
     final own = [
       for (final job in response.jobs)
-        if (job.companyId == null || job.companyId == id) job,
+        if (job.companyId == id) job,
     ];
-    // A server without the company filter sends every company's postings:
-    // keep this company's and stop rather than page through all of them.
+    // A server without the company filter sends every posting, some with no
+    // company at all: keep this company's and stop rather than page through
+    // all of them.
     final filtered = own.length != response.jobs.length;
     final shown = {for (final job in jobs.items ?? const []) job.value.id};
     _jobs.value = jobs.copyWith(

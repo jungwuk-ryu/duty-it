@@ -234,19 +234,21 @@ void main() {
       ]);
     });
 
-    test('leave out other companies’ when the server does not filter', () async {
+    test('keep only its postings when the server does not filter', () async {
       api.jobPages.add(
         _jobs([
           _job(1),
           _job(2, companyId: 8),
           _job(3, companyId: null),
+          _job(4),
         ], next: 'c1'),
       );
       final controller = open();
 
       await controller.refreshJobs();
 
-      expect(_shown(controller), [1, 3]);
+      // A posting with no company is no company's.
+      expect(_shown(controller), [1, 4]);
       // Paging through every company's postings would find few of its own.
       expect(controller.jobs.hasNextPage, isFalse);
     });
