@@ -110,6 +110,61 @@ void main() {
     expect(tester.getSize(footerBackground).width, 392);
   });
 
+  group('footer source credit', () {
+    Future<String> pumpFooter(WidgetTester tester, JobSourceType source) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 392,
+            child: JobDetailFooter(sourceType: source),
+          ),
+        ),
+      );
+      return [
+        ...tester.widgetList<Text>(find.byType(Text)).map((text) => text.data),
+        ...tester
+            .widgetList<RichText>(find.byType(RichText))
+            .map((text) => text.text.toPlainText()),
+      ].join(' | ');
+    }
+
+    testWidgets('credits JOB-ALIO, not Work24', (tester) async {
+      final text = await pumpFooter(tester, JobSourceType.alio);
+
+      expect(find.byType(Image), findsNothing);
+      expect(text, contains('잡알리오'));
+      expect(
+        text,
+        contains('본 자료는 공공기관 채용정보 잡알리오(job.alio.go.kr)\n에서 제공된 정보입니다.'),
+      );
+      expect(text, isNot(contains('고용24')));
+      expect(text, isNot(contains('정보 출처 미제공')));
+    });
+
+    testWidgets('keeps the Work24 mark and notice', (tester) async {
+      final text = await pumpFooter(tester, JobSourceType.work24);
+
+      expect(find.byType(Image), findsOneWidget);
+      expect(
+        text,
+        contains(
+          '본 자료는 고용노동부 고용24(www.work24.go.kr)\n'
+          '에서 제공된 정보이며, 무단복제 및 배포를 금지합니다.',
+        ),
+      );
+    });
+
+    testWidgets('does not turn a missing source into a provider name', (
+      tester,
+    ) async {
+      final text = await pumpFooter(tester, JobSourceType.unknown);
+
+      expect(text, contains('지원 방법과 최신 모집 조건은 채용기관의 안내를 확인해 주세요.'));
+      expect(text, isNot(contains('미제공에서')));
+    });
+  });
+
   testWidgets(
     'summary card keeps short label spacing without long label wrap',
     (tester) async {

@@ -1,0 +1,210 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
+import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
+import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
+import 'package:duty_it/app/modules/notifications/views/notifications_view.dart';
+import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/widgets/app_asset_icon.dart';
+import 'package:duty_it/gen/assets.gen.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+class _Api extends ApiClient {
+  _Api(this.alarms);
+
+  final List<AppNotification> alarms;
+  final deleted = <int>[];
+
+  @override
+  void onInit() {}
+
+  @override
+  Future<RequestResult<List<AppNotification>>> getNotificationList(
+    int page, {
+    int size = 10,
+  }) async => RequestSuccess(page == 0 ? alarms : const []);
+
+  @override
+  Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
+    NotificationSubscriptionType? type,
+  }) async => RequestSuccess([]);
+
+  @override
+  Future<RequestResult<bool>> readAllNotification() async =>
+      RequestSuccess(true);
+
+  @override
+  Future<RequestResult<bool>> deleteNotification(int alarmId) async {
+    deleted.add(alarmId);
+    return RequestSuccess(true);
+  }
+}
+
+AppNotification _alarm(int id, String sentAt, {bool isRead = true}) =>
+    AppNotification.fromJson({
+      'id': id,
+      'type': 'EVENT_START',
+      'isRead': isRead,
+      'createdAt': sentAt,
+      'target': {
+        'targetType': 'EVENT',
+        'event': {
+          'id': id,
+          'title': '행사 $id',
+          'startAt': '2026-12-20T09:00:00',
+        },
+      },
+    });
+
+// Titles are drawn with their words kept whole.
+Finder _title(String text) => find.text(AppUtils.keepWords(text));
+
+void main() {
+  setUp(() {
+    // 21:00 on 5 December 2026, in Korea.
+    NotificationSummary.clock = () => DateTime.utc(2026, 12, 5, 12);
+  });
+  tearDown(() {
+    NotificationSummary.clock = DateTime.now;
+    Get.reset();
+  });
+
+  Future<_Api> open(WidgetTester tester, List<AppNotification> alarms) async {
+    final api = _Api(alarms);
+    Get.put<ApiClient>(api);
+    Get.put(NotificationsViewController());
+    await tester.pumpWidget(const GetMaterialApp(home: NotificationsView()));
+    await tester.pumpAndSettle();
+    return api;
+  }
+
+  testWidgets('alarms are listed under the day they came', (tester) async {
+    await open(tester, [
+      _alarm(3, '2026-12-05T14:32:00', isRead: false),
+      _alarm(2, '2026-12-04T20:00:00'),
+      _alarm(1, '2026-12-01T09:00:00'),
+    ]);
+
+    final tops = [
+      for (final row in [
+        find.text('오늘'),
+        _title('행사 3'),
+        find.text('어제'),
+        _title('행사 2'),
+        find.text('최근 7일'),
+        _title('행사 1'),
+      ])
+        tester.getTopLeft(row).dy,
+    ];
+    expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('an event alarm leads with its poster, a posting with the jobs '
+      'icon', (tester) async {
+    const poster = 'https://example.invalid/poster.png';
+    await tester.runAsync(() async {
+      final image = await createTestImage();
+      tester.binding.imageCache.putIfAbsent(
+        const CachedNetworkImageProvider(poster),
+        () =>
+            OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image))),
+      );
+    });
+    addTearDown(tester.binding.imageCache.clear);
+
+    await open(tester, [
+      AppNotification.fromJson({
+        'id': 2,
+        'type': 'EVENT_SUBSCRIPTION_KEYWORD',
+        'isRead': true,
+        'createdAt': '2026-12-05T14:32:00',
+        'target': {
+          'targetType': 'EVENT',
+          'event': {'id': 2, 'title': '행사 2', 'thumbnail': poster},
+        },
+      }),
+      AppNotification.fromJson({
+        'id': 1,
+        'type': 'JOB_SUBSCRIPTION_KEYWORD',
+        'isRead': true,
+        'createdAt': '2026-12-05T09:12:00',
+        'target': {
+          'targetType': 'JOB_POSTING',
+          'jobPosting': {
+            'id': 1,
+            'wantedTitle': '병동 간호사 모집',
+            'corpNm': '엔케이세종병원',
+            'receiptCloseDt': '20261231',
+          },
+        },
+      }),
+    ]);
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image == const CachedNetworkImageProvider(poster),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppAssetIcon && widget.asset == Assets.icons.job.path,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('screen readers hear an unread alarm and can delete it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final api = await open(tester, [
+      _alarm(3, '2026-12-05T14:32:00', isRead: false),
+      _alarm(2, '2026-12-04T20:00:00'),
+    ]);
+
+    final unread = find.bySemanticsLabel(RegExp('^읽지 않음'));
+    expect(
+      tester.getSemantics(unread),
+      isSemantics(
+        label:
+            '읽지 않음, 행사 시작 · 북마크한 행사, 행사 3, '
+            '12월 20일 (일) 09:00 시작, 14:32',
+        isButton: true,
+        hasTapAction: true,
+        customActions: [const CustomSemanticsAction(label: '삭제')],
+      ),
+    );
+    expect(find.bySemanticsLabel(RegExp('^행사 시작.*행사 2')), findsOneWidget);
+
+    final node = tester.getSemantics(unread);
+    node.owner!.performAction(
+      node.id,
+      SemanticsAction.customAction,
+      CustomSemanticsAction.getIdentifier(
+        const CustomSemanticsAction(label: '삭제'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(api.deleted, [3]);
+    expect(_title('행사 3'), findsNothing);
+    expect(_title('행사 2'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('an empty list says what will arrive and leads to settings', (
+    tester,
+  ) async {
+    await open(tester, []);
+
+    expect(find.text('아직 받은 알림이 없어요'), findsOneWidget);
+    expect(find.text('알림 설정'), findsOneWidget);
+  });
+}

@@ -7,10 +7,22 @@ import 'package:flutter/material.dart';
 
 /// The same poster crop and cached image on a card, in flight, and in detail.
 class EventPosterImage extends StatelessWidget {
-  const EventPosterImage({super.key, required this.imageUrl, this.heroTag});
+  const EventPosterImage({
+    super.key,
+    required this.imageUrl,
+    this.heroTag,
+    this.radius = 16,
+    this.placeholderSize = 42,
+  });
 
   final String imageUrl;
   final Object? heroTag;
+
+  /// Rounds the poster's corners; a thumbnail takes a smaller radius.
+  final double radius;
+
+  /// The size of the nurse cap shown while there is no poster.
+  final double placeholderSize;
 
   @override
   Widget build(BuildContext context) {
@@ -18,11 +30,15 @@ class EventPosterImage extends StatelessWidget {
     final placeholder = ColoredBox(
       color: context.colors.mutedSurface,
       child: Center(
-        child: Image.asset(Assets.icons.nurseCap.path, width: 42, height: 42),
+        child: Image.asset(
+          Assets.icons.nurseCap.path,
+          width: placeholderSize,
+          height: placeholderSize,
+        ),
       ),
     );
     final poster = ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(radius),
       child: hasImage
           ? Image(
               image: CachedNetworkImageProvider(imageUrl),

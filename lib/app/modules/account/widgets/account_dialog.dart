@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:flutter/material.dart';
 
@@ -67,7 +68,7 @@ class _AccountDialogState extends State<AccountDialog> {
                     header: true,
                     namesRoute: true,
                     child: Text(
-                      _keepWords(widget.title),
+                      AppUtils.keepWords(widget.title),
                       style: TextStyle(
                         color: colors.text,
                         fontSize: 20,
@@ -78,7 +79,7 @@ class _AccountDialogState extends State<AccountDialog> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _keepWords(widget.content),
+                    AppUtils.keepWords(widget.content),
                     style: TextStyle(
                       color: colors.secondaryText,
                       fontSize: 14,
@@ -123,11 +124,6 @@ class _AccountDialogState extends State<AccountDialog> {
     );
   }
 }
-
-// Korean wraps between any two syllables by default, leaving a word split
-// over two lines. Joining each word's syllables wraps lines at spaces only.
-String _keepWords(String text) =>
-    text.split(' ').map((word) => word.characters.join('\u2060')).join(' ');
 
 /// Grows the dialog slightly into place as it fades in, and shrinks it back
 /// as it fades out.

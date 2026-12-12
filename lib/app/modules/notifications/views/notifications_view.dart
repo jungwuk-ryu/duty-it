@@ -1,17 +1,23 @@
-import 'package:duty_it/app/widgets/app_asset_icon.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
+import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
 import 'package:duty_it/app/modules/notifications/widgets/notification_item.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
-import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../controllers/notifications_view_controller.dart';
 
+/// The alarm list under a blurred bar, grouped by the day each alarm came.
 class NotificationsView extends GetView<NotificationsViewController> {
   const NotificationsView({super.key});
+
   @override
   Widget build(BuildContext context) {
     final layout = DuoLayoutData.of(context);
@@ -19,6 +25,7 @@ class NotificationsView extends GetView<NotificationsViewController> {
     return DuitDetailScaffold(
       title: const Text('알림'),
       onBack: Get.back,
+      extendBodyBehindAppBar: true,
       actions: IconButton(
         tooltip: '알림 설정',
         onPressed: controller.openNotificationSettings,
@@ -32,157 +39,202 @@ class NotificationsView extends GetView<NotificationsViewController> {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
-      body: SafeArea(
-        top: false,
-        minimum: EdgeInsets.only(
-          left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
-          right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
-        ),
-        child: RefreshIndicator.adaptive(
-          child: Obx(() {
-            final items = controller.filteredNotifications;
-            return NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                if (controller.hasNextPage &&
-                    items.isNotEmpty &&
-                    notification.metrics.extentAfter < 240) {
-                  controller.fetchNotificationList();
-                }
-                return false;
-              },
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 18)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
-                      child: _NotificationTabs(controller: controller),
-                    ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                  if (controller.conditionMessage != null) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 22),
-                        child: _ConditionBanner(controller: controller),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                  ],
-                  if (controller.isInitialLoading)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _InitialLoadingIndicator(),
-                    )
-                  else if (items.isEmpty && controller.pageError != null)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _ErrorIndicator(
-                        onRetry: controller.retryNotificationList,
-                      ),
-                    )
-                  else if (items.isEmpty && controller.isLoadingMore)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _ResolvingFilteredTabIndicator(),
-                    )
-                  else if (items.isEmpty)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _EmptyNotificationIndicator(),
-                    )
-                  else
-                    SliverList.builder(
-                      itemCount: items.length,
-                      itemBuilder: (_, index) => NotificationItem(items[index]),
-                    ),
-                  if (items.isNotEmpty && controller.isLoadingMore)
-                    const SliverToBoxAdapter(
-                      child: _NextPageLoadingIndicator(),
-                    ),
-                  if (items.isNotEmpty && controller.pageError != null)
-                    SliverToBoxAdapter(
-                      child: _NextPageErrorIndicator(
-                        onRetry: controller.retryNotificationList,
-                      ),
-                    ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                ],
-              ),
-            );
-          }),
-          onRefresh: () async => await controller.refreshNotificationList(),
+      body: DisplayFeatureSubScreen(
+        child: SafeArea(
+          // The list runs on under the home indicator.
+          top: false,
+          bottom: false,
+          minimum: EdgeInsets.only(
+            left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
+            right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
+          ),
+          child: AdaptiveContent(
+            maxWidth: 720,
+            avoidFold: false,
+            child: Builder(
+              // Below the Scaffold, the top padding includes the bar.
+              builder: (context) => _list(MediaQuery.paddingOf(context)),
+            ),
+          ),
         ),
       ),
     );
   }
+
+  Widget _list(EdgeInsets inset) => RefreshIndicator.adaptive(
+    // Pull out from under the bar, not from behind it.
+    edgeOffset: inset.top,
+    onRefresh: controller.refreshNotificationList,
+    child: Obx(() {
+      final items = controller.filteredNotifications;
+      final tab = controller.selectedTab.value;
+      final condition = controller.conditionMessage;
+      // Keywords name the reason for a keyword alarm once they load.
+      final subscriptions = controller.subscriptions.toList();
+      final now = NotificationSummary.clock();
+      return NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (controller.hasNextPage &&
+              items.isNotEmpty &&
+              notification.metrics.extentAfter < 240) {
+            controller.fetchNotificationList();
+          }
+          return false;
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(child: SizedBox(height: inset.top)),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _NotificationTabs(
+                  selected: tab,
+                  onSelected: controller.selectTab,
+                ),
+              ),
+            ),
+            if (condition != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: _ConditionCard(
+                    title: condition,
+                    onTap: controller.openSelectedConditionSettings,
+                  ),
+                ),
+              ),
+            if (controller.isInitialLoading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: _InitialLoadingIndicator(),
+              )
+            else if (items.isEmpty && controller.pageError != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _ErrorIndicator(
+                  onRetry: controller.retryNotificationList,
+                ),
+              )
+            else if (items.isEmpty && controller.isLoadingMore)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: _ResolvingFilteredTabIndicator(),
+              )
+            else if (items.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptyNotificationIndicator(
+                  tab: tab,
+                  // The condition card above already leads to settings.
+                  onOpenSettings: condition == null
+                      ? controller.openNotificationSettings
+                      : null,
+                ),
+              )
+            else
+              for (final (index, (period, alarms)) in _daysOf(
+                items,
+                now,
+              ).indexed) ...[
+                SliverToBoxAdapter(
+                  child: _SectionHeader(period, first: index == 0),
+                ),
+                SliverList.builder(
+                  itemCount: alarms.length,
+                  itemBuilder: (_, i) => NotificationItem(
+                    alarms[i],
+                    key: ValueKey(alarms[i].id),
+                    summary: NotificationSummary.of(
+                      alarms[i],
+                      subscriptions: subscriptions,
+                      now: now,
+                    ),
+                  ),
+                ),
+              ],
+            if (items.isNotEmpty && controller.isLoadingMore)
+              const SliverToBoxAdapter(child: _NextPageLoadingIndicator()),
+            if (items.isNotEmpty && controller.pageError != null)
+              SliverToBoxAdapter(
+                child: _NextPageErrorIndicator(
+                  onRetry: controller.retryNotificationList,
+                ),
+              ),
+            SliverToBoxAdapter(child: SizedBox(height: inset.bottom + 32)),
+          ],
+        ),
+      );
+    }),
+  );
+
+  /// The alarms by the day group each came in. The server lists them newest
+  /// first, so each group comes once.
+  static List<(NotificationPeriod, List<AppNotification>)> _daysOf(
+    List<AppNotification> items,
+    DateTime now,
+  ) {
+    final days = <(NotificationPeriod, List<AppNotification>)>[];
+    for (final item in items) {
+      final period = NotificationPeriod.of(item.createdAt, now);
+      if (days.isNotEmpty && days.last.$1 == period) {
+        days.last.$2.add(item);
+      } else {
+        days.add((period, [item]));
+      }
+    }
+    return days;
+  }
 }
 
 class _NotificationTabs extends StatelessWidget {
-  final NotificationsViewController controller;
+  const _NotificationTabs({required this.selected, required this.onSelected});
 
-  const _NotificationTabs({required this.controller});
+  final NotificationTab selected;
+  final ValueChanged<NotificationTab> onSelected;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _NotificationTabChip(
-          label: '전체',
-          selected: controller.selectedTab.value == NotificationTab.all,
-          onTap: () => controller.selectTab(NotificationTab.all),
-        ),
-        const SizedBox(width: 8),
-        _NotificationTabChip(
-          label: '행사',
-          selected: controller.selectedTab.value == NotificationTab.event,
-          onTap: () => controller.selectTab(NotificationTab.event),
-        ),
-        const SizedBox(width: 8),
-        _NotificationTabChip(
-          label: '채용',
-          selected: controller.selectedTab.value == NotificationTab.job,
-          onTap: () => controller.selectTab(NotificationTab.job),
-        ),
+        for (final (index, (tab, name)) in const [
+          (NotificationTab.all, '전체'),
+          (NotificationTab.event, '행사'),
+          (NotificationTab.job, '채용'),
+        ].indexed) ...[
+          if (index > 0) const SizedBox(width: 8),
+          CategoryTag(
+            compact: true,
+            name: name,
+            isSelected: selected == tab,
+            onTap: () => onSelected(tab),
+          ),
+        ],
       ],
     );
   }
 }
 
-class _NotificationTabChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.period, {required this.first});
 
-  const _NotificationTabChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  final NotificationPeriod period;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 36,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        decoration: BoxDecoration(
-          color: selected
-              ? context.colors.accentSurface
-              : context.colors.mutedSurface,
-          borderRadius: BorderRadius.circular(18),
-        ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, first ? 20 : 30, 20, 8),
+      child: Semantics(
+        header: true,
         child: Text(
-          label,
+          period.label,
           style: TextStyle(
-            color: selected ? context.colors.accent : context.colors.icon,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            height: 1.20,
+            color: context.colors.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.3,
+            height: 1.40,
           ),
         ),
       ),
@@ -190,50 +242,65 @@ class _NotificationTabChip extends StatelessWidget {
   }
 }
 
-class _ConditionBanner extends StatelessWidget {
-  final NotificationsViewController controller;
+/// Leads to the conditions of the selected tab while it has none.
+class _ConditionCard extends StatelessWidget {
+  const _ConditionCard({required this.title, required this.onTap});
 
-  const _ConditionBanner({required this.controller});
+  final String title;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final message = controller.conditionMessage;
-    if (message == null) return const SizedBox.shrink();
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: controller.openSelectedConditionSettings,
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: context.colors.subtleSurface,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            AppAssetIcon(asset: Assets.icons.bell.path, width: 18, height: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: context.colors.icon,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.20,
+    final colors = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: dark
+          ? colors.mutedSurface
+          : colors.mutedSurface.withValues(alpha: .65),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: colors.text.withValues(alpha: .06),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          child: Row(
+            children: [
+              IconTile(Icons.tune_rounded, background: colors.surface),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppUtils.keepWords(title),
+                      style: TextStyle(
+                        color: colors.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.40,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppUtils.keepWords('조건을 정하면 새 공고를 알려 드려요'),
+                      style: TextStyle(
+                        color: colors.muted,
+                        fontSize: 12.5,
+                        height: 1.40,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            AppAssetIcon(
-              asset: Assets.icons.filter.path,
-              width: 18,
-              height: 18,
-            ),
-          ],
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: colors.secondaryText.withValues(alpha: .7),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -283,16 +350,73 @@ class _NextPageLoadingIndicator extends StatelessWidget {
 }
 
 class _EmptyNotificationIndicator extends StatelessWidget {
-  const _EmptyNotificationIndicator();
+  const _EmptyNotificationIndicator({required this.tab, this.onOpenSettings});
+
+  final NotificationTab tab;
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final (title, description) = switch (tab) {
+      NotificationTab.all => (
+        '아직 받은 알림이 없어요',
+        '북마크한 행사의 일정과\n조건에 맞는 새 공고를 알려 드려요',
+      ),
+      NotificationTab.event => (
+        '받은 행사 알림이 없어요',
+        '북마크한 행사의 일정과\n조건에 맞는 새 행사를 알려 드려요',
+      ),
+      NotificationTab.job => ('받은 채용 알림이 없어요', '조건에 맞는 새 채용공고를 알려 드려요'),
+    };
     return Center(
-      child: Text(
-        '알림 목록이 비어 있습니다',
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: context.colors.icon,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 24, 32, 56),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: colors.mutedSurface,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.notifications_none_rounded,
+                size: 30,
+                color: colors.icon,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                height: 1.40,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.muted, fontSize: 13, height: 1.50),
+            ),
+            if (onOpenSettings case final onOpenSettings?) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onOpenSettings,
+                style: TextButton.styleFrom(foregroundColor: colors.accent),
+                child: const Text(
+                  '알림 설정',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

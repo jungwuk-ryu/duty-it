@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
+import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 
@@ -91,31 +92,6 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
-/// The rounded tile that holds a settings row's icon.
-class SettingsIconTile extends StatelessWidget {
-  const SettingsIconTile(this.icon, {super.key, this.enabled = true});
-
-  static const size = 36.0;
-
-  final IconData icon;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: context.colors.mutedSurface,
-      borderRadius: BorderRadius.circular(11),
-    ),
-    child: Icon(
-      icon,
-      size: 20,
-      color: enabled ? context.colors.text : context.colors.disabled,
-    ),
-  );
-}
-
 /// One settings row: an icon tile, a title with an optional description, and
 /// a trailing control. The whole row is the touch target when [onTap] is set;
 /// a row that isn't [enabled] is greyed out and ignores taps.
@@ -134,7 +110,7 @@ class SettingsTile extends StatelessWidget {
   static const _iconGap = 14.0;
 
   /// Where the row's text starts, so group dividers line up beneath it.
-  static const textInset = _padding + SettingsIconTile.size + _iconGap;
+  static const textInset = _padding + IconTile.size + _iconGap;
 
   final IconData icon;
   final String title;
@@ -152,7 +128,7 @@ class SettingsTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 12),
         child: Row(
           children: [
-            SettingsIconTile(icon, enabled: enabled),
+            IconTile(icon, enabled: enabled),
             const SizedBox(width: _iconGap),
             Expanded(
               child: Column(
