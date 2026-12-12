@@ -23,23 +23,39 @@ import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
 class JobDetailView extends StatefulWidget {
-  const JobDetailView({super.key});
+  const JobDetailView({super.key, this.controller});
+
+  /// The page's controller. Left out, as the route leaves it, the page makes
+  /// its own from the route's arguments: a posting can open over another
+  /// posting's page, through its company or a push, and each shows its own.
+  final JobDetailViewController? controller;
 
   @override
   State<JobDetailView> createState() => _JobDetailViewState();
 }
 
 class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
-  final JobDetailViewController controller =
-      Get.find<JobDetailViewController>();
+  late final String _tag = 'job-detail-${identityHashCode(this)}';
+  late final JobDetailViewController controller;
   final ScrollController _scrollController = ScrollController();
   final List<GlobalKey> _sectionKeys = List.generate(4, (_) => GlobalKey());
   int _selectedTabIndex = 0;
   final _actionsKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    controller =
+        widget.controller ??
+        Get.put(JobDetailViewController(), tag: _tag);
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
+    if (widget.controller == null) {
+      Get.delete<JobDetailViewController>(tag: _tag);
+    }
     super.dispose();
   }
 

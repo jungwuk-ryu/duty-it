@@ -5,7 +5,6 @@ import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_view.dart';
 import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
-import '../modules/job/bindings/job_detail_binding.dart';
 import '../modules/job/bindings/job_filter_binding.dart';
 import '../modules/job/views/job_detail_view.dart';
 import '../modules/job/views/job_filter_view.dart';
@@ -76,7 +75,6 @@ class AppPages {
         GetPage(
           name: _Paths.JOB_DETAIL,
           page: () => const JobDetailView(),
-          binding: JobDetailBinding(),
         ),
         GetPage(
           name: _Paths.SETTINGS,

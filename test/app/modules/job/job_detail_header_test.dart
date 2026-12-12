@@ -60,9 +60,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final controller = Get.put<JobDetailViewController>(
-          _DetailController(job),
-        );
+        final controller = _DetailController(job);
         final layout = DuoLayoutData(
           isDuo: duo,
           verticalBarEdge: edge,
@@ -97,7 +95,7 @@ void main() {
                 child: DuoLayoutScope(data: layout, child: child!),
               );
             },
-            home: const JobDetailView(),
+            home: JobDetailView(controller: controller),
           ),
         );
         await tester.pumpAndSettle();
