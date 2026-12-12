@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 
 import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_view.dart';
+import '../modules/company/bindings/company_search_binding.dart';
+import '../modules/company/views/company_search_view.dart';
 import '../modules/job/bindings/job_detail_binding.dart';
 import '../modules/job/bindings/job_filter_binding.dart';
 import '../modules/job/views/job_detail_view.dart';
@@ -97,6 +99,11 @@ class AppPages {
       name: _Paths.NOTIFICATIONS,
       page: () => const NotificationsView(),
       binding: NotificationsBinding(),
+    ),
+    GetPage(
+      name: _Paths.COMPANIES,
+      page: () => const CompanySearchView(),
+      binding: CompanySearchBinding(),
     ),
   ];
 }

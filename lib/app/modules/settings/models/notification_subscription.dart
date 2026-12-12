@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 
@@ -31,6 +32,11 @@ class NotificationCompany {
   final String name;
 
   const NotificationCompany({required this.id, required this.name});
+
+  factory NotificationCompany.of(Company company) => NotificationCompany(
+    id: company.id,
+    name: company.name.isEmpty ? '회사명 없음' : company.name,
+  );
 
   factory NotificationCompany.fromJson(Map<String, dynamic> json) {
     final idValue = json['id'];

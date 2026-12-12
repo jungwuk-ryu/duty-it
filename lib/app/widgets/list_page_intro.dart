@@ -6,10 +6,14 @@ class ListPageIntro extends StatelessWidget {
   final String title;
   final String description;
 
+  /// A way onward that sits at the end of the title's line.
+  final Widget? trailing;
+
   const ListPageIntro({
     super.key,
     required this.title,
     required this.description,
+    this.trailing,
   });
 
   @override
@@ -23,14 +27,21 @@ class ListPageIntro extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                height: 1.35,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: context.colors.text,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                ?trailing,
+              ],
             ),
             if (!AdaptiveLayout.isWide(context, constraints.maxWidth)) ...[
               const SizedBox(height: 6),

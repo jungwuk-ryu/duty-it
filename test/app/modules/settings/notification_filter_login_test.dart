@@ -2,6 +2,7 @@
 
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/login/bindings/login_binding.dart';
@@ -51,8 +52,8 @@ class _Api extends ApiClient {
   void onInit() {}
 
   @override
-  Future<RequestResult<List<NotificationCompany>>>
-  getBookmarkedCompanies() async => RequestSuccess([]);
+  Future<RequestResult<List<Company>>> getBookmarkedCompanies() async =>
+      RequestSuccess([]);
 
   @override
   Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({

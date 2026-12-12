@@ -1,7 +1,9 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -12,6 +14,32 @@ class JobDetailViewController extends GetxController {
 
   late final Rx<JobPosting> jobRx;
   JobPosting get job => jobRx.value;
+
+  /// The company whose page opened this posting, if one did.
+  int? companyContext;
+
+  /// The company behind the posting, as far as the posting tells.
+  Company? get company {
+    final id = job.companyId;
+    if (id == null) return null;
+    return Company(
+      id: id,
+      name: job.companyName,
+      address: job.companyAddress,
+      isBookmarked: job.isCompanyBookmarked,
+    );
+  }
+
+  /// Opens the company's page, or goes back to it if it opened this one.
+  void openCompany() {
+    final company = this.company;
+    if (company == null) return;
+    if (companyContext == company.id) {
+      Get.back();
+      return;
+    }
+    CompanyDetailView.open(company);
+  }
 
   @override
   void onInit() {
@@ -25,6 +53,8 @@ class JobDetailViewController extends GetxController {
     }
 
     jobRx = arguments['jobRx'] as Rx<JobPosting>;
+    final context = arguments['companyContext'];
+    companyContext = context is int ? context : null;
 
     FirebaseAnalytics.instance.logSelectContent(
       contentType: 'job',

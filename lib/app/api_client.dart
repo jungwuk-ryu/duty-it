@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
@@ -526,10 +527,12 @@ class ApiClient extends GetConnect {
     required List<WorkRegion> workRegions,
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
+    int? companyId,
   }) async {
     final query = Uri(
       queryParameters: {
         'bookmarked': bookmarked.toString(),
+        if (companyId != null) 'companyId': companyId.toString(),
         'size': size.toString(),
         'field': field,
         if (cursor != null) 'cursor': cursor,
@@ -641,22 +644,64 @@ class ApiClient extends GetConnect {
 
   // ---------- Company ----------
 
-  Future<RequestResult<List<NotificationCompany>>> getBookmarkedCompanies() {
+  /// 회사 찾기 (/v1/companies) - GET
+  ///
+  /// [keyword] 가 없으면 지금 채용 중인 공고가 많은 회사 순으로 준다. 이름은
+  /// 띄어쓰기·대소문자를 무시하고 찾는다.
+  Future<RequestResult<CompanyPage>> searchCompanies({
+    String? keyword,
+    int page = 0,
+    int size = 20,
+  }) {
+    final trimmed = keyword?.trim();
+    return _send(
+      () async => await get(
+        '/v1/companies',
+        query: _cleanQuery({
+          'keyword': trimmed == null || trimmed.isEmpty ? null : trimmed,
+          'page': page,
+          'size': size,
+        }),
+      ),
+      map: (rp) => CompanyPage.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 회사 상세 (/v1/companies/{companyId}) - GET
+  Future<RequestResult<Company>> getCompanyDetail(int companyId) {
+    return _send(
+      () async => await get('/v1/companies/$companyId'),
+      map: (rp) => Company.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 북마크한 회사 (/v1/companies/bookmarked) - GET, 최근에 북마크한 순
+  Future<RequestResult<List<Company>>> getBookmarkedCompanies() {
     return _send(
       () async => await get('/v1/companies/bookmarked'),
       map: (rp) {
         final body = rp.bodyString == null
             ? rp.body
             : json.decode(rp.bodyString!);
-        if (body is! List) return <NotificationCompany>[];
+        if (body is! List) return <Company>[];
 
-        return body
-            .whereType<Map>()
-            .map(
-              (e) => NotificationCompany.fromJson(Map<String, dynamic>.from(e)),
-            )
-            .toList();
+        return [
+          for (final item in body)
+            if (item is Map) Company.fromJson(Map<String, dynamic>.from(item)),
+        ];
       },
+    );
+  }
+
+  /// 회사 북마크 토글 (/v1/company-bookmarks/{companyId}) - POST
+  Future<RequestResult<bool>> toggleCompanyBookmark(int companyId) {
+    return _send(
+      () async => await post('/v1/company-bookmarks/$companyId', null),
+      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
     );
   }
 

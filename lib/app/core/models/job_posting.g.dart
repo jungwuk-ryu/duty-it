@@ -101,6 +101,9 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
       ) ??
       JobCloseType.unknown,
   isBookmarked: json['isBookmarked'] as bool? ?? false,
+  companyId: (_readCompanyId(json, 'companyId') as num?)?.toInt(),
+  isCompanyBookmarked:
+      _readCompanyBookmarked(json, 'isCompanyBookmarked') as bool? ?? false,
   createdAt: json['createdAt'] == null
       ? null
       : DateTime.parse(json['createdAt'] as String),
@@ -162,6 +165,8 @@ Map<String, dynamic> _$JobPostingToJson(_JobPosting instance) =>
       'expiresAt': instance.expiresAt?.toIso8601String(),
       'closeType': _$JobCloseTypeEnumMap[instance.closeType]!,
       'isBookmarked': instance.isBookmarked,
+      'companyId': instance.companyId,
+      'isCompanyBookmarked': instance.isCompanyBookmarked,
       'createdAt': instance.createdAt?.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
     };

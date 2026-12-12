@@ -87,6 +87,14 @@ abstract class JobPosting with _$JobPosting {
     @Default(JobCloseType.unknown)
     JobCloseType closeType,
     @Default(false) bool isBookmarked,
+
+    /// The company that posted it, which has a page of its own.
+    @JsonKey(readValue: _readCompanyId) int? companyId,
+
+    /// Whether the user bookmarked that company. Only the detail knows.
+    @JsonKey(readValue: _readCompanyBookmarked)
+    @Default(false)
+    bool isCompanyBookmarked,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) = _JobPosting;
@@ -111,6 +119,14 @@ Object? _readCompanyName(Map json, String key) {
     _firstJsonValue(json, [key, 'corpNm']) ??
         _nestedJsonValue(json, 'company', 'corpNm'),
   );
+}
+
+Object? _readCompanyId(Map json, String key) {
+  return json[key] ?? _nestedJsonValue(json, 'company', 'id');
+}
+
+Object? _readCompanyBookmarked(Map json, String key) {
+  return json[key] ?? _nestedJsonValue(json, 'company', 'isBookmarked');
 }
 
 Object? _readCompanyAddress(Map json, String key) {

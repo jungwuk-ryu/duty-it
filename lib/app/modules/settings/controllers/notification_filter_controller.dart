@@ -1,6 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
@@ -353,9 +354,10 @@ class NotificationFilterController extends GetxController {
       return;
     }
 
-    companies.assignAll(
-      (result as RequestSuccess<List<NotificationCompany>>).data,
-    );
+    companies.assignAll([
+      for (final company in (result as RequestSuccess<List<Company>>).data)
+        NotificationCompany.of(company),
+    ]);
   }
 
   void _toggleDraft(NotificationSubscriptionDraft draft) {

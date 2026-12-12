@@ -16,6 +16,14 @@ class DrawerCategorySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _PageItemButton(
+          icon: Icons.apartment_rounded,
+          title: "회사 찾기",
+          onTap: () {
+            Get.toNamed(Routes.COMPANIES);
+            Get.find<MainViewController>().closeEndDrawer();
+          },
+        ),
+        _PageItemButton(
           icon: Icons.settings_outlined,
           title: "앱 설정",
           onTap: () {
