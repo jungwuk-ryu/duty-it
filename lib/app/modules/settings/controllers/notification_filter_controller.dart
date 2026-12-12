@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -319,6 +320,7 @@ class NotificationFilterController extends GetxController {
       return;
     }
     isSaving.value = true;
+    var changed = false;
 
     try {
       final desiredKeys = drafts.keys.toSet();
@@ -340,6 +342,7 @@ class NotificationFilterController extends GetxController {
         _existingSubscriptions[key] =
             (result as RequestSuccess<NotificationSubscription>).data;
         _createdConditions = true;
+        changed = true;
       }
 
       for (final key in existingKeys.difference(desiredKeys)) {
@@ -356,6 +359,7 @@ class NotificationFilterController extends GetxController {
           return;
         }
         _existingSubscriptions.remove(key);
+        changed = true;
       }
 
       PermissionStatus? permission;
@@ -379,6 +383,8 @@ class NotificationFilterController extends GetxController {
       }
     } finally {
       if (!isClosed) isSaving.value = false;
+      // A company's page shows whether its alert is on.
+      if (changed && !isEventMode) CompanyService.alertsChanged();
     }
   }
 

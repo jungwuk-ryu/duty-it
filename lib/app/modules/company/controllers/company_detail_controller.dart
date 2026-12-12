@@ -63,9 +63,10 @@ class CompanyDetailController extends GetxController {
     unawaited(load());
   }
 
-  /// Loads the company, its alert and its first postings, all afresh.
+  /// Loads the company, its alert and its first postings, all afresh. The
+  /// alert may have changed on another screen or device since the last look.
   Future<void> load() async {
-    unawaited(service.loadAlerts());
+    unawaited(service.loadAlerts(force: true));
     await Future.wait([_loadCompany(), refreshJobs()]);
   }
 

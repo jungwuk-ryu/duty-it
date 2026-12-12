@@ -53,6 +53,13 @@ class CompanyService extends GetxService {
       ? Get.find<CompanyService>()
       : Get.put(CompanyService(), permanent: true);
 
+  /// Job alerts were changed on another screen, such as the alert settings:
+  /// the company screens catch up with the server.
+  static void alertsChanged() {
+    if (!Get.isRegistered<CompanyService>()) return;
+    unawaited(Get.find<CompanyService>().loadAlerts(force: true));
+  }
+
   String? _owner;
   final _bookmarks = <int, bool>{}.obs;
   final _alerts = <int, int>{}.obs;
@@ -237,6 +244,13 @@ class CompanyService extends GetxService {
           unawaited(HapticFeedback.lightImpact());
           _showMessage('${_name(company)} 새 공고 알림을 껐어요.');
           _log('company_alert_off', {'company_id': id});
+          return false;
+        }
+        // Turned off elsewhere, perhaps, such as in the alert settings.
+        await loadAlerts(force: true);
+        if (owner != _currentUid()) return null;
+        if (!_alerts.containsKey(id)) {
+          _showMessage('${_name(company)} 새 공고 알림은 이미 꺼져 있어요.');
           return false;
         }
         _showMessage('알림을 끄지 못했어요. 다시 시도해 주세요.');

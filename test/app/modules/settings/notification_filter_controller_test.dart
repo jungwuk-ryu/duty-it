@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -53,8 +55,16 @@ class _Api extends ApiClient {
   @override
   Future<RequestResult<bool>> deleteSubscription(int id) async {
     operations.add('delete:$id');
+    existing = [
+      for (final subscription in existing)
+        if (subscription.id != id) subscription,
+    ];
     return RequestSuccess(true);
   }
+
+  @override
+  Future<RequestResult<List<Company>>> getBookmarkedCompanies() async =>
+      RequestSuccess(const []);
 }
 
 void main() {
@@ -84,6 +94,7 @@ void main() {
 
   Future<void> mount(
     WidgetTester tester, {
+    NotificationFilterMode mode = NotificationFilterMode.event,
     double scale = 1,
     double keyboard = 0,
     bool hinge = false,
@@ -119,7 +130,7 @@ void main() {
             builder: (_) => TextButton(
               onPressed: () => Get.to(
                 () => const NotificationFilterView(),
-                arguments: NotificationFilterMode.event,
+                arguments: mode,
                 binding: BindingsBuilder(
                   () => Get.put<NotificationFilterController>(controller),
                 ),
@@ -329,6 +340,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.operations, ['delete:4']);
     expect(permissions, 0);
+    await finish(tester);
+  });
+
+  testWidgets('a company alert turned off here is off on the company’s page', (
+    tester,
+  ) async {
+    api.existing = const [
+      NotificationSubscription(
+        id: 4,
+        type: NotificationSubscriptionType.jobCompany,
+        company: NotificationCompany(id: 7, name: '한빛병원'),
+      ),
+    ];
+    final companies = Get.put(
+      CompanyService(
+        api: () => api,
+        currentUid: () => uid,
+        log: (_, _) {},
+        showMessage: (_, {mainButton}) {},
+      ),
+    );
+    await companies.loadAlerts();
+    expect(companies.hasAlert(7), isTrue);
+
+    await mount(tester, mode: NotificationFilterMode.job);
+    controller.resetDrafts();
+    await tester.pump();
+    await tester.tap(find.text('맞춤 알림 해제'));
+    await tester.pumpAndSettle();
+
+    expect(api.operations, ['delete:4']);
+    expect(companies.hasAlert(7), isFalse);
     await finish(tester);
   });
 

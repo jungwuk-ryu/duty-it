@@ -346,6 +346,25 @@ void main() {
       expect(harness.events, ['company_alert_off 7']);
     });
 
+    test('turned off elsewhere meanwhile is said to be off', () async {
+      final harness = _Harness();
+      harness.api.subscriptions.add(_alert(90, _hanbit));
+      await harness.service.loadAlerts();
+      // Then turned off in the alert settings: the server knows it no more.
+      harness.api.subscriptions.clear();
+      harness.api.deleteSucceeds = false;
+
+      expect(await harness.service.toggleAlert(_hanbit), isFalse);
+
+      expect(harness.api.calls, [
+        'subscriptions JOB_COMPANY',
+        'delete 90',
+        'subscriptions JOB_COMPANY',
+      ]);
+      expect(harness.service.hasAlert(_hanbit.id), isFalse);
+      expect(harness.texts, ['한빛병원 새 공고 알림은 이미 꺼져 있어요.']);
+    });
+
     test('stays on when it cannot be turned off', () async {
       final harness = _Harness();
       harness.api.subscriptions.add(_alert(90, _hanbit));
@@ -433,6 +452,28 @@ void main() {
       await load;
 
       expect(harness.service.hasAlert(_hanbit.id), isTrue);
+    });
+
+    test('again once another screen changed them', () async {
+      final harness = _Harness();
+      // With no company screen opened yet, there is nothing to catch up.
+      CompanyService.alertsChanged();
+      expect(harness.api.calls, isEmpty);
+
+      Get.put(harness.service);
+      addTearDown(Get.reset);
+      harness.api.subscriptions.add(_alert(90, _hanbit));
+      await harness.service.loadAlerts();
+      harness.api.subscriptions.clear();
+
+      CompanyService.alertsChanged();
+      await pumpEventQueue();
+
+      expect(harness.api.calls, [
+        'subscriptions JOB_COMPANY',
+        'subscriptions JOB_COMPANY',
+      ]);
+      expect(harness.service.hasAlert(_hanbit.id), isFalse);
     });
   });
 
