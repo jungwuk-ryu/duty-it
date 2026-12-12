@@ -1,6 +1,8 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/modules/company/widgets/company_link_card.dart';
 import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_bottom_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_chip_wrap.dart';
@@ -21,23 +23,39 @@ import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
 class JobDetailView extends StatefulWidget {
-  const JobDetailView({super.key});
+  const JobDetailView({super.key, this.controller});
+
+  /// The page's controller. Left out, as the route leaves it, the page makes
+  /// its own from the route's arguments: a posting can open over another
+  /// posting's page, through its company or a push, and each shows its own.
+  final JobDetailViewController? controller;
 
   @override
   State<JobDetailView> createState() => _JobDetailViewState();
 }
 
 class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
-  final JobDetailViewController controller =
-      Get.find<JobDetailViewController>();
+  late final String _tag = 'job-detail-${identityHashCode(this)}';
+  late final JobDetailViewController controller;
   final ScrollController _scrollController = ScrollController();
   final List<GlobalKey> _sectionKeys = List.generate(4, (_) => GlobalKey());
   int _selectedTabIndex = 0;
   final _actionsKey = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    controller =
+        widget.controller ??
+        Get.put(JobDetailViewController(), tag: _tag);
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
+    if (widget.controller == null) {
+      Get.delete<JobDetailViewController>(tag: _tag);
+    }
     super.dispose();
   }
 
@@ -85,7 +103,13 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
                     controller: _scrollController,
                     slivers: [
                       const _AppBarInset(),
-                      SliverToBoxAdapter(child: _HeaderContent(job: job)),
+                      SliverToBoxAdapter(
+                        child: _HeaderContent(
+                          job: job,
+                          company: controller.company,
+                          onCompanyTap: controller.openCompany,
+                        ),
+                      ),
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: JobDetailTabHeaderDelegate(
@@ -397,8 +421,14 @@ class _AppBarInsetDelegate extends SliverPersistentHeaderDelegate {
 
 class _HeaderContent extends StatelessWidget {
   final JobPosting job;
+  final Company? company;
+  final VoidCallback onCompanyTap;
 
-  const _HeaderContent({required this.job});
+  const _HeaderContent({
+    required this.job,
+    required this.company,
+    required this.onCompanyTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -453,6 +483,13 @@ class _HeaderContent extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: JobDetailSummaryCard(job: job),
           ),
+          if (company case final company?) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: CompanyLinkCard(company: company, onTap: onCompanyTap),
+            ),
+          ],
         ],
       ),
     );

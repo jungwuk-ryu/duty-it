@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/company/widgets/find_companies_button.dart';
 import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/job_card.dart';
 import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
@@ -63,6 +64,7 @@ class JobView extends GetView<JobViewController> {
               child: ListPageIntro(
                 title: '간호 채용 공고',
                 description: '간호 분야의 새로운 일자리를 한눈에 확인해보세요.',
+                trailing: FindCompaniesButton(),
               ),
             ),
           ),

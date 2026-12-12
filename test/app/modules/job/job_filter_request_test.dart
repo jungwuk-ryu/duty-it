@@ -29,6 +29,7 @@ class RecordingJobApiClient extends ApiClient {
     required List<WorkRegion> workRegions,
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
+    int? companyId,
   }) async {
     calls.add(
       JobPostingsCall(

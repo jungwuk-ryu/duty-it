@@ -16,6 +16,7 @@ abstract class Routes {
   static const NOTIFICATION_FILTER = _Paths.NOTIFICATION_FILTER;
   static const SPLASH = _Paths.SPLASH;
   static const NOTIFICATIONS = _Paths.NOTIFICATIONS;
+  static const COMPANIES = _Paths.COMPANIES;
 }
 
 abstract class _Paths {
@@ -31,4 +32,5 @@ abstract class _Paths {
   static const NOTIFICATION_FILTER = '/notification-filter';
   static const SPLASH = '/splash';
   static const NOTIFICATIONS = '/notifications';
+  static const COMPANIES = '/companies';
 }

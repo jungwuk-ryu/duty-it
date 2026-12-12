@@ -45,14 +45,12 @@ void main() {
     tester.view.physicalSize = const Size(402, 874);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    Get.put<JobDetailViewController>(
-      _DetailController(
-        const JobPosting(
-          id: 7,
-          title: '간호직 공개 채용',
-          companyName: '서울대학교병원',
-          postingUrl: 'https://example.com/jobs/7',
-        ),
+    final controller = _DetailController(
+      const JobPosting(
+        id: 7,
+        title: '간호직 공개 채용',
+        companyName: '서울대학교병원',
+        postingUrl: 'https://example.com/jobs/7',
       ),
     );
     await tester.pumpWidget(
@@ -66,7 +64,7 @@ void main() {
           ),
           child: child!,
         ),
-        home: const JobDetailView(),
+        home: JobDetailView(controller: controller),
       ),
     );
     await tester.pumpAndSettle();
