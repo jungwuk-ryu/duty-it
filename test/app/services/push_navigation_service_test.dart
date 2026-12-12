@@ -3,10 +3,28 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/widgets/in_app_push_banner.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+
+class _Notifications extends NotificationsViewController {
+  final tabs = <NotificationTab>[];
+  int refreshes = 0;
+
+  @override
+  // The fixture stands in for the list without its API.
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  void selectTab(NotificationTab tab) => tabs.add(tab);
+
+  @override
+  Future<void> refreshNotificationList() async => refreshes++;
+}
 
 class _App {
   final events = <int>[];
@@ -143,6 +161,74 @@ void main() {
       'tab': 'job',
     });
     expect(app.lists, [NotificationTab.job]);
+  });
+
+  group('a digest with the app open', () {
+    late _Notifications notifications;
+
+    Future<PushNavigationService> start(WidgetTester tester) async {
+      notifications = _Notifications();
+      await tester.pumpWidget(
+        GetMaterialApp(
+          getPages: [
+            GetPage(
+              name: Routes.NOTIFICATIONS,
+              page: () => const Scaffold(body: Text('알림 목록')),
+              binding: BindingsBuilder(
+                () => Get.put<NotificationsViewController>(notifications),
+              ),
+            ),
+            GetPage(
+              name: Routes.JOB_DETAIL,
+              page: () => const Scaffold(body: Text('공고')),
+            ),
+          ],
+          home: const Scaffold(body: Text('메인')),
+        ),
+      );
+      return PushNavigationService(
+        markRead: (_) async {},
+        refreshIndicators: () {},
+        showError: (_) {},
+        showBanner: (_) {},
+      )..markNavigationReady();
+    }
+
+    const digest = {'type': 'subscription_digest', 'count': '3', 'tab': 'job'};
+
+    testWidgets('goes back to the alarm list open under other pages', (
+      tester,
+    ) async {
+      final service = await start(tester);
+      Get.toNamed(Routes.NOTIFICATIONS);
+      await tester.pumpAndSettle();
+      Get.toNamed(Routes.JOB_DETAIL);
+      await tester.pumpAndSettle();
+
+      await service.open(digest);
+      await tester.pumpAndSettle();
+
+      expect(Get.currentRoute, Routes.NOTIFICATIONS);
+      expect(find.text('알림 목록'), findsOneWidget);
+      expect(find.text('공고'), findsNothing);
+      expect(notifications.tabs, [NotificationTab.job]);
+      expect(notifications.refreshes, 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('opens the alarm list on its tab when none is open', (
+      tester,
+    ) async {
+      final service = await start(tester);
+
+      await service.open(digest);
+      await tester.pumpAndSettle();
+
+      expect(Get.currentRoute, Routes.NOTIFICATIONS);
+      expect(Get.arguments, {'tab': NotificationTab.job});
+      expect(find.text('알림 목록'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   group('a push while the app is open', () {

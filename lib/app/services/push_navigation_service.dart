@@ -243,10 +243,23 @@ class PushNavigationService extends GetxService {
       Get.find<ApiClient>().getJobPostingDetail(id);
 
   static void _showJobDetail(JobPosting job) {
-    Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job.obs});
+    // Over another posting's page too: each page has its own controller.
+    Get.toNamed(
+      Routes.JOB_DETAIL,
+      arguments: {'jobRx': job.obs, 'loaded': true},
+      preventDuplicates: false,
+    );
   }
 
   static void _showNotificationList(NotificationTab tab) {
+    // An alarm list already open, under the pages opened from it, is the
+    // one to show: a second copy would share its controller and its tab.
+    if (Get.currentRoute != Routes.NOTIFICATIONS &&
+        Get.isRegistered<NotificationsViewController>()) {
+      Get.until(
+        (route) => route.settings.name == Routes.NOTIFICATIONS || route.isFirst,
+      );
+    }
     if (Get.currentRoute == Routes.NOTIFICATIONS &&
         Get.isRegistered<NotificationsViewController>()) {
       final notifications = Get.find<NotificationsViewController>();

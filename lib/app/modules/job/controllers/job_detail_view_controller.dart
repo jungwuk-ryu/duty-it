@@ -61,7 +61,8 @@ class JobDetailViewController extends GetxController {
       itemId: job.id.toString(),
     );
 
-    loadJobDetail();
+    // A push loads the whole posting before opening it.
+    if (arguments['loaded'] != true) loadJobDetail();
   }
 
   Future<void> loadJobDetail() async {

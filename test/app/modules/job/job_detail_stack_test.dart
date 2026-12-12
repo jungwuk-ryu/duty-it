@@ -78,10 +78,17 @@ void main() {
     );
   }
 
-  Future<void> openJob(WidgetTester tester, int id) async {
+  Future<void> openJob(
+    WidgetTester tester,
+    int id, {
+    bool loaded = false,
+  }) async {
     Get.toNamed(
       Routes.JOB_DETAIL,
-      arguments: {'jobRx': JobPosting(id: id, title: '공고 $id').obs},
+      arguments: {
+        'jobRx': JobPosting(id: id, title: '공고 $id').obs,
+        if (loaded) 'loaded': true,
+      },
       preventDuplicates: false,
     );
     await tester.pumpAndSettle();
@@ -107,6 +114,18 @@ void main() {
 
     Get.back();
     await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a posting a push already loaded is not asked for again', (
+    tester,
+  ) async {
+    await start(tester);
+
+    await openJob(tester, 3, loaded: true);
+
+    expect(find.text('공고 3'), findsWidgets);
+    expect(api.fetched, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 }
