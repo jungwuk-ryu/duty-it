@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/touch_origin.dart';
@@ -55,6 +56,10 @@ void main() async {
   EventDeepLinkService.ensureRegistered();
   unawaited(_initDeepLinks());
 
+  /* Push taps: open what the push is about */
+  PushNavigationService.ensureRegistered();
+  unawaited(_initPushNavigation());
+
   runApp(
     GetMaterialApp(
       useInheritedMediaQuery: true,
@@ -94,6 +99,36 @@ Future<void> _configureNotificationPresentation() async {
   } catch (error, stack) {
     await FirebaseCrashlytics.instance.recordError(error, stack);
   }
+}
+
+/// A tapped push opens what it is about: from a cold start, once the main
+/// screen is up; from the background, at once. One that comes while the app
+/// is open is shown inside it on Android, which does not show it itself.
+Future<void> _initPushNavigation() async {
+  FirebaseMessaging.onMessageOpenedApp.listen(_openPush);
+  FirebaseMessaging.onMessage.listen((message) {
+    PushNavigationService.ensureRegistered().receiveInForeground(
+      title: message.notification?.title,
+      body: message.notification?.body,
+      data: message.data,
+    );
+  });
+  try {
+    final initial = await FirebaseMessaging.instance.getInitialMessage();
+    if (initial != null) _openPush(initial);
+  } catch (error, stack) {
+    await FirebaseCrashlytics.instance.recordError(error, stack);
+  }
+}
+
+void _openPush(RemoteMessage message) {
+  unawaited(PushNavigationService.ensureRegistered().open(message.data));
+  unawaited(
+    FirebaseAnalytics.instance.logEvent(
+      name: 'push_open',
+      parameters: {'type': message.data['type']?.toString() ?? 'unknown'},
+    ),
+  );
 }
 
 Future<void> _initDeepLinks() async {

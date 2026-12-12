@@ -1,0 +1,212 @@
+import 'dart:async';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
+import 'package:duty_it/app/widgets/in_app_push_banner.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+class _App {
+  final events = <int>[];
+  final jobs = <int>[];
+  final lists = <NotificationTab>[];
+  final read = <int>[];
+  final errors = <String>[];
+  final banners = <InAppPush>[];
+  final responses = <int, Completer<RequestResult<JobPosting>>>{};
+  int refreshes = 0;
+
+  PushNavigationService service({bool banners = true}) => PushNavigationService(
+    openEvent: (id) async => events.add(id),
+    fetchJob: (id) =>
+        (responses[id] = Completer<RequestResult<JobPosting>>()).future,
+    showJob: (job) => jobs.add(job.id),
+    showNotifications: lists.add,
+    markRead: (id) async => read.add(id),
+    refreshIndicators: () => refreshes++,
+    showError: errors.add,
+    showBanner: this.banners.add,
+    bannersInForeground: banners,
+  );
+
+  void respond(int id, [RequestResult<JobPosting>? result]) =>
+      responses[id]!.complete(result ?? RequestSuccess(JobPosting(id: id)));
+}
+
+void main() {
+  tearDown(Get.reset);
+
+  group('reads where a push leads', () {
+    test('an alarm opens its event or posting', () {
+      expect(
+        PushTarget.fromData({'type': 'event_start', 'eventId': '811'}),
+        const EventPushTarget(811),
+      );
+      expect(
+        PushTarget.fromData({
+          'type': 'job_subscription_company',
+          'jobPostingId': '42',
+          'alarmId': '7',
+        }),
+        const JobPushTarget(42),
+      );
+    });
+
+    test('a digest opens the alarm list on its tab', () {
+      expect(
+        PushTarget.fromData({'type': 'subscription_digest', 'tab': 'job'}),
+        const NotificationsPushTarget(NotificationTab.job),
+      );
+      expect(
+        PushTarget.fromData({'type': 'subscription_digest', 'tab': 'event'}),
+        const NotificationsPushTarget(NotificationTab.event),
+      );
+      expect(
+        PushTarget.fromData({'type': 'subscription_digest', 'tab': 'all'}),
+        const NotificationsPushTarget(NotificationTab.all),
+      );
+    });
+
+    test('a test push or a broken id leads nowhere', () {
+      expect(PushTarget.fromData({'type': 'custom_test'}), isNull);
+      expect(PushTarget.fromData({'eventId': 'abc'}), isNull);
+      expect(PushTarget.fromData({'jobPostingId': '0'}), isNull);
+      expect(PushTarget.fromData({}), isNull);
+    });
+  });
+
+  test('holds a cold-start tap until the main screen is ready', () async {
+    final app = _App();
+    final service = app.service();
+    await service.open({'jobPostingId': '42', 'alarmId': '7'});
+    expect(app.responses, isEmpty);
+    expect(app.read, isEmpty, reason: 'the API is not set up on the splash');
+
+    service.markNavigationReady();
+    await pumpEventQueue();
+    app.respond(42);
+    await pumpEventQueue();
+    expect(app.jobs, [42]);
+    expect(app.read, [7]);
+    expect(app.refreshes, 1, reason: 'the bell catches up with the read');
+
+    service.markNavigationReady();
+    await pumpEventQueue();
+    expect(app.jobs, [42]);
+  });
+
+  test('a newer tap wins over a posting that is still loading', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    final first = service.open({'jobPostingId': '41'});
+    await service.open({'jobPostingId': '41'});
+    expect(app.responses.keys, [41], reason: 'the same tap twice loads once');
+
+    final second = service.open({'jobPostingId': '42'});
+    app.respond(42);
+    await second;
+    app.respond(41);
+    await first;
+    expect(app.jobs, [42]);
+
+    final third = service.open({'jobPostingId': '43'});
+    await service.open({'type': 'event_start', 'eventId': '811'});
+    app.respond(43);
+    await third;
+    expect(app.events, [811]);
+    expect(app.jobs, [42], reason: 'the event came after the posting');
+  });
+
+  test('a posting that is gone stays in the app with a message', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    final opening = service.open({'jobPostingId': '42'});
+    app.respond(42, RequestFail(null));
+    await opening;
+    expect(app.jobs, isEmpty);
+    expect(app.errors, hasLength(1));
+
+    final retry = service.open({'jobPostingId': '42'});
+    app.respond(42);
+    await retry;
+    expect(app.jobs, [42]);
+  });
+
+  test('a digest opens the alarm list on the tab it is about', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    await service.open({
+      'type': 'subscription_digest',
+      'count': '3',
+      'tab': 'job',
+    });
+    expect(app.lists, [NotificationTab.job]);
+  });
+
+  group('a push while the app is open', () {
+    test('updates the bell and shows a banner that opens it', () async {
+      final app = _App();
+      final service = app.service()..markNavigationReady();
+      service.receiveInForeground(
+        title: '구독한 회사의 새 채용공고 🔔',
+        body: '서울병원에서 새 채용공고를 올렸어요',
+        data: {'jobPostingId': '42', 'alarmId': '7'},
+      );
+      expect(app.refreshes, 1);
+      expect(app.banners, hasLength(1));
+      expect(app.banners.single.kind, InAppPushKind.job);
+      expect(app.responses, isEmpty, reason: 'nothing opens until tapped');
+
+      app.banners.single.onOpen();
+      await pumpEventQueue();
+      app.respond(42);
+      await pumpEventQueue();
+      expect(app.jobs, [42]);
+      expect(app.read, [7]);
+    });
+
+    test('leaves the banner to iOS, which shows the push itself', () {
+      final app = _App();
+      final service = app.service(banners: false)..markNavigationReady();
+      service.receiveInForeground(
+        title: '새 맞춤 채용공고 3건 🔔',
+        body: '…',
+        data: {'type': 'subscription_digest', 'tab': 'job'},
+      );
+      expect(app.refreshes, 1);
+      expect(app.banners, isEmpty);
+    });
+
+    test('shows no banner on the splash or for an empty push', () {
+      final app = _App();
+      final service = app.service();
+      service.receiveInForeground(title: '제목', body: '본문', data: const {});
+      expect(app.banners, isEmpty);
+      service
+        ..markNavigationReady()
+        ..receiveInForeground(title: ' ', body: null, data: const {});
+      expect(app.banners, isEmpty);
+    });
+  });
+
+  test('closing the service stops a posting that is still loading', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    final opening = service.open({'jobPostingId': '42'});
+    service.onClose();
+    app.respond(42);
+    await opening;
+    expect(app.jobs, isEmpty);
+  });
+
+  test('survives an auth reset that force-deletes services', () async {
+    final original = PushNavigationService.ensureRegistered();
+    expect(PushNavigationService.ensureRegistered(), same(original));
+    await Get.deleteAll(force: true);
+    final restored = PushNavigationService.ensureRegistered();
+    expect(restored, isNot(same(original)));
+    expect(Get.find<PushNavigationService>(), same(restored));
+  });
+}

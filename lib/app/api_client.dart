@@ -260,6 +260,14 @@ class ApiClient extends GetConnect {
     );
   }
 
+  /// 알람 하나 읽음 처리 (/alarms/{alarmId}/read) - 푸시를 눌러 열었을 때
+  Future<RequestResult<bool>> readNotification(int alarmId) async {
+    return await _send(
+      () async => await patch('/v1/alarms/$alarmId/read', null),
+      map: (rp) => rp.statusCode == HttpStatus.noContent,
+    );
+  }
+
   /// 알람 모두 읽음 처리 (/alarms/read-all)
   Future<RequestResult<bool>> readAllNotification() async {
     return await _send(
