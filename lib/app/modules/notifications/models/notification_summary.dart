@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 
 /// Why an alarm was sent: a date of a bookmarked event, or a new posting that
 /// matched one of the user's conditions.
@@ -93,7 +94,9 @@ class NotificationSummary {
     final job = notification.jobPosting;
     return NotificationSummary._(
       kind: kind,
-      reason: _reasonOf(kind, event, job, subscriptions),
+      reason:
+          _labelled(kind, notification.subscriptionLabel) ??
+          _reasonOf(kind, event, job, subscriptions),
       title: event?.title ?? job?.title ?? '새 알림이 있어요',
       facts: _factsOf(kind, event, job, now),
       time: sentTimeText(notification.createdAt, now),
@@ -148,6 +151,21 @@ class NotificationSummary {
     };
   }
 
+  /// The condition the server says the alarm matched. Alarms from before it
+  /// said so are worked out from the user's conditions instead.
+  static String? _labelled(NotificationKind kind, String? label) {
+    final named = _named(label);
+    if (named == null) return null;
+    return switch (kind) {
+      NotificationKind.eventKeyword ||
+      NotificationKind.jobKeyword => '‘$named’ 키워드',
+      NotificationKind.eventHost ||
+      NotificationKind.eventType ||
+      NotificationKind.jobCompany => named,
+      _ => null,
+    };
+  }
+
   static String _reasonOf(
     NotificationKind kind,
     Event? event,
@@ -158,39 +176,38 @@ class NotificationSummary {
     NotificationKind.recruitmentStart ||
     NotificationKind.recruitmentEnd => '북마크한 행사',
     NotificationKind.eventKeyword =>
-      _keyword(
-            subscriptions,
-            NotificationSubscriptionType.eventKeyword,
+      _keyword(subscriptions, NotificationSubscriptionType.eventKeyword, [
             event?.title,
-          ) ??
+            event?.host.name,
+          ]) ??
           '맞춤 키워드',
     NotificationKind.eventHost => _named(event?.host.name) ?? '구독한 주최',
     NotificationKind.eventType => event?.eventType.displayName ?? '구독한 행사 유형',
     NotificationKind.jobKeyword =>
-      _keyword(
-            subscriptions,
-            NotificationSubscriptionType.jobKeyword,
+      _keyword(subscriptions, NotificationSubscriptionType.jobKeyword, [
             job?.title,
-          ) ??
+            job?.companyName,
+            job?.jobCategory,
+            job?.location,
+            ...?job?.keywordList,
+          ]) ??
           '맞춤 키워드',
     NotificationKind.jobCompany => _named(job?.companyName) ?? '구독한 회사',
     NotificationKind.unknown => '',
   };
 
-  /// The user's keyword that the title contains, matched as the server does:
-  /// a part of the title, ignoring case.
+  /// The user's keyword that the alarm's fields match, as the server matches
+  /// them (see [SubscriptionKeyword]).
   static String? _keyword(
     List<NotificationSubscription> subscriptions,
     NotificationSubscriptionType type,
-    String? title,
+    List<String?> fields,
   ) {
-    if (title == null) return null;
-    final lowerTitle = title.toLowerCase();
+    if (fields.every((field) => field == null)) return null;
     for (final subscription in subscriptions) {
       final keyword = subscription.keyword?.trim() ?? '';
       if (subscription.type == type &&
-          keyword.isNotEmpty &&
-          lowerTitle.contains(keyword.toLowerCase())) {
+          SubscriptionKeyword.matches(keyword, fields)) {
         return '‘$keyword’ 키워드';
       }
     }

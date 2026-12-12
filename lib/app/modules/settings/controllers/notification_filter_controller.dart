@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
@@ -134,10 +135,14 @@ class NotificationFilterController extends GetxController {
 
   void addKeyword() {
     if (isSaving.value) return;
-    final keyword = keywordController.text.trim();
+    final keyword = SubscriptionKeyword.clean(keywordController.text);
     if (keyword.isEmpty) return;
-    if (keyword.length > 50) {
+    if (keyword.length > SubscriptionKeyword.maxLength) {
       AppUtils.showSnackBar('키워드는 50자 이내로 입력해 주세요.');
+      return;
+    }
+    if (SubscriptionKeyword.words(keyword).isEmpty) {
+      AppUtils.showSnackBar('키워드에 글자나 숫자를 넣어 주세요.');
       return;
     }
 

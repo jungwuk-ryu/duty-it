@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 
 enum NotificationSubscriptionType {
   eventKeyword('EVENT_KEYWORD'),
@@ -123,9 +124,10 @@ class NotificationSubscriptionDraft {
 
   String get key {
     return switch (type) {
+      // Spacing, case and punctuation make no new condition, as on the server.
       NotificationSubscriptionType.eventKeyword ||
       NotificationSubscriptionType.jobKeyword =>
-        '${type.serverValue}:${keyword?.trim().toLowerCase() ?? ''}',
+        '${type.serverValue}:${SubscriptionKeyword.identity(keyword ?? '')}',
       NotificationSubscriptionType.eventHost =>
         '${type.serverValue}:${host?.id ?? 0}',
       NotificationSubscriptionType.eventType =>
