@@ -110,12 +110,9 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
                           onCompanyTap: controller.openCompany,
                         ),
                       ),
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: JobDetailTabHeaderDelegate(
-                          selectedIndex: _selectedTabIndex,
-                          onTap: _scrollToSection,
-                        ),
+                      JobDetailTabHeader(
+                        selectedIndex: _selectedTabIndex,
+                        onTap: _scrollToSection,
                       ),
                       SliverToBoxAdapter(
                         child: Column(

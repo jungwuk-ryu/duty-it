@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/duit_scroll_edge_blur.dart';
 import 'package:flutter/material.dart';
@@ -79,13 +81,57 @@ class JobDetailTabBar extends StatelessWidget {
   }
 }
 
+/// The section tabs as a sliver, pinned just below the app bar.
+class JobDetailTabHeader extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onTap;
+
+  const JobDetailTabHeader({
+    super.key,
+    required this.selectedIndex,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        // The tabs pin below the app bar's inset, so content first scrolls
+        // under them as overlap, while their own place is still on screen,
+        // and only then as scroll offset. A header's shrink offset counts
+        // just the latter, and would leave content sharp under the tabs for
+        // the app bar's height.
+        final scrolledUnder = math.max(
+          0.0,
+          constraints.overlap + constraints.scrollOffset,
+        );
+        return SliverPersistentHeader(
+          pinned: true,
+          delegate: JobDetailTabHeaderDelegate(
+            selectedIndex: selectedIndex,
+            onTap: onTap,
+            materialOpacity: JobDetailTabHeaderDelegate.materialOpacityFor(
+              scrolledUnder,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class JobDetailTabHeaderDelegate extends SliverPersistentHeaderDelegate {
   final int selectedIndex;
   final ValueChanged<int> onTap;
 
+  /// How far the header material is in, from 0 with the tabs on the page to
+  /// 1 once content has scrolled [_pinFade] under them.
+  final double materialOpacity;
+
   const JobDetailTabHeaderDelegate({
     required this.selectedIndex,
     required this.onTap,
+    required this.materialOpacity,
   });
 
   @override
@@ -105,13 +151,19 @@ class JobDetailTabHeaderDelegate extends SliverPersistentHeaderDelegate {
   /// the content.
   static const double coveredExtent = JobDetailTabBar._height + _fadeExtent;
 
+  /// The material's strength once content has scrolled [scrolledUnder] under
+  /// the pinned tabs.
+  static double materialOpacityFor(double scrolledUnder) =>
+      (scrolledUnder / _pinFade).clamp(0.0, 1.0);
+
   @override
   Widget build(
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final pinned = (shrinkOffset / _pinFade).clamp(0.0, 1.0);
+    // Neither argument says how far content is under the pinned tabs:
+    // [JobDetailTabHeader] measures that and passes [materialOpacity].
     // The page reserves the status bar and the app bar as top padding, and
     // pins the tabs just below them.
     final chromeExtent = MediaQuery.paddingOf(context).top;
@@ -121,14 +173,14 @@ class JobDetailTabHeaderDelegate extends SliverPersistentHeaderDelegate {
         // Pinned, the tabs and the app bar above them share one material,
         // reaching from the screen edge to just below the tabs, so content
         // never shows sharp between them.
-        if (pinned > 0)
+        if (materialOpacity > 0)
           Positioned(
             top: -chromeExtent,
             left: 0,
             right: 0,
             bottom: -_fadeExtent,
             child: Opacity(
-              opacity: pinned,
+              opacity: materialOpacity,
               child: const DuitScrollEdgeBlur(fadeExtent: _fadeExtent),
             ),
           ),
@@ -142,6 +194,7 @@ class JobDetailTabHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant JobDetailTabHeaderDelegate oldDelegate) {
     return selectedIndex != oldDelegate.selectedIndex ||
-        onTap != oldDelegate.onTap;
+        onTap != oldDelegate.onTap ||
+        materialOpacity != oldDelegate.materialOpacity;
   }
 }

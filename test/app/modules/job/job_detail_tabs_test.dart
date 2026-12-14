@@ -117,6 +117,52 @@ void main() {
     });
   }
 
+  testWidgets('material comes in as soon as content scrolls under the tabs', (
+    tester,
+  ) async {
+    await open(tester);
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+    final barBottom = tester.getRect(find.byType(AppBar)).bottom;
+    final tabsTop = tester.getRect(find.byType(JobDetailTabBar)).top;
+    // Where the tabs pin, below the app bar.
+    final pinAt = tabsTop - barBottom;
+    // Until the tabs' own place leaves the screen, content under them counts
+    // only as overlap; the checks below up to +40 must fall in that phase.
+    final ownPlaceGone = tabsTop;
+    expect(pinAt + 40, lessThan(ownPlaceGone));
+
+    double strength() => tester
+        .widget<Opacity>(
+          find.ancestor(of: headerMaterial, matching: find.byType(Opacity)),
+        )
+        .opacity;
+
+    // Content still has the app bar's height to go before the tabs' own
+    // place leaves the screen; it is already under the tabs.
+    position.jumpTo(pinAt + 16);
+    await tester.pump();
+    expect(tester.getRect(find.byType(JobDetailTabBar)).top, barBottom);
+    expect(strength(), closeTo(.5, .01));
+
+    position.jumpTo(pinAt + 40);
+    await tester.pump();
+    expect(strength(), 1);
+
+    // Past it, content under the tabs counts as their scroll offset too.
+    position.jumpTo(ownPlaceGone + 8);
+    await tester.pump();
+    expect(tester.getRect(find.byType(JobDetailTabBar)).top, barBottom);
+    expect(strength(), 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a tab lands its section clear of the pinned tabs', (
     tester,
   ) async {
