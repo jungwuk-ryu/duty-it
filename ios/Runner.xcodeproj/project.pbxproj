@@ -17,6 +17,18 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		BB554F6BF97D7F103067DD39 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 46CAA1A0A5D5D29FD00BF52C /* GoogleService-Info.plist */; };
 		C8566A1D27DB7E5F963C9BE7 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3A112562F20FE4ECDF846C48 /* Pods_RunnerTests.framework */; };
+		D51700000000000000000200 /* DuitServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000100 /* DuitServer.swift */; };
+		D51700000000000000000201 /* DuitRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000101 /* DuitRecords.swift */; };
+		D51700000000000000000202 /* DuitAppEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000102 /* DuitAppEnums.swift */; };
+		D51700000000000000000203 /* DuitEntities.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000103 /* DuitEntities.swift */; };
+		D51700000000000000000204 /* DuitSnippets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000104 /* DuitSnippets.swift */; };
+		D51700000000000000000205 /* DuitEventIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000105 /* DuitEventIntents.swift */; };
+		D51700000000000000000206 /* DuitJobIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000106 /* DuitJobIntents.swift */; };
+		D51700000000000000000207 /* DuitAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000107 /* DuitAppIntents.swift */; };
+		D51700000000000000000208 /* DuitAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000108 /* DuitAppShortcuts.swift */; };
+		D51700000000000000000209 /* DuitSiriBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000109 /* DuitSiriBridge.swift */; };
+		D5170000000000000000020A /* DuitSpotlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000010A /* DuitSpotlight.swift */; };
+		D5170000000000000000020B /* DuitCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000010B /* DuitCalendar.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -67,6 +79,18 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B3CF5272A0FF983CC22EE6FB /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		C41CAB311A9BF249BF600642 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		D51700000000000000000100 /* DuitServer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitServer.swift; sourceTree = "<group>"; };
+		D51700000000000000000101 /* DuitRecords.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitRecords.swift; sourceTree = "<group>"; };
+		D51700000000000000000102 /* DuitAppEnums.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitAppEnums.swift; sourceTree = "<group>"; };
+		D51700000000000000000103 /* DuitEntities.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitEntities.swift; sourceTree = "<group>"; };
+		D51700000000000000000104 /* DuitSnippets.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSnippets.swift; sourceTree = "<group>"; };
+		D51700000000000000000105 /* DuitEventIntents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitEventIntents.swift; sourceTree = "<group>"; };
+		D51700000000000000000106 /* DuitJobIntents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitJobIntents.swift; sourceTree = "<group>"; };
+		D51700000000000000000107 /* DuitAppIntents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitAppIntents.swift; sourceTree = "<group>"; };
+		D51700000000000000000108 /* DuitAppShortcuts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitAppShortcuts.swift; sourceTree = "<group>"; };
+		D51700000000000000000109 /* DuitSiriBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSiriBridge.swift; sourceTree = "<group>"; };
+		D5170000000000000000010A /* DuitSpotlight.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSpotlight.swift; sourceTree = "<group>"; };
+		D5170000000000000000010B /* DuitCalendar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCalendar.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -150,6 +174,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				D5170000000000000000A000 /* Siri */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -165,6 +190,25 @@
 				027DC6CE27E32B4841D0A6DE /* Pods-RunnerTests.profile.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		D5170000000000000000A000 /* Siri */ = {
+			isa = PBXGroup;
+			children = (
+				D51700000000000000000100 /* DuitServer.swift */,
+				D51700000000000000000101 /* DuitRecords.swift */,
+				D51700000000000000000102 /* DuitAppEnums.swift */,
+				D51700000000000000000103 /* DuitEntities.swift */,
+				D51700000000000000000104 /* DuitSnippets.swift */,
+				D51700000000000000000105 /* DuitEventIntents.swift */,
+				D51700000000000000000106 /* DuitJobIntents.swift */,
+				D51700000000000000000107 /* DuitAppIntents.swift */,
+				D51700000000000000000108 /* DuitAppShortcuts.swift */,
+				D51700000000000000000109 /* DuitSiriBridge.swift */,
+				D5170000000000000000010A /* DuitSpotlight.swift */,
+				D5170000000000000000010B /* DuitCalendar.swift */,
+			);
+			path = Siri;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -401,6 +445,18 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
+				D51700000000000000000200 /* DuitServer.swift in Sources */,
+				D51700000000000000000201 /* DuitRecords.swift in Sources */,
+				D51700000000000000000202 /* DuitAppEnums.swift in Sources */,
+				D51700000000000000000203 /* DuitEntities.swift in Sources */,
+				D51700000000000000000204 /* DuitSnippets.swift in Sources */,
+				D51700000000000000000205 /* DuitEventIntents.swift in Sources */,
+				D51700000000000000000206 /* DuitJobIntents.swift in Sources */,
+				D51700000000000000000207 /* DuitAppIntents.swift in Sources */,
+				D51700000000000000000208 /* DuitAppShortcuts.swift in Sources */,
+				D51700000000000000000209 /* DuitSiriBridge.swift in Sources */,
+				D5170000000000000000020A /* DuitSpotlight.swift in Sources */,
+				D5170000000000000000020B /* DuitCalendar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -689,6 +745,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.dutyit.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
