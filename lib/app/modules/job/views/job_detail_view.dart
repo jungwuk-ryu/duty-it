@@ -18,6 +18,7 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
@@ -42,16 +43,24 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   int _selectedTabIndex = 0;
   final _actionsKey = GlobalKey();
 
+  // Siri acts on this posting while the page shows it ("bookmark this").
+  SiriScreen? _siriScreen;
+
   @override
   void initState() {
     super.initState();
     controller =
         widget.controller ??
         Get.put(JobDetailViewController(), tag: _tag);
+    if (controller.hasJob) {
+      _siriScreen = SiriBridgeService.current?.showJobPosting(controller.jobRx);
+    }
   }
 
   @override
   void dispose() {
+    final siriScreen = _siriScreen;
+    if (siriScreen != null) SiriBridgeService.current?.hideScreen(siriScreen);
     _scrollController.dispose();
     if (widget.controller == null) {
       Get.delete<JobDetailViewController>(tag: _tag);

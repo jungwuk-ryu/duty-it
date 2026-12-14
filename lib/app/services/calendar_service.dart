@@ -89,6 +89,34 @@ class CalendarService extends GetxService {
     return CalendarSaveResult(eventId, created: true);
   });
 
+  /// Takes in events saved to the device calendar outside the app, as Siri
+  /// saves them, so that the calendar here knows them as its own copies. A
+  /// copy the app already knows stays the one it knows, unless the user has
+  /// removed it from their calendar since.
+  Future<void> adoptRegistrations(Map<String, String> registrations) =>
+      _saveLock.synchronized(() async {
+        var changed = false;
+        for (final MapEntry(key: id, value: eventId) in registrations.entries) {
+          if (id.isEmpty || eventId.isEmpty) continue;
+          final known = getRegisteredEventId(id);
+          if (known == eventId) continue;
+          if (known != null && await _isStillSaved(known)) continue;
+          await _box.write(id, eventId);
+          changed = true;
+        }
+        if (changed) revision.value++;
+      });
+
+  /// Whether the device calendar still has [eventId]. Only a calendar that
+  /// finds no such event says no; its other errors keep the app's copy.
+  Future<bool> _isStillSaved(String eventId) async {
+    try {
+      return await _plugin.getEvent(eventId) != null;
+    } on DeviceCalendarException catch (error) {
+      return error.errorCode != DeviceCalendarError.notFound;
+    }
+  }
+
   Future<void> showEventModal(String eventId) =>
       _plugin.showEventModal(eventId);
 

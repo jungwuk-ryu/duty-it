@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/modules/event/widgets/event_actions_menu.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
@@ -113,10 +114,13 @@ class _EventDetailViewState extends State<_EventDetailContent>
   String? _status;
   int? _viewCount;
   EventContentResult? _contentResult;
+  // Siri acts on this event while the page shows it ("bookmark this").
+  SiriScreen? _siriScreen;
 
   @override
   void initState() {
     super.initState();
+    _siriScreen = SiriBridgeService.current?.showEvent(widget.eventRx);
     final eventId = widget.eventRx.value.id;
     unawaited(_recordView(eventId));
     unawaited(
@@ -138,6 +142,8 @@ class _EventDetailViewState extends State<_EventDetailContent>
 
   @override
   void dispose() {
+    final siriScreen = _siriScreen;
+    if (siriScreen != null) SiriBridgeService.current?.hideScreen(siriScreen);
     _contentService.close();
     super.dispose();
   }
