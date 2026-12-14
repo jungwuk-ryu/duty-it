@@ -1,0 +1,231 @@
+import XCTest
+
+@testable import Runner
+
+/// The parts of Siri's answers that must read the API as the Flutter app
+/// does: Korean times, deadlines, keywords and the words Siri says.
+@available(iOS 17.0, *)
+final class DuitSiriTests: XCTestCase {
+  private func seoul(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0)
+    -> Date
+  {
+    DuitTime.calendar.date(
+      from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+  }
+
+  // 2026-12-15 is a Tuesday.
+  private var now: Date { seoul(2026, 12, 15, 10) }
+
+  func testTimesWithoutAnOffsetAreKoreanWallTime() {
+    XCTAssertEqual(DuitTime.parse("2026-12-20T14:00:00"), seoul(2026, 12, 20, 14))
+    XCTAssertEqual(DuitTime.parse("2026-12-20 14:00"), seoul(2026, 12, 20, 14))
+    XCTAssertEqual(DuitTime.parse("2026-12-20"), seoul(2026, 12, 20))
+    XCTAssertEqual(DuitTime.parse("2026-12-20T05:00:00.000Z"), seoul(2026, 12, 20, 14))
+    XCTAssertEqual(DuitTime.parse("2026-12-20T14:00:00+09:00"), seoul(2026, 12, 20, 14))
+    XCTAssertEqual(DuitTime.parse("2026-12-20T06:00:00+1000"), seoul(2026, 12, 20, 5))
+    XCTAssertNil(DuitTime.parse("12월 20일"))
+    XCTAssertNil(DuitTime.parse(nil))
+  }
+
+  func testServerAddressComesFromTheFlutterEnvFile() {
+    let text = """
+      # The app's settings
+      export server = "https://api.example.com/"
+      other=1
+      """
+    XCTAssertEqual(
+      DuitEnvironment.dotEnvValue(named: "server", in: text), "https://api.example.com/")
+    XCTAssertEqual(
+      DuitEnvironment.dotEnvValue(named: "server", in: "server=https://a.example # note"),
+      "https://a.example")
+    XCTAssertNil(DuitEnvironment.dotEnvValue(named: "server", in: "servers=https://a.example"))
+    XCTAssertEqual(
+      DuitEnvironment.normalizedBase("https://api.example.com//"), "https://api.example.com")
+    XCTAssertNil(DuitEnvironment.normalizedBase("ftp://api.example.com"))
+  }
+
+  func testQueriesEscapeEverythingButUnreservedCharacters() {
+    XCTAssertEqual(DuitServer.encode("C++ 세미나"), "C%2B%2B%20%EC%84%B8%EB%AF%B8%EB%82%98")
+    XCTAssertEqual(DuitServer.encode("a&b=c"), "a%26b%3Dc")
+  }
+
+  func testEventsReadAsTheAppReadsThem() throws {
+    let event = try XCTUnwrap(
+      DuitEvent(json: [
+        "id": 7, "title": "  2026 간호 학술대회 ", "eventType": "CONFERENCE",
+        "startAt": "2026-12-20T14:00:00", "endAt": "2026-12-20T18:00:00",
+        "recruitmentEndAt": "2026-12-16T23:59:00", "host": ["name": "대한간호협회"],
+        "isBookmarked": true,
+      ]))
+    XCTAssertEqual(event.title, "2026 간호 학술대회")
+    XCTAssertEqual(event.type, .CONFERENCE)
+    XCTAssertTrue(event.isBookmarked)
+    XCTAssertEqual(event.periodText(now: now), "12월 20일 (일) 14:00 ~ 18:00")
+    XCTAssertEqual(event.statusText(now: now), "내일 모집 마감")
+    XCTAssertEqual(event.summaryLine(now: now), "컨퍼런스/학술대회 · 대한간호협회 · 내일 모집 마감")
+    XCTAssertTrue(event.isRecruiting(now: now))
+    XCTAssertFalse(event.isFinished(now: now))
+    XCTAssertTrue(event.isFinished(now: seoul(2026, 12, 21)))
+
+    let contest = try XCTUnwrap(
+      DuitEvent(json: [
+        "id": "8", "eventType": "SOMETHING_NEW", "recruitmentStartAt": "2026-12-18",
+        "recruitmentEndAt": "2027-01-10",
+      ]))
+    XCTAssertEqual(contest.title, "?")
+    XCTAssertEqual(contest.type, .ETC)
+    XCTAssertNil(contest.periodText(now: now))
+    XCTAssertEqual(contest.statusText(now: now), "12월 18일 (금) 모집 시작")
+    XCTAssertEqual(contest.finishesAt, seoul(2027, 1, 10))
+    XCTAssertNil(DuitEvent(json: ["title": "no id"]))
+
+    // Applications closed this morning; the contest is over tomorrow.
+    let closedToday = try XCTUnwrap(
+      DuitEvent(json: ["id": 9, "recruitmentEndAt": "2026-12-15T09:00:00"]))
+    XCTAssertFalse(closedToday.isFinished(now: now))
+    XCTAssertEqual(closedToday.statusText(now: now), "모집 마감")
+  }
+
+  func testSpotlightTextStaysTrueForDays() throws {
+    let event = try XCTUnwrap(
+      DuitEvent(json: [
+        "id": 7, "title": "학술대회", "eventType": "CONFERENCE",
+        "startAt": "2026-12-16T14:00:00", "endAt": "2026-12-16T18:00:00",
+        "host": ["name": "대한간호협회"],
+      ]))
+    XCTAssertEqual(event.summaryLine(now: now), "컨퍼런스/학술대회 · 대한간호협회 · 내일 14:00 시작")
+    XCTAssertEqual(
+      event.lastingLine(now: now), "컨퍼런스/학술대회 · 대한간호협회 · 12월 16일 (수) 14:00 ~ 18:00")
+    let contest = try XCTUnwrap(
+      DuitEvent(json: ["id": 8, "eventType": "CONTEST", "recruitmentEndAt": "2027-01-10"]))
+    XCTAssertEqual(contest.lastingLine(now: now), "공모전 · 2027년 1월 10일 (일) 모집 마감")
+
+    var json: [String: Any] = [
+      "id": 1, "title": "병동 간호사", "companyName": "듀잇병원", "location": "서울 강남구",
+      "receiptCloseDt": "20261216",
+    ]
+    XCTAssertEqual(DuitJobPosting(json: json)?.summaryLine(now: now), "듀잇병원 · 서울 강남구 · 내일 마감")
+    XCTAssertEqual(DuitJobPosting(json: json)?.lastingLine(now: now), "듀잇병원 · 서울 강남구 · 12월 16일 마감")
+    json["receiptCloseDt"] = "상시채용"
+    XCTAssertEqual(DuitJobPosting(json: json)?.lastingLine(now: now), "듀잇병원 · 서울 강남구 · 상시 채용")
+  }
+
+  func testPostingDeadlinesReadAsTheAppReadsThem() throws {
+    var json: [String: Any] = [
+      "id": 1, "wantedTitle": "병동 간호사 &amp; 수술실 &#40;신규&#x29;", "receiptCloseDt": "20261220",
+      "company": ["corpNm": "듀잇병원"], "workRegion": "SEOUL", "workDistrict": "강남구",
+    ]
+    let posting = try XCTUnwrap(DuitJobPosting(json: json))
+    XCTAssertEqual(posting.title, "병동 간호사 & 수술실 (신규)")
+    XCTAssertEqual(posting.companyName, "듀잇병원")
+    XCTAssertEqual(posting.location, "서울 강남구")
+    XCTAssertEqual(posting.deadlineText(now: now), "5일 남음 (12월 20일 마감)")
+
+    json["receiptCloseDt"] = "채용시까지"
+    XCTAssertEqual(DuitJobPosting(json: json)?.deadlineText(now: now), "채용 시 마감")
+    json["receiptCloseDt"] = "20261214"
+    XCTAssertEqual(DuitJobPosting(json: json)?.isClosed(now: now), true)
+
+    json["receiptCloseDt"] = nil
+    json["closeType"] = "FIXED"
+    json["expiresAt"] = "2026-12-16T23:59:00"
+    XCTAssertEqual(DuitJobPosting(json: json)?.deadlineText(now: now), "내일 마감")
+    XCTAssertEqual(DuitJobPosting(json: json)?.deadlineDate(now: now), seoul(2026, 12, 16, 23, 59))
+    json["closeType"] = "ONGOING"
+    XCTAssertEqual(DuitJobPosting(json: json)?.deadlineText(now: now), "상시 채용")
+
+    json["location"] = "서울, 부산, 대구, 전남광주"
+    XCTAssertEqual(DuitJobPosting(json: json)?.shortLocation, "서울 외 3곳")
+    XCTAssertEqual(DuitJobPosting(json: json)?.summaryLine(now: now), "듀잇병원 · 서울 외 3곳 · 상시 채용")
+    json["location"] = "서울특별시 강남구 테헤란로 1, 4층, 401호"
+    XCTAssertEqual(DuitJobPosting(json: json)?.shortLocation, "서울특별시 강남구 테헤란로 1, 4층, 401호")
+    json["location"] = nil
+    json["isActive"] = false
+    XCTAssertEqual(DuitJobPosting(json: json)?.isClosed(now: now), true)
+  }
+
+  func testEmptyInformationIsLeftOutAsInTheApp() throws {
+    let posting = try XCTUnwrap(
+      DuitJobPosting(json: [
+        "id": 1, "salaryDescription": "월 300만원 ,  ", "careerDescription": "해당 없음",
+        "educationName": "(없음)", "location": " - ", "workRegion": "BUSAN",
+        "receiptCloseDt": "없음", "closeType": "ON_HIRE",
+      ]))
+    XCTAssertEqual(posting.salary, "월 300만원")
+    XCTAssertNil(posting.career)
+    XCTAssertNil(posting.education)
+    XCTAssertEqual(posting.location, "부산")
+    XCTAssertEqual(posting.deadlineText(now: now), "채용 시 마감")
+  }
+
+  func testAlarmsFindWhatTheyAreAbout() throws {
+    let alarm = try XCTUnwrap(
+      DuitAlarm(json: [
+        "id": 3, "type": "RECRUITMENT_END", "isRead": false,
+        "target": ["event": ["id": 7, "title": "학술대회"]],
+      ]))
+    XCTAssertEqual(alarm.kindLabel, "모집 마감")
+    XCTAssertEqual(alarm.title, "학술대회")
+    XCTAssertFalse(alarm.isRead)
+  }
+
+  func testKeywordsMatchAsTheServerDoes() {
+    XCTAssertEqual(DuitKeyword.identity("  ICU  간호사! "), DuitKeyword.identity("간호사 icu"))
+    XCTAssertEqual(DuitKeyword.identity("ＩＣＵ  ICU"), "icu")
+    XCTAssertTrue(DuitKeyword.words("!!! ...").isEmpty)
+    XCTAssertEqual(DuitKeyword.clean("  보수   교육 "), "보수 교육")
+  }
+
+  func testParticlesFollowTheLastSound() {
+    XCTAssertEqual(KoreanParticle.subject("행사"), "가")
+    XCTAssertEqual(KoreanParticle.subject("채용공고"), "가")
+    XCTAssertEqual(KoreanParticle.subject("교육"), "이")
+    XCTAssertEqual(KoreanParticle.object("세미나"), "를")
+    XCTAssertEqual(KoreanParticle.topic("학술대회"), "는")
+    XCTAssertEqual(KoreanParticle.subject("2026"), "이")
+    XCTAssertEqual(KoreanParticle.subject("‘간호’"), "가")
+    XCTAssertEqual(KoreanParticle.subject("ICU"), "이(가)")
+  }
+
+  func testSiriReadsOutTheFirstFew() {
+    XCTAssertEqual(
+      DuitSpeech.list(["가", "나", "다", "라"]) { $0 }, "첫 번째, 가. 두 번째, 나. 세 번째, 다.")
+    XCTAssertEqual(DuitSpeech.join("찾았어요.", ""), "찾았어요.")
+    XCTAssertEqual(quoted("  긴   제목  "), "‘긴 제목’")
+    XCTAssertEqual(quoted(String(repeating: "가", count: 50), limit: 10).count, 12)
+  }
+
+  func testSiriKeepsCalendarEventsUntilTheAppHasThem() {
+    let key = "duit.siri.calendarRegistrations"
+    let before = UserDefaults.standard.object(forKey: key)
+    defer { UserDefaults.standard.set(before, forKey: key) }
+    UserDefaults.standard.removeObject(forKey: key)
+
+    DuitCalendarRegistrations.add(eventID: 1, calendarEventID: "a")
+    DuitCalendarRegistrations.add(eventID: 2, calendarEventID: "b")
+    let handed = DuitCalendarRegistrations.pending()
+    XCTAssertEqual(handed, ["1": "a", "2": "b"])
+    XCTAssertEqual(DuitCalendarRegistrations.pending(), handed)
+
+    // Saved again while the app was taking the first copy in.
+    DuitCalendarRegistrations.add(eventID: 2, calendarEventID: "c")
+    DuitCalendarRegistrations.forget(handed)
+    XCTAssertEqual(DuitCalendarRegistrations.pending(), ["2": "c"])
+    DuitCalendarRegistrations.forget(["2": "c"])
+    XCTAssertEqual(DuitCalendarRegistrations.pending(), [:])
+    XCTAssertNil(UserDefaults.standard.object(forKey: key))
+  }
+
+  func testAccountChangesAreCounted() {
+    let before = DuitAccount.generation
+    DuitAccount.accountChanged()
+    XCTAssertEqual(DuitAccount.generation, before + 1)
+  }
+
+  func testCalendarCopiesCarryTheAppsLink() throws {
+    let event = try XCTUnwrap(DuitEvent(json: ["id": 7, "host": ["name": "?"]]))
+    XCTAssertEqual(
+      DuitCalendar.notes(for: event),
+      "주최: ?\n행사 상세: https://www.dutyit.net/visitEvent/7?openIn=app")
+  }
+}
