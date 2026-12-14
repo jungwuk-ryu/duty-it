@@ -14,6 +14,7 @@ void main() {
     final delegate = JobDetailTabHeaderDelegate(
       selectedIndex: 0,
       onTap: (_) {},
+      materialOpacity: 0,
     );
 
     expect(delegate.minExtent, 48);
