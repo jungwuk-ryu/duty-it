@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
+import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/touch_origin.dart';
@@ -59,6 +60,9 @@ void main() async {
   /* Push taps: open what the push is about */
   PushNavigationService.ensureRegistered();
   unawaited(_initPushNavigation());
+
+  /* Siri: pages it opens wait for the main screen, as links do */
+  SiriBridgeService.ensureRegistered();
 
   runApp(
     GetMaterialApp(

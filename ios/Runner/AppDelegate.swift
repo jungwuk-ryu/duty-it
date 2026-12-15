@@ -9,6 +9,7 @@ import Firebase
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     FirebaseApp.configure()
+    DuitSiri.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -30,6 +31,7 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
     layoutChannel = FlutterEventChannel(
       name: "com.dutyit.app/layout", binaryMessenger: binaryMessenger)
     layoutChannel?.setStreamHandler(self)
+    DuitSiriBridge.shared.attach(to: self)
     NotificationCenter.default.addObserver(
       self, selector: #selector(accessibilityAppearanceChanged),
       name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)

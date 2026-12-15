@@ -10,6 +10,15 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>듀잇</string>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Duit</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>듀잇</string>
+		</dict>
+	</array>
 	<key>CFBundleKeywords</key>
 	<array>
 		<string>Nurse</string>
