@@ -1,0 +1,49 @@
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:get_storage/get_storage.dart';
+
+/// Which widgets the app has offered to add, and to whom: each account is
+/// offered each widget once, and no one is offered two things in a day.
+class HomeWidgetOffers {
+  HomeWidgetOffers({required this.box, required this._now});
+
+  static const _lastShownKey = 'introducedAt';
+  static const _guest = 'guest';
+
+  final GetStorage box;
+  final DateTime Function() _now;
+
+  static String _offeredKey(HomeWidgetKind kind, String? uid) =>
+      'offered:${kind.code}:${uid ?? _guest}';
+  static String _hadBookmarksKey(String uid) => 'hadBookmarks:$uid';
+
+  bool wasOffered(HomeWidgetKind kind, String? uid) =>
+      box.hasData(_offeredKey(kind, uid)) ||
+      // Declined before signing in: the same person, most likely.
+      box.hasData(_offeredKey(kind, null));
+
+  Future<void> markOffered(HomeWidgetKind kind, String? uid) =>
+      box.write(_offeredKey(kind, uid), true);
+
+  /// Another introduction, such as the event alerts', was just shown.
+  Future<void> markIntroduced() =>
+      box.write(_lastShownKey, _now().toIso8601String());
+
+  bool get introducedToday {
+    final last = DateTime.tryParse(box.read<String>(_lastShownKey) ?? '');
+    final now = _now();
+    return last != null &&
+        last.year == now.year &&
+        last.month == now.month &&
+        last.day == now.day;
+  }
+
+  /// Notes whether [uid] had bookmarks when the widgets first came: they are
+  /// told about them on the bookmark tab, rather than after their next one.
+  Future<void> noteFirstBookmarks(String uid, {required bool any}) async {
+    final key = _hadBookmarksKey(uid);
+    if (!box.hasData(key)) await box.write(key, any);
+  }
+
+  bool hadBookmarks(String uid) =>
+      box.read<bool>(_hadBookmarksKey(uid)) ?? false;
+}

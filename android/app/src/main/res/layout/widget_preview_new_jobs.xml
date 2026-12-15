@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the launcher shows the widget before it is added. Made up. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/DuitWidget.Header"
+            android:text="병원·의원 새 공고" />
+
+        <TextView
+            style="@style/DuitWidget.Header"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:paddingStart="4dp"
+            android:textColor="@color/widget_accent"
+            android:text="5" />
+
+        <TextView
+            style="@style/DuitWidget.Header"
+            android:text="어제 본 뒤" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/DuitWidget.Title"
+        android:layout_marginTop="10dp"
+        android:text="병동 간호사 모집" />
+
+    <TextView
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp"
+        android:text="무지개병원 · 서울 종로구 · 12.28까지" />
+
+    <TextView
+        style="@style/DuitWidget.Title"
+        android:layout_marginTop="6dp"
+        android:text="수술실 경력 간호사 채용" />
+
+    <TextView
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp"
+        android:text="푸른숲병원 · 경기 수원시 · 12.24까지" />
+
+    <TextView
+        style="@style/DuitWidget.Title"
+        android:layout_marginTop="6dp"
+        android:text="외래 간호사 모집" />
+
+    <TextView
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp"
+        android:text="햇살의원 · 인천 남동구 · 12.31까지" />
+</LinearLayout>

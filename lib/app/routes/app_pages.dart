@@ -5,6 +5,7 @@ import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_view.dart';
 import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
+import '../modules/home_widget/views/home_widget_settings_view.dart';
 import '../modules/job/bindings/job_filter_binding.dart';
 import '../modules/job/views/job_detail_view.dart';
 import '../modules/job/views/job_filter_view.dart';
@@ -90,6 +91,10 @@ class AppPages {
           name: _Paths.NOTIFICATION_FILTER,
           page: () => const NotificationFilterView(),
           binding: NotificationFilterBinding(),
+        ),
+        GetPage(
+          name: _Paths.HOME_WIDGETS,
+          page: () => const HomeWidgetSettingsView(),
         ),
       ],
     ),

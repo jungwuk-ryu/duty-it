@@ -22,6 +22,11 @@ _JobFilter _$JobFilterFromJson(Map<String, dynamic> json) => _JobFilter(
           ?.map((e) => $enumDecode(_$JobEmploymentTypeEnumMap, e))
           .toSet() ??
       const <JobEmploymentType>{},
+  facilityTypes:
+      (json['facilityTypes'] as List<dynamic>?)
+          ?.map((e) => $enumDecode(_$FacilityTypeEnumMap, e))
+          .toSet() ??
+      const <FacilityType>{},
   showClosed: json['showClosed'] as bool? ?? true,
 );
 
@@ -35,6 +40,9 @@ Map<String, dynamic> _$JobFilterToJson(_JobFilter instance) =>
           .toList(),
       'employmentTypes': instance.employmentTypes
           .map((e) => _$JobEmploymentTypeEnumMap[e]!)
+          .toList(),
+      'facilityTypes': instance.facilityTypes
+          .map((e) => _$FacilityTypeEnumMap[e]!)
           .toList(),
       'showClosed': instance.showClosed,
     };
@@ -78,4 +86,11 @@ const _$JobEmploymentTypeEnumMap = {
   JobEmploymentType.intern: 'INTERN',
   JobEmploymentType.etc: 'ETC',
   JobEmploymentType.unknown: 'unknown',
+};
+
+const _$FacilityTypeEnumMap = {
+  FacilityType.hospital: 'HOSPITAL',
+  FacilityType.careHospital: 'CARE_HOSPITAL',
+  FacilityType.careFacility: 'CARE_FACILITY',
+  FacilityType.other: 'OTHER',
 };

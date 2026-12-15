@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/home/widgets/event_subscription_intro_dialog
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
@@ -139,6 +140,7 @@ class _EventSubscriptionPromptState extends State<EventSubscriptionPrompt>
         ) ??
         Offset.zero;
     _dialogUid = uid;
+    unawaited(HomeWidgetService.current?.noteIntroduction());
     final choose = await showDialog<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: .32),

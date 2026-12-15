@@ -318,13 +318,13 @@ class SiriBridgeService extends GetxService {
   static void _openAppSection(String section) {
     switch (section) {
       case 'events':
-        _showTab(0);
+        MainViewController.showTab(0);
       case 'jobs':
-        _showTab(1);
+        MainViewController.showTab(1);
       case 'bookmarks':
-        _showTab(2);
+        MainViewController.showTab(2);
       case 'calendar':
-        _showTab(3);
+        MainViewController.showTab(3);
       case 'notifications':
         if (!Get.isRegistered<AuthService>() ||
             !Get.find<AuthService>().isLoggined()) {
@@ -341,20 +341,13 @@ class SiriBridgeService extends GetxService {
     }
   }
 
-  /// Brings a tab forward, from under any page opened over the tabs.
-  static void _showTab(int index) {
-    if (!Get.isRegistered<MainViewController>()) return;
-    Get.until((route) => route.isFirst);
-    Get.find<MainViewController>().changeTab(index);
-  }
-
   /// Searches as typing in a tab's search bar does: on the job tab when
   /// asked or when it is open, else on the event tab.
   static void _searchInApp(String? target, String query) {
     if (!Get.isRegistered<MainViewController>()) return;
     final onJobTab = Get.find<MainViewController>().pageIndex.value == 1;
     final jobs = target == 'jobPostings' || (target == null && onJobTab);
-    _showTab(jobs ? 1 : 0);
+    MainViewController.showTab(jobs ? 1 : 0);
     if (jobs && Get.isRegistered<JobViewController>()) {
       Get.find<JobViewController>().searchTextEditingController.text = query;
     } else if (!jobs && Get.isRegistered<HomeViewController>()) {

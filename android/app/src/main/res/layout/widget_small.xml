@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="14dp">
+
+    <include layout="@layout/widget_header" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/figure"
+            style="@style/DuitWidget.Figure" />
+
+        <!-- Near enough to stand out. -->
+        <TextView
+            android:id="@+id/figure_soon"
+            style="@style/DuitWidget.Figure"
+            android:textColor="@color/widget_accent"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/unit"
+            style="@style/DuitWidget.Figure"
+            android:paddingStart="2dp"
+            android:textColor="@color/widget_accent"
+            android:textSize="16dp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/caption"
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/DuitWidget.Title"
+        android:layout_marginTop="4dp"
+        android:maxLines="2" />
+</LinearLayout>

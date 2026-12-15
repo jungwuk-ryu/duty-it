@@ -14,6 +14,7 @@ abstract class Routes {
   static const SETTINGS = _Paths.SETTINGS;
   static const NOTIFICATION_SETTINGS = _Paths.NOTIFICATION_SETTINGS;
   static const NOTIFICATION_FILTER = _Paths.NOTIFICATION_FILTER;
+  static const HOME_WIDGETS = _Paths.HOME_WIDGETS;
   static const SPLASH = _Paths.SPLASH;
   static const NOTIFICATIONS = _Paths.NOTIFICATIONS;
   static const COMPANIES = _Paths.COMPANIES;
@@ -30,6 +31,7 @@ abstract class _Paths {
   static const SETTINGS = '/settings';
   static const NOTIFICATION_SETTINGS = '/notification-settings';
   static const NOTIFICATION_FILTER = '/notification-filter';
+  static const HOME_WIDGETS = '/home-widgets';
   static const SPLASH = '/splash';
   static const NOTIFICATIONS = '/notifications';
   static const COMPANIES = '/companies';

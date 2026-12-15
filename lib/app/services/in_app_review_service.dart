@@ -24,6 +24,16 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   RxInt foregroundTime = RxInt(0);
 
   WidgetsBinding get binding => WidgetsBinding.instance;
+  DateTime? _askedAt;
+
+  /// The system's review dialog has come up in the last minute, so nothing
+  /// else should.
+  bool get hasJustAsked {
+    final askedAt = _askedAt;
+    return askedAt != null &&
+        DateTime.now().difference(askedAt) < const Duration(minutes: 1);
+  }
+
   bool get isForeground => binding.lifecycleState == AppLifecycleState.resumed;
 
   @override
@@ -79,6 +89,7 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
     if (!canShow) return false;
 
     requestCount++;
+    _askedAt = DateTime.now();
     if (!kIsWeb) inAppReview.requestReview();
     return true;
   }

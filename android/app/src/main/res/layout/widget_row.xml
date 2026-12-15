@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="6dp">
+
+    <TextView
+        android:id="@+id/day"
+        style="@style/DuitWidget.Day" />
+
+    <!-- Near enough to stand out. -->
+    <TextView
+        android:id="@+id/day_soon"
+        style="@style/DuitWidget.Day"
+        android:textColor="@color/widget_accent" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/DuitWidget.Title" />
+
+        <TextView
+            android:id="@+id/caption"
+            style="@style/DuitWidget.Caption"
+            android:layout_marginTop="1dp" />
+    </LinearLayout>
+</LinearLayout>

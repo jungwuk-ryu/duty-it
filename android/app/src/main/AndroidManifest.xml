@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- The home-screen widgets load postings without the app. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:label="듀잇"
         android:name="${applicationName}"
@@ -52,6 +55,58 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Home-screen widgets. Renaming one takes it off every home screen that has it. -->
+        <receiver
+            android:name=".widgets.DuitScheduleWidget"
+            android:exported="false"
+            android:label="@string/widget_schedule">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_schedule" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DuitNewJobsWidget"
+            android:exported="false"
+            android:label="@string/widget_new_jobs">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_new_jobs" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetClock"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetAdded"
+            android:exported="false" />
+        <service
+            android:name=".widgets.WidgetLoadJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Older launchers open it themselves, so it is open to them. -->
+        <activity
+            android:name=".widgets.NewJobsSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_new_jobs"
+            android:taskAffinity=""
+            android:theme="@style/WidgetSettings">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <!-- End of home-screen widgets. -->
+
         <meta-data
             android:name="io.flutter.embedding.android.EnableFlutterGPU"
             android:value="true" />

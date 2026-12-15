@@ -22,6 +22,8 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
   companyAddress: _readCompanyAddress(json, 'companyAddress') as String? ?? '',
   companyBusiness:
       _readCompanyBusiness(json, 'companyBusiness') as String? ?? '',
+  companyIndustry:
+      _readCompanyIndustry(json, 'companyIndustry') as String? ?? '',
   jobCategory: _readJobCategory(json, 'jobCategory') as String? ?? '',
   relJobsNm: json['relJobsNm'] as String? ?? '',
   jobCont: json['jobCont'] as String? ?? '',
@@ -122,6 +124,7 @@ Map<String, dynamic> _$JobPostingToJson(_JobPosting instance) =>
       'companyName': instance.companyName,
       'companyAddress': instance.companyAddress,
       'companyBusiness': instance.companyBusiness,
+      'companyIndustry': instance.companyIndustry,
       'jobCategory': instance.jobCategory,
       'relJobsNm': instance.relJobsNm,
       'jobCont': instance.jobCont,

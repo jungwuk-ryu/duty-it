@@ -36,6 +36,9 @@ abstract class JobPosting with _$JobPosting {
     @JsonKey(readValue: _readCompanyBusiness)
     @Default('')
     String companyBusiness,
+    @JsonKey(readValue: _readCompanyIndustry)
+    @Default('')
+    String companyIndustry,
     @JsonKey(readValue: _readJobCategory) @Default('') String jobCategory,
     @Default('') String relJobsNm,
     @Default('') String jobCont,
@@ -137,6 +140,11 @@ Object? _readCompanyAddress(Map json, String key) {
 Object? _readCompanyBusiness(Map json, String key) {
   return _firstJsonValue(json, [key]) ??
       _nestedJsonValue(json, 'company', 'busiCont');
+}
+
+Object? _readCompanyIndustry(Map json, String key) {
+  return _firstJsonValue(json, [key]) ??
+      _nestedJsonValue(json, 'company', 'indTpCdNm');
 }
 
 Object? _readJobCategory(Map json, String key) {

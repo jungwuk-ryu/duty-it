@@ -415,6 +415,32 @@ void main() {
     await _until(() => page.entries.isNotEmpty);
   });
 
+  test('a widget opens another scope without changing the setting', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final page = await open(month);
+    expect(api.eventRequests.last, ('events', 2026, 11, true));
+
+    calendar.openFor(bookmarksOnly: false, day: DateTime.utc(2026, 11, 20));
+    await _until(() => api.eventRequests.last == ('events', 2026, 11, false));
+    expect(calendar.showsBookmarksOnly, isFalse);
+    expect(calendar.selectedDay, DateTime.utc(2026, 11, 20));
+    expect(settings.calendarBookmarkedOnly.value, isTrue);
+    expect(page.entries, isEmpty);
+
+    calendar.returnToOwnScope();
+    expect(calendar.showsBookmarksOnly, isTrue);
+    await _until(() => api.eventRequests.last == ('events', 2026, 11, true));
+
+    // Switching it by hand is the person's own choice again.
+    calendar.openFor(bookmarksOnly: false);
+    calendar.toggleBookmarksOnly();
+    expect(calendar.showsBookmarksOnly, isTrue);
+    calendar.toggleBookmarksOnly();
+    calendar.returnToOwnScope();
+    expect(calendar.showsBookmarksOnly, isFalse);
+    expect(settings.calendarBookmarkedOnly.value, isFalse);
+  });
+
   test('job postings are asked for only while they are shown', () async {
     Get.put(CalendarViewController(auth: auth));
     settings.calendarJobs.value = false;

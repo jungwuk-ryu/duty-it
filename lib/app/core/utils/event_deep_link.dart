@@ -22,7 +22,12 @@ int? eventIdFromDeepLink(Uri uri) {
     value = segments.single;
   }
 
-  if (value == null || !RegExp(r'^\d+$').hasMatch(value)) return null;
+  return value == null ? null : positiveLinkId(value);
+}
+
+/// An id written in a link, if it can be one.
+int? positiveLinkId(String value) {
+  if (!RegExp(r'^\d+$').hasMatch(value)) return null;
   final id = int.tryParse(value);
   // Keep IDs compatible with the website's positive safe-integer validation.
   return id != null && id > 0 && id <= 9007199254740991 ? id : null;

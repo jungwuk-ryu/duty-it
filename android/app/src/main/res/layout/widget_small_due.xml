@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widget_small on the day something closes. A layout of its own, as a widget drawn over another
+     keeps the colours set on that one. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background_due"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/header_title"
+            style="@style/DuitWidget.Header"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:textColor="@color/widget_due_muted" />
+
+        <TextView
+            android:id="@+id/header_note"
+            style="@style/DuitWidget.Header"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_due_muted" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/figure"
+        style="@style/DuitWidget.Figure"
+        android:layout_marginTop="4dp"
+        android:textColor="@android:color/white" />
+
+    <TextView
+        android:id="@+id/caption"
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp"
+        android:textColor="@color/widget_due_muted" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/DuitWidget.Title"
+        android:layout_marginTop="4dp"
+        android:maxLines="2"
+        android:textColor="@android:color/white" />
+</LinearLayout>

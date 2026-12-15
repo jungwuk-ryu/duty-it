@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hangul fits Roboto's line; the taller one its own font asks for would waste a row. -->
+    <style name="DuitWidget" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fallbackLineSpacing">false</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+
+    <style name="DuitWidget.Header">
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DuitWidget.Title">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DuitWidget.Day">
+        <item name="android:textSize">16dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_width">54dp</item>
+    </style>
+
+    <style name="DuitWidget.Caption">
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <!-- Large enough as it is, so it keeps its size whatever the person's text size. -->
+    <style name="DuitWidget.Figure">
+        <item name="android:textSize">32dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- The settings of 새 공고. -->
+    <style name="WidgetSettings" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/widget_accent</item>
+        <item name="android:navigationBarColor">@color/widget_surface</item>
+        <item name="android:statusBarColor">@color/widget_surface</item>
+        <item name="android:windowBackground">@color/widget_surface</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="WidgetSettings.Text" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+
+    <style name="WidgetSettings.Section" parent="WidgetSettings.Text">
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:layout_marginTop">28dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="WidgetSettings.Choice" parent="WidgetSettings.Text">
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>

@@ -264,6 +264,47 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(items.map(\.isCurrent), [false, true, false])
   }
 
+  func testCardsSayWhereAnEventStandsOnce() throws {
+    func facts(_ json: [String: Any]) throws -> [String] {
+      let event = try XCTUnwrap(DuitEvent(json: json))
+      return DuitCardSnippet(event: event, now: now).facts.map(\.text)
+    }
+    let host = ["name": "대한간호협회"]
+    XCTAssertEqual(
+      try facts([
+        "id": 1, "startAt": "2026-12-20T14:00:00", "endAt": "2026-12-20T18:00:00",
+        "recruitmentEndAt": "2026-12-16T23:59:00", "host": host,
+      ]),
+      ["12월 20일 (일) 14:00 ~ 18:00", "내일 모집 마감", "대한간호협회"])
+    XCTAssertEqual(
+      try facts(["id": 2, "recruitmentStartAt": "2026-12-18", "recruitmentEndAt": "2027-01-10"]),
+      ["모집 12월 18일 (금) ~ 2027년 1월 10일 (일)"])
+    XCTAssertEqual(
+      try facts([
+        "id": 3, "startAt": "2026-12-20T14:00:00", "recruitmentEndAt": "2026-12-15T09:00:00",
+      ]),
+      ["12월 20일 (일) 14:00", "모집 마감"])
+    XCTAssertEqual(
+      try facts(["id": 4, "startAt": "2026-12-16T09:30:00", "host": host]),
+      ["내일 09:30", "대한간호협회"])
+    XCTAssertEqual(
+      try facts(["id": 5, "startAt": "2026-12-14", "endAt": "2026-12-16"]),
+      ["12월 14일 (월) ~ 내일", "진행 중"])
+    XCTAssertEqual(
+      try facts(["id": 6, "startAt": "2026-12-10", "recruitmentEndAt": "2026-12-01"]),
+      ["12월 10일 (목)", "종료된 행사"])
+    XCTAssertEqual(try facts(["id": 7]), ["일정 미정"])
+
+    let posting = try XCTUnwrap(
+      DuitJobPosting(json: [
+        "id": 1, "title": "병동 간호사", "companyName": "듀잇병원", "location": "서울, 경기, 인천",
+        "receiptCloseDt": "20261216",
+      ]))
+    XCTAssertEqual(
+      DuitCardSnippet(jobPosting: posting, now: now).facts.map(\.text),
+      ["듀잇병원", "서울 외 2곳", "내일 마감"])
+  }
+
   func testListRowsReadAsBefore() throws {
     let event = try XCTUnwrap(
       DuitEvent(json: [
