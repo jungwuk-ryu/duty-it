@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_schedule">내 일정</string>
+    <string name="widget_schedule_about">북마크한 행사와 공고가 며칠 남았는지 보여요.</string>
+    <string name="widget_new_jobs">새 공고</string>
+    <string name="widget_new_jobs_about">채용 목록을 마지막으로 본 뒤 올라온 공고를 세어요.</string>
+    <string name="widget_settings_facility">기관 유형</string>
+    <string name="widget_settings_region">지역</string>
+    <string name="widget_settings_save">저장</string>
+</resources>

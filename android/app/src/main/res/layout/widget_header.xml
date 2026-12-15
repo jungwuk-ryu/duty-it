@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the widget is, how many, and since when. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/header"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1">
+
+        <!-- The count follows the title, which gives way to it. -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/header_title"
+                style="@style/DuitWidget.Header"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/header_count"
+                style="@style/DuitWidget.Header"
+                android:paddingStart="4dp"
+                android:textColor="@color/widget_accent"
+                android:visibility="gone" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/header_note"
+        style="@style/DuitWidget.Header"
+        android:paddingStart="8dp" />
+</LinearLayout>
