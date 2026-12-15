@@ -3,13 +3,15 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:get/get.dart';
 
 /// Each list keeps its own copy of a posting, and the bookmark API toggles.
 /// A confirmed result must reach every copy, or a stale icon toggles the
-/// server the opposite way from what the user sees.
+/// server the opposite way from what the user sees. Siri keeps copies too,
+/// unless the change came from Siri.
 abstract final class BookmarkSync {
-  static void event(int eventId, bool isBookmarked) {
+  static void event(int eventId, bool isBookmarked, {bool fromSiri = false}) {
     if (Get.isRegistered<HomeViewController>()) {
       Get.find<HomeViewController>().applyEventBookmark(eventId, isBookmarked);
     }
@@ -25,9 +27,12 @@ abstract final class BookmarkSync {
         isBookmarked,
       );
     }
+    if (!fromSiri) {
+      SiriBridgeService.current?.reportBookmark('event', eventId, isBookmarked);
+    }
   }
 
-  static void job(int jobId, bool isBookmarked) {
+  static void job(int jobId, bool isBookmarked, {bool fromSiri = false}) {
     if (Get.isRegistered<JobViewController>()) {
       Get.find<JobViewController>().applyJobBookmark(jobId, isBookmarked);
     }
@@ -38,5 +43,8 @@ abstract final class BookmarkSync {
       Get.find<CalendarViewController>().applyJobBookmark(jobId, isBookmarked);
     }
     CompanyDetailController.applyJobBookmarkEverywhere(jobId, isBookmarked);
+    if (!fromSiri) {
+      SiriBridgeService.current?.reportBookmark('job', jobId, isBookmarked);
+    }
   }
 }

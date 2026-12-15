@@ -13,6 +13,10 @@ class JobDetailViewController extends GetxController {
   final RxBool isLoading = false.obs;
 
   late final Rx<JobPosting> jobRx;
+  bool _hasJob = false;
+
+  /// Whether the page got a posting to show. Without one it closes.
+  bool get hasJob => _hasJob;
   JobPosting get job => jobRx.value;
 
   /// The company whose page opened this posting, if one did.
@@ -53,6 +57,7 @@ class JobDetailViewController extends GetxController {
     }
 
     jobRx = arguments['jobRx'] as Rx<JobPosting>;
+    _hasJob = true;
     final context = arguments['companyContext'];
     companyContext = context is int ? context : null;
 
