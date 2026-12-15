@@ -42,6 +42,7 @@ class JobFilterService extends GetxService {
     return filter.careerFilters.isNotEmpty ||
         filter.workRegions.isNotEmpty ||
         filter.employmentTypes.isNotEmpty ||
+        filter.facilityTypes.isNotEmpty ||
         !filter.showClosed;
   }
 

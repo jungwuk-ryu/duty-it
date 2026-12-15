@@ -1,4 +1,4 @@
-
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
@@ -37,5 +37,20 @@ void main() {
     expect(service.filter.workRegions, {WorkRegion.seoul});
     expect(service.filter.employmentTypes, {JobEmploymentType.fullTime});
     expect(service.filter.showClosed, isFalse);
+  });
+
+  test('keeps the chosen facility types', () async {
+    final box = GetStorage(JobFilterService.storageBoxName);
+    await box.write(
+      'filter',
+      const JobFilter(facilityTypes: {FacilityType.careFacility}).toJson(),
+    );
+
+    final service = Get.put(JobFilterService());
+    expect(service.filter.facilityTypes, {FacilityType.careFacility});
+    expect(service.hasFilterChanges(), isTrue);
+
+    service.resetFilter();
+    expect(service.hasFilterChanges(), isFalse);
   });
 }

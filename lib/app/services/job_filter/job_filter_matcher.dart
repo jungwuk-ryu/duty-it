@@ -15,13 +15,19 @@ class JobFilterMatcher {
   }
 
   static bool requiresLocalFiltering(JobFilter filter) {
-    return filter.careerFilters.isNotEmpty || !filter.showClosed;
+    return filter.careerFilters.isNotEmpty ||
+        filter.facilityTypes.isNotEmpty ||
+        !filter.showClosed;
   }
 
   static bool matches(JobPosting job, JobFilter filter) {
     if (!filter.showClosed && job.isClosed) return false;
     if (!_matchesRegion(job, filter.workRegions)) return false;
     if (!_matchesEmploymentType(job, filter.employmentTypes)) return false;
+    if (filter.facilityTypes.isNotEmpty &&
+        !filter.facilityTypes.contains(job.facilityType)) {
+      return false;
+    }
     if (filter.careerFilters.isEmpty) return true;
 
     return filter.careerFilters.any((careerFilter) {

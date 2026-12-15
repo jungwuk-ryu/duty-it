@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -38,6 +39,12 @@ extension JobPostingX on JobPosting {
         return _daysUntil(targetDate) < 0;
     }
   }
+
+  FacilityType get facilityType => FacilityType.of(
+    company: companyName,
+    title: title,
+    industry: companyIndustry,
+  );
 
   String get locationText {
     final rawLocation = _cleanInline(location);

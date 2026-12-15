@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_region_selection_bottom_modal.dart';
@@ -69,6 +70,22 @@ class JobFilterViewController extends GetxController {
         employmentTypes: type == null ? <JobEmploymentType>{} : {type},
       ),
     );
+  }
+
+  List<FacilityType> get facilityTypes => FacilityType.values;
+
+  bool isFacilityTypeSelected(FacilityType? type) => type == null
+      ? filter.facilityTypes.isEmpty
+      : filter.facilityTypes.contains(type);
+
+  void clearSelectedFacilityTypes() {
+    _filterRx(filter.copyWith(facilityTypes: <FacilityType>{}));
+  }
+
+  void toggleFacilityTypeSelection(FacilityType type) {
+    final values = Set<FacilityType>.from(filter.facilityTypes);
+    if (!values.remove(type)) values.add(type);
+    _filterRx(filter.copyWith(facilityTypes: values));
   }
 
   bool isRegionSelected(WorkRegion? region) {
