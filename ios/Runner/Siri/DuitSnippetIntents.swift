@@ -34,7 +34,7 @@ struct EventCardSnippetIntent: SnippetIntent {
     let record = item.record
     let showsBookmark = DuitSnippetData.showsBookmarks() && item.isCurrent
     return .result(
-      view: DuitCardSnippet(event: record, status: status) {
+      view: DuitCardSnippet(event: record, status: status).withFooter {
         DuitCardActions(
           isBookmarked: showsBookmark ? record.isBookmarked : nil,
           bookmark: EventBookmarkButtonIntent(eventID: record.id, isBookmarked: !record.isBookmarked),
@@ -140,7 +140,7 @@ struct JobPostingCardSnippetIntent: SnippetIntent {
     let record = item.record
     let showsBookmark = DuitSnippetData.showsBookmarks() && item.isCurrent
     return .result(
-      view: DuitCardSnippet(jobPosting: record) {
+      view: DuitCardSnippet(jobPosting: record).withFooter {
         DuitCardActions(
           isBookmarked: showsBookmark ? record.isBookmarked : nil,
           bookmark: JobPostingBookmarkButtonIntent(
