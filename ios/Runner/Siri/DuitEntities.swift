@@ -102,12 +102,16 @@ extension EventEntity: IndexedEntity {
   }
 }
 
-/// An event is no one's own content to share or publish: bookmarking or
-/// saving it touches no one else, so Siri need not warn that it does.
-@available(iOS 27.0, *)
-extension EventEntity: OwnershipProvidingEntity {
-  var ownership: EntityOwnership { [] }
-}
+// The iOS 27 SDK comes with Swift 6.4. An older Xcode builds the app
+// without what only iOS 27 offers.
+#if compiler(>=6.4)
+  /// An event is no one's own content to share or publish: bookmarking or
+  /// saving it touches no one else, so Siri need not warn that it does.
+  @available(iOS 27.0, *)
+  extension EventEntity: OwnershipProvidingEntity {
+    var ownership: EntityOwnership { [] }
+  }
+#endif
 
 @available(iOS 17.0, *)
 struct EventEntityQuery: EntityStringQuery {
@@ -133,19 +137,21 @@ struct EventEntityQuery: EntityStringQuery {
   }
 }
 
-@available(iOS 27.0, *)
-extension EventEntityQuery: IndexedEntityQuery {
-  // The bookmark lists bring back every indexed event in two requests.
-  func reindexEntities(for identifiers: [Int], indexDescription: CSSearchableIndexDescription)
-    async throws
-  {
-    await DuitSpotlight.shared.reindex()
-  }
+#if compiler(>=6.4)
+  @available(iOS 27.0, *)
+  extension EventEntityQuery: IndexedEntityQuery {
+    // The bookmark lists bring back every indexed event in two requests.
+    func reindexEntities(for identifiers: [Int], indexDescription: CSSearchableIndexDescription)
+      async throws
+    {
+      await DuitSpotlight.shared.reindex()
+    }
 
-  func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
-    await DuitSpotlight.shared.reindex()
+    func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
+      await DuitSpotlight.shared.reindex()
+    }
   }
-}
+#endif
 
 // MARK: - Job posting
 
@@ -250,11 +256,13 @@ extension JobPostingEntity: IndexedEntity {
   }
 }
 
-/// Nor is a posting, as with events.
-@available(iOS 27.0, *)
-extension JobPostingEntity: OwnershipProvidingEntity {
-  var ownership: EntityOwnership { [] }
-}
+#if compiler(>=6.4)
+  /// Nor is a posting, as with events.
+  @available(iOS 27.0, *)
+  extension JobPostingEntity: OwnershipProvidingEntity {
+    var ownership: EntityOwnership { [] }
+  }
+#endif
 
 @available(iOS 17.0, *)
 struct JobPostingEntityQuery: EntityStringQuery {
@@ -279,18 +287,20 @@ struct JobPostingEntityQuery: EntityStringQuery {
   }
 }
 
-@available(iOS 27.0, *)
-extension JobPostingEntityQuery: IndexedEntityQuery {
-  func reindexEntities(for identifiers: [Int], indexDescription: CSSearchableIndexDescription)
-    async throws
-  {
-    await DuitSpotlight.shared.reindex()
-  }
+#if compiler(>=6.4)
+  @available(iOS 27.0, *)
+  extension JobPostingEntityQuery: IndexedEntityQuery {
+    func reindexEntities(for identifiers: [Int], indexDescription: CSSearchableIndexDescription)
+      async throws
+    {
+      await DuitSpotlight.shared.reindex()
+    }
 
-  func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
-    await DuitSpotlight.shared.reindex()
+    func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
+      await DuitSpotlight.shared.reindex()
+    }
   }
-}
+#endif
 
 // MARK: - Store
 
