@@ -58,7 +58,7 @@ dependencies:
   synchronized: ^3.4.0
   shared_preferences: ^2.5.3
   scroll_snap_list: ^0.9.1
-  background_fetch: ^1.5.0
+  background_fetch: ^1.7.0
   device_calendar_plus: ^0.3.3
   app_links: ^7.0.0
   path_provider: ^2.1.5
