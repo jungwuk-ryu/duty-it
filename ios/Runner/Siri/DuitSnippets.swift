@@ -224,9 +224,11 @@ struct DuitCardSnippet: View {
             .foregroundStyle(DuitBrand.red)
         }
       }
+      // Siri draws snippet text larger than the app does, so the card keeps
+      // to a few lines and its buttons stay in view.
       Text(title)
         .font(.headline)
-        .lineLimit(3)
+        .lineLimit(2)
       VStack(alignment: .leading, spacing: 6) {
         ForEach(facts) { fact in
           Label {
@@ -248,17 +250,37 @@ extension DuitCardSnippet {
     if let period = event.periodText(now: now) {
       facts.append(Fact(symbol: "calendar", text: period))
     }
-    if let end = event.recruitmentEndAt {
-      let start = event.recruitmentStartAt.map { "\(DuitFormat.day($0, now: now)) ~ " } ?? ""
-      facts.append(Fact(symbol: "clock", text: "모집 \(start)\(DuitFormat.dayAndTime(end, now: now))"))
+    if let state = Self.state(of: event, now: now) {
+      facts.append(state)
     }
     if !event.hostName.isEmpty {
       facts.append(Fact(symbol: "building.2", text: event.hostName))
     }
-    facts.append(Fact(symbol: "info.circle", text: event.statusText(now: now)))
     self.init(
       symbol: event.type.symbol, kind: event.type.label, title: event.title, facts: facts,
       status: status)
+  }
+
+  /// Where an event stands, in one line: its applications, or its status.
+  /// Nothing for one that has not begun and takes no applications, as its
+  /// period already says when it begins.
+  private nonisolated static func state(of event: DuitEvent, now: Date) -> Fact? {
+    if !event.isFinished(now: now), let end = event.recruitmentEndAt {
+      if let open = event.recruitmentStartAt, now < open {
+        let range = "\(DuitFormat.day(open, now: now)) ~ \(DuitFormat.dayAndTime(end, now: now))"
+        return Fact(symbol: "clock", text: "모집 \(range)")
+      }
+      if now < end {
+        return Fact(symbol: "clock", text: "\(DuitFormat.dayAndTime(end, now: now)) 모집 마감")
+      }
+      if event.startAt.map({ now < $0 }) ?? true {
+        return Fact(symbol: "clock", text: "모집 마감")
+      }
+    }
+    if let start = event.startAt, now < start {
+      return nil
+    }
+    return Fact(symbol: "info.circle", text: event.statusText(now: now))
   }
 
   nonisolated init(jobPosting posting: DuitJobPosting, status: String? = nil, now: Date = Date()) {
@@ -266,8 +288,9 @@ extension DuitCardSnippet {
     if !posting.companyName.isEmpty {
       facts.append(Fact(symbol: "building.2", text: posting.companyName))
     }
-    if !posting.location.isEmpty {
-      facts.append(Fact(symbol: "mappin.and.ellipse", text: posting.location))
+    // A posting open in many regions names the first, as its list row does.
+    if !posting.shortLocation.isEmpty {
+      facts.append(Fact(symbol: "mappin.and.ellipse", text: posting.shortLocation))
     }
     let terms = [posting.employment, posting.career].compactMap { $0 }.joined(separator: " · ")
     if !terms.isEmpty {
