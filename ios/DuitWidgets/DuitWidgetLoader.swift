@@ -122,7 +122,7 @@ actor DuitWidgetLoader {
       kept
       ?? DuitPostingsResult(
         loadedAt: now,
-        baseline: now.addingTimeInterval(TimeInterval(-DuitPostingsResult.baselineDays * 86400)),
+        baseline: DuitWidgetDay.midnight(now, plus: -DuitPostingsResult.baselineDays),
         latest: [], closing: [])
     if !isFresh {
       guard let latest = await loadLatest(conditions, since: result.since(seen, conditions).at, now: now)
