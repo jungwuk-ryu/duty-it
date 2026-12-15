@@ -1,0 +1,155 @@
+package com.dutyit.app.widgets
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.URI
+import java.net.URISyntaxException
+import kotlin.random.Random
+
+/** What the app sets for its widgets. */
+internal data class WidgetSettings(
+    val server: String?,
+    val hidesNames: Boolean,
+    /** The regions of the app's job filter, which a new widget starts with. */
+    val jobRegions: Set<String>,
+) {
+    companion object {
+        fun of(json: JSONObject?): WidgetSettings? = json?.let {
+            WidgetSettings(
+                server = it.text("server")?.trimEnd('/')?.takeIf(::isWeb),
+                hidesNames = it.flag("hidesNames") ?: false,
+                jobRegions = Regions.parse(it.text("jobRegions")),
+            )
+        }
+
+        private fun isWeb(text: String): Boolean = try {
+            URI(text).run { scheme in setOf("https", "http") && !host.isNullOrEmpty() }
+        } catch (_: URISyntaxException) {
+            false
+        }
+    }
+}
+
+/**
+ * The files the app and its widgets share, in a folder that stays out of backups. None holds a
+ * login, or anything that leads to one. `home_widget_platform.dart` writes the first two.
+ */
+internal class WidgetStore(private val directory: File) {
+    private enum class Name(val file: String) {
+        /** Written by the app: the bookmarks to count down to. */
+        SCHEDULE("schedule"),
+
+        /** Written by the app: the server and what to hide. */
+        SETTINGS("settings"),
+
+        /** When the job list was last seen. */
+        SEEN("seen"),
+
+        /** This week's events. */
+        EVENTS("events"),
+
+        /** What each set of conditions last found. */
+        POSTINGS("postings"),
+
+        /** What each new-postings widget follows. */
+        WIDGETS("widgets"),
+    }
+
+    private fun file(name: Name) = File(directory, "${name.file}.json")
+
+    private fun read(name: Name): JSONObject? = parseJson(
+        try {
+            file(name).takeIf(File::exists)?.readText()
+        } catch (_: IOException) {
+            null
+        },
+    )
+
+    /** Replaces a file in one step, as another widget may be reading it. False if it could not. */
+    private fun write(name: Name, json: JSONObject): Boolean {
+        val written = File(directory, "${name.file}.json.new")
+        try {
+            directory.mkdirs()
+            written.writeText(json.toString())
+            if (written.renameTo(file(name))) return true
+        } catch (_: IOException) {
+            // No room: the widgets keep what they have.
+        }
+        written.delete()
+        return false
+    }
+
+    val schedule: Schedule? get() = Schedule.of(read(Name.SCHEDULE))
+    val settings: WidgetSettings? get() = WidgetSettings.of(read(Name.SETTINGS))
+
+    val events: WeekEvents? get() = WeekEvents.of(read(Name.EVENTS))
+
+    fun saveEvents(events: WeekEvents): Boolean = write(Name.EVENTS, events.toJson())
+
+    fun postings(conditions: JobConditions): PostingsResult? =
+        PostingsResult.of(read(Name.POSTINGS)?.child(conditions.key))
+
+    fun savePostings(conditions: JobConditions, result: PostingsResult): Boolean = synchronized(lock) {
+        val all = read(Name.POSTINGS) ?: JSONObject()
+        all.put(conditions.key, result.toJson())
+        val old = all.keys().asSequence().toList()
+            .sortedByDescending { all.child(it)?.number("loadedAt") ?: 0 }.drop(MAX_POSTINGS)
+        old.forEach(all::remove)
+        write(Name.POSTINGS, all)
+    }
+
+    val seen: List<JobsSeen> get() = read(Name.SEEN)?.children("lists").orEmpty().mapNotNull(JobsSeen::of)
+
+    /** Keeps the latest sight of each set of conditions. */
+    fun noteSeen(new: JobsSeen): Unit = synchronized(lock) {
+        val (same, others) = seen.partition {
+            it.regions == new.regions && it.facilities == new.facilities
+        }
+        if (same.any { it.at >= new.at }) return
+        val kept = (others + new).sortedByDescending { it.at }.take(MAX_SEEN)
+        write(Name.SEEN, JSONObject().put("lists", kept.toJson(JobsSeen::toJson)))
+    }
+
+    // The widgets on the home screen.
+
+    /** What was chosen for widget [id] to follow. */
+    fun chosen(id: Int): JobConditions? = read(Name.WIDGETS)?.child("chosen")?.child("$id")?.let {
+        JobConditions(Regions.parse(it.text("regions")), Facility.parse(it.text("facilities")))
+    }
+
+    fun choose(id: Int, conditions: JobConditions) = changeWidgets { chosen ->
+        chosen.put(
+            "$id",
+            JSONObject().put("regions", Regions.join(conditions.regions))
+                .put("facilities", Facility.join(conditions.followed)),
+        )
+    }
+
+    fun forget(ids: IntArray) = changeWidgets { chosen -> ids.forEach { chosen.remove("$it") } }
+
+    private fun changeWidgets(change: (JSONObject) -> Unit): Unit = synchronized(lock) {
+        val widgets = read(Name.WIDGETS) ?: JSONObject()
+        val chosen = widgets.child("chosen") ?: JSONObject()
+        change(chosen)
+        write(Name.WIDGETS, widgets.put("chosen", chosen))
+    }
+
+    /** How far after a round hour this phone asks the server, so that not all ask at once. */
+    val offset: Long
+        get() = synchronized(lock) {
+            val widgets = read(Name.WIDGETS) ?: JSONObject()
+            widgets.number("offset") ?: Random.nextLong(PostingSlots.SPREAD).also {
+                write(Name.WIDGETS, widgets.put("offset", it))
+            }
+        }
+
+    companion object {
+        private const val MAX_SEEN = 20
+        private const val MAX_POSTINGS = 12
+        private val lock = Any()
+
+        fun of(context: Context) = WidgetStore(File(context.noBackupFilesDir, "home_widget"))
+    }
+}

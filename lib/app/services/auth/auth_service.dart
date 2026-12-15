@@ -9,6 +9,7 @@ import 'package:duty_it/app/services/auth/models/social_login_result.dart';
 import 'package:duty_it/app/services/auth/strategies/apple_login_strategy.dart';
 import 'package:duty_it/app/services/auth/strategies/google_login_strategy.dart';
 import 'package:duty_it/app/services/auth/strategies/social_login_strategy.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/push_token_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -307,6 +308,11 @@ class AuthService extends GetxService {
     _currentStrategy = null;
     _appUserLoadFuture = null;
     await syncAnalyticsUserId();
+
+    // The home screen must not keep showing this account's bookmarks.
+    await HomeWidgetService.current?.clear().catchError((e, st) {
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+    });
 
     if (Get.isRegistered<CalendarViewController>()) {
       await Get.find<CalendarViewController>().clearCache().catchError((e, st) {

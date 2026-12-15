@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours of the home-screen widgets and their settings, as the app's AppPalette has them. -->
+<resources>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_text">#242323</color>
+    <color name="widget_muted">#74716F</color>
+    <color name="widget_accent">#C63C33</color>
+    <!-- Fills the widget on the day something closes, light or dark. -->
+    <color name="widget_due">#C63C33</color>
+    <color name="widget_due_muted">#FFF4F2</color>
+</resources>

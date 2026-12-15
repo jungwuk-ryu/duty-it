@@ -1,0 +1,271 @@
+import 'dart:io';
+
+import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
+import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/duit_modal.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+
+/// Offers to put a widget on the home screen, showing it with what the
+/// person has. Where the system cannot add it for them, the sheet goes on to
+/// show how.
+class HomeWidgetOfferSheet extends StatefulWidget {
+  const HomeWidgetOfferSheet(this.offer, {super.key, this.showsGuide = false});
+
+  final HomeWidgetOffer offer;
+
+  /// Starts with how to add it, for someone who already chose to.
+  final bool showsGuide;
+
+  static Future<void> show(HomeWidgetOffer offer, {bool showsGuide = false}) =>
+      showDuitBottomSheet<void>(
+        context: Get.context!,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: (_) => HomeWidgetOfferSheet(offer, showsGuide: showsGuide),
+      );
+
+  /// Adds the widget through the system, or opens the sheet on how to.
+  static Future<void> add(HomeWidgetOffer offer) async {
+    if (await HomeWidgetService.current?.add(offer) == true) return;
+    await show(offer, showsGuide: true);
+  }
+
+  @override
+  State<HomeWidgetOfferSheet> createState() => _HomeWidgetOfferSheetState();
+}
+
+class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
+  late bool _showsGuide = widget.showsGuide;
+
+  HomeWidgetOffer get _offer => widget.offer;
+
+  Future<void> _add() async {
+    final navigator = Navigator.of(context);
+    final added = await HomeWidgetService.current?.add(_offer) ?? false;
+    if (!mounted) return;
+    if (added) {
+      navigator.pop();
+    } else {
+      setState(() => _showsGuide = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppBottomSheetHandle(),
+          if (_showsGuide) ..._guide() else ..._introduction(),
+        ],
+      ),
+    ),
+  );
+
+  List<Widget> _introduction() {
+    final isSchedule = _offer.kind == HomeWidgetKind.schedule;
+    return [
+      HomeWidgetPreviewStage(offer: _offer),
+      const SizedBox(height: 24),
+      _title(isSchedule ? '이 마감, 홈 화면에서도 볼까요?' : '새 공고, 홈 화면에서도 볼까요?'),
+      const SizedBox(height: 8),
+      _message(
+        isSchedule
+            ? '앱을 열지 않아도 며칠 남았는지 보여요.'
+            : '${WidgetText.conditions(_offer.regions, _offer.facilities)}의 새 공고가 몇 건인지 세어 드려요.',
+      ),
+      const SizedBox(height: 24),
+      AppNormalButton(text: '홈 화면에 추가하기', onTap: _add),
+      const SizedBox(height: 4),
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        style: TextButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          foregroundColor: context.colors.muted,
+        ),
+        child: const Text(
+          '나중에 할게요',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _guide() => [
+    const SizedBox(height: 8),
+    _title('‘${_offer.kind.displayName}’ 위젯 추가하기'),
+    const SizedBox(height: 24),
+    for (final (index, step) in HomeWidgetGuide.steps(_offer.kind).indexed) ...[
+      _GuideStep(number: index + 1, text: step),
+      const SizedBox(height: 16),
+    ],
+    const SizedBox(height: 8),
+    AppNormalButton(text: '확인', onTap: () => Navigator.of(context).pop()),
+    const SizedBox(height: 8),
+  ];
+
+  Widget _title(String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      color: context.colors.text,
+      fontSize: 19,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.3,
+      height: 1.4,
+    ),
+  );
+
+  Widget _message(String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      color: context.colors.muted,
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      height: 1.5,
+    ),
+  );
+}
+
+/// The widget on a patch of home screen.
+class HomeWidgetPreviewStage extends StatelessWidget {
+  const HomeWidgetPreviewStage({super.key, required this.offer});
+
+  final HomeWidgetOffer offer;
+
+  /// Postings the job list has loaded under the offered conditions.
+  static List<JobPosting> _loadedJobs() => [
+    if (Get.isRegistered<JobViewController>())
+      for (final job
+          in Get.find<JobViewController>().pagingState.items ??
+              const <Rx<JobPosting>>[])
+        job.value,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+    decoration: BoxDecoration(
+      color: context.colors.mutedSurface,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Obx(() {
+          final service = HomeWidgetService.current;
+          final hidesNames = service?.hidesNames.value ?? false;
+          return switch (offer.kind) {
+            HomeWidgetKind.schedule => ScheduleWidgetPreview(
+              schedule: service?.schedule.value,
+              hidesNames: hidesNames,
+            ),
+            HomeWidgetKind.newJobs => NewJobsWidgetPreview(
+              regions: offer.regions,
+              facilities: offer.facilities,
+              jobs: _loadedJobs(),
+              hidesNames: hidesNames,
+            ),
+          };
+        }),
+      ),
+    ),
+  );
+}
+
+class _GuideStep extends StatelessWidget {
+  const _GuideStep({required this.number, required this.text});
+
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.accentSurface,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$number',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: colors.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: colors.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How to add a widget by hand, as this system words it.
+abstract final class HomeWidgetGuide {
+  static List<String> steps(
+    HomeWidgetKind kind, {
+    TargetPlatform? platform,
+    String? systemVersion,
+  }) {
+    if ((platform ?? defaultTargetPlatform) == TargetPlatform.iOS) {
+      return [
+        '홈 화면의 빈 곳을 길게 눌러요.',
+        // iOS 18 moved it from a plus button into a menu.
+        _iosVersion(systemVersion ?? Platform.operatingSystemVersion) >= 18
+            ? '왼쪽 위 ‘편집’에서 ‘위젯 추가’를 눌러요.'
+            : '왼쪽 위 + 버튼을 눌러요.',
+        '‘듀잇’을 찾아 ‘${kind.displayName}’ 위젯을 추가해요.',
+      ];
+    }
+    return [
+      '홈 화면의 빈 곳을 길게 눌러요.',
+      '‘위젯’을 눌러요.',
+      '‘듀잇’에서 ‘${kind.displayName}’ 위젯을 끌어다 놓아요.',
+    ];
+  }
+
+  /// "Version 18.2 (Build 22C152)".
+  static int _iosVersion(String text) =>
+      int.tryParse(RegExp(r'\d+').firstMatch(text)?.group(0) ?? '') ?? 18;
+}

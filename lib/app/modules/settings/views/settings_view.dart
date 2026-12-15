@@ -47,6 +47,14 @@ class SettingsView extends GetView<SettingsViewController> {
                 onToggle: controller.toggleIncludeDeviceEvents,
               ),
             ),
+            if (controller.hasHomeWidgets)
+              SettingsTile(
+                icon: Icons.widgets_outlined,
+                title: '홈 화면 위젯',
+                subtitle: '내 일정, 새 공고',
+                trailing: const SettingsChevron(),
+                onTap: controller.openHomeWidgetSettings,
+              ),
           ],
         ),
         const SizedBox(height: 32),

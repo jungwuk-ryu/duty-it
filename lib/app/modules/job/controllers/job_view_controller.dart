@@ -6,11 +6,13 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -25,6 +27,9 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:synchronized/synchronized.dart';
 
 enum JobTab { job, bookmark }
+
+/// A filter and sorting the list was opened with.
+typedef JobListConditions = ({JobFilter filter, JobSortingType sort});
 
 class JobViewController extends GetxController {
   JobViewController({FirebaseAuth? auth}) : _firebaseAuth = auth;
@@ -61,9 +66,25 @@ class JobViewController extends GetxController {
     _selectedTab.value = tab;
   }
 
+  /// What a home-screen widget opened the list with. It stands in for the
+  /// person's own filter and sorting, which stay as they saved them, until
+  /// they go back to those.
+  final Rxn<JobListConditions> _openedConditions = Rxn();
+  JobListConditions? get openedConditions => _openedConditions.value;
+
+  JobFilter get filter => openedConditions?.filter ?? _filterService.filter;
+
+  bool get hasFilterChanges =>
+      openedConditions != null || _filterService.hasFilterChanges();
+
   final Rx<JobSortingType> _sortingType = Rx(JobSortingType.latest);
-  JobSortingType get sortingType => _sortingType.value;
+  JobSortingType get sortingType =>
+      openedConditions?.sort ?? _sortingType.value;
   set sortingType(JobSortingType type) {
+    if (openedConditions case (:final filter, sort: _)) {
+      _openedConditions.value = (filter: filter, sort: type);
+      return;
+    }
     _sortingType.value = type;
     _settingsService.jobSortingType.value = type.name;
   }
@@ -121,8 +142,16 @@ class JobViewController extends GetxController {
       await fetchNextPage(clearPage: true);
     });
 
-    ever(_filterService.filterRx, (_) => fetchNextPage(clearPage: true));
+    ever(_filterService.filterRx, (_) {
+      // A filter just applied takes over from the widget's.
+      if (openedConditions != null) {
+        returnToOwnFilter();
+      } else {
+        fetchNextPage(clearPage: true);
+      }
+    });
     ever(_sortingType, (_) => fetchNextPage(clearPage: true));
+    ever(_openedConditions, (_) => fetchNextPage(clearPage: true));
 
     // Postings carry the account's bookmarks, so a login or logout under
     // this screen reloads them.
@@ -141,7 +170,8 @@ class JobViewController extends GetxController {
 
     checkNewNotification();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      fetchNextPage(clearPage: true);
+      // A widget that opened the app has asked for its own list already.
+      if (_pageRequestRevision == 0) fetchNextPage(clearPage: true);
     });
   }
 
@@ -151,6 +181,23 @@ class JobViewController extends GetxController {
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
+  }
+
+  /// Shows the whole list under [conditions] for now.
+  void openWith(JobListConditions conditions) {
+    _loaded = null;
+    searchTextEditingController.clear();
+    if (selectedTab != JobTab.job) selectedTab = JobTab.job;
+    if (openedConditions == conditions) {
+      fetchNextPage(clearPage: true);
+    } else {
+      _openedConditions.value = conditions;
+    }
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+  }
+
+  void returnToOwnFilter() {
+    if (openedConditions != null) _openedConditions.value = null;
   }
 
   void updateRefreshIndicatorStatus(RefreshIndicatorStatus? status) {
@@ -286,6 +333,7 @@ class JobViewController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
+    if (clearPage) _loaded = null;
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -300,7 +348,8 @@ class JobViewController extends GetxController {
       );
     }
 
-    final filter = _filterService.filter;
+    final filter = this.filter;
+    final askedAt = DateTime.now();
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -363,6 +412,12 @@ class JobViewController extends GetxController {
           ],
           hasNextPage: hasNext,
         );
+        if (clearPage) {
+          if (searchQuery.isEmpty && selectedTab == JobTab.job) {
+            _loaded = (at: askedAt, filter: filter);
+          }
+          reportSeen();
+        }
       }
     } catch (e, s) {
       hasError = true;
@@ -394,6 +449,21 @@ class JobViewController extends GetxController {
         pagingState = pagingState.copyWith(isLoading: false);
       }
     }
+  }
+
+  /// When the list on screen was asked for and under what filter, unless a
+  /// search leaves some of it out.
+  ({DateTime at, JobFilter filter})? _loaded;
+
+  /// The postings on screen are no longer new to the home-screen widgets.
+  void reportSeen() {
+    final loaded = _loaded;
+    if (loaded == null ||
+        !Get.isRegistered<MainViewController>() ||
+        Get.find<MainViewController>().pageIndex.value != 1) {
+      return;
+    }
+    HomeWidgetService.current?.jobsSeen(loaded.filter, at: loaded.at);
   }
 
   Future<void> onBookmarkButtonClick(Rx<JobPosting> jobRx) async {
@@ -456,8 +526,14 @@ class JobViewController extends GetxController {
     Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': jobRx});
   }
 
-  void openJobFilterPage() {
-    Get.toNamed(Routes.JOB_FILTER);
+  /// Starts from what the list shows. Applying it, changed or not, makes it
+  /// the person's own filter.
+  Future<void> openJobFilterPage() async {
+    final applied = await Get.toNamed(
+      Routes.JOB_FILTER,
+      arguments: openedConditions?.filter,
+    );
+    if (applied == true && !isClosed) returnToOwnFilter();
   }
 
   bool _requiresLocalFiltering(JobFilter filter) {

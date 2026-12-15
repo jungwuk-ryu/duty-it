@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -26,6 +27,37 @@ void main() {
         JobFilterMatcher.requiresLocalFiltering(hiddenClosedFilter),
         isTrue,
       );
+    });
+
+    test('keeps only the chosen kinds of employer', () {
+      JobPosting posting(String company, {String industry = ''}) =>
+          JobPosting.fromJson({
+            'id': 1,
+            'wantedTitle': '간호사 모집',
+            'company': {'corpNm': company, 'indTpCdNm': industry},
+          });
+      const hospitals = JobFilter(
+        facilityTypes: {FacilityType.hospital, FacilityType.careHospital},
+      );
+
+      expect(JobFilterMatcher.requiresLocalFiltering(hospitals), isTrue);
+      expect(
+        JobFilterMatcher.localOnlyFilter(hospitals).facilityTypes,
+        hospitals.facilityTypes,
+      );
+      for (final (job, isKept) in [
+        (posting('무지개병원'), true),
+        (posting('온요양병원'), true),
+        (posting('의료법인 성심의료재단', industry: '종합 병원'), true),
+        (posting('고래요양원'), false),
+        (posting('석계아이엔디(주)'), false),
+      ]) {
+        expect(
+          JobFilterMatcher.matches(job, hospitals),
+          isKept,
+          reason: job.companyName,
+        );
+      }
     });
 
     test('localOnlyFilter strips server-backed filters', () {

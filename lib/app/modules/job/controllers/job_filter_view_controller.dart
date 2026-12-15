@@ -1,6 +1,8 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_region_selection_bottom_modal.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
@@ -16,7 +18,8 @@ class JobFilterViewController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _filterRx.value = service.filter;
+    final opened = Get.arguments;
+    _filterRx.value = opened is JobFilter ? opened : service.filter;
   }
 
   List<JobCareerFilter> get careerFilters => JobCareerFilter.values;
@@ -71,6 +74,22 @@ class JobFilterViewController extends GetxController {
     );
   }
 
+  List<FacilityType> get facilityTypes => FacilityType.values;
+
+  bool isFacilityTypeSelected(FacilityType? type) => type == null
+      ? filter.facilityTypes.isEmpty
+      : filter.facilityTypes.contains(type);
+
+  void clearSelectedFacilityTypes() {
+    _filterRx(filter.copyWith(facilityTypes: <FacilityType>{}));
+  }
+
+  void toggleFacilityTypeSelection(FacilityType type) {
+    final values = Set<FacilityType>.from(filter.facilityTypes);
+    if (!values.remove(type)) values.add(type);
+    _filterRx(filter.copyWith(facilityTypes: values));
+  }
+
   bool isRegionSelected(WorkRegion? region) {
     if (region == null) {
       return filter.workRegions.isEmpty;
@@ -120,7 +139,8 @@ class JobFilterViewController extends GetxController {
 
   void onApplyButtonClicked() {
     service.updateFilter(filter);
-    Get.back();
+    Get.back(result: true);
+    HomeWidgetService.current?.onJobFilterApplied(filter);
   }
 
   void showRegionSelectionBottomModal() {

@@ -12,7 +12,6 @@ import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart'
 import 'package:duty_it/app/modules/job/widgets/job_header.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
-import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:flutter/material.dart';
@@ -146,8 +145,7 @@ class JobView extends GetView<JobViewController> {
                 noItemsFoundIndicatorBuilder: (_) {
                   final hasSearchQuery =
                       controller.searchQuery.value.isNotEmpty;
-                  final hasFilterChanges = Get.find<JobFilterService>()
-                      .hasFilterChanges();
+                  final hasFilterChanges = controller.hasFilterChanges;
 
                   if (controller.selectedTab == JobTab.bookmark &&
                       !hasSearchQuery &&

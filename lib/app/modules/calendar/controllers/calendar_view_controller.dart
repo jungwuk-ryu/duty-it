@@ -68,16 +68,40 @@ class CalendarViewController extends GetxController {
 
   bool get isSignedIn => _uid.value != null;
 
+  /// Whether a home-screen widget opened the calendar for bookmarks only or
+  /// for everything. It holds until the person switches or leaves the
+  /// calendar; their own setting stays as it was.
+  final Rxn<bool> _openedForBookmarks = Rxn();
+  Stream<bool?> get openedScopeChanges => _openedForBookmarks.stream;
+
+  bool get _wantsBookmarksOnly =>
+      _openedForBookmarks.value ?? _settings.calendarBookmarkedOnly.value;
+
   /// Whether the calendar shows only bookmarks, which need an account.
-  bool get showsBookmarksOnly =>
-      isSignedIn && _settings.calendarBookmarkedOnly.value;
+  bool get showsBookmarksOnly => isSignedIn && _wantsBookmarksOnly;
+
+  /// Shows [day], or today, with bookmarks only or with everything for now.
+  void openFor({required bool bookmarksOnly, DateTime? day}) {
+    _openedForBookmarks.value = bookmarksOnly;
+    final target = day ?? DateTime.now();
+    showDay(target, animate: false);
+    if (pageController.hasClients) return;
+    // The calendar is only now coming up, on this month.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!isClosed) showDay(target, animate: false);
+    });
+  }
+
+  void returnToOwnScope() {
+    if (_openedForBookmarks.value != null) _openedForBookmarks.value = null;
+  }
 
   /// Whose events the calendar loads, and whether only their bookmarks. A
   /// change empties it at once, rather than leaving one account's or scope's
   /// events up while the next loads.
   String get scope {
     final uid = _auth.currentUser?.uid;
-    final bookmarks = uid != null && _settings.calendarBookmarkedOnly.value;
+    final bookmarks = uid != null && _wantsBookmarksOnly;
     return '${uid ?? '-'}|${bookmarks ? 'bookmarks' : 'all'}';
   }
 
@@ -94,10 +118,15 @@ class CalendarViewController extends GetxController {
       Get.toNamed(Routes.LOGIN);
       return;
     }
-    _settings.calendarBookmarkedOnly.value = !showsBookmarksOnly;
+    _setBookmarksOnly(!showsBookmarksOnly);
   }
 
-  void showEverything() => _settings.calendarBookmarkedOnly.value = false;
+  void showEverything() => _setBookmarksOnly(false);
+
+  void _setBookmarksOnly(bool on) {
+    _settings.calendarBookmarkedOnly.value = on;
+    returnToOwnScope();
+  }
 
   void showAllLayers() {
     _settings.calendarEventDays.value = true;
@@ -181,7 +210,7 @@ class CalendarViewController extends GetxController {
   Stream<CalendarMonthData> loadMonth(DateTime month) async* {
     final uid = _auth.currentUser?.uid;
     final revision = _sessionRevision.value;
-    final bookmarks = uid != null && _settings.calendarBookmarkedOnly.value;
+    final bookmarks = uid != null && _wantsBookmarksOnly;
     final withJobs = _settings.calendarJobs.value;
     bool isCurrentSession() =>
         !isClosed &&

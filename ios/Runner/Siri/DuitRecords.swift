@@ -328,8 +328,6 @@ struct DuitEvent: Hashable, Sendable {
   /// When it is over: the end of the event, or of applications without one.
   var finishesAt: Date? { hasEventPeriod ? endAt ?? startAt : recruitmentEndAt }
 
-  var shareURL: URL { DuitEnvironment.eventShareURL(id) }
-
   func isFinished(now: Date = Date()) -> Bool {
     guard let finishesAt else { return false }
     return DuitFormat.daysUntil(finishesAt, now: now) < 0

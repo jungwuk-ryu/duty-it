@@ -15,6 +15,7 @@ import Firebase
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    DuitWidgetBridge.attach(to: engineBridge.applicationRegistrar.messenger())
   }
 }
 

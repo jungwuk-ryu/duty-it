@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -37,6 +38,32 @@ extension JobPostingX on JobPosting {
 
         return _daysUntil(targetDate) < 0;
     }
+  }
+
+  FacilityType get facilityType => FacilityType.of(
+    company: companyName,
+    title: title,
+    industry: companyIndustry,
+  );
+
+  /// When applications close, or null for a posting that takes them until it
+  /// hires or all year. A posting's date comes without a time, as midnight;
+  /// one that has a time keeps it.
+  DateTime? get deadline {
+    final receiptCloseDate = _receiptCloseDateText;
+    if (receiptCloseDate != null) {
+      final day = _parseReceiptCloseDate(receiptCloseDate);
+      final expiry = expiresAt;
+      return day != null &&
+              expiry != null &&
+              DateUtils.isSameDay(day, expiry.seoulWallTime)
+          ? expiry
+          : day;
+    }
+    return switch (closeType) {
+      JobCloseType.onHire || JobCloseType.ongoing => null,
+      JobCloseType.fixed || JobCloseType.unknown => expiresAt,
+    };
   }
 
   String get locationText {

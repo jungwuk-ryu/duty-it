@@ -12,5 +12,9 @@
     <array>
         <string>applinks:www.dutyit.net</string>
     </array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.dutyit.app</string>
+	</array>
 </dict>
 </plist>

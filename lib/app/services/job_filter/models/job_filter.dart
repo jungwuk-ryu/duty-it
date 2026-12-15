@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -49,6 +50,7 @@ abstract class JobFilter with _$JobFilter {
     @Default(<JobCareerFilter>{}) Set<JobCareerFilter> careerFilters,
     @Default(<WorkRegion>{}) Set<WorkRegion> workRegions,
     @Default(<JobEmploymentType>{}) Set<JobEmploymentType> employmentTypes,
+    @Default(<FacilityType>{}) Set<FacilityType> facilityTypes,
     @Default(true) bool showClosed,
   }) = _JobFilter;
 

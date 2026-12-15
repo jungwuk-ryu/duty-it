@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the launcher shows the widget before it is added. Made up. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/DuitWidget.Header"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="내 일정" />
+
+        <TextView
+            style="@style/DuitWidget.Header"
+            android:text="3건" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/DuitWidget.Figure"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/widget_accent"
+        android:text="D-2" />
+
+    <TextView
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp"
+        android:text="채용 마감 · 12.18 금" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        style="@style/DuitWidget.Title"
+        android:text="병동 간호사 모집" />
+</LinearLayout>

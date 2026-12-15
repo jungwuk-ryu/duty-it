@@ -3,6 +3,7 @@ import 'package:duty_it/app/modules/job/widgets/filter/job_filter_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_career_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_closed_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_employment_section.dart';
+import 'package:duty_it/app/modules/job/widgets/filter/job_filter_facility_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_region_section.dart';
 import 'package:duty_it/app/widgets/filter_page_scaffold.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ class JobFilterView extends GetView<JobFilterViewController> {
       sections: const [
         JobFilterCareerSection(),
         JobFilterEmploymentSection(),
+        JobFilterFacilitySection(),
         JobFilterRegionSection(),
         JobFilterClosedSection(),
       ],
