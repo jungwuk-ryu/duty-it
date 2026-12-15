@@ -1,0 +1,135 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// The home-screen widgets the app has.
+enum HomeWidgetKind {
+  schedule('schedule', '내 일정'),
+  newJobs('new_jobs', '새 공고');
+
+  const HomeWidgetKind(this.code, this.displayName);
+
+  /// Its name to the native side, in links and in analytics.
+  final String code;
+  final String displayName;
+
+  static HomeWidgetKind? fromCode(Object? code) {
+    for (final kind in values) {
+      if (kind.code == code) return kind;
+    }
+    return null;
+  }
+}
+
+/// A widget on the home screen: which, and at what size.
+typedef InstalledWidget = ({HomeWidgetKind kind, String size});
+
+/// The native side of the home-screen widgets.
+///
+/// Widgets run without the app, so it leaves them files: the bookmarks to
+/// count down to, and the settings they load postings with. No file holds a
+/// login or anything that leads to one.
+class HomeWidgetPlatform {
+  HomeWidgetPlatform({
+    MethodChannel? channel,
+    TargetPlatform? platform,
+    Future<Directory> Function()? androidDirectory,
+  }) : _channel = channel ?? const MethodChannel(channelName),
+       _platform = platform ?? defaultTargetPlatform,
+       _androidDirectory = androidDirectory ?? _noBackupDirectory;
+
+  static const channelName = 'com.dutyit.app/widgets';
+
+  final MethodChannel _channel;
+  final TargetPlatform _platform;
+  final Future<Directory> Function() _androidDirectory;
+
+  bool get isSupported =>
+      !kIsWeb &&
+      (_platform == TargetPlatform.iOS || _platform == TargetPlatform.android);
+
+  Future<void> saveSchedule(Map<String, Object?> schedule) =>
+      _save('schedule', schedule);
+
+  Future<void> saveSettings(Map<String, Object?> settings) =>
+      _save('settings', settings);
+
+  /// iOS keeps the files where only native code can find them. On Android
+  /// the job that runs without the app has no channel of ours, so Dart
+  /// writes them itself; the widgets read them again when told, or at their
+  /// next update.
+  Future<void> _save(String name, Map<String, Object?> value) async {
+    final text = jsonEncode(value);
+    if (_platform == TargetPlatform.android) {
+      final directory = await _androidDirectory();
+      await directory.create(recursive: true);
+      // A widget may be reading: the file changes in one step.
+      final written = File('${directory.path}/$name.json.tmp');
+      await written.writeAsString(text, flush: true);
+      await written.rename('${directory.path}/$name.json');
+      await _send<void>('reload', {'file': name});
+    } else {
+      await _send<void>('save', {'file': name, 'text': text});
+    }
+  }
+
+  static Future<Directory> _noBackupDirectory() async {
+    final support = await getApplicationSupportDirectory();
+    return Directory('${support.parent.path}/no_backup/home_widget');
+  }
+
+  /// The job list showed every posting from [regions] and [facilities] as it
+  /// was at [at]; both are codes, empty for all of them.
+  Future<void> jobsSeen({
+    required DateTime at,
+    required String regions,
+    required String facilities,
+  }) => _send<void>('jobsSeen', {
+    'at': at.toUtc().toIso8601String(),
+    'regions': regions,
+    'facilities': facilities,
+  });
+
+  /// The widgets on the home screen now, or null if the system won't say.
+  Future<List<InstalledWidget>?> installed() async {
+    final values = await _send<List<Object?>>('installed');
+    if (values == null) return null;
+    return [
+      for (final value in values)
+        if (value is Map)
+          if (HomeWidgetKind.fromCode(value['kind']) case final kind?)
+            (kind: kind, size: '${value['size']}'),
+    ];
+  }
+
+  /// Whether the app can ask the system to add a widget, as some Android
+  /// launchers let it.
+  Future<bool> canPin() async => await _send<bool>('canPin') ?? false;
+
+  /// Asks the system to add a widget; it shows the person its own dialog.
+  Future<bool> pin(
+    HomeWidgetKind kind, {
+    String regions = '',
+    String facilities = '',
+  }) async =>
+      await _send<bool>('pin', {
+        'kind': kind.code,
+        'regions': regions,
+        'facilities': facilities,
+      }) ??
+      false;
+
+  Future<T?> _send<T>(String method, [Object? arguments]) async {
+    if (!isSupported) return null;
+    try {
+      return await _channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+}

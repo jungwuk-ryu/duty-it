@@ -6,6 +6,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -44,6 +45,11 @@ class SettingsViewController extends GetxController {
     final email = authService.appUser?.email;
     return isSignedIn && email != null && email.contains('@') ? email : null;
   }
+
+  /// Whether this system can have the app's home-screen widgets.
+  bool get hasHomeWidgets => HomeWidgetService.current?.isAvailable ?? false;
+
+  void openHomeWidgetSettings() => Get.toNamed(Routes.HOME_WIDGETS);
 
   // 북마크 알림
   bool get bookmarkNoti => settings?.bookmark ?? false;

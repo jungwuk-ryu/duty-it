@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/company/widgets/company_empty_state.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart';
 import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -55,9 +56,15 @@ class BookmarkView extends GetView<BookmarkViewController> {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: FoldSafeHeader(
-              child: ListPageIntro(
-                title: '내 북마크',
-                description: '다시 보고 싶은 행사, 채용 공고, 회사를 모아보세요.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListPageIntro(
+                    title: '내 북마크',
+                    description: '다시 보고 싶은 행사, 채용 공고, 회사를 모아보세요.',
+                  ),
+                  HomeWidgetBanner(),
+                ],
               ),
             ),
           ),

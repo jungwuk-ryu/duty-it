@@ -11,6 +11,10 @@ import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
+import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/firebase_options.dart';
@@ -63,6 +67,9 @@ void main() async {
 
   /* Siri: pages it opens wait for the main screen, as links do */
   SiriBridgeService.ensureRegistered();
+
+  /* Home-screen widgets: pages they open wait for the main screen too */
+  HomeWidgetService.ensureRegistered();
 
   runApp(
     GetMaterialApp(
@@ -162,6 +169,8 @@ Future<void> _initDeepLinks() async {
 }
 
 void _handleUri(Uri uri) {
+  if (HomeWidgetService.ensureRegistered().handleLink(uri)) return;
+
   final eventId = eventIdFromDeepLink(uri);
   if (eventId != null) {
     unawaited(EventDeepLinkService.ensureRegistered().openEvent(eventId));
@@ -256,6 +265,7 @@ Future<void> _backgroundJob() async {
     dotenv.load(fileName: ".env"),
     GetStorage.init(AuthService.storageBoxName),
     GetStorage.init(HomeViewCache.boxName),
+    GetStorage.init(HomeWidgetService.storageBoxName),
     _initFirebase(),
   ]);
 
@@ -267,16 +277,20 @@ Future<void> _backgroundJob() async {
   final subscription = auth.authStateChanges().listen((user) {
     if (user?.uid != uid) sessionChanged = true;
   });
+  bool isCurrent() => !sessionChanged && uid == auth.currentUser?.uid;
   ApiClient? headlessClient;
+  ApiClient client() =>
+      Get.isRegistered<ApiClient>()
+            ? Get.find<ApiClient>()
+            : headlessClient ??= ApiClient(background: true)
+        ..onStart();
   try {
+    await _refreshHomeWidget(uid: uid, client: client, isCurrent: isCurrent);
     await HomeViewCache().refresh(
       uid: uid,
-      isCurrent: () => !sessionChanged && uid == auth.currentUser?.uid,
+      isCurrent: isCurrent,
       load: (path) async {
-        final client = Get.isRegistered<ApiClient>()
-            ? Get.find<ApiClient>()
-            : (headlessClient = ApiClient(background: true)..onStart());
-        final result = await client.getEventsByUrl(path);
+        final result = await client().getEventsByUrl(path);
         return result is RequestSuccess<EventsResponse> ? result.data : null;
       },
     );
@@ -284,5 +298,31 @@ Future<void> _backgroundJob() async {
     await subscription.cancel();
     headlessClient?.onDelete();
     headlessClient?.dispose();
+  }
+}
+
+/// Bookmarks made on another device reach the schedule widget through this.
+Future<void> _refreshHomeWidget({
+  required String? uid,
+  required ApiClient Function() client,
+  required bool Function() isCurrent,
+}) async {
+  if (uid == null) return;
+  final platform = HomeWidgetPlatform();
+  if (!platform.isSupported) return;
+  try {
+    final store = WidgetScheduleStore(
+      platform: platform,
+      box: GetStorage(HomeWidgetService.storageBoxName),
+    );
+    if (store.owner == uid &&
+        !store.isOlderThan(HomeWidgetService.backgroundAge)) {
+      return;
+    }
+    final WidgetSchedule? schedule = await store.load(client());
+    if (schedule == null) return;
+    await store.save(schedule, owner: uid, isCurrent: isCurrent);
+  } catch (error, stack) {
+    await FirebaseCrashlytics.instance.recordError(error, stack, fatal: false);
   }
 }

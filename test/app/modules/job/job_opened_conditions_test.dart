@@ -8,8 +8,11 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/job_header.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -88,6 +91,22 @@ class _Settings extends FakeAppSettings {
   final jobSortingType = FakeSetting('salary');
 }
 
+class _Main extends GetxController implements MainViewController {
+  @override
+  final RxInt pageIndex = 0.obs;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Widgets extends HomeWidgetService {
+  _Widgets()
+    : super(platform: HomeWidgetPlatform(platform: TargetPlatform.macOS));
+  final seen = <JobFilter>[];
+
+  @override
+  void jobsSeen(JobFilter filter, {required DateTime at}) => seen.add(filter);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -104,6 +123,7 @@ void main() {
   late _Api api;
   late _Filters filters;
   late _Settings settings;
+  late _Widgets widgets;
   late FakeFirebaseAuth auth;
   late JobViewController jobs;
 
@@ -113,11 +133,14 @@ void main() {
     api = _Api();
     filters = _Filters()..updateFilter(own);
     settings = _Settings();
+    widgets = _Widgets();
     auth = FakeFirebaseAuth();
     Get.put<ApiClient>(api);
     Get.put<AuthService>(_Auth());
     Get.put<JobFilterService>(filters);
     Get.put<AppSettingsService>(settings);
+    Get.put<MainViewController>(_Main());
+    Get.put<HomeWidgetService>(widgets);
     jobs = Get.put<JobViewController>(_Jobs(auth: auth));
   });
 
@@ -169,6 +192,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(jobs.openedConditions, isNull);
     expect(api.calls.last, 'SALARY busan');
+  });
+
+  testWidgets('the list counts as seen once it is on screen', (tester) async {
+    final main = Get.find<MainViewController>();
+    await tester.pumpWidget(const GetMaterialApp(home: SizedBox()));
+    await tester.pumpAndSettle();
+    expect(widgets.seen, isEmpty);
+
+    // What the list had before the widget opened it was not looked at.
+    jobs.openWith(opened);
+    main.pageIndex.value = 1;
+    jobs.reportSeen();
+    expect(widgets.seen, isEmpty);
+    await tester.pumpAndSettle();
+    expect(widgets.seen, [opened.filter]);
+
+    // A search leaves postings out.
+    jobs.searchTextEditingController.text = '수술실';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(widgets.seen, hasLength(1));
   });
 
   testWidgets('the conditions stay reachable with large text', (tester) async {

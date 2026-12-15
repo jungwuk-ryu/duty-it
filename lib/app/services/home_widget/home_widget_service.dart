@@ -1,0 +1,527 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/enums/facility_type.dart';
+import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
+import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/widget_link.dart';
+import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
+import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
+import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/app/services/in_app_review_service.dart';
+import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+
+/// The app's side of its home-screen widgets: keeps what they show up to
+/// date, opens what is tapped on them, and offers to add them.
+class HomeWidgetService extends GetxService with WidgetsBindingObserver {
+  HomeWidgetService({
+    HomeWidgetPlatform? platform,
+    FirebaseAuth? auth,
+    GetStorage? box,
+    Future<WidgetSchedule?> Function(WidgetScheduleStore store)? loadSchedule,
+    void Function(WidgetLink link)? open,
+    Future<void> Function(HomeWidgetOffer offer)? presentOffer,
+    bool Function()? canPresent,
+    void Function(String name, Map<String, Object> parameters)? logEvent,
+    DateTime Function()? now,
+  }) : platform = platform ?? HomeWidgetPlatform(),
+       _firebaseAuth = auth,
+       _givenBox = box,
+       _loadSchedule = loadSchedule ?? _loadBookmarks,
+       _open = open ?? _openInApp,
+       _presentOffer = presentOffer ?? HomeWidgetOfferSheet.show,
+       _canPresent = canPresent ?? isScreenFree,
+       _logEvent = logEvent ?? _logAnalytics,
+       _now = now ?? DateTime.now;
+
+  static const storageBoxName = 'homeWidget';
+  static const _hideNamesKey = 'hideNames';
+  static const _installedKey = 'installed';
+
+  /// Coming back to the app loads the bookmarks again only after this long.
+  static const _resumeAge = Duration(minutes: 10);
+
+  /// The job that runs without the app loads them this often at most.
+  static const backgroundAge = Duration(hours: 6);
+
+  /// The kind of employer the new-postings widget follows unless told
+  /// otherwise.
+  static const defaultFacility = FacilityType.hospital;
+
+  final HomeWidgetPlatform platform;
+  final FirebaseAuth? _firebaseAuth;
+  final GetStorage? _givenBox;
+  final Future<WidgetSchedule?> Function(WidgetScheduleStore store)
+  _loadSchedule;
+  final void Function(WidgetLink link) _open;
+  final Future<void> Function(HomeWidgetOffer offer) _presentOffer;
+  final bool Function() _canPresent;
+  final void Function(String name, Map<String, Object> parameters) _logEvent;
+  final DateTime Function() _now;
+
+  FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
+
+  late final GetStorage _box;
+  late final WidgetScheduleStore _store;
+  late final HomeWidgetOffers _offers;
+  final _ready = Completer<void>();
+  StreamSubscription<User?>? _authSubscription;
+  Worker? _jobFilterWorker;
+  Timer? _refreshTimer;
+  Timer? _offerTimer;
+  String? _uid;
+  int _revision = 0;
+
+  bool _navigationReady = false;
+  WidgetLink? _pendingLink;
+
+  /// What the widget has, as last loaded while the app runs.
+  final Rxn<WidgetSchedule> schedule = Rxn();
+
+  /// The widgets on the home screen; null until the system says.
+  final Rxn<List<InstalledWidget>> installed = Rxn();
+
+  /// Whether the widgets leave out the names of hospitals and events.
+  final RxBool hidesNames = false.obs;
+
+  /// Whether the bookmark tab tells about the schedule widget.
+  final RxBool showsBanner = false.obs;
+
+  // Auth resets force-delete Get services; links outlive them.
+  static HomeWidgetService ensureRegistered() =>
+      Get.isRegistered<HomeWidgetService>()
+      ? Get.find<HomeWidgetService>()
+      : Get.put(HomeWidgetService(), permanent: true);
+
+  /// The registered service, for screens that tell it what changed.
+  static HomeWidgetService? get current => Get.isRegistered<HomeWidgetService>()
+      ? Get.find<HomeWidgetService>()
+      : null;
+
+  bool get isSupported => platform.isSupported;
+
+  /// Whether this system has room for the app's widgets.
+  bool get isAvailable => installed.value != null;
+
+  @override
+  void onInit() {
+    super.onInit();
+    if (!isSupported) return;
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    if (_givenBox == null) await GetStorage.init(storageBoxName);
+    _box = _givenBox ?? GetStorage(storageBoxName);
+    _store = WidgetScheduleStore(platform: platform, box: _box, now: _now);
+    _offers = HomeWidgetOffers(box: _box, now: _now);
+    hidesNames.value = _box.read<bool>(_hideNamesKey) ?? false;
+    _uid = _auth.currentUser?.uid;
+    _ready.complete();
+    if (isClosed) return;
+    // The app closed before it could take back another account's bookmarks.
+    if (_store.owner != null && _store.owner != _uid) await _store.clear();
+    if (isClosed) return;
+    _authSubscription = _auth.authStateChanges().listen((user) {
+      if (user?.uid == _uid) return;
+      _uid = user?.uid;
+      unawaited(_onAccountChanged());
+    });
+  }
+
+  @override
+  void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_authSubscription?.cancel());
+    _jobFilterWorker?.dispose();
+    _refreshTimer?.cancel();
+    _offerTimer?.cancel();
+    _navigationReady = false;
+    super.onClose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_navigationReady) return;
+    unawaited(refreshSchedule(olderThan: _resumeAge));
+    unawaited(refreshInstalled());
+  }
+
+  /// The main screen is up, with a session: the widgets get what the app has,
+  /// and what was tapped on them meanwhile opens.
+  void markNavigationReady() {
+    _navigationReady = true;
+    final pending = _pendingLink;
+    _pendingLink = null;
+    if (pending != null) _open(pending);
+    if (!isSupported) return;
+    _jobFilterWorker?.dispose();
+    if (Get.isRegistered<JobFilterService>()) {
+      _jobFilterWorker = debounce(
+        Get.find<JobFilterService>().filterRx,
+        (_) => _saveSettings(),
+        time: const Duration(milliseconds: 500),
+      );
+    }
+    unawaited(_saveSettings());
+    unawaited(refreshSchedule());
+    unawaited(refreshInstalled());
+  }
+
+  // ---------- Schedule ----------
+
+  static Future<WidgetSchedule?> _loadBookmarks(WidgetScheduleStore store) =>
+      store.load(Get.find<ApiClient>());
+
+  /// Loads the bookmarks for the widget, unless what it has is newer than
+  /// [olderThan]. Failing, the widget keeps what it has.
+  Future<bool> refreshSchedule({Duration? olderThan}) async {
+    if (!isSupported) return false;
+    await _ready.future;
+    if (isClosed) return false;
+    final uid = _auth.currentUser?.uid;
+    if (olderThan != null &&
+        _store.owner == uid &&
+        !_store.isOlderThan(olderThan)) {
+      return false;
+    }
+    final revision = ++_revision;
+    bool isCurrent() =>
+        !isClosed && revision == _revision && _auth.currentUser?.uid == uid;
+    try {
+      final loaded = uid == null
+          ? WidgetSchedule.signedOut(now: _now())
+          : await _loadSchedule(_store);
+      if (loaded == null ||
+          !await _store.save(loaded, owner: uid, isCurrent: isCurrent)) {
+        return false;
+      }
+      schedule.value = loaded;
+      if (uid != null) {
+        await _offers.noteFirstBookmarks(uid, any: loaded.items.isNotEmpty);
+      }
+      _updateBanner();
+      return true;
+    } catch (error, stack) {
+      developer.log(
+        'Failed to refresh the schedule widget',
+        error: error,
+        stackTrace: stack,
+      );
+      return false;
+    }
+  }
+
+  /// Takes this account's bookmarks off the home screen, before anything
+  /// else can be shown there.
+  Future<void> clear() async {
+    if (!isSupported) return;
+    await _ready.future;
+    _revision++;
+    _refreshTimer?.cancel();
+    _offerTimer?.cancel();
+    schedule.value = null;
+    showsBanner.value = false;
+    await _store.clear();
+  }
+
+  Future<void> _onAccountChanged() async {
+    await clear();
+    if (_navigationReady) await refreshSchedule();
+  }
+
+  /// A bookmark changed anywhere in the app, or through Siri.
+  void onBookmarkChanged({required bool isBookmarked, bool fromSiri = false}) {
+    if (!isSupported) return;
+    // Several in a row load once.
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 700), () async {
+      if (await refreshSchedule() && isBookmarked && !fromSiri) {
+        await _offerSchedule();
+      }
+    });
+  }
+
+  // ---------- Settings ----------
+
+  Future<void> setHidesNames(bool hides) async {
+    await _ready.future;
+    hidesNames.value = hides;
+    await _box.write(_hideNamesKey, hides);
+    await _saveSettings();
+  }
+
+  Future<void> _saveSettings() async {
+    await _ready.future;
+    if (isClosed) return;
+    final server = dotenv.isInitialized ? dotenv.env['server'] : null;
+    if (server == null) return;
+    final regions = Get.isRegistered<JobFilterService>()
+        ? Get.find<JobFilterService>().filter.workRegions
+        : const <WorkRegion>{};
+    await platform.saveSettings({
+      'version': WidgetSchedule.version,
+      'server': server,
+      'hidesNames': hidesNames.value,
+      'jobRegions': WidgetRegions.codes(regions),
+    });
+  }
+
+  // ---------- New postings ----------
+
+  /// The job list showed the newest postings under [filter] as of [at].
+  void jobsSeen(JobFilter filter, {required DateTime at}) {
+    // One that leaves out some employment types or careers has not shown all
+    // that a widget counts.
+    if (filter.careerFilters.isNotEmpty || filter.employmentTypes.isNotEmpty) {
+      return;
+    }
+    unawaited(
+      platform.jobsSeen(
+        at: at,
+        regions: WidgetRegions.codes(filter.workRegions),
+        facilities: WidgetText.facilityCodes(filter.facilityTypes),
+      ),
+    );
+  }
+
+  // ---------- Links ----------
+
+  /// Opens what [uri] says if it comes from a widget, or could.
+  bool handleLink(Uri uri) {
+    final link = WidgetLink.parse(uri);
+    if (link == null) return false;
+    if (WidgetLink.source(uri) case final from?) {
+      _logEvent('home_widget_open', {'from': from});
+    } else if (link is WidgetEventLink) {
+      return false; // A shared link, which has its own way in.
+    }
+    if (_navigationReady) {
+      _open(link);
+    } else {
+      _pendingLink = link;
+    }
+    return true;
+  }
+
+  static void _openInApp(WidgetLink link) {
+    switch (link) {
+      case WidgetEventLink(:final eventId):
+        unawaited(
+          PushNavigationService.ensureRegistered().open({'eventId': eventId}),
+        );
+      case WidgetJobLink(:final jobPostingId):
+        unawaited(
+          PushNavigationService.ensureRegistered().open({
+            'jobPostingId': jobPostingId,
+          }),
+        );
+      case WidgetJobListLink(:final regions, :final facilities, :final sort):
+        if (!Get.isRegistered<JobViewController>()) return;
+        Get.find<JobViewController>().openWith((
+          filter: JobFilter(
+            workRegions: regions,
+            facilityTypes: facilities,
+            showClosed: false,
+          ),
+          sort: sort,
+        ));
+        MainViewController.showTab(1);
+      case WidgetCalendarLink(:final day, :final bookmarksOnly):
+        MainViewController.showTab(3);
+        if (!Get.isRegistered<CalendarViewController>()) return;
+        Get.find<CalendarViewController>().openFor(
+          bookmarksOnly: bookmarksOnly,
+          day: day,
+        );
+      case WidgetBookmarksLink():
+        MainViewController.showTab(2);
+        if (!Get.isRegistered<BookmarkViewController>()) return;
+        Get.find<BookmarkViewController>().selectedTab = BookmarkContentTab.job;
+    }
+  }
+
+  // ---------- Adding widgets ----------
+
+  bool isInstalled(HomeWidgetKind kind) =>
+      installed.value?.any((widget) => widget.kind == kind) ?? false;
+
+  Future<void> refreshInstalled() async {
+    if (!isSupported) return;
+    await _ready.future;
+    final widgets = await platform.installed();
+    if (widgets == null || isClosed) return;
+    installed.value = widgets;
+    _updateBanner();
+
+    final counts = <String, int>{};
+    for (final (:kind, :size) in widgets) {
+      counts.update('${kind.code}_$size', (n) => n + 1, ifAbsent: () => 1);
+    }
+    final before = Map<String, Object?>.from(
+      _box.read<Map<String, dynamic>>(_installedKey) ?? const {},
+    );
+    for (final name in {...before.keys, ...counts.keys}) {
+      final last = before[name];
+      final change = (counts[name] ?? 0) - (last is int ? last : 0);
+      if (change == 0) continue;
+      _logEvent(change > 0 ? 'home_widget_added' : 'home_widget_removed', {
+        'widget': name,
+      });
+    }
+    await _box.write(_installedKey, counts);
+  }
+
+  /// Another introduction came up today: the widgets wait for another day.
+  Future<void> noteIntroduction() async {
+    if (!isSupported) return;
+    await _ready.future;
+    await _offers.markIntroduced();
+  }
+
+  bool _mayOffer(HomeWidgetKind kind) =>
+      !isClosed &&
+      installed.value != null &&
+      !isInstalled(kind) &&
+      !_offers.wasOffered(kind, _auth.currentUser?.uid) &&
+      !_offers.introducedToday &&
+      _canPresent();
+
+  Future<void> _offerSchedule() async {
+    final bookmarks = schedule.value;
+    if (bookmarks == null ||
+        bookmarks.items.length < 2 ||
+        bookmarks.upcoming(_now()) == null ||
+        _askedForReview ||
+        !_mayOffer(HomeWidgetKind.schedule)) {
+      return;
+    }
+    await _offer(const HomeWidgetOffer(HomeWidgetKind.schedule));
+  }
+
+  /// The job list now follows [filter], which the person just set.
+  void onJobFilterApplied(JobFilter filter) {
+    if (!isSupported ||
+        (filter.workRegions.isEmpty && filter.facilityTypes.isEmpty)) {
+      return;
+    }
+    // The list comes back and loads first.
+    _offerTimer?.cancel();
+    _offerTimer = Timer(const Duration(milliseconds: 1500), () async {
+      await _ready.future;
+      if (!_mayOffer(HomeWidgetKind.newJobs)) return;
+      await _offer(
+        HomeWidgetOffer(
+          HomeWidgetKind.newJobs,
+          regions: filter.workRegions,
+          facilities: filter.facilityTypes,
+        ),
+      );
+    });
+  }
+
+  /// From the bookmark tab's banner.
+  Future<void> openBannerOffer() =>
+      _offer(const HomeWidgetOffer(HomeWidgetKind.schedule));
+
+  Future<void> dismissBanner() async {
+    showsBanner.value = false;
+    _logOffer(HomeWidgetKind.schedule, 'dismissed');
+    await _offers.markOffered(HomeWidgetKind.schedule, _auth.currentUser?.uid);
+  }
+
+  Future<void> _offer(HomeWidgetOffer offer) async {
+    // However it closes, it does not come again.
+    await _offers.markOffered(offer.kind, _auth.currentUser?.uid);
+    await _offers.markIntroduced();
+    _updateBanner();
+    _logOffer(offer.kind, 'shown');
+    await _presentOffer(offer);
+  }
+
+  /// Adds the widget through the system's own dialog where there is one.
+  /// Otherwise the person has to, and is shown how.
+  Future<bool> add(HomeWidgetOffer offer) async {
+    _logOffer(offer.kind, 'accepted');
+    return await platform.canPin() &&
+        await platform.pin(
+          offer.kind,
+          regions: WidgetRegions.codes(offer.regions),
+          facilities: WidgetText.facilityCodes(offer.facilities),
+        );
+  }
+
+  void _logOffer(HomeWidgetKind kind, String action) =>
+      _logEvent('home_widget_offer', {'widget': kind.code, 'action': action});
+
+  void _updateBanner() {
+    final uid = _auth.currentUser?.uid;
+    showsBanner.value =
+        uid != null &&
+        installed.value != null &&
+        !isInstalled(HomeWidgetKind.schedule) &&
+        _offers.hadBookmarks(uid) &&
+        !_offers.wasOffered(HomeWidgetKind.schedule, uid) &&
+        schedule.value?.upcoming(_now()) != null;
+  }
+
+  bool get _askedForReview =>
+      Get.isRegistered<InAppReviewService>() &&
+      Get.find<InAppReviewService>().hasJustAsked;
+
+  /// Nothing else has the screen: no page the person went on to fill in, no
+  /// keyboard, dialog or sheet.
+  @visibleForTesting
+  static bool isScreenFree() {
+    final context = Get.context;
+    final navigator = Get.key.currentState;
+    if (context == null || navigator == null) return false;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    Route<dynamic>? top;
+    navigator.popUntil((route) {
+      top = route;
+      return true; // Only looks.
+    });
+    return (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
+        top is! PopupRoute &&
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorStateOfType<EditableTextState>() ==
+            null &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+  }
+
+  static void _logAnalytics(String name, Map<String, Object> parameters) =>
+      unawaited(
+        FirebaseAnalytics.instance.logEvent(name: name, parameters: parameters),
+      );
+}
+
+/// A widget to add, following [regions] and [facilities] if it lists
+/// postings.
+class HomeWidgetOffer {
+  const HomeWidgetOffer(
+    this.kind, {
+    this.regions = const {},
+    this.facilities = const {},
+  });
+
+  final HomeWidgetKind kind;
+  final Set<WorkRegion> regions;
+  final Set<FacilityType> facilities;
+}

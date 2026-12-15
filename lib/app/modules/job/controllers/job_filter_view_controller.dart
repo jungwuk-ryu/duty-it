@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_region_selection_bottom_modal.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
@@ -139,6 +140,7 @@ class JobFilterViewController extends GetxController {
   void onApplyButtonClicked() {
     service.updateFilter(filter);
     Get.back(result: true);
+    HomeWidgetService.current?.onJobFilterApplied(filter);
   }
 
   void showRegionSelectionBottomModal() {

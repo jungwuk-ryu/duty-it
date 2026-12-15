@@ -61,6 +61,7 @@ dependencies:
   background_fetch: ^1.5.0
   device_calendar_plus: ^0.3.3
   app_links: ^7.0.0
+  path_provider: ^2.1.5
   # Keep the prerelease API fixed while validating the shared glass surfaces.
   liquid_glass_renderer: 1.0.0-dev.2
 

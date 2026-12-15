@@ -6,11 +6,13 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -183,6 +185,7 @@ class JobViewController extends GetxController {
 
   /// Shows the whole list under [conditions] for now.
   void openWith(JobListConditions conditions) {
+    _loaded = null;
     searchTextEditingController.clear();
     if (selectedTab != JobTab.job) selectedTab = JobTab.job;
     if (openedConditions == conditions) {
@@ -330,6 +333,7 @@ class JobViewController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
+    if (clearPage) _loaded = null;
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -345,6 +349,7 @@ class JobViewController extends GetxController {
     }
 
     final filter = this.filter;
+    final askedAt = DateTime.now();
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -407,6 +412,12 @@ class JobViewController extends GetxController {
           ],
           hasNextPage: hasNext,
         );
+        if (clearPage) {
+          if (searchQuery.isEmpty && selectedTab == JobTab.job) {
+            _loaded = (at: askedAt, filter: filter);
+          }
+          reportSeen();
+        }
       }
     } catch (e, s) {
       hasError = true;
@@ -438,6 +449,21 @@ class JobViewController extends GetxController {
         pagingState = pagingState.copyWith(isLoading: false);
       }
     }
+  }
+
+  /// When the list on screen was asked for and under what filter, unless a
+  /// search leaves some of it out.
+  ({DateTime at, JobFilter filter})? _loaded;
+
+  /// The postings on screen are no longer new to the home-screen widgets.
+  void reportSeen() {
+    final loaded = _loaded;
+    if (loaded == null ||
+        !Get.isRegistered<MainViewController>() ||
+        Get.find<MainViewController>().pageIndex.value != 1) {
+      return;
+    }
+    HomeWidgetService.current?.jobsSeen(loaded.filter, at: loaded.at);
   }
 
   Future<void> onBookmarkButtonClick(Rx<JobPosting> jobRx) async {
