@@ -51,28 +51,39 @@ class HomeWidgetPlatform {
       !kIsWeb &&
       (_platform == TargetPlatform.iOS || _platform == TargetPlatform.android);
 
-  Future<void> saveSchedule(Map<String, Object?> schedule) =>
+  /// False if the phone could not keep it, as when it has no room left.
+  Future<bool> saveSchedule(Map<String, Object?> schedule) =>
       _save('schedule', schedule);
 
-  Future<void> saveSettings(Map<String, Object?> settings) =>
+  Future<bool> saveSettings(Map<String, Object?> settings) =>
       _save('settings', settings);
 
   /// iOS keeps the files where only native code can find them. On Android
   /// the job that runs without the app has no channel of ours, so Dart
   /// writes them itself; the widgets read them again when told, or at their
   /// next update.
-  Future<void> _save(String name, Map<String, Object?> value) async {
+  Future<bool> _save(String name, Map<String, Object?> value) async {
+    if (!isSupported) return false;
     final text = jsonEncode(value);
-    if (_platform == TargetPlatform.android) {
-      final directory = await _androidDirectory();
-      await directory.create(recursive: true);
-      // A widget may be reading: the file changes in one step.
-      final written = File('${directory.path}/$name.json.tmp');
-      await written.writeAsString(text, flush: true);
-      await written.rename('${directory.path}/$name.json');
-      await _send<void>('reload', {'file': name});
-    } else {
-      await _send<void>('save', {'file': name, 'text': text});
+    try {
+      if (_platform == TargetPlatform.android) {
+        final directory = await _androidDirectory();
+        await directory.create(recursive: true);
+        // A widget may be reading: the file changes in one step.
+        final written = File('${directory.path}/$name.json.tmp');
+        await written.writeAsString(text, flush: true);
+        await written.rename('${directory.path}/$name.json');
+        await _send<void>('reload', {'file': name});
+      } else {
+        await _channel.invokeMethod<void>('save', {'file': name, 'text': text});
+      }
+      return true;
+    } on FileSystemException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 

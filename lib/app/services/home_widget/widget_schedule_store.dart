@@ -89,14 +89,15 @@ class WidgetScheduleStore {
   }
 
   /// Hands [schedule] over, unless [isCurrent] says the account has changed
-  /// since it was loaded.
+  /// since it was loaded. Where that fails, the widget still has what it had,
+  /// and whose it is stays noted, so that it is tried again.
   Future<bool> save(
     WidgetSchedule schedule, {
     required String? owner,
     bool Function()? isCurrent,
   }) => _lock.synchronized(() async {
     if (isCurrent?.call() == false) return false;
-    await platform.saveSchedule(schedule.toJson());
+    if (!await platform.saveSchedule(schedule.toJson())) return false;
     if (owner == null) {
       await box.remove(_ownerKey);
     } else {

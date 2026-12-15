@@ -117,6 +117,7 @@ void main() {
   late List<String> events;
   late Future<WidgetSchedule?> Function() load;
   late bool isScreenFree;
+  late bool failsToSave;
 
   setUpAll(() => GetStorage.init('homeWidgetTest'));
 
@@ -132,6 +133,7 @@ void main() {
     offers = [];
     events = [];
     isScreenFree = true;
+    failsToSave = false;
     load = () async => WidgetSchedule.of([
       _job(1, closes: DateTime.utc(2026, 12, 18)),
       _job(2),
@@ -139,6 +141,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
           sent.add(call);
+          if (failsToSave && call.method == 'save') {
+            throw PlatformException(code: 'storage');
+          }
           return replies[call.method];
         });
   });
@@ -237,6 +242,23 @@ void main() {
       start();
       await settle();
       expect(saved('schedule').single['isSignedIn'], isFalse);
+    });
+
+    test('that could not be taken back is, at the next start', () async {
+      start().markNavigationReady();
+      await settle();
+
+      failsToSave = true;
+      auth.signInAs(null);
+      await settle();
+      failsToSave = false;
+      sent.clear();
+
+      Get.reset();
+      start();
+      await settle();
+      expect(saved('schedule').single['isSignedIn'], isFalse);
+      expect(saved('schedule').single['items'], isEmpty);
     });
 
     test('stays as it was if it cannot be loaded', () async {
@@ -532,6 +554,20 @@ void main() {
       '{"version":2}',
     );
     expect(sent.last.method, 'reload');
+  });
+
+  test('says so if Android has no room for a file', () async {
+    final directory = Directory.systemTemp.createTempSync('duit-widgets-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    // Where the folder should be, there is a file.
+    File('${directory.path}/home_widget').writeAsStringSync('');
+    final platform = HomeWidgetPlatform(
+      channel: _channel,
+      platform: TargetPlatform.android,
+      androidDirectory: () async => Directory('${directory.path}/home_widget'),
+    );
+    expect(await platform.saveSettings({'version': 1}), isFalse);
+    expect(sent, isEmpty);
   });
 
   group('loading the bookmarks', () {
