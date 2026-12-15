@@ -17,7 +17,8 @@ class JobFilterViewController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _filterRx.value = service.filter;
+    final opened = Get.arguments;
+    _filterRx.value = opened is JobFilter ? opened : service.filter;
   }
 
   List<JobCareerFilter> get careerFilters => JobCareerFilter.values;
@@ -137,7 +138,7 @@ class JobFilterViewController extends GetxController {
 
   void onApplyButtonClicked() {
     service.updateFilter(filter);
-    Get.back();
+    Get.back(result: true);
   }
 
   void showRegionSelectionBottomModal() {
