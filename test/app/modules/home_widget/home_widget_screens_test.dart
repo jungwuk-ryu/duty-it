@@ -177,7 +177,7 @@ void main() {
     await tester.tap(find.text('이름 가리기'));
     await tester.pumpAndSettle();
     expect(widgets.hidesNames.value, isTrue);
-    await tester.scrollUntilVisible(find.text('이름을 가린 공고'), -200);
+    await tester.scrollUntilVisible(find.text('이름을 가린 마감'), -200);
     expect(find.text('무지개병원 병동 간호사 모집'), findsNothing);
   });
 

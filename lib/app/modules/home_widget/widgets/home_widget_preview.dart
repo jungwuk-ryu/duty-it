@@ -69,14 +69,14 @@ class ScheduleWidgetPreview extends StatelessWidget {
               ),
             ),
             Text(
-              '${WidgetDayText.kind(item, next)} · ${next.dayText}',
+              '${WidgetDayText.kind(item, next, hidesName: hidesNames)} · ${next.dayText}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: colors.muted, fontSize: 12, height: 1.4),
             ),
             const Spacer(),
             Text(
-              hidesNames ? '이름을 가린 ${item.isEvent ? '행사' : '공고'}' : item.title,
+              hidesNames ? WidgetDayText.hiddenTitle(next) : item.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

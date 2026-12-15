@@ -282,11 +282,23 @@ abstract final class WidgetDayText {
     _ => 'D-$daysLeft',
   };
 
-  /// What the date is of.
-  static String kind(WidgetScheduleItem item, WidgetNextDate next) =>
-      switch (next.date.kind) {
-        WidgetDateKind.opens => '모집 시작',
-        WidgetDateKind.closes => item.isEvent ? '모집 마감' : '채용 마감',
-        WidgetDateKind.starts => '행사',
-      };
+  /// What the date is of. With names hidden, it leaves out that it is about
+  /// a job.
+  static String kind(
+    WidgetScheduleItem item,
+    WidgetNextDate next, {
+    bool hidesName = false,
+  }) => switch (next.date.kind) {
+    WidgetDateKind.opens => '모집 시작',
+    WidgetDateKind.closes when hidesName => '마감',
+    WidgetDateKind.closes => item.isEvent ? '모집 마감' : '채용 마감',
+    WidgetDateKind.starts => '행사',
+  };
+
+  /// Stands for the title when names are hidden.
+  static String hiddenTitle(WidgetNextDate next) => switch (next.date.kind) {
+    WidgetDateKind.opens => '이름을 가린 모집',
+    WidgetDateKind.closes => '이름을 가린 마감',
+    WidgetDateKind.starts => '이름을 가린 행사',
+  };
 }
