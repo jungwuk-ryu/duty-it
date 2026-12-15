@@ -229,6 +229,41 @@ final class DuitSiriTests: XCTestCase {
       "주최: ?\n행사 상세: https://www.dutyit.net/visitEvent/7?openIn=app")
   }
 
+  @available(iOS 26.0, *)
+  @MainActor
+  func testCardButtonsSayWhyNothingChanged() {
+    XCTAssertEqual(
+      DuitSnippetNotice.text(for: DuitSiriError.signInRequired), "듀잇 앱에서 로그인하면 북마크할 수 있어요.")
+    XCTAssertEqual(DuitSnippetNotice.text(for: DuitSiriError.server("마감된 행사예요.")), "마감된 행사예요.")
+    // Siri's own words ask to say it again, which does not fit a button.
+    let retry = "북마크를 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요."
+    XCTAssertEqual(DuitSnippetNotice.text(for: DuitSiriError.accountChanged), retry)
+    XCTAssertEqual(DuitSnippetNotice.text(for: URLError(.timedOut)), retry)
+
+    let item = DuitSnippetNotice.Item.event(-1)
+    DuitSnippetNotice.record(DuitSiriError.offline, for: item)
+    XCTAssertEqual(
+      DuitSnippetNotice.text(item), "인터넷에 연결되어 있지 않아 북마크를 바꾸지 못했어요.")
+    XCTAssertNil(DuitSnippetNotice.text(.jobPosting(-1)))
+    // A tap that worked, or was given up, takes the notice away.
+    DuitSnippetNotice.record(CancellationError(), for: item)
+    XCTAssertNil(DuitSnippetNotice.text(item))
+    DuitSnippetNotice.record(DuitSiriError.offline, for: item)
+    DuitSnippetNotice.record(nil, for: item)
+    XCTAssertNil(DuitSnippetNotice.text(item))
+  }
+
+  @available(iOS 26.0, *)
+  func testCardsShowBookmarksOnlyFromTheAccountsOwnCopies() throws {
+    let given = try [1, 2, 3].map { try XCTUnwrap(DuitEvent(json: ["id": $0, "title": "given"])) }
+    var latest = try XCTUnwrap(DuitEvent(json: ["id": 2, "title": "latest", "isBookmarked": true]))
+    latest.title = "latest"
+    let items = DuitSnippetData.items(given, latest: [latest])
+    XCTAssertEqual(items.map(\.id), [1, 2, 3])
+    XCTAssertEqual(items.map(\.record.title), ["given", "latest", "given"])
+    XCTAssertEqual(items.map(\.isCurrent), [false, true, false])
+  }
+
   func testListRowsReadAsBefore() throws {
     let event = try XCTUnwrap(
       DuitEvent(json: [

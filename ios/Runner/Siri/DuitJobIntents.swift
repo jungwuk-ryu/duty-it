@@ -63,8 +63,9 @@ struct SearchJobPostingsIntent: AppIntent {
     }
   }
 
+  // From iOS 26 the list has buttons; older systems show it as a picture.
   func perform() async throws
-    -> some IntentResult & ReturnsValue<[JobPostingEntity]> & ProvidesDialog & ShowsSnippetView
+    -> some IntentResult & ReturnsValue<[JobPostingEntity]> & ProvidesDialog
   {
     var query = DuitServer.JobQuery()
     query.keyword = keyword
@@ -85,10 +86,17 @@ struct SearchJobPostingsIntent: AppIntent {
       [quoted(posting.title), posting.companyName, posting.deadlineText(now: now)]
         .filter { !$0.isEmpty }.joined(separator: ", ")
     }
+    let value = postings.map(JobPostingEntity.init)
+    let dialog = IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)")
+    let emptyText = "조건에 맞는 채용공고가 없어요."
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog,
+        snippetIntent: JobPostingListSnippetIntent(jobPostings: value, emptyText: emptyText))
+    }
     return .result(
-      value: postings.map(JobPostingEntity.init),
-      dialog: IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)"),
-      view: DuitListSnippet(jobPostings: postings, emptyText: "조건에 맞는 채용공고가 없어요.", now: now))
+      value: value, dialog: dialog,
+      view: DuitListSnippet(jobPostings: postings, emptyText: emptyText, now: now))
   }
 }
 
@@ -112,8 +120,9 @@ struct BookmarkedJobDeadlinesIntent: AppIntent {
     }
   }
 
+  // From iOS 26 the list has buttons; older systems show it as a picture.
   func perform() async throws
-    -> some IntentResult & ReturnsValue<[JobPostingEntity]> & ProvidesDialog & ShowsSnippetView
+    -> some IntentResult & ReturnsValue<[JobPostingEntity]> & ProvidesDialog
   {
     var query = DuitServer.JobQuery()
     query.bookmarked = true
@@ -142,11 +151,17 @@ struct BookmarkedJobDeadlinesIntent: AppIntent {
     let spoken = DuitSpeech.list(postings) {
       "\(quoted($0.title)), \($0.deadlineText(now: now))"
     }
+    let value = postings.map(JobPostingEntity.init)
+    let dialog = IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)")
+    let emptyText = "마감되지 않은 북마크 공고가 없어요."
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog,
+        snippetIntent: JobPostingListSnippetIntent(jobPostings: value, emptyText: emptyText))
+    }
     return .result(
-      value: postings.map(JobPostingEntity.init),
-      dialog: IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)"),
-      view: DuitListSnippet(
-        jobPostings: postings, emptyText: "마감되지 않은 북마크 공고가 없어요.", now: now))
+      value: value, dialog: dialog,
+      view: DuitListSnippet(jobPostings: postings, emptyText: emptyText, now: now))
   }
 }
 
@@ -168,7 +183,7 @@ struct JobPostingDetailsIntent: AppIntent {
   }
 
   func perform() async throws
-    -> some IntentResult & ReturnsValue<JobPostingEntity> & ProvidesDialog & ShowsSnippetView
+    -> some IntentResult & ReturnsValue<JobPostingEntity> & ProvidesDialog
   {
     guard let record = try await DuitEntityStore.shared.jobPostings(ids: [jobPosting.id]).first
     else { throw DuitSiriError.jobPostingNotFound }
@@ -180,10 +195,15 @@ struct JobPostingDetailsIntent: AppIntent {
     if let salary = record.salary { facts.append("급여는 \(salary)") }
     facts.append(record.deadlineText(now: now))
     let spoken = "\(quoted(record.title)): \(facts.joined(separator: ", "))."
+    let value = JobPostingEntity(record)
+    let dialog = IntentDialog(full: "\(spoken)", supporting: "\(record.deadlineText(now: now))")
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog,
+        snippetIntent: JobPostingCardSnippetIntent(jobPosting: value))
+    }
     return .result(
-      value: JobPostingEntity(record),
-      dialog: IntentDialog(full: "\(spoken)", supporting: "\(record.deadlineText(now: now))"),
-      view: DuitCardSnippet(jobPosting: record, now: now))
+      value: value, dialog: dialog, view: DuitCardSnippet(jobPosting: record, now: now))
   }
 }
 
@@ -213,28 +233,23 @@ struct BookmarkJobPostingIntent: AppIntent {
   func perform() async throws
     -> some IntentResult & ReturnsValue<JobPostingEntity> & ProvidesDialog
   {
-    let server = DuitServer.shared
-    guard var record = try await server.jobPosting(id: jobPosting.id, access: .required) else {
-      throw DuitSiriError.jobPostingNotFound
-    }
+    let (record, changed) = try await DuitBookmarks.setJobPosting(
+      id: jobPosting.id, to: isBookmarked)
     let title = quoted(record.title)
-    if record.isBookmarked == isBookmarked {
+    let dialog: IntentDialog =
+      switch (changed, record.isBookmarked) {
+      case (false, true): "\(title) 공고는 이미 북마크되어 있어요."
+      case (false, false): "\(title) 공고는 북마크되어 있지 않아요."
+      case (true, true): "\(title) 공고를 북마크했어요."
+      case (true, false): "\(title) 공고의 북마크를 해제했어요."
+      }
+    let value = JobPostingEntity(record)
+    // From iOS 26 the card can take the bookmark back off.
+    if #available(iOS 26.0, *) {
       return .result(
-        value: JobPostingEntity(record),
-        dialog: isBookmarked
-          ? "\(title) 공고는 이미 북마크되어 있어요."
-          : "\(title) 공고는 북마크되어 있지 않아요.")
+        value: value, dialog: dialog,
+        snippetIntent: JobPostingCardSnippetIntent(jobPosting: value))
     }
-    var state = try await server.toggleJobBookmark(id: record.id)
-    if state != isBookmarked {
-      state = try await server.toggleJobBookmark(id: record.id)
-    }
-    record.isBookmarked = state
-    await DuitSiriSync.jobBookmarkChanged(record)
-    return .result(
-      value: JobPostingEntity(record),
-      dialog: state
-        ? "\(title) 공고를 북마크했어요."
-        : "\(title) 공고의 북마크를 해제했어요.")
+    return .result(value: value, dialog: dialog)
   }
 }

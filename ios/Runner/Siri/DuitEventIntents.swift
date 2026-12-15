@@ -71,9 +71,8 @@ struct SearchEventsIntent: AppIntent {
     }
   }
 
-  func perform() async throws
-    -> some IntentResult & ReturnsValue<[EventEntity]> & ProvidesDialog & ShowsSnippetView
-  {
+  // From iOS 26 the list has buttons; older systems show it as a picture.
+  func perform() async throws -> some IntentResult & ReturnsValue<[EventEntity]> & ProvidesDialog {
     var query = DuitServer.EventQuery()
     query.keyword = keyword
     query.types = category.map { [$0.rawValue] } ?? []
@@ -94,10 +93,17 @@ struct SearchEventsIntent: AppIntent {
       events.isEmpty
       ? "조건에 맞는 \(kind)행사를 찾지 못했어요." : "\(kind)행사 \(events.count)개를 찾았어요."
     let spoken = DuitSpeech.list(events) { "\(quoted($0.title)), \($0.statusText(now: now))" }
+    let value = events.map(EventEntity.init)
+    let dialog = IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)")
+    let emptyText = "조건에 맞는 행사가 없어요."
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog,
+        snippetIntent: EventListSnippetIntent(events: value, emptyText: emptyText))
+    }
     return .result(
-      value: events.map(EventEntity.init),
-      dialog: IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)"),
-      view: DuitListSnippet(events: events, emptyText: "조건에 맞는 행사가 없어요.", now: now))
+      value: value, dialog: dialog,
+      view: DuitListSnippet(events: events, emptyText: emptyText, now: now))
   }
 }
 
@@ -123,9 +129,8 @@ struct ClosingSoonEventsIntent: AppIntent {
     }
   }
 
-  func perform() async throws
-    -> some IntentResult & ReturnsValue<[EventEntity]> & ProvidesDialog & ShowsSnippetView
-  {
+  // From iOS 26 the list has buttons; older systems show it as a picture.
+  func perform() async throws -> some IntentResult & ReturnsValue<[EventEntity]> & ProvidesDialog {
     var query = DuitServer.EventQuery()
     query.types = category.map { [$0.rawValue] } ?? []
     query.recruitingOnly = true
@@ -139,10 +144,17 @@ struct ClosingSoonEventsIntent: AppIntent {
       ? "지금 모집 중인 행사가 없어요."
       : "모집 마감이 가까운 행사 \(events.count)개예요."
     let spoken = DuitSpeech.list(events) { "\(quoted($0.title)), \($0.statusText(now: now))" }
+    let value = events.map(EventEntity.init)
+    let dialog = IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)")
+    let emptyText = "지금 모집 중인 행사가 없어요."
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog,
+        snippetIntent: EventListSnippetIntent(events: value, emptyText: emptyText))
+    }
     return .result(
-      value: events.map(EventEntity.init),
-      dialog: IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)"),
-      view: DuitListSnippet(events: events, emptyText: "지금 모집 중인 행사가 없어요.", now: now))
+      value: value, dialog: dialog,
+      view: DuitListSnippet(events: events, emptyText: emptyText, now: now))
   }
 }
 
@@ -166,9 +178,8 @@ struct UpcomingBookmarkedEventsIntent: AppIntent {
     }
   }
 
-  func perform() async throws
-    -> some IntentResult & ReturnsValue<[EventEntity]> & ProvidesDialog & ShowsSnippetView
-  {
+  // From iOS 26 the list has buttons; older systems show it as a picture.
+  func perform() async throws -> some IntentResult & ReturnsValue<[EventEntity]> & ProvidesDialog {
     var query = DuitServer.EventQuery()
     query.bookmarked = true
     query.field = EventSort.startSoon.field
@@ -183,10 +194,17 @@ struct UpcomingBookmarkedEventsIntent: AppIntent {
     let spoken = DuitSpeech.list(events) {
       "\(quoted($0.title)), \($0.periodText(now: now) ?? $0.statusText(now: now))"
     }
+    let value = events.map(EventEntity.init)
+    let dialog = IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)")
+    let emptyText = "다가오는 북마크 행사가 없어요."
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog,
+        snippetIntent: EventListSnippetIntent(events: value, emptyText: emptyText))
+    }
     return .result(
-      value: events.map(EventEntity.init),
-      dialog: IntentDialog(full: "\(DuitSpeech.join(found, spoken))", supporting: "\(found)"),
-      view: DuitListSnippet(events: events, emptyText: "다가오는 북마크 행사가 없어요.", now: now))
+      value: value, dialog: dialog,
+      view: DuitListSnippet(events: events, emptyText: emptyText, now: now))
   }
 }
 
@@ -207,9 +225,7 @@ struct EventDetailsIntent: AppIntent {
     Summary("\(\.$event) 정보 확인")
   }
 
-  func perform() async throws
-    -> some IntentResult & ReturnsValue<EventEntity> & ProvidesDialog & ShowsSnippetView
-  {
+  func perform() async throws -> some IntentResult & ReturnsValue<EventEntity> & ProvidesDialog {
     guard let record = try await DuitEntityStore.shared.events(ids: [event.id]).first else {
       throw DuitSiriError.eventNotFound
     }
@@ -224,10 +240,13 @@ struct EventDetailsIntent: AppIntent {
       facts.isEmpty
       ? "\(quoted(record.title)) 행사는 \(record.statusText(now: now))이에요."
       : "\(quoted(record.title)) 행사의 \(facts.joined(separator: ", "))이에요."
-    return .result(
-      value: EventEntity(record),
-      dialog: IntentDialog(full: "\(spoken)", supporting: "\(record.statusText(now: now))"),
-      view: DuitCardSnippet(event: record, now: now))
+    let value = EventEntity(record)
+    let dialog = IntentDialog(full: "\(spoken)", supporting: "\(record.statusText(now: now))")
+    if #available(iOS 26.0, *) {
+      return .result(
+        value: value, dialog: dialog, snippetIntent: EventCardSnippetIntent(event: value))
+    }
+    return .result(value: value, dialog: dialog, view: DuitCardSnippet(event: record, now: now))
   }
 }
 
@@ -263,31 +282,22 @@ struct BookmarkEventIntent: AppIntent {
   }
 
   func perform() async throws -> some IntentResult & ReturnsValue<EventEntity> & ProvidesDialog {
-    let server = DuitServer.shared
-    // The account's own state, not a copy: the server only toggles.
-    guard var record = try await server.event(id: event.id, access: .required) else {
-      throw DuitSiriError.eventNotFound
-    }
+    let (record, changed) = try await DuitBookmarks.setEvent(id: event.id, to: isBookmarked)
     let title = quoted(record.title)
-    if record.isBookmarked == isBookmarked {
+    let dialog: IntentDialog =
+      switch (changed, record.isBookmarked) {
+      case (false, true): "\(title) 행사는 이미 북마크되어 있어요."
+      case (false, false): "\(title) 행사는 북마크되어 있지 않아요."
+      case (true, true): "\(title) 행사를 북마크했어요."
+      case (true, false): "\(title) 행사의 북마크를 해제했어요."
+      }
+    let value = EventEntity(record)
+    // From iOS 26 the card can take the bookmark back off.
+    if #available(iOS 26.0, *) {
       return .result(
-        value: EventEntity(record),
-        dialog: isBookmarked
-          ? "\(title) 행사는 이미 북마크되어 있어요."
-          : "\(title) 행사는 북마크되어 있지 않아요.")
+        value: value, dialog: dialog, snippetIntent: EventCardSnippetIntent(event: value))
     }
-    var state = try await server.toggleEventBookmark(id: record.id)
-    if state != isBookmarked {
-      // Changed elsewhere in the meantime: one more toggle settles it.
-      state = try await server.toggleEventBookmark(id: record.id)
-    }
-    record.isBookmarked = state
-    await DuitSiriSync.eventBookmarkChanged(record)
-    return .result(
-      value: EventEntity(record),
-      dialog: state
-        ? "\(title) 행사를 북마크했어요."
-        : "\(title) 행사의 북마크를 해제했어요.")
+    return .result(value: value, dialog: dialog)
   }
 }
 
@@ -317,7 +327,7 @@ struct AddEventToCalendarIntent: AppIntent, ForegroundContinuableIntent {
     self.event = event
   }
 
-  func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+  func perform() async throws -> some IntentResult & ProvidesDialog {
     guard let record = try await DuitEntityStore.shared.events(ids: [event.id]).first else {
       throw DuitSiriError.eventNotFound
     }
@@ -334,9 +344,13 @@ struct AddEventToCalendarIntent: AppIntent, ForegroundContinuableIntent {
       saved.alreadyAdded
       ? "\(title) 행사는 이미 \(saved.calendarTitle) 캘린더에 있어요."
       : "\(title) 행사를 \(saved.calendarTitle) 캘린더에 추가했어요.\(when)"
-    return .result(
-      dialog: dialog,
-      view: DuitCardSnippet(event: record, status: saved.alreadyAdded ? "이미 추가됨" : "캘린더에 추가함"))
+    let status = saved.alreadyAdded ? "이미 추가됨" : "캘린더에 추가함"
+    if #available(iOS 26.0, *) {
+      return .result(
+        dialog: dialog,
+        snippetIntent: EventCardSnippetIntent(event: EventEntity(record), status: status))
+    }
+    return .result(dialog: dialog, view: DuitCardSnippet(event: record, status: status))
   }
 
   /// Asks for full calendar access, which the app's calendar needs too. The

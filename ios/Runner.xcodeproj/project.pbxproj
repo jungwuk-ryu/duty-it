@@ -29,6 +29,7 @@
 		D51700000000000000000209 /* DuitSiriBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000000109 /* DuitSiriBridge.swift */; };
 		D5170000000000000000020A /* DuitSpotlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000010A /* DuitSpotlight.swift */; };
 		D5170000000000000000020B /* DuitCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000010B /* DuitCalendar.swift */; };
+		D5170000000000000000020C /* DuitSnippetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000010C /* DuitSnippetIntents.swift */; };
 		D5170000000000000000A201 /* DuitSiriTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000A101 /* DuitSiriTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -92,6 +93,7 @@
 		D51700000000000000000109 /* DuitSiriBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSiriBridge.swift; sourceTree = "<group>"; };
 		D5170000000000000000010A /* DuitSpotlight.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSpotlight.swift; sourceTree = "<group>"; };
 		D5170000000000000000010B /* DuitCalendar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCalendar.swift; sourceTree = "<group>"; };
+		D5170000000000000000010C /* DuitSnippetIntents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSnippetIntents.swift; sourceTree = "<group>"; };
 		D5170000000000000000A101 /* DuitSiriTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSiriTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -210,6 +212,7 @@
 				D51700000000000000000109 /* DuitSiriBridge.swift */,
 				D5170000000000000000010A /* DuitSpotlight.swift */,
 				D5170000000000000000010B /* DuitCalendar.swift */,
+				D5170000000000000000010C /* DuitSnippetIntents.swift */,
 			);
 			path = Siri;
 			sourceTree = "<group>";
@@ -461,6 +464,7 @@
 				D51700000000000000000209 /* DuitSiriBridge.swift in Sources */,
 				D5170000000000000000020A /* DuitSpotlight.swift in Sources */,
 				D5170000000000000000020B /* DuitCalendar.swift in Sources */,
+				D5170000000000000000020C /* DuitSnippetIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

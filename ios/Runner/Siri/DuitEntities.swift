@@ -387,6 +387,15 @@ actor DuitEntityStore {
     jobPostings[id] = saved
   }
 
+  /// Drops a copy that may no longer be true, so the next read loads it.
+  func forgetEvent(id: Int) {
+    events[id] = nil
+  }
+
+  func forgetJobPosting(id: Int) {
+    jobPostings[id] = nil
+  }
+
   func clear() {
     events.removeAll()
     jobPostings.removeAll()
@@ -438,5 +447,70 @@ actor DuitEntityStore {
     }
     if records.isEmpty, gone.isEmpty, let lastError { throw lastError }
     return (records, gone)
+  }
+}
+
+// MARK: - Bookmarks
+
+/// Sets a bookmark for the signed-in account, from a Siri request or a
+/// button on Siri's cards.
+@available(iOS 17.0, *)
+enum DuitBookmarks {
+  /// The event as it now is, and whether this changed its bookmark.
+  static func setEvent(id: Int, to isBookmarked: Bool) async throws
+    -> (event: DuitEvent, changed: Bool)
+  {
+    let server = DuitServer.shared
+    // The account's own state, not a copy: the server only toggles.
+    guard var record = try await server.event(id: id, access: .required) else {
+      throw DuitSiriError.eventNotFound
+    }
+    guard record.isBookmarked != isBookmarked else {
+      // Siri's copy may be older: a card shows it next.
+      await DuitEntityStore.shared.remember([record])
+      return (record, false)
+    }
+    var state: Bool
+    do {
+      state = try await server.toggleEventBookmark(id: record.id)
+      if state != isBookmarked {
+        // Changed elsewhere in the meantime: one more toggle settles it.
+        state = try await server.toggleEventBookmark(id: record.id)
+      }
+    } catch {
+      // The server may have toggled before the answer was lost.
+      await DuitEntityStore.shared.forgetEvent(id: id)
+      throw error
+    }
+    record.isBookmarked = state
+    await DuitSiriSync.eventBookmarkChanged(record)
+    return (record, true)
+  }
+
+  /// The posting as it now is, and whether this changed its bookmark.
+  static func setJobPosting(id: Int, to isBookmarked: Bool) async throws
+    -> (jobPosting: DuitJobPosting, changed: Bool)
+  {
+    let server = DuitServer.shared
+    guard var record = try await server.jobPosting(id: id, access: .required) else {
+      throw DuitSiriError.jobPostingNotFound
+    }
+    guard record.isBookmarked != isBookmarked else {
+      await DuitEntityStore.shared.remember([record])
+      return (record, false)
+    }
+    var state: Bool
+    do {
+      state = try await server.toggleJobBookmark(id: record.id)
+      if state != isBookmarked {
+        state = try await server.toggleJobBookmark(id: record.id)
+      }
+    } catch {
+      await DuitEntityStore.shared.forgetJobPosting(id: id)
+      throw error
+    }
+    record.isBookmarked = state
+    await DuitSiriSync.jobBookmarkChanged(record)
+    return (record, true)
   }
 }
