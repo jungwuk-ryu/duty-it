@@ -132,6 +132,11 @@
       "name": "until it hires, in many regions",
       "json": {"id": 8313, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "온요양병원"}, "receiptCloseDt": "채용시까지", "workRegion": "서울,부산,대구,인천", "postedAt": "2026-12-14T00:00:00", "expiresAt": null, "createdAt": "2026-12-14T12:01:00"},
       "expected": {"id": 8313, "title": "간호사 모집", "organization": "온요양병원", "facility": "CARE_HOSPITAL", "region": "서울 외 3곳", "deadline": null, "postedAt": "2026-12-14T00:00", "createdAt": "2026-12-14T12:01"}
+    },
+    {
+      "name": "in the region that took in two",
+      "json": {"id": 8374, "isActive": true, "wantedTitle": "2024년 신규 및 경력직 간호사 채용공고", "company": {"corpNm": "세안종합병원"}, "receiptCloseDt": null, "workRegion": "(58642)  전남광주통합특별시 목포시 영산로 519", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8374, "title": "2024년 신규 및 경력직 간호사 채용공고", "organization": "세안종합병원", "facility": "HOSPITAL", "region": "전남광주 목포시", "deadline": null, "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
     }
   ],
   "newPostings": {

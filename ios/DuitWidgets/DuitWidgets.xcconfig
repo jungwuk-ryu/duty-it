@@ -1,0 +1,2 @@
+// The app's version and build number, which the extension must share.
+#include? "../Flutter/Generated.xcconfig"
