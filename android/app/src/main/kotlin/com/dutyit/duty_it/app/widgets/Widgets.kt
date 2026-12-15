@@ -14,12 +14,13 @@ import android.widget.RemoteViews
 
 /** The widgets on the home screen: draws them, and sees that they are drawn again in time. */
 internal class Widgets(private val context: Context) {
-    private val manager = AppWidgetManager.getInstance(context)
+    /** Null on a phone that has no room for widgets at all. */
+    private val manager: AppWidgetManager? = AppWidgetManager.getInstance(context)
     private val store = WidgetStore.of(context)
     private val loader = WidgetLoader(store)
 
     private fun ids(provider: Class<out AppWidgetProvider>): IntArray =
-        manager.getAppWidgetIds(ComponentName(context, provider))
+        manager?.getAppWidgetIds(ComponentName(context, provider)) ?: IntArray(0)
 
     private val scheduleIds get() = ids(DuitScheduleWidget::class.java)
     private val newJobsIds get() = ids(DuitNewJobsWidget::class.java)
@@ -49,8 +50,9 @@ internal class Widgets(private val context: Context) {
         if (needsLoad(now)) startLoad(hurries)
     }
 
-    private fun draw(id: Int, views: (Bundle) -> RemoteViews) =
-        manager.updateAppWidget(id, views(manager.getAppWidgetOptions(id)))
+    private fun draw(id: Int, views: (Bundle) -> RemoteViews) {
+        manager?.updateAppWidget(id, views(manager.getAppWidgetOptions(id)))
+    }
 
     fun scheduleFace(now: Long): ScheduleFace {
         val schedule = store.schedule ?: return ScheduleFace.unopened

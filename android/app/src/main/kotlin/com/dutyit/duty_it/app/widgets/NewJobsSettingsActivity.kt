@@ -31,7 +31,7 @@ class NewJobsSettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
         id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        val widget = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider
+        val widget = AppWidgetManager.getInstance(this)?.getAppWidgetInfo(id)?.provider
         if (widget != ComponentName(this, DuitNewJobsWidget::class.java)) return finish()
 
         setContentView(R.layout.widget_settings)

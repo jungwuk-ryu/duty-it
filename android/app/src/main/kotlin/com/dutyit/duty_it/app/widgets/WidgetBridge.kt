@@ -17,7 +17,8 @@ import io.flutter.plugin.common.MethodChannel
  * writes what they show itself, where [WidgetStore] reads it.
  */
 internal class WidgetBridge(private val context: Context) : MethodChannel.MethodCallHandler {
-    private val manager = AppWidgetManager.getInstance(context)
+    /** Null on a phone that has no room for widgets at all. */
+    private val manager: AppWidgetManager? = AppWidgetManager.getInstance(context)
     private val kinds = mapOf(
         "schedule" to ComponentName(context, DuitScheduleWidget::class.java),
         "new_jobs" to ComponentName(context, DuitNewJobsWidget::class.java),
@@ -45,8 +46,11 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
                 result.success(null)
             }
             "installed" -> result.success(
-                kinds.flatMap { (kind, provider) ->
-                    manager.getAppWidgetIds(provider).map { mapOf("kind" to kind, "size" to size(it)) }
+                manager?.let {
+                    kinds.flatMap { (kind, provider) ->
+                        it.getAppWidgetIds(provider)
+                            .map { id -> mapOf("kind" to kind, "size" to size(it.getAppWidgetOptions(id))) }
+                    }
                 },
             )
             "canPin" -> result.success(canPin)
@@ -55,19 +59,20 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
         }
     }
 
-    private fun size(id: Int): String {
-        val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+    private fun size(options: Bundle): String {
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         return if (width >= WidgetViews.WIDE) "medium" else "small"
     }
 
     private val canPin: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.isRequestPinAppWidgetSupported
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager?.isRequestPinAppWidgetSupported == true
 
     /** Asks the launcher to add a widget; it asks the person. */
     private fun pin(call: MethodCall): Boolean {
         val kind = call.argument<String>("kind")
         val provider = kinds[kind] ?: return false
-        if (!canPin || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        if (manager == null || !canPin || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val added = Intent(context, WidgetAdded::class.java)
             .putExtra(WidgetAdded.REGIONS, call.argument<String>("regions"))
             .putExtra(WidgetAdded.FACILITIES, call.argument<String>("facilities"))
