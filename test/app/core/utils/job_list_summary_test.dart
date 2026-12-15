@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('job card location uses a short region and district', () {
     expect(JobListSummary.location('(27191) 충청북도 제천시 북부로13길 94'), '충북 제천시');
+    expect(
+      JobListSummary.location('(58642)  전남광주통합특별시 목포시 영산로 519'),
+      '전남광주 목포시',
+    );
   });
 
   test('job card career uses the same wording as the web', () {
