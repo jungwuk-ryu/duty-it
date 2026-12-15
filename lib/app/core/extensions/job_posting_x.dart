@@ -46,6 +46,26 @@ extension JobPostingX on JobPosting {
     industry: companyIndustry,
   );
 
+  /// When applications close, or null for a posting that takes them until it
+  /// hires or all year. A posting's date comes without a time, as midnight;
+  /// one that has a time keeps it.
+  DateTime? get deadline {
+    final receiptCloseDate = _receiptCloseDateText;
+    if (receiptCloseDate != null) {
+      final day = _parseReceiptCloseDate(receiptCloseDate);
+      final expiry = expiresAt;
+      return day != null &&
+              expiry != null &&
+              DateUtils.isSameDay(day, expiry.seoulWallTime)
+          ? expiry
+          : day;
+    }
+    return switch (closeType) {
+      JobCloseType.onHire || JobCloseType.ongoing => null,
+      JobCloseType.fixed || JobCloseType.unknown => expiresAt,
+    };
+  }
+
   String get locationText {
     final rawLocation = _cleanInline(location);
     if (rawLocation != null) return rawLocation;
