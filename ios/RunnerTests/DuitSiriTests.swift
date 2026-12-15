@@ -228,4 +228,18 @@ final class DuitSiriTests: XCTestCase {
       DuitCalendar.notes(for: event),
       "주최: ?\n행사 상세: https://www.dutyit.net/visitEvent/7?openIn=app")
   }
+
+  func testListRowsReadAsBefore() throws {
+    let event = try XCTUnwrap(
+      DuitEvent(json: [
+        "id": 3, "title": "세미나", "eventType": "SEMINAR", "host": ["name": "대한간호협회"],
+        "startAt": "2026-12-16T09:30:00",
+      ]))
+    let row = DuitListSnippet.Row(event: event, now: now)
+    XCTAssertEqual(row.id, "event-3")
+    XCTAssertEqual(row.symbol, "book")
+    XCTAssertEqual(row.title, "세미나")
+    XCTAssertEqual(row.detail, event.summaryLine(now: now))
+    XCTAssertEqual(DuitListSnippet(events: [event], emptyText: "").rows.map(\.id), ["event-3"])
+  }
 }

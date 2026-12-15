@@ -21,6 +21,78 @@ struct DuitSymbolBadge: View {
   }
 }
 
+/// A row's symbol, title and detail.
+@available(iOS 17.0, *)
+struct DuitRowLabel: View {
+  let row: DuitListSnippet.Row
+
+  nonisolated init(row: DuitListSnippet.Row) {
+    self.row = row
+  }
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      DuitSymbolBadge(systemName: row.symbol)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(row.title)
+          .font(.subheadline.weight(.semibold))
+          .lineLimit(2)
+        Text(row.detail)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .lineLimit(2)
+      }
+      Spacer(minLength: 0)
+    }
+  }
+}
+
+/// What every list snippet shares: a note when it is empty, rows split by
+/// dividers, and how many more the app has.
+@available(iOS 17.0, *)
+struct DuitSnippetList<Item: Identifiable, Content: View>: View {
+  let items: [Item]
+  let emptyText: String
+  /// How many more there are than the rows show.
+  let more: Int
+  let content: (Item) -> Content
+
+  nonisolated init(
+    items: [Item], emptyText: String, more: Int = 0,
+    @ViewBuilder content: @escaping (Item) -> Content
+  ) {
+    self.items = items
+    self.emptyText = emptyText
+    self.more = more
+    self.content = content
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if items.isEmpty {
+        HStack(spacing: 12) {
+          DuitSymbolBadge(systemName: "magnifyingglass")
+          Text(emptyText)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+      }
+      ForEach(items) { item in
+        content(item)
+        if item.id != items.last?.id {
+          Divider()
+        }
+      }
+      if more > 0 {
+        Text("나머지 \(more)개는 듀잇 앱에서 볼 수 있어요.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding()
+  }
+}
+
 /// A short list of events, postings or alarms.
 @available(iOS 17.0, *)
 struct DuitListSnippet: View {
@@ -44,41 +116,32 @@ struct DuitListSnippet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      if rows.isEmpty {
-        HStack(spacing: 12) {
-          DuitSymbolBadge(systemName: "magnifyingglass")
-          Text(emptyText)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-        }
-      }
-      ForEach(rows) { row in
-        HStack(alignment: .top, spacing: 12) {
-          DuitSymbolBadge(systemName: row.symbol)
-          VStack(alignment: .leading, spacing: 3) {
-            Text(row.title)
-              .font(.subheadline.weight(.semibold))
-              .lineLimit(2)
-            Text(row.detail)
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .lineLimit(2)
-          }
-          Spacer(minLength: 0)
-        }
+    DuitSnippetList(items: rows, emptyText: emptyText, more: more) { row in
+      DuitRowLabel(row: row)
         .accessibilityElement(children: .combine)
-        if row.id != rows.last?.id {
-          Divider()
-        }
-      }
-      if more > 0 {
-        Text("나머지 \(more)개는 듀잇 앱에서 볼 수 있어요.")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      }
     }
-    .padding()
+  }
+}
+
+@available(iOS 17.0, *)
+extension DuitListSnippet.Row {
+  init(event: DuitEvent, now: Date = Date()) {
+    self.init(
+      id: "event-\(event.id)", symbol: event.type.symbol, title: event.title,
+      detail: event.summaryLine(now: now))
+  }
+
+  init(jobPosting posting: DuitJobPosting, now: Date = Date()) {
+    self.init(
+      id: "job-\(posting.id)", symbol: "briefcase", title: posting.title,
+      detail: posting.summaryLine(now: now))
+  }
+
+  init(alarm: DuitAlarm, now: Date = Date()) {
+    let sent = alarm.createdAt.map { DuitFormat.sentTime($0, now: now) }
+    self.init(
+      id: "alarm-\(alarm.id)", symbol: alarm.isRead ? "bell" : "bell.badge", title: alarm.title,
+      detail: [alarm.kindLabel, sent].compactMap { $0 }.joined(separator: " · "))
   }
 }
 
@@ -88,40 +151,27 @@ extension DuitListSnippet {
 
   nonisolated init(events: [DuitEvent], emptyText: String, now: Date = Date()) {
     self.init(
-      rows: events.prefix(Self.maxRows).map { event in
-        Row(
-          id: "event-\(event.id)", symbol: event.type.symbol, title: event.title,
-          detail: event.summaryLine(now: now))
-      },
+      rows: events.prefix(Self.maxRows).map { Row(event: $0, now: now) },
       emptyText: emptyText, more: max(0, events.count - Self.maxRows))
   }
 
   nonisolated init(jobPostings: [DuitJobPosting], emptyText: String, now: Date = Date()) {
     self.init(
-      rows: jobPostings.prefix(Self.maxRows).map { posting in
-        Row(
-          id: "job-\(posting.id)", symbol: "briefcase", title: posting.title,
-          detail: posting.summaryLine(now: now))
-      },
+      rows: jobPostings.prefix(Self.maxRows).map { Row(jobPosting: $0, now: now) },
       emptyText: emptyText, more: max(0, jobPostings.count - Self.maxRows))
   }
 
   nonisolated init(alarms: [DuitAlarm], emptyText: String, now: Date = Date()) {
     self.init(
-      rows: alarms.prefix(Self.maxRows).map { alarm in
-        let sent = alarm.createdAt.map { DuitFormat.sentTime($0, now: now) }
-        return Row(
-          id: "alarm-\(alarm.id)", symbol: alarm.isRead ? "bell" : "bell.badge",
-          title: alarm.title,
-          detail: [alarm.kindLabel, sent].compactMap { $0 }.joined(separator: " · "))
-      },
+      rows: alarms.prefix(Self.maxRows).map { Row(alarm: $0, now: now) },
       emptyText: emptyText, more: max(0, alarms.count - Self.maxRows))
   }
 }
 
-/// One event or posting, with the facts people ask about.
+/// One event or posting, with the facts people ask about, and below them
+/// whatever the footer holds, such as buttons.
 @available(iOS 17.0, *)
-struct DuitCardSnippet: View {
+struct DuitCardSnippet<Footer: View>: View {
   struct Fact: Identifiable, Sendable {
     let symbol: String
     let text: String
@@ -134,13 +184,18 @@ struct DuitCardSnippet: View {
   let facts: [Fact]
   /// What Siri just did with it, if anything.
   let status: String?
+  let footer: Footer
 
-  nonisolated init(symbol: String, kind: String, title: String, facts: [Fact], status: String?) {
+  nonisolated init(
+    symbol: String, kind: String, title: String, facts: [Fact], status: String?,
+    @ViewBuilder footer: () -> Footer
+  ) {
     self.symbol = symbol
     self.kind = kind
     self.title = title
     self.facts = facts
     self.status = status
+    self.footer = footer()
   }
 
   var body: some View {
@@ -170,6 +225,7 @@ struct DuitCardSnippet: View {
           .font(.caption)
         }
       }
+      footer
     }
     .padding()
   }
@@ -177,7 +233,10 @@ struct DuitCardSnippet: View {
 
 @available(iOS 17.0, *)
 extension DuitCardSnippet {
-  nonisolated init(event: DuitEvent, status: String? = nil, now: Date = Date()) {
+  nonisolated init(
+    event: DuitEvent, status: String? = nil, now: Date = Date(),
+    @ViewBuilder footer: () -> Footer
+  ) {
     var facts: [Fact] = []
     if let period = event.periodText(now: now) {
       facts.append(Fact(symbol: "calendar", text: period))
@@ -192,10 +251,13 @@ extension DuitCardSnippet {
     facts.append(Fact(symbol: "info.circle", text: event.statusText(now: now)))
     self.init(
       symbol: event.type.symbol, kind: event.type.label, title: event.title, facts: facts,
-      status: status)
+      status: status, footer: footer)
   }
 
-  nonisolated init(jobPosting posting: DuitJobPosting, status: String? = nil, now: Date = Date()) {
+  nonisolated init(
+    jobPosting posting: DuitJobPosting, status: String? = nil, now: Date = Date(),
+    @ViewBuilder footer: () -> Footer
+  ) {
     var facts: [Fact] = []
     if !posting.companyName.isEmpty {
       facts.append(Fact(symbol: "building.2", text: posting.companyName))
@@ -212,6 +274,18 @@ extension DuitCardSnippet {
     }
     facts.append(Fact(symbol: "clock", text: posting.deadlineText(now: now)))
     self.init(
-      symbol: "briefcase", kind: "채용공고", title: posting.title, facts: facts, status: status)
+      symbol: "briefcase", kind: "채용공고", title: posting.title, facts: facts, status: status,
+      footer: footer)
+  }
+}
+
+@available(iOS 17.0, *)
+extension DuitCardSnippet where Footer == EmptyView {
+  nonisolated init(event: DuitEvent, status: String? = nil, now: Date = Date()) {
+    self.init(event: event, status: status, now: now) { EmptyView() }
+  }
+
+  nonisolated init(jobPosting: DuitJobPosting, status: String? = nil, now: Date = Date()) {
+    self.init(jobPosting: jobPosting, status: status, now: now) { EmptyView() }
   }
 }
