@@ -57,7 +57,9 @@ struct DuitSnippetList<Item: Identifiable, Content: View>: View {
   let more: Int
   let content: (Item) -> Content
 
-  nonisolated init(
+  // On the main actor, like the views and snippet intents that build it:
+  // its items and view builder need not be Sendable.
+  init(
     items: [Item], emptyText: String, more: Int = 0,
     @ViewBuilder content: @escaping (Item) -> Content
   ) {
@@ -168,10 +170,9 @@ extension DuitListSnippet {
   }
 }
 
-/// One event or posting, with the facts people ask about, and below them
-/// whatever the footer holds, such as buttons.
+/// One event or posting, with the facts people ask about.
 @available(iOS 17.0, *)
-struct DuitCardSnippet<Footer: View>: View {
+struct DuitCardSnippet: View {
   struct Fact: Identifiable, Sendable {
     let symbol: String
     let text: String
@@ -184,21 +185,32 @@ struct DuitCardSnippet<Footer: View>: View {
   let facts: [Fact]
   /// What Siri just did with it, if anything.
   let status: String?
-  let footer: Footer
 
-  nonisolated init(
-    symbol: String, kind: String, title: String, facts: [Fact], status: String?,
-    @ViewBuilder footer: () -> Footer
-  ) {
+  // Intents build their snippets off the main actor, so the card holds
+  // Sendable values only.
+  nonisolated init(symbol: String, kind: String, title: String, facts: [Fact], status: String?) {
     self.symbol = symbol
     self.kind = kind
     self.title = title
     self.facts = facts
     self.status = status
-    self.footer = footer()
   }
 
   var body: some View {
+    content
+      .padding()
+  }
+
+  /// The card with something below its facts, such as buttons.
+  func withFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      content
+      footer()
+    }
+    .padding()
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 10) {
         DuitSymbolBadge(systemName: symbol)
@@ -225,18 +237,13 @@ struct DuitCardSnippet<Footer: View>: View {
           .font(.caption)
         }
       }
-      footer
     }
-    .padding()
   }
 }
 
 @available(iOS 17.0, *)
 extension DuitCardSnippet {
-  nonisolated init(
-    event: DuitEvent, status: String? = nil, now: Date = Date(),
-    @ViewBuilder footer: () -> Footer
-  ) {
+  nonisolated init(event: DuitEvent, status: String? = nil, now: Date = Date()) {
     var facts: [Fact] = []
     if let period = event.periodText(now: now) {
       facts.append(Fact(symbol: "calendar", text: period))
@@ -251,13 +258,10 @@ extension DuitCardSnippet {
     facts.append(Fact(symbol: "info.circle", text: event.statusText(now: now)))
     self.init(
       symbol: event.type.symbol, kind: event.type.label, title: event.title, facts: facts,
-      status: status, footer: footer)
+      status: status)
   }
 
-  nonisolated init(
-    jobPosting posting: DuitJobPosting, status: String? = nil, now: Date = Date(),
-    @ViewBuilder footer: () -> Footer
-  ) {
+  nonisolated init(jobPosting posting: DuitJobPosting, status: String? = nil, now: Date = Date()) {
     var facts: [Fact] = []
     if !posting.companyName.isEmpty {
       facts.append(Fact(symbol: "building.2", text: posting.companyName))
@@ -274,18 +278,6 @@ extension DuitCardSnippet {
     }
     facts.append(Fact(symbol: "clock", text: posting.deadlineText(now: now)))
     self.init(
-      symbol: "briefcase", kind: "채용공고", title: posting.title, facts: facts, status: status,
-      footer: footer)
-  }
-}
-
-@available(iOS 17.0, *)
-extension DuitCardSnippet where Footer == EmptyView {
-  nonisolated init(event: DuitEvent, status: String? = nil, now: Date = Date()) {
-    self.init(event: event, status: status, now: now) { EmptyView() }
-  }
-
-  nonisolated init(jobPosting: DuitJobPosting, status: String? = nil, now: Date = Date()) {
-    self.init(jobPosting: jobPosting, status: status, now: now) { EmptyView() }
+      symbol: "briefcase", kind: "채용공고", title: posting.title, facts: facts, status: status)
   }
 }
