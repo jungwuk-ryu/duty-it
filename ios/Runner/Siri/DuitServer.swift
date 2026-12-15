@@ -65,6 +65,10 @@ enum DuitEnvironment {
   }
 }
 
+extension DuitEvent {
+  var shareURL: URL { DuitEnvironment.eventShareURL(id) }
+}
+
 // MARK: - Account
 
 /// The Firebase account the Flutter app signed in with. Both share one
