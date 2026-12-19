@@ -21,6 +21,7 @@ import 'package:duty_it/app/core/models/server_fail.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -549,13 +550,23 @@ class ApiClient extends GetConnect {
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
     int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) async {
+    assert(
+      origin != null || (radiusKm == null && field != 'DISTANCE'),
+      'Distance needs the place to measure from.',
+    );
     final query = Uri(
       queryParameters: {
         'bookmarked': bookmarked.toString(),
         if (companyId != null) 'companyId': companyId.toString(),
         'size': size.toString(),
         'field': field,
+        // Only postings whose workplace the server placed come back, each
+        // with its distance from here.
+        if (origin != null) ...origin.toQuery(),
+        if (origin != null && radiusKm != null) 'radiusKm': '$radiusKm',
         if (cursor != null) 'cursor': cursor,
         if (workRegions.isNotEmpty)
           'workRegions': workRegions.map(
