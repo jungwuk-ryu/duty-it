@@ -48,11 +48,6 @@ class _VolunteerDetailViewState extends State<VolunteerDetailView>
   late final String _tag = 'volunteer-detail-${identityHashCode(this)}';
   VolunteerDetailController? _controller;
 
-  // Keeps in-flight menu actions when folding moves the menu between bars.
-  final _actionsKey = GlobalKey();
-  final _sessionsKey = GlobalKey();
-  final _posterHeroTag = Object();
-
   @override
   void initState() {
     super.initState();
@@ -96,10 +91,32 @@ class _VolunteerDetailViewState extends State<VolunteerDetailView>
         image: AppUtils.isHttpUrl(thumbnail)
             ? CachedNetworkImageProvider(thumbnail)
             : null,
-        child: _page(controller),
+        child: _VolunteerDetailContent(controller: controller),
       );
     });
   }
+}
+
+/// The page's content, built under the backdrop so that it takes the
+/// poster's dark colors when there is a poster.
+class _VolunteerDetailContent extends StatefulWidget {
+  const _VolunteerDetailContent({required this.controller});
+
+  final VolunteerDetailController controller;
+
+  @override
+  State<_VolunteerDetailContent> createState() =>
+      _VolunteerDetailContentState();
+}
+
+class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
+  // Keeps in-flight menu actions when folding moves the menu between bars.
+  final _actionsKey = GlobalKey();
+  final _sessionsKey = GlobalKey();
+  final _posterHeroTag = Object();
+
+  @override
+  Widget build(BuildContext context) => _page(widget.controller);
 
   Widget _page(VolunteerDetailController controller) {
     final layout = DuoLayoutData.of(context);

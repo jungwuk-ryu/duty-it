@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_source.dart';
@@ -86,8 +87,10 @@ VolunteerProgram _program({
   int id = 7,
   VolunteerStatus status = VolunteerStatus.open,
   bool isBookmarked = false,
+  String? thumbnail,
 }) => VolunteerProgram(
   id: id,
+  thumbnail: thumbnail,
   title: '서울대학교병원 병동 환자 이송 보조 봉사',
   organization: const VolunteerOrganizationRef(id: 3, name: '서울대학교병원'),
   category: VolunteerCategory.medicalSite,
@@ -366,6 +369,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'a poster page reads in the poster\'s dark colors in light mode',
+    (tester) async {
+      Color colorOf(String text) =>
+          tester.widget<Text>(find.text(text).first).style!.color!;
+      final plain = page(detail: _detail());
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: VolunteerDetailView(controller: plain),
+        ),
+      );
+      await tester.pump();
+      expect(colorOf(_program().title), AppPalette.light.text);
+
+      final poster = page(
+        program: _program(thumbnail: 'https://example.com/poster.png'),
+        detail: _detail(),
+      );
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: VolunteerDetailView(
+            key: const Key('poster'),
+            controller: poster,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(colorOf(_program().title), AppPalette.dark.text);
+      expect(colorOf('서울대학교병원'), AppPalette.dark.muted);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a page opened by id shows progress, then the program', (
     tester,
