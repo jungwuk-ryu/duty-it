@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_profile_card.dart';
+import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,24 @@ import '../controllers/settings_view_controller.dart';
 
 class SettingsView extends GetView<SettingsViewController> {
   const SettingsView({super.key});
+
+  static const _themeSegments = [
+    SettingsSegment(
+      value: ThemeMode.system,
+      icon: Icons.brightness_auto_outlined,
+      label: '시스템',
+    ),
+    SettingsSegment(
+      value: ThemeMode.light,
+      icon: Icons.light_mode_outlined,
+      label: '라이트',
+    ),
+    SettingsSegment(
+      value: ThemeMode.dark,
+      icon: Icons.dark_mode_outlined,
+      label: '다크',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +74,27 @@ class SettingsView extends GetView<SettingsViewController> {
                 trailing: const SettingsChevron(),
                 onTap: controller.openHomeWidgetSettings,
               ),
+          ],
+        ),
+        const SizedBox(height: 32),
+        SettingsGroup(
+          title: '화면',
+          children: [
+            Obx(() {
+              final mode = controller.themeMode;
+              return SettingsSegmentedTile<ThemeMode>(
+                icon: Icons.contrast_rounded,
+                title: '테마',
+                subtitle: switch (mode) {
+                  ThemeMode.system => '기기 설정에 맞춰 바뀌어요',
+                  ThemeMode.light => '항상 밝은 화면으로 보여요',
+                  ThemeMode.dark => '항상 어두운 화면으로 보여요',
+                },
+                segments: _themeSegments,
+                selected: mode,
+                onSelected: controller.selectThemeMode,
+              );
+            }),
           ],
         ),
         const SizedBox(height: 32),

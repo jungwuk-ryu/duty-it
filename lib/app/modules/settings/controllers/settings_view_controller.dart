@@ -7,6 +7,8 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/theme_mode_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -50,6 +52,17 @@ class SettingsViewController extends GetxController {
   bool get hasHomeWidgets => HomeWidgetService.current?.isAvailable ?? false;
 
   void openHomeWidgetSettings() => Get.toNamed(Routes.HOME_WIDGETS);
+
+  ThemeModeService get _themeModeService => ThemeModeService.ensureRegistered();
+
+  /// The app's look: the system's, or always light or dark.
+  ThemeMode get themeMode => _themeModeService.mode;
+
+  void selectThemeMode(ThemeMode mode) {
+    if (mode == themeMode) return;
+    HapticFeedback.selectionClick();
+    _themeModeService.select(mode);
+  }
 
   // 북마크 알림
   bool get bookmarkNoti => settings?.bookmark ?? false;
