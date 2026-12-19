@@ -20,11 +20,12 @@ VolunteerProgram _program({
   List<VolunteerTag> tags = const [],
   List<VolunteerSource> sources = const [],
   int openSessionCount = 0,
+  VolunteerCategory category = VolunteerCategory.medicalSite,
 }) => VolunteerProgram(
   id: 1,
   title: '병동 보조 봉사',
   organization: const VolunteerOrganizationRef(id: 2, name: '서울대학교병원'),
-  category: VolunteerCategory.medicalSite,
+  category: category,
   status: status,
   recruitStartDate: recruitStartDate,
   recruitEndDate: recruitEndDate,
@@ -214,6 +215,15 @@ void main() {
         ),
       ),
       ['병원·보건 현장', '학생 가능', '1365', '회차 3개'],
+    );
+    expect(
+      VolunteerText.chips(
+        _program(
+          category: VolunteerCategory.other,
+          tags: [VolunteerTag.nursePreferred],
+        ),
+      ),
+      ['간호사 우대'],
     );
   });
 

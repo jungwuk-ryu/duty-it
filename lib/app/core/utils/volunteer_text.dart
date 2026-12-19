@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_source.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
@@ -148,7 +149,9 @@ abstract final class VolunteerText {
   /// The card's chips: what it is about, who may join, and the portals that
   /// record its hours.
   static List<String> chips(VolunteerProgram program) => [
-    program.category.displayName,
+    // `기타` says nothing about the program, so a card leaves it out.
+    if (program.category != VolunteerCategory.other)
+      program.category.displayName,
     for (final tag in program.tags)
       if (tag != VolunteerTag.online) tag.displayName,
     for (final source in program.sources)
