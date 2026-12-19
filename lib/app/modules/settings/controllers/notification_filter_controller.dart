@@ -649,7 +649,9 @@ class NotificationFilterController extends GetxController {
           subscription.eventType == EventType.VOLUNTEER,
     );
     if (isVolunteerMode) {
-      eligibility.value = _savedEligibility(filtered) ?? _feedEligibility();
+      eligibility.value =
+          filtered.volunteerEligibility ??
+          VolunteerFilterService.chosenEligibility;
       _pickedOrganizations.assignAll([
         for (final draft in drafts.values)
           if (draft.volunteerOrganization case final organization?)
@@ -658,34 +660,6 @@ class NotificationFilterController extends GetxController {
     }
     return true;
   }
-
-  /// Who most saved volunteer conditions are for, the newest winning a tie
-  /// as the server lists the newest first.
-  static VolunteerEligibility? _savedEligibility(
-    List<NotificationSubscription> saved,
-  ) {
-    final counts = <VolunteerEligibility, int>{};
-    for (final subscription in saved) {
-      if (subscription.eligibility case final eligibility?) {
-        counts[eligibility] = (counts[eligibility] ?? 0) + 1;
-      }
-    }
-    VolunteerEligibility? most;
-    for (final subscription in saved) {
-      final eligibility = subscription.eligibility;
-      if (eligibility == null) continue;
-      if (most == null || counts[eligibility]! > counts[most]!) {
-        most = eligibility;
-      }
-    }
-    return most;
-  }
-
-  /// Before any volunteer condition, who the person filters the feed for.
-  static VolunteerEligibility _feedEligibility() =>
-      Get.isRegistered<VolunteerFilterService>()
-      ? Get.find<VolunteerFilterService>().filter.eligibility
-      : VolunteerEligibility.all;
 
   Future<void> _fetchCompanies() async {
     final result = await api.getBookmarkedCompanies();

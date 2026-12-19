@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -10,6 +11,12 @@ class VolunteerFilterService extends GetxService {
   VolunteerFilter get filter => filterRx.value;
 
   bool get hasFilterChanges => filter.hasChanges;
+
+  /// Who the person filters the feed for, as a first guess at who they are.
+  static VolunteerEligibility get chosenEligibility =>
+      Get.isRegistered<VolunteerFilterService>()
+      ? Get.find<VolunteerFilterService>().filter.eligibility
+      : VolunteerEligibility.all;
 
   @override
   void onInit() {

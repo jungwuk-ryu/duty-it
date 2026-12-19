@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
@@ -9,13 +11,15 @@ import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
+import 'package:duty_it/app/widgets/toggle_action_button.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// An organization's page: its name and area, then the programs it takes
-/// applications for and those it took before.
+/// An organization's page: its name and area, the alert for its new
+/// programs, then the programs it takes applications for and those it took
+/// before.
 class VolunteerOrganizationView extends StatefulWidget {
   const VolunteerOrganizationView({super.key});
 
@@ -113,6 +117,8 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
               SliverToBoxAdapter(
                 child: _Header(organization: organization, top: inset.top),
               ),
+              // Shown once the page knows whether the alert is on.
+              if (loaded) SliverToBoxAdapter(child: _Alert(controller)),
               if (!loaded)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -201,6 +207,56 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
       },
     ),
   );
+}
+
+/// The alert for the organization's new programs, and what it does.
+class _Alert extends StatelessWidget {
+  const _Alert(this.controller);
+
+  final VolunteerOrganizationController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      child: Obx(() {
+        final on = controller.hasAlert;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ToggleActionButton(
+              on: on,
+              busy: controller.isAlertBusy.value,
+              icon: Icons.notifications_none_rounded,
+              onIcon: Icons.notifications_active_rounded,
+              label: '새 봉사 알림',
+              onLabel: '알림 받는 중',
+              strong: true,
+              onTap: () => unawaited(controller.toggleAlert()),
+            ),
+            const SizedBox(height: 10),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(
+                AppUtils.keepWords(
+                  on
+                      ? '새 봉사가 올라오면 알려드려요. 밤 9시부터 아침 8시 사이에 올라온 봉사는 아침에 모아서 보내요.'
+                      : '알림을 켜면 이 기관에 새 봉사가 올라올 때 바로 알려드려요.',
+                ),
+                key: ValueKey(on),
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 12.5,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {

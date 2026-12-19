@@ -151,6 +151,28 @@ class NotificationSubscription {
   }
 }
 
+extension VolunteerAlertEligibility on Iterable<NotificationSubscription> {
+  /// Who most of the volunteer conditions are for, the newest winning a tie
+  /// as the server lists the newest first; null without one.
+  VolunteerEligibility? get volunteerEligibility {
+    final counts = <VolunteerEligibility, int>{};
+    for (final subscription in this) {
+      if (subscription.eligibility case final eligibility?) {
+        counts[eligibility] = (counts[eligibility] ?? 0) + 1;
+      }
+    }
+    VolunteerEligibility? most;
+    for (final subscription in this) {
+      final eligibility = subscription.eligibility;
+      if (eligibility == null) continue;
+      if (most == null || counts[eligibility]! > counts[most]!) {
+        most = eligibility;
+      }
+    }
+    return most;
+  }
+}
+
 class NotificationSubscriptionDraft {
   final NotificationSubscriptionType type;
   final String? keyword;
