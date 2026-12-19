@@ -21,15 +21,30 @@ void main() {
 
   test('existing saved filters retain defaults for new date and recruitment options', () async {
     await GetStorage(SearchFilterService.storageBoxName).write('filter', {
-      'categories': ['봉사'],
+      'categories': ['세미나'],
       'showEnded': false,
     });
     final service = Get.put(SearchFilterService());
     expect(service.filter.recruitment, RecruitmentFilter.all);
     expect(service.filter.eventDateFrom, isNull);
     expect(service.filter.recruitmentDateTo, isNull);
-    expect(service.filter.categories, {'봉사'});
+    expect(service.filter.categories, {'세미나'});
     expect(service.filter.showEnded, isFalse);
+  });
+
+  test('a saved volunteering category is dropped: it has its own list now', () async {
+    await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+      'categories': ['봉사', '세미나'],
+    });
+    expect(Get.put(SearchFilterService()).filter.categories, {'세미나'});
+
+    Get.reset();
+    await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+      'categories': ['봉사'],
+    });
+    final service = Get.put(SearchFilterService());
+    expect(service.filter.categories, isEmpty);
+    expect(service.hasFilterChanges(), isFalse);
   });
 
   test(

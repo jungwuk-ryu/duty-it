@@ -156,6 +156,23 @@ void main() {
 
   const host = Host(id: 60, name: '한국재활간호학회');
 
+  test('the events list leaves volunteering out, picked or not', () async {
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    expect(api.requests.single.types, EventType.feedTypes);
+    expect(api.requests.single.types, isNot(contains(EventType.VOLUNTEER)));
+    api.complete(0, [const Event(id: 1)]);
+    await first;
+
+    filters.updateFilter(const SearchFilter(categories: {'봉사', '세미나'}));
+    final before = api.requests.length;
+    final second = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    expect(api.requests.last.types, [EventType.SEMINAR]);
+    api.complete(before, [const Event(id: 2)]);
+    await second;
+  });
+
   test(
     'a past date range finds finished-only events in the first loading cycle',
     () async {
@@ -254,7 +271,8 @@ void main() {
       expect(filters.filter.showEnded, isTrue);
       expect(api.requests.single.hostId, host.id);
       expect(api.requests.single.search, isNull);
-      expect(api.requests.single.types, isEmpty);
+      // Every event type but volunteering, which has its own list.
+      expect(api.requests.single.types, EventType.feedTypes);
       expect(api.requests.single.bookmarked, isFalse);
       expect(api.requests.single.finished, isFalse);
       expect(api.requests.single.cursor, isNull);

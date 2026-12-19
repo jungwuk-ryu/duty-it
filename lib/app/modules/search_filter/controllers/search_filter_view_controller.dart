@@ -56,7 +56,7 @@ class SearchFilterViewController extends GetxController {
   }
 
   List<String> getCategories() {
-    return EventType.values.map((e) => e.displayName).toList();
+    return EventType.feedTypes.map((e) => e.displayName).toList();
   }
 
   void onResetSettingsButtonClicked() {

@@ -16,6 +16,13 @@ enum EventType {
   final String displayName;
   const EventType(this.displayName);
 
+  /// The types the events list shows. Volunteering has a list of its own
+  /// beside it.
+  static final List<EventType> feedTypes = List.unmodifiable([
+    for (final type in values)
+      if (type != VOLUNTEER) type,
+  ]);
+
   static EventType getByDisplayName(String displayName) {
     var items = EventType.values.where((e) => e.displayName == displayName);
     if (items.isEmpty) return ETC;

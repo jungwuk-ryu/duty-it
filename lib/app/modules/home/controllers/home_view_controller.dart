@@ -413,8 +413,11 @@ class HomeViewController extends GetxController {
     int? hostId = sfService.filter.host?.id;
 
     for (var category in categories) {
-      types.add(EventType.getByDisplayName(category));
+      final type = EventType.getByDisplayName(category);
+      if (EventType.feedTypes.contains(type)) types.add(type);
     }
+    // Volunteering is listed beside events, so events leave it out.
+    if (types.isEmpty) types = EventType.feedTypes;
 
     var onlyFinished = onlyFinishedMode;
     if (!onlyFinished) {
@@ -433,10 +436,12 @@ class HomeViewController extends GetxController {
               cachedResponse.pageInfo.nextCursor,
             ],
             pages: [
-              List<EventCard>.generate(
-                cachedResponse.events.length,
-                (i) => EventCard(eventRx: Rx(cachedResponse.events[i])),
-              ),
+              // A page saved before volunteering moved out of events.
+              [
+                for (final event in cachedResponse.events)
+                  if (event.eventType != EventType.VOLUNTEER)
+                    EventCard(eventRx: Rx(event)),
+              ],
             ],
             hasNextPage: false,
             isLoading: true,
