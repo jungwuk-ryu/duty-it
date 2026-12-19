@@ -16,7 +16,7 @@ import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/modules/event/widgets/event_detail_layout.dart';
+import 'package:duty_it/app/widgets/detail_page_layout.dart';
 import 'package:duty_it/app/modules/event/widgets/event_image_backdrop.dart';
 import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
@@ -286,7 +286,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
             return Stack(
               fit: StackFit.expand,
               children: [
-                EventDetailLayout(
+                DetailPageLayout(
                   contentInsets: contentInsets,
                   header: _loadFailed
                       ? MaterialBanner(

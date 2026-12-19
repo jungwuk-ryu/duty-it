@@ -1,4 +1,4 @@
-import 'package:duty_it/app/modules/event/widgets/event_detail_layout.dart';
+import 'package:duty_it/app/widgets/detail_page_layout.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +18,7 @@ void main() {
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
             child: const DuoLayoutScope(
               data: DuoLayoutData(divisions: [fold]),
-              child: EventDetailLayout(
+              child: DetailPageLayout(
                 poster: poster,
                 information: information,
                 safeLeft: 0,
@@ -75,7 +75,7 @@ void main() {
                   context: context,
                   removeLeft: true,
                   removeRight: true,
-                  child: EventDetailLayout(
+                  child: DetailPageLayout(
                     poster: poster,
                     information: information,
                     safeLeft: insets.left,
@@ -95,7 +95,7 @@ void main() {
       expect(footer.height, 72);
       final actions = tester.getRect(find.byKey(actionsKey));
       expect(actions.center.dy, closeTo(footer.center.dy, .01));
-      final viewport = tester.getRect(find.byType(EventDetailLayout));
+      final viewport = tester.getRect(find.byType(DetailPageLayout));
       expect(viewport.bottom - footer.bottom, 34);
       expect(viewport.bottom - actions.bottom, greaterThanOrEqualTo(34));
       expect(actions.left, greaterThanOrEqualTo(fold.right));
@@ -129,7 +129,7 @@ void main() {
               ),
               child: DuoLayoutScope(
                 data: DuoLayoutData(isDuo: duo),
-                child: const EventDetailLayout(
+                child: const DetailPageLayout(
                   poster: poster,
                   information: information,
                   safeLeft: 0,
@@ -143,7 +143,7 @@ void main() {
         final actions = tester.getRect(find.byKey(actionsKey));
         final above = actions.top - footer.top;
         final below = footer.bottom - actions.bottom;
-        final viewport = tester.getRect(find.byType(EventDetailLayout));
+        final viewport = tester.getRect(find.byType(DetailPageLayout));
         expect(viewport.bottom - actions.bottom, greaterThanOrEqualTo(bottom));
         if (duo) {
           expect(above, closeTo(below, .01));
