@@ -3,6 +3,7 @@ import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart
 import 'package:duty_it/app/modules/settings/widgets/settings_profile_card.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -13,17 +14,17 @@ class SettingsView extends GetView<SettingsViewController> {
   const SettingsView({super.key});
 
   static const _themeSegments = [
-    SettingsSegment(
+    AppSegment(
       value: ThemeMode.system,
       icon: Icons.brightness_auto_outlined,
       label: '시스템',
     ),
-    SettingsSegment(
+    AppSegment(
       value: ThemeMode.light,
       icon: Icons.light_mode_outlined,
       label: '라이트',
     ),
-    SettingsSegment(
+    AppSegment(
       value: ThemeMode.dark,
       icon: Icons.dark_mode_outlined,
       label: '다크',
