@@ -89,6 +89,10 @@ VolunteerProgram _program({
   VolunteerStatus status = VolunteerStatus.open,
   bool isBookmarked = false,
   String? thumbnail,
+  List<VolunteerSource> sources = const [
+    VolunteerSource.v1365,
+    VolunteerSource.vms,
+  ],
 }) => VolunteerProgram(
   id: id,
   thumbnail: thumbnail,
@@ -113,7 +117,7 @@ VolunteerProgram _program({
     VolunteerEligibility.nursingStudent,
     VolunteerEligibility.nurse,
   ],
-  sources: const [VolunteerSource.v1365, VolunteerSource.vms],
+  sources: sources,
   isBookmarked: isBookmarked,
 );
 
@@ -442,6 +446,36 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the closing note names the page the action opens', (
+    tester,
+  ) async {
+    bool notes(String page) => find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data ?? '').replaceAll('\u2060', '') ==
+                  '자세한 내용과 신청은 $page에서 확인해 주세요.',
+        )
+        .evaluate()
+        .isNotEmpty;
+    final program = _program(sources: const [VolunteerSource.duit]);
+    final organizer = page(
+      program: program,
+      detail: _detail(
+        program: program,
+        sessions: const [],
+        event: const Event(id: 5, uri: 'https://example.com/apply'),
+      ),
+    );
+    await tester.pumpWidget(
+      GetMaterialApp(home: VolunteerDetailView(controller: organizer)),
+    );
+    await tester.pump();
+    expect(find.text('주최 페이지에서 자세히 보기'), findsOneWidget);
+    expect(notes('주최 페이지'), isTrue);
+    expect(notes('모집 페이지'), isFalse);
+  });
 
   testWidgets('a page opened by id shows progress, then the program', (
     tester,

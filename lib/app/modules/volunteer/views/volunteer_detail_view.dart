@@ -347,7 +347,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
           section,
         ],
         const SizedBox(height: 24),
-        _sourceNote(program),
+        _sourceNote(controller, program),
       ],
     );
   }
@@ -634,13 +634,21 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
     );
   }
 
-  Widget _sourceNote(VolunteerProgram program) {
+  Widget _sourceNote(
+    VolunteerDetailController controller,
+    VolunteerProgram program,
+  ) {
     final portals = [
       for (final source in program.sources)
         if (source.recordsHours) source,
     ];
+    // Names the page the action bar opens.
+    final page = switch (controller.applyPlan) {
+      VolunteerApplyLink(viaOrganizer: true) => '주최 페이지',
+      _ => '모집 페이지',
+    };
     final text = portals.isEmpty
-        ? '자세한 내용과 신청은 모집 페이지에서 확인해 주세요.'
+        ? '자세한 내용과 신청은 $page에서 확인해 주세요.'
         : '${VolunteerText.sources(portals)}에 올라온 봉사예요. 신청 방법과 봉사 시간 인정은 포털의 안내를 따라 주세요.';
     return Container(
       width: double.infinity,
