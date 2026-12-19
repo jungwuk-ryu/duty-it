@@ -1,0 +1,189 @@
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/enums/volunteer_category.dart';
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/enums/volunteer_sorting_type.dart';
+import 'package:duty_it/app/core/enums/volunteer_status.dart';
+import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
+import 'package:duty_it/app/core/enums/weekday.dart';
+import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/models/cursor_page_info.dart';
+import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/events_page_info.dart';
+import 'package:duty_it/app/core/models/events_response.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
+import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/home/views/home_view.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+
+import '../../../helpers/fake_app_settings.dart';
+import '../../../helpers/fake_firebase_auth.dart';
+
+class _Analytics extends Fake implements FirebaseAnalytics {
+  @override
+  Future<void> logEvent({
+    required String name,
+    Map<String, Object>? parameters,
+    List<AnalyticsEventItem>? items,
+    AnalyticsCallOptions? callOptions,
+  }) async {}
+}
+
+class _Auth extends AuthService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  bool isLoggined() => false;
+}
+
+/// The tabs' controller, without the services it readies once shown.
+class _Main extends MainViewController {
+  @override
+  // ignore: must_call_super
+  void onReady() {}
+}
+
+class _Api extends ApiClient {
+  _Api() : super(currentFirebaseUser: () => null);
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  Future<RequestResult<EventsResponse>> getEvents({
+    String? cursor,
+    bool finished = false,
+    bool bookmarked = false,
+    int size = 10,
+    String field = 'CREATED_AT',
+    required List<EventType> types,
+    int? hostId,
+    String? searchKeyword,
+    bool recruitingOnly = false,
+    DateTime? eventDateFrom,
+    DateTime? eventDateTo,
+    DateTime? recruitmentDateFrom,
+    DateTime? recruitmentDateTo,
+  }) async => RequestSuccess(
+    EventsResponse(
+      events: finished ? const [] : const [Event(id: 1, title: '간호 리더십 세미나')],
+      pageInfo: const EventsPageInfo(
+        hasNext: false,
+        nextCursor: null,
+        pageSize: 1,
+      ),
+    ),
+  );
+
+  @override
+  Future<RequestResult<VolunteerProgramPage>> getVolunteers({
+    String? cursor,
+    int size = 20,
+    VolunteerSortingType sort = VolunteerSortingType.deadline,
+    Iterable<VolunteerCategory> categories = const [],
+    VolunteerEligibility eligibility = VolunteerEligibility.all,
+    Iterable<WorkRegion> regions = const [],
+    Iterable<Weekday> weekdays = const [],
+    Iterable<VolunteerTimeSlot> timeSlots = const [],
+    bool? online,
+    bool includeUpcoming = true,
+    String? keyword,
+    int? organizationId,
+  }) async => RequestSuccess(
+    VolunteerProgramPage(
+      programs: const [
+        VolunteerProgram(
+          id: 7,
+          title: '무료 진료소 간호 봉사',
+          organization: VolunteerOrganizationRef(id: 3, name: '서울 무료진료소'),
+          category: VolunteerCategory.nursing,
+          status: VolunteerStatus.open,
+          region: WorkRegion.seoul,
+          sigungu: '종로구',
+        ),
+      ],
+      pageInfo: const CursorPageInfo(
+        hasNext: false,
+        nextCursor: null,
+        pageSize: 1,
+      ),
+    ),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late FakeAppSettings settings;
+
+  setUpAll(() async {
+    await GetStorage.init(SearchFilterService.storageBoxName);
+    await GetStorage.init(HomeViewCache.boxName);
+    await GetStorage.init(VolunteerFilterService.storageBoxName);
+  });
+
+  setUp(() async {
+    Get.reset();
+    Get.testMode = true;
+    await GetStorage(SearchFilterService.storageBoxName).erase();
+    await GetStorage(HomeViewCache.boxName).erase();
+    await GetStorage(VolunteerFilterService.storageBoxName).erase();
+    settings =
+        Get.put<AppSettingsService>(FakeAppSettings()) as FakeAppSettings;
+    Get.put<AuthService>(_Auth());
+    Get.put(SearchFilterService());
+    Get.put(VolunteerFilterService());
+    Get.put<ApiClient>(_Api());
+    Get.put<MainViewController>(_Main());
+    final auth = FakeFirebaseAuth();
+    Get.put(VolunteerFeedController(auth: auth, analytics: _Analytics()));
+    Get.put(HomeViewController(analytics: _Analytics(), auth: auth))
+            .loadEventListFromCache =
+        false;
+  });
+  tearDown(Get.reset);
+
+  for (final dark in [false, true]) {
+    testWidgets('the events and volunteering lists switch in place '
+        '(dark $dark)', (tester) async {
+      tester.view.physicalSize = const Size(402, 874);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: dark ? AppTheme.dark : AppTheme.light,
+          home: const Scaffold(body: HomeView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('간호 리더십 세미나'), findsOneWidget);
+
+      await tester.tap(find.text('봉사').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(settings.homeFeed.value, 'volunteer');
+      expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+      expect(find.text('간호 리더십 세미나'), findsNothing);
+
+      await tester.tap(find.text('행사').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('간호 리더십 세미나'), findsOneWidget);
+    });
+  }
+}

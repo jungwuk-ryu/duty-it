@@ -33,6 +33,8 @@ class FakeAppSettings extends GetxService implements AppSettingsService {
   @override
   final calendarJobs = FakeSetting(true);
   @override
+  final eventSortingType = FakeSetting('latest');
+  @override
   final volunteerSortingType = FakeSetting('deadline');
   @override
   final homeFeed = FakeSetting('event');

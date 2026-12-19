@@ -81,8 +81,9 @@ class HomeView extends GetView<HomeViewController> {
             ),
           ),
 
+          // Each feed's header and list start afresh when the feed changes.
           AdaptiveHeightSliverPersistentHeader(
-            key: ValueKey(feed),
+            key: ValueKey((#header, feed)),
             pinned: true,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -139,7 +140,7 @@ class HomeView extends GetView<HomeViewController> {
             const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing)),
 
           SliverPadding(
-            key: ValueKey(feed),
+            key: ValueKey((#list, feed)),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: feed == HomeFeed.volunteer
                 ? Obx(
