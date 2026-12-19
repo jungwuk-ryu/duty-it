@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/notifications/views/notifications_view.dart'
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/widgets/app_asset_icon.dart';
 import 'package:duty_it/gen/assets.gen.dart';
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,43 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('volunteer alarms show under their own tab with their icon', (
+    tester,
+  ) async {
+    await open(tester, [
+      AppNotification.fromJson({
+        'id': 2,
+        'type': 'VOLUNTEER_RECRUITMENT_END',
+        'isRead': true,
+        'createdAt': '2026-12-05T09:00:00',
+        'target': {
+          'targetType': 'VOLUNTEER_PROGRAM',
+          'volunteerProgram': {
+            'id': 35,
+            'title': '무료 진료소 간호 봉사',
+            'organization': {'id': 3, 'name': '서울 무료진료소'},
+            'category': 'NURSING',
+            'status': 'OPEN',
+            'recruitEndDate': '2026-12-06',
+          },
+        },
+      }),
+      _alarm(1, '2026-12-05T08:00:00'),
+    ]);
+    expect(_title('무료 진료소 간호 봉사'), findsOneWidget);
+    expect(find.byIcon(Icons.volunteer_activism_outlined), findsOneWidget);
+
+    await tester.tap(find.text('봉사'));
+    await tester.pumpAndSettle();
+    expect(_title('무료 진료소 간호 봉사'), findsOneWidget);
+    expect(_title('행사 1'), findsNothing);
+
+    await tester.tap(find.text('행사'));
+    await tester.pumpAndSettle();
+    expect(_title('무료 진료소 간호 봉사'), findsNothing);
+    expect(_title('행사 1'), findsOneWidget);
   });
 
   testWidgets('screen readers hear an unread alarm and can delete it', (

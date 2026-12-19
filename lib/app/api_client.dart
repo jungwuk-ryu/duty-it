@@ -251,6 +251,8 @@ class ApiClient extends GetConnect {
           'size': '$size',
           'sortDirection': 'DESC',
           'field': 'ID',
+          // Alarms about volunteer programs come only to apps that open them.
+          'includeVolunteer': 'true',
         },
       ),
       map: (rp) {

@@ -200,6 +200,7 @@ class _NotificationTabs extends StatelessWidget {
         for (final (index, (tab, name)) in const [
           (NotificationTab.all, '전체'),
           (NotificationTab.event, '행사'),
+          (NotificationTab.volunteer, '봉사'),
           (NotificationTab.job, '채용'),
         ].indexed) ...[
           if (index > 0) const SizedBox(width: 8),
@@ -366,6 +367,10 @@ class _EmptyNotificationIndicator extends StatelessWidget {
       NotificationTab.event => (
         '받은 행사 알림이 없어요',
         '북마크한 행사의 일정과\n조건에 맞는 새 행사를 알려 드려요',
+      ),
+      NotificationTab.volunteer => (
+        '받은 봉사 알림이 없어요',
+        '북마크한 봉사의 마감과\n조건에 맞는 새 봉사를 알려 드려요',
       ),
       NotificationTab.job => ('받은 채용 알림이 없어요', '조건에 맞는 새 채용공고를 알려 드려요'),
     };

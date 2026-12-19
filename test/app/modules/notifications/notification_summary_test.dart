@@ -12,6 +12,7 @@ AppNotification _alarm(
   String type, {
   Map<String, dynamic>? event,
   Map<String, dynamic>? job,
+  Map<String, dynamic>? program,
   String? label,
   String createdAt = '2026-12-04T20:00:00',
 }) => AppNotification.fromJson({
@@ -23,8 +24,28 @@ AppNotification _alarm(
   'target': {
     if (event != null) ...{'targetType': 'EVENT', 'event': event},
     if (job != null) ...{'targetType': 'JOB_POSTING', 'jobPosting': job},
+    if (program != null) ...{
+      'targetType': 'VOLUNTEER_PROGRAM',
+      'volunteerProgram': program,
+    },
   },
 });
+
+Map<String, dynamic> _program({
+  String status = 'OPEN',
+  String? recruitStartDate,
+  String? recruitEndDate = '2026-12-06',
+}) => {
+  'id': 35,
+  'title': '무료 진료소 간호 봉사',
+  'organization': {'id': 3, 'name': '서울 무료진료소'},
+  'category': 'NURSING',
+  'status': status,
+  'region': 'SEOUL',
+  'sigungu': '종로구',
+  'recruitStartDate': recruitStartDate,
+  'recruitEndDate': recruitEndDate,
+};
 
 Map<String, dynamic> _event({
   String title = '2026 청춘런 의료부스 자원봉사자 모집',
@@ -258,23 +279,26 @@ void main() {
       expect(bookmark.headline, isNot(contains('봉사')));
     });
 
-    test('an older alarm finds its keyword in any field, as the server did', () {
-      NotificationSubscription keyword(String keyword) =>
-          NotificationSubscription(
-            id: 1,
-            type: NotificationSubscriptionType.jobKeyword,
-            keyword: keyword,
-          );
-      String headline(String word) => _summary(
-        _alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job()),
-        subscriptions: [keyword(word)],
-      ).headline;
+    test(
+      'an older alarm finds its keyword in any field, as the server did',
+      () {
+        NotificationSubscription keyword(String keyword) =>
+            NotificationSubscription(
+              id: 1,
+              type: NotificationSubscriptionType.jobKeyword,
+              keyword: keyword,
+            );
+        String headline(String word) => _summary(
+          _alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job()),
+          subscriptions: [keyword(word)],
+        ).headline;
 
-      // ‘세종’ is in the company's name and ‘3교대’ in the title.
-      expect(headline('세종 3교대'), '새 채용공고 · ‘세종 3교대’ 키워드');
-      expect(headline('3 교대'), '새 채용공고 · ‘3 교대’ 키워드');
-      expect(headline('중환자실'), '새 채용공고 · 맞춤 키워드');
-    });
+        // ‘세종’ is in the company's name and ‘3교대’ in the title.
+        expect(headline('세종 3교대'), '새 채용공고 · ‘세종 3교대’ 키워드');
+        expect(headline('3 교대'), '새 채용공고 · ‘3 교대’ 키워드');
+        expect(headline('중환자실'), '새 채용공고 · 맞춤 키워드');
+      },
+    );
 
     test('a job deadline is said as today or tomorrow when that close', () {
       List<String> deadline(String date) => _texts(
@@ -301,6 +325,81 @@ void main() {
     final later = _summary(_alarm('JOB_SUBSCRIPTION_KEYWORD', job: _job()));
     expect(later.status, isNull);
     expect([for (final fact in later.details) fact.text], ['엔케이세종병원', 'D-26']);
+  });
+
+  group('volunteer alarms', () {
+    test('a bookmarked program closing tomorrow says so first', () {
+      final closing = _summary(
+        _alarm('VOLUNTEER_RECRUITMENT_END', program: _program()),
+      );
+      expect(closing.headline, '모집 마감 · 북마크한 봉사');
+      expect(closing.title, '무료 진료소 간호 봉사');
+      expect(closing.status?.text, '내일 마감');
+      expect(closing.status?.tone, CalendarTone.deadline);
+      expect([for (final fact in closing.details) fact.text], ['서울 무료진료소']);
+
+      final reopened = _summary(
+        _alarm(
+          'VOLUNTEER_RECRUITMENT_START',
+          program: _program(recruitEndDate: null),
+        ),
+      );
+      expect(reopened.headline, '모집 재개 · 북마크한 봉사');
+      expect(reopened.status?.text, '모집 중');
+    });
+
+    test('a new program names the condition it met', () {
+      final keyword = _summary(
+        _alarm(
+          'VOLUNTEER_SUBSCRIPTION_KEYWORD',
+          program: _program(recruitEndDate: '2026-12-20'),
+          label: '간호',
+        ),
+      );
+      expect(keyword.headline, '새 봉사 · ‘간호’ 키워드');
+      expect(_texts(keyword), ['D-15', '서울 무료진료소']);
+
+      // The organization is the reason, so its place follows instead.
+      final organization = _summary(
+        _alarm('VOLUNTEER_SUBSCRIPTION_ORGANIZATION', program: _program()),
+      );
+      expect(organization.headline, '새 봉사 · 서울 무료진료소');
+      expect(_texts(organization), ['내일 마감', '서울 종로구']);
+
+      final region = _summary(
+        _alarm('VOLUNTEER_SUBSCRIPTION_REGION', program: _program()),
+      );
+      expect(region.headline, '새 봉사 · 서울 종로구');
+      final labelled = _summary(
+        _alarm(
+          'VOLUNTEER_SUBSCRIPTION_REGION',
+          program: _program(),
+          label: '서울',
+        ),
+      );
+      expect(labelled.headline, '새 봉사 · 서울');
+    });
+
+    test('a closed or upcoming program reads as it stands now', () {
+      final closed = _summary(
+        _alarm(
+          'VOLUNTEER_RECRUITMENT_END',
+          program: _program(status: 'CLOSED'),
+        ),
+      );
+      expect(closed.status, isNull);
+      expect(closed.facts.first.text, '모집 마감됨');
+      expect(closed.facts.first.past, isTrue);
+
+      final upcoming = _summary(
+        _alarm(
+          'VOLUNTEER_SUBSCRIPTION_KEYWORD',
+          program: _program(status: 'UPCOMING', recruitStartDate: '2026-12-10'),
+        ),
+      );
+      expect(upcoming.headline, '새 봉사 · 맞춤 키워드');
+      expect(_texts(upcoming).first, '12월 10일 모집 시작');
+    });
   });
 
   test('an alarm of a newer kind still shows what it is about', () {

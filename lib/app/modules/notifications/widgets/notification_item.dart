@@ -92,12 +92,23 @@ class NotificationItem extends StatelessWidget {
     final job = noti.jobPosting;
     if (job != null) {
       Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job.obs});
+      return;
+    }
+    // Its page loads the program afresh, the user's bookmark of it included.
+    final program = noti.volunteerProgram;
+    if (program != null) {
+      Get.toNamed(
+        Routes.VOLUNTEER_DETAIL,
+        arguments: {'program': program},
+        preventDuplicates: false,
+      );
     }
   }
 }
 
 /// What the alarm is about, at a glance: the event's own poster, as the event
-/// lists show it, or the jobs tab's icon for a posting. A dot marks it unread.
+/// lists show it, or the jobs tab's icon for a posting. A volunteer program
+/// shows its poster when it has one. A dot marks it unread.
 class _Thumbnail extends StatelessWidget {
   const _Thumbnail(this.noti, {required this.ring});
 
@@ -113,15 +124,18 @@ class _Thumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final event = noti.event;
+    final program = event == null ? noti.volunteerProgram : null;
+    // An event always has its poster, or the poster's placeholder.
+    final poster = event?.thumbnail ?? program?.thumbnail;
     return SizedBox.square(
       dimension: _size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: event != null
+            child: poster != null
                 ? EventPosterImage(
-                    imageUrl: event.thumbnail,
+                    imageUrl: poster,
                     radius: _radius,
                     placeholderSize: 26,
                   )
@@ -131,19 +145,25 @@ class _Thumbnail extends StatelessWidget {
                       borderRadius: BorderRadius.circular(_radius),
                     ),
                     child: Center(
-                      child: AppAssetIcon(
-                        asset: noti.jobPosting != null
-                            ? Assets.icons.job.path
-                            : Assets.icons.bell.path,
-                        width: 22,
-                        height: 22,
-                        color: colors.icon,
-                      ),
+                      child: program != null
+                          ? Icon(
+                              Icons.volunteer_activism_outlined,
+                              size: 22,
+                              color: colors.icon,
+                            )
+                          : AppAssetIcon(
+                              asset: noti.jobPosting != null
+                                  ? Assets.icons.job.path
+                                  : Assets.icons.bell.path,
+                              width: 22,
+                              height: 22,
+                              color: colors.icon,
+                            ),
                     ),
                   ),
           ),
           // A hairline keeps a pale poster from melting into the page.
-          if (event != null)
+          if (poster != null)
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
