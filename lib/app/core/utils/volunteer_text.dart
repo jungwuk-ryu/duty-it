@@ -131,11 +131,12 @@ abstract final class VolunteerText {
     return '${date(start, now: now)} ~ $endText';
   }
 
-  /// `10명 모집`, `10명 중 3명 신청`.
+  /// `10명 모집`, `10명 모집에 3명 신청`. It reads right when more apply
+  /// than are taken too: `3명 모집에 5명 신청`.
   static String? headcount(int? recruitCount, int? appliedCount) {
     if (recruitCount == null || recruitCount <= 0) return null;
     if (appliedCount == null || appliedCount <= 0) return '$recruitCount명 모집';
-    return '$recruitCount명 중 $appliedCount명 신청';
+    return '$recruitCount명 모집에 $appliedCount명 신청';
   }
 
   /// What the card lists under its title.

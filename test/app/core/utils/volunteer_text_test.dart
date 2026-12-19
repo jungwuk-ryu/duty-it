@@ -196,7 +196,8 @@ void main() {
     expect(VolunteerText.period(null, null), isNull);
 
     expect(VolunteerText.headcount(10, null), '10명 모집');
-    expect(VolunteerText.headcount(10, 3), '10명 중 3명 신청');
+    expect(VolunteerText.headcount(10, 3), '10명 모집에 3명 신청');
+    expect(VolunteerText.headcount(3, 5), '3명 모집에 5명 신청');
     expect(VolunteerText.headcount(0, 3), isNull);
 
     expect(VolunteerText.timeRange('09:00', '12:00'), '09:00 ~ 12:00');
