@@ -67,6 +67,18 @@ class SettingsView extends GetView<SettingsViewController> {
                 onToggle: controller.toggleIncludeDeviceEvents,
               ),
             ),
+            if (controller.offersNearby)
+              Obx(
+                () => SettingsToggleTile(
+                  icon: Icons.near_me_outlined,
+                  title: '위치 정보 이용',
+                  subtitle: controller.locationConsented
+                      ? '내 주변 공고의 거리 계산에 써요'
+                      : '내 주변 공고를 보려면 동의가 필요해요',
+                  checked: controller.locationConsented,
+                  onToggle: controller.toggleLocationConsent,
+                ),
+              ),
             if (controller.hasHomeWidgets)
               SettingsTile(
                 icon: Icons.widgets_outlined,
@@ -115,6 +127,13 @@ class SettingsView extends GetView<SettingsViewController> {
               trailing: const SettingsExternalLinkIcon(),
               onTap: controller.openPrivacyPolicy,
             ),
+            if (controller.offersNearby)
+              SettingsTile(
+                icon: Icons.location_on_outlined,
+                title: '위치기반서비스 이용약관',
+                trailing: const SettingsExternalLinkIcon(),
+                onTap: controller.openLocationTerms,
+              ),
             SettingsTile(
               icon: Icons.article_outlined,
               title: '오픈소스 라이선스',
