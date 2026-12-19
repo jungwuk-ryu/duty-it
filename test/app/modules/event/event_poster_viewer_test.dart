@@ -1,4 +1,4 @@
-import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/event_poster_viewer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
