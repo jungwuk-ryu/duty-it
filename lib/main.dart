@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
@@ -17,6 +18,7 @@ import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
+import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/touch_origin.dart';
@@ -48,8 +50,13 @@ void main() async {
   /* Firebase init end */
   await Future.wait([dotenvFuture]);
 
-  await GetStorage.init(AuthService.storageBoxName);
+  await Future.wait([
+    GetStorage.init(AuthService.storageBoxName),
+    // Holds the picked theme, which the first frame already needs.
+    GetStorage.init(AppSettingsService.storageBoxName),
+  ]);
   final auth = Get.put(AuthService(), permanent: true);
+  final themeMode = ThemeModeService.ensureRegistered();
   await auth.syncAnalyticsUserId();
 
   if (kIsWeb == false) {
@@ -76,7 +83,7 @@ void main() async {
       useInheritedMediaQuery: true,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: themeMode.mode,
       debugShowCheckedModeBanner: false,
       title: "듀잇 - Du it!",
       initialRoute: AppPages.INITIAL,
