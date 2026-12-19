@@ -10,7 +10,6 @@ import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_detail_controller.dart';
 import 'package:duty_it/app/modules/volunteer/widgets/volunteer_ai_details.dart';
 import 'package:duty_it/app/modules/volunteer/widgets/volunteer_session_card.dart';
-import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:duty_it/app/widgets/ai_summary_card.dart';
 import 'package:duty_it/app/widgets/detail_action_bar.dart';
@@ -625,13 +624,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
         _OrganizationCard(
           name: organization.name.isEmpty ? '기관 정보 없음' : organization.name,
           location: program.isOnline ? null : location,
-          onTap: organization.id > 0
-              ? () => Get.toNamed(
-                  Routes.VOLUNTEER_ORGANIZATION,
-                  arguments: {'organization': organization},
-                  preventDuplicates: false,
-                )
-              : null,
+          onTap: organization.id > 0 ? controller.openOrganization : null,
         ),
         if (phone != null) ...[
           const SizedBox(height: 10),

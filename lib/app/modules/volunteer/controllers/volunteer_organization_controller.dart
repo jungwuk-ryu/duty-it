@@ -238,9 +238,13 @@ class VolunteerOrganizationController extends GetxController {
   Future<void> toggleBookmark(Rx<VolunteerProgram> programRx) =>
       VolunteerBookmarks.toggle(programRx);
 
+  // The program's page leads back here rather than to a second copy.
   void openProgram(Rx<VolunteerProgram> programRx) => Get.toNamed(
     Routes.VOLUNTEER_DETAIL,
-    arguments: {'programRx': programRx},
+    arguments: {
+      'programRx': programRx,
+      'organizationContext': organization.value.id,
+    },
     preventDuplicates: false,
   );
 }

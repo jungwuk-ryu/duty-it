@@ -15,6 +15,7 @@ import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_detail_controller.dart';
 import 'package:duty_it/app/modules/volunteer/views/volunteer_detail_view.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -216,6 +217,43 @@ void main() {
       expect(byId.hasProgram.value, isFalse);
       expect(VolunteerDetailController.fromArguments({'programId': 0}), isNull);
       expect(VolunteerDetailController.fromArguments(null), isNull);
+    });
+
+    testWidgets('a program opened from its organization leads back to it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        GetMaterialApp(
+          getPages: [
+            GetPage(
+              name: Routes.VOLUNTEER_ORGANIZATION,
+              page: () => const Scaffold(body: Text('기관 페이지')),
+            ),
+          ],
+          home: const Scaffold(body: Text('봉사 목록')),
+        ),
+      );
+
+      // From a list, the organization opens over the program.
+      VolunteerDetailController.fromArguments({'programRx': _program().obs})!
+          .openOrganization();
+      await tester.pumpAndSettle();
+      expect(find.text('기관 페이지'), findsOneWidget);
+      Get.back();
+      await tester.pumpAndSettle();
+
+      // From the organization's own page, it goes back there.
+      Get.to(() => const Scaffold(body: Text('봉사 페이지')));
+      await tester.pumpAndSettle();
+      final fromOrganization = VolunteerDetailController.fromArguments({
+        'programRx': _program().obs,
+        'organizationContext': 3,
+      })!;
+      expect(fromOrganization.organizationContext, 3);
+      fromOrganization.openOrganization();
+      await tester.pumpAndSettle();
+      expect(find.text('봉사 목록'), findsOneWidget);
+      expect(find.text('기관 페이지'), findsNothing);
     });
 
     test('a page opened by id shows the program once it loads', () async {

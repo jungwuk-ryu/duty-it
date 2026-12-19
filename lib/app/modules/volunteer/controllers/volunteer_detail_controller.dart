@@ -55,6 +55,7 @@ class VolunteerDetailController extends GetxController {
     VolunteerProgramDetail? detail,
     EventContentService? contentService,
     this._analytics,
+    this.organizationContext,
   }) : hasProgram = hasProgram.obs,
        _detail = Rxn(detail),
        _contentService = contentService ?? EventContentService();
@@ -63,13 +64,21 @@ class VolunteerDetailController extends GetxController {
   /// program, the program, or its id alone, as an alert gives it.
   static VolunteerDetailController? fromArguments(Object? arguments) {
     if (arguments is! Map) return null;
+    final context = arguments['organizationContext'];
+    final organizationContext = context is int ? context : null;
     final programRx = arguments['programRx'];
     if (programRx is Rx<VolunteerProgram>) {
-      return VolunteerDetailController(programRx: programRx);
+      return VolunteerDetailController(
+        programRx: programRx,
+        organizationContext: organizationContext,
+      );
     }
     final program = arguments['program'];
     if (program is VolunteerProgram) {
-      return VolunteerDetailController(programRx: program.obs);
+      return VolunteerDetailController(
+        programRx: program.obs,
+        organizationContext: organizationContext,
+      );
     }
     final id = arguments['programId'];
     if (id is int && id > 0) {
@@ -99,6 +108,25 @@ class VolunteerDetailController extends GetxController {
 
   final Rx<VolunteerProgram> programRx;
   VolunteerProgram get program => programRx.value;
+
+  /// The organization whose page opened this program, if one did.
+  final int? organizationContext;
+
+  /// Opens the organization's page, or goes back to it if it opened this
+  /// one, so that the two pages do not pile up on each other.
+  void openOrganization() {
+    final organization = program.organization;
+    if (organization.id <= 0) return;
+    if (organizationContext == organization.id) {
+      Get.back();
+      return;
+    }
+    Get.toNamed(
+      Routes.VOLUNTEER_ORGANIZATION,
+      arguments: {'organization': organization},
+      preventDuplicates: false,
+    );
+  }
 
   /// False while a page opened by id alone waits for the program.
   final RxBool hasProgram;
