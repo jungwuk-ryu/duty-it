@@ -19,6 +19,8 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/detail_page_layout.dart';
 import 'package:duty_it/app/modules/event/widgets/event_image_backdrop.dart';
 import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/ai_summary_card.dart';
+import 'package:duty_it/app/widgets/detail_action_bar.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
@@ -460,14 +462,21 @@ class _EventDetailViewState extends State<_EventDetailContent>
 
   Widget _contentCard(int eventId) {
     final result = _contentResult;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.colors.accentSurface,
-        border: Border.all(color: context.colors.accent.withAlpha(45)),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    if (result?.availability == EventContentAvailability.available) {
+      return AiSummaryCard(
+        body: SelectableText(
+          result!.body!,
+          style: TextStyle(
+            color: context.colors.text,
+            fontSize: 14,
+            height: 1.75,
+          ),
+        ),
+        disclaimer:
+            'AI가 행사 자료를 바탕으로 정리한 내용으로, 일부 정보가 정확하지 않을 수 있어요. 신청 전 주최 페이지에서 확인해 주세요.',
+      );
+    }
+    return AiSummaryFrame(
       child: result == null
           ? const Row(
               children: [
@@ -478,48 +487,6 @@ class _EventDetailViewState extends State<_EventDetailContent>
                 ),
                 SizedBox(width: 12),
                 Flexible(child: Text('행사 내용을 불러오는 중이에요.')),
-              ],
-            )
-          : result.availability == EventContentAvailability.available
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 16,
-                      color: context.colors.accent,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'AI로 정리했어요',
-                      style: TextStyle(
-                        color: context.colors.accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                SelectableText(
-                  result.body!,
-                  style: TextStyle(
-                    color: context.colors.text,
-                    fontSize: 14,
-                    height: 1.75,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'AI가 행사 자료를 바탕으로 정리한 내용으로, 일부 정보가 정확하지 않을 수 있어요. 신청 전 주최 페이지에서 확인해 주세요.',
-                  style: TextStyle(
-                    color: context.colors.muted,
-                    fontSize: 12,
-                    height: 1.6,
-                  ),
-                ),
               ],
             )
           : Column(
@@ -557,50 +524,12 @@ class _EventDetailViewState extends State<_EventDetailContent>
     heroTag: _posterHeroTag,
   );
 
-  Widget _bottomBar(Event event) {
-    return Row(
-      children: [
-        OutlinedButton(
-          onPressed: _bookmarkBusy ? null : _toggleBookmark,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(50, 48),
-            padding: EdgeInsets.zero,
-            side: BorderSide(color: context.colors.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Icon(
-            event.isBookmarked
-                ? Icons.bookmark_rounded
-                : Icons.bookmark_border_rounded,
-            color: event.isBookmarked
-                ? context.colors.accent
-                : context.colors.secondaryText,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: () => _openOrganizer(event.uri),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.main,
-              foregroundColor: AppColors.white,
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: const Text(
-              '주최 페이지에서 자세히 보기',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _bottomBar(Event event) => DetailActionBar(
+    isBookmarked: event.isBookmarked,
+    onBookmarkTap: _bookmarkBusy ? null : _toggleBookmark,
+    label: '주최 페이지에서 자세히 보기',
+    onPressed: () => _openOrganizer(event.uri),
+  );
 
   Widget _hostCard(Event event) {
     return EventHostCard(
