@@ -739,7 +739,9 @@ class ApiClient extends GetConnect {
     // Keep an emoji whole rather than half of it.
     final last = trimmed.codeUnitAt(end - 1);
     if (last >= 0xD800 && last <= 0xDBFF) end--;
-    return trimmed.substring(0, end).trim();
+    final cut = trimmed.substring(0, end).trim();
+    // Cut at a run of spaces, too little may be left to search.
+    return cut.length < 2 ? null : cut;
   }
 
   // ---------- Subscription ----------

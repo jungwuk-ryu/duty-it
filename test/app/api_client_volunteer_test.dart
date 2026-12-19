@@ -116,6 +116,7 @@ void main() {
     expect(ApiClient.volunteerSearchKeyword('가' * 60), '가' * 50);
     // An emoji across the 50th character is dropped whole.
     expect(ApiClient.volunteerSearchKeyword('${'가' * 49}😀'), '가' * 49);
+    expect(ApiClient.volunteerSearchKeyword('가${' ' * 60}나'), isNull);
   });
 
   test('a card reads every field and skips values it does not know', () async {
