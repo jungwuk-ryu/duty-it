@@ -6,6 +6,14 @@ import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/core/enums/volunteer_category.dart';
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/enums/volunteer_sorting_type.dart';
+import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
+import 'package:duty_it/app/core/enums/weekday.dart';
+import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
+import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -594,6 +602,142 @@ class ApiClient extends GetConnect {
       () async => await post('/v1/job-bookmarks/$jobPostingId', null),
       map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
     );
+  }
+
+  // ---------- Volunteer ----------
+
+  /// 봉사 피드 (/v1/volunteers) - GET
+  ///
+  /// [categories] 가 비면 서버가 간호·의료 현장·건강 캠페인만 준다. 검색어는
+  /// 2~50자일 때만 보낸다. 청소년만 받는 봉사와 숨긴 카드는 오지 않는다.
+  Future<RequestResult<VolunteerProgramPage>> getVolunteers({
+    String? cursor,
+    int size = 20,
+    VolunteerSortingType sort = VolunteerSortingType.deadline,
+    Iterable<VolunteerCategory> categories = const [],
+    VolunteerEligibility eligibility = VolunteerEligibility.all,
+    Iterable<WorkRegion> regions = const [],
+    Iterable<Weekday> weekdays = const [],
+    Iterable<VolunteerTimeSlot> timeSlots = const [],
+    bool? online,
+    bool includeUpcoming = true,
+    String? keyword,
+    int? organizationId,
+  }) {
+    final searchKeyword = volunteerSearchKeyword(keyword);
+    final query = Uri(
+      queryParameters: {
+        'size': '$size',
+        'sort': sort.serverValue,
+        if (cursor != null) 'cursor': cursor,
+        if (categories.isNotEmpty)
+          'categories': [for (final c in categories) c.serverValue],
+        if (eligibility != VolunteerEligibility.all)
+          'eligibility': eligibility.serverValue,
+        if (regions.isNotEmpty)
+          'regions': [for (final r in regions) r.name.toUpperCase()],
+        if (weekdays.isNotEmpty)
+          'weekdays': [for (final d in weekdays) d.serverValue],
+        if (timeSlots.isNotEmpty)
+          'timeSlots': [for (final s in timeSlots) s.serverValue],
+        if (online != null) 'online': '$online',
+        if (!includeUpcoming) 'includeUpcoming': 'false',
+        if (searchKeyword != null) 'keyword': searchKeyword,
+        if (organizationId != null) 'organizationId': '$organizationId',
+      },
+    ).query;
+
+    return _send(
+      () async => await get('/v1/volunteers?$query'),
+      map: (rp) => VolunteerProgramPage.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 봉사 상세 (/v1/volunteers/{programId}) - GET. 마감한 카드도 준다.
+  Future<RequestResult<VolunteerProgramDetail>> getVolunteerDetail(
+    int programId,
+  ) {
+    return _send(
+      () async => await get('/v1/volunteers/$programId'),
+      map: (rp) => VolunteerProgramDetail.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 봉사 기관 찾기 (/v1/volunteers/organizations) - GET
+  ///
+  /// [keyword] 가 없으면 모집 중인 카드가 많은 기관 순으로 준다.
+  Future<RequestResult<List<VolunteerOrganization>>>
+  searchVolunteerOrganizations({String? keyword, int size = 20}) {
+    final trimmed = keyword?.trim();
+    return _send(
+      () async => await get(
+        '/v1/volunteers/organizations',
+        query: _cleanQuery({
+          'keyword': trimmed == null || trimmed.isEmpty ? null : trimmed,
+          'size': size,
+        }),
+      ),
+      map: (rp) => [
+        for (final item in json.decode(rp.bodyString!) as List)
+          if (item is Map)
+            VolunteerOrganization.fromJson(Map<String, dynamic>.from(item)),
+      ],
+    );
+  }
+
+  /// 봉사 기관 상세 (/v1/volunteers/organizations/{organizationId}) - GET
+  Future<RequestResult<VolunteerOrganizationDetail>> getVolunteerOrganization(
+    int organizationId,
+  ) {
+    return _send(
+      () async => await get('/v1/volunteers/organizations/$organizationId'),
+      map: (rp) => VolunteerOrganizationDetail.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 봉사 북마크 토글 (/v1/volunteer-bookmarks/{programId}) - POST
+  ///
+  /// DU-IT 행사로 올라온 봉사도 행사 북마크가 아니라 이 북마크를 쓴다.
+  Future<RequestResult<bool>> toggleVolunteerBookmark(int programId) {
+    return _send(
+      () async => await post('/v1/volunteer-bookmarks/$programId', null),
+      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
+    );
+  }
+
+  /// 북마크한 봉사 (/v1/volunteer-bookmarks) - GET, 최근에 북마크한 순
+  Future<RequestResult<VolunteerProgramPage>> getVolunteerBookmarks({
+    String? cursor,
+    int size = 50,
+  }) {
+    return _send(
+      () async => await get(
+        '/v1/volunteer-bookmarks',
+        query: _cleanQuery({'cursor': cursor, 'size': size}),
+      ),
+      map: (rp) => VolunteerProgramPage.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// The feed searches 2 to 50 characters, counted as the server counts
+  /// them. A shorter search is no search, and a longer one keeps its first 50.
+  static String? volunteerSearchKeyword(String? keyword) {
+    final trimmed = keyword?.trim() ?? '';
+    if (trimmed.length < 2) return null;
+    if (trimmed.length <= 50) return trimmed;
+    var end = 50;
+    // Keep an emoji whole rather than half of it.
+    final last = trimmed.codeUnitAt(end - 1);
+    if (last >= 0xD800 && last <= 0xDBFF) end--;
+    return trimmed.substring(0, end).trim();
   }
 
   // ---------- Subscription ----------
