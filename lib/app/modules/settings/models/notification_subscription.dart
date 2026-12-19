@@ -1,6 +1,9 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 
 enum NotificationSubscriptionType {
@@ -8,7 +11,10 @@ enum NotificationSubscriptionType {
   eventHost('EVENT_HOST'),
   eventType('EVENT_TYPE'),
   jobKeyword('JOB_KEYWORD'),
-  jobCompany('JOB_COMPANY');
+  jobCompany('JOB_COMPANY'),
+  volunteerKeyword('VOLUNTEER_KEYWORD'),
+  volunteerOrganization('VOLUNTEER_ORGANIZATION'),
+  volunteerRegion('VOLUNTEER_REGION');
 
   final String serverValue;
 
@@ -18,6 +24,14 @@ enum NotificationSubscriptionType {
       this == eventKeyword || this == eventHost || this == eventType;
 
   bool get isJob => this == jobKeyword || this == jobCompany;
+
+  bool get isVolunteer =>
+      this == volunteerKeyword ||
+      this == volunteerOrganization ||
+      this == volunteerRegion;
+
+  bool get isKeyword =>
+      this == eventKeyword || this == jobKeyword || this == volunteerKeyword;
 
   static NotificationSubscriptionType? fromServerValue(String? value) {
     for (final type in values) {
@@ -58,6 +72,13 @@ class NotificationSubscription {
   final Host? host;
   final EventType? eventType;
   final NotificationCompany? company;
+  final VolunteerOrganizationRef? volunteerOrganization;
+  final WorkRegion? region;
+  final String? sigungu;
+
+  /// Who the volunteer programs it tells of must take: everyone, nursing
+  /// students or nurses. Only volunteer conditions have one.
+  final VolunteerEligibility? eligibility;
   final DateTime? createdAt;
 
   const NotificationSubscription({
@@ -67,6 +88,10 @@ class NotificationSubscription {
     this.host,
     this.eventType,
     this.company,
+    this.volunteerOrganization,
+    this.region,
+    this.sigungu,
+    this.eligibility,
     this.createdAt,
   });
 
@@ -80,6 +105,7 @@ class NotificationSubscription {
 
     final hostJson = json['host'];
     final companyJson = json['company'];
+    final organizationJson = json['volunteerOrganization'];
     final eventTypeName = json['eventType']?.toString();
 
     return NotificationSubscription(
@@ -98,6 +124,14 @@ class NotificationSubscription {
       company: companyJson is Map
           ? NotificationCompany.fromJson(Map<String, dynamic>.from(companyJson))
           : null,
+      volunteerOrganization: organizationJson is Map
+          ? VolunteerOrganizationRef.fromJson(
+              Map<String, dynamic>.from(organizationJson),
+            )
+          : null,
+      region: parseWorkRegion(json['region']),
+      sigungu: volunteerText(json['sigungu']),
+      eligibility: VolunteerEligibility.tryParse(json['eligibility']),
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     );
   }
@@ -109,6 +143,10 @@ class NotificationSubscription {
       host: host,
       eventType: eventType,
       company: company,
+      volunteerOrganization: volunteerOrganization,
+      region: region,
+      sigungu: sigungu,
+      eligibility: eligibility,
     );
   }
 }
@@ -119,6 +157,10 @@ class NotificationSubscriptionDraft {
   final Host? host;
   final EventType? eventType;
   final NotificationCompany? company;
+  final VolunteerOrganizationRef? volunteerOrganization;
+  final WorkRegion? region;
+  final String? sigungu;
+  final VolunteerEligibility? eligibility;
 
   const NotificationSubscriptionDraft({
     required this.type,
@@ -126,13 +168,21 @@ class NotificationSubscriptionDraft {
     this.host,
     this.eventType,
     this.company,
+    this.volunteerOrganization,
+    this.region,
+    this.sigungu,
+    this.eligibility,
   });
 
+  /// What makes it a condition of its own, as the server tells them apart.
+  /// Who a volunteer program must take is not part of it: the server keeps
+  /// one condition per keyword, organization or region.
   String get key {
     return switch (type) {
       // Spacing, case and punctuation make no new condition, as on the server.
       NotificationSubscriptionType.eventKeyword ||
-      NotificationSubscriptionType.jobKeyword =>
+      NotificationSubscriptionType.jobKeyword ||
+      NotificationSubscriptionType.volunteerKeyword =>
         '${type.serverValue}:${SubscriptionKeyword.identity(keyword ?? '')}',
       NotificationSubscriptionType.eventHost =>
         '${type.serverValue}:${host?.id ?? 0}',
@@ -140,19 +190,47 @@ class NotificationSubscriptionDraft {
         '${type.serverValue}:${eventType?.name ?? ''}',
       NotificationSubscriptionType.jobCompany =>
         '${type.serverValue}:${company?.id ?? 0}',
+      NotificationSubscriptionType.volunteerOrganization =>
+        '${type.serverValue}:${volunteerOrganization?.id ?? 0}',
+      NotificationSubscriptionType.volunteerRegion =>
+        '${type.serverValue}:${region?.name ?? ''}:${sigungu?.trim() ?? ''}',
     };
   }
 
   String get label {
     return switch (type) {
       NotificationSubscriptionType.eventKeyword ||
-      NotificationSubscriptionType.jobKeyword =>
+      NotificationSubscriptionType.jobKeyword ||
+      NotificationSubscriptionType.volunteerKeyword =>
         keyword?.trim().isNotEmpty == true ? keyword!.trim() : '키워드 없음',
       NotificationSubscriptionType.eventHost => host?.name ?? '주최 없음',
       NotificationSubscriptionType.eventType => eventType?.displayName ?? '기타',
       NotificationSubscriptionType.jobCompany => company?.name ?? '회사 없음',
+      NotificationSubscriptionType.volunteerOrganization =>
+        switch (volunteerOrganization?.name.trim()) {
+          final String name when name.isNotEmpty => name,
+          _ => '기관 없음',
+        },
+      NotificationSubscriptionType.volunteerRegion => [
+        region?.displayName ?? '지역 없음',
+        ?sigungu?.trim(),
+      ].join(' '),
     };
   }
+
+  NotificationSubscriptionDraft withEligibility(
+    VolunteerEligibility eligibility,
+  ) => NotificationSubscriptionDraft(
+    type: type,
+    keyword: keyword,
+    host: host,
+    eventType: eventType,
+    company: company,
+    volunteerOrganization: volunteerOrganization,
+    region: region,
+    sigungu: sigungu,
+    eligibility: type.isVolunteer ? eligibility : null,
+  );
 
   Map<String, dynamic> toCreateJson() {
     return {
@@ -161,6 +239,12 @@ class NotificationSubscriptionDraft {
       if (host != null) 'hostId': host!.id,
       if (eventType != null) 'eventType': eventType!.name,
       if (company != null) 'companyId': company!.id,
+      if (volunteerOrganization != null)
+        'volunteerOrganizationId': volunteerOrganization!.id,
+      if (region != null) 'region': region!.name.toUpperCase(),
+      if (sigungu?.trim().isNotEmpty == true) 'sigungu': sigungu!.trim(),
+      if (type.isVolunteer)
+        'eligibility': (eligibility ?? VolunteerEligibility.all).serverValue,
     };
   }
 }

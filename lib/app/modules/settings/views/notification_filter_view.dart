@@ -1,4 +1,8 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -71,9 +75,7 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                         padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
                         children: [
                           Text(
-                            controller.isEventMode
-                                ? '선택한 조건 중 하나라도 맞는 새 행사를 알려드려요.'
-                                : '선택한 조건 중 하나라도 맞는 새 채용공고를 알려드려요.',
+                            controller.mode.description,
                             style: TextStyle(
                               color: context.colors.secondaryText,
                               fontSize: 14,
@@ -81,21 +83,23 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                             ),
                           ),
                           const SizedBox(height: 24),
+                          // Who the person is comes first: it narrows every
+                          // condition below.
+                          if (controller.isVolunteerMode) ...[
+                            const _SectionHeader(title: '참여 대상'),
+                            const SizedBox(height: 4),
+                            const _SectionNote('참여할 수 있는 봉사만 알려드려요.'),
+                            const SizedBox(height: 10),
+                            _EligibilityChips(controller: controller),
+                            const SizedBox(height: 28),
+                          ],
                           const _SectionHeader(title: '키워드'),
                           const SizedBox(height: 10),
                           _KeywordInput(controller: controller),
                           const SizedBox(height: 12),
                           _SelectedDraftsWrap(
                             drafts: controller.drafts.values
-                                .where(
-                                  (draft) =>
-                                      draft.type ==
-                                          NotificationSubscriptionType
-                                              .eventKeyword ||
-                                      draft.type ==
-                                          NotificationSubscriptionType
-                                              .jobKeyword,
-                                )
+                                .where((draft) => draft.type.isKeyword)
                                 .toList(),
                             onRemove: controller.removeDraft,
                           ),
@@ -120,6 +124,32 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                               emptyText: '선택한 주최가 없어요.',
                               onRemove: controller.removeDraft,
                             ),
+                          ] else if (controller.isVolunteerMode) ...[
+                            const SizedBox(height: 28),
+                            const _SectionHeader(title: '지역'),
+                            const SizedBox(height: 4),
+                            const _SectionNote(
+                              '간호 역량을 쓰거나 병원·보건 현장에서 하는 봉사가 올라오면 알려드려요.',
+                            ),
+                            const SizedBox(height: 10),
+                            _RegionChips(controller: controller),
+                            if (controller.districtDrafts.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              _SelectedDraftsWrap(
+                                drafts: controller.districtDrafts,
+                                onRemove: controller.removeDraft,
+                              ),
+                            ],
+                            const SizedBox(height: 28),
+                            const _SectionHeader(title: '기관'),
+                            const SizedBox(height: 10),
+                            _TargetSearchField(
+                              controller: controller.targetSearchController,
+                              hintText: '기관 이름으로 찾아 보세요.',
+                              readOnly: controller.isSaving.value,
+                            ),
+                            const SizedBox(height: 14),
+                            _OrganizationList(controller: controller),
                           ] else ...[
                             const SizedBox(height: 28),
                             const _SectionHeader(title: '회사'),
@@ -181,6 +211,21 @@ class _SectionHeader extends StatelessWidget {
         fontWeight: FontWeight.w700,
         height: 1.20,
       ),
+    );
+  }
+}
+
+/// A line under a section's title on what its choices do.
+class _SectionNote extends StatelessWidget {
+  final String text;
+
+  const _SectionNote(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      AppUtils.keepWords(text),
+      style: TextStyle(color: context.colors.muted, fontSize: 13, height: 1.5),
     );
   }
 }
@@ -382,6 +427,154 @@ class _EventTypeChips extends StatelessWidget {
   }
 }
 
+/// Everyone, nursing students or nurses: one is always chosen.
+class _EligibilityChips extends StatelessWidget {
+  final NotificationFilterController controller;
+
+  const _EligibilityChips({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => Wrap(
+        spacing: 8,
+        runSpacing: 0,
+        children: [
+          for (final eligibility in VolunteerEligibility.values)
+            _FilterChip(
+              label: eligibility == VolunteerEligibility.all
+                  ? '전체'
+                  : eligibility.displayName,
+              selected: controller.eligibility.value == eligibility,
+              onTap: () => controller.selectEligibility(eligibility),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RegionChips extends StatelessWidget {
+  final NotificationFilterController controller;
+
+  const _RegionChips({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => Wrap(
+        spacing: 8,
+        runSpacing: 0,
+        children: [
+          for (final region in controller.regions)
+            _FilterChip(
+              label: region.displayName,
+              selected: controller.isRegionSelected(region),
+              onTap: () => controller.toggleRegion(region),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The organizations chosen, then a few with many programs open, or once a
+/// name is typed, those the server found.
+class _OrganizationList extends StatelessWidget {
+  final NotificationFilterController controller;
+
+  const _OrganizationList({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final picked = controller.pickedOrganizations;
+      final offered = controller.offeredOrganizations;
+      final searching = controller.targetQuery.value.trim().isNotEmpty;
+      final Widget? status;
+      if (!searching || offered.isNotEmpty) {
+        status = null;
+      } else if (controller.isSearchingOrganizations.value) {
+        status = const Padding(
+          padding: EdgeInsets.symmetric(vertical: 18),
+          child: Center(
+            child: SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator.adaptive(),
+            ),
+          ),
+        );
+      } else if (controller.hasOrganizationSearchError.value) {
+        status = _SearchFailed(
+          message: '기관을 찾지 못했어요.',
+          onRetry: controller.retryOrganizationSearch,
+        );
+      } else {
+        status = const _EmptyText('찾는 기관이 없어요. 기관 이름의 일부만 입력해 보세요.');
+      }
+      if (picked.isEmpty && offered.isEmpty && status == null) {
+        return const _EmptyText('기관 이름을 입력하면 바로 찾아 고를 수 있어요.');
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final organization in picked)
+            _OrganizationOption(
+              controller: controller,
+              organization: organization,
+            ),
+          if (!searching && offered.isNotEmpty) ...[
+            if (picked.isNotEmpty) const SizedBox(height: 12),
+            Text(
+              '모집 중인 봉사가 많은 기관',
+              style: TextStyle(
+                color: context.colors.muted,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                height: 1.6,
+              ),
+            ),
+          ],
+          for (final organization in offered)
+            _OrganizationOption(
+              controller: controller,
+              organization: organization,
+            ),
+          ?status,
+        ],
+      );
+    });
+  }
+}
+
+class _OrganizationOption extends StatelessWidget {
+  final NotificationFilterController controller;
+  final VolunteerOrganization organization;
+
+  const _OrganizationOption({
+    required this.controller,
+    required this.organization,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final open = organization.openProgramCount;
+    final about = [
+      ?VolunteerText.area(organization.region, organization.sigungu),
+      if (open > 0) '모집 중 $open개',
+    ].join(' · ');
+    return Obx(
+      () => _CheckRow(
+        title: organization.name.isEmpty ? '기관 정보 없음' : organization.name,
+        subtitle: about.isEmpty ? null : about,
+        selected: controller.isOrganizationSelected(organization),
+        onTap: () => controller.toggleOrganization(organization),
+      ),
+    );
+  }
+}
+
 class _CompanyList extends StatelessWidget {
   final NotificationFilterController controller;
 
@@ -405,7 +598,10 @@ class _CompanyList extends StatelessWidget {
           );
         }
         if (searching && controller.hasCompanySearchError.value) {
-          return _SearchFailed(onRetry: controller.retryCompanySearch);
+          return _SearchFailed(
+            message: '회사를 찾지 못했어요.',
+            onRetry: controller.retryCompanySearch,
+          );
         }
         return _EmptyText(
           searching
@@ -446,17 +642,32 @@ class _CompanyOption extends StatelessWidget {
 
 class _CheckRow extends StatelessWidget {
   final String title;
+
+  /// A line under the title, such as where an organization is.
+  final String? subtitle;
   final bool selected;
   final VoidCallback onTap;
 
   const _CheckRow({
     required this.title,
+    this.subtitle,
     required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final titleText = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: selected ? context.colors.accent : context.colors.text,
+        fontSize: 15,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        height: 1.60,
+      ),
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -465,17 +676,24 @@ class _CheckRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? context.colors.accent : context.colors.text,
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  height: 1.60,
-                ),
-              ),
+              child: subtitle == null
+                  ? titleText
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        titleText,
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: context.colors.muted,
+                            fontSize: 12.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
             Icon(
               Icons.check,
@@ -527,9 +745,11 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _SearchFailed extends StatelessWidget {
+  /// What could not be found, such as `회사를 찾지 못했어요.`
+  final String message;
   final VoidCallback onRetry;
 
-  const _SearchFailed({required this.onRetry});
+  const _SearchFailed({required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -538,7 +758,7 @@ class _SearchFailed extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '회사를 찾지 못했어요.\n연결 상태를 확인하고 다시 시도해 주세요.',
+            '$message\n연결 상태를 확인하고 다시 시도해 주세요.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: context.colors.muted,

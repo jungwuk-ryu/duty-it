@@ -38,6 +38,14 @@ class VolunteerOrganizationController extends GetxController {
     }
   }
 
+  /// Alerts were changed on another screen, such as the alert settings:
+  /// open pages catch up with the server.
+  static void alertsChanged() {
+    for (final page in [..._open]) {
+      unawaited(page.load());
+    }
+  }
+
   final Rx<VolunteerOrganization> organization;
   final RxList<Rx<VolunteerProgram>> programs = <Rx<VolunteerProgram>>[].obs;
 

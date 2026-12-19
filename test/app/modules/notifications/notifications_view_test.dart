@@ -192,6 +192,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(_title('무료 진료소 간호 봉사'), findsOneWidget);
     expect(_title('행사 1'), findsNothing);
+    // Without a condition, the tab leads to choosing one.
+    expect(_title('봉사 맞춤 알림 조건이 없어요'), findsOneWidget);
+    expect(_title('조건을 정하면 새 봉사를 알려 드려요'), findsOneWidget);
 
     await tester.tap(find.text('행사'));
     await tester.pumpAndSettle();

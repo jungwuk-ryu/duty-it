@@ -744,13 +744,21 @@ class ApiClient extends GetConnect {
 
   // ---------- Subscription ----------
 
+  /// 맞춤 알림 조건 (/v1/subscriptions) - GET
+  ///
+  /// 봉사 조건도 함께 받는다. 서버가 나중에 새 종류를 더해도 그 조건만
+  /// 건너뛰고 나머지는 보여 준다.
   Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
     NotificationSubscriptionType? type,
   }) async {
     return _send(
       () async => await get(
         '/v1/subscriptions',
-        query: _cleanQuery({'type': type?.serverValue}),
+        query: _cleanQuery({
+          'type': type?.serverValue,
+          // The server keeps them from apps that would drop the whole list.
+          'includeVolunteer': type == null ? true : null,
+        }),
       ),
       map: (rp) {
         final body = rp.bodyString == null
@@ -758,14 +766,14 @@ class ApiClient extends GetConnect {
             : json.decode(rp.bodyString!);
         if (body is! List) return <NotificationSubscription>[];
 
-        return body
-            .whereType<Map>()
-            .map(
-              (e) => NotificationSubscription.fromJson(
-                Map<String, dynamic>.from(e),
-              ),
-            )
-            .toList();
+        return [
+          for (final e in body.whereType<Map>())
+            if (NotificationSubscriptionType.fromServerValue(
+                  e['type']?.toString(),
+                ) !=
+                null)
+              NotificationSubscription.fromJson(Map<String, dynamic>.from(e)),
+        ];
       },
     );
   }

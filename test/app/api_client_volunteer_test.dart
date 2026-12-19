@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
+import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -250,6 +251,29 @@ void main() {
       final (path, query) = list.requests.single;
       expect(path, '/v1/volunteer-bookmarks');
       expect(query, {'cursor': 'c', 'size': '50'});
+    },
+  );
+
+  test(
+    'alert conditions include volunteering and skip kinds unknown yet',
+    () async {
+      final api = _Api(
+        '[{"id":1,"type":"VOLUNTEER_REGION","region":"BUSAN","sigungu":null,'
+        '"eligibility":"ALL","createdAt":"2026-12-18T09:00:00"},'
+        '{"id":2,"type":"SOMETHING_NEW","keyword":"x"},'
+        '{"id":3,"type":"EVENT_KEYWORD","keyword":"보수교육"}]',
+      );
+
+      final result = await api.getSubscriptions();
+      final subscriptions =
+          (result as RequestSuccess<List<NotificationSubscription>>).data;
+      expect(subscriptions.map((subscription) => subscription.id), [1, 3]);
+      expect(subscriptions.first.region, WorkRegion.busan);
+      expect(api.requests.last.$2, {'includeVolunteer': 'true'});
+
+      // One kind asked for by name needs no more.
+      await api.getSubscriptions(type: NotificationSubscriptionType.jobCompany);
+      expect(api.requests.last.$2, {'type': 'JOB_COMPANY'});
     },
   );
 }

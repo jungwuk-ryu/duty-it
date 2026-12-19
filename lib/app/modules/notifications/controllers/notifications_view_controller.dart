@@ -73,9 +73,14 @@ class NotificationsViewController extends GetxController {
   bool get hasJobCondition =>
       subscriptions.any((subscription) => subscription.type.isJob);
 
+  bool get hasVolunteerCondition =>
+      subscriptions.any((subscription) => subscription.type.isVolunteer);
+
   String? get conditionMessage {
     return switch (selectedTab.value) {
       NotificationTab.event when !hasEventCondition => '행사공고 맞춤 알림 조건이 없어요',
+      NotificationTab.volunteer when !hasVolunteerCondition =>
+        '봉사 맞춤 알림 조건이 없어요',
       NotificationTab.job when !hasJobCondition => '채용공고 맞춤 알림 조건이 없어요',
       _ => null,
     };
@@ -190,8 +195,9 @@ class NotificationsViewController extends GetxController {
   Future<void> openSelectedConditionSettings() async {
     final mode = switch (selectedTab.value) {
       NotificationTab.event => NotificationFilterMode.event,
+      NotificationTab.volunteer => NotificationFilterMode.volunteer,
       NotificationTab.job => NotificationFilterMode.job,
-      NotificationTab.volunteer || NotificationTab.all => null,
+      NotificationTab.all => null,
     };
 
     if (mode == null) {

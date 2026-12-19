@@ -119,4 +119,28 @@ void main() {
     expect(find.byType(CupertinoActivityIndicator), findsNothing);
     expect(controller.calendarNoti, isTrue);
   });
+
+  testWidgets('volunteering has alerts of its own beside one bookmark switch', (
+    tester,
+  ) async {
+    controller.subscriptions.assignAll(const [
+      NotificationSubscription(
+        id: 1,
+        type: NotificationSubscriptionType.volunteerOrganization,
+      ),
+    ]);
+    await open(tester);
+
+    // Bookmarked events and programs are alarmed under one switch.
+    expect(find.text('북마크 알림'), findsOneWidget);
+    expect(find.text('북마크한 행사공고 알림'), findsNothing);
+
+    final volunteer = find.text('봉사 맞춤 알림');
+    await tester.ensureVisible(volunteer);
+    await tester.pumpAndSettle();
+    expect(volunteer, findsOneWidget);
+    await tester.tap(find.text('조건 1개'));
+    await tester.pump();
+    expect(controller.opened, [NotificationFilterMode.volunteer]);
+  });
 }

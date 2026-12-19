@@ -216,7 +216,14 @@ class NotificationSummary {
     NotificationKind.volunteerRecruitmentStart => '북마크한 봉사',
     NotificationKind.volunteerOrganization =>
       _named(program?.organization.name) ?? '구독한 기관',
-    NotificationKind.volunteerKeyword => '맞춤 키워드',
+    // The server matches the title, the organization and the place.
+    NotificationKind.volunteerKeyword =>
+      _keyword(subscriptions, NotificationSubscriptionType.volunteerKeyword, [
+            program?.title,
+            program?.organization.name,
+            program?.place,
+          ]) ??
+          '맞춤 키워드',
     NotificationKind.volunteerRegion =>
       (program == null ? null : VolunteerText.location(program)) ?? '구독한 지역',
     NotificationKind.unknown => '',

@@ -100,6 +100,9 @@ class NotificationsView extends GetView<NotificationsViewController> {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: _ConditionCard(
                     title: condition,
+                    message: tab == NotificationTab.volunteer
+                        ? '조건을 정하면 새 봉사를 알려 드려요'
+                        : '조건을 정하면 새 공고를 알려 드려요',
                     onTap: controller.openSelectedConditionSettings,
                   ),
                 ),
@@ -245,9 +248,14 @@ class _SectionHeader extends StatelessWidget {
 
 /// Leads to the conditions of the selected tab while it has none.
 class _ConditionCard extends StatelessWidget {
-  const _ConditionCard({required this.title, required this.onTap});
+  const _ConditionCard({
+    required this.title,
+    required this.message,
+    required this.onTap,
+  });
 
   final String title;
+  final String message;
   final VoidCallback onTap;
 
   @override
@@ -285,7 +293,7 @@ class _ConditionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      AppUtils.keepWords('조건을 정하면 새 공고를 알려 드려요'),
+                      AppUtils.keepWords(message),
                       style: TextStyle(
                         color: colors.muted,
                         fontSize: 12.5,

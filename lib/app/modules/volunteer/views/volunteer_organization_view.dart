@@ -1,8 +1,8 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
@@ -212,11 +212,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final region = organization.region;
-    final area = [
-      if (region != null && region != WorkRegion.etc) region.displayName,
-      ?organization.sigungu,
-    ].join(' ');
+    final area = VolunteerText.area(organization.region, organization.sigungu);
     final counts = organization.programCount > 0
         ? '모집 중 ${organization.openProgramCount}개 · 전체 ${organization.programCount}개'
         : null;
@@ -265,10 +261,10 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (area.isNotEmpty || counts != null) ...[
+                if (area != null || counts != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    [if (area.isNotEmpty) area, ?counts].join(' · '),
+                    [?area, ?counts].join(' · '),
                     style: TextStyle(
                       color: colors.secondaryText,
                       fontSize: 13.5,

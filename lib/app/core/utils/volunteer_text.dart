@@ -68,13 +68,16 @@ abstract final class VolunteerText {
   /// `서울 종로구`, or the place itself when the region is unknown.
   static String? location(VolunteerProgram program) {
     if (program.isOnline) return VolunteerTag.online.displayName;
-    final region = program.region;
+    return area(program.region, program.sigungu) ?? program.place;
+  }
+
+  /// `서울 종로구`, `서울`, or null when neither is known.
+  static String? area(WorkRegion? region, String? sigungu) {
     final parts = [
       if (region != null && region != WorkRegion.etc) region.displayName,
-      ?program.sigungu,
+      ?sigungu,
     ];
-    if (parts.isNotEmpty) return parts.join(' ');
-    return program.place;
+    return parts.isEmpty ? null : parts.join(' ');
   }
 
   /// `월·수 오전`, `평일 저녁`, `주말`.

@@ -400,6 +400,29 @@ void main() {
       expect(upcoming.headline, '새 봉사 · 맞춤 키워드');
       expect(_texts(upcoming).first, '12월 10일 모집 시작');
     });
+
+    test('without a label, the keyword its program matches is named', () {
+      final alarm = _alarm(
+        'VOLUNTEER_SUBSCRIPTION_KEYWORD',
+        program: _program(),
+      );
+      const keywords = [
+        NotificationSubscription(
+          id: 1,
+          type: NotificationSubscriptionType.eventKeyword,
+          keyword: '진료소',
+        ),
+        NotificationSubscription(
+          id: 2,
+          type: NotificationSubscriptionType.volunteerKeyword,
+          keyword: '무료진료소',
+        ),
+      ];
+      expect(
+        _summary(alarm, subscriptions: keywords).headline,
+        '새 봉사 · ‘무료진료소’ 키워드',
+      );
+    });
   });
 
   test('an alarm of a newer kind still shows what it is about', () {
