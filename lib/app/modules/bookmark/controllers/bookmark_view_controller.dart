@@ -123,9 +123,13 @@ class BookmarkViewController extends GetxController {
     _eventSortingType.value = EventSortingType.fromName(
       _settingsService.eventSortingType.value,
     );
-    _jobSortingType.value = JobSortingType.fromName(
+    final jobSort = JobSortingType.fromName(
       _settingsService.jobSortingType.value,
     );
+    // Saved postings are listed without the phone's place.
+    _jobSortingType.value = jobSort.needsLocation
+        ? JobSortingType.latest
+        : jobSort;
 
     searchTextEditingController.addListener(() {
       final query = searchTextEditingController.text.trim();

@@ -82,9 +82,13 @@ class JobDetailViewController extends GetxController {
     try {
       final result = await Get.find<ApiClient>().getJobPostingDetail(job.id);
       if (result is RequestSuccess<JobPosting>) {
+        // Only the nearby list knows how far away it is.
+        final detail = result.data.copyWith(
+          distanceKm: result.data.distanceKm ?? job.distanceKm,
+        );
         jobRx.value = bookmarkTouched
-            ? result.data.copyWith(isBookmarked: job.isBookmarked)
-            : result.data;
+            ? detail.copyWith(isBookmarked: job.isBookmarked)
+            : detail;
       } else if (result is RequestFail && kDebugMode) {
         AppUtils.showSnackBar(
           result.serverFail?.message ?? '채용 정보를 불러오지 못했습니다.',

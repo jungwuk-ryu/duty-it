@@ -16,6 +16,8 @@ import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/location/nearby_location_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -31,8 +33,23 @@ enum JobTab { job, bookmark }
 /// A filter and sorting the list was opened with.
 typedef JobListConditions = ({JobFilter filter, JobSortingType sort});
 
+/// What the job list asks of the person on its way to their place: the
+/// screens live with the views, so tests stand in for them.
+abstract interface class NearbyPrompts {
+  /// Asks to use their location under the location-based service terms.
+  Future<bool> askConsent();
+
+  /// Says why the place could not be used, and how to fix it if they can.
+  Future<void> explain(NearbyLocateFailure reason);
+}
+
 class JobViewController extends GetxController {
-  JobViewController({FirebaseAuth? auth}) : _firebaseAuth = auth;
+  JobViewController({FirebaseAuth? auth, NearbyPrompts? nearbyPrompts})
+    : _firebaseAuth = auth,
+      _givenNearbyPrompts = nearbyPrompts;
+
+  /// How far nearby postings can reach, in km.
+  static const List<int> nearbyRadii = [3, 5, 10, 20, 50];
 
   static const double _pullToRefreshTriggerFraction = 0.25;
   static const int _pageSize = 10;
@@ -49,6 +66,10 @@ class JobViewController extends GetxController {
 
   AppSettingsService get _settingsService => Get.find<AppSettingsService>();
   JobFilterService get _filterService => Get.find<JobFilterService>();
+  NearbyLocationService get _nearbyService => Get.find<NearbyLocationService>();
+  final NearbyPrompts? _givenNearbyPrompts;
+  NearbyPrompts get nearbyPrompts =>
+      _givenNearbyPrompts ?? Get.find<NearbyPrompts>();
 
   final Rx<PagingState<String?, Rx<JobPosting>>> _pagingState =
       PagingState<String?, Rx<JobPosting>>(isLoading: true).obs;
@@ -78,16 +99,57 @@ class JobViewController extends GetxController {
       openedConditions != null || _filterService.hasFilterChanges();
 
   final Rx<JobSortingType> _sortingType = Rx(JobSortingType.latest);
-  JobSortingType get sortingType =>
-      openedConditions?.sort ?? _sortingType.value;
+  JobSortingType get sortingType {
+    if (openedConditions case (:final sort, filter: _)) return sort;
+    final sort = _sortingType.value;
+    return sort.needsLocation && !isNearby ? _savedSorting : sort;
+  }
+
   set sortingType(JobSortingType type) {
     if (openedConditions case (:final filter, sort: _)) {
+      if (type.needsLocation) return;
       _openedConditions.value = (filter: filter, sort: type);
       return;
     }
+    if (type.needsLocation && !isNearby) {
+      // Sorting by distance starts with finding where the person is.
+      turnOnNearby();
+      return;
+    }
     _sortingType.value = type;
-    _settingsService.jobSortingType.value = type.name;
+    // Distance only means something while the place is known, so the list
+    // opens next time in the order chosen before.
+    if (!type.needsLocation) _settingsService.jobSortingType.value = type.name;
   }
+
+  /// The order kept for the list without the phone's place.
+  JobSortingType get _savedSorting {
+    final saved = JobSortingType.fromName(
+      _settingsService.jobSortingType.value,
+    );
+    return saved.needsLocation ? JobSortingType.latest : saved;
+  }
+
+  /// Where the list measures distance from, while the person has nearby on.
+  /// It lives only here, in memory, and goes when they turn nearby off.
+  final Rxn<NearbyOrigin> _nearbyOrigin = Rxn();
+  NearbyOrigin? get nearbyOrigin => _nearbyOrigin.value;
+  bool get isNearby => nearbyOrigin != null;
+
+  /// Postings on screen are measured from the phone's place.
+  bool get showsNearby =>
+      isNearby && openedConditions == null && selectedTab == JobTab.job;
+
+  final RxBool _locating = false.obs;
+
+  /// The phone is being asked where it is.
+  bool get isLocating => _locating.value;
+
+  final RxInt _nearbyRadiusKm = 0.obs;
+
+  /// How far nearby postings reach, or null for any distance.
+  int? get nearbyRadiusKm =>
+      _nearbyRadiusKm.value == 0 ? null : _nearbyRadiusKm.value;
 
   final RxString searchQuery = ''.obs;
   final Lock _pageFetchLock = Lock();
@@ -123,9 +185,13 @@ class JobViewController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _sortingType.value = JobSortingType.fromName(
-      _settingsService.jobSortingType.value,
-    );
+    _sortingType.value = _savedSorting;
+    final radius = _settingsService.jobNearbyRadiusKm.value;
+    _nearbyRadiusKm.value = nearbyRadii.contains(radius) ? radius : 0;
+    // Withdrawing consent in the settings ends the use of the place at once.
+    ever(_settingsService.locationConsent.rxValue, (_) {
+      if (!_nearbyService.hasConsent) turnOffNearby();
+    });
 
     searchTextEditingController.addListener(() {
       final query = searchTextEditingController.text.trim();
@@ -200,6 +266,99 @@ class JobViewController extends GetxController {
     if (openedConditions != null) _openedConditions.value = null;
   }
 
+  /// Shows postings nearest to where the phone is: asks the person to agree
+  /// to the use of their location the first time, then the phone for its
+  /// place. Turned on already, it finds the place again and keeps the order.
+  Future<void> turnOnNearby() async {
+    if (_locating.value || isClosed) return;
+    final service = _nearbyService;
+    if (!service.hasConsent) {
+      if (!await nearbyPrompts.askConsent() || isClosed) return;
+      service.giveConsent();
+    }
+    _locating.value = true;
+    final NearbyLocateResult result;
+    try {
+      result = await service.locate();
+    } finally {
+      if (!isClosed) _locating.value = false;
+    }
+    if (isClosed) return;
+    switch (result) {
+      case NearbyLocated(:final origin):
+        HapticFeedback.selectionClick();
+        _showNearby(
+          origin,
+          sort: isNearby ? _sortingType.value : JobSortingType.nearest,
+        );
+      case NearbyNotLocated(:final reason):
+        await nearbyPrompts.explain(reason);
+    }
+  }
+
+  /// Every posting: no filter, and no distance.
+  void showEverything() {
+    turnOffNearby();
+    _filterService.resetFilter();
+  }
+
+  /// Back to the whole list in the order it had before.
+  void turnOffNearby() {
+    if (!isNearby) return;
+    _showNearby(
+      null,
+      sort: _sortingType.value.needsLocation
+          ? _savedSorting
+          : _sortingType.value,
+    );
+  }
+
+  /// Keeps nearby postings within [km], or at any distance when null.
+  void setNearbyRadius(int? km) {
+    final value = km ?? 0;
+    if (_nearbyRadiusKm.value == value) return;
+    _nearbyRadiusKm.value = value;
+    _settingsService.jobNearbyRadiusKm.value = value;
+    if (!isNearby) return;
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+    fetchNextPage(clearPage: true);
+  }
+
+  /// The next distance out, for a radius that found nothing.
+  int? get widerNearbyRadius {
+    final radius = nearbyRadiusKm;
+    if (radius == null) return null;
+    for (final km in nearbyRadii) {
+      if (km > radius) return km;
+    }
+    return null;
+  }
+
+  void _showNearby(NearbyOrigin? origin, {required JobSortingType sort}) {
+    _nearbyOrigin.value = origin;
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+    if (_sortingType.value == sort) {
+      fetchNextPage(clearPage: true);
+    } else {
+      // The sorting's own listener reloads the list.
+      _sortingType.value = sort;
+    }
+  }
+
+  /// Asks the phone again quietly, keeping the place it had if it cannot.
+  Future<void> _refreshNearby() async {
+    if (!isNearby || _locating.value || !_nearbyService.hasConsent) return;
+    _locating.value = true;
+    try {
+      final result = await _nearbyService.locate();
+      if (result case NearbyLocated(:final origin) when isNearby) {
+        _nearbyOrigin.value = origin;
+      }
+    } finally {
+      if (!isClosed) _locating.value = false;
+    }
+  }
+
   void updateRefreshIndicatorStatus(RefreshIndicatorStatus? status) {
     _refreshIndicatorStatus.value = status;
 
@@ -221,6 +380,7 @@ class JobViewController extends GetxController {
     _isPullToRefreshing.value = true;
     _pullToRefreshProgress.value = 1.0;
     try {
+      if (showsNearby) await _refreshNearby();
       await fetchNextPage(clearPage: true);
       await checkNewNotification();
     } finally {
@@ -349,6 +509,8 @@ class JobViewController extends GetxController {
     }
 
     final filter = this.filter;
+    final origin = showsNearby ? nearbyOrigin : null;
+    final sort = sortingType;
     final askedAt = DateTime.now();
     final currentKeys = clearPage
         ? <String?>[]
@@ -380,10 +542,14 @@ class JobViewController extends GetxController {
           bookmarked: selectedTab == JobTab.bookmark,
           cursor: requestCursor,
           size: requestSize,
-          field: sortingType.field,
+          field: sort.needsLocation && origin == null
+              ? JobSortingType.latest.field
+              : sort.field,
           searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
           workRegions: filter.workRegions.toList(growable: false),
           employmentTypes: filter.employmentTypes.toList(growable: false),
+          origin: origin,
+          radiusKm: origin == null ? null : nearbyRadiusKm,
         );
         if (!_isCurrentRequest(uid, revision)) return;
 
@@ -413,7 +579,10 @@ class JobViewController extends GetxController {
           hasNextPage: hasNext,
         );
         if (clearPage) {
-          if (searchQuery.isEmpty && selectedTab == JobTab.job) {
+          // Nearby leaves out postings far off or not yet placed.
+          if (searchQuery.isEmpty &&
+              selectedTab == JobTab.job &&
+              origin == null) {
             _loaded = (at: askedAt, filter: filter);
           }
           reportSeen();

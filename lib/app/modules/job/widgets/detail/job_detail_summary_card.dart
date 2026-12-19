@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/job_distance.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_chip_wrap.dart';
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,12 @@ class JobDetailSummaryCard extends StatelessWidget {
     final workConditionRows = <_SummaryRow>[
       if (job.salaryText != null) _SummaryRow('임금', job.salaryText!),
       if (job.locationText.isNotEmpty) _SummaryRow('지역', job.locationText),
+      if (job.distanceKm case final km?)
+        _SummaryRow(
+          '거리',
+          '현재 위치에서 ${JobDistance.label(km)}',
+          spoken: '현재 위치에서 ${JobDistance.spoken(km)}',
+        ),
     ];
     final employmentRows = <_SummaryRow>[
       if (job.employmentTypeText != null)
@@ -83,7 +90,10 @@ class _SummaryRow {
   final String label;
   final String value;
 
-  const _SummaryRow(this.label, this.value);
+  /// What a screen reader says in place of [value].
+  final String? spoken;
+
+  const _SummaryRow(this.label, this.value, {this.spoken});
 }
 
 class _SummarySectionWidget extends StatelessWidget {
@@ -133,6 +143,7 @@ class _SummarySectionWidget extends StatelessWidget {
                   Expanded(
                     child: Text(
                       row.value,
+                      semanticsLabel: row.spoken,
                       style: TextStyle(
                         color: context.colors.text,
                         fontSize: 14,
