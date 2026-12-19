@@ -892,52 +892,58 @@ class _OrganizationCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colors.accentSurface,
-                  borderRadius: BorderRadius.circular(12),
+        child: Semantics(
+          button: onTap != null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colors.accentSurface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.volunteer_activism_rounded,
+                    size: 22,
+                    color: colors.accent,
+                  ),
                 ),
-                child: Icon(
-                  Icons.volunteer_activism_rounded,
-                  size: 22,
-                  color: colors.accent,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.4,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 1.4,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [?location, if (onTap != null) '이 기관의 봉사 보기'].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.muted, fontSize: 12.5),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          ?location,
+                          if (onTap != null) '이 기관의 봉사 보기',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: colors.muted, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (onTap != null)
-                Icon(Icons.chevron_right_rounded, color: colors.muted),
-            ],
+                if (onTap != null)
+                  Icon(Icons.chevron_right_rounded, color: colors.muted),
+              ],
+            ),
           ),
         ),
       ),

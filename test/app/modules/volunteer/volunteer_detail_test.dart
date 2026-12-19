@@ -477,6 +477,24 @@ void main() {
     expect(notes('모집 페이지'), isFalse);
   });
 
+  testWidgets('the organization card is a button to its page', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(402, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: VolunteerDetailView(controller: page(detail: _detail())),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.textContaining('이 기관의 봉사 보기')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('a page opened by id shows progress, then the program', (
     tester,
   ) async {
