@@ -233,7 +233,6 @@ class VolunteerFeedController extends GetxController {
           );
   }
 
-
   Future<void> onBookmarkButtonClick(Rx<VolunteerProgram> programRx) =>
       VolunteerBookmarks.toggle(programRx, analytics: analytics);
 

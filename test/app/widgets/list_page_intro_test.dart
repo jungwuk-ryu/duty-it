@@ -47,12 +47,14 @@ void main() {
     // A tap anywhere near the word, not on its letters alone, switches.
     final volunteer = tester.getRect(find.text('봉사'));
     expect(
-      tester.getSize(
-        find.ancestor(
-          of: find.text('봉사'),
-          matching: find.byType(GestureDetector),
-        ),
-      ).height,
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('봉사'),
+              matching: find.byType(GestureDetector),
+            ),
+          )
+          .height,
       greaterThanOrEqualTo(44),
     );
     await tester.tapAt(volunteer.centerRight + const Offset(8, 0));
