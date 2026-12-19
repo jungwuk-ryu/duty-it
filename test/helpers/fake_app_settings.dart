@@ -20,7 +20,7 @@ class FakeSetting<T> implements AppSetting<T> {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// The calendar's settings at the app's defaults, in memory alone.
+/// The app's settings at their defaults, in memory alone.
 class FakeAppSettings extends GetxService implements AppSettingsService {
   @override
   final includeDeviceEvents = FakeSetting(true);
@@ -32,6 +32,10 @@ class FakeAppSettings extends GetxService implements AppSettingsService {
   final calendarRecruitment = FakeSetting(true);
   @override
   final calendarJobs = FakeSetting(true);
+  @override
+  final locationConsent = FakeSetting('');
+  @override
+  final jobNearbyRadiusKm = FakeSetting(0);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
