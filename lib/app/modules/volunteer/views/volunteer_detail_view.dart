@@ -524,7 +524,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
               height: 1.75,
             ),
           ),
-          disclaimer: 'AI가 행사 자료를 바탕으로 정리한 내용으로, 일부 정보가 정확하지 않을 수 있어요. 신청 전 주최 페이지에서 확인해 주세요.',
+          disclaimer: 'AI가 모집 자료를 바탕으로 정리한 내용으로, 일부 정보가 정확하지 않을 수 있어요. 신청 전 주최 페이지에서 확인해 주세요.',
         );
       } else {
         return null;
