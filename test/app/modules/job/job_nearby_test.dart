@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
@@ -290,6 +291,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls.last.radiusKm, isNull);
     expect(settings.jobNearbyRadiusKm.value, 0);
+  });
+
+  testWidgets('a distance picked on the filter page turns nearby on', (
+    tester,
+  ) async {
+    await settle(tester);
+
+    // Any distance with nearby off asks for nothing.
+    jobs.applyFilterDistance(const JobFilterDistance(nearby: false));
+    await tester.pumpAndSettle();
+    expect(prompts.asked, 0);
+    expect(api.calls, hasLength(1));
+
+    jobs.applyFilterDistance(
+      const JobFilterDistance(nearby: true, radiusKm: 5),
+    );
+    await tester.pumpAndSettle();
+    expect(prompts.asked, 1);
+    expect(jobs.isNearby, isTrue);
+    expect(jobs.sortingType, JobSortingType.nearest);
+    expect(api.calls.last.field, 'DISTANCE');
+    expect(api.calls.last.radiusKm, 5);
+    expect(settings.jobNearbyRadiusKm.value, 5);
+  });
+
+  testWidgets('a distance picked with nearby on only moves the radius', (
+    tester,
+  ) async {
+    await settle(tester);
+    await jobs.turnOnNearby();
+    await tester.pumpAndSettle();
+    final calls = api.calls.length;
+
+    // The same distance again asks nothing more of the server.
+    jobs.applyFilterDistance(const JobFilterDistance(nearby: true));
+    await tester.pumpAndSettle();
+    expect(api.calls, hasLength(calls));
+
+    jobs.applyFilterDistance(
+      const JobFilterDistance(nearby: true, radiusKm: 10),
+    );
+    await tester.pumpAndSettle();
+    expect(api.calls.last.radiusKm, 10);
+
+    jobs.applyFilterDistance(const JobFilterDistance(nearby: true));
+    await tester.pumpAndSettle();
+    expect(jobs.isNearby, isTrue);
+    expect(api.calls.last.radiusKm, isNull);
+    expect(prompts.asked, 1);
   });
 
   testWidgets('a place the phone cannot give is explained', (tester) async {

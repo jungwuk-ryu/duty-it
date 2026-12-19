@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_region_selection_bottom_modal.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
@@ -9,18 +10,60 @@ import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// How far the job list's nearby postings reach. The list hands it to its
+/// own filter page and gets it back on apply; it is not part of the saved
+/// filter, since widgets and alerts have no place to measure from.
+class JobFilterDistance {
+  const JobFilterDistance({required this.nearby, this.radiusKm});
+
+  /// Whether the list is measured from the phone's place.
+  final bool nearby;
+
+  /// How far postings reach, or null for any distance.
+  final int? radiusKm;
+}
+
 class JobFilterViewController extends GetxController {
+  /// [arguments] stands in for the route's, for tests.
+  JobFilterViewController({Object? arguments}) : _givenArguments = arguments;
+
+  final Object? _givenArguments;
+
   JobFilterService get service => Get.find<JobFilterService>();
 
   final Rx<JobFilter> _filterRx = const JobFilter().obs;
   JobFilter get filter => _filterRx.value;
 
+  JobFilterDistance? _distance;
+  final RxnInt _radiusKm = RxnInt();
+
   @override
   void onInit() {
     super.onInit();
-    final opened = Get.arguments;
+    final opened = _givenArguments ?? Get.arguments;
     _filterRx.value = opened is JobFilter ? opened : service.filter;
+    if (opened is JobFilterDistance) {
+      _distance = opened;
+      _radiusKm.value = opened.nearby ? opened.radiusKm : null;
+    }
   }
+
+  /// Only the job list's own filter can limit the distance.
+  bool get offersDistance => _distance != null;
+
+  List<int> get nearbyRadii => JobViewController.nearbyRadii;
+
+  /// How far postings will reach, or null for any distance.
+  int? get radiusKm => _radiusKm.value;
+
+  bool isRadiusSelected(int? km) => radiusKm == km;
+
+  void selectRadius(int? km) => _radiusKm.value = km;
+
+  /// A distance picked while nearby is off needs the phone's place. Reads
+  /// the radius first, so an Obx built on it always has it to follow.
+  bool get findsPlaceOnApply =>
+      radiusKm != null && !(_distance?.nearby ?? true);
 
   List<JobCareerFilter> get careerFilters => JobCareerFilter.values;
 
@@ -135,11 +178,20 @@ class JobFilterViewController extends GetxController {
 
   void onResetSettingsButtonClicked() {
     _filterRx(const JobFilter());
+    _radiusKm.value = null;
   }
 
   void onApplyButtonClicked() {
     service.updateFilter(filter);
-    Get.back(result: true);
+    final distance = _distance;
+    Get.back(
+      result: distance == null
+          ? true
+          : JobFilterDistance(
+              nearby: distance.nearby || radiusKm != null,
+              radiusKm: radiusKm,
+            ),
+    );
     HomeWidgetService.current?.onJobFilterApplied(filter);
   }
 

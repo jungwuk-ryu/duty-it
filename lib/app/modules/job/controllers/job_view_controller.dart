@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -700,9 +701,27 @@ class JobViewController extends GetxController {
   Future<void> openJobFilterPage() async {
     final applied = await Get.toNamed(
       Routes.JOB_FILTER,
-      arguments: openedConditions?.filter,
+      // A widget's list has no place to measure from, so only the list's
+      // own filter offers a distance.
+      arguments:
+          openedConditions?.filter ??
+          JobFilterDistance(
+            nearby: isNearby,
+            radiusKm: isNearby ? nearbyRadiusKm : null,
+          ),
     );
-    if (applied == true && !isClosed) returnToOwnFilter();
+    if (isClosed) return;
+    if (applied == true) returnToOwnFilter();
+    if (applied is JobFilterDistance) applyFilterDistance(applied);
+  }
+
+  /// Takes the distance picked on the filter page: a radius picked while
+  /// nearby is off turns it on, asking for the place as the chip does.
+  void applyFilterDistance(JobFilterDistance picked) {
+    final radius = picked.radiusKm;
+    if (radius == (isNearby ? nearbyRadiusKm : null)) return;
+    setNearbyRadius(radius);
+    if (!isNearby && radius != null) turnOnNearby();
   }
 
   bool _requiresLocalFiltering(JobFilter filter) {
