@@ -9,6 +9,9 @@ import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
 import 'package:duty_it/app/modules/home/widgets/event_subscription_prompt.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
+import 'package:duty_it/app/modules/volunteer/widgets/volunteer_feed_sliver.dart';
+import 'package:duty_it/app/modules/volunteer/widgets/volunteer_header.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
@@ -35,154 +38,184 @@ class HomeView extends GetView<HomeViewController> {
     final useCupertinoRefreshControl =
         platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
 
-    final scrollView = CustomScrollView(
-      physics: useCupertinoRefreshControl
-          ? const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
-          : const AlwaysScrollableScrollPhysics(),
-      controller: controller.scrollController,
-      slivers: [
-        SliverAppBar(
-          toolbarHeight: DuitTopAppBar.height,
-          backgroundColor: context.colors.canvas,
-          surfaceTintColor: context.colors.canvas,
-          elevation: 0,
-          floating: true,
-          snap: true,
-          automaticallyImplyLeading: false,
-          actions: <Widget>[Container()],
-          leading: SizedBox.shrink(),
-          flexibleSpace: FlexibleSpaceBar(
-            background: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: HomeAppBar(),
-            ),
-          ),
-        ),
-
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: FoldSafeHeader(
-              child: ListPageIntro(
-                title: '행사 목록',
-                description: '관심 분야와 일정에 맞는 행사를 찾아보세요.',
+    final scrollView = Obx(() {
+      final feed = controller.feed;
+      return CustomScrollView(
+        physics: useCupertinoRefreshControl
+            ? const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              )
+            : const AlwaysScrollableScrollPhysics(),
+        controller: controller.scrollController,
+        slivers: [
+          SliverAppBar(
+            toolbarHeight: DuitTopAppBar.height,
+            backgroundColor: context.colors.canvas,
+            surfaceTintColor: context.colors.canvas,
+            elevation: 0,
+            floating: true,
+            snap: true,
+            automaticallyImplyLeading: false,
+            actions: <Widget>[Container()],
+            leading: SizedBox.shrink(),
+            flexibleSpace: FlexibleSpaceBar(
+              background: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: HomeAppBar(),
               ),
             ),
           ),
-        ),
 
-        AdaptiveHeightSliverPersistentHeader(
-          pinned: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: FoldSafeHeader(child: HomeHeader(controller: controller)),
-          ),
-        ),
-
-        if (useCupertinoRefreshControl)
-          CupertinoSliverRefreshControl(
-            refreshTriggerPullDistance: _iosRefreshTriggerPullDistance,
-            refreshIndicatorExtent: _iosRefreshIndicatorExtent,
-            onRefresh: controller.onPullToRefresh,
-          )
-        else
-          Obx(() {
-            final showIndicator = controller.shouldShowRefreshIndicator;
-            final isRefreshing = controller.isPullToRefreshing;
-            final progress = controller.pullToRefreshProgress;
-
-            return SliverToBoxAdapter(
-              child: AnimatedContainer(
-                duration: Duration(milliseconds: 120),
-                height: showIndicator
-                    ? _refreshIndicatorAreaHeight
-                    : _listTopSpacing,
-                alignment: Alignment.topCenter,
-                child: showIndicator
-                    ? Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: isRefreshing
-                              ? CircularProgressIndicator.adaptive()
-                              : CircularProgressIndicator(
-                                  value: progress,
-                                  strokeWidth: 2.5,
-                                ),
-                        ),
-                      )
-                    : null,
-              ),
-            );
-          }),
-
-        if (useCupertinoRefreshControl)
-          const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing)),
-
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: Obx(() {
-            final isPullToRefreshing = controller.isPullToRefreshing;
-
-            return AdaptivePagedSliver<String?, EventCard>(
-              state: controller.pagingState,
-              fetchNextPage: controller.fetchNextPage,
-              eventTiles: true,
-              builderDelegate: PagedChildBuilderDelegate<EventCard>(
-                animateTransitions: true,
-                transitionDuration: Duration(milliseconds: 100),
-                itemBuilder: (context, item, index) => item,
-                firstPageProgressIndicatorBuilder: (_) => isPullToRefreshing
-                    ? const SizedBox.shrink()
-                    : Center(child: CircularProgressIndicator.adaptive()),
-                newPageProgressIndicatorBuilder: (_) => isPullToRefreshing
-                    ? const SizedBox.shrink()
-                    : Align(
-                        alignment: Alignment.center,
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator.adaptive(),
-                        ),
-                      ),
-                noItemsFoundIndicatorBuilder: (_) {
-                  HomeTab tab = controller.selectedTab;
-                  if (tab == HomeTab.bookmark) {
-                    return NoBookmarkedItemIndicator();
-                  }
-
-                  return NoSearchItemIndicator();
-                },
-                firstPageErrorIndicatorBuilder: (_) => Center(
-                  child: EventsFirstPageErrorIndicator(controller: controller),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FoldSafeHeader(
+                child: ListPageIntro.switcher(
+                  titles: [for (final feed in HomeFeed.values) feed.title],
+                  selectedTitle: feed.index,
+                  onTitleSelected: (index) =>
+                      controller.feed = HomeFeed.values[index],
+                  description: feed.description,
                 ),
-                newPageErrorIndicatorBuilder: (_) => Center(
-                  child: Padding(
-                    padding: EdgeInsetsGeometry.symmetric(
-                      vertical: 5,
-                      horizontal: 10,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: 200),
-                      child: AppNormalButton(
-                        text: '재시도',
-                        onTap: () async {
-                          await controller.fetchNextPage();
-                        },
-                      ),
-                    ),
+              ),
+            ),
+          ),
+
+          AdaptiveHeightSliverPersistentHeader(
+            key: ValueKey(feed),
+            pinned: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FoldSafeHeader(
+                child: switch (feed) {
+                  HomeFeed.event => HomeHeader(controller: controller),
+                  HomeFeed.volunteer => VolunteerHeader(
+                    controller: Get.find<VolunteerFeedController>(),
                   ),
-                ),
+                },
               ),
-            );
-          }),
-        ),
-        SliverToBoxAdapter(
-          child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
-        ),
-      ],
-    );
+            ),
+          ),
+
+          if (useCupertinoRefreshControl)
+            CupertinoSliverRefreshControl(
+              refreshTriggerPullDistance: _iosRefreshTriggerPullDistance,
+              refreshIndicatorExtent: _iosRefreshIndicatorExtent,
+              onRefresh: controller.onPullToRefresh,
+            )
+          else
+            Obx(() {
+              final showIndicator = controller.shouldShowRefreshIndicator;
+              final isRefreshing = controller.isPullToRefreshing;
+              final progress = controller.pullToRefreshProgress;
+
+              return SliverToBoxAdapter(
+                child: AnimatedContainer(
+                  duration: Duration(milliseconds: 120),
+                  height: showIndicator
+                      ? _refreshIndicatorAreaHeight
+                      : _listTopSpacing,
+                  alignment: Alignment.topCenter,
+                  child: showIndicator
+                      ? Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: isRefreshing
+                                ? CircularProgressIndicator.adaptive()
+                                : CircularProgressIndicator(
+                                    value: progress,
+                                    strokeWidth: 2.5,
+                                  ),
+                          ),
+                        )
+                      : null,
+                ),
+              );
+            }),
+
+          if (useCupertinoRefreshControl)
+            const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing)),
+
+          SliverPadding(
+            key: ValueKey(feed),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: feed == HomeFeed.volunteer
+                ? Obx(
+                    () => VolunteerFeedSliver(
+                      controller: Get.find<VolunteerFeedController>(),
+                      isPullToRefreshing: controller.isPullToRefreshing,
+                    ),
+                  )
+                : Obx(() {
+                    final isPullToRefreshing = controller.isPullToRefreshing;
+
+                    return AdaptivePagedSliver<String?, EventCard>(
+                      state: controller.pagingState,
+                      fetchNextPage: controller.fetchNextPage,
+                      eventTiles: true,
+                      builderDelegate: PagedChildBuilderDelegate<EventCard>(
+                        animateTransitions: true,
+                        transitionDuration: Duration(milliseconds: 100),
+                        itemBuilder: (context, item, index) => item,
+                        firstPageProgressIndicatorBuilder: (_) =>
+                            isPullToRefreshing
+                            ? const SizedBox.shrink()
+                            : Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              ),
+                        newPageProgressIndicatorBuilder: (_) =>
+                            isPullToRefreshing
+                            ? const SizedBox.shrink()
+                            : Align(
+                                alignment: Alignment.center,
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator.adaptive(),
+                                ),
+                              ),
+                        noItemsFoundIndicatorBuilder: (_) {
+                          HomeTab tab = controller.selectedTab;
+                          if (tab == HomeTab.bookmark) {
+                            return NoBookmarkedItemIndicator();
+                          }
+
+                          return NoSearchItemIndicator();
+                        },
+                        firstPageErrorIndicatorBuilder: (_) => Center(
+                          child: EventsFirstPageErrorIndicator(
+                            controller: controller,
+                          ),
+                        ),
+                        newPageErrorIndicatorBuilder: (_) => Center(
+                          child: Padding(
+                            padding: EdgeInsetsGeometry.symmetric(
+                              vertical: 5,
+                              horizontal: 10,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: 200),
+                              child: AppNormalButton(
+                                text: '재시도',
+                                onTap: () async {
+                                  await controller.fetchNextPage();
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+          ),
+        ],
+      );
+    });
 
     final content = useCupertinoRefreshControl
         ? scrollView
@@ -196,6 +229,7 @@ class HomeView extends GetView<HomeViewController> {
           );
     return Obx(() {
       final ready =
+          controller.feed == HomeFeed.event &&
           controller.selectedTab == HomeTab.event &&
           !controller.onlyFinishedMode &&
           controller.searchQuery.value.isEmpty &&

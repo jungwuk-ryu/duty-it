@@ -32,6 +32,10 @@ class FakeAppSettings extends GetxService implements AppSettingsService {
   final calendarRecruitment = FakeSetting(true);
   @override
   final calendarJobs = FakeSetting(true);
+  @override
+  final volunteerSortingType = FakeSetting('deadline');
+  @override
+  final homeFeed = FakeSetting('event');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

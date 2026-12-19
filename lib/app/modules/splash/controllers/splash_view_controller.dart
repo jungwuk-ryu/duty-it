@@ -5,6 +5,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -16,6 +17,7 @@ class SplashViewController extends GetxController {
     AuthService.storageBoxName,
     SearchFilterService.storageBoxName,
     JobFilterService.storageBoxName,
+    VolunteerFilterService.storageBoxName,
     HomeViewCache.boxName,
     appInfoBoxName,
     CalendarService.registeredEventsBoxName,

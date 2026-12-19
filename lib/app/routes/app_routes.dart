@@ -19,6 +19,7 @@ abstract class Routes {
   static const NOTIFICATIONS = _Paths.NOTIFICATIONS;
   static const COMPANIES = _Paths.COMPANIES;
   static const VOLUNTEER_DETAIL = _Paths.VOLUNTEER_DETAIL;
+  static const VOLUNTEER_FILTER = _Paths.VOLUNTEER_FILTER;
   static const VOLUNTEER_ORGANIZATION = _Paths.VOLUNTEER_ORGANIZATION;
 }
 
@@ -38,5 +39,6 @@ abstract class _Paths {
   static const NOTIFICATIONS = '/notifications';
   static const COMPANIES = '/companies';
   static const VOLUNTEER_DETAIL = '/volunteer-detail';
+  static const VOLUNTEER_FILTER = '/volunteer-filter';
   static const VOLUNTEER_ORGANIZATION = '/volunteer-organization';
 }

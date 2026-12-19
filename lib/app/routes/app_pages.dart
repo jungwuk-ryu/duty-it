@@ -25,7 +25,9 @@ import '../modules/settings/views/notification_settings_view.dart';
 import '../modules/settings/views/settings_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
+import '../modules/volunteer/bindings/volunteer_filter_binding.dart';
 import '../modules/volunteer/views/volunteer_detail_view.dart';
+import '../modules/volunteer/views/volunteer_filter_view.dart';
 import '../modules/volunteer/views/volunteer_organization_view.dart';
 
 part 'app_routes.dart';
@@ -78,6 +80,11 @@ class AppPages {
         GetPage(
           name: _Paths.JOB_DETAIL,
           page: () => const JobDetailView(),
+        ),
+        GetPage(
+          name: _Paths.VOLUNTEER_FILTER,
+          page: () => const VolunteerFilterView(),
+          binding: VolunteerFilterBinding(),
         ),
         GetPage(
           name: _Paths.VOLUNTEER_DETAIL,
