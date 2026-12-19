@@ -1,10 +1,10 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
-class JobDetailChipWrap extends StatelessWidget {
+class InfoChipWrap extends StatelessWidget {
   final List<String> chips;
 
-  const JobDetailChipWrap({super.key, required this.chips});
+  const InfoChipWrap({super.key, required this.chips});
 
   @override
   Widget build(BuildContext context) {

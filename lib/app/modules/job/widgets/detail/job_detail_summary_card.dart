@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_chip_wrap.dart';
+import 'package:duty_it/app/widgets/info_chip_wrap.dart';
 import 'package:flutter/material.dart';
 
 class JobDetailSummaryCard extends StatelessWidget {
@@ -109,7 +109,7 @@ class _SummarySectionWidget extends StatelessWidget {
         if (section.chips.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: JobDetailChipWrap(chips: section.chips),
+            child: InfoChipWrap(chips: section.chips),
           )
         else
           ...section.rows.map(
