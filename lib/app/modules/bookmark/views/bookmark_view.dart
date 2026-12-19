@@ -9,7 +9,7 @@ import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_event_card.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_header.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_job_card.dart';
-import 'package:duty_it/app/modules/company/widgets/company_empty_state.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
@@ -217,7 +217,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           );
         } else if (controller.hasCompanyError.value) {
-          child = CompanyEmptyState(
+          child = EmptyStateMessage(
             icon: Icons.wifi_off_rounded,
             title: '북마크한 회사를 불러오지 못했어요',
             message: '연결 상태를 확인하고 다시 시도해 주세요.',
@@ -225,7 +225,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
             onAction: controller.fetchCompanies,
           );
         } else if (query.isNotEmpty) {
-          child = CompanyEmptyState(
+          child = EmptyStateMessage(
             icon: Icons.search_off_rounded,
             title: '‘$query’ 회사가 북마크에 없어요',
             message: '회사 찾기에서 모든 회사를 찾아볼 수 있어요.',
@@ -233,7 +233,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
             onAction: controller.openCompanySearch,
           );
         } else {
-          child = CompanyEmptyState(
+          child = EmptyStateMessage(
             icon: Icons.apartment_rounded,
             title: '북마크한 회사가 없어요',
             message: '관심 있는 병원이나 기관을 북마크하고 새 공고 알림을 받아 보세요.',

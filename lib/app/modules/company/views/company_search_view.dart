@@ -6,7 +6,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/modules/company/controllers/company_search_controller.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
-import 'package:duty_it/app/modules/company/widgets/company_empty_state.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
@@ -99,19 +99,19 @@ class CompanySearchView extends GetView<CompanySearchController> {
                                 ),
                             noItemsFoundIndicatorBuilder: (_) =>
                                 controller.isBrowsing
-                                ? const CompanyEmptyState(
+                                ? const EmptyStateMessage(
                                     icon: Icons.apartment_rounded,
                                     title: '아직 채용 중인 회사가 없어요',
                                     message: '회사명을 입력하면 공고가 없는 회사도 찾을 수 있어요.',
                                   )
-                                : CompanyEmptyState(
+                                : EmptyStateMessage(
                                     icon: Icons.search_off_rounded,
                                     title:
                                         '‘${controller.query.value}’ 회사를 찾지 못했어요',
                                     message: '회사명의 일부만 입력하거나 다른 이름으로 찾아보세요.',
                                   ),
                             firstPageErrorIndicatorBuilder: (_) =>
-                                CompanyEmptyState(
+                                EmptyStateMessage(
                                   icon: Icons.wifi_off_rounded,
                                   title: '회사 목록을 불러오지 못했어요',
                                   message: '연결 상태를 확인하고 다시 시도해 주세요.',
