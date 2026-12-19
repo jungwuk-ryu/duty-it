@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
@@ -160,31 +161,40 @@ class HomeWidgetPreviewStage extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
-    decoration: BoxDecoration(
-      color: context.colors.mutedSurface,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Obx(() {
-          final service = HomeWidgetService.current;
-          final hidesNames = service?.hidesNames.value ?? false;
-          return switch (offer.kind) {
-            HomeWidgetKind.schedule => ScheduleWidgetPreview(
-              schedule: service?.schedule.value,
-              hidesNames: hidesNames,
-            ),
-            HomeWidgetKind.newJobs => NewJobsWidgetPreview(
-              regions: offer.regions,
-              facilities: offer.facilities,
-              jobs: _loadedJobs(),
-              hidesNames: hidesNames,
-            ),
-          };
-        }),
+  Widget build(BuildContext context) => Theme(
+    // The home screen and its widgets follow the phone's look, even when the
+    // app keeps a theme of its own.
+    data: MediaQuery.platformBrightnessOf(context) == Brightness.dark
+        ? AppTheme.dark
+        : AppTheme.light,
+    child: Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+        decoration: BoxDecoration(
+          color: context.colors.mutedSurface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Obx(() {
+              final service = HomeWidgetService.current;
+              final hidesNames = service?.hidesNames.value ?? false;
+              return switch (offer.kind) {
+                HomeWidgetKind.schedule => ScheduleWidgetPreview(
+                  schedule: service?.schedule.value,
+                  hidesNames: hidesNames,
+                ),
+                HomeWidgetKind.newJobs => NewJobsWidgetPreview(
+                  regions: offer.regions,
+                  facilities: offer.facilities,
+                  jobs: _loadedJobs(),
+                  hidesNames: hidesNames,
+                ),
+              };
+            }),
+          ),
+        ),
       ),
     ),
   );

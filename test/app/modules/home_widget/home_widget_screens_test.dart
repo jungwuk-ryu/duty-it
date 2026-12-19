@@ -170,6 +170,25 @@ void main() {
     expect(find.text('북마크한 일정을 홈 화면에서 보세요'), findsNothing);
   });
 
+  testWidgets('the preview follows the phone, not the app\'s theme', (
+    tester,
+  ) async {
+    Brightness of(Finder finder) => Theme.of(tester.element(finder)).brightness;
+    final title = find.text('무지개병원 병동 간호사 모집');
+
+    // The app kept dark on a light phone: the widget at home is light.
+    await pump(tester, const HomeWidgetSettingsView(), dark: true);
+    expect(of(find.byType(HomeWidgetSettingsView)), Brightness.dark);
+    expect(of(title), Brightness.light);
+
+    // And the other way round.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pump(tester, const HomeWidgetSettingsView());
+    expect(of(find.byType(HomeWidgetSettingsView)), Brightness.light);
+    expect(of(title), Brightness.dark);
+  });
+
   testWidgets('hidden names leave the previews too', (tester) async {
     await pump(tester, const HomeWidgetSettingsView());
     expect(find.text('무지개병원 병동 간호사 모집'), findsOneWidget);
