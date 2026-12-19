@@ -5,9 +5,13 @@ import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
+import 'package:duty_it/app/modules/bookmark/views/bookmark_view.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -27,6 +31,13 @@ class _Bookmarks extends BookmarkViewController {
   // Load explicitly so each test controls the responses.
   // ignore: must_call_super
   void onInit() {}
+}
+
+/// The tabs' controller, without the services it readies once shown.
+class _Main extends MainViewController {
+  @override
+  // ignore: must_call_super
+  void onReady() {}
 }
 
 class _Api extends ApiClient {
@@ -241,6 +252,34 @@ void main() {
 
     expect(ids(controller.volunteerPrograms), [2]);
   });
+
+  for (final dark in [false, true]) {
+    testWidgets('the tab lists the programs and their states (dark $dark)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(402, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      start();
+      Get.put<BookmarkViewController>(controller);
+      Get.put<MainViewController>(_Main());
+      controller.selectedTab = BookmarkContentTab.volunteer;
+      api.responses.add(_page([_clinic, _camp, _closed]));
+      await controller.fetchVolunteerBookmarks();
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: dark ? AppTheme.dark : AppTheme.light,
+          home: const Scaffold(body: BookmarkView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+      expect(find.text('건강 캠페인 혈압 측정'), findsOneWidget);
+      expect(find.text('요양원 말벗 봉사'), findsOneWidget);
+    });
+  }
 
   test('the tab has no filter to open or reset', () {
     start();
