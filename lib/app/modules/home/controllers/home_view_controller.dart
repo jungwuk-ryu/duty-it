@@ -86,16 +86,29 @@ class HomeViewController extends GetxController {
 
   /// The list the tab shows. It stays as the person left it.
   HomeFeed get feed => _feed.value;
-  set feed(HomeFeed value) {
+  set feed(HomeFeed value) => _showFeed(value, picked: true);
+
+  // Picked in the title, or opened from elsewhere in the app.
+  void _showFeed(HomeFeed value, {required bool picked}) {
     if (_feed.value == value) return;
     _feed.value = value;
     _settingsService.homeFeed.value = value.name;
-    HapticFeedback.selectionClick();
-    analytics.logEvent(
-      name: 'home_feed_selected',
-      parameters: {'feed': value.name},
-    );
+    if (picked) {
+      HapticFeedback.selectionClick();
+      analytics.logEvent(
+        name: 'home_feed_selected',
+        parameters: {'feed': value.name},
+      );
+    }
     _startShownFeed();
+  }
+
+  /// Opens the volunteer list from a bookmark, an alert or a push.
+  void showVolunteerFeed() {
+    _selectedTab.value = HomeTab.event;
+    _showFeed(HomeFeed.volunteer, picked: false);
+    _startShownFeed();
+    scrollUpEventList();
   }
 
   VolunteerFeedController? get _volunteerFeed =>
@@ -346,7 +359,7 @@ class HomeViewController extends GetxController {
       searchTextEditingController.clear();
       searchQuery.value = '';
       _selectedTab.value = HomeTab.event;
-      feed = HomeFeed.event;
+      _showFeed(HomeFeed.event, picked: false);
       Get.find<SearchFilterService>().updateFilter(SearchFilter(host: host));
       pagingState = PagingState<String?, EventCard>(isLoading: true);
     } finally {

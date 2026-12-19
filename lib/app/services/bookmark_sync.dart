@@ -63,6 +63,12 @@ abstract final class BookmarkSync {
   /// Volunteer bookmarks are kept apart from event bookmarks, DU-IT events
   /// posted as volunteering included.
   static void volunteer(int programId, bool isBookmarked) {
+    if (Get.isRegistered<BookmarkViewController>()) {
+      Get.find<BookmarkViewController>().applyVolunteerBookmark(
+        programId,
+        isBookmarked,
+      );
+    }
     if (Get.isRegistered<VolunteerFeedController>()) {
       Get.find<VolunteerFeedController>().applyVolunteerBookmark(
         programId,
