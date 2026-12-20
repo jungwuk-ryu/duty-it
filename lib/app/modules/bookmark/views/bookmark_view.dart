@@ -63,10 +63,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ListPageIntro(
-                    title: '내 북마크',
-                    description: '다시 보고 싶은 행사, 봉사, 채용 공고, 회사를 모아보세요.',
-                  ),
+                  ListPageIntro(title: '내 북마크'),
                   HomeWidgetBanner(),
                 ],
               ),
