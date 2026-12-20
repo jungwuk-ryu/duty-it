@@ -16,20 +16,20 @@ void main() {
     );
   }
 
-  testWidgets('a page with a description shows it under the title', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      const ListPageIntro(title: '내 북마크', description: '다시 보고 싶은 것을 모아보세요.'),
-    );
+  testWidgets('a page intro shows its title alone', (tester) async {
+    await pump(tester, const ListPageIntro(title: '내 북마크'));
     expect(find.text('내 북마크'), findsOneWidget);
-    expect(find.text('다시 보고 싶은 것을 모아보세요.'), findsOneWidget);
+    expect(find.byType(Text), findsOneWidget);
   });
 
-  testWidgets('a page without one shows its title alone', (tester) async {
-    await pump(tester, const ListPageIntro(title: '간호 채용 공고'));
-    expect(find.text('간호 채용 공고'), findsOneWidget);
-    expect(find.byType(Text), findsOneWidget);
+  testWidgets('a way onward sits at the end of the title line', (tester) async {
+    await pump(
+      tester,
+      const ListPageIntro(title: '간호 채용 공고', trailing: Text('회사 찾기')),
+    );
+    final title = tester.getRect(find.text('간호 채용 공고'));
+    final action = tester.getRect(find.text('회사 찾기'));
+    expect(action.left, greaterThanOrEqualTo(title.right));
+    expect(action.center.dy, closeTo(title.center.dy, 1));
   });
 }
