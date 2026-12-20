@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 
 /// Why an alarm was sent: a date of a bookmarked event, or a new posting that
 /// matched one of the user's conditions.
@@ -182,7 +183,7 @@ class NotificationSummary {
           ]) ??
           '맞춤 키워드',
     NotificationKind.eventHost => _named(event?.host.name) ?? '구독한 주최',
-    NotificationKind.eventType => event?.eventType.displayName ?? '구독한 행사 유형',
+    NotificationKind.eventType => event?.typeName ?? '구독한 행사 유형',
     NotificationKind.jobKeyword =>
       _keyword(subscriptions, NotificationSubscriptionType.jobKeyword, [
             job?.title,

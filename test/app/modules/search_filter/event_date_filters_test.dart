@@ -5,11 +5,13 @@ import 'dart:ui'
         DisplayFeatureState,
         SemanticsAction;
 
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
 import 'package:duty_it/app/modules/search_filter/views/search_filter_view.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/event_filter_summary.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -249,7 +251,7 @@ void main() {
     service.updateFilter(
       SearchFilter(
         host: const Host(id: 7, name: '주최'),
-        categories: {'봉사'},
+        typeCodes: {'VOLUNTEER'},
         eventDateFrom: eventFrom,
         recruitment: RecruitmentFilter.open,
       ),
@@ -262,12 +264,55 @@ void main() {
     expect(service.filter.recruitment, RecruitmentFilter.all);
     expect(service.filter.eventDateFrom, eventFrom);
     expect(service.filter.host?.id, 7);
-    expect(service.filter.categories, {'봉사'});
+    expect(service.filter.typeCodes, {'VOLUNTEER'});
     await tester.tap(find.byTooltip('행사 기간 필터 해제'));
     await tester.pumpAndSettle();
     expect(service.filter.eventDateFrom, isNull);
     expect(find.text('주최'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the types come from the server list and are chosen by code', (
+    tester,
+  ) async {
+    final types = EventTypeCatalogService.ensureRegistered();
+    types.catalogRx.value = EventTypeCatalog.listed(const [
+      EventTypeInfo(code: 'CONFERENCE', name: '컨퍼런스/학술대회', displayOrder: 10),
+      EventTypeInfo(code: 'INTERNSHIP', name: '인턴십·수련', displayOrder: 95),
+    ]);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: Scaffold(
+          body: TextButton(
+            onPressed: () => Get.to(() => const SearchFilterView()),
+            child: const Text('열기'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('인턴십·수련'), findsOneWidget);
+    expect(find.text('세미나'), findsNothing);
+
+    await tester.tap(find.text('인턴십·수련'));
+    await tester.pump();
+    expect(controller.isTypeSelected('INTERNSHIP'), isTrue);
+    expect(controller.hasSelectedTypes(), isTrue);
+
+    // A type added while the screen is open shows up in place.
+    types.catalogRx.value = EventTypeCatalog.listed(const [
+      EventTypeInfo(code: 'CONFERENCE', name: '컨퍼런스/학술대회', displayOrder: 10),
+      EventTypeInfo(code: 'SEMINAR', name: '세미나', displayOrder: 20),
+      EventTypeInfo(code: 'INTERNSHIP', name: '인턴십·수련', displayOrder: 95),
+    ]);
+    await tester.pump();
+    expect(find.text('세미나'), findsOneWidget);
+
+    await tester.tap(find.text('필터 적용'));
+    await tester.pumpAndSettle();
+    expect(service.filter.typeCodes, {'INTERNSHIP'});
+    expect(tester.takeException(), isNull);
   });
 }

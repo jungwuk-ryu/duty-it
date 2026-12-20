@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
@@ -58,7 +58,7 @@ class _Api extends ApiClient {
           String? search,
           bool bookmarked,
           bool finished,
-          List<EventType> types,
+          EventTypeQuery types,
           String? cursor,
           bool recruitingOnly,
           (DateTime?, DateTime?, DateTime?, DateTime?) dates,
@@ -77,7 +77,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,
@@ -235,7 +235,7 @@ void main() {
     () async {
       filters.updateFilter(
         const SearchFilter(
-          categories: {'세미나'},
+          typeCodes: {'SEMINAR'},
           host: Host(id: 134),
           showEnded: false,
         ),
@@ -254,7 +254,7 @@ void main() {
       expect(filters.filter.showEnded, isTrue);
       expect(api.requests.single.hostId, host.id);
       expect(api.requests.single.search, isNull);
-      expect(api.requests.single.types, isEmpty);
+      expect(api.requests.single.types.codes, isEmpty);
       expect(api.requests.single.bookmarked, isFalse);
       expect(api.requests.single.finished, isFalse);
       expect(api.requests.single.cursor, isNull);

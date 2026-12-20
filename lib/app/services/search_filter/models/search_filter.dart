@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -19,7 +20,10 @@ abstract class SearchFilter with _$SearchFilter {
   const SearchFilter._();
 
   const factory SearchFilter({
-    @Default(<String>{}) Set<String> categories,
+    /// The chosen event types, by their codes in the server's list.
+    @JsonKey(readValue: _readTypeCodes)
+    @Default(<String>{})
+    Set<String> typeCodes,
     Host? host,
     @Default(true) bool showEnded,
     DateTime? eventDateFrom,
@@ -40,4 +44,17 @@ abstract class SearchFilter with _$SearchFilter {
 
   factory SearchFilter.fromJson(Map<String, Object?> json) =>
       _$SearchFilterFromJson(json);
+}
+
+/// The chosen type codes. Versions before the server's type list saved the
+/// built-in types' names under `categories`; those become their codes.
+Object? _readTypeCodes(Map<dynamic, dynamic> json, String key) {
+  final codes = json[key];
+  if (codes != null) return codes;
+  final names = json['categories'];
+  if (names is! List) return null;
+  return [
+    for (final name in names)
+      if (name is String) ?EventType.byDisplayName(name)?.name,
+  ];
 }

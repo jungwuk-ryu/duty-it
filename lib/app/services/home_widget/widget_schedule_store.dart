@@ -39,11 +39,7 @@ class WidgetScheduleStore {
 
   /// The signed-in account's bookmarks, or null if they could not be loaded.
   Future<WidgetSchedule?> load(ApiClient api) async {
-    final eventsRequest = api.getEvents(
-      bookmarked: true,
-      size: _pageSize,
-      types: const [],
-    );
+    final eventsRequest = api.getEvents(bookmarked: true, size: _pageSize);
     final jobsRequest = api.getJobPostings(
       bookmarked: true,
       size: _pageSize,
@@ -77,7 +73,6 @@ class WidgetScheduleStore {
       bookmarked: true,
       finished: true,
       size: 1,
-      types: const [],
     );
     return WidgetSchedule.of(
       const [],

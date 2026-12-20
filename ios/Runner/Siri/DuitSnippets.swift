@@ -257,7 +257,7 @@ extension DuitCardSnippet {
       facts.append(Fact(symbol: "building.2", text: event.hostName))
     }
     self.init(
-      symbol: event.type.symbol, kind: event.type.label, title: event.title, facts: facts,
+      symbol: event.type.symbol, kind: event.typeLabel, title: event.title, facts: facts,
       status: status)
   }
 

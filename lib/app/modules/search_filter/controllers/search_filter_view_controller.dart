@@ -1,8 +1,9 @@
-import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
@@ -49,15 +50,20 @@ class SearchFilterViewController extends GetxController {
           ((recruitmentDateFrom != null || recruitmentDateTo != null) &&
               _ordered(recruitmentDateFrom, recruitmentDateTo)));
 
+  EventTypeCatalogService get _types =>
+      EventTypeCatalogService.ensureRegistered();
+
   @override
   void onInit() {
     super.onInit();
     _filterRx.value = service.filter;
+    // A list over five minutes old is read again while the screen is open.
+    _types.refreshIfStale();
   }
 
-  List<String> getCategories() {
-    return EventType.values.map((e) => e.displayName).toList();
-  }
+  /// The event types to choose from; read in an Obx, it follows the server's
+  /// list.
+  List<EventTypeInfo> get eventTypes => _types.catalog.types;
 
   void onResetSettingsButtonClicked() {
     _filterRx(SearchFilter());
@@ -74,29 +80,20 @@ class SearchFilterViewController extends GetxController {
     Get.back();
   }
 
-  bool isCategorySelected(String category) {
-    return _filter.categories.contains(category);
+  bool isTypeSelected(String code) => _filter.typeCodes.contains(code);
+
+  void clearSelectedTypes() {
+    _filterRx(_filter.copyWith(typeCodes: <String>{}));
   }
 
-  void clearSelectedCategories() {
-    _filterRx(_filter.copyWith(categories: <String>{}));
+  void toggleType(String code) {
+    final codes = Set<String>.from(_filter.typeCodes);
+    if (!codes.remove(code)) codes.add(code);
+    _filterRx(_filter.copyWith(typeCodes: codes));
   }
 
-  void toggleCategorySelection(String category) {
-    var set = Set<String>.from(_filter.categories);
-
-    _filterRx(
-      _filter.copyWith(
-        categories: set.contains(category)
-            ? (set..remove(category))
-            : (set..add(category)),
-      ),
-    );
-  }
-
-  bool hasSelectedCategories() {
-    return _filter.categories.isNotEmpty;
-  }
+  /// Whether a type the app offers is chosen.
+  bool hasSelectedTypes() => _filter.typeCodes.any(_types.catalog.contains);
 
   void showHostSelectionBottomModal() {
     showDuitBottomSheet(

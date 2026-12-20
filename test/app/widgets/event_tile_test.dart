@@ -1,4 +1,3 @@
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/widgets/event_tile.dart';
@@ -22,7 +21,8 @@ void main() {
   Event contest({required DateTime recruitmentEndAt}) => Event(
     id: 1017,
     title: '공모전',
-    eventType: EventType.CONTEST,
+    eventTypeCode: 'CONTEST',
+    eventTypeName: '공모전',
     recruitmentEndAt: recruitmentEndAt,
   );
 

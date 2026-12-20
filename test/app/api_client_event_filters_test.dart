@@ -1,4 +1,5 @@
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,6 @@ void main() {
   test('event and recruitment bounds use inclusive calendar dates without converting time zones', () async {
     final api = _Api();
     await api.getEvents(
-      types: [],
       eventDateFrom: DateTime(2026, 11, 1, 23, 59),
       eventDateTo: DateTime.utc(2026, 11, 30),
       recruitmentDateFrom: DateTime(2026, 10, 1),
@@ -48,7 +48,7 @@ void main() {
 
   test('open applications use the current recruiting status instead of a today range', () async {
     final api = _Api();
-    await api.getEvents(types: [], recruitingOnly: true, bookmarked: true);
+    await api.getEvents(recruitingOnly: true, bookmarked: true);
     expect(api.recordedUri.queryParameters['status'], 'RECRUITING');
     expect(api.recordedUri.queryParameters, isNot(contains('statusGroup')));
     expect(
@@ -67,7 +67,6 @@ void main() {
     () async {
       final api = _Api();
       await api.getEvents(
-        types: [],
         recruitmentDateTo: DateTime(2026, 11, 10),
         finished: true,
       );
@@ -84,4 +83,26 @@ void main() {
       expect(api.recordedUri.queryParameters['statusGroup'], 'FINISHED');
     },
   );
+
+  test('types go as exact codes to a server that lists them, else by the built-in names', () async {
+    final api = _Api();
+    await api.getEvents(
+      types: const EventTypeQuery(['INTERNSHIP', 'TRAINING'], exact: true),
+    );
+    expect(api.recordedUri.queryParametersAll['typeCodes'], [
+      'INTERNSHIP',
+      'TRAINING',
+    ]);
+    expect(api.recordedUri.queryParameters, isNot(contains('types')));
+
+    await api.getEvents(
+      types: const EventTypeQuery(['TRAINING'], exact: false),
+    );
+    expect(api.recordedUri.queryParametersAll['types'], ['TRAINING']);
+    expect(api.recordedUri.queryParameters, isNot(contains('typeCodes')));
+
+    await api.getEvents();
+    expect(api.recordedUri.queryParameters, isNot(contains('types')));
+    expect(api.recordedUri.queryParameters, isNot(contains('typeCodes')));
+  });
 }

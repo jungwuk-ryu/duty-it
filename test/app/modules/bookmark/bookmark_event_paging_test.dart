@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
@@ -86,7 +86,7 @@ class _Api extends ApiClient {
           String? cursor,
           int? host,
           String? search,
-          List<EventType> types,
+          EventTypeQuery types,
           bool recruitingOnly,
           (DateTime?, DateTime?, DateTime?, DateTime?) dates,
         })
@@ -99,7 +99,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,
@@ -294,7 +294,7 @@ void main() {
   test('search and host/type filters are preserved when falling through to finished events', () async {
     filters.updateFilter(
       SearchFilter(
-        categories: {EventType.SEMINAR.displayName},
+        typeCodes: {'SEMINAR'},
         host: const Host(id: 7, name: '주최'),
       ),
     );
@@ -308,7 +308,7 @@ void main() {
       expect(call.bookmarked, isTrue);
       expect(call.host, 7);
       expect(call.search, '보수교육');
-      expect(call.types, [EventType.SEMINAR]);
+      expect(call.types, const EventTypeQuery(['SEMINAR'], exact: false));
     }
   });
 

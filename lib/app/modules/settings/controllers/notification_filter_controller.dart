@@ -1,7 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/settings/models/notification_subscription.da
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -85,7 +86,26 @@ class NotificationFilterController extends GetxController {
   bool get _sameOwner =>
       !isClosed && _ownerUid != null && _ownerUid == _currentUid();
 
-  List<EventType> get eventTypes => EventType.values;
+  EventTypeCatalogService get _types =>
+      EventTypeCatalogService.ensureRegistered();
+
+  /// The event types to choose from: the server's list, then any type a
+  /// saved condition has that the list lacks, so it can still be turned off.
+  /// Read in an Obx, it follows the server's list.
+  List<EventTypeInfo> get eventTypes {
+    final catalog = _types.catalog;
+    final saved = <String, EventTypeInfo>{};
+    for (final subscriptions in _existingSubscriptions.values) {
+      final draft = subscriptions.first.toDraft();
+      final code = draft.eventTypeCode;
+      if (draft.type == NotificationSubscriptionType.eventType &&
+          code != null &&
+          !catalog.contains(code)) {
+        saved[code] ??= EventTypeInfo(code: code, name: draft.label);
+      }
+    }
+    return [...catalog.types, ...saved.values];
+  }
 
   /// The bookmarked companies and the ones already chosen, or, once a name
   /// is typed, those of them with the name and then the server's results.
@@ -129,6 +149,9 @@ class NotificationFilterController extends GetxController {
         (_) => _searchCompanies(),
         time: const Duration(milliseconds: 300),
       );
+    } else {
+      // A list over five minutes old is read again while the screen is open.
+      _types.refreshIfStale();
     }
   }
 
@@ -239,22 +262,20 @@ class NotificationFilterController extends GetxController {
     HapticFeedback.lightImpact();
   }
 
-  bool isEventTypeSelected(EventType eventType) {
-    return drafts.containsKey(
-      NotificationSubscriptionDraft(
-        type: NotificationSubscriptionType.eventType,
-        eventType: eventType,
-      ).key,
-    );
+  bool isEventTypeSelected(EventTypeInfo eventType) {
+    return drafts.containsKey(_eventTypeDraft(eventType).key);
   }
 
-  void toggleEventType(EventType eventType) {
-    final draft = NotificationSubscriptionDraft(
-      type: NotificationSubscriptionType.eventType,
-      eventType: eventType,
-    );
-    _toggleDraft(draft);
+  void toggleEventType(EventTypeInfo eventType) {
+    _toggleDraft(_eventTypeDraft(eventType));
   }
+
+  static NotificationSubscriptionDraft _eventTypeDraft(EventTypeInfo type) =>
+      NotificationSubscriptionDraft(
+        type: NotificationSubscriptionType.eventType,
+        eventTypeCode: type.code,
+        eventTypeName: type.name,
+      );
 
   bool isHostSelected(Host host) {
     return drafts.containsKey(

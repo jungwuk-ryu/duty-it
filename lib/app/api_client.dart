@@ -12,7 +12,7 @@ import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -427,7 +427,7 @@ class ApiClient extends GetConnect {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,
@@ -446,7 +446,7 @@ class ApiClient extends GetConnect {
         else
           'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
         if (cursor != null) 'cursor': cursor,
-        if (types.isNotEmpty) 'types': types.map((type) => type.name),
+        if (types.codes.isNotEmpty) types.parameter: types.codes,
         if (hostId != null) 'hostId': hostId.toString(),
         if (searchKeyword != null) 'searchKeyword': searchKeyword,
         if (eventDateFrom != null)
@@ -476,6 +476,29 @@ class ApiClient extends GetConnect {
     );
   }
 
+  /// 행사 유형 목록 (/v1/event-types) - GET
+  ///
+  /// 관리자가 유형을 더하고 지우므로 서버가 목록을 준다. [etag] 를 보내면 바뀌지
+  /// 않은 목록은 304 로 온다. 목록이 없는 서버(그 전 버전)는 401·404·405·410
+  /// 으로 답하고, 그 서버의 유형은 앱에 든 기본 유형과 같다.
+  Future<EventTypeListAnswer> getEventTypes({String? etag}) async {
+    final result = await _send<EventTypeListAnswer>(
+      () => get('/v1/event-types', headers: {'If-None-Match': ?etag}),
+      map: (rp) => EventTypeListAnswer.fromBody(
+        rp.bodyString,
+        etag: rp.headers?['etag'],
+      ),
+    );
+    return switch (result) {
+      RequestSuccess(:final data) => data,
+      RequestFail(:final response) => switch (response?.statusCode) {
+        304 when etag != null => const EventTypesUnchanged(),
+        401 || 404 || 405 || 410 => const EventTypesNotListed(),
+        _ => const EventTypesUnavailable(),
+      },
+    };
+  }
+
   /// 행사 상세 조회 (/v2/events/{eventId}) - GET
   Future<RequestResult<EventDetail>> getEventDetail(int eventId) async {
     return _send(
@@ -494,7 +517,6 @@ class ApiClient extends GetConnect {
     required int year,
     required int month,
     bool bookmarked = true,
-    EventType? type, // 'CONFERENCE' | ... | 'ETC'
   }) async {
     return _send(
       () async => await get(
@@ -503,7 +525,6 @@ class ApiClient extends GetConnect {
           'year': year,
           'month': month,
           'bookmarked': bookmarked,
-          'type': type?.name,
         }),
       ),
       map: (rp) {
@@ -612,14 +633,18 @@ class ApiClient extends GetConnect {
             : json.decode(rp.bodyString!);
         if (body is! List) return <NotificationSubscription>[];
 
-        return body
-            .whereType<Map>()
-            .map(
-              (e) => NotificationSubscription.fromJson(
-                Map<String, dynamic>.from(e),
+        // The server also keeps kinds this app does not offer, made on the
+        // web; they are left as they are rather than failing the list.
+        return [
+          for (final item in body.whereType<Map>())
+            if (NotificationSubscriptionType.fromServerValue(
+                  item['type']?.toString(),
+                ) !=
+                null)
+              NotificationSubscription.fromJson(
+                Map<String, dynamic>.from(item),
               ),
-            )
-            .toList();
+        ];
       },
     );
   }

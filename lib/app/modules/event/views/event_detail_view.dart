@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/modules/event/widgets/event_actions_menu.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
@@ -311,7 +311,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
                         runSpacing: 8,
                         children: [
                           _tag(
-                            _category(event),
+                            event.typeName,
                             context.colors.mutedSurface,
                             context.colors.text,
                           ),
@@ -697,12 +697,6 @@ class _EventDetailViewState extends State<_EventDetailContent>
       ),
     ),
   );
-
-  String _category(Event event) => switch (event.eventType) {
-    EventType.CONFERENCE => '컨퍼런스/학술대회',
-    EventType.CONTEST => '콘테스트',
-    _ => event.eventType.displayName,
-  };
 
   String _statusLabel(Event event) {
     switch (_status) {

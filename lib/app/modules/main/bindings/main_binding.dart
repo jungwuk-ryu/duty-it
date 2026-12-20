@@ -6,6 +6,7 @@ import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
@@ -25,6 +26,8 @@ class MainBinding extends Bindings {
     }
     Get.put<AppEventService>(AppEventService());
     Get.put<InAppReviewService>(InAppReviewService());
+    // Before the filter, which keeps only the types it lists.
+    EventTypeCatalogService.ensureRegistered();
     Get.put<SearchFilterService>(SearchFilterService());
     Get.put<JobFilterService>(JobFilterService());
     Get.put<AppSettingsService>(AppSettingsService());

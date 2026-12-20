@@ -4,11 +4,13 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -16,6 +18,7 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Api extends ApiClient {
@@ -24,6 +27,9 @@ class _Api extends ApiClient {
 
   final operations = <String>[];
   List<NotificationSubscription> existing = [];
+  @override
+  Future<EventTypeListAnswer> getEventTypes({String? etag}) async =>
+      const EventTypesUnavailable();
   Future<RequestResult<List<NotificationSubscription>>> Function()? fetch;
   Future<RequestResult<NotificationSubscription>> Function(
     NotificationSubscriptionDraft draft,
@@ -46,7 +52,8 @@ class _Api extends ApiClient {
             id: operations.length,
             type: draft.type,
             keyword: draft.keyword,
-            eventType: draft.eventType,
+            eventTypeCode: draft.eventTypeCode,
+            eventTypeName: draft.eventTypeName,
             host: draft.host,
           ),
         );
@@ -74,7 +81,10 @@ void main() {
   late Future<PermissionStatus> Function() permission;
   var permissions = 0;
 
-  setUp(() {
+  setUpAll(() => GetStorage.init(EventTypeCatalogService.storageBoxName));
+
+  setUp(() async {
+    await GetStorage(EventTypeCatalogService.storageBoxName).erase();
     Get.reset();
     Get.testMode = true;
     uid = 'A';
@@ -264,7 +274,7 @@ void main() {
       final response = Completer<RequestResult<NotificationSubscription>>();
       api.create = (_) => response.future;
       await mount(tester);
-      controller.toggleEventType(EventType.CONTINUING_EDUCATION);
+      controller.toggleEventType(EventType.CONTINUING_EDUCATION.info);
       await tester.pump();
       await tester.tap(find.text('이 조건으로 알림 받기'));
       await tester.pump();
@@ -277,7 +287,7 @@ void main() {
           const NotificationSubscription(
             id: 1,
             type: NotificationSubscriptionType.eventType,
-            eventType: EventType.CONTINUING_EDUCATION,
+            eventTypeCode: 'CONTINUING_EDUCATION',
           ),
         ),
       );
@@ -294,20 +304,20 @@ void main() {
     (tester) async {
       var failing = true;
       api.create = (draft) async {
-        if (draft.eventType == EventType.VOLUNTEER && failing) {
+        if (draft.eventTypeCode == 'VOLUNTEER' && failing) {
           return RequestFail(null);
         }
         return RequestSuccess(
           NotificationSubscription(
             id: 1,
             type: draft.type,
-            eventType: draft.eventType,
+            eventTypeCode: draft.eventTypeCode,
           ),
         );
       };
       await mount(tester);
-      controller.toggleEventType(EventType.CONTINUING_EDUCATION);
-      controller.toggleEventType(EventType.VOLUNTEER);
+      controller.toggleEventType(EventType.CONTINUING_EDUCATION.info);
+      controller.toggleEventType(EventType.VOLUNTEER.info);
       await controller.apply();
       await tester.pumpAndSettle();
       expect(permissions, 0);
@@ -330,7 +340,7 @@ void main() {
       NotificationSubscription(
         id: 4,
         type: NotificationSubscriptionType.eventType,
-        eventType: EventType.VOLUNTEER,
+        eventTypeCode: 'VOLUNTEER',
       ),
     ];
     await mount(tester);
@@ -409,7 +419,7 @@ void main() {
     (tester) async {
       permission = () async => PermissionStatus.permanentlyDenied;
       await mount(tester);
-      controller.toggleEventType(EventType.VOLUNTEER);
+      controller.toggleEventType(EventType.VOLUNTEER.info);
       await controller.apply();
       await tester.pumpAndSettle();
       expect(api.operations, ['create:EVENT_TYPE:VOLUNTEER', 'permission']);
@@ -428,8 +438,8 @@ void main() {
       final response = Completer<RequestResult<NotificationSubscription>>();
       api.create = (_) => response.future;
       await mount(tester);
-      controller.toggleEventType(EventType.VOLUNTEER);
-      controller.toggleEventType(EventType.CONFERENCE);
+      controller.toggleEventType(EventType.VOLUNTEER.info);
+      controller.toggleEventType(EventType.CONFERENCE.info);
       final saving = controller.apply();
       await tester.pump();
       uid = 'B';
@@ -444,6 +454,47 @@ void main() {
       await saving;
       expect(api.operations.length, 1);
       expect(permissions, 0);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'type chips follow the server list and keep a saved type it lacks',
+    (tester) async {
+      // The service's own reading is tested on its own; here the list is
+      // the one it last read.
+      EventTypeCatalogService.ensureRegistered()
+          .catalogRx
+          .value = EventTypeCatalog.listed(const [
+        EventTypeInfo(code: 'CONFERENCE', name: '컨퍼런스/학술대회', displayOrder: 10),
+        EventTypeInfo(code: 'INTERNSHIP', name: '인턴십·수련', displayOrder: 95),
+      ]);
+      api.existing = const [
+        NotificationSubscription(
+          id: 9,
+          type: NotificationSubscriptionType.eventType,
+          eventTypeCode: 'OLD_KIND',
+          eventTypeName: '옛 유형',
+        ),
+      ];
+      await mount(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('인턴십·수련'), findsOneWidget);
+      expect(find.text('옛 유형'), findsOneWidget);
+      expect(find.text('세미나'), findsNothing);
+
+      await tester.ensureVisible(find.text('인턴십·수련'));
+      await tester.tap(find.text('인턴십·수련'));
+      await tester.ensureVisible(find.text('옛 유형'));
+      await tester.tap(find.text('옛 유형'));
+      await tester.pump();
+      await controller.apply();
+      await tester.pumpAndSettle();
+      expect(api.operations, [
+        'create:EVENT_TYPE:INTERNSHIP',
+        'delete:9',
+        'permission',
+      ]);
       await finish(tester);
     },
   );
