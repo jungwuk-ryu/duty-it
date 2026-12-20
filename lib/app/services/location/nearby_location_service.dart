@@ -185,6 +185,20 @@ class NearbyLocationService extends GetxService {
     }
   }
 
+  /// Whether the place can be had now without asking the person anything:
+  /// location is on, and the app may use it.
+  Future<bool> canLocateWithoutAsking() async {
+    try {
+      if (!await _phone.isServiceEnabled()) return false;
+      return switch (await _phone.checkPermission()) {
+        LocationPermission.whileInUse || LocationPermission.always => true,
+        _ => false,
+      };
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Position?> _position() async {
     final last = await _lastKnown();
     if (last != null && _age(last) <= freshFor) return last;

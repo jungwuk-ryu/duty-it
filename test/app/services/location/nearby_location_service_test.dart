@@ -166,6 +166,19 @@ void main() {
     );
   });
 
+  test('it tells, asking nothing, whether the place can be had', () async {
+    expect(await service.canLocateWithoutAsking(), isTrue);
+
+    phone.permission = LocationPermission.denied;
+    expect(await service.canLocateWithoutAsking(), isFalse);
+
+    phone
+      ..permission = LocationPermission.always
+      ..serviceOn = false;
+    expect(await service.canLocateWithoutAsking(), isFalse);
+    expect(phone.requests, 0);
+  });
+
   test('an approximate place says so', () async {
     phone
       ..current = _at(33.4996, 126.5312)

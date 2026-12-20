@@ -112,9 +112,13 @@ class _Prompts implements NearbyPrompts {
     return agrees;
   }
 
+  bool opensSettings = false;
+
   @override
-  Future<void> explain(NearbyLocateFailure reason) async =>
-      explained.add(reason);
+  Future<bool> explain(NearbyLocateFailure reason) async {
+    explained.add(reason);
+    return opensSettings;
+  }
 }
 
 class _Analytics extends Fake implements FirebaseAnalytics {
@@ -353,6 +357,79 @@ void main() {
     expect(prompts.explained, [NearbyLocateFailure.deniedForever]);
     expect(jobs.isNearby, isFalse);
     expect(api.calls, hasLength(1));
+  });
+
+  /// The person goes to the phone's settings and comes back.
+  Future<void> leaveAndComeBack(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('allowing location in the settings shows nearby on the return', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    nearby.giveConsent();
+    phone.permission = LocationPermission.deniedForever;
+    prompts.opensSettings = true;
+
+    await jobs.turnOnNearby();
+    await tester.pumpAndSettle();
+    expect(jobs.isNearby, isFalse);
+
+    phone.permission = LocationPermission.whileInUse;
+    await leaveAndComeBack(tester);
+
+    expect(jobs.isNearby, isTrue);
+    expect(api.calls.last.field, 'DISTANCE');
+    expect(prompts.explained, [NearbyLocateFailure.deniedForever]);
+
+    // Only that one return: leaving again later changes nothing.
+    jobs.turnOffNearby();
+    await leaveAndComeBack(tester);
+    expect(jobs.isNearby, isFalse);
+  });
+
+  testWidgets('coming back without allowing it asks nothing more', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    nearby.giveConsent();
+    phone.permission = LocationPermission.deniedForever;
+    prompts.opensSettings = true;
+
+    await jobs.turnOnNearby();
+    await tester.pumpAndSettle();
+    await leaveAndComeBack(tester);
+
+    expect(jobs.isNearby, isFalse);
+    expect(prompts.explained, [NearbyLocateFailure.deniedForever]);
+    expect(api.calls, hasLength(1));
+  });
+
+  testWidgets('closing the sheet leaves a later return alone', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    nearby.giveConsent();
+    phone.permission = LocationPermission.deniedForever;
+
+    await jobs.turnOnNearby();
+    await tester.pumpAndSettle();
+    phone.permission = LocationPermission.whileInUse;
+    await leaveAndComeBack(tester);
+
+    expect(jobs.isNearby, isFalse);
   });
 
   testWidgets('withdrawing consent stops using the place at once', (

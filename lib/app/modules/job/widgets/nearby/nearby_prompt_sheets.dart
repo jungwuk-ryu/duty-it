@@ -13,23 +13,21 @@ class NearbyPromptSheets implements NearbyPrompts {
   Future<bool> askConsent() => NearbyConsentSheet.show();
 
   @override
-  Future<void> explain(NearbyLocateFailure reason) async {
+  Future<bool> explain(NearbyLocateFailure reason) async {
     final service = Get.find<NearbyLocationService>();
     switch (reason) {
       case NearbyLocateFailure.serviceOff:
-        if (await _askToOpenSettings(
-          title: '위치 서비스가 꺼져 있어요',
-          content: '기기 설정에서 위치 서비스를 켜면 내 주변 공고를 볼 수 있어요.',
-        )) {
-          await service.openLocationSettings();
-        }
+        return await _askToOpenSettings(
+              title: '위치 서비스가 꺼져 있어요',
+              content: '기기 설정에서 위치 서비스를 켜면 내 주변 공고를 볼 수 있어요.',
+            ) &&
+            await service.openLocationSettings();
       case NearbyLocateFailure.deniedForever:
-        if (await _askToOpenSettings(
-          title: '위치 접근을 허용해 주세요',
-          content: '설정의 듀잇 > 위치에서 ‘앱을 사용하는 동안’을 고르면 내 주변 공고를 볼 수 있어요.',
-        )) {
-          await service.openAppSettings();
-        }
+        return await _askToOpenSettings(
+              title: '위치 접근을 허용해 주세요',
+              content: '설정의 듀잇 > 위치에서 ‘앱을 사용하는 동안’을 고르면 내 주변 공고를 볼 수 있어요.',
+            ) &&
+            await service.openAppSettings();
       // The person just said no to the system; one quiet line is enough.
       case NearbyLocateFailure.denied:
         AppUtils.showSnackBar('위치 접근을 허용하면 내 주변 공고를 볼 수 있어요');
@@ -38,6 +36,7 @@ class NearbyPromptSheets implements NearbyPrompts {
       case NearbyLocateFailure.unavailable:
         AppUtils.showSnackBar('현재 위치를 찾지 못했어요. 잠시 후 다시 시도해 주세요');
     }
+    return false;
   }
 
   Future<bool> _askToOpenSettings({

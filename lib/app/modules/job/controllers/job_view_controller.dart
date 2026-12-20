@@ -41,7 +41,8 @@ abstract interface class NearbyPrompts {
   Future<bool> askConsent();
 
   /// Says why the place could not be used, and how to fix it if they can.
-  Future<void> explain(NearbyLocateFailure reason);
+  /// True when the person went to the phone's settings to fix it.
+  Future<bool> explain(NearbyLocateFailure reason);
 }
 
 class JobViewController extends GetxController {
@@ -245,6 +246,7 @@ class JobViewController extends GetxController {
   @override
   void onClose() {
     _authSubscription?.cancel();
+    _backFromSettings?.dispose();
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
@@ -293,7 +295,38 @@ class JobViewController extends GetxController {
           sort: isNearby ? _sortingType.value : JobSortingType.nearest,
         );
       case NearbyNotLocated(:final reason):
-        await nearbyPrompts.explain(reason);
+        if (await nearbyPrompts.explain(reason) && !isClosed) {
+          _turnOnWhenBackFromSettings();
+        }
+    }
+  }
+
+  /// Waits for the person to come back from the phone's settings, and shows
+  /// nearby postings at once if they let the app use location there.
+  void _turnOnWhenBackFromSettings() {
+    _backFromSettings?.dispose();
+    // Opening the settings may already have sent the app away.
+    final now = WidgetsBinding.instance.lifecycleState;
+    var left = now != null && now != AppLifecycleState.resumed;
+    late final AppLifecycleListener listener;
+    listener = AppLifecycleListener(
+      onHide: () => left = true,
+      onResume: () {
+        if (!left) return;
+        _backFromSettings = null;
+        scheduleMicrotask(listener.dispose);
+        _turnOnIfAllowedNow();
+      },
+    );
+    _backFromSettings = listener;
+  }
+
+  AppLifecycleListener? _backFromSettings;
+
+  Future<void> _turnOnIfAllowedNow() async {
+    if (isClosed || isNearby || !_nearbyService.hasConsent) return;
+    if (await _nearbyService.canLocateWithoutAsking() && !isClosed) {
+      await turnOnNearby();
     }
   }
 
