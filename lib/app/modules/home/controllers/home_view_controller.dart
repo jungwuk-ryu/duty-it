@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
@@ -350,8 +349,7 @@ class HomeViewController extends GetxController {
     // set params
     const int size = 5;
     var filter = sfService.filter;
-    List<String> categories = filter.categories.toList();
-    List<EventType> types = [];
+    final types = sfService.typeQuery;
     final List<String?> currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -362,10 +360,6 @@ class HomeViewController extends GetxController {
           );
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     int? hostId = sfService.filter.host?.id;
-
-    for (var category in categories) {
-      types.add(EventType.getByDisplayName(category));
-    }
 
     var onlyFinished = onlyFinishedMode;
     if (!onlyFinished) {

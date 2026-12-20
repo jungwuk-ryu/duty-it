@@ -3,6 +3,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:get/get.dart';
@@ -19,6 +20,7 @@ class SplashViewController extends GetxController {
     HomeViewCache.boxName,
     appInfoBoxName,
     CalendarService.registeredEventsBoxName,
+    EventTypeCatalogService.storageBoxName,
   ]);
 
   @override

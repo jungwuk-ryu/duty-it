@@ -1,0 +1,105 @@
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
+import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+
+class _Api extends ApiClient {
+  _Api() : super(currentFirebaseUser: () => null);
+
+  @override
+  Future<EventTypeListAnswer> getEventTypes({String? etag}) async =>
+      const EventTypesUnavailable();
+}
+
+EventTypeCatalog _list(List<String> codes) => EventTypeCatalog.listed([
+  for (final (index, code) in codes.indexed)
+    EventTypeInfo(code: code, name: code, displayOrder: index),
+]);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late EventTypeCatalogService types;
+
+  setUpAll(() async {
+    await GetStorage.init(SearchFilterService.storageBoxName);
+    await GetStorage.init(EventTypeCatalogService.storageBoxName);
+  });
+
+  setUp(() async {
+    Get.reset();
+    await GetStorage(SearchFilterService.storageBoxName).erase();
+    await GetStorage(EventTypeCatalogService.storageBoxName).erase();
+    types = Get.put(EventTypeCatalogService(api: _Api()));
+    await pumpEventQueue();
+  });
+
+  tearDown(() async {
+    await Get.delete<EventTypeCatalogService>(force: true);
+    Get.reset();
+  });
+
+  Future<SearchFilterService> start(Set<String> saved) async {
+    await GetStorage(SearchFilterService.storageBoxName)
+        .write('filter', SearchFilter(typeCodes: saved).toJson());
+    return Get.put(SearchFilterService());
+  }
+
+  test('types removed from the server list leave the saved filter', () async {
+    types.catalogRx.value = _list(['CONFERENCE', 'INTERNSHIP', 'ETC']);
+    final service = await start({'SEMINAR', 'INTERNSHIP'});
+    expect(service.filter.typeCodes, {'INTERNSHIP'});
+    expect(
+      service.typeQuery,
+      const EventTypeQuery(['INTERNSHIP'], exact: true),
+    );
+
+    var reloads = 0;
+    ever(service.filterRx, (_) => reloads++);
+    types.catalogRx.value = _list(['CONFERENCE', 'ETC']);
+    expect(service.filter.typeCodes, isEmpty);
+    expect(service.hasFilterChanges(), isFalse);
+    expect(reloads, 1);
+  });
+
+  test('the built-in types never remove a choice', () async {
+    final service = await start({'SEMINAR', 'INTERNSHIP'});
+    expect(service.filter.typeCodes, {'SEMINAR', 'INTERNSHIP'});
+    expect(service.typeQuery, const EventTypeQuery(['SEMINAR'], exact: false));
+
+    types.catalogRx.value = _list(['SEMINAR', 'INTERNSHIP']);
+    expect(service.filter.typeCodes, {'SEMINAR', 'INTERNSHIP'});
+    expect(
+      service.typeQuery,
+      const EventTypeQuery(['SEMINAR', 'INTERNSHIP'], exact: true),
+    );
+  });
+
+  test(
+    'a changed list reads chosen types again, and leaves no choice alone',
+    () async {
+      types.catalogRx.value = _list(['SEMINAR', 'ETC']);
+      final chosen = await start({'SEMINAR'});
+      var reloads = 0;
+      ever(chosen.filterRx, (_) => reloads++);
+      types.catalogRx.value = _list(['SEMINAR', 'WEBINAR', 'ETC']);
+      expect(reloads, 1);
+      expect(chosen.filter.typeCodes, {'SEMINAR'});
+
+      chosen.updateFilter(const SearchFilter());
+      reloads = 0;
+      types.catalogRx.value = _list(['SEMINAR', 'ETC']);
+      expect(reloads, 0);
+    },
+  );
+
+  test('a chosen type the app does not offer is not a narrowing', () async {
+    final service = await start({'INTERNSHIP'});
+    expect(service.typeQuery.codes, isEmpty);
+    expect(service.hasFilterChanges(), isFalse);
+  });
+}

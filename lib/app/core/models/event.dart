@@ -6,7 +6,6 @@
 
 import 'dart:convert';
 
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -29,14 +28,35 @@ abstract class Event with _$Event {
     @JsonKey(fromJson: parseEventTimestamp) DateTime? recruitmentEndAt,
     @Default("") String uri,
     @Default("") String thumbnail,
-    @JsonKey(unknownEnumValue: EventType.ETC)
-    @Default(EventType.ETC)
-    EventType eventType,
+
+    /// The code of the event's type in the server's list
+    /// (EventTypeCatalogService). A server without the list sends only
+    /// `eventType`, one of the built-in types.
+    @JsonKey(readValue: _readEventTypeCode)
+    @Default('ETC')
+    String eventTypeCode,
+
+    /// The type's name as the server sends it with the event.
+    @JsonKey(readValue: _readEventTypeName) String? eventTypeName,
     @Default(Host(id: 0)) Host host,
     @Default(false) bool isBookmarked,
   }) = _Event;
 
   factory Event.fromJson(Map<String, dynamic> json) => _$EventFromJson(json);
+}
+
+/// The exact type code: `eventTypeCode`, else the `eventType` older servers
+/// send and older app versions kept in their caches.
+Object? _readEventTypeCode(Map<dynamic, dynamic> json, String key) {
+  for (final value in [json[key], json['eventType']]) {
+    if (value is String && value.isNotEmpty) return value;
+  }
+  return null;
+}
+
+Object? _readEventTypeName(Map<dynamic, dynamic> json, String key) {
+  final value = json[key];
+  return value is String && value.trim().isNotEmpty ? value.trim() : null;
 }
 
 extension EventSchedule on Event {

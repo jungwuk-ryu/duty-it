@@ -1,4 +1,5 @@
 
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,8 +29,21 @@ void main() {
     expect(service.filter.recruitment, RecruitmentFilter.all);
     expect(service.filter.eventDateFrom, isNull);
     expect(service.filter.recruitmentDateTo, isNull);
-    expect(service.filter.categories, {'봉사'});
+    expect(service.filter.typeCodes, {'VOLUNTEER'});
     expect(service.filter.showEnded, isFalse);
+  });
+
+  test('types saved by name before the server list become their codes', () async {
+    await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+      'categories': ['컨퍼런스/학술대회', '연수', '없어진 유형', 3],
+    });
+    final service = Get.put(SearchFilterService());
+    expect(service.filter.typeCodes, {'CONFERENCE', 'TRAINING'});
+    expect(service.filter.toJson(), isNot(contains('categories')));
+    expect(
+      service.typeQuery,
+      const EventTypeQuery(['CONFERENCE', 'TRAINING'], exact: false),
+    );
   });
 
   test(
@@ -64,7 +78,7 @@ void main() {
     expect(() => Get.put(SearchFilterService()), returnsNormally);
 
     final service = Get.find<SearchFilterService>();
-    expect(service.filter.categories, isEmpty);
+    expect(service.filter.typeCodes, isEmpty);
     expect(service.filter.host, isNull);
     expect(service.filter.showEnded, isTrue);
   });
@@ -72,14 +86,14 @@ void main() {
   test('falls back to default filter when cached payload shape is invalid', () async {
     final box = GetStorage(SearchFilterService.storageBoxName);
     await box.write('filter', {
-      'categories': 'wrong-type',
-      'showEnded': true,
+      'typeCodes': 'wrong-type',
+      'showEnded': false,
     });
 
     expect(() => Get.put(SearchFilterService()), returnsNormally);
 
     final service = Get.find<SearchFilterService>();
-    expect(service.filter.categories, isEmpty);
+    expect(service.filter.typeCodes, isEmpty);
     expect(service.filter.host, isNull);
     expect(service.filter.showEnded, isTrue);
   });

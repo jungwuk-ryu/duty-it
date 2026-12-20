@@ -285,7 +285,8 @@ void main() {
     final record = siriEventRecord(event);
     expect(record['startAt'], '2026-12-20T05:00:00.000Z');
     expect(record['endAt'], isNull);
-    expect(record['eventType'], 'ETC');
+    expect(record['eventTypeCode'], 'ETC');
+    expect(record['eventTypeName'], '기타');
     expect(record['host'], {'name': '대한간호협회'});
 
     final job = JobPosting(

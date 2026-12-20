@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -54,7 +54,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,

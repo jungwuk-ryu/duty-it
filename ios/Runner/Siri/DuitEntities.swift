@@ -93,7 +93,7 @@ extension EventEntity: IndexedEntity {
     attributes.displayName = record.title
     // Spotlight keeps this for days: no 오늘 or 내일 in it.
     attributes.contentDescription = record.lastingLine()
-    attributes.keywords = [record.type.label, record.hostName, "행사", "듀잇"].filter { !$0.isEmpty }
+    attributes.keywords = [record.typeLabel, record.hostName, "행사", "듀잇"].filter { !$0.isEmpty }
     attributes.startDate = record.startAt ?? record.recruitmentStartAt
     attributes.endDate = record.finishesAt
     attributes.dueDate = record.recruitmentEndAt

@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
 import 'package:flutter/material.dart';
@@ -23,9 +23,7 @@ class EventTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final category = event.eventType == EventType.CONFERENCE
-        ? '학술대회'
-        : event.eventType.displayName;
+    final category = compactEventTypeName(event.typeName);
     final start = event.startAt;
     final daysUntilStart = start == null
         ? null

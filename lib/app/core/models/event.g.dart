@@ -17,13 +17,8 @@ _Event _$EventFromJson(Map<String, dynamic> json) => _Event(
   recruitmentEndAt: parseEventTimestamp(json['recruitmentEndAt'] as String?),
   uri: json['uri'] as String? ?? "",
   thumbnail: json['thumbnail'] as String? ?? "",
-  eventType:
-      $enumDecodeNullable(
-        _$EventTypeEnumMap,
-        json['eventType'],
-        unknownValue: EventType.ETC,
-      ) ??
-      EventType.ETC,
+  eventTypeCode: _readEventTypeCode(json, 'eventTypeCode') as String? ?? 'ETC',
+  eventTypeName: _readEventTypeName(json, 'eventTypeName') as String?,
   host: json['host'] == null
       ? const Host(id: 0)
       : Host.fromJson(json['host'] as Map<String, dynamic>),
@@ -39,21 +34,8 @@ Map<String, dynamic> _$EventToJson(_Event instance) => <String, dynamic>{
   'recruitmentEndAt': instance.recruitmentEndAt?.toIso8601String(),
   'uri': instance.uri,
   'thumbnail': instance.thumbnail,
-  'eventType': _$EventTypeEnumMap[instance.eventType]!,
+  'eventTypeCode': instance.eventTypeCode,
+  'eventTypeName': instance.eventTypeName,
   'host': instance.host.toJson(),
   'isBookmarked': instance.isBookmarked,
-};
-
-const _$EventTypeEnumMap = {
-  EventType.CONFERENCE: 'CONFERENCE',
-  EventType.SEMINAR: 'SEMINAR',
-  EventType.WEBINAR: 'WEBINAR',
-  EventType.WORKSHOP: 'WORKSHOP',
-  EventType.CONTEST: 'CONTEST',
-  EventType.CONTINUING_EDUCATION: 'CONTINUING_EDUCATION',
-  EventType.EDUCATION: 'EDUCATION',
-  EventType.VOLUNTEER: 'VOLUNTEER',
-  EventType.TRAINING: 'TRAINING',
-  EventType.SUPPORTERS: 'SUPPORTERS',
-  EventType.ETC: 'ETC',
 };

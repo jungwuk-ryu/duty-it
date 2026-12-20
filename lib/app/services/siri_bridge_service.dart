@@ -13,6 +13,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -426,7 +427,10 @@ Map<String, Object?> siriEventRecord(Event event) => {
   'recruitmentStartAt': event.recruitmentStartAt?.toIso8601String(),
   'recruitmentEndAt': event.recruitmentEndAt?.toIso8601String(),
   'thumbnail': event.thumbnail,
-  'eventType': event.eventType.name,
+  // The exact type and its name; the iOS side reads `eventType` from older
+  // records and from servers before the type list.
+  'eventTypeCode': event.eventTypeCode,
+  'eventTypeName': event.typeName,
   'host': {'name': event.host.name},
   'isBookmarked': event.isBookmarked,
 };
