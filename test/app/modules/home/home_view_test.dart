@@ -15,7 +15,6 @@ import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
-import 'package:duty_it/app/modules/home/widgets/home_tab_button.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
@@ -158,41 +157,59 @@ void main() {
   });
   tearDown(Get.reset);
 
+  Future<void> pumpHome(WidgetTester tester, {bool dark = false}) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: dark ? AppTheme.dark : AppTheme.light,
+        home: const Scaffold(body: HomeView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  int shownTab(WidgetTester tester) =>
+      tester.widget<TabBar>(find.byType(TabBar)).controller!.index;
+
+  Finder tab(String title) =>
+      find.descendant(of: find.byType(TabBar), matching: find.text(title));
+
   for (final dark in [false, true]) {
     testWidgets('the events and volunteering lists switch in place '
         '(dark $dark)', (tester) async {
-      tester.view.physicalSize = const Size(402, 874);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        GetMaterialApp(
-          theme: dark ? AppTheme.dark : AppTheme.light,
-          home: const Scaffold(body: HomeView()),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await pumpHome(tester, dark: dark);
       expect(tester.takeException(), isNull);
-      expect(find.text('행사·봉사'), findsOneWidget);
       expect(find.text('간호 리더십 세미나'), findsOneWidget);
-      HomeTabButton tab(String title) => tester.widget<HomeTabButton>(
-        find.widgetWithText(HomeTabButton, title),
-      );
-      expect(tab('행사').isSelected, isTrue);
-      expect(tab('봉사').isSelected, isFalse);
+      expect(shownTab(tester), 0);
 
-      await tester.tap(find.widgetWithText(HomeTabButton, '봉사'));
+      await tester.tap(tab('봉사'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(settings.homeFeed.value, 'volunteer');
-      expect(tab('봉사').isSelected, isTrue);
+      expect(shownTab(tester), 1);
       expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
       expect(find.text('간호 리더십 세미나'), findsNothing);
 
-      await tester.tap(find.widgetWithText(HomeTabButton, '행사'));
+      await tester.tap(tab('행사'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(tab('행사').isSelected, isTrue);
+      expect(shownTab(tester), 0);
       expect(find.text('간호 리더십 세미나'), findsOneWidget);
     });
   }
+
+  testWidgets('the volunteer list opened from elsewhere moves the tab', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    expect(shownTab(tester), 0);
+
+    Get.find<HomeViewController>().showVolunteerFeed();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(shownTab(tester), 1);
+    expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+  });
 }

@@ -7,7 +7,6 @@ import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/home/widgets/events_first_page_error_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
-import 'package:duty_it/app/modules/home/widgets/home_feed_tabs.dart';
 import 'package:duty_it/app/modules/home/widgets/event_subscription_prompt.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
@@ -67,25 +66,15 @@ class HomeView extends GetView<HomeViewController> {
             ),
           ),
 
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: FoldSafeHeader(child: ListPageIntro(title: '행사·봉사')),
-            ),
-          ),
-
-          AdaptiveHeightSliverPersistentHeader(
-            pinned: true,
+          SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: FoldSafeHeader(
-                // The header keeps its child until its height changes, so the
-                // tabs follow the feed on their own.
-                child: Obx(
-                  () => HomeFeedTabs(
-                    selected: controller.feed,
-                    onSelected: (feed) => controller.feed = feed,
-                  ),
+                child: ListPageIntro.tabs(
+                  tabs: [for (final feed in HomeFeed.values) feed.title],
+                  selectedTab: feed.index,
+                  onTabSelected: (index) =>
+                      controller.feed = HomeFeed.values[index],
                 ),
               ),
             ),
