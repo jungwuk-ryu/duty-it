@@ -62,7 +62,6 @@ class JobView extends GetView<JobViewController> {
             child: FoldSafeHeader(
               child: ListPageIntro(
                 title: '간호 채용 공고',
-                description: '간호 분야의 새로운 일자리를 한눈에 확인해보세요.',
                 trailing: FindCompaniesButton(),
               ),
             ),
