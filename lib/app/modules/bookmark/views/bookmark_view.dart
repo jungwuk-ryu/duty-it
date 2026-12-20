@@ -38,23 +38,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
       physics: const AlwaysScrollableScrollPhysics(),
       controller: controller.scrollController,
       slivers: [
-        SliverAppBar(
-          toolbarHeight: DuitTopAppBar.height,
-          backgroundColor: context.colors.canvas,
-          surfaceTintColor: context.colors.canvas,
-          elevation: 0,
-          floating: true,
-          snap: true,
-          automaticallyImplyLeading: false,
-          actions: <Widget>[SizedBox.shrink()],
-          leading: SizedBox.shrink(),
-          flexibleSpace: FlexibleSpaceBar(
-            background: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: BookmarkAppBar(),
-            ),
-          ),
-        ),
+        const DuitTopAppBarSliver(child: BookmarkAppBar()),
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
@@ -134,6 +118,8 @@ class BookmarkView extends GetView<BookmarkViewController> {
     );
 
     return RefreshIndicator(
+      // The spinner comes in below the app bar, not behind it.
+      edgeOffset: DuitTopAppBarSliver.extentOf(context),
       onRefresh: controller.onPullToRefresh,
       child: scrollView,
     );

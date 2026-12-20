@@ -22,6 +22,7 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,7 +201,9 @@ void main() {
     });
   }
 
-  testWidgets('the search scrolls away with the list', (tester) async {
+  testWidgets('the search scrolls away under the app bar, which stays', (
+    tester,
+  ) async {
     // Short enough for the one event to scroll the search out of the way.
     tester.view.physicalSize = const Size(402, 360);
     tester.view.devicePixelRatio = 1;
@@ -212,15 +215,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final bar = tester.getTopLeft(find.text('듀잇'));
     final search = find.text('찾으시는 행사가 있나요?');
     final searchTop = tester.getTopLeft(search).dy;
+    expect(searchTop, greaterThan(DuitTopAppBar.height));
 
     final scroll = Get.find<HomeViewController>().scrollController;
     scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(scroll.offset, greaterThan(0));
+    expect(tester.getTopLeft(find.text('듀잇')), bar);
+    // The search moved with the list, on under the bar.
     expect(tester.getTopLeft(search).dy, searchTop - scroll.offset);
+    expect(tester.getTopLeft(search).dy, lessThan(DuitTopAppBar.height));
   });
 
   testWidgets('the volunteer list opened from elsewhere moves the tab', (

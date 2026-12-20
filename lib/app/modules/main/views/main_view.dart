@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/end_drawer.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
@@ -48,15 +46,18 @@ class MainView extends GetView<MainViewController> {
             return SafeArea(
               left: edge != 'left',
               right: edge != 'right',
-              // Feeds apply their bottom inset after the last item, so the
-              // viewport can scroll to the edge behind the system gesture area.
+              // Feeds apply their own insets, so their lists run on to the
+              // screen's edges: the top one in a pinned app bar, under which
+              // the list scrolls past the status bar, and the bottom one after
+              // the last item, behind the system gesture area.
+              top: false,
               bottom: false,
               child: Row(
                 children: [
                   if (edge == 'left')
                     _sideNavigation(
                       sideWidth,
-                      math.max(0, controlsTop - media.padding.top),
+                      controlsTop,
                       media.padding.bottom,
                       showActions: layout.verticalBarEdge != null,
                     ),
@@ -97,7 +98,7 @@ class MainView extends GetView<MainViewController> {
                   if (edge == 'right')
                     _sideNavigation(
                       sideWidth,
-                      math.max(0, controlsTop - media.padding.top),
+                      controlsTop,
                       media.padding.bottom,
                       showActions: layout.verticalBarEdge != null,
                     ),

@@ -1,7 +1,6 @@
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
@@ -38,23 +37,7 @@ class JobView extends GetView<JobViewController> {
           : const AlwaysScrollableScrollPhysics(),
       controller: controller.scrollController,
       slivers: [
-        SliverAppBar(
-          toolbarHeight: DuitTopAppBar.height,
-          backgroundColor: context.colors.canvas,
-          surfaceTintColor: context.colors.canvas,
-          elevation: 0,
-          floating: true,
-          snap: true,
-          automaticallyImplyLeading: false,
-          actions: const <Widget>[SizedBox.shrink()],
-          leading: const SizedBox.shrink(),
-          flexibleSpace: const FlexibleSpaceBar(
-            background: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: JobAppBar(),
-            ),
-          ),
-        ),
+        const DuitTopAppBarSliver(child: JobAppBar()),
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),

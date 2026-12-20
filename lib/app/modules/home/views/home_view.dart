@@ -16,7 +16,6 @@ import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:flutter/material.dart';
@@ -47,23 +46,7 @@ class HomeView extends GetView<HomeViewController> {
             : const AlwaysScrollableScrollPhysics(),
         controller: controller.scrollController,
         slivers: [
-          SliverAppBar(
-            toolbarHeight: DuitTopAppBar.height,
-            backgroundColor: context.colors.canvas,
-            surfaceTintColor: context.colors.canvas,
-            elevation: 0,
-            floating: true,
-            snap: true,
-            automaticallyImplyLeading: false,
-            actions: <Widget>[Container()],
-            leading: SizedBox.shrink(),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: HomeAppBar(),
-              ),
-            ),
-          ),
+          const DuitTopAppBarSliver(child: HomeAppBar()),
 
           SliverToBoxAdapter(
             child: Padding(
