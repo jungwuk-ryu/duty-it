@@ -4,7 +4,10 @@ import 'package:duty_it/app/widgets/adaptive_layout.dart';
 
 class ListPageIntro extends StatelessWidget {
   final String title;
-  final String description;
+
+  /// A line under the title, for a page that needs one. Wide layouts leave
+  /// it out.
+  final String? description;
 
   /// A way onward that sits at the end of the title's line.
   final Widget? trailing;
@@ -12,7 +15,7 @@ class ListPageIntro extends StatelessWidget {
   const ListPageIntro({
     super.key,
     required this.title,
-    required this.description,
+    this.description,
     this.trailing,
   });
 
@@ -43,7 +46,8 @@ class ListPageIntro extends StatelessWidget {
                 ?trailing,
               ],
             ),
-            if (!AdaptiveLayout.isWide(context, constraints.maxWidth)) ...[
+            if (description case final description?
+                when !AdaptiveLayout.isWide(context, constraints.maxWidth)) ...[
               const SizedBox(height: 6),
               Text(
                 description,

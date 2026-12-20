@@ -70,12 +70,7 @@ class HomeView extends GetView<HomeViewController> {
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: FoldSafeHeader(
-                child: ListPageIntro(
-                  title: '행사·봉사',
-                  description: '관심 분야와 일정에 맞는 행사와 봉사를 찾아보세요.',
-                ),
-              ),
+              child: FoldSafeHeader(child: ListPageIntro(title: '행사·봉사')),
             ),
           ),
 
