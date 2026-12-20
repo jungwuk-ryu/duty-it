@@ -108,13 +108,15 @@ class DuitGlass extends StatelessWidget {
   }
 }
 
-/// Paints its child again as its route moves, while the child was last
-/// painted off the screen.
+/// Paints its child again as its route moves, while the child last painted
+/// nothing.
 ///
 /// A [LiquidGlassCapture] that is clipped away paints nothing, its child
-/// included, and a route moves its page without painting it again. Glass that
-/// a route slides in from off the screen, such as an action at the far edge of
-/// a page, would otherwise stay blank until something else repainted it.
+/// included, and a route moves or uncovers its page without painting it
+/// again. Glass that a route slides in from off the screen, such as an action
+/// at the far edge of a page, or that a route's own clip uncovers as the page
+/// grows out of a touch, such as a back button at the top of the page, would
+/// otherwise stay blank until something else repainted it.
 class _RepaintWhileArriving extends SingleChildRenderObjectWidget {
   const _RepaintWhileArriving({required this.route, required super.child});
 
@@ -144,8 +146,9 @@ class _RenderRepaintWhileArriving extends RenderProxyBox {
     if (attached) _follow(true);
   }
 
-  /// Whether the child was off the screen when it was last painted.
-  bool _offScreen = false;
+  /// Whether the child painted nothing the last time, clipped away by the
+  /// screen's edge or by a clip above it.
+  bool _blank = false;
 
   // Repaints only the glass, not the page around it.
   @override
@@ -163,7 +166,7 @@ class _RenderRepaintWhileArriving extends RenderProxyBox {
   }
 
   void _moved() {
-    if (_offScreen) markNeedsPaint();
+    if (_blank) markNeedsPaint();
   }
 
   @override
@@ -180,13 +183,9 @@ class _RenderRepaintWhileArriving extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (owner?.rootNode case final RenderView view) {
-      final bounds = MatrixUtils.transformRect(
-        getTransformTo(null),
-        Offset.zero & size,
-      );
-      _offScreen = !bounds.overlaps(Offset.zero & view.size);
-    }
     super.paint(context, offset);
+    // The capture adds its layer whenever it paints, and paints nothing while
+    // it's clipped away.
+    _blank = layer?.firstChild == null;
   }
 }

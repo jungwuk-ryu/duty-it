@@ -4,6 +4,8 @@ import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/event_tile.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/fluid_route_transition.dart';
+import 'package:duty_it/app/widgets/touch_origin.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +120,68 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+
+    expect(paints, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('glass a route uncovers as it grows out of a touch is painted', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final navigator = GlobalKey<NavigatorState>();
+    var paints = 0;
+    await tester.pumpWidget(
+      TouchOrigin(
+        child: MaterialApp(
+          navigatorKey: navigator,
+          theme: ThemeData(platform: TargetPlatform.iOS),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomRight,
+              child: TextButton(
+                onPressed: () => navigator.currentState!.push(
+                  PageRouteBuilder<void>(
+                    opaque: false,
+                    transitionDuration: FluidRouteTransition.duration,
+                    reverseTransitionDuration: FluidRouteTransition.duration,
+                    // A back button at the top of a page, like login's.
+                    pageBuilder: (_, _, _) => Scaffold(
+                      body: Align(
+                        alignment: Alignment.topLeft,
+                        child: DuitGlass(
+                          child: CustomPaint(
+                            size: const Size.square(48),
+                            painter: _PaintCounter(() => paints++),
+                          ),
+                        ),
+                      ),
+                    ),
+                    transitionsBuilder: (context, animation, secondary, page) =>
+                        FluidRouteTransition().buildTransition(
+                          context,
+                          null,
+                          null,
+                          animation,
+                          secondary,
+                          page,
+                        ),
+                  ),
+                ),
+                child: const Text('로그인'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Opened from a touch at the bottom, the page's clip reaches the top
+    // only as it grows.
+    await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
 
     expect(paints, greaterThan(0));
