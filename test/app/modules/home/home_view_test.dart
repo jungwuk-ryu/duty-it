@@ -15,6 +15,7 @@ import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/home/widgets/home_tab_button.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
@@ -171,18 +172,26 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('행사·봉사'), findsOneWidget);
       expect(find.text('간호 리더십 세미나'), findsOneWidget);
+      HomeTabButton tab(String title) => tester.widget<HomeTabButton>(
+        find.widgetWithText(HomeTabButton, title),
+      );
+      expect(tab('행사').isSelected, isTrue);
+      expect(tab('봉사').isSelected, isFalse);
 
-      await tester.tap(find.text('봉사').first);
+      await tester.tap(find.widgetWithText(HomeTabButton, '봉사'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(settings.homeFeed.value, 'volunteer');
+      expect(tab('봉사').isSelected, isTrue);
       expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
       expect(find.text('간호 리더십 세미나'), findsNothing);
 
-      await tester.tap(find.text('행사').first);
+      await tester.tap(find.widgetWithText(HomeTabButton, '행사'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(tab('행사').isSelected, isTrue);
       expect(find.text('간호 리더십 세미나'), findsOneWidget);
     });
   }

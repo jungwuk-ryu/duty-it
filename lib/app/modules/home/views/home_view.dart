@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/home/widgets/events_first_page_error_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
+import 'package:duty_it/app/modules/home/widgets/home_feed_tabs.dart';
 import 'package:duty_it/app/modules/home/widgets/event_subscription_prompt.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
@@ -66,16 +67,30 @@ class HomeView extends GetView<HomeViewController> {
             ),
           ),
 
-          SliverToBoxAdapter(
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: FoldSafeHeader(
+                child: ListPageIntro(
+                  title: '행사·봉사',
+                  description: '관심 분야와 일정에 맞는 행사와 봉사를 찾아보세요.',
+                ),
+              ),
+            ),
+          ),
+
+          AdaptiveHeightSliverPersistentHeader(
+            pinned: true,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: FoldSafeHeader(
-                child: ListPageIntro.switcher(
-                  titles: [for (final feed in HomeFeed.values) feed.title],
-                  selectedTitle: feed.index,
-                  onTitleSelected: (index) =>
-                      controller.feed = HomeFeed.values[index],
-                  description: feed.description,
+                // The header keeps its child until its height changes, so the
+                // tabs follow the feed on their own.
+                child: Obx(
+                  () => HomeFeedTabs(
+                    selected: controller.feed,
+                    onSelected: (feed) => controller.feed = feed,
+                  ),
                 ),
               ),
             ),

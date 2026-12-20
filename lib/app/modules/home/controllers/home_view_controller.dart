@@ -33,13 +33,12 @@ enum HomeTab { event, bookmark }
 
 /// The lists the events tab switches between.
 enum HomeFeed {
-  event('행사', '관심 분야와 일정에 맞는 행사를 찾아보세요.'),
-  volunteer('봉사', '간호사·간호학생이 참여할 수 있는 봉사를 모았어요.');
+  event('행사'),
+  volunteer('봉사');
 
-  const HomeFeed(this.title, this.description);
+  const HomeFeed(this.title);
 
   final String title;
-  final String description;
 
   static HomeFeed fromName(String? name) =>
       values.firstWhere((feed) => feed.name == name, orElse: () => event);
@@ -88,7 +87,7 @@ class HomeViewController extends GetxController {
   HomeFeed get feed => _feed.value;
   set feed(HomeFeed value) => _showFeed(value, picked: true);
 
-  // Picked in the title, or opened from elsewhere in the app.
+  // Picked in the tabs, or opened from elsewhere in the app.
   void _showFeed(HomeFeed value, {required bool picked}) {
     if (_feed.value == value) return;
     _feed.value = value;
