@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -28,6 +29,8 @@ class _PendingJobs extends ApiClient {
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
     int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) {
     final request = Completer<RequestResult<JobPostingsResponse>>();
     requests.add(request);

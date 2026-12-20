@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/job_card.dart';
 import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
 import 'package:duty_it/app/modules/job/widgets/job_header.dart';
+import 'package:duty_it/app/modules/job/widgets/nearby/nearby_empty_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -153,6 +154,11 @@ class JobView extends GetView<JobViewController> {
                     return const NoBookmarkedItemIndicator(
                       text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
                     );
+                  }
+
+                  // Nothing near enough says how to reach further.
+                  if (controller.showsNearby) {
+                    return NearbyEmptyIndicator(controller: controller);
                   }
 
                   if (hasSearchQuery) {

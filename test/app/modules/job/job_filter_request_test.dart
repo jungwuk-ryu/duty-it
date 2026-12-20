@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -30,6 +31,8 @@ class RecordingJobApiClient extends ApiClient {
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
     int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) async {
     calls.add(
       JobPostingsCall(

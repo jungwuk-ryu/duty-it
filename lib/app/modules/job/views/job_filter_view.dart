@@ -2,6 +2,7 @@ import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.d
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_career_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_closed_section.dart';
+import 'package:duty_it/app/modules/job/widgets/filter/job_filter_distance_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_employment_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_facility_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_region_section.dart';
@@ -16,12 +17,14 @@ class JobFilterView extends GetView<JobFilterViewController> {
   Widget build(BuildContext context) {
     return FilterPageScaffold(
       header: const JobFilterAppBar(),
-      sections: const [
-        JobFilterCareerSection(),
-        JobFilterEmploymentSection(),
-        JobFilterFacilitySection(),
-        JobFilterRegionSection(),
-        JobFilterClosedSection(),
+      sections: [
+        const JobFilterCareerSection(),
+        const JobFilterEmploymentSection(),
+        const JobFilterFacilitySection(),
+        // Where the posting is: how far from here, then which regions.
+        if (controller.offersDistance) const JobFilterDistanceSection(),
+        const JobFilterRegionSection(),
+        const JobFilterClosedSection(),
       ],
       onApply: controller.onApplyButtonClicked,
     );

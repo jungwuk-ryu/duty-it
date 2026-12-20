@@ -15,6 +15,7 @@ import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,8 @@ class _Api extends ApiClient {
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
     int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) async {
     calls.add([field, for (final region in workRegions) region.name].join(' '));
     return RequestSuccess(

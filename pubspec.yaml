@@ -64,6 +64,7 @@ dependencies:
   path_provider: ^2.1.5
   # Keep the prerelease API fixed while validating the shared glass surfaces.
   liquid_glass_renderer: 1.0.0-dev.2
+  geolocator: ^14.0.2
 
 dev_dependencies:
   flutter_test:
