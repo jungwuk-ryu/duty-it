@@ -253,7 +253,9 @@ func quoted(_ title: String, limit: Int = 40) -> String {
 
 // MARK: - Events
 
-/// The server's event types, with the names the app shows for them.
+/// The event types every DuIt server has had, with their names and symbols.
+/// An administrator can add types; those read as `ETC` here and keep the
+/// name the server sends with the event.
 enum DuitEventType: String, CaseIterable {
   case CONFERENCE, SEMINAR, WEBINAR, WORKSHOP, CONTEST, CONTINUING_EDUCATION, EDUCATION
   case VOLUNTEER, TRAINING, SUPPORTERS, ETC
@@ -299,6 +301,8 @@ struct DuitEvent: Hashable, Sendable {
   var recruitmentEndAt: Date?
   var thumbnail: URL?
   var type: DuitEventType
+  /// The server's name for the event's type, when it sent one.
+  var typeName: String?
   var hostName: String
   var isBookmarked: Bool
   /// The detail's `eventStatus`; lists leave it out.
@@ -315,12 +319,23 @@ struct DuitEvent: Hashable, Sendable {
     recruitmentStartAt = DuitTime.parse(object["recruitmentStartAt"])
     recruitmentEndAt = DuitTime.parse(object["recruitmentEndAt"])
     thumbnail = DuitJSON.httpURL(object["thumbnail"])
-    type = DuitJSON.string(object["eventType"]).flatMap(DuitEventType.init(rawValue:)) ?? .ETC
+    // The exact type when it is a built-in one. A type added later is the
+    // built-in type the server shows older clients for it (`eventType`),
+    // which the server's `types` filter also matches. A server before the
+    // type list, and a record from before it, send only `eventType`.
+    type =
+      DuitJSON.string(object["eventTypeCode"]).flatMap(DuitEventType.init(rawValue:))
+      ?? DuitJSON.string(object["eventType"]).flatMap(DuitEventType.init(rawValue:))
+      ?? .ETC
+    typeName = DuitJSON.string(object["eventTypeName"])
     let host = DuitJSON.string(DuitJSON.object(object["host"])?["name"])
     hostName = host == "?" ? "" : host ?? ""
     isBookmarked = DuitJSON.bool(object["isBookmarked"]) ?? false
     status = DuitJSON.string(object["eventStatus"])
   }
+
+  /// The type as people see it: the server's name, else the built-in one.
+  var typeLabel: String { typeName ?? type.label }
 
   /// Contests and supporters recruit without an event period of their own.
   var hasEventPeriod: Bool { startAt != nil }
@@ -370,7 +385,7 @@ struct DuitEvent: Hashable, Sendable {
 
   /// The line under its title: type, host and the status.
   func summaryLine(now: Date = Date()) -> String {
-    [type.label, hostName, statusText(now: now)].filter { !$0.isEmpty }.joined(separator: " · ")
+    [typeLabel, hostName, statusText(now: now)].filter { !$0.isEmpty }.joined(separator: " · ")
   }
 
   /// The line Spotlight keeps for days: its dates, never 오늘 or 내일.
@@ -378,7 +393,7 @@ struct DuitEvent: Hashable, Sendable {
     let when =
       periodText(now: now, relative: false)
       ?? recruitmentEndAt.map { "\(DuitFormat.dayAndTime($0, now: now, relative: false)) 모집 마감" }
-    return [type.label, hostName, when ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    return [typeLabel, hostName, when ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
   }
 }
 

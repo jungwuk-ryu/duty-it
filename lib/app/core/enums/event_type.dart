@@ -1,5 +1,13 @@
 // ignore_for_file: constant_identifier_names
 
+import 'package:duty_it/app/core/models/event_type_info.dart';
+
+/// The event types every DuIt server has had.
+///
+/// The server keeps the list now (EventTypeCatalogService reads it), and an
+/// administrator can add types or rename these. The app uses these only
+/// until it has read the server's list, for a server that keeps no list, and
+/// to read filters saved by older versions, which stored the names below.
 enum EventType {
   CONFERENCE('컨퍼런스/학술대회'),
   SEMINAR('세미나'),
@@ -16,16 +24,24 @@ enum EventType {
   final String displayName;
   const EventType(this.displayName);
 
-  /// The types the events list shows. Volunteering has a list of its own
-  /// beside it.
-  static final List<EventType> feedTypes = List.unmodifiable([
-    for (final type in values)
-      if (type != VOLUNTEER) type,
-  ]);
+  /// The type as the server's list first had it.
+  EventTypeInfo get info => EventTypeInfo(
+    code: name,
+    name: displayName,
+    displayOrder: (index + 1) * 10,
+  );
 
-  static EventType getByDisplayName(String displayName) {
-    var items = EventType.values.where((e) => e.displayName == displayName);
-    if (items.isEmpty) return ETC;
-    return items.first;
+  static EventType? byCode(String code) {
+    for (final type in values) {
+      if (type.name == code) return type;
+    }
+    return null;
+  }
+
+  static EventType? byDisplayName(String displayName) {
+    for (final type in values) {
+      if (type.displayName == displayName) return type;
+    }
+    return null;
   }
 }

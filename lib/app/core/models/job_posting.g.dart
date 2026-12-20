@@ -112,6 +112,7 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
+  distanceKm: (json['distanceKm'] as num?)?.toDouble(),
 );
 
 Map<String, dynamic> _$JobPostingToJson(_JobPosting instance) =>

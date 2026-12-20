@@ -416,7 +416,8 @@ class _EventTypeChips extends StatelessWidget {
         children: controller.eventTypes
             .map(
               (eventType) => _FilterChip(
-                label: eventType.displayName,
+                key: ValueKey(eventType.code),
+                label: eventType.name,
                 selected: controller.isEventTypeSelected(eventType),
                 onTap: () => controller.toggleEventType(eventType),
               ),
@@ -713,6 +714,7 @@ class _FilterChip extends StatelessWidget {
   final VoidCallback onTap;
 
   const _FilterChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,

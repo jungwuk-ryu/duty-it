@@ -131,7 +131,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
                 else
                   SortMenu(
                     selected: controller.jobSortingType,
-                    options: JobSortingType.values,
+                    options: JobSortingType.withoutLocation,
                     onSelected: (type) => controller.jobSortingType = type,
                   ),
               ],

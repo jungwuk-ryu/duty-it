@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/company/controllers/company_detail_controlle
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +49,8 @@ class _Api extends ApiClient {
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
     int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) async {
     jobRequests.add((cursor: cursor, companyId: companyId));
     return jobPages.isEmpty ? RequestFail(null) : jobPages.removeAt(0);

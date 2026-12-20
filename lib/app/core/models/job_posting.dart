@@ -100,6 +100,12 @@ abstract class JobPosting with _$JobPosting {
     bool isCompanyBookmarked,
     DateTime? createdAt,
     DateTime? updatedAt,
+
+    /// How far the workplace is from where the phone was, in km rounded
+    /// down to 0.1, when the list was asked for near it. With the posting's
+    /// address it narrows down where the person was, so it is never written
+    /// out with the posting.
+    @JsonKey(includeToJson: false) double? distanceKm,
   }) = _JobPosting;
 
   factory JobPosting.fromJson(Map<String, dynamic> json) =>

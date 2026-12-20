@@ -1,5 +1,4 @@
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_sorting_type.dart';
@@ -9,6 +8,7 @@ import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
@@ -72,7 +72,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,

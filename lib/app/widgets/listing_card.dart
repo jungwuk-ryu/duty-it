@@ -14,6 +14,7 @@ class ListingCard extends StatelessWidget {
     required this.onTap,
     required this.onBookmarkTap,
     this.labelHighlighted = false,
+    this.labelTrailing,
     this.description,
     this.facts = const [],
     this.chips = const [],
@@ -24,6 +25,9 @@ class ListingCard extends StatelessWidget {
 
   /// Draws [label] in the accent color, as for a deadline that counts down.
   final bool labelHighlighted;
+
+  /// A small badge beside [label], such as how far away it is.
+  final Widget? labelTrailing;
   final String subtitle;
   final String title;
 
@@ -38,6 +42,15 @@ class ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final description = this.description;
+    final labelTrailing = this.labelTrailing;
+    final labelText = Text(
+      label,
+      style: TextStyle(
+        color: labelHighlighted ? context.colors.accent : context.colors.muted,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -61,16 +74,15 @@ class ListingCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            label,
-                            style: TextStyle(
-                              color: labelHighlighted
-                                  ? context.colors.accent
-                                  : context.colors.muted,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                          if (labelTrailing == null)
+                            labelText
+                          else
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [labelText, labelTrailing],
                             ),
-                          ),
                           const SizedBox(height: 10),
                           Text(
                             subtitle,

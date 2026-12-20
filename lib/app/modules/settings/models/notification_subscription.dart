@@ -1,10 +1,10 @@
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 
 enum NotificationSubscriptionType {
   eventKeyword('EVENT_KEYWORD'),
@@ -70,7 +70,10 @@ class NotificationSubscription {
   final NotificationSubscriptionType type;
   final String? keyword;
   final Host? host;
-  final EventType? eventType;
+
+  /// The subscribed event type's code in the server's list, and its name.
+  final String? eventTypeCode;
+  final String? eventTypeName;
   final NotificationCompany? company;
   final VolunteerOrganizationRef? volunteerOrganization;
   final WorkRegion? region;
@@ -86,7 +89,8 @@ class NotificationSubscription {
     required this.type,
     this.keyword,
     this.host,
-    this.eventType,
+    this.eventTypeCode,
+    this.eventTypeName,
     this.company,
     this.volunteerOrganization,
     this.region,
@@ -106,7 +110,6 @@ class NotificationSubscription {
     final hostJson = json['host'];
     final companyJson = json['company'];
     final organizationJson = json['volunteerOrganization'];
-    final eventTypeName = json['eventType']?.toString();
 
     return NotificationSubscription(
       id: (json['id'] as num).toInt(),
@@ -115,12 +118,9 @@ class NotificationSubscription {
       host: hostJson is Map
           ? Host.fromJson(Map<String, dynamic>.from(hostJson))
           : null,
-      eventType: eventTypeName == null
-          ? null
-          : EventType.values.firstWhere(
-              (e) => e.name == eventTypeName,
-              orElse: () => EventType.ETC,
-            ),
+      // A server before the type list sends only `eventType`.
+      eventTypeCode: _text(json['eventTypeCode']) ?? _text(json['eventType']),
+      eventTypeName: _text(json['eventTypeName']),
       company: companyJson is Map
           ? NotificationCompany.fromJson(Map<String, dynamic>.from(companyJson))
           : null,
@@ -141,13 +141,20 @@ class NotificationSubscription {
       type: type,
       keyword: keyword,
       host: host,
-      eventType: eventType,
+      eventTypeCode: eventTypeCode,
+      eventTypeName: eventTypeName,
       company: company,
       volunteerOrganization: volunteerOrganization,
       region: region,
       sigungu: sigungu,
       eligibility: eligibility,
     );
+  }
+
+  static String? _text(Object? value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 }
 
@@ -177,7 +184,8 @@ class NotificationSubscriptionDraft {
   final NotificationSubscriptionType type;
   final String? keyword;
   final Host? host;
-  final EventType? eventType;
+  final String? eventTypeCode;
+  final String? eventTypeName;
   final NotificationCompany? company;
   final VolunteerOrganizationRef? volunteerOrganization;
   final WorkRegion? region;
@@ -188,7 +196,8 @@ class NotificationSubscriptionDraft {
     required this.type,
     this.keyword,
     this.host,
-    this.eventType,
+    this.eventTypeCode,
+    this.eventTypeName,
     this.company,
     this.volunteerOrganization,
     this.region,
@@ -209,7 +218,7 @@ class NotificationSubscriptionDraft {
       NotificationSubscriptionType.eventHost =>
         '${type.serverValue}:${host?.id ?? 0}',
       NotificationSubscriptionType.eventType =>
-        '${type.serverValue}:${eventType?.name ?? ''}',
+        '${type.serverValue}:${eventTypeCode ?? ''}',
       NotificationSubscriptionType.jobCompany =>
         '${type.serverValue}:${company?.id ?? 0}',
       NotificationSubscriptionType.volunteerOrganization =>
@@ -226,7 +235,9 @@ class NotificationSubscriptionDraft {
       NotificationSubscriptionType.volunteerKeyword =>
         keyword?.trim().isNotEmpty == true ? keyword!.trim() : '키워드 없음',
       NotificationSubscriptionType.eventHost => host?.name ?? '주최 없음',
-      NotificationSubscriptionType.eventType => eventType?.displayName ?? '기타',
+      NotificationSubscriptionType.eventType =>
+        eventTypeName ??
+            EventTypeCatalogService.nameFor(eventTypeCode ?? 'ETC'),
       NotificationSubscriptionType.jobCompany => company?.name ?? '회사 없음',
       NotificationSubscriptionType.volunteerOrganization =>
         switch (volunteerOrganization?.name.trim()) {
@@ -246,7 +257,8 @@ class NotificationSubscriptionDraft {
     type: type,
     keyword: keyword,
     host: host,
-    eventType: eventType,
+    eventTypeCode: eventTypeCode,
+    eventTypeName: eventTypeName,
     company: company,
     volunteerOrganization: volunteerOrganization,
     region: region,
@@ -259,7 +271,12 @@ class NotificationSubscriptionDraft {
       'type': type.serverValue,
       if (keyword?.trim().isNotEmpty == true) 'keyword': keyword!.trim(),
       if (host != null) 'hostId': host!.id,
-      if (eventType != null) 'eventType': eventType!.name,
+      // The server reads the exact `eventTypeCode`; one before the type list
+      // reads `eventType`, where the app offers only the built-in types.
+      if (eventTypeCode != null) ...{
+        'eventTypeCode': eventTypeCode,
+        'eventType': eventTypeCode,
+      },
       if (company != null) 'companyId': company!.id,
       if (volunteerOrganization != null)
         'volunteerOrganizationId': volunteerOrganization!.id,

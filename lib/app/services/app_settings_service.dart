@@ -23,6 +23,14 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> calendarRecruitment;
   late final AppSetting<bool> calendarJobs;
 
+  /// When the person agreed to the use of their location for nearby
+  /// postings, as `v<terms version> <ISO time>`, or empty.
+  late final AppSetting<String> locationConsent;
+
+  /// How far nearby postings reach, in km; 0 for any distance. Only the
+  /// choice is kept, never the place it was measured from.
+  late final AppSetting<int> jobNearbyRadiusKm;
+
   @override
   void onInit() async {
     super.onInit();
@@ -66,6 +74,16 @@ class AppSettingsService extends GetxService {
       key: 'calendar_jobs',
       box: _box,
       defaultValue: true,
+    );
+    locationConsent = AppSetting(
+      key: 'location_consent',
+      box: _box,
+      defaultValue: '',
+    );
+    jobNearbyRadiusKm = AppSetting(
+      key: 'job_nearby_radius_km',
+      box: _box,
+      defaultValue: 0,
     );
   }
 }

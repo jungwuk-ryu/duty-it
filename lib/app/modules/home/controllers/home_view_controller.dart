@@ -411,8 +411,8 @@ class HomeViewController extends GetxController {
     // set params
     const int size = 5;
     var filter = sfService.filter;
-    List<String> categories = filter.categories.toList();
-    List<EventType> types = [];
+    // Volunteering is listed beside events, so events leave it out.
+    final types = sfService.feedTypeQuery;
     final List<String?> currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -423,13 +423,6 @@ class HomeViewController extends GetxController {
           );
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     int? hostId = sfService.filter.host?.id;
-
-    for (var category in categories) {
-      final type = EventType.getByDisplayName(category);
-      if (EventType.feedTypes.contains(type)) types.add(type);
-    }
-    // Volunteering is listed beside events, so events leave it out.
-    if (types.isEmpty) types = EventType.feedTypes;
 
     var onlyFinished = onlyFinishedMode;
     if (!onlyFinished) {
@@ -451,7 +444,7 @@ class HomeViewController extends GetxController {
               // A page saved before volunteering moved out of events.
               [
                 for (final event in cachedResponse.events)
-                  if (event.eventType != EventType.VOLUNTEER)
+                  if (event.eventTypeCode != EventType.VOLUNTEER.name)
                     EventCard(eventRx: Rx(event)),
               ],
             ],

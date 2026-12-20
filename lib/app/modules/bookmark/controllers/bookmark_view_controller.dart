@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -156,9 +155,13 @@ class BookmarkViewController extends GetxController {
     _eventSortingType.value = EventSortingType.fromName(
       _settingsService.eventSortingType.value,
     );
-    _jobSortingType.value = JobSortingType.fromName(
+    final jobSort = JobSortingType.fromName(
       _settingsService.jobSortingType.value,
     );
+    // Saved postings are listed without the phone's place.
+    _jobSortingType.value = jobSort.needsLocation
+        ? JobSortingType.latest
+        : jobSort;
 
     searchTextEditingController.addListener(() {
       final query = searchTextEditingController.text.trim();
@@ -425,9 +428,7 @@ class BookmarkViewController extends GetxController {
       onlyFinished = true;
     }
 
-    final types = filter.categories
-        .map(EventType.getByDisplayName)
-        .toList(growable: false);
+    final types = _eventFilterService.typeQuery;
 
     var hasError = false;
     try {

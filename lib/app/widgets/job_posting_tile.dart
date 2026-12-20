@@ -1,5 +1,7 @@
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/job_distance.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/widgets/listing_card.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +32,10 @@ class JobPostingTile extends StatelessWidget {
     return ListingCard(
       label: deadline,
       labelHighlighted: deadline.startsWith('D-'),
+      labelTrailing: switch (job.distanceKm) {
+        final km? => _DistanceBadge(km: km),
+        null => null,
+      },
       subtitle: job.companyName,
       title: job.title,
       facts: facts,
@@ -38,4 +44,40 @@ class JobPostingTile extends StatelessWidget {
       onBookmarkTap: onBookmarkTap,
     );
   }
+}
+
+/// How far the workplace is from where the phone was.
+class _DistanceBadge extends StatelessWidget {
+  const _DistanceBadge({required this.km});
+
+  final double km;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '현재 위치에서 ${JobDistance.spoken(km)}',
+    excludeSemantics: true,
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
+      decoration: ShapeDecoration(
+        color: context.colors.mutedSurface,
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.near_me_rounded, size: 12, color: context.colors.accent),
+          const SizedBox(width: 3),
+          Text(
+            JobDistance.label(km),
+            style: TextStyle(
+              color: context.colors.text,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

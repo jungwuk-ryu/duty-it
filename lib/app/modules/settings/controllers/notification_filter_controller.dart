@@ -1,9 +1,9 @@
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
@@ -137,13 +138,28 @@ class NotificationFilterController extends GetxController {
   bool get _sameOwner =>
       !isClosed && _ownerUid != null && _ownerUid == _currentUid();
 
-  /// Event types to alert of. Volunteering has alerts of its own; one
-  /// saved before stays offered so it can be turned off.
-  List<EventType> get eventTypes => [
-    for (final type in EventType.values)
-      if (type != EventType.VOLUNTEER || _savedVolunteerEventType) type,
-  ];
-  bool _savedVolunteerEventType = false;
+  EventTypeCatalogService get _types =>
+      EventTypeCatalogService.ensureRegistered();
+
+  /// The event types to choose from: the server's list but volunteering,
+  /// which has alerts of its own, then any type a saved condition has that
+  /// those lack, such as volunteering saved before, so it can still be
+  /// turned off. Read in an Obx, it follows the server's list.
+  List<EventTypeInfo> get eventTypes {
+    final offered = _types.catalog.feedTypes;
+    final codes = {for (final type in offered) type.code};
+    final saved = <String, EventTypeInfo>{};
+    for (final subscriptions in _existingSubscriptions.values) {
+      final draft = subscriptions.first.toDraft();
+      final code = draft.eventTypeCode;
+      if (draft.type == NotificationSubscriptionType.eventType &&
+          code != null &&
+          !codes.contains(code)) {
+        saved[code] ??= EventTypeInfo(code: code, name: draft.label);
+      }
+    }
+    return [...offered, ...saved.values];
+  }
 
   List<WorkRegion> get regions => supportedJobFilterWorkRegions;
 
@@ -231,6 +247,9 @@ class NotificationFilterController extends GetxController {
         (_) => _searchOrganizations(),
         time: const Duration(milliseconds: 300),
       );
+    } else {
+      // A list over five minutes old is read again while the screen is open.
+      _types.refreshIfStale();
     }
   }
 
@@ -390,22 +409,20 @@ class NotificationFilterController extends GetxController {
     HapticFeedback.lightImpact();
   }
 
-  bool isEventTypeSelected(EventType eventType) {
-    return drafts.containsKey(
-      NotificationSubscriptionDraft(
-        type: NotificationSubscriptionType.eventType,
-        eventType: eventType,
-      ).key,
-    );
+  bool isEventTypeSelected(EventTypeInfo eventType) {
+    return drafts.containsKey(_eventTypeDraft(eventType).key);
   }
 
-  void toggleEventType(EventType eventType) {
-    final draft = NotificationSubscriptionDraft(
-      type: NotificationSubscriptionType.eventType,
-      eventType: eventType,
-    );
-    _toggleDraft(draft);
+  void toggleEventType(EventTypeInfo eventType) {
+    _toggleDraft(_eventTypeDraft(eventType));
   }
+
+  static NotificationSubscriptionDraft _eventTypeDraft(EventTypeInfo type) =>
+      NotificationSubscriptionDraft(
+        type: NotificationSubscriptionType.eventType,
+        eventTypeCode: type.code,
+        eventTypeName: type.name,
+      );
 
   bool isHostSelected(Host host) {
     return drafts.containsKey(
@@ -643,11 +660,6 @@ class NotificationFilterController extends GetxController {
       for (final MapEntry(:key, value: saved) in _existingSubscriptions.entries)
         key: saved.first.toDraft(),
     });
-    _savedVolunteerEventType = filtered.any(
-      (subscription) =>
-          subscription.type == NotificationSubscriptionType.eventType &&
-          subscription.eventType == EventType.VOLUNTEER,
-    );
     if (isVolunteerMode) {
       eligibility.value =
           filtered.volunteerEligibility ??
