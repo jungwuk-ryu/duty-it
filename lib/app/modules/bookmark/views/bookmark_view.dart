@@ -26,7 +26,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 
 class BookmarkView extends GetView<BookmarkViewController> {
   const BookmarkView({super.key});
@@ -70,8 +69,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
             ),
           ),
         ),
-        const AdaptiveHeightSliverPersistentHeader(
-          pinned: true,
+        const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: FoldSafeHeader(child: BookmarkHeader()),

@@ -22,7 +22,6 @@ import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 
 class HomeView extends GetView<HomeViewController> {
   const HomeView({super.key});
@@ -81,9 +80,8 @@ class HomeView extends GetView<HomeViewController> {
           ),
 
           // Each feed's header and list start afresh when the feed changes.
-          AdaptiveHeightSliverPersistentHeader(
+          SliverToBoxAdapter(
             key: ValueKey((#header, feed)),
-            pinned: true,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: FoldSafeHeader(

@@ -17,7 +17,6 @@ import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 
 class JobView extends GetView<JobViewController> {
   const JobView({super.key});
@@ -67,8 +66,7 @@ class JobView extends GetView<JobViewController> {
             ),
           ),
         ),
-        AdaptiveHeightSliverPersistentHeader(
-          pinned: true,
+        SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: FoldSafeHeader(child: JobHeader(controller: controller)),

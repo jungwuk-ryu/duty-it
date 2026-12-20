@@ -200,6 +200,29 @@ void main() {
     });
   }
 
+  testWidgets('the search scrolls away with the list', (tester) async {
+    // Short enough for the one event to scroll the search out of the way.
+    tester.view.physicalSize = const Size(402, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(body: HomeView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final search = find.text('찾으시는 행사가 있나요?');
+    final searchTop = tester.getTopLeft(search).dy;
+
+    final scroll = Get.find<HomeViewController>().scrollController;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(scroll.offset, greaterThan(0));
+    expect(tester.getTopLeft(search).dy, searchTop - scroll.offset);
+  });
+
   testWidgets('the volunteer list opened from elsewhere moves the tab', (
     tester,
   ) async {
