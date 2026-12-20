@@ -100,15 +100,19 @@ final class DuitSiriTests: XCTestCase {
       DuitEvent(json: ["id": 8, "eventType": "CONTEST", "recruitmentEndAt": "2027-01-10"]))
     XCTAssertEqual(contest.lastingLine(now: now), "공모전 · 2027년 1월 10일 (일) 모집 마감")
 
-    // A type an administrator added keeps the server's name; its symbol is
-    // the general one.
+    // A type an administrator added keeps the server's name. Shortcuts see
+    // it as the built-in type older clients see, which the server's `types`
+    // filter also matches.
     let internship = try XCTUnwrap(
       DuitEvent(json: [
         "id": 10, "eventType": "TRAINING", "eventTypeCode": "INTERNSHIP",
         "eventTypeName": "인턴십·수련", "recruitmentEndAt": "2027-01-10",
       ]))
-    XCTAssertEqual(internship.type, .ETC)
+    XCTAssertEqual(internship.type, .TRAINING)
     XCTAssertEqual(internship.typeLabel, "인턴십·수련")
+    let unmapped = try XCTUnwrap(
+      DuitEvent(json: ["id": 12, "eventTypeCode": "INTERNSHIP", "recruitmentEndAt": "2027-01-10"]))
+    XCTAssertEqual(unmapped.type, .ETC)
     XCTAssertEqual(internship.lastingLine(now: now), "인턴십·수련 · 2027년 1월 10일 (일) 모집 마감")
     let renamed = try XCTUnwrap(
       DuitEvent(json: [

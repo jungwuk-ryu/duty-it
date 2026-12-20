@@ -70,10 +70,12 @@ void main() {
       });
       expect(current.eventTypeCode, 'INTERNSHIP');
       expect(current.eventTypeName, '인턴십·수련');
+      expect(current.legacyEventType, 'TRAINING');
 
       final legacy = Event.fromJson({'id': 2, 'eventType': 'SEMINAR'});
       expect(legacy.eventTypeCode, 'SEMINAR');
       expect(legacy.eventTypeName, isNull);
+      expect(legacy.legacyEventType, 'SEMINAR');
 
       final blank = Event.fromJson({
         'id': 3,
@@ -85,6 +87,7 @@ void main() {
       expect(blank.eventTypeName, isNull);
 
       expect(Event.fromJson({'id': 4}).eventTypeCode, 'ETC');
+      expect(Event.fromJson({'id': 4}).legacyEventType, isNull);
     });
 
     test('an event kept on the device reads back the same', () {
@@ -92,8 +95,12 @@ void main() {
         id: 5,
         eventTypeCode: 'INTERNSHIP',
         eventTypeName: '인턴십·수련',
+        legacyEventType: 'TRAINING',
       );
       expect(Event.fromJson(event.toJson()), event);
+      // Without the legacy type, the exact code is not mistaken for it.
+      const exact = Event(id: 6, eventTypeCode: 'INTERNSHIP');
+      expect(Event.fromJson(exact.toJson()), exact);
     });
   });
 }

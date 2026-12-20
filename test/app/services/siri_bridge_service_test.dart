@@ -287,7 +287,22 @@ void main() {
     expect(record['endAt'], isNull);
     expect(record['eventTypeCode'], 'ETC');
     expect(record['eventTypeName'], '기타');
+    expect(record.containsKey('eventType'), isFalse);
     expect(record['host'], {'name': '대한간호협회'});
+
+    // A type the server added: Siri's fixed list sees the built-in type the
+    // server shows older app versions for it.
+    final internship = siriEventRecord(
+      Event.fromJson({
+        'id': 5,
+        'eventType': 'TRAINING',
+        'eventTypeCode': 'INTERNSHIP',
+        'eventTypeName': '인턴십·수련',
+      }),
+    );
+    expect(internship['eventTypeCode'], 'INTERNSHIP');
+    expect(internship['eventType'], 'TRAINING');
+    expect(internship['eventTypeName'], '인턴십·수련');
 
     final job = JobPosting(
       id: 4,

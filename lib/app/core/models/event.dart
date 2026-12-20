@@ -38,6 +38,12 @@ abstract class Event with _$Event {
 
     /// The type's name as the server sends it with the event.
     @JsonKey(readValue: _readEventTypeName) String? eventTypeName,
+
+    /// The built-in type the server shows older app versions for this type
+    /// (`eventType`), which its `types` filter also matches. Siri's fixed
+    /// list of types uses it for a type that list does not have.
+    @JsonKey(name: 'eventType', readValue: _readLegacyEventType)
+    String? legacyEventType,
     @Default(Host(id: 0)) Host host,
     @Default(false) bool isBookmarked,
   }) = _Event;
@@ -57,6 +63,11 @@ Object? _readEventTypeCode(Map<dynamic, dynamic> json, String key) {
 Object? _readEventTypeName(Map<dynamic, dynamic> json, String key) {
   final value = json[key];
   return value is String && value.trim().isNotEmpty ? value.trim() : null;
+}
+
+Object? _readLegacyEventType(Map<dynamic, dynamic> json, String key) {
+  final value = json[key];
+  return value is String && value.isNotEmpty ? value : null;
 }
 
 extension EventSchedule on Event {

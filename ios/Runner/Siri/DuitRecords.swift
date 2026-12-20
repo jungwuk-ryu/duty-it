@@ -319,11 +319,14 @@ struct DuitEvent: Hashable, Sendable {
     recruitmentStartAt = DuitTime.parse(object["recruitmentStartAt"])
     recruitmentEndAt = DuitTime.parse(object["recruitmentEndAt"])
     thumbnail = DuitJSON.httpURL(object["thumbnail"])
-    // A server before the type list, and a record from before it, send only
-    // `eventType`.
+    // The exact type when it is a built-in one. A type added later is the
+    // built-in type the server shows older clients for it (`eventType`),
+    // which the server's `types` filter also matches. A server before the
+    // type list, and a record from before it, send only `eventType`.
     type =
-      (DuitJSON.string(object["eventTypeCode"]) ?? DuitJSON.string(object["eventType"]))
-      .flatMap(DuitEventType.init(rawValue:)) ?? .ETC
+      DuitJSON.string(object["eventTypeCode"]).flatMap(DuitEventType.init(rawValue:))
+      ?? DuitJSON.string(object["eventType"]).flatMap(DuitEventType.init(rawValue:))
+      ?? .ETC
     typeName = DuitJSON.string(object["eventTypeName"])
     let host = DuitJSON.string(DuitJSON.object(object["host"])?["name"])
     hostName = host == "?" ? "" : host ?? ""

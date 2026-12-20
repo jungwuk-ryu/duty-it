@@ -19,6 +19,7 @@ _Event _$EventFromJson(Map<String, dynamic> json) => _Event(
   thumbnail: json['thumbnail'] as String? ?? "",
   eventTypeCode: _readEventTypeCode(json, 'eventTypeCode') as String? ?? 'ETC',
   eventTypeName: _readEventTypeName(json, 'eventTypeName') as String?,
+  legacyEventType: _readLegacyEventType(json, 'eventType') as String?,
   host: json['host'] == null
       ? const Host(id: 0)
       : Host.fromJson(json['host'] as Map<String, dynamic>),
@@ -36,6 +37,7 @@ Map<String, dynamic> _$EventToJson(_Event instance) => <String, dynamic>{
   'thumbnail': instance.thumbnail,
   'eventTypeCode': instance.eventTypeCode,
   'eventTypeName': instance.eventTypeName,
+  'eventType': instance.legacyEventType,
   'host': instance.host.toJson(),
   'isBookmarked': instance.isBookmarked,
 };

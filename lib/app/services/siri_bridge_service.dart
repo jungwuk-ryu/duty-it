@@ -427,9 +427,10 @@ Map<String, Object?> siriEventRecord(Event event) => {
   'recruitmentStartAt': event.recruitmentStartAt?.toIso8601String(),
   'recruitmentEndAt': event.recruitmentEndAt?.toIso8601String(),
   'thumbnail': event.thumbnail,
-  // The exact type and its name; the iOS side reads `eventType` from older
-  // records and from servers before the type list.
+  // The exact type and its name, and the built-in type older app versions
+  // see for it, which Siri's fixed list of types uses for a type it lacks.
   'eventTypeCode': event.eventTypeCode,
+  'eventType': ?event.legacyEventType,
   'eventTypeName': event.typeName,
   'host': {'name': event.host.name},
   'isBookmarked': event.isBookmarked,
