@@ -612,14 +612,18 @@ class ApiClient extends GetConnect {
             : json.decode(rp.bodyString!);
         if (body is! List) return <NotificationSubscription>[];
 
-        return body
-            .whereType<Map>()
-            .map(
-              (e) => NotificationSubscription.fromJson(
-                Map<String, dynamic>.from(e),
+        // The server also keeps kinds this app does not offer, made on the
+        // web; they are left as they are rather than failing the list.
+        return [
+          for (final item in body.whereType<Map>())
+            if (NotificationSubscriptionType.fromServerValue(
+                  item['type']?.toString(),
+                ) !=
+                null)
+              NotificationSubscription.fromJson(
+                Map<String, dynamic>.from(item),
               ),
-            )
-            .toList();
+        ];
       },
     );
   }
