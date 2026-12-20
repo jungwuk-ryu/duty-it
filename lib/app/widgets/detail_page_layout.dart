@@ -5,8 +5,9 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/widgets.dart';
 
 /// Stack the poster on phones; give it its own pane when the detail route is wide.
-class EventDetailLayout extends StatelessWidget {
-  const EventDetailLayout({
+/// A page without a poster gives its information the whole width.
+class DetailPageLayout extends StatelessWidget {
+  const DetailPageLayout({
     super.key,
     required this.poster,
     required this.information,
@@ -15,7 +16,7 @@ class EventDetailLayout extends StatelessWidget {
     this.contentInsets = EdgeInsets.zero,
     this.header,
   });
-  final Widget poster;
+  final Widget? poster;
   final Widget information;
   final double safeLeft;
   final Widget actions;
@@ -51,7 +52,9 @@ class EventDetailLayout extends StatelessWidget {
           1.0,
           MediaQuery.textScalerOf(context).scale(14) / 14,
         );
+        final poster = this.poster;
         final useColumns =
+            poster != null &&
             (fold != null || width >= 680) &&
             leftPane >= 180 &&
             rightPane >= 280 * textScale;
@@ -72,8 +75,7 @@ class EventDetailLayout extends StatelessWidget {
           content = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              poster,
-              const SizedBox(height: gutter),
+              if (poster != null) ...[poster, const SizedBox(height: gutter)],
               information,
             ],
           );

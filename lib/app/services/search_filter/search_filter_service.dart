@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
@@ -29,8 +30,8 @@ class SearchFilterService extends GetxService {
     if (json != null) {
       try {
         if (json is Map) {
-          filterRx.value = SearchFilter.fromJson(
-            Map<String, dynamic>.from(json),
+          filterRx.value = withoutVolunteering(
+            SearchFilter.fromJson(Map<String, dynamic>.from(json)),
           );
         } else {
           box.remove('filter');
@@ -51,6 +52,19 @@ class SearchFilterService extends GetxService {
   void onClose() {
     _typesWorker?.dispose();
     super.onClose();
+  }
+
+  /// A filter saved while volunteering was an event type picks it no more:
+  /// volunteering has its own list and filter.
+  static SearchFilter withoutVolunteering(SearchFilter filter) {
+    final volunteering = EventType.VOLUNTEER.name;
+    if (!filter.typeCodes.contains(volunteering)) return filter;
+    return filter.copyWith(
+      typeCodes: {
+        for (final code in filter.typeCodes)
+          if (code != volunteering) code,
+      },
+    );
   }
 
   void updateFilter(SearchFilter filter) {
@@ -82,9 +96,20 @@ class SearchFilterService extends GetxService {
         : filter.copyWith(typeCodes: listed);
   }
 
+  EventTypeCatalog get _catalog => _types?.catalog ?? EventTypeCatalog.builtIn;
+
   /// The query for the chosen types the app offers now.
-  EventTypeQuery get typeQuery =>
-      (_types?.catalog ?? EventTypeCatalog.builtIn).queryFor(filter.typeCodes);
+  EventTypeQuery get typeQuery => _catalog.queryFor(filter.typeCodes);
+
+  /// The events list's query: the chosen types, else every type, but never
+  /// volunteering, which has a list of its own beside events. The server
+  /// skips a code it no longer has.
+  EventTypeQuery get feedTypeQuery {
+    final catalog = _catalog;
+    final offered = {for (final type in catalog.feedTypes) type.code};
+    final chosen = filter.typeCodes.where(offered.contains);
+    return catalog.queryFor(chosen.isEmpty ? offered : chosen);
+  }
 
   bool hasFilterChanges() {
     return typeQuery.codes.isNotEmpty ||

@@ -102,6 +102,13 @@ class EventTypeCatalog {
 
   bool contains(String code) => _byCode.containsKey(code);
 
+  /// The types the events list offers: all but volunteering, which has a
+  /// list and alerts of its own beside events.
+  List<EventTypeInfo> get feedTypes => [
+    for (final type in types)
+      if (type.code != EventType.VOLUNTEER.name) type,
+  ];
+
   /// The name of [code]: this list's, else the built-in one, else 기타.
   String nameOf(String code) =>
       _byCode[code]?.name ??

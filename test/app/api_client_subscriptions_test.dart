@@ -22,11 +22,13 @@ void main() {
   test('alert kinds the app does not offer are left out of the list', () async {
     final result = await _Api(
       '[{"id":1,"type":"EVENT_KEYWORD","keyword":"학회"},'
-      '{"id":2,"type":"VOLUNTEER_REGION","region":"서울"},'
-      '{"id":3,"type":"EVENT_TYPE","eventType":"SEMINAR"}]',
+      '{"id":2,"type":"VOLUNTEER_REGION","region":"SEOUL"},'
+      '{"id":3,"type":"EVENT_TYPE","eventType":"SEMINAR"},'
+      '{"id":4,"type":"SOMETHING_NEW"}]',
     ).getSubscriptions();
     final subscriptions =
         (result as RequestSuccess<List<NotificationSubscription>>).data;
-    expect(subscriptions.map((subscription) => subscription.id), [1, 3]);
+    // Volunteer conditions are offered now; a kind added later is not.
+    expect(subscriptions.map((subscription) => subscription.id), [1, 2, 3]);
   });
 }

@@ -3,6 +3,9 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_detail_controller.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:get/get.dart';
@@ -54,6 +57,28 @@ abstract final class BookmarkSync {
     HomeWidgetService.current?.onBookmarkChanged(
       isBookmarked: isBookmarked,
       fromSiri: fromSiri,
+    );
+  }
+
+  /// Volunteer bookmarks are kept apart from event bookmarks, DU-IT events
+  /// posted as volunteering included.
+  static void volunteer(int programId, bool isBookmarked) {
+    if (Get.isRegistered<BookmarkViewController>()) {
+      Get.find<BookmarkViewController>().applyVolunteerBookmark(
+        programId,
+        isBookmarked,
+      );
+    }
+    if (Get.isRegistered<VolunteerFeedController>()) {
+      Get.find<VolunteerFeedController>().applyVolunteerBookmark(
+        programId,
+        isBookmarked,
+      );
+    }
+    VolunteerDetailController.applyBookmarkEverywhere(programId, isBookmarked);
+    VolunteerOrganizationController.applyBookmarkEverywhere(
+      programId,
+      isBookmarked,
     );
   }
 }

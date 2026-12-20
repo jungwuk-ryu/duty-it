@@ -5,7 +5,7 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/modules/company/widgets/company_link_card.dart';
 import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_bottom_bar.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_chip_wrap.dart';
+import 'package:duty_it/app/widgets/info_chip_wrap.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_footer.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_info_row.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_media.dart';
@@ -50,8 +50,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   void initState() {
     super.initState();
     controller =
-        widget.controller ??
-        Get.put(JobDetailViewController(), tag: _tag);
+        widget.controller ?? Get.put(JobDetailViewController(), tag: _tag);
     if (controller.hasJob) {
       _siriScreen = SiriBridgeService.current?.showJobPosting(controller.jobRx);
     }
@@ -383,7 +382,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
               ),
             ),
           ),
-          Expanded(child: JobDetailChipWrap(chips: chips)),
+          Expanded(child: InfoChipWrap(chips: chips)),
         ],
       ),
     );

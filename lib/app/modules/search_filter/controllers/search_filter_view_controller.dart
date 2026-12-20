@@ -61,9 +61,10 @@ class SearchFilterViewController extends GetxController {
     _types.refreshIfStale();
   }
 
-  /// The event types to choose from; read in an Obx, it follows the server's
+  /// The event types to choose from: the server's list but volunteering,
+  /// which has a list of its own. Read in an Obx, it follows the server's
   /// list.
-  List<EventTypeInfo> get eventTypes => _types.catalog.types;
+  List<EventTypeInfo> get eventTypes => _types.catalog.feedTypes;
 
   void onResetSettingsButtonClicked() {
     _filterRx(SearchFilter());

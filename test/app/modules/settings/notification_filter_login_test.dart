@@ -1,9 +1,9 @@
 // ignore_for_file: depend_on_referenced_packages
 
-
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/login/bindings/login_binding.dart';
 import 'package:duty_it/app/modules/login/controllers/login_view_controller.dart';
@@ -53,6 +53,11 @@ class _Api extends ApiClient {
 
   @override
   Future<RequestResult<List<Company>>> getBookmarkedCompanies() async =>
+      RequestSuccess([]);
+
+  @override
+  Future<RequestResult<List<VolunteerOrganization>>>
+  searchVolunteerOrganizations({String? keyword, int size = 20}) async =>
       RequestSuccess([]);
 
   @override

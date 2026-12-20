@@ -7,8 +7,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/company/widgets/company_avatar.dart';
-import 'package:duty_it/app/modules/company/widgets/company_buttons.dart';
-import 'package:duty_it/app/modules/company/widgets/company_empty_state.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
@@ -16,6 +15,7 @@ import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
+import 'package:duty_it/app/widgets/toggle_action_button.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,7 +122,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
   Widget _body(EdgeInsets inset) => Obx(() {
     if (controller.hasLoadError.value) {
       return Center(
-        child: CompanyEmptyState(
+        child: EmptyStateMessage(
           icon: Icons.apartment_rounded,
           title: '회사 정보를 불러오지 못했어요',
           message: '연결 상태를 확인하고 다시 시도해 주세요.',
@@ -182,7 +182,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
                 ),
                 noItemsFoundIndicatorBuilder: (_) => Obx(() {
                   final alert = controller.service.hasAlert(company.id);
-                  return CompanyEmptyState(
+                  return EmptyStateMessage(
                     icon: Icons.work_outline_rounded,
                     title: '지금은 채용 중인 공고가 없어요',
                     message: alert
@@ -195,7 +195,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
                     padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
                   );
                 }),
-                firstPageErrorIndicatorBuilder: (_) => CompanyEmptyState(
+                firstPageErrorIndicatorBuilder: (_) => EmptyStateMessage(
                   icon: Icons.wifi_off_rounded,
                   title: '공고를 불러오지 못했어요',
                   message: '연결 상태를 확인하고 다시 시도해 주세요.',
@@ -378,7 +378,7 @@ class _Actions extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: CompanyActionButton(
+                  child: ToggleActionButton(
                     on: saved,
                     busy: false,
                     icon: Icons.bookmark_border_rounded,
@@ -390,7 +390,7 @@ class _Actions extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: CompanyActionButton(
+                  child: ToggleActionButton(
                     on: alert,
                     busy: service.isAlertBusy(company.id),
                     icon: Icons.notifications_none_rounded,
@@ -607,12 +607,7 @@ class _About extends StatelessWidget {
         ),
       if (CompanyText.address(company) case final address
           when address.isNotEmpty)
-        _InfoRow(
-          label: '주소',
-          value: address,
-          action: '지도',
-          onTap: onOpenMap,
-        ),
+        _InfoRow(label: '주소', value: address, action: '지도', onTap: onOpenMap),
       if (homepage != null)
         _InfoRow(
           label: '홈페이지',

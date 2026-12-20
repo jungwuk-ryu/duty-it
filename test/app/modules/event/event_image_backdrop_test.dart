@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
-import 'package:duty_it/app/modules/event/widgets/event_image_backdrop.dart';
-import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/event_image_backdrop.dart';
+import 'package:duty_it/app/widgets/event_poster_viewer.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

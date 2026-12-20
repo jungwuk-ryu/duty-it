@@ -1,7 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/event_poster_viewer.dart';
 import 'package:file/file.dart' as file;
 import 'package:file/local.dart';
 import 'package:flutter/material.dart';

@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,7 +149,15 @@ void main() {
             await tester.pumpAndSettle();
             final feed = tester.getRect(find.byKey(ValueKey('page-$index')));
             expect(feed.bottom, bottom);
-            expect(feed.top, 24);
+            // Feeds run on under the status bar, below their pinned app bar.
+            expect(feed.top, 0);
+            if (edge != null) {
+              // The rail's own buttons stay clear of the status bar.
+              expect(
+                tester.getTopLeft(find.byType(DuitAppBarActions)).dy,
+                24 + 8,
+              );
+            }
             expect(feed.left, effectiveEdge == 'left' ? railWidth : 0);
             expect(
               feed.right,

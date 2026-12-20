@@ -9,6 +9,10 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> includeDeviceEvents;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;
+  late final AppSetting<String> volunteerSortingType;
+
+  /// Which list the events tab opened last: events or volunteering.
+  late final AppSetting<String> homeFeed;
 
   /// The calendar shows only bookmarked events and postings, once signed in.
   late final AppSetting<bool> calendarBookmarkedOnly;
@@ -45,6 +49,12 @@ class AppSettingsService extends GetxService {
       box: _box,
       defaultValue: 'latest',
     );
+    volunteerSortingType = AppSetting(
+      key: 'volunteer_sorting_type',
+      box: _box,
+      defaultValue: 'deadline',
+    );
+    homeFeed = AppSetting(key: 'home_feed', box: _box, defaultValue: 'event');
     calendarBookmarkedOnly = AppSetting(
       key: 'calendar_bookmarked_only',
       box: _box,

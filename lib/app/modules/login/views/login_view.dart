@@ -75,7 +75,7 @@ class LoginView extends GetView<LoginViewController> {
                         FluidEntrance(
                           order: 2,
                           child: Text(
-                            '관심 있는 간호 행사와 채용 소식을 놓치지 마세요.',
+                            '관심 있는 간호 행사와 봉사, 채용 소식을 놓치지 마세요.',
                             style: TextStyle(
                               color: context.colors.muted,
                               fontSize: 15,

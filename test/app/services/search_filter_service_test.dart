@@ -1,4 +1,4 @@
-
+import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
@@ -22,29 +22,67 @@ void main() {
 
   test('existing saved filters retain defaults for new date and recruitment options', () async {
     await GetStorage(SearchFilterService.storageBoxName).write('filter', {
-      'categories': ['봉사'],
+      'categories': ['세미나'],
       'showEnded': false,
     });
     final service = Get.put(SearchFilterService());
     expect(service.filter.recruitment, RecruitmentFilter.all);
     expect(service.filter.eventDateFrom, isNull);
     expect(service.filter.recruitmentDateTo, isNull);
-    expect(service.filter.typeCodes, {'VOLUNTEER'});
+    expect(service.filter.typeCodes, {'SEMINAR'});
     expect(service.filter.showEnded, isFalse);
   });
 
-  test('types saved by name before the server list become their codes', () async {
-    await GetStorage(SearchFilterService.storageBoxName).write('filter', {
-      'categories': ['컨퍼런스/학술대회', '연수', '없어진 유형', 3],
-    });
+  test(
+    'a saved volunteering type is dropped: it has its own list now',
+    () async {
+      await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+        'categories': ['봉사', '세미나'],
+      });
+      expect(Get.put(SearchFilterService()).filter.typeCodes, {'SEMINAR'});
+
+      Get.reset();
+      await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+        'typeCodes': ['VOLUNTEER'],
+      });
+      final service = Get.put(SearchFilterService());
+      expect(service.filter.typeCodes, isEmpty);
+      expect(service.hasFilterChanges(), isFalse);
+    },
+  );
+
+  test('the events list asks for every type but volunteering', () async {
     final service = Get.put(SearchFilterService());
-    expect(service.filter.typeCodes, {'CONFERENCE', 'TRAINING'});
-    expect(service.filter.toJson(), isNot(contains('categories')));
+    final feed = service.feedTypeQuery;
+    expect(feed.codes, hasLength(EventType.values.length - 1));
+    expect(feed.codes, isNot(contains('VOLUNTEER')));
+    // Bookmarks keep the volunteering events saved before.
+    expect(service.typeQuery.codes, isEmpty);
+
+    service.updateFilter(
+      const SearchFilter(typeCodes: {'VOLUNTEER', 'WEBINAR'}),
+    );
     expect(
-      service.typeQuery,
-      const EventTypeQuery(['CONFERENCE', 'TRAINING'], exact: false),
+      service.feedTypeQuery,
+      const EventTypeQuery(['WEBINAR'], exact: false),
     );
   });
+
+  test(
+    'types saved by name before the server list become their codes',
+    () async {
+      await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+        'categories': ['컨퍼런스/학술대회', '연수', '없어진 유형', 3],
+      });
+      final service = Get.put(SearchFilterService());
+      expect(service.filter.typeCodes, {'CONFERENCE', 'TRAINING'});
+      expect(service.filter.toJson(), isNot(contains('categories')));
+      expect(
+        service.typeQuery,
+        const EventTypeQuery(['CONFERENCE', 'TRAINING'], exact: false),
+      );
+    },
+  );
 
   test(
     'date and recruiting filters restore from storage and reset completely',
@@ -71,30 +109,36 @@ void main() {
     },
   );
 
-  test('falls back to default filter when cached payload is not a map', () async {
-    final box = GetStorage(SearchFilterService.storageBoxName);
-    await box.write('filter', 'broken');
+  test(
+    'falls back to default filter when cached payload is not a map',
+    () async {
+      final box = GetStorage(SearchFilterService.storageBoxName);
+      await box.write('filter', 'broken');
 
-    expect(() => Get.put(SearchFilterService()), returnsNormally);
+      expect(() => Get.put(SearchFilterService()), returnsNormally);
 
-    final service = Get.find<SearchFilterService>();
-    expect(service.filter.typeCodes, isEmpty);
-    expect(service.filter.host, isNull);
-    expect(service.filter.showEnded, isTrue);
-  });
+      final service = Get.find<SearchFilterService>();
+      expect(service.filter.typeCodes, isEmpty);
+      expect(service.filter.host, isNull);
+      expect(service.filter.showEnded, isTrue);
+    },
+  );
 
-  test('falls back to default filter when cached payload shape is invalid', () async {
-    final box = GetStorage(SearchFilterService.storageBoxName);
-    await box.write('filter', {
-      'typeCodes': 'wrong-type',
-      'showEnded': false,
-    });
+  test(
+    'falls back to default filter when cached payload shape is invalid',
+    () async {
+      final box = GetStorage(SearchFilterService.storageBoxName);
+      await box.write('filter', {
+        'typeCodes': 'wrong-type',
+        'showEnded': false,
+      });
 
-    expect(() => Get.put(SearchFilterService()), returnsNormally);
+      expect(() => Get.put(SearchFilterService()), returnsNormally);
 
-    final service = Get.find<SearchFilterService>();
-    expect(service.filter.typeCodes, isEmpty);
-    expect(service.filter.host, isNull);
-    expect(service.filter.showEnded, isTrue);
-  });
+      final service = Get.find<SearchFilterService>();
+      expect(service.filter.typeCodes, isEmpty);
+      expect(service.filter.host, isNull);
+      expect(service.filter.showEnded, isTrue);
+    },
+  );
 }

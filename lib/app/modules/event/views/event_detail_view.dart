@@ -16,9 +16,12 @@ import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/modules/event/widgets/event_detail_layout.dart';
-import 'package:duty_it/app/modules/event/widgets/event_image_backdrop.dart';
-import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/detail_page_layout.dart';
+import 'package:duty_it/app/widgets/event_image_backdrop.dart';
+import 'package:duty_it/app/widgets/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/ai_summary_card.dart';
+import 'package:duty_it/app/widgets/detail_action_bar.dart';
+import 'package:duty_it/app/widgets/detail_page_parts.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
@@ -286,7 +289,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
             return Stack(
               fit: StackFit.expand,
               children: [
-                EventDetailLayout(
+                DetailPageLayout(
                   contentInsets: contentInsets,
                   header: _loadFailed
                       ? MaterialBanner(
@@ -310,15 +313,15 @@ class _EventDetailViewState extends State<_EventDetailContent>
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          _tag(
+                          DetailTag(
                             event.typeName,
-                            context.colors.mutedSurface,
-                            context.colors.text,
+                            background: context.colors.mutedSurface,
+                            foreground: context.colors.text,
                           ),
-                          _tag(
+                          DetailTag(
                             _statusLabel(event),
-                            context.colors.accentSurface,
-                            context.colors.accent,
+                            background: context.colors.accentSurface,
+                            foreground: context.colors.accent,
                           ),
                         ],
                       ),
@@ -343,18 +346,21 @@ class _EventDetailViewState extends State<_EventDetailContent>
                       const SizedBox(height: 28),
                       Divider(height: 1, color: context.colors.border),
                       const SizedBox(height: 23),
-                      _sectionHeading('일정 안내', trailing: '한국 시간 (KST)'),
+                      const DetailSectionHeading(
+                        '일정 안내',
+                        trailing: '한국 시간 (KST)',
+                      ),
                       const SizedBox(height: 20),
-                      _scheduleRow(
-                        Icons.event_outlined,
-                        '행사 일시',
-                        _eventPeriod(event),
+                      DetailInfoRow(
+                        icon: Icons.event_outlined,
+                        label: '행사 일시',
+                        value: _eventPeriod(event),
                       ),
                       const SizedBox(height: 22),
-                      _scheduleRow(
-                        Icons.schedule_outlined,
-                        '신청 마감',
-                        event.recruitmentEndAt == null
+                      DetailInfoRow(
+                        icon: Icons.schedule_outlined,
+                        label: '신청 마감',
+                        value: event.recruitmentEndAt == null
                             ? '주최 페이지에서 확인해 주세요'
                             : '${_dateTime(event.recruitmentEndAt!.seoulWallTime)}까지',
                         note: event.recruitmentStartAt == null
@@ -366,14 +372,14 @@ class _EventDetailViewState extends State<_EventDetailContent>
                         const SizedBox(height: 28),
                         Divider(height: 1, color: context.colors.border),
                         const SizedBox(height: 23),
-                        _sectionHeading('행사 내용'),
+                        const DetailSectionHeading('행사 내용'),
                         const SizedBox(height: 12),
                         _contentCard(event.id),
                       ],
                       const SizedBox(height: 28),
                       Divider(height: 1, color: context.colors.border),
                       const SizedBox(height: 23),
-                      _sectionHeading('주최 안내'),
+                      const DetailSectionHeading('주최 안내'),
                       const SizedBox(height: 14),
                       _hostCard(event),
                       if (_viewCount != null) ...[
@@ -460,14 +466,20 @@ class _EventDetailViewState extends State<_EventDetailContent>
 
   Widget _contentCard(int eventId) {
     final result = _contentResult;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.colors.accentSurface,
-        border: Border.all(color: context.colors.accent.withAlpha(45)),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    if (result?.availability == EventContentAvailability.available) {
+      return AiSummaryCard(
+        body: SelectableText(
+          result!.body!,
+          style: TextStyle(
+            color: context.colors.text,
+            fontSize: 14,
+            height: 1.75,
+          ),
+        ),
+        disclaimer: 'AI가 행사 자료를 바탕으로 정리한 내용으로, 일부 정보가 정확하지 않을 수 있어요. 신청 전 주최 페이지에서 확인해 주세요.',
+      );
+    }
+    return AiSummaryFrame(
       child: result == null
           ? const Row(
               children: [
@@ -478,48 +490,6 @@ class _EventDetailViewState extends State<_EventDetailContent>
                 ),
                 SizedBox(width: 12),
                 Flexible(child: Text('행사 내용을 불러오는 중이에요.')),
-              ],
-            )
-          : result.availability == EventContentAvailability.available
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 16,
-                      color: context.colors.accent,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'AI로 정리했어요',
-                      style: TextStyle(
-                        color: context.colors.accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                SelectableText(
-                  result.body!,
-                  style: TextStyle(
-                    color: context.colors.text,
-                    fontSize: 14,
-                    height: 1.75,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'AI가 행사 자료를 바탕으로 정리한 내용으로, 일부 정보가 정확하지 않을 수 있어요. 신청 전 주최 페이지에서 확인해 주세요.',
-                  style: TextStyle(
-                    color: context.colors.muted,
-                    fontSize: 12,
-                    height: 1.6,
-                  ),
-                ),
               ],
             )
           : Column(
@@ -557,50 +527,12 @@ class _EventDetailViewState extends State<_EventDetailContent>
     heroTag: _posterHeroTag,
   );
 
-  Widget _bottomBar(Event event) {
-    return Row(
-      children: [
-        OutlinedButton(
-          onPressed: _bookmarkBusy ? null : _toggleBookmark,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(50, 48),
-            padding: EdgeInsets.zero,
-            side: BorderSide(color: context.colors.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Icon(
-            event.isBookmarked
-                ? Icons.bookmark_rounded
-                : Icons.bookmark_border_rounded,
-            color: event.isBookmarked
-                ? context.colors.accent
-                : context.colors.secondaryText,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: () => _openOrganizer(event.uri),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.main,
-              foregroundColor: AppColors.white,
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: const Text(
-              '주최 페이지에서 자세히 보기',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _bottomBar(Event event) => DetailActionBar(
+    isBookmarked: event.isBookmarked,
+    onBookmarkTap: _bookmarkBusy ? null : _toggleBookmark,
+    label: '주최 페이지에서 자세히 보기',
+    onPressed: () => _openOrganizer(event.uri),
+  );
 
   Widget _hostCard(Event event) {
     return EventHostCard(
@@ -616,87 +548,6 @@ class _EventDetailViewState extends State<_EventDetailContent>
           : null,
     );
   }
-
-  Widget _sectionHeading(String title, {String? trailing}) => OverflowBar(
-    alignment: MainAxisAlignment.spaceBetween,
-    overflowAlignment: OverflowBarAlignment.start,
-    children: [
-      Text(
-        title,
-        style: TextStyle(
-          color: context.colors.text,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      if (trailing != null)
-        Text(
-          trailing,
-          style: TextStyle(color: context.colors.muted, fontSize: 11),
-        ),
-    ],
-  );
-
-  Widget _scheduleRow(
-    IconData icon,
-    String label,
-    String value, {
-    String? note,
-  }) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(icon, size: 21, color: context.colors.muted),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(color: context.colors.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                height: 1.6,
-              ),
-            ),
-            if (note != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                note,
-                style: TextStyle(
-                  color: context.colors.muted,
-                  fontSize: 12,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ],
-  );
-
-  Widget _tag(String text, Color background, Color foreground) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(100),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: foreground,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
 
   String _statusLabel(Event event) {
     switch (_status) {
