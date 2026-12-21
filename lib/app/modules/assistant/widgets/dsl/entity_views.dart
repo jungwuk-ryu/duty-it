@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_actions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
@@ -103,7 +104,7 @@ class EntityRow extends StatelessWidget {
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  note,
+                  AppUtils.keepWords(note),
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,

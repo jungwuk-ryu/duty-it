@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
@@ -498,7 +499,7 @@ class _SnoozeCardState extends State<SnoozeCard> {
           Semantics(
             liveRegion: true,
             child: Text(
-              widget.title,
+              AppUtils.keepWords(widget.title),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 17,
@@ -511,7 +512,7 @@ class _SnoozeCardState extends State<SnoozeCard> {
           if (body.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              body,
+              AppUtils.keepWords(body),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -815,7 +816,10 @@ class _DailyLimitCardState extends State<DailyLimitCard>
             _QuotaTicks(limit: limit, used: used),
             const SizedBox(height: 12),
             Text(
-              '듀잇 AI는 하루 $limit번까지 물어볼 수 있어요. 그동안 북마크와 캘린더는 그대로 쓸 수 있어요.',
+              AppUtils.keepWords(
+                '듀잇 AI는 하루 $limit번까지 물어볼 수 있어요. '
+                '그동안 북마크와 캘린더는 그대로 쓸 수 있어요.',
+              ),
               style: TextStyle(
                 fontSize: 14,
                 height: 1.6,

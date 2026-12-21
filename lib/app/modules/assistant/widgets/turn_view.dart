@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
@@ -116,7 +117,7 @@ class UserBubble extends StatelessWidget {
         ),
       ),
       child: Text(
-        turn.userText,
+        AppUtils.keepWords(turn.userText),
         style: TextStyle(fontSize: 15, height: 1.55, color: colors.text),
       ),
     );

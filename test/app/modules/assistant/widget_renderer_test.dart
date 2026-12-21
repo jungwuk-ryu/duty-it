@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 /// A server that is never reached in these tests.
 class _NoBackend implements AssistantBackend {
   @override
@@ -531,12 +533,12 @@ void main() {
         },
       });
       expect(tester.takeException(), isNull);
-      expect(find.text('모든 노드'), findsOneWidget);
-      expect(find.text('분당 1200방울'), findsOneWidget);
-      expect(find.text('60 mL/h'), findsOneWidget);
-      expect(find.text('D-Day'), findsNothing);
-      expect(find.text('첫 탭'), findsOneWidget);
-      expect(find.text('안의 글'), findsOneWidget);
+      expect(findText('모든 노드'), findsOneWidget);
+      expect(findText('분당 1200방울'), findsOneWidget);
+      expect(findText('60 mL/h'), findsOneWidget);
+      expect(findText('D-Day'), findsNothing);
+      expect(findText('첫 탭'), findsOneWidget);
+      expect(findText('안의 글'), findsOneWidget);
     });
 
     testWidgets('follows its state: a button sets, visible opens, send asks', (
@@ -564,15 +566,15 @@ void main() {
           ],
         },
       });
-      expect(find.text('1잔'), findsOneWidget);
-      expect(find.text('많이 마셨어요'), findsNothing);
-      await tester.tap(find.text('한 잔 더'));
+      expect(findText('1잔'), findsOneWidget);
+      expect(findText('많이 마셨어요'), findsNothing);
+      await tester.tap(findText('한 잔 더'));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('한 잔 더'));
+      await tester.tap(findText('한 잔 더'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('3잔'), findsOneWidget);
-      expect(find.text('많이 마셨어요'), findsOneWidget);
-      await tester.tap(find.text('물어보기'));
+      expect(findText('3잔'), findsOneWidget);
+      expect(findText('많이 마셨어요'), findsOneWidget);
+      await tester.tap(findText('물어보기'));
       await tester.pump();
       expect(asked, ['3잔이면 괜찮아?']);
     });
@@ -588,7 +590,7 @@ void main() {
         'root': {'type': 'toggle', 'bind': 'on', 'label': '켜기'},
       };
       await pump(tester, json, turn: turn);
-      await tester.tap(find.text('켜기'));
+      await tester.tap(findText('켜기'));
       await tester.pump();
       await pump(tester, {...json}, turn: turn);
       final runtime = turn.partState[0]! as WidgetRuntime;
@@ -602,7 +604,7 @@ void main() {
         'v': 9,
         'root': {'type': 'hologram'},
       });
-      expect(find.text('대신 보여 줄 글'), findsOneWidget);
+      expect(findText('대신 보여 줄 글'), findsOneWidget);
     });
 
     testWidgets('grades a quiz and asks about what was missed', (tester) async {
@@ -626,13 +628,13 @@ void main() {
           ],
         },
       });
-      await tester.tap(find.text('✕'));
+      await tester.tap(findText('✕'));
       await tester.pumpAndSettle();
-      expect(find.text('아쉬워요. 정답은 O'), findsOneWidget);
-      await tester.tap(find.text('결과 보기'));
+      expect(findText('아쉬워요. 정답은 O'), findsOneWidget);
+      await tester.tap(findText('결과 보기'));
       await tester.pumpAndSettle();
-      expect(find.text('틀린 문제 복습'), findsOneWidget);
-      await tester.tap(find.text('틀린 문제 복습'));
+      expect(findText('틀린 문제 복습'), findsOneWidget);
+      await tester.tap(findText('틀린 문제 복습'));
       await tester.pump();
       expect(asked.single, '틀린 문제 설명해줘: 정상 체온은 36.5도 안팎이다 (정답: O)');
     });

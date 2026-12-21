@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
@@ -159,7 +160,7 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
                 if (title != null && title.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
-                    title,
+                    AppUtils.keepWords(title),
                     style: TextStyle(
                       fontSize: 16,
                       height: 1.45,
@@ -539,7 +540,7 @@ class _NodeBuilder {
         children: [
           if (title != null && title.isNotEmpty)
             Text(
-              title,
+              AppUtils.keepWords(title),
               style: TextStyle(
                 fontSize: 15,
                 height: 1.45,
@@ -550,7 +551,7 @@ class _NodeBuilder {
           if (subtitle != null && subtitle.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
-              subtitle,
+              AppUtils.keepWords(subtitle),
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
@@ -574,7 +575,7 @@ class _NodeBuilder {
       children: [
         if (title != null && title.isNotEmpty)
           Text(
-            title,
+            AppUtils.keepWords(title),
             style: TextStyle(
               fontSize: 15,
               height: 1.45,
@@ -584,7 +585,7 @@ class _NodeBuilder {
           ),
         if (subtitle != null && subtitle.isNotEmpty)
           Text(
-            subtitle,
+            AppUtils.keepWords(subtitle),
             style: TextStyle(fontSize: 13, height: 1.5, color: colors.muted),
           ),
         if ((title ?? '').isNotEmpty || (subtitle ?? '').isNotEmpty)
@@ -717,7 +718,7 @@ class _NodeBuilder {
   Widget _text(Map<String, dynamic> node) {
     final maxLines = asInt(node['maxLines']);
     return Text(
-      runtime.text(node['value']),
+      AppUtils.keepWords(runtime.text(node['value'])),
       style: _textStyle(node),
       maxLines: maxLines,
       overflow: maxLines == null ? null : TextOverflow.ellipsis,
@@ -862,7 +863,7 @@ class _NodeBuilder {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  AppUtils.keepWords(title),
                   style: TextStyle(
                     fontSize: 14.5,
                     height: 1.45,
@@ -872,7 +873,7 @@ class _NodeBuilder {
                 ),
                 if (subtitle.isNotEmpty)
                   Text(
-                    subtitle,
+                    AppUtils.keepWords(subtitle),
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.5,
@@ -1263,7 +1264,7 @@ class _NodeBuilder {
                     ),
                   ),
                   Text(
-                    runtime.text(item['title']),
+                    AppUtils.keepWords(runtime.text(item['title'])),
                     style: TextStyle(
                       fontSize: 14.5,
                       height: 1.45,
@@ -1273,7 +1274,7 @@ class _NodeBuilder {
                   ),
                   if (subtitle.isNotEmpty)
                     Text(
-                      subtitle,
+                      AppUtils.keepWords(subtitle),
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.5,
@@ -1346,7 +1347,7 @@ class _NodeBuilder {
               children: [
                 if (title != null && title.isNotEmpty)
                   Text(
-                    title,
+                    AppUtils.keepWords(title),
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.45,
@@ -1355,7 +1356,7 @@ class _NodeBuilder {
                     ),
                   ),
                 Text(
-                  runtime.text(node['text']),
+                  AppUtils.keepWords(runtime.text(node['text'])),
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.6,
@@ -1385,7 +1386,7 @@ class _NodeBuilder {
       children: [
         if (title != null && title.isNotEmpty) ...[
           Text(
-            title,
+            AppUtils.keepWords(title),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -2051,7 +2052,7 @@ class WidgetFold extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      title,
+                      AppUtils.keepWords(title),
                       style: TextStyle(
                         fontSize: 14.5,
                         height: 1.45,

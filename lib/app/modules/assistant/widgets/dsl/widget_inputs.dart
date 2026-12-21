@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
@@ -1140,7 +1141,7 @@ class WidgetChecklist extends StatelessWidget {
                             ),
                             if (description != null && description.isNotEmpty)
                               Text(
-                                description,
+                                AppUtils.keepWords(description),
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   height: 1.5,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_memory_controller.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
@@ -161,8 +162,10 @@ class _Intro extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 310),
             child: Text(
-              '대화에서 알려 주신 내용을 기억해 다음 답에 써요. 나만 볼 수 있고, '
-              '언제든 고치거나 지울 수 있어요.',
+              AppUtils.keepWords(
+                '대화에서 알려 주신 내용을 기억해 다음 답에 써요. 나만 볼 수 있고, '
+                '언제든 고치거나 지울 수 있어요.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -332,9 +335,11 @@ class _QuotaCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  quota.exhausted
-                      ? '오늘 질문을 모두 썼어요. $refill 다시 ${quota.limit}번으로 채워져요.'
-                      : '$refill 다시 ${quota.limit}번으로 채워져요.',
+                  AppUtils.keepWords(
+                    quota.exhausted
+                        ? '오늘 질문을 모두 썼어요. $refill 다시 ${quota.limit}번으로 채워져요.'
+                        : '$refill 다시 ${quota.limit}번으로 채워져요.',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.5,
@@ -437,7 +442,7 @@ class _Note extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              text,
+              AppUtils.keepWords(text),
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
@@ -479,8 +484,10 @@ class _PrivacyNote extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 듀잇 AI도 다른 '
-              '사용자의 기억에는 접근할 수 없어요.',
+              AppUtils.keepWords(
+                '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 듀잇 AI도 다른 '
+                '사용자의 기억에는 접근할 수 없어요.',
+              ),
               style: TextStyle(
                 fontSize: 13,
                 height: 1.6,
@@ -798,7 +805,7 @@ class _MemoryRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          memory.content,
+                          AppUtils.keepWords(memory.content),
                           style: TextStyle(
                             fontSize: 15,
                             height: 1.5,
@@ -1165,7 +1172,7 @@ class _EmptyCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '대화하면서 알려 주신 내용을 여기에 모아 둘게요.',
+              AppUtils.keepWords('대화하면서 알려 주신 내용을 여기에 모아 둘게요.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -1317,7 +1324,7 @@ class _FailedCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '연결을 확인하고 다시 불러와 주세요.',
+              AppUtils.keepWords('연결을 확인하고 다시 불러와 주세요.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: colors.secondary),
             ),

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
@@ -203,7 +204,9 @@ class _WidgetQuizState extends State<WidgetQuiz> {
           children: [
             Expanded(
               child: Text(
-                title == null || title.isEmpty ? '퀴즈' : title,
+                AppUtils.keepWords(
+                  title == null || title.isEmpty ? '퀴즈' : title,
+                ),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -346,7 +349,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
                     children: [
                       Expanded(
                         child: Text(
-                          choice.label,
+                          AppUtils.keepWords(choice.label),
                           style: TextStyle(
                             fontSize: 14.5,
                             height: 1.45,
@@ -370,7 +373,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Q${index + 1}. ${question.prompt}',
+          AppUtils.keepWords('Q${index + 1}. ${question.prompt}'),
           style: TextStyle(
             fontSize: 16,
             height: 1.55,
@@ -418,9 +421,11 @@ class _WidgetQuizState extends State<WidgetQuiz> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                right
-                                    ? '정답이에요!'
-                                    : '아쉬워요. 정답은 ${question.rightChoice?.label ?? '–'}',
+                                AppUtils.keepWords(
+                                  right
+                                      ? '정답이에요!'
+                                      : '아쉬워요. 정답은 ${question.rightChoice?.label ?? '–'}',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
@@ -431,7 +436,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
                                   explanation.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  explanation,
+                                  AppUtils.keepWords(explanation),
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     height: 1.6,
@@ -515,11 +520,13 @@ class _WidgetQuizState extends State<WidgetQuiz> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  perfect
-                      ? '모두 맞혔어요! 완벽해요'
-                      : passed
-                      ? '통과예요! 틀린 ${wrong.length}문제만 다시 볼까요?'
-                      : '조금만 더 해 봐요. 틀린 문제를 다시 보면 금방 늘어요',
+                  AppUtils.keepWords(
+                    perfect
+                        ? '모두 맞혔어요! 완벽해요'
+                        : passed
+                        ? '통과예요! 틀린 ${wrong.length}문제만 다시 볼까요?'
+                        : '조금만 더 해 봐요. 틀린 문제를 다시 보면 금방 늘어요',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,
@@ -547,7 +554,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                '• ${question.prompt}',
+                AppUtils.keepWords('• ${question.prompt}'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Server implements AssistantBackend {
   final asked = <String>[];
   final answers = <StreamController<AssistantStreamEvent>>[];
@@ -115,10 +117,10 @@ void main() {
   testWidgets('a first visit welcomes with what to ask', (tester) async {
     await open(tester);
 
-    expect(find.text('무엇을 도와드릴까요?'), findsOneWidget);
-    expect(find.text('신규 간호사 공고'), findsOneWidget);
-    expect(find.text('수액 계산기'), findsOneWidget);
-    expect(find.text('오늘 20번 물어볼 수 있어요'), findsOneWidget);
+    expect(findText('무엇을 도와드릴까요?'), findsOneWidget);
+    expect(findText('신규 간호사 공고'), findsOneWidget);
+    expect(findText('수액 계산기'), findsOneWidget);
+    expect(findText('오늘 20번 물어볼 수 있어요'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });
 
@@ -139,7 +141,7 @@ void main() {
     double width(String label) => tester
         .getSize(
           find
-              .ancestor(of: find.text(label), matching: find.byType(Expanded))
+              .ancestor(of: findText(label), matching: find.byType(Expanded))
               .first,
         )
         .width;
@@ -162,8 +164,8 @@ void main() {
       );
       await open(tester);
 
-      expect(find.text('오늘 질문을 모두 썼어요'), findsOneWidget);
-      expect(find.text('자정에 다시 물어볼 수 있어요'), findsWidgets);
+      expect(findText('오늘 질문을 모두 썼어요'), findsOneWidget);
+      expect(findText('자정에 다시 물어볼 수 있어요'), findsWidgets);
       // It still sends: the server knows best when the day turns.
       await tester.enterText(find.byType(TextField), '공고 알려줘');
       await tester.pump();
@@ -182,14 +184,14 @@ void main() {
   testWidgets('a suggestion asks its question', (tester) async {
     await open(tester);
 
-    await tester.tap(find.text('수액 계산기'));
+    await tester.tap(findText('수액 계산기'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
 
     expect(server.asked, ['수액 계산기 만들어줘']);
-    expect(find.text('수액 계산기 만들어줘'), findsOneWidget);
-    expect(find.text('무엇을 도와드릴까요?'), findsNothing);
+    expect(findText('수액 계산기 만들어줘'), findsOneWidget);
+    expect(findText('무엇을 도와드릴까요?'), findsNothing);
   });
 
   testWidgets('the field sends what was typed and empties', (tester) async {
@@ -246,7 +248,7 @@ void main() {
     }
 
     final header = tester.getRect(find.byType(ChatHeader));
-    final question = tester.getRect(find.text('중환자실 공고 알려줘'));
+    final question = tester.getRect(findText('중환자실 공고 알려줘'));
     // Clear of the blur that fades out below the header.
     expect(question.top, greaterThan(header.bottom + 24));
   });
@@ -256,7 +258,7 @@ void main() {
   ) async {
     await open(tester);
 
-    await tester.tap(find.text('수액 계산기'));
+    await tester.tap(findText('수액 계산기'));
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -265,7 +267,7 @@ void main() {
     final time = tester.getRect(find.byType(TimeDivider));
     expect(time.top, greaterThanOrEqualTo(header.bottom + 24));
     // Its time marks the start; nothing else sits under the header.
-    expect(find.text('여기서부터 대화가 이어져요'), findsNothing);
+    expect(findText('여기서부터 대화가 이어져요'), findsNothing);
   });
 
   testWidgets('the way down shows once a row of the answer is out of sight', (
@@ -273,7 +275,7 @@ void main() {
   ) async {
     await open(tester);
 
-    await tester.tap(find.text('수액 계산기'));
+    await tester.tap(findText('수액 계산기'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -317,7 +319,7 @@ void main() {
   ) async {
     await open(tester);
 
-    await tester.tap(find.text('수액 계산기'));
+    await tester.tap(findText('수액 계산기'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -352,9 +354,9 @@ void main() {
     );
     await open(tester);
 
-    expect(find.text('질문 2'), findsOneWidget);
-    expect(find.text('무엇을 도와드릴까요?'), findsNothing);
-    expect(find.text('여기서부터 대화가 이어져요'), findsOneWidget);
+    expect(findText('질문 2'), findsOneWidget);
+    expect(findText('무엇을 도와드릴까요?'), findsNothing);
+    expect(findText('여기서부터 대화가 이어져요'), findsOneWidget);
   });
 
   testWidgets('a history that did not load can load again, and asking still '
@@ -368,21 +370,21 @@ void main() {
       );
     await open(tester);
 
-    expect(find.text('지난 대화를 불러오지 못했어요'), findsOneWidget);
-    expect(find.text('신규 간호사 공고'), findsOneWidget);
+    expect(findText('지난 대화를 불러오지 못했어요'), findsOneWidget);
+    expect(findText('신규 간호사 공고'), findsOneWidget);
 
     server.historyPages
       ..clear()
       ..add(
         RequestSuccess(AssistantHistoryPage(items: [_item(1)], hasMore: false)),
       );
-    await tester.tap(find.text('다시 불러오기'));
+    await tester.tap(findText('다시 불러오기'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
 
-    expect(find.text('질문 1'), findsOneWidget);
-    expect(find.text('지난 대화를 불러오지 못했어요'), findsNothing);
+    expect(findText('질문 1'), findsOneWidget);
+    expect(findText('지난 대화를 불러오지 못했어요'), findsNothing);
   });
 
   testWidgets('a guest is asked to sign in first', (tester) async {
@@ -410,6 +412,6 @@ void main() {
         .controller!
         .text;
     expect(text.length, 10);
-    expect(find.text('10 / 10'), findsOneWidget);
+    expect(findText('10 / 10'), findsOneWidget);
   });
 }

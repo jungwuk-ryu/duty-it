@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:flutter/gestures.dart';
@@ -299,11 +300,43 @@ class _MarkdownRenderer {
     _Fade? fade,
   }) {
     return Text.rich(
-      TextSpan(children: [..._fadeSpans(runs, base, fade), ?trailing]),
+      TextSpan(
+        children: [..._keepWords(_fadeSpans(runs, base, fade)), ?trailing],
+      ),
       style: base,
       textAlign: align,
     );
   }
+
+  /// Korean words kept whole where lines wrap, as elsewhere in the app: a
+  /// word's syllables are joined, also where a word runs from one span on
+  /// into the next, as a bold word into its particle.
+  static List<InlineSpan> _keepWords(List<InlineSpan> spans) {
+    final kept = <InlineSpan>[];
+    // The text so far ends inside a word.
+    var within = false;
+    for (final span in spans) {
+      final text = span is TextSpan ? span.text : null;
+      if (span is! TextSpan || text == null || text.isEmpty) {
+        kept.add(span);
+        within = false;
+        continue;
+      }
+      final joined = AppUtils.keepWords(text);
+      final continues = within && !_space.hasMatch(text[0]);
+      kept.add(
+        TextSpan(
+          text: continues ? '\u2060$joined' : joined,
+          style: span.style,
+          recognizer: span.recognizer,
+        ),
+      );
+      within = !_space.hasMatch(text[text.length - 1]);
+    }
+    return kept;
+  }
+
+  static final _space = RegExp(r'\s');
 
   /// The runs as spans, the last [fade] characters fading in.
   List<InlineSpan> _fadeSpans(List<MdRun> runs, TextStyle base, _Fade? fade) {

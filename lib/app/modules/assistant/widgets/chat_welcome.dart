@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
@@ -132,7 +133,7 @@ class ChatWelcome extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 300),
                   child: Text(
-                    '채용·행사·봉사 정보를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.',
+                    AppUtils.keepWords('채용·행사·봉사 정보를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
@@ -167,7 +168,7 @@ class ChatWelcome extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        '대화는 나만 볼 수 있고, 하나로 계속 이어져요',
+                        AppUtils.keepWords('대화는 나만 볼 수 있고, 하나로 계속 이어져요'),
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.5,
@@ -327,7 +328,7 @@ class _SuggestionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  suggestion.label,
+                  AppUtils.keepWords(suggestion.label),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -340,7 +341,7 @@ class _SuggestionCard extends StatelessWidget {
                 if (suggestion.text != suggestion.label) ...[
                   const SizedBox(height: 6),
                   Text(
-                    suggestion.text,
+                    AppUtils.keepWords(suggestion.text),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

@@ -2,6 +2,8 @@ import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/shown_text.dart';
+
 void main() {
   Future<void> show(WidgetTester tester, String title, String message) async {
     await tester.pumpWidget(
@@ -23,8 +25,8 @@ void main() {
       '앗.. 지금은 요청을 처리할 수 없어요. 잠시 후 다시 시도해 주세요.',
     );
 
-    expect(find.text('앗.. 지금은 요청을 처리할 수 없어요'), findsOneWidget);
-    expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
+    expect(findText('앗.. 지금은 요청을 처리할 수 없어요'), findsOneWidget);
+    expect(findText('잠시 후 다시 시도해 주세요.'), findsOneWidget);
   });
 
   testWidgets('the server\'s reason stays under the title, without its 앗', (
@@ -36,8 +38,8 @@ void main() {
       '앗.. 답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.',
     );
 
-    expect(find.text('답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
-    expect(find.textContaining('앗'), findsOneWidget);
+    expect(findText('답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+    expect(findTextContaining('앗'), findsOneWidget);
   });
 
   testWidgets('a message that only repeats the title is left out', (
@@ -45,7 +47,7 @@ void main() {
   ) async {
     await show(tester, '지금은 AI 비서를 쓸 수 없어요', '지금은 AI 비서를 쓸 수 없어요.');
 
-    expect(find.textContaining('AI 비서를 쓸 수 없어요'), findsOneWidget);
+    expect(findTextContaining('AI 비서를 쓸 수 없어요'), findsOneWidget);
   });
 
   test('a message that only starts like the title is kept whole', () {
