@@ -427,6 +427,20 @@ class SnoozeCard extends StatefulWidget {
   final String? button;
   final VoidCallback? onPressed;
 
+  /// What the card says under its title. The server's words are written to
+  /// stand alone: their "앗.." is left to the title, and so is a first
+  /// sentence that says what the title says.
+  static String bodyOf(String title, String message) {
+    final opener = RegExp(r'^앗[.…]*\s*');
+    final heading = title.replaceFirst(opener, '');
+    final body = message.trim().replaceFirst(opener, '');
+    if (heading.isEmpty || !body.startsWith(heading)) return body;
+    final rest = body.substring(heading.length);
+    if (rest.isEmpty) return '';
+    final stop = RegExp(r'^[.!?…]+\s*').firstMatch(rest);
+    return stop == null ? body : rest.substring(stop.end);
+  }
+
   @override
   State<SnoozeCard> createState() => _SnoozeCardState();
 }
@@ -470,6 +484,7 @@ class _SnoozeCardState extends State<SnoozeCard> {
     final colors = AssistantColors.of(context);
     final left = _until.difference(DateTime.now()).inSeconds;
     final button = widget.button;
+    final body = SnoozeCard.bodyOf(widget.title, widget.message);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
       decoration: BoxDecoration(
@@ -493,16 +508,18 @@ class _SnoozeCardState extends State<SnoozeCard> {
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            widget.message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.6,
-              color: colors.secondary,
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.6,
+                color: colors.secondary,
+              ),
             ),
-          ),
+          ],
           if (widget.notCounted) ...[
             const SizedBox(height: 12),
             const NotCountedBadge(),
