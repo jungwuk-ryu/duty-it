@@ -792,20 +792,8 @@ class _MemoryRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text.rich(
-                          TextSpan(
-                            text: memory.content,
-                            children: [
-                              if (fresh)
-                                WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(left: 6),
-                                    child: _NewBadge(colors: colors),
-                                  ),
-                                ),
-                            ],
-                          ),
+                        Text(
+                          memory.content,
                           style: TextStyle(
                             fontSize: 15,
                             height: 1.5,
@@ -813,14 +801,26 @@ class _MemoryRow extends StatelessWidget {
                             color: colors.text,
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          meta(memory),
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.5,
-                            color: colors.icon,
-                          ),
+                        const SizedBox(height: 2),
+                        // New ones say so where the date is, in one place
+                        // however the memory wraps.
+                        Row(
+                          children: [
+                            if (fresh) ...[
+                              _NewBadge(colors: colors),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                meta(memory),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.5,
+                                  color: colors.icon,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -905,15 +905,13 @@ class _NewBadge extends StatelessWidget {
       color: colors.accentSurface,
       borderRadius: BorderRadius.circular(999),
     ),
-    child: ExcludeSemantics(
-      child: Text(
-        '새로',
-        style: TextStyle(
-          fontSize: 11,
-          height: 1.4,
-          fontWeight: FontWeight.w700,
-          color: colors.accentInk,
-        ),
+    child: Text(
+      '새로',
+      style: TextStyle(
+        fontSize: 11,
+        height: 1.4,
+        fontWeight: FontWeight.w700,
+        color: colors.accentInk,
       ),
     ),
   );
