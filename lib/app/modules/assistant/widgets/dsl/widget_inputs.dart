@@ -525,11 +525,15 @@ class WidgetSlider extends StatelessWidget {
     var max = _number(node['max']) ?? 100;
     if (max < min) (min, max) = (max, min);
     if (max == min) max = min + 1;
-    final step = _number(node['step']);
-    final places = step != null && step > 0 ? _places(step) : 2;
-    final divisions = step != null && step > 0
-        ? ((max - min) / step).round()
-        : null;
+    final given = _number(node['step']);
+    // Between whole numbers ten or more apart, a slider without a step
+    // moves by ones: hours and kilograms, not 4.61 of them.
+    final whole = min == min.roundToDouble() && max == max.roundToDouble();
+    final step = given != null && given > 0
+        ? given
+        : (whole && max - min >= 10 ? 1.0 : null);
+    final places = step != null ? _places(step) : 2;
+    final divisions = step != null ? ((max - min) / step).round() : null;
     final value = (_number(runtime.value(bind)) ?? min)
         .clamp(min, max)
         .toDouble();

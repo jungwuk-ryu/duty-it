@@ -735,6 +735,41 @@ void main() {
       expect(tester.getSize(find.byType(Slider)).height, 44);
     });
 
+    testWidgets('a slider given no step moves by ones over whole numbers', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_hours',
+        'state': {'hours': 8, 'ratio': .5},
+        'root': {
+          'type': 'column',
+          'children': [
+            {
+              'type': 'slider',
+              'bind': 'hours',
+              'min': 1,
+              'max': 24,
+              'label': '주입 시간',
+              'unit': '시간',
+            },
+            {'type': 'slider', 'bind': 'ratio', 'min': 0, 'max': 1},
+          ],
+        },
+      });
+      final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+      expect(sliders.first.divisions, 23);
+      expect(sliders.last.divisions, isNull);
+      await tester.drag(find.byType(Slider).first, const Offset(-97, 0));
+      await tester.pump();
+      final hours = [
+        for (final text in tester.widgetList<Text>(find.byType(Text)))
+          if (text.data case final data? when data.endsWith('시간')) data,
+      ];
+      expect(hours, isNot(contains('8시간')));
+      expect(hours.where((shown) => shown.contains('.')), isEmpty);
+    });
+
     testWidgets('a fold asks to be in sight once it has opened', (
       tester,
     ) async {
