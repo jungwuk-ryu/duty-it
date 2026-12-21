@@ -673,6 +673,32 @@ void main() {
       expect(findTextContaining('오답'), findsNothing);
     });
 
+    testWidgets('a slider runs in line with its label', (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_volume',
+        'state': {'volume': 1000},
+        'root': {
+          'type': 'slider',
+          'bind': 'volume',
+          'min': 50,
+          'max': 3000,
+          'step': 50,
+          'label': '총 수액량',
+          'unit': 'mL',
+        },
+      });
+      expect(
+        tester.getTopLeft(findText('50mL')).dx,
+        tester.getTopLeft(findText('총 수액량')).dx,
+      );
+      expect(
+        tester.getTopRight(findText('3000mL')).dx,
+        tester.getTopRight(findText('1000mL')).dx,
+      );
+      expect(tester.getSize(find.byType(Slider)).height, 44);
+    });
+
     testWidgets('a fold asks to be in sight once it has opened', (
       tester,
     ) async {

@@ -551,53 +551,55 @@ class WidgetSlider extends StatelessWidget {
             ),
           ),
         ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 6,
-            activeTrackColor: colors.accent,
-            inactiveTrackColor: colors.fill,
-            thumbColor: colors.surface,
-            overlayColor: colors.accent.withValues(alpha: .12),
-            thumbShape: const _Thumb(),
-            showValueIndicator: ShowValueIndicator.never,
-            tickMarkShape: SliderTickMarkShape.noTickMark,
-            trackShape: const RoundedRectSliderTrackShape(),
-          ),
-          child: Slider(
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions != null && divisions > 0 && divisions <= 1000
-                ? divisions
-                : null,
-            semanticFormatterCallback: (value) =>
-                '${WidgetExpressions.formatNumber(_round(value, places))}$unit',
-            onChanged: (next) {
-              final rounded = _round(next, places);
-              if (divisions != null &&
-                  divisions <= 60 &&
-                  rounded != _round(value, places)) {
-                HapticFeedback.selectionClick();
-              }
-              runtime.set(bind, rounded);
-            },
+        // The thumb grows when held, so no halo: the track then runs to the
+        // edges of the label above, and the height keeps a finger's room.
+        SizedBox(
+          height: 44,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 6,
+              activeTrackColor: colors.accent,
+              inactiveTrackColor: colors.fill,
+              thumbColor: colors.surface,
+              overlayShape: SliderComponentShape.noOverlay,
+              thumbShape: const _Thumb(),
+              showValueIndicator: ShowValueIndicator.never,
+              tickMarkShape: SliderTickMarkShape.noTickMark,
+              trackShape: const RoundedRectSliderTrackShape(),
+            ),
+            child: Slider(
+              value: value,
+              min: min,
+              max: max,
+              divisions: divisions != null && divisions > 0 && divisions <= 1000
+                  ? divisions
+                  : null,
+              semanticFormatterCallback: (value) =>
+                  '${WidgetExpressions.formatNumber(_round(value, places))}$unit',
+              onChanged: (next) {
+                final rounded = _round(next, places);
+                if (divisions != null &&
+                    divisions <= 60 &&
+                    rounded != _round(value, places)) {
+                  HapticFeedback.selectionClick();
+                }
+                runtime.set(bind, rounded);
+              },
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${WidgetExpressions.formatNumber(min)}$unit',
-                style: AssistantText.caption(colors),
-              ),
-              Text(
-                '${WidgetExpressions.formatNumber(max)}$unit',
-                style: AssistantText.caption(colors),
-              ),
-            ],
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '${WidgetExpressions.formatNumber(min)}$unit',
+              style: AssistantText.caption(colors),
+            ),
+            Text(
+              '${WidgetExpressions.formatNumber(max)}$unit',
+              style: AssistantText.caption(colors),
+            ),
+          ],
         ),
       ],
     );
