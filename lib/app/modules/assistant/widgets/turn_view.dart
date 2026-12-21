@@ -367,9 +367,8 @@ class _Swap extends StatelessWidget {
       duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
       switchInCurve: AssistantMotion.arrive,
       switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) => SizeTransition(
+      transitionBuilder: (child, animation) => GrowTransition(
         sizeFactor: animation,
-        alignment: AlignmentDirectional.topStart,
         child: FadeTransition(opacity: animation, child: child),
       ),
       layoutBuilder: (current, previous) => Stack(

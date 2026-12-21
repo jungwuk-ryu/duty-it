@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:flutter/material.dart';
@@ -108,14 +109,48 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
     if (widget.grow) {
-      result = SizeTransition(
-        sizeFactor: _curve,
-        alignment: AlignmentDirectional.topStart,
-        child: result,
-      );
+      result = GrowTransition(sizeFactor: _curve, child: result);
     }
     return result;
   }
+}
+
+/// Opens the room [child] takes as [sizeFactor] runs to 1, as
+/// [SizeTransition] does, but cuts [child] off only at its foot and only
+/// while the room opens: a card's shadow shows beside it as it comes and
+/// all around it once it is in.
+class GrowTransition extends AnimatedWidget {
+  const GrowTransition({
+    super.key,
+    required Animation<double> sizeFactor,
+    this.alignment = AlignmentDirectional.topStart,
+    this.child,
+  }) : super(listenable: sizeFactor);
+
+  final AlignmentGeometry alignment;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final factor = math.max((listenable as Animation<double>).value, 0.0);
+    return ClipRect(
+      clipper: const _FootClipper(),
+      clipBehavior: factor < 1 ? Clip.hardEdge : Clip.none,
+      child: Align(alignment: alignment, heightFactor: factor, child: child),
+    );
+  }
+}
+
+/// Clips at the bottom only, leaving room above and beside for shadows.
+class _FootClipper extends CustomClipper<Rect> {
+  const _FootClipper();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-size.width, -size.height, size.width * 2, size.height);
+
+  @override
+  bool shouldReclip(_FootClipper oldClipper) => false;
 }
 
 /// Shows [child], and when its key changes, lets the new one rise into place
