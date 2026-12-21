@@ -10,9 +10,12 @@ enum MemoryLoad { loading, ready, failed }
 
 /// A note for the user about a change, with a way to undo a removal.
 class MemoryNotice {
-  const MemoryNotice(this.message, {this.undoId});
+  const MemoryNotice(this.message, {this.undoId, this.done = false});
 
   final String message;
+
+  /// The notice confirms a change, rather than telling of a problem.
+  final bool done;
 
   /// The memory whose removal can still be undone.
   final int? undoId;
@@ -97,8 +100,10 @@ class AssistantMemoryController extends GetxController {
     super.onClose();
   }
 
-  void _notify(String message, {int? undoId}) {
-    if (!_notices.isClosed) _notices.add(MemoryNotice(message, undoId: undoId));
+  void _notify(String message, {int? undoId, bool done = false}) {
+    if (!_notices.isClosed) {
+      _notices.add(MemoryNotice(message, undoId: undoId, done: done));
+    }
   }
 
   Future<RequestResult<T>> _guard<T>(
@@ -186,7 +191,7 @@ class AssistantMemoryController extends GetxController {
         _confirmedEnabled = target;
       }
       if (!isClosed) {
-        _notify(_confirmedEnabled ? '기억 사용을 켰어요' : '기억 사용을 껐어요');
+        _notify(_confirmedEnabled ? '기억 사용을 켰어요' : '기억 사용을 껐어요', done: true);
       }
     } finally {
       _toggling = false;
@@ -247,7 +252,7 @@ class AssistantMemoryController extends GetxController {
     switch (result) {
       case RequestSuccess(:final data):
         if (index >= 0) items[index] = data;
-        _notify('기억을 고쳤어요');
+        _notify('기억을 고쳤어요', done: true);
       case RequestFail() when _missing(result):
         if (index >= 0) items.removeAt(index);
         removing.remove(id);
@@ -275,7 +280,7 @@ class AssistantMemoryController extends GetxController {
       _undoTimers.remove(id);
       unawaited(_sendRemoval(id));
     });
-    _notify('기억을 지웠어요', undoId: id);
+    _notify('기억을 지웠어요', undoId: id, done: true);
   }
 
   /// Puts back a memory just taken away.
@@ -317,7 +322,7 @@ class AssistantMemoryController extends GetxController {
         items.removeWhere((memory) => ids.contains(memory.id));
         removing.removeAll(ids);
         fresh.clear();
-        _notify('기억을 모두 지웠어요');
+        _notify('기억을 모두 지웠어요', done: true);
         return;
       }
       // Back as they were; those taken away one by one before still go.

@@ -169,8 +169,18 @@ class _AssistantViewState extends State<AssistantView> {
     }
   }
 
-  void _showToast(String message, {String? action, VoidCallback? onAction}) {
-    _toastKey.currentState?.show(message, action: action, onAction: onAction);
+  void _showToast(
+    String message, {
+    String? action,
+    VoidCallback? onAction,
+    bool done = false,
+  }) {
+    _toastKey.currentState?.show(
+      message,
+      action: action,
+      onAction: onAction,
+      done: done,
+    );
   }
 
   int get _maxChars =>

@@ -21,11 +21,13 @@ typedef WidgetPartBuilder = Widget Function(
 );
 
 /// Shows a short note at the bottom of the chat, with a button when
-/// [action] is given.
+/// [action] is given. [done] marks a note that confirms what the user did;
+/// any other, a problem or a limit, shows as information.
 typedef ShowToast = void Function(
   String message, {
   String? action,
   VoidCallback? onAction,
+  bool done,
 });
 
 /// What a turn on the screen can do beyond itself.
@@ -583,7 +585,7 @@ class _AnswerActionsState extends State<AnswerActions> {
       _asking = false;
     });
     unawaited(widget.handlers.chat.rate(_turn, 'DOWN', reason: reason));
-    widget.handlers.toast('알려 주셔서 고마워요');
+    widget.handlers.toast('알려 주셔서 고마워요', done: true);
   }
 
   @override
@@ -603,7 +605,7 @@ class _AnswerActionsState extends State<AnswerActions> {
               onPressed: () {
                 HapticFeedback.selectionClick();
                 Clipboard.setData(ClipboardData(text: _turn.answerText));
-                widget.handlers.toast('답을 복사했어요');
+                widget.handlers.toast('답을 복사했어요', done: true);
               },
             ),
             if (canRate) ...[

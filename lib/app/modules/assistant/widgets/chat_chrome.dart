@@ -119,7 +119,8 @@ class ChatHeader extends StatelessWidget {
   }
 }
 
-/// A short note at the bottom of the chat, with a button when one is given.
+/// A short note at the bottom of the chat, with a button when one is given:
+/// a check when it confirms what the user did, otherwise an `i`.
 class ChatToastHost extends StatefulWidget {
   const ChatToastHost({super.key});
 
@@ -132,7 +133,12 @@ class ChatToastHostState extends State<ChatToastHost> {
   Timer? _timer;
   int _serial = 0;
 
-  void show(String message, {String? action, VoidCallback? onAction}) {
+  void show(
+    String message, {
+    String? action,
+    VoidCallback? onAction,
+    bool done = false,
+  }) {
     if (!mounted || message.trim().isEmpty) return;
     _timer?.cancel();
     final withAction = action != null && onAction != null;
@@ -142,6 +148,7 @@ class ChatToastHostState extends State<ChatToastHost> {
         message,
         withAction ? action : null,
         withAction ? onAction : null,
+        done: done,
       );
     });
     _timer = Timer(
@@ -204,17 +211,22 @@ class ChatToastHostState extends State<ChatToastHost> {
 }
 
 class _Toast {
-  const _Toast(this.serial, this.message, this.action, this.onAction);
+  const _Toast(
+    this.serial,
+    this.message,
+    this.action,
+    this.onAction, {
+    required this.done,
+  });
 
   final int serial;
   final String message;
   final String? action;
   final VoidCallback? onAction;
 
-  /// The note says something went wrong, rather than that something was
-  /// done.
-  bool get isProblem =>
-      const ['못', '없어요', '없습니다', '않', '실패', '문제', '아직'].any(message.contains);
+  /// The note confirms that something was done, rather than telling of a
+  /// problem or a limit.
+  final bool done;
 }
 
 class _ToastPill extends StatelessWidget {
@@ -255,9 +267,7 @@ class _ToastPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                toast.isProblem
-                    ? Icons.info_outline_rounded
-                    : Icons.check_rounded,
+                toast.done ? Icons.check_rounded : Icons.info_outline_rounded,
                 size: 16,
                 color: colors.toastAccent,
               ),

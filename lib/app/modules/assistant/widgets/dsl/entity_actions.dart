@@ -62,7 +62,9 @@ abstract final class AssistantEntities {
         _company(item),
         offerAlert: false,
       );
-      if (now != null) toast(now ? '북마크에 저장했어요' : '북마크에서 뺐어요');
+      if (now != null) {
+        toast(now ? '북마크에 저장했어요' : '북마크에서 뺐어요', done: true);
+      }
       return;
     }
     if (!busy.add(key)) return;
@@ -90,6 +92,7 @@ abstract final class AssistantEntities {
         AssistantService.noteBookmark(key, now);
         toast(
           now ? '북마크에 저장했어요' : '북마크에서 뺐어요',
+          done: true,
           action: now ? null : '되돌리기',
           onAction: now
               ? null
@@ -199,6 +202,7 @@ abstract final class AssistantEntities {
           result.outcome == DeviceCalendarOutcome.saved
               ? '캘린더에 추가했어요'
               : '이미 캘린더에 있어요',
+          done: true,
           action: '보기',
           onAction: () async {
             try {

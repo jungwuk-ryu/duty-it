@@ -180,6 +180,7 @@ void main() {
       expect(server.toggles, [false]);
       expect(memory.enabled.value, isFalse);
       expect(notices.last.message, '기억 사용을 껐어요');
+      expect(notices.last.done, isTrue);
     });
 
     test('a turn the server does not take goes back', () async {
@@ -189,6 +190,7 @@ void main() {
 
       expect(memory.enabled.value, isTrue);
       expect(notices.last.message, contains('바꾸지 못했어요'));
+      expect(notices.last.done, isFalse);
     });
 
     test('quick turns end where the user left them', () async {

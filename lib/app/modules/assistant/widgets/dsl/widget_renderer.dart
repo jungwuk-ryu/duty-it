@@ -1572,7 +1572,7 @@ class WidgetActions {
           );
         case CopyAction(:final text):
           await Clipboard.setData(ClipboardData(text: runtime.text(text)));
-          handlers.toast('복사했어요');
+          handlers.toast('복사했어요', done: true);
         case ServerAction(
           :final actionId,
           :final kind,
@@ -1594,7 +1594,9 @@ class WidgetActions {
             }
             return;
           }
-          if (result.message.isNotEmpty) handlers.toast(result.message);
+          if (result.message.isNotEmpty) {
+            handlers.toast(result.message, done: true);
+          }
       }
     }
   }

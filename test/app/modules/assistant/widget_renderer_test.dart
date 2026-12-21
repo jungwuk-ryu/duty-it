@@ -304,7 +304,8 @@ void main() {
       final handlers = TurnHandlers(
         chat: chat,
         ask: asked.add,
-        toast: (message, {action, onAction}) => toasts.add(message),
+        toast: (message, {action, onAction, done = false}) =>
+            toasts.add(message),
         openMemory: () {},
         signIn: () {},
         openTab: (_) {},

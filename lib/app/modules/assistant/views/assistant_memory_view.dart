@@ -66,6 +66,7 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     final undoId = notice.undoId;
     _toastKey.currentState?.show(
       notice.message,
+      done: notice.done,
       action: undoId == null ? null : '되돌리기',
       onAction: undoId == null ? null : () => _memory.undoRemoval(undoId),
     );
