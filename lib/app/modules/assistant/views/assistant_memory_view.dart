@@ -570,8 +570,9 @@ class _MemoryList extends StatelessWidget {
               delay: clearing
                   ? const Duration(milliseconds: 300)
                   : Duration.zero,
+              // They come once read, a little after one another.
               child: Arrive(
-                delay: Duration(milliseconds: 360 + 70 * index),
+                delay: Duration(milliseconds: 70 * index),
                 child: _Group(
                   icon: _icon(category),
                   label: groups[category]!.first.categoryLabel,
