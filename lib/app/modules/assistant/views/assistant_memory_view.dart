@@ -776,11 +776,13 @@ class _MemoryRow extends StatelessWidget {
         updated != null &&
         updated.difference(created).inSeconds.abs() > 60;
     final how = switch (memory.source) {
+      'USER' => edited ? '직접 고침' : '직접 남김',
       'AGENT' => '대화에서 기억함',
       'COMPACTION' => '지난 대화를 정리하며 기억함',
-      _ => edited ? '직접 고침' : '직접 남김',
+      // One from a newer server: who kept it is not known here.
+      _ => null,
     };
-    return at == null ? how : '${_day(at)} · $how';
+    return [if (at != null) _day(at), ?how].join(' · ');
   }
 
   @override

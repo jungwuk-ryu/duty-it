@@ -154,6 +154,15 @@ void main() {
     expect(findText('기억 모두 지우기'), findsOneWidget);
   });
 
+  testWidgets('a memory kept in a newer way is not said to be the user\'s', (
+    tester,
+  ) async {
+    server.reads.add(_page([_memory(1, content: '가져온 메모', source: 'IMPORT')]));
+    await open(tester);
+    expect(findText('오늘'), findsOneWidget);
+    expect(findTextContaining('직접'), findsNothing);
+  });
+
   testWidgets('with nothing remembered, it says so', (tester) async {
     server.reads.add(_page([]));
     await open(tester);
