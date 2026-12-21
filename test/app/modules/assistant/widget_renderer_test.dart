@@ -1,0 +1,664 @@
+import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
+import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
+import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+/// A server that is never reached in these tests.
+class _NoBackend implements AssistantBackend {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+WidgetDocument _document(Map<String, dynamic> json) =>
+    WidgetDocument.read({'v': 1, ...json})!;
+
+void main() {
+  group('WidgetRuntime', () {
+    test('works out computed values in order and after each change', () {
+      final runtime = WidgetRuntime(
+        _document({
+          'state': {'rate': 100, 'hours': 2},
+          'computed': {'total': 'volume * 2', 'volume': 'rate * hours'},
+          'root': {'type': 'text', 'value': '{{total}}'},
+        }),
+      );
+      expect(runtime.value('volume'), 200);
+      expect(runtime.value('total'), 400);
+      runtime.set('hours', 3);
+      expect(runtime.value('total'), 600);
+      expect(runtime.text('{{total}} mL'), '600 mL');
+    });
+
+    test('changes only the names its state has', () {
+      final runtime = WidgetRuntime(
+        _document({
+          'state': {'a': 1},
+          'computed': {'b': 'a + 1'},
+          'root': {'type': 'divider'},
+        }),
+      );
+      var changes = 0;
+      runtime.addListener(() => changes++);
+      runtime.set('b', 10);
+      runtime.set('missing', 1);
+      runtime.set('a', 1);
+      expect(changes, 0);
+      expect(runtime.value('b'), 2);
+    });
+
+    test('goes back to the start on reset, and says so to inputs', () {
+      final runtime = WidgetRuntime(
+        _document({
+          'state': {'name': '처음'},
+          'root': {'type': 'divider'},
+        }),
+      );
+      runtime.set('name', '바뀜');
+      expect(runtime.value('name'), '바뀜');
+      runtime.reset();
+      expect(runtime.value('name'), '처음');
+      expect(runtime.resets, 1);
+    });
+
+    test('escapes what an expression gives, not the template', () {
+      final runtime = WidgetRuntime(
+        _document({
+          'state': {'note': '**굵게**'},
+          'root': {'type': 'divider'},
+        }),
+      );
+      expect(
+        runtime.text('**메모**: {{note}}', escape: escapeMarkdown),
+        r'**메모**: \*\*굵게\*\*',
+      );
+    });
+
+    test('reads visible and disabled rules, failing safe', () {
+      final runtime = WidgetRuntime(
+        _document({
+          'state': {'agree': false},
+          'root': {'type': 'divider'},
+        }),
+      );
+      expect(runtime.visible({'type': 'text', 'visible': 'agree'}), isFalse);
+      expect(runtime.visible({'type': 'text'}), isTrue);
+      expect(runtime.holds('!agree', fallback: false), isTrue);
+      expect(runtime.holds('agree +', fallback: false), isFalse);
+      expect(runtime.evaluate('nope('), isNull);
+    });
+
+    test('gives each input a starting value the state lacks', () {
+      final document = _document({
+        'state': {'kept': 5},
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'toggle', 'bind': 'agree', 'label': '동의'},
+            {'type': 'slider', 'bind': 'kept', 'min': 1, 'max': 9},
+            {'type': 'slider', 'bind': 'dose', 'min': 2, 'max': 9},
+            {
+              'type': 'tabs',
+              'tabs': [
+                {
+                  'label': 'A',
+                  'children': [
+                    {'type': 'checklist', 'bind': 'done', 'items': []},
+                  ],
+                },
+                {
+                  'label': 'B',
+                  'children': [
+                    {
+                      'type': 'choice',
+                      'bind': 'pick',
+                      'multiple': true,
+                      'options': [],
+                    },
+                    {'type': 'choice', 'bind': 'one', 'options': []},
+                    {'type': 'text_input', 'bind': 'memo', 'label': '메모'},
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      expect(document.state, {
+        'kept': 5.0,
+        'agree': false,
+        'dose': 2.0,
+        'done': <Object?>[],
+        'pick': <Object?>[],
+        'one': null,
+        'memo': '',
+      });
+      final runtime = WidgetRuntime(document);
+      runtime.set('one', 'x');
+      expect(runtime.value('one'), 'x');
+    });
+
+    test('reads a widget of a later version as none', () {
+      expect(
+        WidgetDocument.read({
+          'v': 2,
+          'root': {'type': 'text'},
+        }),
+        isNull,
+      );
+      expect(WidgetDocument.read({'v': 1}), isNull);
+    });
+  });
+
+  group('WidgetAction', () {
+    test('reads the first three, leaving out those it does not know', () {
+      final actions = WidgetAction.readAll([
+        {'type': 'set', 'key': 'a', 'value': 1},
+        {'type': 'teleport'},
+        {'type': 'send', 'text': '계속'},
+        {'type': 'reset'},
+        {'type': 'copy', 'text': '하나 더'},
+      ]);
+      expect(actions.map((action) => action.runtimeType).toList(), [
+        SetAction,
+        SendAction,
+      ]);
+    });
+
+    test('reads a server action and whether it asks first', () {
+      final action = WidgetAction.readAll({
+        'type': 'server',
+        'actionId': 'act-1',
+        'kind': 'unbookmark',
+        'target': 'job:3',
+        'destructive': true,
+      }).single;
+      expect(action, isA<ServerAction>());
+      action as ServerAction;
+      expect(action.actionId, 'act-1');
+      expect(action.destructive, isTrue);
+    });
+  });
+
+  group('SvgTemplate', () {
+    String fill(String svg, Map<String, String> values) =>
+        SvgTemplate.fill(svg, (source) => values[source.trim()] ?? '');
+
+    test('fills attributes and text, escaped for XML', () {
+      expect(
+        fill(
+          '<svg viewBox="0 0 10 10"><rect width="{{w}}"/><text>{{t}}</text></svg>',
+          {'w': '4', 't': 'a<b & c'},
+        ),
+        '<svg viewBox="0 0 10 10"><rect width="4"/><text>a&lt;b &amp; c</text></svg>',
+      );
+    });
+
+    test('leaves out an attribute that would become a link', () {
+      final out = fill(
+        '<svg viewBox="0 0 10 10"><rect fill="{{c}}" width="2"/><rect fill="{{d}}"/><rect fill="{{e}}"/></svg>',
+        {'c': 'url(https://x.test/a)', 'd': 'javascript:alert(1)', 'e': r'a\b'},
+      );
+      expect(
+        out,
+        '<svg viewBox="0 0 10 10"><rect width="2"/><rect/><rect/></svg>',
+      );
+    });
+
+    test('reads an expression with its XML entities undone', () {
+      final seen = <String>[];
+      SvgTemplate.fill('<svg><text x="{{a &lt; b ? 1 : 2}}">t</text></svg>', (
+        source,
+      ) {
+        seen.add(source);
+        return '1';
+      });
+      expect(seen, ['a < b ? 1 : 2']);
+    });
+
+    test('keeps a quoted > inside a tag in the tag', () {
+      expect(
+        fill('<svg><text data-x="a>b" y="{{y}}">c</text></svg>', {'y': '3'}),
+        '<svg><text data-x="a>b" y="3">c</text></svg>',
+      );
+    });
+  });
+
+  group('QuizData', () {
+    test('leaves out questions that cannot be answered', () {
+      final quiz = QuizData.read({
+        'type': 'quiz',
+        'questions': [
+          {
+            'id': 'q1',
+            'prompt': '정상 성인 맥박은 60~100회다',
+            'choices': [
+              {'label': 'O', 'value': true},
+              {'label': 'X', 'value': false},
+            ],
+            'answer': true,
+          },
+          {
+            'id': 'q2',
+            'prompt': '선택지가 하나뿐',
+            'choices': [
+              {'label': '하나', 'value': 1},
+            ],
+            'answer': 1,
+          },
+        ],
+      })!;
+      expect(quiz.questions.single.trueFalse, isTrue);
+      expect(quiz.questions.single.isRight(true), isTrue);
+      expect(quiz.passRatio, .6);
+    });
+
+    test('matches a number answer however it was written', () {
+      final quiz = QuizData.read({
+        'questions': [
+          {
+            'prompt': '1 + 1',
+            'choices': [
+              {'label': '2', 'value': 2},
+              {'label': '3', 'value': 3},
+            ],
+            'answer': 2.0,
+          },
+        ],
+      })!;
+      expect(quiz.questions.single.rightChoice?.label, '2');
+    });
+  });
+
+  group('AssistantWidgetView', () {
+    late AssistantChatController chat;
+    late List<String> asked;
+    late List<String> toasts;
+
+    setUp(() {
+      Get.testMode = true;
+      chat = AssistantChatController(backend: _NoBackend());
+      asked = [];
+      toasts = [];
+    });
+
+    Future<void> pump(
+      WidgetTester tester,
+      Map<String, dynamic> widgetJson, {
+      ChatTurn? turn,
+    }) async {
+      final handlers = TurnHandlers(
+        chat: chat,
+        ask: asked.add,
+        toast: (message, {action, onAction}) => toasts.add(message),
+        openMemory: () {},
+        signIn: () {},
+        openTab: (_) {},
+        buildWidget: (context, turn, slot, part) => const SizedBox.shrink(),
+        openLink: (_) {},
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AssistantWidgetView(
+                turn: turn ?? ChatTurn(clientMessageId: 'c1', userText: '질문'),
+                slot: 0,
+                part: WidgetPart(widgetJson, '대신 보여 줄 글'),
+                handlers: handlers,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    testWidgets('draws every kind of node without failing', (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_all',
+        'title': '모든 노드',
+        'state': {'rate': 60, 'agree': false},
+        'computed': {'drops': 'rate * 20'},
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'text', 'value': '분당 {{drops}}방울', 'style': 'title'},
+            {'type': 'markdown', 'value': '**굵게** 와 [링크](https://dutyit.net)'},
+            {'type': 'badge', 'label': '새 공고', 'tone': 'primary'},
+            {'type': 'icon', 'name': 'hospital'},
+            {
+              'type': 'row',
+              'children': [
+                {'type': 'text', 'value': '왼쪽'},
+                {'type': 'text', 'value': '오른쪽'},
+              ],
+            },
+            {
+              'type': 'card',
+              'title': '카드',
+              'children': [
+                {
+                  'type': 'key_value',
+                  'items': [
+                    {'label': '속도', 'value': '{{rate}} mL/h'},
+                  ],
+                },
+              ],
+            },
+            {
+              'type': 'section',
+              'title': '목록',
+              'children': [
+                {
+                  'type': 'list',
+                  'ordered': true,
+                  'items': [
+                    {'title': '하나'},
+                    {'title': '둘', 'subtitle': '설명'},
+                  ],
+                },
+              ],
+            },
+            {
+              'type': 'grid',
+              'columns': 2,
+              'children': [
+                {'type': 'stat', 'label': '방울', 'value': '{{drops}}'},
+                {'type': 'stat', 'label': '속도', 'value': '{{rate}}'},
+              ],
+            },
+            {
+              'type': 'stat_grid',
+              'items': [
+                {'label': 'A', 'value': '1'},
+                {'label': 'B', 'value': '2'},
+                {'label': 'C', 'value': '3'},
+              ],
+            },
+            {
+              'type': 'table',
+              'columns': [
+                {'key': 'name', 'label': '이름'},
+                {'key': 'pay', 'label': '연봉', 'align': 'end'},
+              ],
+              'rows': [
+                {'name': 'A병원', 'pay': 3200},
+                {
+                  'name': 'B병원',
+                  'pay': {'text': '3,400', 'tone': 'success', 'bold': true},
+                },
+              ],
+              'highlightRow': 1,
+              'caption': '단위: 만 원',
+            },
+            {'type': 'progress', 'value': 'rate / 100', 'label': '진행'},
+            {
+              'type': 'timeline',
+              'items': [
+                {'date': '2026-01-02', 'title': '지원'},
+                {'date': '2099-01-02T09:00', 'title': '면접'},
+              ],
+            },
+            {
+              'type': 'callout',
+              'tone': 'tip',
+              'title': '팁',
+              'text': '{{rate}} 이상이면 확인',
+            },
+            {
+              'type': 'chart',
+              'kind': 'bar',
+              'labels': ['1월', '2월'],
+              'series': [
+                {
+                  'name': '공고',
+                  'values': [3, 5],
+                },
+              ],
+            },
+            {'type': 'countdown', 'to': '2099-12-31T09:00', 'label': '마감까지'},
+            {'type': 'countdown', 'to': '2099-12-31', 'label': '시험까지'},
+            {
+              'type': 'svg',
+              'svg': '<svg viewBox="0 0 100 40"><rect width="{{rate}}" height="20" fill="@primary"/><text x="4" y="34">{{rate}}</text></svg>',
+              'alt': '막대',
+              'height': 80,
+            },
+            {
+              'type': 'tabs',
+              'tabs': [
+                {
+                  'label': '첫째',
+                  'children': [
+                    {'type': 'text', 'value': '첫 탭'},
+                  ],
+                },
+                {
+                  'label': '둘째',
+                  'children': [
+                    {'type': 'text', 'value': '둘째 탭'},
+                  ],
+                },
+              ],
+            },
+            {
+              'type': 'accordion',
+              'expanded': 0,
+              'items': [
+                {
+                  'title': '열린 칸',
+                  'children': [
+                    {'type': 'text', 'value': '안의 글'},
+                  ],
+                },
+              ],
+            },
+            {'type': 'divider'},
+            {'type': 'spacer', 'size': 'sm'},
+            {
+              'type': 'choice',
+              'bind': 'pick',
+              'label': '고르기',
+              'options': [
+                {'label': '가', 'value': 'a'},
+                {'label': '나', 'value': 'b'},
+              ],
+            },
+            {'type': 'toggle', 'bind': 'agree', 'label': '동의'},
+            {
+              'type': 'slider',
+              'bind': 'rate',
+              'min': 0,
+              'max': 200,
+              'step': 10,
+              'unit': 'mL',
+            },
+            {
+              'type': 'number_input',
+              'bind': 'hours',
+              'label': '시간',
+              'min': 1,
+              'max': 24,
+            },
+            {
+              'type': 'text_input',
+              'bind': 'memo',
+              'label': '메모',
+              'placeholder': '적어 주세요',
+            },
+            {
+              'type': 'checklist',
+              'bind': 'done',
+              'items': [
+                {'id': 'c1', 'label': '서류'},
+                {'id': 'c2', 'label': '면접', 'description': '복장 확인'},
+              ],
+            },
+            {
+              'type': 'quiz',
+              'questions': [
+                {
+                  'id': 'q1',
+                  'prompt': '맞을까요?',
+                  'choices': [
+                    {'label': 'O', 'value': true},
+                    {'label': 'X', 'value': false},
+                  ],
+                  'answer': true,
+                },
+              ],
+            },
+            {
+              'type': 'button',
+              'label': '다시',
+              'style': 'secondary',
+              'action': {'type': 'reset'},
+            },
+            {'type': 'unknown_kind', 'value': '새 노드'},
+          ],
+        },
+      });
+      expect(tester.takeException(), isNull);
+      expect(find.text('모든 노드'), findsOneWidget);
+      expect(find.text('분당 1200방울'), findsOneWidget);
+      expect(find.text('60 mL/h'), findsOneWidget);
+      expect(find.text('D-Day'), findsNothing);
+      expect(find.text('첫 탭'), findsOneWidget);
+      expect(find.text('안의 글'), findsOneWidget);
+    });
+
+    testWidgets('follows its state: a button sets, visible opens, send asks', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_flow',
+        'state': {'count': 1},
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'text', 'value': '{{count}}잔'},
+            {'type': 'text', 'value': '많이 마셨어요', 'visible': 'count >= 3'},
+            {
+              'type': 'button',
+              'label': '한 잔 더',
+              'action': {'type': 'set', 'key': 'count', 'expr': 'count + 1'},
+            },
+            {
+              'type': 'button',
+              'label': '물어보기',
+              'action': {'type': 'send', 'text': '{{count}}잔이면 괜찮아?'},
+            },
+          ],
+        },
+      });
+      expect(find.text('1잔'), findsOneWidget);
+      expect(find.text('많이 마셨어요'), findsNothing);
+      await tester.tap(find.text('한 잔 더'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('한 잔 더'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('3잔'), findsOneWidget);
+      expect(find.text('많이 마셨어요'), findsOneWidget);
+      await tester.tap(find.text('물어보기'));
+      await tester.pump();
+      expect(asked, ['3잔이면 괜찮아?']);
+    });
+
+    testWidgets('keeps its values when it is built again for the same turn', (
+      tester,
+    ) async {
+      final turn = ChatTurn(clientMessageId: 'c2', userText: '질문');
+      final json = {
+        'v': 1,
+        'id': 'w_keep',
+        'state': {'on': false},
+        'root': {'type': 'toggle', 'bind': 'on', 'label': '켜기'},
+      };
+      await pump(tester, json, turn: turn);
+      await tester.tap(find.text('켜기'));
+      await tester.pump();
+      await pump(tester, {...json}, turn: turn);
+      final runtime = turn.partState[0]! as WidgetRuntime;
+      expect(runtime.value('on'), isTrue);
+    });
+
+    testWidgets('shows the text the server made of a widget it cannot draw', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 9,
+        'root': {'type': 'hologram'},
+      });
+      expect(find.text('대신 보여 줄 글'), findsOneWidget);
+    });
+
+    testWidgets('grades a quiz and asks about what was missed', (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_quiz',
+        'root': {
+          'type': 'quiz',
+          'reviewPrompt': '틀린 문제 설명해줘: {{wrong}}',
+          'questions': [
+            {
+              'id': 'q1',
+              'prompt': '정상 체온은 36.5도 안팎이다',
+              'choices': [
+                {'label': 'O', 'value': true},
+                {'label': 'X', 'value': false},
+              ],
+              'answer': true,
+              'explanation': '36.5~37.5도예요',
+            },
+          ],
+        },
+      });
+      await tester.tap(find.text('✕'));
+      await tester.pumpAndSettle();
+      expect(find.text('아쉬워요. 정답은 O'), findsOneWidget);
+      await tester.tap(find.text('결과 보기'));
+      await tester.pumpAndSettle();
+      expect(find.text('틀린 문제 복습'), findsOneWidget);
+      await tester.tap(find.text('틀린 문제 복습'));
+      await tester.pump();
+      expect(asked.single, '틀린 문제 설명해줘: 정상 체온은 36.5도 안팎이다 (정답: O)');
+    });
+  });
+
+  testWidgets('the color tokens become the app colors', (tester) async {
+    late String themed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            themed = SvgTemplate.theme(
+              '<svg><rect fill="@primary" stroke="@text"/><rect fill="@nope"/></svg>',
+              AssistantColors.of(context),
+            );
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(
+      themed,
+      matches(
+        RegExp(
+          r'^<svg><rect fill="#[0-9a-f]{6}" stroke="#[0-9a-f]{6}"/><rect fill="@nope"/></svg>$',
+        ),
+      ),
+    );
+  });
+}

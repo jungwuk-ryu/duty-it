@@ -32,7 +32,8 @@ class AssistantColors {
   Color get fill => palette.mutedSurface;
   Color get subtleFill => palette.subtleSurface;
   Color get cardBorder => dark ? palette.border : const Color(0xFFE9EAEE);
-  Color get hairline => dark ? const Color(0xFF2C2D33) : const Color(0xFFF0F1F3);
+  Color get hairline =>
+      dark ? const Color(0xFF2C2D33) : const Color(0xFFF0F1F3);
   Color get rule => dark ? const Color(0xFF2C2D33) : const Color(0xFFEEF0F2);
   Color get toast => dark ? const Color(0xFF3A3A3F) : const Color(0xFF2C2B2B);
   Color get toastAccent => const Color(0xFFFFB4AE);
@@ -40,24 +41,76 @@ class AssistantColors {
   Color get onStrong => dark ? const Color(0xFF1C1C1E) : Colors.white;
   Color get warningSurface =>
       dark ? const Color(0xFF3A3020) : const Color(0xFFFFF6E5);
-  Color get warningInk => dark ? const Color(0xFFF2C27B) : const Color(0xFF6B4100);
-  Color get infoSurface => dark ? const Color(0xFF26282D) : const Color(0xFFECEEF1);
+  Color get warningInk =>
+      dark ? const Color(0xFFF2C27B) : const Color(0xFF6B4100);
+  Color get infoSurface =>
+      dark ? const Color(0xFF26282D) : const Color(0xFFECEEF1);
   Color get blueSurface => palette.calendarBlue;
   Color get pinkSurface => palette.calendarPink;
   Color get disabled => palette.disabled;
 
+  /// The ink and surface for one of the widget tones: default, muted,
+  /// primary, success, warning, danger or info.
+  (Color ink, Color surface) tone(String? name) => switch (name) {
+    'primary' => (accentInk, accentSurface),
+    'success' => (success, successSurface),
+    'warning' => (warningInk, warningSurface),
+    'danger' => (
+      dark ? const Color(0xFFFF8A80) : const Color(0xFFC4271D),
+      dark ? const Color(0xFF3A1F1D) : const Color(0xFFFDECEA),
+    ),
+    'info' => (
+      dark ? const Color(0xFF9DB6FF) : const Color(0xFF395ADD),
+      dark ? const Color(0xFF1E2638) : const Color(0xFFE1F0FF),
+    ),
+    'muted' => (muted, subtleFill),
+    _ => (text, fill),
+  };
+
+  /// The text color for a tone, with plain text for the default.
+  Color ink(String? tone) =>
+      tone == null || tone == 'default' ? text : this.tone(tone).$1;
+
   List<BoxShadow> get cardShadow => dark
-      ? const [BoxShadow(color: Color(0x40000000), blurRadius: 24, offset: Offset(0, 10))]
+      ? const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ]
       : const [
-          BoxShadow(color: Color(0x0A242323), blurRadius: 2, offset: Offset(0, 1)),
-          BoxShadow(color: Color(0x12242323), blurRadius: 36, offset: Offset(0, 14)),
+          BoxShadow(
+            color: Color(0x0A242323),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+          BoxShadow(
+            color: Color(0x12242323),
+            blurRadius: 36,
+            offset: Offset(0, 14),
+          ),
         ];
 
   List<BoxShadow> get softShadow => dark
-      ? const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 6))]
+      ? const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ]
       : const [
-          BoxShadow(color: Color(0x0A242323), blurRadius: 2, offset: Offset(0, 1)),
-          BoxShadow(color: Color(0x0A242323), blurRadius: 18, offset: Offset(0, 6)),
+          BoxShadow(
+            color: Color(0x0A242323),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+          BoxShadow(
+            color: Color(0x0A242323),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
         ];
 }
 

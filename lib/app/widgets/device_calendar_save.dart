@@ -135,6 +135,10 @@ abstract final class DeviceCalendarSave {
     }
   }
 
+  /// Opens an entry [save] made, in the phone's calendar.
+  static Future<void> show(String eventId) =>
+      Get.find<CalendarService>().showEventModal(eventId);
+
   /// 을 after a final consonant, 를 after a vowel.
   static String _objectParticle(String noun) {
     if (noun.isEmpty) return '을';
