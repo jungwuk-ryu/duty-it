@@ -24,12 +24,18 @@ class ThinkingRow extends StatelessWidget {
               const SizedBox(
                 width: 18,
                 height: 18,
-                child: AssistantOrb(size: 18, motion: OrbMotion.thinking, breath: 1.12),
+                child: AssistantOrb(
+                  size: 18,
+                  motion: OrbMotion.thinking,
+                  breath: 1.12,
+                ),
               ),
               const SizedBox(width: 10),
               Flexible(
                 child: AnimatedSwitcher(
-                  duration: reduced ? Duration.zero : const Duration(milliseconds: 450),
+                  duration: reduced
+                      ? Duration.zero
+                      : const Duration(milliseconds: 450),
                   switchInCurve: AssistantMotion.arrive,
                   switchOutCurve: Curves.easeOut,
                   layoutBuilder: (current, previous) => Stack(
@@ -94,7 +100,8 @@ class _Shimmer extends StatefulWidget {
   State<_Shimmer> createState() => _ShimmerState();
 }
 
-class _ShimmerState extends State<_Shimmer> with SingleTickerProviderStateMixin {
+class _ShimmerState extends State<_Shimmer>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _sweep = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
@@ -139,7 +146,13 @@ class _ShimmerState extends State<_Shimmer> with SingleTickerProviderStateMixin 
           shaderCallback: (bounds) => LinearGradient(
             begin: Alignment(position - 1.1, 0),
             end: Alignment(position + 1.1, 0),
-            colors: [widget.base, widget.base, widget.shine, widget.base, widget.base],
+            colors: [
+              widget.base,
+              widget.base,
+              widget.shine,
+              widget.base,
+              widget.base,
+            ],
             stops: const [0, .38, .5, .62, 1],
           ).createShader(bounds),
           child: child,

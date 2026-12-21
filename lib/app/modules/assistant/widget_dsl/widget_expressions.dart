@@ -227,7 +227,11 @@ abstract final class WidgetExpressions {
         case BinaryExpr(:final left, :final right):
           collect(left);
           collect(right);
-        case ConditionalExpr(:final condition, :final whenTrue, :final whenFalse):
+        case ConditionalExpr(
+          :final condition,
+          :final whenTrue,
+          :final whenFalse,
+        ):
           collect(condition);
           collect(whenTrue);
           collect(whenFalse);
@@ -253,7 +257,9 @@ abstract final class WidgetExpressions {
         parts.add(TemplateText(template.substring(index)));
         break;
       }
-      if (open > index) parts.add(TemplateText(template.substring(index, open)));
+      if (open > index) {
+        parts.add(TemplateText(template.substring(index, open)));
+      }
       final close = template.indexOf('}}', open + 2);
       if (close < 0) {
         throw ExpressionException("'{{' 를 닫는 '}}' 가 없어요", open);
@@ -546,10 +552,7 @@ class _Tokenizer {
           'n' => '\n',
           't' => '\t',
           '\\' || "'" || '"' => escaped,
-          _ => throw ExpressionException(
-            "쓸 수 없는 이스케이프 '\\$escaped'",
-            _index,
-          ),
+          _ => throw ExpressionException("쓸 수 없는 이스케이프 '\\$escaped'", _index),
         });
         _index += 2;
       } else {
@@ -573,7 +576,8 @@ class _Tokenizer {
     final start = _index;
     final symbol = _symbols.firstWhere(
       (s) => source.startsWith(s, _index),
-      orElse: () => throw ExpressionException(_unexpected(source[_index]), start),
+      orElse: () =>
+          throw ExpressionException(_unexpected(source[_index]), start),
     );
     _index += symbol.length;
     final canonical = switch (symbol) {
@@ -693,7 +697,8 @@ class _Parser {
 
   WidgetExpr _unary() {
     final token = _peek();
-    if (token.type == _TokenType.op && (token.text == '!' || token.text == '-')) {
+    if (token.type == _TokenType.op &&
+        (token.text == '!' || token.text == '-')) {
       _next();
       return _nested(() => UnaryExpr(token.text, _unary(), token.position));
     }
@@ -735,7 +740,9 @@ class _Parser {
           'false' => LiteralExpr(false, token.position),
           'null' => LiteralExpr(null, token.position),
           _ =>
-            _isOp('(') ? _call(token) : IdentifierExpr(token.text, token.position),
+            _isOp('(')
+                ? _call(token)
+                : IdentifierExpr(token.text, token.position),
         };
       case _TokenType.op:
         if (token.text == '(') {
@@ -792,8 +799,7 @@ class _Parser {
     return CallExpr(name.text, args, name.position);
   }
 
-  static String _methodCall(String name) =>
-      "'.$name(...)' 같은 메서드 호출은 못 써요";
+  static String _methodCall(String name) => "'.$name(...)' 같은 메서드 호출은 못 써요";
 }
 
 abstract final class _Printer {
@@ -1120,9 +1126,10 @@ class _Evaluator {
   }
 
   static String _grouped(double value) {
-    final plain = _Decimal.fromDouble(
-      value,
-    ).setScaleHalfUp(2).stripTrailingZeros().toPlainString();
+    final plain = _Decimal.fromDouble(value)
+        .setScaleHalfUp(2)
+        .stripTrailingZeros()
+        .toPlainString();
     final unsigned = plain.startsWith('-') ? plain.substring(1) : plain;
     final dot = unsigned.indexOf('.');
     final integer = dot < 0 ? unsigned : unsigned.substring(0, dot);
@@ -1187,7 +1194,9 @@ class _Decimal {
     final negative = text.startsWith('-');
     if (negative) text = text.substring(1);
     final dot = text.indexOf('.');
-    final digits = dot < 0 ? text : text.substring(0, dot) + text.substring(dot + 1);
+    final digits = dot < 0
+        ? text
+        : text.substring(0, dot) + text.substring(dot + 1);
     final fraction = dot < 0 ? 0 : text.length - dot - 1;
     var unscaled = BigInt.parse(digits);
     if (negative) unscaled = -unscaled;

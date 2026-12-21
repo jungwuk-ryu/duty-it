@@ -181,16 +181,19 @@ class _OrbPainter extends CustomPainter {
       Offset.zero,
       radius * 1.3,
       Paint()
-        ..shader = SweepGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: .55),
-            Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: 0),
-          ],
-          stops: const [0, 60 / 360, 140 / 360, 1],
-          transform: GradientRotation(angle),
-        ).createShader(Rect.fromCircle(center: Offset.zero, radius: radius * 1.3)),
+        ..shader =
+            SweepGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: .55),
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: 0),
+              ],
+              stops: const [0, 60 / 360, 140 / 360, 1],
+              transform: GradientRotation(angle),
+            ).createShader(
+              Rect.fromCircle(center: Offset.zero, radius: radius * 1.3),
+            ),
     );
     canvas.restore();
     canvas.restore();

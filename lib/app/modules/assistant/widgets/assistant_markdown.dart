@@ -48,7 +48,11 @@ final class MdHeading extends MdBlock {
 }
 
 final class MdList extends MdBlock {
-  const MdList({required this.ordered, required this.start, required this.items});
+  const MdList({
+    required this.ordered,
+    required this.start,
+    required this.items,
+  });
 
   final bool ordered;
   final int start;
@@ -74,7 +78,11 @@ final class MdRule extends MdBlock {
 enum MdAlign { start, center, end }
 
 final class MdTable extends MdBlock {
-  const MdTable({required this.header, required this.rows, required this.aligns});
+  const MdTable({
+    required this.header,
+    required this.rows,
+    required this.aligns,
+  });
 
   final List<List<MdRun>> header;
   final List<List<List<MdRun>>> rows;
@@ -102,7 +110,10 @@ class MarkdownParser {
   );
 
   List<MdBlock> parse(String text) {
-    final lines = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+    final lines = text
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .split('\n');
     return _blocks(lines, atEnd: open);
   }
 
@@ -143,7 +154,10 @@ class MarkdownParser {
       }
       final heading = _heading.firstMatch(line);
       if (heading != null) {
-        final content = (heading.group(2) ?? '').replaceFirst(_closingHashes, '');
+        final content = (heading.group(2) ?? '').replaceFirst(
+          _closingHashes,
+          '',
+        );
         i++;
         blocks.add(
           MdHeading(
@@ -165,7 +179,9 @@ class MarkdownParser {
           body.add(current.replaceFirst(_quote, ''));
           i++;
         }
-        blocks.add(MdQuote(_blocks(body, atEnd: atEnd && _restBlank(lines, i))));
+        blocks.add(
+          MdQuote(_blocks(body, atEnd: atEnd && _restBlank(lines, i))),
+        );
         continue;
       }
       if (_listItem(line) != null) {
@@ -240,7 +256,13 @@ class MarkdownParser {
     if (number != null) {
       final indent = _indent(number.group(1)!);
       final content = line.length - number.group(4)!.length;
-      return (indent, true, int.parse(number.group(2)!), number.group(4)!, content);
+      return (
+        indent,
+        true,
+        int.parse(number.group(2)!),
+        number.group(4)!,
+        content,
+      );
     }
     return null;
   }
@@ -358,7 +380,9 @@ class MarkdownParser {
     ];
     final rows = <List<List<MdRun>>>[];
     var i = start + 2;
-    while (i < lines.length && lines[i].trim().isNotEmpty && lines[i].contains('|')) {
+    while (i < lines.length &&
+        lines[i].trim().isNotEmpty &&
+        lines[i].contains('|')) {
       final cells = _cells(lines[i]);
       i++;
       final open = atEnd && _restBlank(lines, i);
@@ -428,7 +452,9 @@ class MarkdownParser {
     var i = 0;
     while (i < text.length) {
       final char = text[i];
-      if (char == r'\' && i + 1 < text.length && _escapable.contains(text[i + 1])) {
+      if (char == r'\' &&
+          i + 1 < text.length &&
+          _escapable.contains(text[i + 1])) {
         buffer.write(text[i + 1]);
         i += 2;
         continue;
@@ -452,7 +478,9 @@ class MarkdownParser {
         }
         if (open) {
           flush();
-          tokens.add(_Token.code(text.substring(i + ticks).replaceAll('\n', ' ')));
+          tokens.add(
+            _Token.code(text.substring(i + ticks).replaceAll('\n', ' ')),
+          );
           i = text.length;
           continue;
         }
@@ -504,7 +532,9 @@ class MarkdownParser {
         } else {
           // `***` is bold and italic. A closer lists them the other way
           // round, so that each closes what opened last.
-          final sizes = [for (; left > 0; left -= left >= 2 ? 2 : 1) left >= 2 ? 2 : 1];
+          final sizes = [
+            for (; left > 0; left -= left >= 2 ? 2 : 1) left >= 2 ? 2 : 1,
+          ];
           for (final size in canClose && !canOpen ? sizes.reversed : sizes) {
             tokens.add(_Token.delimiter(char * size, canOpen, canClose));
           }

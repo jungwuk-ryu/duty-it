@@ -7,13 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// The server's reference cases: the app must compute every widget the same
 /// way the server validated it.
 void main() {
-  final document =
-      jsonDecode(
-            File(
-              'test/fixtures/assistant/expression-cases.json',
-            ).readAsStringSync(),
-          )
-          as Map<String, dynamic>;
+  final document = jsonDecode(
+    File('test/fixtures/assistant/expression-cases.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final today = ExpressionDate.tryParse(document['today'] as String)!;
   final cases = (document['cases'] as List).cast<Map<String, dynamic>>();
 
@@ -30,7 +26,8 @@ void main() {
       final label = (entry['expr'] ?? entry['template']) as String;
       test('#$index ${label.length > 60 ? label.substring(0, 60) : label}', () {
         final env =
-            (WidgetExpressions.normalize(entry['env']) as Map<String, Object?>?) ??
+            (WidgetExpressions.normalize(entry['env'])
+                as Map<String, Object?>?) ??
             const {};
         final error = entry['error'] == true;
         final template = entry['template'] as String?;

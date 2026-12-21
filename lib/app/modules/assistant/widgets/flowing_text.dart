@@ -56,7 +56,9 @@ List<String> markdownChunks(String text) {
   var fenced = false;
   for (final line in lines) {
     final trimmed = line.trimLeft();
-    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) fenced = !fenced;
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      fenced = !fenced;
+    }
     if (!fenced && line.trim().isEmpty) {
       if (buffer.isNotEmpty) {
         chunks.add(buffer.join('\n'));
@@ -121,7 +123,12 @@ class _MarkdownRenderer {
           padding: const EdgeInsets.only(top: 4),
           child: Semantics(
             header: true,
-            child: _text(runs, style.heading(level), trailing: trailing, fade: fade),
+            child: _text(
+              runs,
+              style.heading(level),
+              trailing: trailing,
+              fade: fade,
+            ),
           ),
         );
       case MdList(:final ordered, :final start, :final items):
@@ -162,7 +169,9 @@ class _MarkdownRenderer {
         return Container(
           padding: const EdgeInsets.only(left: 12),
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: colors.cardBorder, width: 3)),
+            border: Border(
+              left: BorderSide(color: colors.cardBorder, width: 3),
+            ),
           ),
           child: DefaultTextStyle.merge(
             style: TextStyle(color: colors.secondary),
@@ -222,17 +231,21 @@ class _MarkdownRenderer {
       MdAlign.center => TextAlign.center,
       MdAlign.end => TextAlign.end,
     };
-    Widget cell(List<MdRun> runs, int column, {bool head = false, bool last = false}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: _text(
-            runs,
-            head ? cellStyle.copyWith(fontWeight: FontWeight.w700) : cellStyle,
-            align: align(column),
-            trailing: last ? trailing : null,
-            fade: last ? fade : null,
-          ),
-        );
+    Widget cell(
+      List<MdRun> runs,
+      int column, {
+      bool head = false,
+      bool last = false,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: _text(
+        runs,
+        head ? cellStyle.copyWith(fontWeight: FontWeight.w700) : cellStyle,
+        align: align(column),
+        trailing: last ? trailing : null,
+        fade: last ? fade : null,
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -244,13 +257,20 @@ class _MarkdownRenderer {
         child: Table(
           defaultColumnWidth: const IntrinsicColumnWidth(),
           defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          border: TableBorder(horizontalInside: BorderSide(color: colors.hairline)),
+          border: TableBorder(
+            horizontalInside: BorderSide(color: colors.hairline),
+          ),
           children: [
             TableRow(
               decoration: BoxDecoration(color: colors.subtleFill),
               children: [
                 for (final (column, runs) in header.indexed)
-                  cell(runs, column, head: true, last: rows.isEmpty && column == header.length - 1),
+                  cell(
+                    runs,
+                    column,
+                    head: true,
+                    last: rows.isEmpty && column == header.length - 1,
+                  ),
               ],
             ),
             for (final (index, row) in rows.indexed)
@@ -260,7 +280,8 @@ class _MarkdownRenderer {
                     cell(
                       runs,
                       column,
-                      last: index == rows.length - 1 && column == row.length - 1,
+                      last:
+                          index == rows.length - 1 && column == row.length - 1,
                     ),
                 ],
               ),
@@ -310,7 +331,9 @@ class _MarkdownRenderer {
             fade.opacityAt(remaining - next - 1) == opacity) {
           next++;
         }
-        spans.add(_span(run.withText(text.substring(cursor, next)), base, opacity));
+        spans.add(
+          _span(run.withText(text.substring(cursor, next)), base, opacity),
+        );
         cursor = next;
       }
       remaining = start;
@@ -544,10 +567,7 @@ class _FlowingTextState extends State<FlowingText>
     final backlog = target - _shown;
     if (backlog > 0) {
       // Even when pieces arrive in bursts, and never far behind them.
-      final speed = math.max(
-        _minSpeed,
-        backlog / (widget.writing ? .45 : .28),
-      );
+      final speed = math.max(_minSpeed, backlog / (widget.writing ? .45 : .28));
       _shown = math.min(target, _shown + speed * seconds);
       _settled = 0;
     } else {
@@ -597,9 +617,7 @@ class _FlowingTextState extends State<FlowingText>
             child: _Caret(),
           )
         : null;
-    final fade = revealing && !_reduced
-        ? _Fade(_fadeCount, _settled)
-        : null;
+    final fade = revealing && !_reduced ? _Fade(_fadeCount, _settled) : null;
 
     final children = <Widget>[];
     for (final (index, chunk) in chunks.indexed) {

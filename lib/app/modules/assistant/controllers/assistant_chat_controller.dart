@@ -158,9 +158,8 @@ class AssistantChatController extends GetxController
 
   bool get busy => active.value?.running ?? false;
 
-  ChatTurn? get latest => recent.isNotEmpty
-      ? recent.last
-      : (older.isNotEmpty ? older.first : null);
+  ChatTurn? get latest =>
+      recent.isNotEmpty ? recent.last : (older.isNotEmpty ? older.first : null);
 
   @override
   void onInit() {
@@ -195,8 +194,7 @@ class AssistantChatController extends GetxController
     }
   }
 
-  static bool _missing(RequestFail fail) =>
-      fail.response?.statusCode == 404;
+  static bool _missing(RequestFail fail) => fail.response?.statusCode == 404;
 
   /// The chat screen opened: the turn kept at the top since the last visit
   /// lets go once its answer has ended, and the history catches up.
@@ -463,7 +461,9 @@ class AssistantChatController extends GetxController
         _withdraw(turn);
         _toast(message);
       case 'ASSISTANT_DAILY_LIMIT':
-        turn.fail(TurnError(code: error.code, message: message, canRetry: false));
+        turn.fail(
+          TurnError(code: error.code, message: message, canRetry: false),
+        );
         unawaited(refreshStatus?.call(force: true));
       case 'ASSISTANT_TURN_UNAVAILABLE' when _attempt < 3:
         // Another server is finishing it, as while a new version rolls out.
@@ -624,7 +624,9 @@ class AssistantChatController extends GetxController
     if (turnId == null) return;
     final result = await _guard(() => backend.cancel(turnId));
     if (isClosed || result is RequestSuccess) return;
-    if (turn.running && turn.stopRequested && turn.phase != TurnPhase.finished) {
+    if (turn.running &&
+        turn.stopRequested &&
+        turn.phase != TurnPhase.finished) {
       turn.clearStopRequest();
       _stopTimer?.cancel();
       _toast('답을 멈추지 못했어요. 다시 눌러 주세요.');

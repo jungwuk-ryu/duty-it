@@ -140,7 +140,9 @@ class AssistantStatus {
   /// Turned off on the server, rather than closed for a while: the app hides
   /// its way in.
   bool get switchedOff =>
-      !available && code == 'ASSISTANT_UNAVAILABLE' && retryAfterSeconds == null;
+      !available &&
+      code == 'ASSISTANT_UNAVAILABLE' &&
+      retryAfterSeconds == null;
 
   static AssistantStatus fromJson(Object? raw) {
     final json = asJsonMap(raw) ?? const {};
@@ -261,7 +263,11 @@ class ConfirmAction {
 }
 
 final class NoticePart extends TurnPart {
-  const NoticePart({required this.level, required this.code, required this.text});
+  const NoticePart({
+    required this.level,
+    required this.code,
+    required this.text,
+  });
 
   /// info, warning or error.
   final String level;
@@ -311,8 +317,7 @@ class AssistantHistoryItem {
       ref: asText(json['ref']),
       status: asText(json['status']) ?? 'COMPLETED',
       parts: [
-        for (final part in asJsonList(json['parts']))
-          ?TurnPart.fromJson(part),
+        for (final part in asJsonList(json['parts'])) ?TurnPart.fromJson(part),
       ],
       feedback: asText(json['feedback']),
       createdAt: asDateTime(json['createdAt']),

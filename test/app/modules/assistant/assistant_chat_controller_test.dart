@@ -125,8 +125,7 @@ class _FakeBackend implements AssistantBackend {
       throw UnimplementedError();
 
   @override
-  Future<RequestResult<bool>> deleteAllMemories() =>
-      throw UnimplementedError();
+  Future<RequestResult<bool>> deleteAllMemories() => throw UnimplementedError();
 
   @override
   Future<RequestResult<bool>> setMemoryEnabled(bool enabled) =>
@@ -327,20 +326,22 @@ void main() {
     expect(backend.last.clientMessageId, isNot(first));
   });
 
-  test('stopping before the server names the turn stops it once it does',
-      () async {
-    chat.send('질문');
-    chat.stop();
-    final turn = chat.recent.single;
-    expect(turn.activity, '멈추고 있어요');
-    backend.last.add(_snapshot(12));
-    await _settle();
-    expect(backend.cancelled, [12]);
-    backend.last.add(const DoneEvent(turnId: 12, status: 'CANCELLED'));
-    await _settle();
-    expect(turn.stopped, isTrue);
-    expect(turn.notCounted, isTrue);
-  });
+  test(
+    'stopping before the server names the turn stops it once it does',
+    () async {
+      chat.send('질문');
+      chat.stop();
+      final turn = chat.recent.single;
+      expect(turn.activity, '멈추고 있어요');
+      backend.last.add(_snapshot(12));
+      await _settle();
+      expect(backend.cancelled, [12]);
+      backend.last.add(const DoneEvent(turnId: 12, status: 'CANCELLED'));
+      await _settle();
+      expect(turn.stopped, isTrue);
+      expect(turn.notCounted, isTrue);
+    },
+  );
 
   test('an answer that never says it stopped is stopped here', () async {
     chat.send('질문');
@@ -374,7 +375,10 @@ void main() {
     backend.historyPages.add(
       RequestSuccess(
         AssistantHistoryPage(
-          items: [_item(1), _item(2, status: 'RUNNING')],
+          items: [
+            _item(1),
+            _item(2, status: 'RUNNING'),
+          ],
           hasMore: true,
           nextBefore: 1,
         ),

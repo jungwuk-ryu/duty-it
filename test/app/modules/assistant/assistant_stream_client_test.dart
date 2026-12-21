@@ -24,11 +24,7 @@ void main() {
       final messages = await decode([
         for (final byte in body) [byte],
       ]);
-      expect(messages.map((m) => m.event), [
-        'text_delta',
-        'status',
-        'done',
-      ]);
+      expect(messages.map((m) => m.event), ['text_delta', 'status', 'done']);
       expect(messages.first.id, '1');
       expect(jsonDecode(messages.first.data), {'part': 0, 'text': '안녕'});
       expect(jsonDecode(messages[1].data), {'text': '찾고 있어요'});
@@ -46,30 +42,28 @@ void main() {
 
   group('AssistantStreamEvent', () {
     test('keeps the stream slot numbers of a snapshot', () {
-      final event =
-          AssistantStreamEvent.fromSse(
-                SseMessage(
-                  event: 'snapshot',
-                  data: jsonEncode({
-                    'turnId': 7,
-                    'clientMessageId': 'c-1',
-                    'status': 'RUNNING',
-                    'statusText': '생각하고 있어요',
-                    'parts': [
-                      {'type': 'text', 'text': '', 'part': 0},
-                      {
-                        'type': 'widget',
-                        'widget': {'v': 1},
-                        'fallbackText': '위젯',
-                        'part': 1,
-                      },
-                      {'type': 'text', 'text': '이어서', 'part': 2},
-                      {'type': 'future_kind', 'part': 3},
-                    ],
-                  }),
-                ),
-              )
-              as SnapshotEvent;
+      final event = AssistantStreamEvent.fromSse(
+        SseMessage(
+          event: 'snapshot',
+          data: jsonEncode({
+            'turnId': 7,
+            'clientMessageId': 'c-1',
+            'status': 'RUNNING',
+            'statusText': '생각하고 있어요',
+            'parts': [
+              {'type': 'text', 'text': '', 'part': 0},
+              {
+                'type': 'widget',
+                'widget': {'v': 1},
+                'fallbackText': '위젯',
+                'part': 1,
+              },
+              {'type': 'text', 'text': '이어서', 'part': 2},
+              {'type': 'future_kind', 'part': 3},
+            ],
+          }),
+        ),
+      ) as SnapshotEvent;
       expect(event.turnId, 7);
       expect(event.parts.keys, [0, 1, 2]);
       expect(event.parts[1], isA<WidgetPart>());
@@ -197,7 +191,11 @@ void main() {
         client().follow(1).toList(),
         throwsA(
           isA<AssistantStreamException>()
-              .having((e) => e.failure, 'failure', AssistantStreamFailure.notFound)
+              .having(
+                (e) => e.failure,
+                'failure',
+                AssistantStreamFailure.notFound,
+              )
               .having((e) => e.code, 'code', 'NOT_FOUND'),
         ),
       );
@@ -222,9 +220,9 @@ void main() {
       };
       final events = <AssistantStreamEvent>[];
       await expectLater(
-        client(
-          idle: const Duration(milliseconds: 300),
-        ).follow(1).forEach(events.add),
+        client(idle: const Duration(milliseconds: 300))
+            .follow(1)
+            .forEach(events.add),
         throwsA(
           isA<AssistantStreamException>().having(
             (e) => e.failure,
