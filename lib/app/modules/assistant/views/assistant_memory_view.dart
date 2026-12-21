@@ -1404,9 +1404,21 @@ class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
       ignoring: !widget.open,
       child: ExcludeSemantics(
         excluding: !widget.open,
-        child: SizeTransition(
-          sizeFactor: _size,
-          alignment: Alignment.topCenter,
+        child: AnimatedBuilder(
+          animation: _size,
+          builder: (context, child) {
+            final factor = math.max(_size.value, 0.0);
+            return ClipRect(
+              // Cut only while it opens or closes: open, a card's shadow
+              // falls around it in full.
+              clipBehavior: factor < 1 ? Clip.hardEdge : Clip.none,
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: factor,
+                child: child,
+              ),
+            );
+          },
           child: child,
         ),
       ),
