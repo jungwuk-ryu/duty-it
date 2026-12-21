@@ -674,6 +674,43 @@ void main() {
       expect(findTextContaining('오답'), findsNothing);
     });
 
+    testWidgets('the next question stays put when it is answered', (
+      tester,
+    ) async {
+      Map<String, dynamic> question(String id, String prompt) => {
+        'id': id,
+        'prompt': prompt,
+        'choices': [
+          {'label': 'O', 'value': true},
+          {'label': 'X', 'value': false},
+        ],
+        'answer': true,
+      };
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_two',
+        'root': {
+          'type': 'quiz',
+          'questions': [
+            question('q1', '정상 체온은 36.5도 안팎이다'),
+            question('q2', '성인 맥박은 분당 60~100회다'),
+          ],
+        },
+      });
+      await tester.tap(findText('○'));
+      await tester.pumpAndSettle();
+      await tester.tap(findText('다음 문제'));
+      await tester.pumpAndSettle();
+      expect(kept, isNotEmpty);
+
+      await tester.tap(findText('○'));
+      await tester.pump(const Duration(milliseconds: 50));
+      // Not slid out and in again, as if it had just come.
+      expect(findTextContaining('성인 맥박은 분당 60~100회다'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(findText('정답 2 · 오답 0'), findsOneWidget);
+    });
+
     testWidgets('a calculator says it is one', (tester) async {
       await pump(tester, {
         'v': 1,

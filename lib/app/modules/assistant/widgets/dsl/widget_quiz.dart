@@ -155,7 +155,9 @@ class _WidgetQuizState extends State<WidgetQuiz> {
   /// Which way the questions move: forward, or back to the start.
   bool _forward = true;
 
-  /// Set as the user moves on, to bring what comes next into sight once.
+  /// Set once the user has moved on, so that each page shown after that is
+  /// brought into sight as it arrives; the first one, shown with the
+  /// answer, is not.
   bool _moved = false;
 
   void _answer(QuizQuestion question, Object? value) {
@@ -303,20 +305,13 @@ class _WidgetQuizState extends State<WidgetQuiz> {
   }
 
   /// [child], brought into sight once it shows after the user moved on.
-  Widget _arriving(Widget child) {
-    final keepInView = widget.keepInView;
-    if (!_moved || keepInView == null) return child;
-    _moved = false;
-    return Builder(
-      key: child.key,
-      builder: (context) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) keepInView(context);
-        });
-        return child;
-      },
-    );
-  }
+  /// Always the same kind of widget, so that only a new page, not a page
+  /// answered, starts the switch from one to the next.
+  Widget _arriving(Widget child) => _Arrival(
+    key: child.key,
+    onArrive: _moved ? widget.keepInView : null,
+    child: child,
+  );
 
   Widget _question(AssistantColors colors, QuizQuestion question, int index) {
     final picked = _progress.answers.containsKey(question.id);
@@ -651,4 +646,30 @@ class _WidgetQuizState extends State<WidgetQuiz> {
       ],
     );
   }
+}
+
+/// Calls [onArrive] once, just after it first shows.
+class _Arrival extends StatefulWidget {
+  const _Arrival({super.key, required this.onArrive, required this.child});
+
+  final void Function(BuildContext target)? onArrive;
+  final Widget child;
+
+  @override
+  State<_Arrival> createState() => _ArrivalState();
+}
+
+class _ArrivalState extends State<_Arrival> {
+  @override
+  void initState() {
+    super.initState();
+    final onArrive = widget.onArrive;
+    if (onArrive == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) onArrive(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
