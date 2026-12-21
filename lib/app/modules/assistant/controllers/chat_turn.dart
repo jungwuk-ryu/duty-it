@@ -120,6 +120,10 @@ class ChatTurn extends ChangeNotifier {
   bool get touchedAlerts => _touchedAlerts;
   bool _touchedAlerts = false;
 
+  /// The assistant saved or removed something it remembers about the user.
+  bool get touchedMemory => _touchedMemory;
+  bool _touchedMemory = false;
+
   TurnPhase get phase => _phase;
   TurnError? get error => _error;
   bool get stopRequested => _stopRequested;
@@ -219,15 +223,16 @@ class ChatTurn extends ChangeNotifier {
     if (text.contains('알림을 설정') || text.contains('알림 해지')) {
       _touchedAlerts = true;
     }
+    if (text.contains('기억해 두고') || text.contains('기억을 지우')) {
+      _touchedMemory = true;
+    }
     if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
     _changed();
   }
 
   void appendText(int slot, String text) {
     final current = _parts[slot];
-    _parts[slot] = TextPart(
-      current is TextPart ? current.text + text : text,
-    );
+    _parts[slot] = TextPart(current is TextPart ? current.text + text : text);
     _contentSeq = ++_seq;
     if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
     _changed();
@@ -289,6 +294,8 @@ class ChatTurn extends ChangeNotifier {
     _clientMessageId = clientMessageId;
     turnId = null;
     _parts.clear();
+    partState.clear();
+    shown.retainWhere((key) => key == 'question');
     _statusText = null;
     _statusSeq = 0;
     _contentSeq = 0;
@@ -325,6 +332,10 @@ class ChatTurn extends ChangeNotifier {
   /// quiz's answers, an action's result. It outlives the part scrolling out
   /// of view.
   final Map<int, Object> partState = {};
+
+  /// What has already made its entrance on the screen, so that it does not
+  /// arrive again when it scrolls back into view.
+  final Set<Object> shown = {};
 
   @override
   void dispose() {
