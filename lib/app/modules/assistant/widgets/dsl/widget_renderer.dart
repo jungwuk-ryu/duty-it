@@ -306,15 +306,19 @@ class _NodeBuilder {
   }
 
   /// [raw]'s children, each under its own path; a child with a `visible`
-  /// rule opens and closes in place as the rule changes.
+  /// rule opens and closes in place as the rule changes. When [stacked],
+  /// postings, events and the like that follow one another are ruled apart
+  /// as the rows of one list are, so that no list seems to run on.
   List<Widget> _children(
     Object? raw,
     String path,
     int depth, {
     double gap = 0,
+    bool stacked = false,
   }) {
     final list = asJsonList(raw);
     final out = <Widget>[];
+    var afterRows = false;
     for (final (index, child) in list.indexed) {
       final node = asJsonMap(child);
       if (node == null) continue;
@@ -323,12 +327,19 @@ class _NodeBuilder {
       final shown = runtime.visible(node);
       if (!hasRule && !shown) continue;
       Widget item = build(node, childPath, depth + 1);
-      if (gap > 0 && out.isNotEmpty) {
+      final rows = stacked && _entityRows(node);
+      if (rows && afterRows) {
+        item = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_rowRule(), item],
+        );
+      } else if (gap > 0 && out.isNotEmpty) {
         item = Padding(
           padding: EdgeInsets.only(top: gap),
           child: item,
         );
       }
+      afterRows = rows;
       if (hasRule) {
         item = _Reveal(
           key: ValueKey('reveal:$childPath'),
@@ -350,7 +361,20 @@ class _NodeBuilder {
   }) => Column(
     crossAxisAlignment: align,
     mainAxisSize: MainAxisSize.min,
-    children: _children(raw, path, depth, gap: gap),
+    children: _children(raw, path, depth, gap: gap, stacked: true),
+  );
+
+  /// Whether [node] shows postings, events and the like as rows.
+  static bool _entityRows(Map<String, dynamic> node) => switch (node['type']) {
+    'event_card' || 'job_card' || 'company_card' || 'volunteer_card' => true,
+    'entity_list' => asText(node['layout']) != 'carousel',
+    _ => false,
+  };
+
+  /// The line between two rows of postings, events and the like.
+  Widget _rowRule() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Container(height: 1, color: colors.hairline),
   );
 
   double _gap(Object? value, double fallback) =>
@@ -1439,11 +1463,7 @@ class _NodeBuilder {
           EntityCarousel(items: items, toast: handlers.toast)
         else
           for (final (index, (item, note)) in items.indexed) ...[
-            if (index > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Container(height: 1, color: colors.hairline),
-              ),
+            if (index > 0) _rowRule(),
             EntityRow(item: item, toast: handlers.toast, note: note),
           ],
       ],

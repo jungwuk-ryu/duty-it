@@ -771,6 +771,56 @@ void main() {
       expect(hours.where((shown) => shown.contains('.')), isEmpty);
     });
 
+    testWidgets('postings and events that follow one another are ruled apart', (
+      tester,
+    ) async {
+      Map<String, dynamic> job(String title) => {
+        'title': title,
+        'companyName': '한빛병원',
+        'deadlineText': '상시채용',
+        'isActive': true,
+      };
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_rows',
+        'state': {},
+        'root': {
+          'type': 'column',
+          'children': [
+            {
+              'type': 'entity_list',
+              'items': [
+                {'ref': 'job:1'},
+                {'ref': 'job:2'},
+              ],
+            },
+            {'type': 'event_card', 'ref': 'event:9'},
+            {'type': 'text', 'value': '하나 더 있어요'},
+            {'type': 'job_card', 'ref': 'job:3'},
+          ],
+        },
+        'entities': {
+          'job:1': job('첫 공고'),
+          'job:2': job('둘째 공고'),
+          'job:3': job('셋째 공고'),
+          'event:9': {'title': '봄 학술대회', 'typeName': '학술대회'},
+        },
+      });
+      expect(findText('봄 학술대회'), findsOneWidget);
+      final rules = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.constraints?.minHeight == 1 &&
+            widget.constraints?.maxHeight == 1,
+      );
+      // Inside the list, the list against the event: none by the text.
+      expect(rules, findsNWidgets(2));
+      final event = tester.getTopLeft(findText('봄 학술대회')).dy;
+      final rule = tester.getTopLeft(rules.last).dy;
+      final second = tester.getTopLeft(findText('둘째 공고')).dy;
+      expect(rule, inExclusiveRange(second, event));
+    });
+
     testWidgets('a fold asks to be in sight once it has opened', (
       tester,
     ) async {
