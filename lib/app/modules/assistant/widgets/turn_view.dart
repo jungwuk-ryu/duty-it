@@ -700,8 +700,10 @@ class _IconAction extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      // Named once: the tooltip is for eyes, the label for screen readers.
       child: Tooltip(
         message: label,
+        excludeFromSemantics: true,
         child: InkResponse(
           onTap: onPressed,
           radius: 22,

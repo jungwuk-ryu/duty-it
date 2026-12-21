@@ -312,6 +312,38 @@ void main() {
     fail('The answer never ran past the field.');
   });
 
+  testWidgets('a screen reader names each of an answer\'s buttons once', (
+    tester,
+  ) async {
+    await open(tester);
+
+    await tester.tap(find.text('수액 계산기'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    server.answers.single
+      ..add(
+        SnapshotEvent(
+          turnId: 3,
+          clientMessageId: null,
+          createdAt: DateTime.now(),
+          status: 'RUNNING',
+          statusText: null,
+          parts: const {},
+        ),
+      )
+      ..add(const TextDeltaEvent(0, '수액 계산기를 만들었어요.'))
+      ..add(const DoneEvent(turnId: 3, status: 'COMPLETED'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    for (final name in ['답 복사', '좋아요', '별로예요']) {
+      final button = tester.getSemantics(find.bySemanticsLabel(name));
+      expect(button.tooltip, isEmpty, reason: name);
+    }
+  });
+
   testWidgets('the conversation opens where it was left', (tester) async {
     server.historyPages.add(
       RequestSuccess(
