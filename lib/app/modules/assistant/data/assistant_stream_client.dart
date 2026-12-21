@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:duty_it/app/modules/assistant/data/sse_decoder.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_live_event.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:http/http.dart' as http;
@@ -55,7 +56,8 @@ class AssistantStreamException implements Exception {
 /// is tried again like a broken connection.
 typedef AssistantTokenProvider = Future<String?> Function({bool refresh});
 
-/// Opens the assistant's answer streams.
+/// Opens the assistant's answer streams, and the one that tells what
+/// happens in the conversation on the user's other phones.
 ///
 /// GetConnect hands a body over only once it has all of it, so the streams
 /// are read with `package:http` instead: each event is handed on as it
@@ -78,7 +80,7 @@ class AssistantStreamClient {
   final http.Client Function() _clientFactory;
   final Duration connectTimeout;
 
-  /// The server pings every 15 seconds while an answer runs.
+  /// The server pings every 15 seconds on each stream.
   final Duration idleTimeout;
 
   /// Asks a question. Sending the same [clientMessageId] again joins that
@@ -97,11 +99,21 @@ class AssistantStreamClient {
       'screen': ?screen,
       'ref': ?ref,
     }),
+    read: AssistantStreamEvent.fromSse,
   );
 
   /// Joins an answer again, from a snapshot of what it has so far.
-  Stream<AssistantStreamEvent> follow(int turnId) =>
-      _open('GET', '/v1/assistant/turns/$turnId/stream');
+  Stream<AssistantStreamEvent> follow(int turnId) => _open(
+    'GET',
+    '/v1/assistant/turns/$turnId/stream',
+    read: AssistantStreamEvent.fromSse,
+  );
+
+  /// What happens in the user's conversation from now on, on any phone: a
+  /// question asked, a widget filled in. The server closes it now and then,
+  /// to be opened again.
+  Stream<AssistantLiveEvent> events() =>
+      _open('GET', '/v1/assistant/events', read: AssistantLiveEvent.fromSse);
 
   Uri _uri(String path) {
     final base = baseUrl.endsWith('/')
@@ -110,12 +122,15 @@ class AssistantStreamClient {
     return Uri.parse('$base$path');
   }
 
-  Stream<AssistantStreamEvent> _open(
+  /// A stream of the events [read] makes of what the server sends, leaving
+  /// out those it gives null for.
+  Stream<T> _open<T extends Object>(
     String method,
     String path, {
     String? body,
+    required T? Function(SseMessage message) read,
   }) {
-    late final StreamController<AssistantStreamEvent> controller;
+    late final StreamController<T> controller;
     http.Client? client;
     StreamSubscription<SseMessage>? subscription;
     Timer? idle;
@@ -197,7 +212,7 @@ class AssistantStreamClient {
             .transform(const SseDecoder())
             .listen(
               (message) {
-                final event = AssistantStreamEvent.fromSse(message);
+                final event = read(message);
                 if (event != null && !closed) controller.add(event);
               },
               onError: fail,
@@ -213,7 +228,7 @@ class AssistantStreamClient {
       }
     }
 
-    controller = StreamController<AssistantStreamEvent>(
+    controller = StreamController<T>(
       onListen: () => unawaited(start()),
       onCancel: () async {
         final listening = subscription;

@@ -6,9 +6,11 @@ import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_control
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_stream_client.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_live_event.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -35,8 +37,11 @@ class _FakeBackend implements AssistantBackend {
   final ran = <String>[];
   final historyPages = Queue<RequestResult<AssistantHistoryPage>>();
   int historyReads = 0;
+  final historyBefore = <int?>[];
   final saved = <(int, String, Map<String, Object?>, String?)>[];
   final saveResults = Queue<RequestResult<int>>();
+  final live = <StreamController<AssistantLiveEvent>>[];
+  bool liveRefused = false;
   RequestResult<bool> cancelResult = RequestSuccess(true);
   RequestResult<bool> rateResult = RequestSuccess(true);
   RequestResult<AssistantActionResult> actionResult = RequestSuccess(
@@ -75,6 +80,7 @@ class _FakeBackend implements AssistantBackend {
     int size = 20,
   }) async {
     historyReads++;
+    historyBefore.add(before);
     return historyPages.isEmpty
         ? RequestSuccess(const AssistantHistoryPage(items: [], hasMore: false))
         : historyPages.removeFirst();
@@ -91,6 +97,14 @@ class _FakeBackend implements AssistantBackend {
     return saveResults.isEmpty
         ? RequestSuccess(saved.length)
         : saveResults.removeFirst();
+  }
+
+  @override
+  Stream<AssistantLiveEvent> events() {
+    if (liveRefused) throw UnimplementedError();
+    final controller = StreamController<AssistantLiveEvent>();
+    live.add(controller);
+    return controller.stream;
   }
 
   @override
@@ -251,6 +265,7 @@ void main() {
       unavailableRetryDelays: const [Duration.zero, Duration.zero],
       stopTimeout: const Duration(milliseconds: 50),
       widgetSaveDelay: const Duration(milliseconds: 10),
+      liveRetryDelays: const [Duration(milliseconds: 10)],
     );
     chat.onStart();
     chat.signals.listen(signals.add);
@@ -602,6 +617,93 @@ void main() {
     expect(chat.olderState.value, HistoryState.end);
   });
 
+  test('a history that catches up keeps the turns scrolled up to', () async {
+    backend.historyPages
+      ..add(
+        RequestSuccess(
+          AssistantHistoryPage(
+            items: [_item(3), _item(4)],
+            hasMore: true,
+            nextBefore: 3,
+          ),
+        ),
+      )
+      ..add(
+        RequestSuccess(
+          AssistantHistoryPage(items: [_item(1), _item(2)], hasMore: false),
+        ),
+      );
+    await chat.ensureLoaded();
+    await chat.loadOlder();
+    expect(chat.turns.map((t) => t.turnId), [1, 2, 3, 4]);
+    final shown = chat.turns.toList();
+
+    backend.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(
+          items: [_item(4), _item(5)],
+          hasMore: true,
+          nextBefore: 4,
+        ),
+      ),
+    );
+    await chat.ensureLoaded(refresh: true);
+    expect(chat.turns.map((t) => t.turnId), [1, 2, 3, 4, 5]);
+    expect(chat.turns.take(4), shown, reason: 'the same turns, as they were');
+    expect(chat.olderState.value, HistoryState.end);
+
+    // A page that does not reach what is shown takes its place.
+    backend.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(
+          items: [_item(30), _item(31)],
+          hasMore: true,
+          nextBefore: 30,
+        ),
+      ),
+    );
+    await chat.ensureLoaded(refresh: true);
+    expect(chat.turns.map((t) => t.turnId), [30, 31]);
+    expect(chat.olderState.value, HistoryState.idle);
+    backend.historyPages.add(
+      RequestSuccess(AssistantHistoryPage(items: [_item(29)], hasMore: false)),
+    );
+    await chat.loadOlder();
+    expect(backend.historyBefore.last, 30);
+  });
+
+  test('the first page loads more from before itself, though a question '
+      'asked meanwhile is in it', () async {
+    chat.send('질문');
+    backend.last.add(_snapshot(2));
+    await _settle();
+    final asked = chat.recent.single;
+    backend.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(
+          items: [
+            _item(1),
+            AssistantHistoryItem(
+              turnId: 2,
+              clientMessageId: asked.clientMessageId,
+              userText: '질문',
+              status: 'RUNNING',
+              parts: const [],
+            ),
+          ],
+          hasMore: true,
+          nextBefore: 1,
+        ),
+      ),
+    );
+    await chat.ensureLoaded(refresh: true);
+    expect(chat.recent.map((t) => t.turnId), [1, 2]);
+    expect(chat.recent.last, asked);
+    expect(chat.olderState.value, HistoryState.idle);
+    await chat.loadOlder();
+    expect(backend.historyBefore.last, 1);
+  });
+
   test('a history that fails to load still lets questions through', () async {
     backend.historyPages.add(RequestFail(null));
     await chat.ensureLoaded();
@@ -715,6 +817,224 @@ void main() {
       expect(turn.widgetInputs['w_calc']?.revision, 7);
       await refresh(_volume(600, 6));
       expect(runtime.value('volume'), 2500, reason: 'older than what was kept');
+    });
+
+    test('on another phone shows here unless it is older, from here, or '
+        'changed here and not saved yet', () async {
+      final turn = await loadCalculator(inputs: {'w_calc': _volume(1800, 3)});
+      final runtime = _draw(chat, turn);
+      await chat.opened();
+      final live = backend.live.single;
+
+      live.add(
+        LiveWidgetInputs(
+          turnId: 7,
+          widgetId: 'w_calc',
+          inputs: _volume(2000, 4),
+          deviceId: 'tablet',
+        ),
+      );
+      await _settle();
+      expect(runtime.value('volume'), 2000);
+      expect(turn.widgetInputs['w_calc']?.revision, 4);
+
+      live
+        ..add(
+          LiveWidgetInputs(
+            turnId: 7,
+            widgetId: 'w_calc',
+            inputs: _volume(900, 2),
+            deviceId: 'tablet',
+          ),
+        )
+        ..add(
+          LiveWidgetInputs(
+            turnId: 7,
+            widgetId: 'w_calc',
+            inputs: _volume(900, 5),
+            deviceId: chat.deviceId,
+          ),
+        );
+      await _settle();
+      expect(runtime.value('volume'), 2000, reason: 'older, or sent from here');
+      expect(turn.widgetInputs['w_calc']?.revision, 5);
+
+      backend.saveResults.add(RequestSuccess(7));
+      runtime.set('volume', 2500);
+      live.add(
+        LiveWidgetInputs(
+          turnId: 7,
+          widgetId: 'w_calc',
+          inputs: _volume(600, 6),
+          deviceId: 'tablet',
+        ),
+      );
+      await _settle();
+      expect(runtime.value('volume'), 2500, reason: 'the change here is newer');
+      await _wait();
+      expect(backend.saved.single.$3['state'], {'volume': 2500, 'hours': 8});
+      expect(turn.widgetInputs['w_calc']?.revision, 7);
+
+      // A refreshed history with what was kept meanwhile elsewhere.
+      backend.historyPages.add(
+        RequestSuccess(
+          AssistantHistoryPage(
+            items: [
+              _calculatorTurn(7, inputs: {'w_calc': _volume(3000, 8)}),
+            ],
+            hasMore: false,
+          ),
+        ),
+      );
+      await chat.ensureLoaded(refresh: true);
+      expect(runtime.value('volume'), 3000);
+    });
+  });
+
+  group('the live events', () {
+    test('catch up with the history when joined, and follow a question '
+        'asked on another phone', () async {
+      await chat.opened();
+      expect(backend.historyReads, 1);
+      final live = backend.live.single;
+      live.add(const LiveHello(latestTurnId: 11));
+      await _settle();
+      expect(backend.historyReads, 2, reason: 'what came before joining');
+
+      live.add(
+        LiveTurn(
+          AssistantHistoryItem(
+            turnId: 12,
+            clientMessageId: 'phone-1',
+            userText: '다른 폰에서 한 질문',
+            status: 'RUNNING',
+            parts: const [],
+            createdAt: DateTime(2026, 12, 22, 9),
+          ),
+        ),
+      );
+      await _settle();
+      final turn = chat.recent.single;
+      expect(turn.userText, '다른 폰에서 한 질문');
+      expect(turn.running, isTrue);
+      expect(signals.whereType<ArrivedSignal>().single.turn, turn);
+      expect((backend.last.kind, backend.last.turnId), ('follow', 12));
+
+      backend.last.add(_snapshot(12, {0: const TextPart('답이에요')}));
+      backend.last.add(const DoneEvent(turnId: 12, status: 'COMPLETED'));
+      await _settle();
+      expect(turn.phase, TurnPhase.finished);
+      expect((turn.partAt(0)! as TextPart).text, '답이에요');
+    });
+
+    test('leave out a question asked here, or one shown already', () async {
+      await chat.opened();
+      chat.send('여기서 한 질문');
+      final asked = chat.recent.single;
+      backend.last.add(_snapshot(20));
+      await _settle();
+      final calls = backend.calls.length;
+
+      backend.live.single
+        ..add(
+          LiveTurn(
+            AssistantHistoryItem(
+              turnId: 20,
+              clientMessageId: asked.clientMessageId,
+              userText: '여기서 한 질문',
+              status: 'RUNNING',
+              parts: const [],
+            ),
+          ),
+        )
+        ..add(
+          LiveTurn(
+            AssistantHistoryItem(
+              turnId: 19,
+              clientMessageId: 'phone-old',
+              userText: '예전 질문',
+              status: 'RUNNING',
+              parts: const [],
+            ),
+          ),
+        );
+      await _settle();
+      expect(chat.recent, [asked]);
+      expect(backend.calls, hasLength(calls));
+    });
+
+    test('wait for the answer coming here before following others, '
+        'one by one', () async {
+      await chat.opened();
+      chat.send('첫 질문');
+      backend.last.add(_snapshot(30));
+      await _settle();
+      final calls = backend.calls.length;
+      for (final id in [31, 32]) {
+        backend.live.single.add(
+          LiveTurn(
+            AssistantHistoryItem(
+              turnId: id,
+              clientMessageId: 'phone-$id',
+              userText: '다른 폰 질문 $id',
+              status: 'RUNNING',
+              parts: const [],
+            ),
+          ),
+        );
+      }
+      await _settle();
+      expect(chat.recent, hasLength(3));
+      expect(backend.calls, hasLength(calls), reason: 'still on the first');
+
+      backend.last.add(const DoneEvent(turnId: 30, status: 'COMPLETED'));
+      await _settle();
+      expect((backend.last.kind, backend.last.turnId), ('follow', 31));
+      backend.last.add(_snapshot(31, {0: const TextPart('답')}));
+      backend.last.add(const DoneEvent(turnId: 31, status: 'COMPLETED'));
+      await _settle();
+      expect((backend.last.kind, backend.last.turnId), ('follow', 32));
+    });
+
+    test('join again after a break, and stop with the screen', () async {
+      await chat.opened();
+      backend.live.single.close();
+      await _wait();
+      expect(backend.live, hasLength(2), reason: 'joined again');
+
+      chat.left();
+      await _settle();
+      expect(backend.live.last.hasListener, isFalse);
+      await _wait();
+      expect(backend.live, hasLength(2));
+    });
+
+    test('stop while the app is away and join again on return', () async {
+      await chat.opened();
+      chat.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await _settle();
+      expect(backend.live.single.hasListener, isFalse);
+
+      chat.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(backend.live, hasLength(2));
+      expect(backend.live.last.hasListener, isTrue);
+    });
+
+    test('are not asked for again from a server without them until the '
+        'chat opens anew', () async {
+      await chat.opened();
+      backend.live.single
+        ..addError(
+          const AssistantStreamException(AssistantStreamFailure.notFound),
+        )
+        ..close();
+      await _wait();
+      expect(backend.live, hasLength(1));
+
+      chat.left();
+      backend.liveRefused = true;
+      await chat.opened();
+      expect(backend.live, hasLength(1), reason: 'a backend without them');
     });
   });
 }

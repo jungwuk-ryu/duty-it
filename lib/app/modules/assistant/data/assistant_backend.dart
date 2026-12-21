@@ -1,5 +1,6 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_stream_client.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_live_event.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 
@@ -41,6 +42,9 @@ abstract interface class AssistantBackend {
     required Map<String, Object?> inputs,
     String? deviceId,
   });
+
+  /// What happens in the user's conversation from now on, on any phone.
+  Stream<AssistantLiveEvent> events();
 
   Future<RequestResult<AssistantMemories>> memories();
 
@@ -133,6 +137,9 @@ class ApiAssistantBackend implements AssistantBackend {
     inputs: inputs,
     deviceId: deviceId,
   );
+
+  @override
+  Stream<AssistantLiveEvent> events() => _streams.events();
 
   @override
   Future<RequestResult<AssistantMemories>> memories() =>

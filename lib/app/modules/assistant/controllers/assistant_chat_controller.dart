@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/controllers/widget_input_sync.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_stream_client.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_live_event.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
@@ -22,6 +23,14 @@ sealed class ChatSignal {
 /// A question was just asked: bring it to the top of the screen.
 final class AskedSignal extends ChatSignal {
   const AskedSignal(this.turn);
+
+  final ChatTurn turn;
+}
+
+/// A question was asked on another of the user's phones, and its answer is
+/// coming here too.
+final class ArrivedSignal extends ChatSignal {
+  const ArrivedSignal(this.turn);
 
   final ChatTurn turn;
 }
@@ -79,6 +88,7 @@ class AssistantChatController extends GetxController
     this.pageSize = 20,
     this.stopTimeout = const Duration(seconds: 12),
     this.widgetSaveDelay = const Duration(milliseconds: 700),
+    this.liveRetryDelays = defaultLiveRetryDelays,
   }) : retryDelays = retryDelays ?? defaultRetryDelays;
 
   static const defaultRetryDelays = [
@@ -96,6 +106,16 @@ class AssistantChatController extends GetxController
     Duration(seconds: 4),
     Duration(seconds: 8),
     Duration(seconds: 12),
+  ];
+
+  /// How long to wait each time the live events broke, the last again and
+  /// again while the chat stays open.
+  static const defaultLiveRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 3),
+    Duration(seconds: 8),
+    Duration(seconds: 20),
+    Duration(seconds: 45),
   ];
 
   static const failedText = '앗.. 답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
@@ -119,6 +139,7 @@ class AssistantChatController extends GetxController
 
   /// How long after the user last changed a widget it is saved.
   final Duration widgetSaveDelay;
+  final List<Duration> liveRetryDelays;
 
   /// This app run, as the server tells the user's other phones where a
   /// change came from: one that came from here is not taken in again.
@@ -228,6 +249,7 @@ class AssistantChatController extends GetxController
     _generation++;
     unawaited(_subscription?.cancel());
     _subscription = null;
+    _stopListening();
     _inputs.close();
     composer.dispose();
     unawaited(_signals.close());
@@ -251,10 +273,29 @@ class AssistantChatController extends GetxController
   static bool _missing(RequestFail fail) => fail.response?.statusCode == 404;
 
   /// The chat screen opened: the turn kept at the top since the last visit
-  /// lets go once its answer has ended, and the history catches up.
+  /// lets go once its answer has ended, the history catches up, and what
+  /// happens on the user's other phones shows as it does. Each call is
+  /// matched by [left].
   Future<void> opened() {
     if (pinned.value case final turn? when !turn.running) pinned.value = null;
+    if (isClosed) return Future.value();
+    _viewers++;
+    // A server that had no live events before may have them now.
+    _liveRefused = false;
+    _listen();
     return ensureLoaded();
+  }
+
+  /// The chat screen closed.
+  void left() {
+    if (_viewers > 0) _viewers--;
+    if (_viewers == 0) _stopListening();
+  }
+
+  /// Keeps [turn] at the top while its answer grows below it, as a question
+  /// asked here.
+  void pin(ChatTurn turn) {
+    if (!isClosed) pinned.value = turn;
   }
 
   // ---------- History ----------
@@ -296,6 +337,25 @@ class AssistantChatController extends GetxController
   /// app already has (and their state) and those the page does not have yet.
   void _merge(AssistantHistoryPage page) {
     final known = {for (final turn in turns) turn.clientMessageId: turn};
+    // A page that reaches back into what is shown, as when the history
+    // catches up after a while away: the turns shown before it stay, and so
+    // does where to load more from, instead of the list losing what the user
+    // scrolled up to.
+    final oldest = page.items.isEmpty ? null : page.items.first.turnId;
+    final shownNewest = turns
+        .map((turn) => turn.turnId)
+        .nonNulls
+        .fold<int?>(null, (newest, id) => max(newest ?? id, id));
+    final joins =
+        page.hasMore &&
+        oldest != null &&
+        shownNewest != null &&
+        oldest <= shownNewest;
+    final before = [
+      if (joins)
+        for (final turn in turns)
+          if (turn.turnId case final id? when id < oldest) turn,
+    ];
     final merged = <ChatTurn>[];
     for (final item in page.items) {
       final existing = known.remove(item.clientMessageId);
@@ -336,11 +396,14 @@ class AssistantChatController extends GetxController
       final id = turn.turnId;
       if (id == null || newest == null || id > newest) merged.add(turn);
     }
-    older.clear();
+    older.assignAll(before.reversed);
     recent.assignAll(merged);
-    _hasMore = page.hasMore;
-    _nextBefore = page.nextBefore;
-    olderState.value = _hasMore ? HistoryState.idle : HistoryState.end;
+    // Where to load more from: before the oldest turn shown.
+    if (before.isEmpty) {
+      _hasMore = page.hasMore;
+      _nextBefore = page.nextBefore;
+      olderState.value = _hasMore ? HistoryState.idle : HistoryState.end;
+    }
 
     // An answer still being written, from before the app last closed.
     final last = merged.isEmpty ? null : merged.last;
@@ -476,6 +539,16 @@ class AssistantChatController extends GetxController
   void _release(ChatTurn turn) {
     _stopTimer?.cancel();
     if (active.value == turn) active.value = null;
+    // Questions asked on other phones while this answer came, in turn.
+    if (isClosed || active.value != null) return;
+    while (_queued.isNotEmpty) {
+      final next = _queued.removeAt(0);
+      if (next.running && recent.contains(next)) {
+        _attempt = 0;
+        _run(next);
+        return;
+      }
+    }
   }
 
   void _onEvent(ChatTurn turn, AssistantStreamEvent event) {
@@ -860,6 +933,145 @@ class AssistantChatController extends GetxController
     return null;
   }
 
+  // ---------- Other phones ----------
+
+  /// How many chat screens are open on this conversation.
+  int _viewers = 0;
+  StreamSubscription<AssistantLiveEvent>? _live;
+  Timer? _liveTimer;
+  int _liveAttempt = 0;
+  int _liveGeneration = 0;
+
+  /// The server has no live events, or would not take this account: tried
+  /// again when the chat opens next.
+  bool _liveRefused = false;
+
+  /// Questions asked on other phones, to follow once the answer coming now
+  /// has ended, oldest first.
+  final _queued = <ChatTurn>[];
+
+  void _listen() {
+    if (isClosed ||
+        _viewers == 0 ||
+        _pausedAt != null ||
+        _liveRefused ||
+        _live != null ||
+        _liveTimer != null) {
+      return;
+    }
+    final generation = ++_liveGeneration;
+    final Stream<AssistantLiveEvent> stream;
+    try {
+      stream = backend.events();
+    } catch (_) {
+      _liveRefused = true;
+      return;
+    }
+    _live = stream.listen(
+      (event) {
+        if (generation == _liveGeneration) _onLive(event);
+      },
+      onError: (Object error) {
+        if (generation == _liveGeneration) _onLiveBroken(error);
+      },
+      onDone: () {
+        if (generation == _liveGeneration) _onLiveBroken(null);
+      },
+      cancelOnError: true,
+    );
+  }
+
+  void _stopListening() {
+    _liveGeneration++;
+    _liveTimer?.cancel();
+    _liveTimer = null;
+    unawaited(_live?.cancel());
+    _live = null;
+  }
+
+  void _onLiveBroken(Object? error) {
+    _live = null;
+    if (isClosed || _viewers == 0) return;
+    if (error is AssistantStreamException && !error.retryable) {
+      _liveRefused = true;
+      return;
+    }
+    // Closed as it does now and then, or broken: joined again, and what
+    // happened meanwhile comes with the history then.
+    final delay =
+        liveRetryDelays[min(_liveAttempt, liveRetryDelays.length - 1)];
+    _liveAttempt++;
+    _liveTimer = Timer(delay, () {
+      _liveTimer = null;
+      _listen();
+    });
+  }
+
+  void _onLive(AssistantLiveEvent event) {
+    switch (event) {
+      case LiveHello():
+        _liveAttempt = 0;
+        unawaited(_catchUp());
+      case LiveTurn(:final item):
+        _onArrived(item);
+      case LiveWidgetInputs(
+        :final turnId,
+        :final widgetId,
+        :final inputs,
+        deviceId: final from,
+      ):
+        final turn = _turnById(turnId);
+        // A turn not shown yet brings what was put in with the history.
+        if (turn == null) return;
+        if (from == deviceId) {
+          _widgetSaved(turnId, widgetId, inputs.revision);
+        } else {
+          _takeWidgetInputs(turn, widgetId, inputs);
+        }
+    }
+  }
+
+  /// Joined the live events: what happened while not joined shows, and an
+  /// answer being written elsewhere is followed.
+  Future<void> _catchUp() async {
+    final loading = _loading;
+    if (loading != null) await loading;
+    if (isClosed) return;
+    await ensureLoaded(refresh: true);
+  }
+
+  /// A question was asked, here or on another phone.
+  void _onArrived(AssistantHistoryItem item) {
+    if (isClosed) return;
+    for (final turn in turns) {
+      if (turn.clientMessageId == item.clientMessageId ||
+          turn.turnId == item.turnId) {
+        return;
+      }
+    }
+    // Older than what shows: the history has it.
+    final newest = latest?.turnId;
+    if (newest != null && item.turnId < newest) return;
+    final turn = ChatTurn(
+      clientMessageId: item.clientMessageId,
+      userText: item.userText,
+      turnId: item.turnId,
+      screen: item.screen,
+      ref: item.ref,
+      createdAt: item.createdAt?.toLocal(),
+      live: true,
+      phase: TurnPhase.streaming,
+    );
+    recent.add(turn);
+    if (!_signals.isClosed) _signals.add(ArrivedSignal(turn));
+    if (active.value == null) {
+      _attempt = 0;
+      _run(turn);
+    } else {
+      _queued.add(turn);
+    }
+  }
+
   // ---------- App lifecycle ----------
 
   @override
@@ -867,11 +1079,14 @@ class AssistantChatController extends GetxController
     switch (state) {
       case AppLifecycleState.paused || AppLifecycleState.hidden:
         _pausedAt ??= DateTime.now();
-        // What the user just put in a widget goes before the app sleeps.
+        // What the user just put in a widget goes before the app sleeps;
+        // what happens elsewhere meanwhile comes with the history on return.
         _inputs.flush();
+        _stopListening();
       case AppLifecycleState.resumed:
         final pausedAt = _pausedAt;
         _pausedAt = null;
+        _listen();
         final turn = active.value;
         if (isClosed || turn == null || !turn.running) return;
         // The system may have closed the connection meanwhile, without

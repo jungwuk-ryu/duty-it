@@ -102,6 +102,7 @@ class _AssistantViewState extends State<AssistantView> {
   @override
   void dispose() {
     _accountWorker?.dispose();
+    _leave();
     unawaited(_signals?.cancel());
     _scroll.dispose();
     _focus.dispose();
@@ -119,8 +120,18 @@ class _AssistantViewState extends State<AssistantView> {
     super.dispose();
   }
 
+  /// The chat this screen told it opened, until it tells it it left.
+  AssistantChatController? _watching;
+
+  void _leave() {
+    final watching = _watching;
+    _watching = null;
+    if (watching != null && !watching.isClosed) watching.left();
+  }
+
   void _bind(AssistantChatController? chat) {
     if (identical(chat, _chat) && _handlers != null) return;
+    _leave();
     unawaited(_signals?.cancel());
     _signals = null;
     _chat = chat;
@@ -154,7 +165,9 @@ class _AssistantViewState extends State<AssistantView> {
     );
     _signals = chat.signals.listen(_onSignal);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && identical(_chat, chat)) unawaited(chat.opened());
+      if (!mounted || !identical(_chat, chat) || _watching != null) return;
+      _watching = chat;
+      unawaited(chat.opened());
     });
   }
 
@@ -165,6 +178,13 @@ class _AssistantViewState extends State<AssistantView> {
     switch (signal) {
       case AskedSignal():
         unawaited(_revealLatest());
+      case ArrivedSignal(:final turn):
+        // Asked on another phone: it comes up as if asked here, unless the
+        // user is reading further up.
+        if (_nearEnd && identical(_chat?.recent.lastOrNull, turn)) {
+          _chat?.pin(turn);
+          unawaited(_revealLatest());
+        }
       case ToastSignal(:final message):
         _showToast(message);
     }

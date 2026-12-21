@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/modules/assistant/data/assistant_stream_client.dart';
 import 'package:duty_it/app/modules/assistant/data/sse_decoder.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_live_event.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,6 +118,74 @@ void main() {
     });
   });
 
+  group('AssistantLiveEvent', () {
+    AssistantLiveEvent? read(String event, Object? data) =>
+        AssistantLiveEvent.fromSse(
+          SseMessage(event: event, data: jsonEncode(data)),
+        );
+
+    test('reads a question asked and what was put in a widget', () {
+      final hello =
+          read('hello', {
+                'latestTurnId': 9,
+                'runningTurnId': null,
+                'heartbeatSeconds': 15,
+              })!
+              as LiveHello;
+      expect((hello.latestTurnId, hello.runningTurnId), (9, null));
+
+      final turn =
+          read('turn', {
+                'turnId': 10,
+                'clientMessageId': 'app.x.1',
+                'userText': '국시 일정',
+                'screen': 'JOBS',
+                'status': 'RUNNING',
+                'createdAt': '2026-12-22T09:00:00',
+              })!
+              as LiveTurn;
+      expect(turn.item.turnId, 10);
+      expect(turn.item.clientMessageId, 'app.x.1');
+      expect(turn.item.userText, '국시 일정');
+      expect(turn.item.screen, 'JOBS');
+      expect(turn.item.status, 'RUNNING');
+      expect(turn.item.parts, isEmpty);
+
+      final inputs =
+          read('widget_inputs', {
+                'turnId': 10,
+                'widgetId': 'w_quiz',
+                'inputs': {
+                  'quizzes': {
+                    'root': {
+                      'answers': {'q1': 'X'},
+                    },
+                  },
+                },
+                'revision': 3,
+                'updatedAt': '2026-12-22T09:01:00',
+                'deviceId': 'app-tablet',
+              })!
+              as LiveWidgetInputs;
+      expect((inputs.turnId, inputs.widgetId), (10, 'w_quiz'));
+      expect(inputs.inputs.revision, 3);
+      expect(inputs.inputs.inputs['quizzes'], isA<Map>());
+      expect(inputs.deviceId, 'app-tablet');
+    });
+
+    test('ignores what it cannot read, and what it does not know', () {
+      expect(read('turn', {'turnId': 10}), isNull);
+      expect(read('widget_inputs', {'turnId': 10, 'widgetId': 'w'}), isNull);
+      expect(read('memory_changed', {'id': 1}), isNull);
+      expect(
+        AssistantLiveEvent.fromSse(
+          const SseMessage(event: 'hello', data: 'not json'),
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('AssistantStreamClient', () {
     late HttpServer server;
     late List<HttpRequest> requests;
@@ -188,6 +257,19 @@ void main() {
         DoneEvent,
       ]);
       expect((events.last as DoneEvent).quota?.remaining, 29);
+    });
+
+    test('reads the live events, ping by ping', () async {
+      handle = (request) => sse(request, [
+        'event:hello\ndata:{"latestTurnId":4,"runningTurnId":null}\n\n',
+        ': ping\n\n',
+        'event:turn\ndata:{"turnId":5,"clientMessageId":"c-5","userText":"질문","status":"RUNNING"}\n\n',
+        'event:someday\ndata:{}\n\n',
+      ]);
+      final events = await client().events().toList();
+      expect(requests.single.method, 'GET');
+      expect(requests.single.uri.path, '/api/v1/assistant/events');
+      expect(events.map((e) => e.runtimeType), [LiveHello, LiveTurn]);
     });
 
     test('signs in again once when the token is turned down', () async {
