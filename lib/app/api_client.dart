@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
@@ -942,6 +943,145 @@ class ApiClient extends GetConnect {
   /// 조회수 증가 (/views/{eventId}) - PATCH (204)
   Future<void> increaseViewCount(int eventId) async {
     await _send(() => patch('/v1/views/$eventId', null), map: (_) => true);
+  }
+
+  // ---------- Assistant ----------
+
+  /// The API's base address, for requests this client does not send itself.
+  String? get serverBaseUrl => httpClient.baseUrl;
+
+  /// A bearer token for the signed-in user, for requests sent around
+  /// GetConnect, such as the assistant's streams. [refresh] signs in again
+  /// first, after the server turned the last token down. Null for a guest,
+  /// or when the account changed meanwhile.
+  Future<String?> accessToken({bool refresh = false}) async {
+    final uid = _currentUser()?.uid;
+    if (uid == null) return null;
+    if (refresh || uid != _tokenUid || _token == null) {
+      await loginAndRefreshToken();
+    } else if (_loginUid == uid && _loginFuture != null) {
+      await _loginFuture;
+    }
+    if (_currentUser()?.uid != uid || _tokenUid != uid) return null;
+    return _token;
+  }
+
+  static Object? _jsonBody(Response rp) {
+    final text = rp.bodyString;
+    if (text == null || text.isEmpty) return null;
+    return json.decode(text);
+  }
+
+  /// AI 비서 상태 (/assistant/status) - GET
+  Future<RequestResult<AssistantStatus>> getAssistantStatus({
+    String? screen,
+    String? ref,
+  }) => _send(
+    () => get(
+      '/v1/assistant/status',
+      query: _cleanQuery({'screen': screen, 'ref': ref}),
+    ),
+    map: (rp) => AssistantStatus.fromJson(_jsonBody(rp)),
+  );
+
+  /// AI 비서 대화 기록 (/assistant/messages) - GET, 오래된 것부터
+  Future<RequestResult<AssistantHistoryPage>> getAssistantHistory({
+    int? before,
+    int size = 20,
+  }) => _send(
+    () => get(
+      '/v1/assistant/messages',
+      query: _cleanQuery({'before': before, 'size': size}),
+    ),
+    map: (rp) => AssistantHistoryPage.fromJson(_jsonBody(rp)),
+  );
+
+  /// AI 비서 답 멈추기 (/assistant/turns/{turnId}/cancel) - POST
+  Future<RequestResult<bool>> cancelAssistantTurn(int turnId) => _send(
+    () => post('/v1/assistant/turns/$turnId/cancel', null),
+    map: (rp) => asBool(asJsonMap(_jsonBody(rp))?['cancelled']) ?? false,
+  );
+
+  /// AI 비서 답 평가 (/assistant/turns/{turnId}/feedback) - PUT (204)
+  Future<RequestResult<bool>> setAssistantFeedback(
+    int turnId, {
+    required String? feedback,
+    String? reason,
+  }) => _send(
+    () => put('/v1/assistant/turns/$turnId/feedback', {
+      'feedback': feedback,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    }),
+    map: (_) => true,
+  );
+
+  /// AI 비서 기억 목록 (/assistant/memories) - GET
+  Future<RequestResult<AssistantMemories>> getAssistantMemories() => _send(
+    () => get('/v1/assistant/memories'),
+    map: (rp) => AssistantMemories.fromJson(_jsonBody(rp)),
+  );
+
+  /// AI 비서 기억 추가 (/assistant/memories) - POST (201)
+  Future<RequestResult<AssistantMemory>> addAssistantMemory({
+    required String category,
+    required String content,
+  }) => _send(
+    () => post('/v1/assistant/memories', {
+      'category': category,
+      'content': content,
+    }),
+    map: (rp) =>
+        AssistantMemory.fromJson(_jsonBody(rp)) ??
+        (throw const FormatException('memory')),
+  );
+
+  /// AI 비서 기억 고치기 (/assistant/memories/{memoryId}) - PATCH
+  Future<RequestResult<AssistantMemory>> updateAssistantMemory(
+    int memoryId, {
+    String? category,
+    String? content,
+  }) => _send(
+    () => patch('/v1/assistant/memories/$memoryId', {
+      'category': ?category,
+      'content': ?content,
+    }),
+    map: (rp) =>
+        AssistantMemory.fromJson(_jsonBody(rp)) ??
+        (throw const FormatException('memory')),
+  );
+
+  /// AI 비서 기억 지우기 (/assistant/memories/{memoryId}) - DELETE (204)
+  Future<RequestResult<bool>> deleteAssistantMemory(int memoryId) => _send(
+    () => delete('/v1/assistant/memories/$memoryId'),
+    map: (_) => true,
+  );
+
+  /// AI 비서 기억 모두 지우기 (/assistant/memories) - DELETE (204)
+  Future<RequestResult<bool>> deleteAllAssistantMemories() => _send(
+    () => delete('/v1/assistant/memories'),
+    map: (_) => true,
+  );
+
+  /// AI 비서 기억 켜기·끄기 (/assistant/memories/settings) - PUT (204)
+  Future<RequestResult<bool>> setAssistantMemoryEnabled(bool enabled) => _send(
+    () => put('/v1/assistant/memories/settings', {'enabled': enabled}),
+    map: (_) => true,
+  );
+
+  static final _assistantActionId = RegExp(r'^[A-Za-z0-9_-]{8,40}$');
+
+  /// AI 비서 버튼 실행 (/assistant/actions/{actionId}) - POST
+  Future<RequestResult<AssistantActionResult>> runAssistantAction(
+    String actionId,
+  ) {
+    // An id from an answer goes into the path only as the server shapes it.
+    if (!_assistantActionId.hasMatch(actionId)) {
+      return Future.value(RequestFail(null));
+    }
+    return _send(
+      () => post('/v1/assistant/actions/$actionId', null),
+      map: (rp) => AssistantActionResult.fromJson(_jsonBody(rp), actionId),
+    );
   }
 }
 
