@@ -883,6 +883,38 @@ void main() {
       final rule = tester.getTopLeft(rules.last).dy;
       final second = tester.getTopLeft(findText('둘째 공고')).dy;
       expect(rule, inExclusiveRange(second, event));
+
+      // One the server could not fill in takes no room and draws no line.
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_gone',
+        'state': {},
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'job_card', 'ref': 'job:404'},
+            {
+              'type': 'entity_list',
+              'items': [
+                {'ref': 'job:1'},
+                {'ref': 'job:2'},
+              ],
+            },
+            {'type': 'job_card', 'ref': 'job:405'},
+            {'type': 'event_card', 'ref': 'event:9'},
+          ],
+        },
+        'entities': {
+          'job:1': job('첫 공고'),
+          'job:2': job('둘째 공고'),
+          'event:9': {'title': '봄 학술대회', 'typeName': '학술대회'},
+        },
+      });
+      expect(rules, findsNWidgets(2));
+      expect(
+        tester.getTopLeft(rules.first).dy,
+        greaterThan(tester.getTopLeft(findText('첫 공고')).dy),
+      );
     });
 
     testWidgets('a fold asks to be in sight once it has opened', (

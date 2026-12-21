@@ -326,6 +326,8 @@ class _NodeBuilder {
       final hasRule = node.containsKey('visible');
       final shown = runtime.visible(node);
       if (!hasRule && !shown) continue;
+      // A posting or the like the server could not fill in takes no room.
+      if (_noEntities(node)) continue;
       Widget item = build(node, childPath, depth + 1);
       final rows = stacked && _entityRows(node);
       if (rows && afterRows) {
@@ -363,6 +365,19 @@ class _NodeBuilder {
     mainAxisSize: MainAxisSize.min,
     children: _children(raw, path, depth, gap: gap, stacked: true),
   );
+
+  /// Whether [node] is for postings, events and the like, and none of
+  /// those it names came with the answer.
+  bool _noEntities(Map<String, dynamic> node) => switch (node['type']) {
+    'event_card' ||
+    'job_card' ||
+    'company_card' ||
+    'volunteer_card' => EntityItem.of(document, node['ref']) == null,
+    'entity_list' => !asJsonList(
+      node['items'],
+    ).any((raw) => EntityItem.of(document, asJsonMap(raw)?['ref']) != null),
+    _ => false,
+  };
 
   /// Whether [node] shows postings, events and the like as rows.
   static bool _entityRows(Map<String, dynamic> node) => switch (node['type']) {
