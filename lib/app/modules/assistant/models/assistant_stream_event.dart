@@ -64,8 +64,13 @@ sealed class AssistantStreamEvent {
           message: asText(json['message'])?.trim() ?? '',
           retryAfterSeconds: asInt(json['retryAfterSeconds']),
         );
+      default:
+        // A part of a newer kind, in its slot, as the text the server made
+        // of it; skipped when it made none.
+        final parsed = TurnPart.fromJson({...json, 'type': message.event});
+        if (part == null || parsed == null) return null;
+        return PartEvent(part, parsed);
     }
-    return null;
   }
 }
 

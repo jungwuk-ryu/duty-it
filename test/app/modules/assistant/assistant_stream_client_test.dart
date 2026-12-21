@@ -60,14 +60,45 @@ void main() {
               },
               {'type': 'text', 'text': '이어서', 'part': 2},
               {'type': 'future_kind', 'part': 3},
+              {'type': 'map', 'part': 4, 'fallbackText': '병동 위치: 본관 5층'},
             ],
           }),
         ),
       ) as SnapshotEvent;
       expect(event.turnId, 7);
-      expect(event.parts.keys, [0, 1, 2]);
+      expect(event.parts.keys, [0, 1, 2, 4]);
       expect(event.parts[1], isA<WidgetPart>());
       expect((event.parts[2] as TextPart).text, '이어서');
+      // A part of a newer kind shows as its text, in its own slot.
+      final newer = event.parts[4] as WidgetPart;
+      expect(newer.widget, isNull);
+      expect(newer.fallbackText, '병동 위치: 본관 5층');
+    });
+
+    test('shows a part of a newer kind as the text it comes with', () {
+      final event = AssistantStreamEvent.fromSse(
+        SseMessage(
+          event: 'map',
+          data: jsonEncode({'part': 3, 'pins': [], 'fallbackText': '본관 5층'}),
+        ),
+      );
+      expect(event, isA<PartEvent>());
+      event as PartEvent;
+      expect(event.part, 3);
+      expect((event.value as WidgetPart).fallbackText, '본관 5층');
+      // With no text, or no slot, there is nothing to show.
+      for (final data in [
+        {'part': 3, 'pins': []},
+        {'part': 3, 'fallbackText': '  '},
+        {'fallbackText': '본관 5층'},
+      ]) {
+        expect(
+          AssistantStreamEvent.fromSse(
+            SseMessage(event: 'map', data: jsonEncode(data)),
+          ),
+          isNull,
+        );
+      }
     });
 
     test('ignores what it cannot read', () {

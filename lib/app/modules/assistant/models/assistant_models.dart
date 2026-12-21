@@ -192,7 +192,9 @@ class AssistantStatus {
 sealed class TurnPart {
   const TurnPart();
 
-  /// A part from history or a stream. Unknown types are skipped.
+  /// A part from history or a stream. One of a type from a newer server
+  /// shows as the text the server made of it, as a widget this app cannot
+  /// draw does, and is skipped when the server made none.
   static TurnPart? fromJson(Object? raw) {
     final json = asJsonMap(raw);
     if (json == null) return null;
@@ -216,7 +218,10 @@ sealed class TurnPart {
         code: asText(json['code']) ?? '',
         text: asText(json['text']) ?? '',
       ),
-      _ => null,
+      _ => switch (asText(json['fallbackText'])?.trim()) {
+        final text? when text.isNotEmpty => WidgetPart(null, text),
+        _ => null,
+      },
     };
   }
 }
