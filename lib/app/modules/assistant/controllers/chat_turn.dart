@@ -156,6 +156,16 @@ class ChatTurn extends ChangeNotifier {
     },
   );
 
+  /// The items this answer's widgets show, by their refs, as the server
+  /// filled them in.
+  Map<String, Map<String, dynamic>> get entities => {
+    for (final part in _parts.values)
+      if (part is WidgetPart)
+        for (final MapEntry(:key, :value)
+            in (asJsonMap(part.widget?['entities']) ?? const {}).entries)
+          if (asJsonMap(value) case final data?) key: data,
+  };
+
   /// The plain text of the answer, for copying.
   String get answerText => [
     for (final part in _parts.values)

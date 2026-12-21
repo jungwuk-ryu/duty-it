@@ -132,6 +132,17 @@ class AssistantChatController extends GetxController
 
   /// Buttons that the server carries out, by their id.
   final actions = <String, ActionState>{}.obs;
+
+  /// What the answers here showed of the item [ref] names, as `job:12`: the
+  /// newest that showed it.
+  Map<String, dynamic>? entity(String ref) {
+    for (final turn in [...recent.reversed, ...older]) {
+      final data = turn.entities[ref];
+      if (data != null) return data;
+    }
+    return null;
+  }
+
   final composer = TextEditingController();
 
   final _signals = StreamController<ChatSignal>.broadcast();

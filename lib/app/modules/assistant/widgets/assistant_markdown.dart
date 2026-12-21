@@ -6,7 +6,49 @@
 /// has not ended yet is drawn as it is so far, and with [MarkdownParser.open]
 /// a `**` that has not closed yet already makes what follows bold, so the
 /// text does not show its markup for a moment and then jump.
+///
+/// Given [RefNames], it also puts the items the text names by their refs,
+/// such as `volunteer:288`, by their names, as links to them.
 library;
+
+/// What a text calls the items it names by their refs, such as
+/// `volunteer:288`.
+abstract interface class RefNames {
+  /// What to show in place of [ref], or null to leave it as written.
+  String? nameOf(String ref);
+}
+
+/// An item's ref: a kind and a number, such as `volunteer:288`.
+final _ref = RegExp(r'[a-z][a-z_]*:[0-9]+');
+final _wholeRef = RegExp(r'^[a-z][a-z_]*:[0-9]+$');
+
+/// What may be the start of a ref, up to the end of the text.
+final _refSoFar = RegExp(r'[a-z][a-z_]*(?::[0-9]*)?$');
+
+/// Characters that, just before a ref, make it part of another word or of a
+/// path, and just after it, part of a longer word.
+final _beforeRef = RegExp(r'[A-Za-z0-9_/]');
+final _afterRef = RegExp(r'[A-Za-z0-9_]');
+
+bool _refStartsAt(String text, int index) =>
+    index == 0 || !_beforeRef.hasMatch(text[index - 1]);
+
+bool _refEndsAt(String text, int index) =>
+    index >= text.length || !_afterRef.hasMatch(text[index]);
+
+/// Whether [href] names an item by its ref, as `job:12`, rather than a page.
+bool isRefLink(String href) => _wholeRef.hasMatch(href);
+
+/// [text] with each item it names by ref named as [MarkdownParser] shows
+/// it, for where the text is used as written, as when it is copied.
+String nameRefs(String text, RefNames names) =>
+    text.replaceAllMapped(_ref, (match) {
+      final ref = match[0]!;
+      if (!_refStartsAt(text, match.start) || !_refEndsAt(text, match.end)) {
+        return ref;
+      }
+      return names.nameOf(ref) ?? ref;
+    });
 
 /// A run of text drawn one way.
 class MdRun {
@@ -91,11 +133,15 @@ final class MdTable extends MdBlock {
 
 /// Reads Markdown into blocks.
 class MarkdownParser {
-  const MarkdownParser({this.open = false});
+  const MarkdownParser({this.open = false, this.refs});
 
   /// The text is still arriving: markup that has opened and not closed yet
   /// applies to the rest, instead of showing as written.
   final bool open;
+
+  /// The names of the items the text names by their refs. Without them, refs
+  /// show as written.
+  final RefNames? refs;
 
   static final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})');
   static final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$');
@@ -440,7 +486,9 @@ class MarkdownParser {
     return _runs(tokens);
   }
 
-  List<_Token> _tokenize(String text, bool open) {
+  /// With [label], [text] is a link's label, whose refs stay as written.
+  List<_Token> _tokenize(String text, bool open, {bool label = false}) {
+    final refs = label ? null : this.refs;
     final tokens = <_Token>[];
     final buffer = StringBuffer();
     void flush() {
@@ -493,7 +541,7 @@ class MarkdownParser {
         if (link != null) {
           flush();
           tokens.add(_Token.linkOpen(link.$2));
-          tokens.addAll(_tokenize(link.$1, false));
+          tokens.addAll(_tokenize(link.$1, false, label: true));
           tokens.add(_Token.linkClose());
           i = link.$3;
           continue;
@@ -542,11 +590,38 @@ class MarkdownParser {
         i += count;
         continue;
       }
+      if (refs != null && _isLower(char) && _refStartsAt(text, i)) {
+        final match = _ref.matchAsPrefix(text, i);
+        if (match != null && _refEndsAt(text, match.end)) {
+          // Its last digits may be on their way: shown once it is whole.
+          if (open && match.end == text.length) break;
+          final ref = match[0]!;
+          final name = refs.nameOf(ref);
+          if (name == null) {
+            buffer.write(ref);
+          } else {
+            flush();
+            tokens
+              ..add(_Token.linkOpen(ref))
+              ..add(_Token.text(name))
+              ..add(_Token.linkClose());
+          }
+          i = match.end;
+          continue;
+        }
+        // A ref being written does not show until it is whole.
+        if (open && _refSoFar.matchAsPrefix(text, i) != null) break;
+      }
       buffer.write(char);
       i++;
     }
     flush();
     return tokens;
+  }
+
+  static bool _isLower(String char) {
+    final unit = char.codeUnitAt(0);
+    return unit >= 0x61 && unit <= 0x7A;
   }
 
   static bool _isSpace(String char) => char.trim().isEmpty;

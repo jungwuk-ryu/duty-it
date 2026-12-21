@@ -1,6 +1,8 @@
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
+import 'package:flutter/foundation.dart';
 
 /// An item an answer shows, as the server filled it in: an event, a job
 /// posting, a company or a volunteer program.
@@ -200,4 +202,51 @@ class EntityItem {
   /// What a screen reader says for the row.
   String get spoken =>
       [kindLabel, title, ?byline, ?badge?.text, ...facts].join(', ');
+}
+
+/// What an answer calls the items its text names by their refs, such as
+/// `volunteer:288`: the titles the server gave them for its widgets, or
+/// else what kind of item each is.
+class EntityNames implements RefNames {
+  EntityNames(Map<String, Map<String, dynamic>> entities, {this.elsewhere})
+    : _titles = {
+        for (final MapEntry(:key, :value) in entities.entries)
+          if (_titleOf(value) case final title?) key: title,
+      };
+
+  /// What the chat knows of an item no widget of this answer shows, as
+  /// another answer showed it.
+  final Map<String, dynamic>? Function(String ref)? elsewhere;
+  final Map<String, String> _titles;
+
+  /// What to call an item whose title the app was not given.
+  static const _kinds = {
+    'event': '행사',
+    'job': '채용 공고',
+    'company': '병원',
+    'volunteer': '봉사 활동',
+  };
+
+  static String? _titleOf(Map<String, dynamic>? data) {
+    if (data == null) return null;
+    final title = asText(data['title'] ?? data['name'])?.trim();
+    return title == null || title.isEmpty ? null : title;
+  }
+
+  @override
+  String? nameOf(String ref) {
+    final title = _titles[ref] ?? _titleOf(elsewhere?.call(ref));
+    if (title != null) return title;
+    // One of a kind from a newer server stays as written.
+    return _kinds[EntityRef.parse(ref)?.kind];
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is EntityNames &&
+      other.elsewhere == elsewhere &&
+      mapEquals(other._titles, _titles);
+
+  @override
+  int get hashCode => Object.hash(elsewhere, _titles.length);
 }

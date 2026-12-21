@@ -5,6 +5,8 @@ import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/utils/event_actions.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
@@ -185,7 +187,18 @@ abstract final class AssistantEntities {
     await openLink(url, toast: toast);
   }
 
-  static Future<void> openLink(String url, {required ShowToast toast}) async {
+  /// Opens a link in an answer: a web page, or an item its text names by
+  /// its ref, as `job:12`, with what [find] knows of it.
+  static Future<void> openLink(
+    String url, {
+    required ShowToast toast,
+    Map<String, dynamic>? Function(String ref)? find,
+  }) async {
+    final ref = isRefLink(url) ? EntityRef.parse(url) : null;
+    if (ref != null) {
+      open(EntityItem(ref, find?.call(url) ?? const {}), toast: toast);
+      return;
+    }
     final uri = Uri.tryParse(url);
     if (uri == null ||
         !uri.hasAuthority ||

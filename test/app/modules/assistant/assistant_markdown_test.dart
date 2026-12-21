@@ -2,6 +2,18 @@ import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Names for the refs these tests use.
+class _Names implements RefNames {
+  const _Names(this.names);
+
+  final Map<String, String> names;
+
+  @override
+  String? nameOf(String ref) => names[ref];
+}
+
+const _refs = _Names({'volunteer:288': '심폐소생술 교육', 'job:3': '병동 간호사'});
+
 String _describe(List<MdRun> runs) => runs.map((run) {
   final marks = [
     if (run.has(MdRun.bold)) 'b',
@@ -112,6 +124,64 @@ void main() {
 
   test('escapes computed values', () {
     expect(_describe(inline(escapeMarkdown('**값** [x](y)'))), '**값** [x](y)');
+  });
+
+  group('refs', () {
+    List<MdRun> named(String text, {bool open = false}) =>
+        MarkdownParser(open: open, refs: _refs).inline(text, open: open);
+
+    test('an item named by its ref shows by its name, as a link to it', () {
+      final runs = named('**volunteer:288** — 기간이 길어요');
+      expect(_describe(runs), '[ba:심폐소생술 교육] — 기간이 길어요');
+      expect(runs.first.href, 'volunteer:288');
+      expect(_describe(named('job:3는 내일 마감이에요')), '[a:병동 간호사]는 내일 마감이에요');
+      expect(
+        _describe(named('(job:3, volunteer:288)')),
+        '([a:병동 간호사], [a:심폐소생술 교육])',
+      );
+    });
+
+    test('a ref the names do not know, or with no names, stays as written', () {
+      expect(_describe(named('course:12 와 job:4')), 'course:12 와 job:4');
+      expect(_describe(inline('volunteer:288')), 'volunteer:288');
+    });
+
+    test('stays as written inside a word, a path, code or a link\'s label', () {
+      expect(_describe(named('subjob:3 job:3x')), 'subjob:3 job:3x');
+      expect(_describe(named('dutyit.net/job:3')), 'dutyit.net/job:3');
+      expect(_describe(named('`job:3`')), '[c:job:3]');
+      expect(
+        _describe(named('[job:3](https://dutyit.net/jobs/3)')),
+        '[a:job:3]',
+      );
+    });
+
+    test('a ref still being written shows once it is whole', () {
+      expect(_describe(named('추천: **volunteer:28', open: true)), '추천: ');
+      expect(_describe(named('추천: volun', open: true)), '추천: ');
+      expect(_describe(named('추천: volunteer:', open: true)), '추천: ');
+      expect(
+        _describe(named('추천: volunteer:288 좋아요', open: true)),
+        '추천: [a:심폐소생술 교육] 좋아요',
+      );
+      // Whole at the end of text that is done.
+      expect(_describe(named('추천: volunteer:288')), '추천: [a:심폐소생술 교육]');
+    });
+
+    test('names them in text used as written, as it shows them', () {
+      expect(
+        nameRefs('**volunteer:288** 와 job:3, subjob:3, course:1', _refs),
+        '**심폐소생술 교육** 와 병동 간호사, subjob:3, course:1',
+      );
+    });
+
+    test('tells a link to an item from a link to a page', () {
+      expect(isRefLink('job:12'), isTrue);
+      expect(isRefLink('volunteer:288'), isTrue);
+      expect(isRefLink('https://dutyit.net/jobs/12'), isFalse);
+      expect(isRefLink('job:'), isFalse);
+      expect(isRefLink('Job:12'), isFalse);
+    });
   });
 
   test('trusts only the service\'s own pages', () {

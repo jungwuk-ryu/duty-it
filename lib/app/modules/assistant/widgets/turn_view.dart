@@ -5,7 +5,9 @@ import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_control
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
 import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:duty_it/app/modules/assistant/widgets/thinking_row.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
@@ -186,6 +188,8 @@ class _Answer extends StatelessWidget {
     final activity = turn.activity;
     final visible = turn.hasVisibleOutput;
     final growing = turn.growingSlot;
+    // The text names items by ref: by what the widgets call them.
+    final names = EntityNames(turn.entities, elsewhere: handlers.chat.entity);
     final children = <Widget>[];
     void add(Widget child) {
       if (children.isNotEmpty) children.add(const SizedBox(height: 14));
@@ -218,6 +222,7 @@ class _Answer extends StatelessWidget {
               writing: turn.running && slot == growing,
               caret: turn.running && slot == growing && activity == null,
               onLink: handlers.openLink,
+              refs: names,
               onRevealed: onRevealed,
             ),
           );
@@ -606,7 +611,13 @@ class _AnswerActionsState extends State<AnswerActions> {
               icon: Icons.copy_rounded,
               onPressed: () {
                 HapticFeedback.selectionClick();
-                Clipboard.setData(ClipboardData(text: _turn.answerText));
+                final names = EntityNames(
+                  _turn.entities,
+                  elsewhere: widget.handlers.chat.entity,
+                );
+                Clipboard.setData(
+                  ClipboardData(text: nameRefs(_turn.answerText, names)),
+                );
                 widget.handlers.toast('답을 복사했어요', done: true);
               },
             ),

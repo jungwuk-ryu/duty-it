@@ -147,8 +147,9 @@ class _AssistantViewState extends State<AssistantView> {
         part: part,
         handlers: _handlers!,
       ),
-      openLink: (href) =>
-          unawaited(AssistantEntities.openLink(href, toast: _showToast)),
+      openLink: (href) => unawaited(
+        AssistantEntities.openLink(href, toast: _showToast, find: chat.entity),
+      ),
       keepInView: (target) => unawaited(_keepInView(target)),
     );
     _signals = chat.signals.listen(_onSignal);

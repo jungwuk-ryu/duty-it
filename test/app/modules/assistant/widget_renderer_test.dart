@@ -498,6 +498,31 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     }
 
+    testWidgets('names the items its text names by ref', (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_named',
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'volunteer_card', 'ref': 'volunteer:288'},
+            {'type': 'markdown', 'value': '**volunteer:288** 는 기간이 길어요'},
+          ],
+        },
+        'entities': {
+          'volunteer:288': {'title': '심폐소생술 교육'},
+        },
+      });
+      expect(
+        findTextContaining('심폐소생술 교육 는 기간이 길어요', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        findTextContaining('volunteer:288', findRichText: true),
+        findsNothing,
+      );
+    });
+
     testWidgets('draws every kind of node without failing', (tester) async {
       await pump(tester, {
         'v': 1,

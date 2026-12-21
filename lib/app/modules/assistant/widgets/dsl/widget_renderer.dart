@@ -98,11 +98,17 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
   Widget build(BuildContext context) {
     final runtime = _runtime;
     final fallback = widget.part.fallbackText.trim();
+    // Text in the widget names items by ref: by what the answer calls them.
+    final names = EntityNames({
+      ...widget.turn.entities,
+      ...?runtime?.document.entities,
+    }, elsewhere: widget.handlers.chat.entity);
     if (runtime == null) {
       if (fallback.isNotEmpty) {
         return AssistantMarkdown(
           text: fallback,
           onLink: widget.handlers.openLink,
+          refs: names,
         );
       }
       // Nothing to show in its place: say where it can be seen.
@@ -146,6 +152,7 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
             context: context,
             runtime: runtime,
             handlers: widget.handlers,
+            names: names,
             firstTime: (key) =>
                 widget.turn.live &&
                 widget.turn.shown.add('w${widget.slot}:$key'),
@@ -161,6 +168,7 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
             body = AssistantMarkdown(
               text: fallback,
               onLink: widget.handlers.openLink,
+              refs: names,
             );
           }
           return Padding(
@@ -287,6 +295,7 @@ class _NodeBuilder {
     required this.context,
     required this.runtime,
     required this.handlers,
+    required this.names,
     required this.firstTime,
     this.titledQuiz,
   });
@@ -294,6 +303,9 @@ class _NodeBuilder {
   final BuildContext context;
   final WidgetRuntime runtime;
   final TurnHandlers handlers;
+
+  /// What the answer calls the items its text names by ref.
+  final EntityNames names;
 
   /// The first time [key] shows in a live answer, to play its entrance once.
   final bool Function(String key) firstTime;
@@ -458,6 +470,7 @@ class _NodeBuilder {
           text: runtime.text(node['value'], escape: escapeMarkdown),
           style: AssistantMarkdownStyle.of(context, size: 14.5),
           onLink: handlers.openLink,
+          refs: names,
         );
       case 'badge':
         return Align(

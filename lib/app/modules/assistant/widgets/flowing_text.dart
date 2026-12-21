@@ -378,14 +378,18 @@ class _MarkdownRenderer {
     final colors = style.colors;
     var color = base.color ?? colors.text;
     final href = run.href;
-    final linked = href != null && isTrustedLink(href) && onLink != null;
+    // An item the text names opens like a link to a page, without its
+    // underline.
+    final item = href != null && isRefLink(href);
+    final linked =
+        href != null && (item || isTrustedLink(href)) && onLink != null;
     if (linked) color = colors.link;
     var textStyle = TextStyle(
       fontWeight: run.has(MdRun.bold) ? FontWeight.w700 : null,
       fontStyle: run.has(MdRun.italic) ? FontStyle.italic : null,
       decoration: run.has(MdRun.strike)
           ? TextDecoration.lineThrough
-          : (linked ? TextDecoration.underline : null),
+          : (linked && !item ? TextDecoration.underline : null),
       decorationColor: linked ? colors.link.withValues(alpha: .4) : null,
       color: opacity < 1 ? color.withValues(alpha: color.a * opacity) : color,
     );
@@ -436,11 +440,17 @@ class AssistantMarkdown extends StatefulWidget {
     required this.text,
     this.style,
     this.onLink,
+    this.refs,
   });
 
   final String text;
   final AssistantMarkdownStyle? style;
+
+  /// Opens a link: a page, or an item the text names by its ref.
   final void Function(String href)? onLink;
+
+  /// The names of the items the text names by their refs.
+  final RefNames? refs;
 
   @override
   State<AssistantMarkdown> createState() => _AssistantMarkdownState();
@@ -467,7 +477,7 @@ class _AssistantMarkdownState extends State<AssistantMarkdown> {
     _clearRecognizers();
     final style = widget.style ?? AssistantMarkdownStyle.of(context);
     final renderer = _MarkdownRenderer(style, widget.onLink, _recognizers);
-    const parser = MarkdownParser();
+    final parser = MarkdownParser(refs: widget.refs);
     final chunks = markdownChunks(widget.text);
     return renderer.blocks([
       for (final chunk in chunks) ...parser.parse(chunk),
@@ -487,6 +497,7 @@ class FlowingText extends StatefulWidget {
     this.writing = false,
     this.caret = false,
     this.onLink,
+    this.refs,
     this.onRevealed,
   });
 
@@ -503,7 +514,12 @@ class FlowingText extends StatefulWidget {
 
   /// Shows a caret after the text, while it is being written.
   final bool caret;
+
+  /// Opens a link: a page, or an item the text names by its ref.
   final void Function(String href)? onLink;
+
+  /// The names of the items the text names by their refs, as `job:12`.
+  final RefNames? refs;
 
   /// More of the text showed: the view may keep up with it.
   final VoidCallback? onRevealed;
@@ -553,6 +569,8 @@ class _FlowingTextState extends State<FlowingText>
   @override
   void didUpdateWidget(FlowingText oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // An item the text named came, as with a widget after the text.
+    if (widget.refs != oldWidget.refs) _built.clear();
     final text = widget.text;
     final shown = math.min(_shown.floor(), oldWidget.text.length);
     if (!text.startsWith(oldWidget.text.substring(0, shown))) {
@@ -657,7 +675,10 @@ class _FlowingTextState extends State<FlowingText>
       final last = index == chunks.length - 1;
       Widget built;
       if (last && (growing || fade != null || caret != null)) {
-        final blocks = MarkdownParser(open: growing).parse(chunk);
+        final blocks = MarkdownParser(
+          open: growing,
+          refs: widget.refs,
+        ).parse(chunk);
         built = renderer.blocks(blocks, trailing: caret, fade: fade);
         if (_built.length > index) _built.removeRange(index, _built.length);
       } else if (index < _built.length && _built[index].$1 == chunk) {
@@ -669,6 +690,7 @@ class _FlowingTextState extends State<FlowingText>
           text: chunk,
           style: style,
           onLink: widget.onLink,
+          refs: widget.refs,
         );
         if (_built.length > index) _built.removeRange(index, _built.length);
         _built.add((chunk, built));
