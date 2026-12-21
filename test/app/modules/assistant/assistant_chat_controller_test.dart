@@ -437,6 +437,45 @@ void main() {
     },
   );
 
+  test(
+    'an answer stopped before the server named it is stopped there too',
+    () async {
+      chat.send('질문');
+      final turn = chat.recent.single;
+      final id = backend.last.clientMessageId!;
+      AssistantHistoryPage page(String status, List<TurnPart> parts) =>
+          AssistantHistoryPage(
+            items: [
+              AssistantHistoryItem(
+                turnId: 40,
+                clientMessageId: id,
+                userText: '질문',
+                status: status,
+                parts: parts,
+              ),
+            ],
+            hasMore: false,
+          );
+      // The server took the question, but nothing of it got here.
+      backend.historyPages.add(RequestSuccess(page('RUNNING', const [])));
+      chat.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await _settle();
+      expect(turn.stopped, isTrue);
+      expect(backend.cancelled, [40]);
+      expect(chat.busy, isFalse);
+
+      // Once it ended there, what it kept shows.
+      backend.historyPages.add(
+        RequestSuccess(page('CANCELLED', const [TextPart('앞부분')])),
+      );
+      await chat.ensureLoaded(refresh: true);
+      expect(turn.turnId, 40);
+      expect(turn.stopped, isTrue);
+      expect((turn.partAt(0)! as TextPart).text, '앞부분');
+    },
+  );
+
   test('an answer that never says it stopped is stopped here', () async {
     chat.send('질문');
     backend.last.add(_snapshot(13));

@@ -278,6 +278,14 @@ class AssistantChatController extends GetxController
           if (!_gaveUp(existing) || item.status != 'RUNNING') {
             existing.absorb(item);
           }
+        } else if (existing.turnId == null && existing.stopped) {
+          // Stopped here before the server named it, though the server took
+          // the question: it is stopped there too, or shows what it kept.
+          if (item.status == 'RUNNING') {
+            unawaited(_guard(() => backend.cancel(item.turnId)));
+          } else {
+            existing.absorb(item);
+          }
         } else if (existing.feedback != item.feedback) {
           existing.setFeedback(item.feedback);
         }
@@ -692,6 +700,10 @@ class AssistantChatController extends GetxController
     _detach();
     turn.finish('CANCELLED');
     _release(turn);
+    // Stopped before the server named it: the history says whether the
+    // server took the question, so that its answer stops there too instead
+    // of using up a question and holding the next one back.
+    if (turn.turnId == null) unawaited(ensureLoaded(refresh: true));
   }
 
   // ---------- Ratings and buttons ----------
