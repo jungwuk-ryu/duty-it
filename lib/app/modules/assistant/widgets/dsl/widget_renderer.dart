@@ -107,6 +107,10 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
     final root = document.root;
     final flatten = root['type'] == 'card';
     final quiz = _soleQuiz(root);
+    // Numbers worked out from what the user sets: a calculator.
+    final calculator =
+        document.computed.isNotEmpty &&
+        WidgetDocument.contains(root, const {'slider', 'number_input'});
     final title =
         document.title ??
         _named(flatten ? root['title'] : null) ??
@@ -156,6 +160,8 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
                           ? 'AI로 골랐어요'
                           : quiz != null
                           ? 'AI가 낸 퀴즈'
+                          : calculator
+                          ? 'AI가 만든 계산기'
                           : 'AI로 만들었어요',
                       style: TextStyle(
                         fontSize: 12,

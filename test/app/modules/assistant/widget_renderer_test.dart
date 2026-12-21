@@ -673,6 +673,42 @@ void main() {
       expect(findTextContaining('오답'), findsNothing);
     });
 
+    testWidgets('a calculator says it is one', (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_calc',
+        'title': '수액 주입 속도',
+        'state': {'volume': 1000, 'hours': 8},
+        'computed': {'mlh': 'round(volume / hours, 1)'},
+        'root': {
+          'type': 'column',
+          'children': [
+            {
+              'type': 'slider',
+              'bind': 'volume',
+              'min': 50,
+              'max': 3000,
+              'step': 50,
+              'label': '총 수액량',
+              'unit': 'mL',
+            },
+            {'type': 'stat', 'label': '시간당', 'value': '{{mlh}} mL/h'},
+          ],
+        },
+      });
+      expect(findText('AI가 만든 계산기'), findsOneWidget);
+      expect(findText('125 mL/h'), findsOneWidget);
+
+      // A slider with nothing worked out from it is no calculator.
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_mood',
+        'state': {'mood': 5},
+        'root': {'type': 'slider', 'bind': 'mood', 'min': 1, 'max': 10},
+      });
+      expect(findText('AI로 만들었어요'), findsOneWidget);
+    });
+
     testWidgets('a slider runs in line with its label', (tester) async {
       await pump(tester, {
         'v': 1,
