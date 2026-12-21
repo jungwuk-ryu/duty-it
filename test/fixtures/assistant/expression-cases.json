@@ -1,0 +1,803 @@
+{
+  "today": "2026-12-20",
+  "description": "위젯 표현식 기준 사례. 서버(WidgetExpressions)와 클라이언트가 같은 결과를 내야 한다. expr+result: 계산 결과, expr+error: 문법 오류, expr+canonical: 표준 표기, expr+identifiers: 읽는 이름, template+result: 글 채우기.",
+  "cases": [
+    {
+      "expr": "1 + 2 * 3",
+      "result": 7
+    },
+    {
+      "expr": "(1 + 2) * 3",
+      "result": 9
+    },
+    {
+      "expr": "10 - 4 - 3",
+      "result": 3,
+      "note": "왼쪽부터 계산"
+    },
+    {
+      "expr": "2 * 3 % 4",
+      "result": 2
+    },
+    {
+      "expr": "-2 * 3",
+      "result": -6
+    },
+    {
+      "expr": "2 - -1",
+      "result": 3
+    },
+    {
+      "expr": "7 / 2",
+      "result": 3.5
+    },
+    {
+      "expr": "5 / 0",
+      "result": null,
+      "note": "0으로 나누면 null"
+    },
+    {
+      "expr": "5 % 0",
+      "result": null
+    },
+    {
+      "expr": "-7 % 3",
+      "result": -1,
+      "note": "나머지는 나눠지는 수의 부호를 따른다 (Dart 는 remainder())"
+    },
+    {
+      "expr": "0.1 + 0.2",
+      "result": 0.30000000000000004
+    },
+    {
+      "expr": "1 + null",
+      "result": null,
+      "note": "계산에 null 이 끼면 null"
+    },
+    {
+      "expr": "null * 2",
+      "result": null
+    },
+    {
+      "expr": "'a' * 2",
+      "result": null,
+      "note": "타입이 맞지 않으면 null"
+    },
+    {
+      "expr": "-'a'",
+      "result": null
+    },
+    {
+      "expr": "c1 * v1 / c2",
+      "env": {
+        "c1": 10,
+        "v1": 50,
+        "c2": 2
+      },
+      "result": 250,
+      "note": "희석 계산"
+    },
+    {
+      "expr": "'a' + 'b'",
+      "result": "ab"
+    },
+    {
+      "expr": "'점수: ' + 3",
+      "result": "점수: 3"
+    },
+    {
+      "expr": "1 + 2 + 'a'",
+      "result": "3a"
+    },
+    {
+      "expr": "'a' + 1 + 2",
+      "result": "a12"
+    },
+    {
+      "expr": "null + 'a'",
+      "result": "a",
+      "note": "글자와 이을 때 null 은 빈 글"
+    },
+    {
+      "expr": "\"double\" + 'single'",
+      "result": "doublesingle"
+    },
+    {
+      "expr": "'it\\'s'",
+      "result": "it's"
+    },
+    {
+      "expr": "'' + 1.0",
+      "result": "1",
+      "note": "정수인 숫자는 소수점 없이"
+    },
+    {
+      "expr": "'' + 2.5",
+      "result": "2.5"
+    },
+    {
+      "expr": "'' + 0.0000001",
+      "result": "0.0000001",
+      "note": "지수 표기 없이 보인다"
+    },
+    {
+      "expr": "'' + 1000000000000000 * 1000000",
+      "result": "1000000000000000000000",
+      "note": "큰 수도 지수 표기 없이"
+    },
+    {
+      "expr": "'' + -0",
+      "result": "0"
+    },
+    {
+      "expr": "1 == 1.0",
+      "result": true
+    },
+    {
+      "expr": "1 == '1'",
+      "result": false,
+      "note": "숫자와 글자는 다르다"
+    },
+    {
+      "expr": "'a' != 'b'",
+      "result": true
+    },
+    {
+      "expr": "null == null",
+      "result": true
+    },
+    {
+      "expr": "null == 0",
+      "result": false
+    },
+    {
+      "expr": "[1, 2] == [1, 2]",
+      "result": true
+    },
+    {
+      "expr": "'a' < 'b'",
+      "result": true
+    },
+    {
+      "expr": "2 <= 2",
+      "result": true
+    },
+    {
+      "expr": "1 < 'a'",
+      "result": false,
+      "note": "숫자와 글자의 크기 비교는 false"
+    },
+    {
+      "expr": "null < 1",
+      "result": false
+    },
+    {
+      "expr": "3 > 2 == true",
+      "result": true
+    },
+    {
+      "expr": "!true == false",
+      "result": true
+    },
+    {
+      "expr": "true && 'x'",
+      "result": true,
+      "note": "&&·|| 는 참거짓을 돌려준다"
+    },
+    {
+      "expr": "0 || ''",
+      "result": false
+    },
+    {
+      "expr": "'a' || false",
+      "result": true
+    },
+    {
+      "expr": "!0",
+      "result": true
+    },
+    {
+      "expr": "![]",
+      "result": true
+    },
+    {
+      "expr": "!'a'",
+      "result": false
+    },
+    {
+      "expr": "a && b",
+      "env": {
+        "a": true,
+        "b": null
+      },
+      "result": false
+    },
+    {
+      "expr": "score >= 3 ? '합격' : '불합격'",
+      "env": {
+        "score": 4
+      },
+      "result": "합격"
+    },
+    {
+      "expr": "false ? 1 : true ? 2 : 3",
+      "result": 2
+    },
+    {
+      "expr": "x ? 'yes' : 'no'",
+      "env": {
+        "x": 0
+      },
+      "result": "no"
+    },
+    {
+      "expr": "a.b.c",
+      "env": {
+        "a": {
+          "b": {
+            "c": 5
+          }
+        }
+      },
+      "result": 5
+    },
+    {
+      "expr": "a.x.y",
+      "env": {
+        "a": {}
+      },
+      "result": null
+    },
+    {
+      "expr": "items[1]",
+      "env": {
+        "items": [
+          10,
+          20,
+          30
+        ]
+      },
+      "result": 20
+    },
+    {
+      "expr": "items[5]",
+      "env": {
+        "items": [
+          10,
+          20,
+          30
+        ]
+      },
+      "result": null
+    },
+    {
+      "expr": "items[1.5]",
+      "env": {
+        "items": [
+          10,
+          20,
+          30
+        ]
+      },
+      "result": null
+    },
+    {
+      "expr": "items[0].name",
+      "env": {
+        "items": [
+          {
+            "name": "A"
+          }
+        ]
+      },
+      "result": "A"
+    },
+    {
+      "expr": "items.length",
+      "env": {
+        "items": [
+          1,
+          2,
+          3
+        ]
+      },
+      "result": 3
+    },
+    {
+      "expr": "'hello'.length",
+      "result": 5
+    },
+    {
+      "expr": "obj['k']",
+      "env": {
+        "obj": {
+          "k": "v"
+        }
+      },
+      "result": "v"
+    },
+    {
+      "expr": "missing.x",
+      "env": {},
+      "result": null
+    },
+    {
+      "expr": "[1, 2, 3][2]",
+      "result": 3
+    },
+    {
+      "expr": "round(2.5)",
+      "result": 3
+    },
+    {
+      "expr": "round(-2.5)",
+      "result": -3,
+      "note": "0.5 는 0에서 먼 쪽으로"
+    },
+    {
+      "expr": "round(1.005, 2)",
+      "result": 1.01,
+      "note": "십진 기준 반올림"
+    },
+    {
+      "expr": "round(2.345, 2)",
+      "result": 2.35
+    },
+    {
+      "expr": "round(x * 100) / 100",
+      "env": {
+        "x": 0.12345
+      },
+      "result": 0.12
+    },
+    {
+      "expr": "floor(-1.5)",
+      "result": -2
+    },
+    {
+      "expr": "ceil(1.2)",
+      "result": 2
+    },
+    {
+      "expr": "abs(-3)",
+      "result": 3
+    },
+    {
+      "expr": "min(3, 1, 2)",
+      "result": 1
+    },
+    {
+      "expr": "max([4, 9, 2])",
+      "result": 9
+    },
+    {
+      "expr": "min([])",
+      "result": null
+    },
+    {
+      "expr": "min(1, null, 3)",
+      "result": 1,
+      "note": "null 은 건너뛴다"
+    },
+    {
+      "expr": "max(1, 'a')",
+      "result": null
+    },
+    {
+      "expr": "clamp(15, 0, 10)",
+      "result": 10
+    },
+    {
+      "expr": "clamp(-1, 0, 10)",
+      "result": 0
+    },
+    {
+      "expr": "sum([1, 2, 3])",
+      "result": 6
+    },
+    {
+      "expr": "sum([])",
+      "result": 0
+    },
+    {
+      "expr": "sum([1, null, 2])",
+      "result": 3
+    },
+    {
+      "expr": "avg([2, 4])",
+      "result": 3
+    },
+    {
+      "expr": "avg([])",
+      "result": null
+    },
+    {
+      "expr": "len('한글')",
+      "result": 2,
+      "note": "코드 포인트 수"
+    },
+    {
+      "expr": "len([1, 2])",
+      "result": 2
+    },
+    {
+      "expr": "len(null)",
+      "result": 0
+    },
+    {
+      "expr": "len(5)",
+      "result": null
+    },
+    {
+      "expr": "str(1.5)",
+      "result": "1.5"
+    },
+    {
+      "expr": "str(2)",
+      "result": "2"
+    },
+    {
+      "expr": "str(null)",
+      "result": ""
+    },
+    {
+      "expr": "str(true)",
+      "result": "true"
+    },
+    {
+      "expr": "num('1,234.5')",
+      "result": 1234.5
+    },
+    {
+      "expr": "num('abc')",
+      "result": null
+    },
+    {
+      "expr": "num(true)",
+      "result": 1
+    },
+    {
+      "expr": "fixed(3.14159, 2)",
+      "result": "3.14"
+    },
+    {
+      "expr": "fixed(2, 2)",
+      "result": "2.00"
+    },
+    {
+      "expr": "fixed(2.5)",
+      "result": "3"
+    },
+    {
+      "expr": "format(1234567.891)",
+      "result": "1,234,567.89"
+    },
+    {
+      "expr": "format(1000)",
+      "result": "1,000"
+    },
+    {
+      "expr": "format(-1234.5)",
+      "result": "-1,234.5"
+    },
+    {
+      "expr": "format(0)",
+      "result": "0"
+    },
+    {
+      "expr": "format(0.005)",
+      "result": "0.01"
+    },
+    {
+      "expr": "format(-0.001)",
+      "result": "0",
+      "note": "-0 은 0"
+    },
+    {
+      "expr": "format('abc')",
+      "result": "abc"
+    },
+    {
+      "expr": "pct(0.75)",
+      "result": "75%"
+    },
+    {
+      "expr": "pct(0.12345, 1)",
+      "result": "12.3%"
+    },
+    {
+      "expr": "pct(1)",
+      "result": "100%"
+    },
+    {
+      "expr": "pct(correct / total)",
+      "env": {
+        "correct": 21,
+        "total": 28
+      },
+      "result": "75%"
+    },
+    {
+      "expr": "includes([1, 2, 3], 2)",
+      "result": true
+    },
+    {
+      "expr": "includes('nurse', 'urs')",
+      "result": true
+    },
+    {
+      "expr": "includes(null, 1)",
+      "result": false
+    },
+    {
+      "expr": "includes(picked, 'b')",
+      "env": {
+        "picked": [
+          "a",
+          "b"
+        ]
+      },
+      "result": true
+    },
+    {
+      "expr": "join(['a', 'b'])",
+      "result": "a, b"
+    },
+    {
+      "expr": "join([1, 2], '+')",
+      "result": "1+2"
+    },
+    {
+      "expr": "if(x > 1, 'big', 'small')",
+      "env": {
+        "x": 0
+      },
+      "result": "small"
+    },
+    {
+      "expr": "daysUntil('2026-12-25')",
+      "result": 5,
+      "note": "today 는 2026-12-20"
+    },
+    {
+      "expr": "daysUntil('2026-12-19T10:00')",
+      "result": -1
+    },
+    {
+      "expr": "daysUntil('bad')",
+      "result": null
+    },
+    {
+      "expr": "today()",
+      "result": "2026-12-20"
+    },
+    {
+      "expr": "1 +",
+      "error": true
+    },
+    {
+      "expr": "(1",
+      "error": true
+    },
+    {
+      "expr": "a b",
+      "error": true
+    },
+    {
+      "expr": "1 = 2",
+      "error": true
+    },
+    {
+      "expr": "foo(1)",
+      "error": true
+    },
+    {
+      "expr": "round()",
+      "error": true
+    },
+    {
+      "expr": "round(1, 2, 3)",
+      "error": true
+    },
+    {
+      "expr": "'abc",
+      "error": true
+    },
+    {
+      "expr": "a..b",
+      "error": true
+    },
+    {
+      "expr": "[1, 2",
+      "error": true
+    },
+    {
+      "expr": "a.round(1)",
+      "error": true
+    },
+    {
+      "expr": "x ? 1",
+      "error": true
+    },
+    {
+      "expr": "#",
+      "error": true
+    },
+    {
+      "expr": "a & b",
+      "error": true
+    },
+    {
+      "expr": "",
+      "error": true
+    },
+    {
+      "expr": "   ",
+      "error": true
+    },
+    {
+      "expr": "1e3",
+      "error": true
+    },
+    {
+      "expr": "{a}",
+      "error": true
+    },
+    {
+      "expr": "today(1)",
+      "error": true
+    },
+    {
+      "expr": "x.toFixed(2)",
+      "error": true
+    },
+    {
+      "expr": "((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))",
+      "error": true,
+      "note": "중첩 33단계"
+    },
+    {
+      "expr": "(((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))",
+      "result": 1,
+      "note": "중첩 32단계까지"
+    },
+    {
+      "expr": "1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1",
+      "error": true,
+      "note": "300자 초과"
+    },
+    {
+      "expr": "a===b",
+      "canonical": "a == b"
+    },
+    {
+      "expr": "a!==b",
+      "canonical": "a != b"
+    },
+    {
+      "expr": "(a + b) * c",
+      "canonical": "(a + b) * c"
+    },
+    {
+      "expr": "a + (b * c)",
+      "canonical": "a + b * c"
+    },
+    {
+      "expr": "a - (b - c)",
+      "canonical": "a - (b - c)"
+    },
+    {
+      "expr": "\"x\"",
+      "canonical": "'x'"
+    },
+    {
+      "expr": "a ? b : (c ? d : e)",
+      "canonical": "a ? b : c ? d : e"
+    },
+    {
+      "expr": "(a ? b : c) ? d : e",
+      "canonical": "(a ? b : c) ? d : e"
+    },
+    {
+      "expr": "!(a && b)",
+      "canonical": "!(a && b)"
+    },
+    {
+      "expr": "-(-a)",
+      "canonical": "-(-a)"
+    },
+    {
+      "expr": "[1,2,3]",
+      "canonical": "[1, 2, 3]"
+    },
+    {
+      "expr": "round( x ,2 )",
+      "canonical": "round(x, 2)"
+    },
+    {
+      "expr": "1.50",
+      "canonical": "1.5"
+    },
+    {
+      "expr": "'it\\'s'",
+      "canonical": "'it\\'s'"
+    },
+    {
+      "expr": "a + b.c * d[e]",
+      "identifiers": [
+        "a",
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "expr": "round(x, 2) + len(items)",
+      "identifiers": [
+        "x",
+        "items"
+      ]
+    },
+    {
+      "expr": "'a' + 1",
+      "identifiers": []
+    },
+    {
+      "template": "점수: {{score}}점",
+      "env": {
+        "score": 21
+      },
+      "result": "점수: 21점"
+    },
+    {
+      "template": "{{a}} / {{b}}",
+      "env": {
+        "a": 1,
+        "b": 2
+      },
+      "result": "1 / 2"
+    },
+    {
+      "template": "정답률 {{pct(correct / total)}}",
+      "env": {
+        "correct": 21,
+        "total": 28
+      },
+      "result": "정답률 75%"
+    },
+    {
+      "template": "{{missing}}없음",
+      "env": {},
+      "result": "없음"
+    },
+    {
+      "template": "식 없음",
+      "env": {},
+      "result": "식 없음"
+    },
+    {
+      "template": "{{ 1 / 0 }}",
+      "env": {},
+      "result": ""
+    },
+    {
+      "template": "{{x > 1 ? '많음' : '적음'}}",
+      "env": {
+        "x": 3
+      },
+      "result": "많음"
+    },
+    {
+      "template": "{{a",
+      "error": true
+    },
+    {
+      "template": "{{}}",
+      "error": true
+    },
+    {
+      "template": "{{1 +}}",
+      "error": true
+    }
+  ]
+}
