@@ -301,6 +301,7 @@ class AssistantHistoryItem {
     this.feedback,
     this.createdAt,
     this.completedAt,
+    this.widgetInputs = const {},
   });
 
   final int turnId;
@@ -317,6 +318,9 @@ class AssistantHistoryItem {
   final String? feedback;
   final DateTime? createdAt;
   final DateTime? completedAt;
+
+  /// What the user put in the answer's widgets, by widget id.
+  final Map<String, AssistantWidgetInputs> widgetInputs;
 
   static AssistantHistoryItem? fromJson(Object? raw) {
     final json = asJsonMap(raw);
@@ -335,8 +339,38 @@ class AssistantHistoryItem {
       feedback: asText(json['feedback']),
       createdAt: asDateTime(json['createdAt']),
       completedAt: asDateTime(json['completedAt']),
+      widgetInputs: AssistantWidgetInputs.byWidget(json['widgetInputs']),
     );
   }
+}
+
+/// What the user put in one of an answer's widgets, as the server keeps it:
+/// `{"state": {...}, "quizzes": {path: {"answers", "index", "finished"}}}`.
+class AssistantWidgetInputs {
+  const AssistantWidgetInputs({required this.inputs, required this.revision});
+
+  final Map<String, dynamic> inputs;
+
+  /// Goes up by one each time the server keeps a change: of two, the higher
+  /// is the newer. What was put in here and not kept yet has the revision it
+  /// was put in over.
+  final int revision;
+
+  static AssistantWidgetInputs? fromJson(Object? raw) {
+    final json = asJsonMap(raw);
+    final inputs = asJsonMap(json?['inputs']);
+    if (inputs == null) return null;
+    return AssistantWidgetInputs(
+      inputs: inputs,
+      revision: asInt(json?['revision']) ?? 0,
+    );
+  }
+
+  /// [raw] by widget id, leaving out what cannot be read.
+  static Map<String, AssistantWidgetInputs> byWidget(Object? raw) => {
+    for (final MapEntry(:key, :value) in (asJsonMap(raw) ?? const {}).entries)
+      if (fromJson(value) case final inputs?) key: inputs,
+  };
 }
 
 class AssistantHistoryPage {

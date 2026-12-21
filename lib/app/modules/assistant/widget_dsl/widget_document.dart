@@ -165,6 +165,36 @@ class WidgetDocument {
   }
 }
 
+/// How far the user got in a quiz, kept with the widget so that it outlives
+/// scrolling away, and saved with what the user put in.
+class QuizProgress {
+  int index = 0;
+  final Map<String, Object?> answers = {};
+  bool finished = false;
+
+  /// Anything was answered, or moved past.
+  bool get started => index > 0 || finished || answers.isNotEmpty;
+
+  void restart() {
+    index = 0;
+    answers.clear();
+    finished = false;
+  }
+
+  /// Takes in [json], as [WidgetRuntime.exportInputs] gives it, in place of
+  /// how far the quiz got.
+  void read(Map<String, dynamic>? json) {
+    restart();
+    if (json == null) return;
+    for (final MapEntry(:key, :value)
+        in (asJsonMap(json['answers']) ?? const {}).entries) {
+      answers[key] = WidgetExpressions.normalize(value);
+    }
+    index = (asInt(json['index']) ?? 0).clamp(0, WidgetRuntime._maxQuizIndex);
+    finished = asBool(json['finished']) ?? false;
+  }
+}
+
 /// A widget's values as the user changes them, and what is computed from
 /// them. It lives as long as the chat does, so that what the user set stays
 /// when the widget scrolls away and back.
@@ -184,6 +214,10 @@ class WidgetRuntime extends ChangeNotifier {
   /// What a node shows apart from the state, by the node's path: the tab
   /// that is open, a quiz's answers.
   final Map<String, Object?> ui = {};
+
+  /// Called when the user changes what the widget holds: by an input, a
+  /// button or a quiz. Not when it takes in what came from elsewhere.
+  VoidCallback? onEdit;
 
   final _templates = <String, List<TemplatePart>?>{};
   final _expressions = <String, WidgetExpr?>{};
@@ -229,15 +263,125 @@ class WidgetRuntime extends ChangeNotifier {
     _state = {..._state, key: next};
     _compute();
     notifyListeners();
+    onEdit?.call();
   }
 
   /// Tells the widget that something in [ui] changed.
   void showChanged() => notifyListeners();
 
+  /// A quiz in [ui] moved on as the user answered it.
+  void quizChanged() => onEdit?.call();
+
   /// Takes the state back to how the widget started.
   void reset() {
     _state = _copy(document.state);
     resets++;
+    _compute();
+    notifyListeners();
+    onEdit?.call();
+  }
+
+  /// How far the quiz at [path] got, made when first asked for.
+  QuizProgress quiz(String path) {
+    final kept = ui['$_quizKey$path'];
+    if (kept is QuizProgress) return kept;
+    return ui['$_quizKey$path'] = QuizProgress();
+  }
+
+  static const _quizKey = 'quiz:';
+
+  // What the server keeps of what the user put in: more than this, it turns
+  // the whole down. See the server's WidgetInputs.
+  static const _maxKeys = 50;
+  static const _maxText = 4000;
+  static const _maxList = 60;
+  static const _maxListText = 500;
+  static const _maxQuizzes = 10;
+  static const _maxAnswers = 30;
+  static const _maxQuizIndex = 100;
+  static final _keyPattern = RegExp(r'^[a-zA-Z_][a-zA-Z0-9_]{0,31}$');
+  static final _pathPattern = RegExp(
+    r'^root(\.(\d{1,3}|t\d{1,2}|i\d{1,2})){0,14}$',
+  );
+
+  /// What the user put in, as the server keeps it for the widget: each
+  /// value of the state, and how far each quiz got, by the quiz's path.
+  /// Which tab or section is open stays on this phone. What the server
+  /// would turn down is left out, so that the rest is kept.
+  Map<String, Object?> exportInputs() {
+    final state = <String, Object?>{};
+    for (final MapEntry(:key, :value) in _state.entries) {
+      if (state.length >= _maxKeys) break;
+      if (!_keyPattern.hasMatch(key)) continue;
+      final kept = _stateValue(value);
+      if (kept != #none) state[key] = kept;
+    }
+    final quizzes = <String, Object?>{};
+    for (final MapEntry(:key, :value) in ui.entries) {
+      if (quizzes.length >= _maxQuizzes) break;
+      if (!key.startsWith(_quizKey) || value is! QuizProgress) continue;
+      final path = key.substring(_quizKey.length);
+      if (!value.started || path.length > 120 || !_pathPattern.hasMatch(path)) {
+        continue;
+      }
+      final answers = <String, Object?>{};
+      for (final MapEntry(:key, :value) in value.answers.entries) {
+        if (answers.length >= _maxAnswers) break;
+        final kept = _scalar(value, _maxListText);
+        if (key.trim().isEmpty || key.length > 40 || kept == #none) continue;
+        answers[key] = kept;
+      }
+      quizzes[path] = {
+        'answers': answers,
+        'index': value.index.clamp(0, _maxQuizIndex),
+        'finished': value.finished,
+      };
+    }
+    return {'state': state, if (quizzes.isNotEmpty) 'quizzes': quizzes};
+  }
+
+  /// [value] as JSON the server keeps, or #none for one it would not.
+  static Object? _stateValue(Object? value) {
+    if (value is! List) return _scalar(value, _maxText);
+    if (value.length > _maxList) return #none;
+    final items = [for (final item in value) _scalar(item, _maxListText)];
+    return items.contains(#none) ? #none : items;
+  }
+
+  static Object? _scalar(Object? value, int maxText) => switch (value) {
+    null || bool() => value,
+    String() => value.length <= maxText ? value : #none,
+    // A whole number as one, as the server writes it.
+    double() when value.isFinite =>
+      value == value.roundToDouble() && value.abs() < 9007199254740992
+          ? value.toInt()
+          : value,
+    int() => value,
+    _ => #none,
+  };
+
+  /// Takes in what the user put in elsewhere, as [exportInputs] gives it, in
+  /// place of all the widget holds: values not in it start over, as do
+  /// quizzes. Names the widget does not have are left out. It is not an
+  /// edit: nothing is saved for it.
+  void importInputs(Map<String, dynamic> inputs) {
+    final next = _copy(document.state);
+    for (final MapEntry(:key, :value)
+        in (asJsonMap(inputs['state']) ?? const {}).entries) {
+      if (next.containsKey(key)) next[key] = WidgetExpressions.normalize(value);
+    }
+    _state = next;
+    final quizzes = asJsonMap(inputs['quizzes']) ?? const {};
+    for (final MapEntry(:key, :value) in ui.entries) {
+      if (value is QuizProgress &&
+          key.startsWith(_quizKey) &&
+          !quizzes.containsKey(key.substring(_quizKey.length))) {
+        value.restart();
+      }
+    }
+    for (final MapEntry(:key, :value) in quizzes.entries) {
+      quiz(key).read(asJsonMap(value));
+    }
     _compute();
     notifyListeners();
   }

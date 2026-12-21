@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
@@ -104,20 +105,6 @@ class QuizData {
   final double passRatio;
 }
 
-/// How far the user got, kept with the widget so that it outlives
-/// scrolling away.
-class QuizProgress {
-  int index = 0;
-  final Map<String, Object?> answers = {};
-  bool finished = false;
-
-  void restart() {
-    index = 0;
-    answers.clear();
-    finished = false;
-  }
-}
-
 /// One question at a time: the answer shows at once, with why, and at the
 /// end the score, a way to try again, and a question about what was missed.
 class WidgetQuiz extends StatefulWidget {
@@ -128,10 +115,14 @@ class WidgetQuiz extends StatefulWidget {
     required this.onReview,
     this.showTitle = true,
     this.keepInView,
+    this.onChanged,
   });
 
   final QuizData data;
   final QuizProgress progress;
+
+  /// The user answered, moved on, or started over.
+  final VoidCallback? onChanged;
 
   /// False when the card around the quiz shows its title: the count, and how
   /// many are right and wrong, then follow the progress bar.
@@ -169,6 +160,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
       HapticFeedback.mediumImpact();
     }
     setState(() => _progress.answers[question.id] = value);
+    widget.onChanged?.call();
   }
 
   void _next() {
@@ -182,6 +174,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
         _progress.index++;
       }
     });
+    widget.onChanged?.call();
   }
 
   void _restart() {
@@ -191,6 +184,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
       _moved = true;
       _progress.restart();
     });
+    widget.onChanged?.call();
   }
 
   List<QuizQuestion> get _wrong => [

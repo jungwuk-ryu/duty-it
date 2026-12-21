@@ -23,4 +23,37 @@ void main() {
     expect(asDateTime(''), isNull);
     expect(asDateTime(null), isNull);
   });
+
+  test('a turn of the history brings what was put in its widgets', () {
+    final item = AssistantHistoryItem.fromJson({
+      'turnId': 3,
+      'clientMessageId': 'c-3',
+      'userText': '퀴즈',
+      'status': 'COMPLETED',
+      'parts': <Object?>[],
+      'widgetInputs': {
+        'w_quiz': {
+          'inputs': {
+            'quizzes': {
+              'root': {
+                'answers': {'q1': 'X'},
+                'index': 0,
+                'finished': false,
+              },
+            },
+          },
+          'revision': 2,
+          'updatedAt': '2026-12-22T09:00:00',
+        },
+        'w_broken': {'revision': 1},
+        'w_odd': 'text',
+      },
+    })!;
+    expect(item.widgetInputs.keys, ['w_quiz']);
+    expect(item.widgetInputs['w_quiz']!.revision, 2);
+    expect(item.widgetInputs['w_quiz']!.inputs.keys, ['quizzes']);
+
+    final older = AssistantHistoryItem.fromJson({'turnId': 4})!;
+    expect(older.widgetInputs, isEmpty, reason: 'from a server before them');
+  });
 }

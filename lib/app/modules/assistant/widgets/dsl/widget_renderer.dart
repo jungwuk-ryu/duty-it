@@ -89,8 +89,15 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
       _runtime = kept;
       return;
     }
+    final turn = widget.turn;
+    final chat = widget.handlers.chat;
     final runtime = WidgetRuntime(document);
-    widget.turn.partState[widget.slot] = runtime;
+    // What the user put in before, here or on another phone, shows again;
+    // what they put in from now on is saved.
+    final saved = document.id == null ? null : turn.widgetInputs[document.id];
+    if (saved != null) runtime.importInputs(saved.inputs);
+    runtime.onEdit = () => chat.widgetEdited(turn, runtime);
+    turn.partState[widget.slot] = runtime;
     _runtime = runtime;
   }
 
@@ -535,13 +542,10 @@ class _NodeBuilder {
       case 'quiz':
         final data = QuizData.read(node);
         if (data == null) return const SizedBox.shrink();
-        final progress = runtime.ui.putIfAbsent(
-          'quiz:$path',
-          QuizProgress.new,
-        ) as QuizProgress;
         return WidgetQuiz(
           data: data,
-          progress: progress,
+          progress: runtime.quiz(path),
+          onChanged: runtime.quizChanged,
           onReview: (wrong) => _review(data, wrong),
           showTitle: path != titledQuiz,
           keepInView: handlers.keepInView,

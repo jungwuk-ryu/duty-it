@@ -32,6 +32,16 @@ abstract interface class AssistantBackend {
 
   Future<RequestResult<AssistantActionResult>> runAction(String actionId);
 
+  /// Keeps what the user put in a widget of an answer, in place of what was
+  /// kept, and gives the revision the server keeps it at. [deviceId] tells
+  /// the user's other phones that it came from here.
+  Future<RequestResult<int>> saveWidgetInputs(
+    int turnId,
+    String widgetId, {
+    required Map<String, Object?> inputs,
+    String? deviceId,
+  });
+
   Future<RequestResult<AssistantMemories>> memories();
 
   Future<RequestResult<AssistantMemory>> addMemory({
@@ -110,6 +120,19 @@ class ApiAssistantBackend implements AssistantBackend {
   @override
   Future<RequestResult<AssistantActionResult>> runAction(String actionId) =>
       _api.runAssistantAction(actionId);
+
+  @override
+  Future<RequestResult<int>> saveWidgetInputs(
+    int turnId,
+    String widgetId, {
+    required Map<String, Object?> inputs,
+    String? deviceId,
+  }) => _api.saveAssistantWidgetInputs(
+    turnId,
+    widgetId,
+    inputs: inputs,
+    deviceId: deviceId,
+  );
 
   @override
   Future<RequestResult<AssistantMemories>> memories() =>

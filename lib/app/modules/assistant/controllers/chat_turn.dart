@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:flutter/foundation.dart';
 
 /// Where a question and its answer are.
@@ -82,6 +83,7 @@ class ChatTurn extends ChangeNotifier {
     for (final (index, part) in item.parts.indexed) {
       turn._parts[index] = part;
     }
+    turn.widgetInputs.addAll(item.widgetInputs);
     return turn;
   }
 
@@ -330,6 +332,7 @@ class ChatTurn extends ChangeNotifier {
     turnId = null;
     _parts.clear();
     partState.clear();
+    widgetInputs.clear();
     shown.retainWhere((key) => key == 'question');
     _statusText = null;
     _statusSeq = 0;
@@ -370,6 +373,19 @@ class ChatTurn extends ChangeNotifier {
   /// What has already made its entrance on the screen, so that it does not
   /// arrive again when it scrolls back into view.
   final Set<Object> shown = {};
+
+  /// What the user put in the answer's widgets, by widget id: as the server
+  /// keeps it, or as changed here and not kept yet. A widget takes it in
+  /// when it is drawn.
+  final Map<String, AssistantWidgetInputs> widgetInputs = {};
+
+  /// The widget [widgetId] as drawn, if it has been.
+  WidgetRuntime? runtimeOf(String widgetId) {
+    for (final state in partState.values) {
+      if (state is WidgetRuntime && state.document.id == widgetId) return state;
+    }
+    return null;
+  }
 
   @override
   void dispose() {

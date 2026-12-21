@@ -3,10 +3,12 @@ import 'dart:math';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
+import 'package:duty_it/app/modules/assistant/controllers/widget_input_sync.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_stream_client.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -76,6 +78,7 @@ class AssistantChatController extends GetxController
     this.unavailableRetryDelays = defaultUnavailableRetryDelays,
     this.pageSize = 20,
     this.stopTimeout = const Duration(seconds: 12),
+    this.widgetSaveDelay = const Duration(milliseconds: 700),
   }) : retryDelays = retryDelays ?? defaultRetryDelays;
 
   static const defaultRetryDelays = [
@@ -113,6 +116,24 @@ class AssistantChatController extends GetxController
 
   /// How long to wait for a stopped answer to say it stopped.
   final Duration stopTimeout;
+
+  /// How long after the user last changed a widget it is saved.
+  final Duration widgetSaveDelay;
+
+  /// This app run, as the server tells the user's other phones where a
+  /// change came from: one that came from here is not taken in again.
+  final String deviceId = 'app-${_randomText(16)}';
+
+  late final _inputs = WidgetInputSync(
+    save: (turnId, widgetId, inputs) => backend.saveWidgetInputs(
+      turnId,
+      widgetId,
+      inputs: inputs,
+      deviceId: deviceId,
+    ),
+    onSaved: _widgetSaved,
+    delay: widgetSaveDelay,
+  );
 
   /// Turns from before the latest page, newest first: the list grows upward
   /// from where they meet.
@@ -176,12 +197,13 @@ class AssistantChatController extends GetxController
   /// question sent again after a dropped connection from a new one.
   static String newClientMessageId() {
     final time = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
-    final noise = String.fromCharCodes([
-      for (var i = 0; i < 12; i++)
-        _alphabet.codeUnitAt(_random.nextInt(_alphabet.length)),
-    ]);
-    return 'app.$time.$noise';
+    return 'app.$time.${_randomText(12)}';
   }
+
+  static String _randomText(int length) => String.fromCharCodes([
+    for (var i = 0; i < length; i++)
+      _alphabet.codeUnitAt(_random.nextInt(_alphabet.length)),
+  ]);
 
   Iterable<ChatTurn> get turns => [...older.reversed, ...recent];
 
@@ -206,6 +228,7 @@ class AssistantChatController extends GetxController
     _generation++;
     unawaited(_subscription?.cancel());
     _subscription = null;
+    _inputs.close();
     composer.dispose();
     unawaited(_signals.close());
     super.onClose();
@@ -300,6 +323,9 @@ class AssistantChatController extends GetxController
         } else if (existing.feedback != item.feedback) {
           existing.setFeedback(item.feedback);
         }
+      }
+      for (final MapEntry(:key, :value) in item.widgetInputs.entries) {
+        _takeWidgetInputs(existing, key, value);
       }
       merged.add(existing);
     }
@@ -786,6 +812,54 @@ class AssistantChatController extends GetxController
     }
   }
 
+  // ---------- Widgets ----------
+
+  /// The user changed what a widget of [turn] holds: it is saved quietly,
+  /// and shows on the user's other phones.
+  void widgetEdited(ChatTurn turn, WidgetRuntime runtime) {
+    final turnId = turn.turnId;
+    final widgetId = runtime.document.id;
+    if (isClosed || turnId == null || widgetId == null) return;
+    final inputs = runtime.exportInputs();
+    turn.widgetInputs[widgetId] = AssistantWidgetInputs(
+      inputs: inputs,
+      revision: turn.widgetInputs[widgetId]?.revision ?? 0,
+    );
+    _inputs.edited(turnId, widgetId, inputs);
+  }
+
+  void _widgetSaved(int turnId, String widgetId, int revision) {
+    final turn = _turnById(turnId);
+    final known = turn?.widgetInputs[widgetId];
+    if (turn == null || known == null || revision <= known.revision) return;
+    turn.widgetInputs[widgetId] = AssistantWidgetInputs(
+      inputs: known.inputs,
+      revision: revision,
+    );
+  }
+
+  /// Takes in what the user put in a widget elsewhere, unless what this app
+  /// has is as new, or the user changed it here and it is still to be saved.
+  void _takeWidgetInputs(
+    ChatTurn turn,
+    String widgetId,
+    AssistantWidgetInputs inputs,
+  ) {
+    final known = turn.widgetInputs[widgetId];
+    if (known != null && inputs.revision <= known.revision) return;
+    final turnId = turn.turnId;
+    if (turnId != null && _inputs.pending(turnId, widgetId)) return;
+    turn.widgetInputs[widgetId] = inputs;
+    turn.runtimeOf(widgetId)?.importInputs(inputs.inputs);
+  }
+
+  ChatTurn? _turnById(int turnId) {
+    for (final turn in turns) {
+      if (turn.turnId == turnId) return turn;
+    }
+    return null;
+  }
+
   // ---------- App lifecycle ----------
 
   @override
@@ -793,6 +867,8 @@ class AssistantChatController extends GetxController
     switch (state) {
       case AppLifecycleState.paused || AppLifecycleState.hidden:
         _pausedAt ??= DateTime.now();
+        // What the user just put in a widget goes before the app sleeps.
+        _inputs.flush();
       case AppLifecycleState.resumed:
         final pausedAt = _pausedAt;
         _pausedAt = null;

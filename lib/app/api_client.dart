@@ -1075,6 +1075,28 @@ class ApiClient extends GetConnect {
     map: (_) => true,
   );
 
+  static final _assistantWidgetId = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
+
+  /// AI 비서 위젯 입력 저장 (/assistant/turns/{turnId}/widgets/{widgetId}/inputs) - PUT
+  Future<RequestResult<int>> saveAssistantWidgetInputs(
+    int turnId,
+    String widgetId, {
+    required Map<String, Object?> inputs,
+    String? deviceId,
+  }) {
+    // An id from an answer goes into the path only as the server shapes it.
+    if (!_assistantWidgetId.hasMatch(widgetId)) {
+      return Future.value(RequestFail(null));
+    }
+    return _send(
+      () => put('/v1/assistant/turns/$turnId/widgets/$widgetId/inputs', {
+        'inputs': inputs,
+        'deviceId': ?deviceId,
+      }),
+      map: (rp) => asInt(asJsonMap(_jsonBody(rp))?['revision']) ?? 0,
+    );
+  }
+
   static final _assistantActionId = RegExp(r'^[A-Za-z0-9_-]{8,40}$');
 
   /// AI 비서 버튼 실행 (/assistant/actions/{actionId}) - POST

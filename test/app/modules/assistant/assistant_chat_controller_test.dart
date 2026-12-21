@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_stream_client.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -33,6 +34,9 @@ class _FakeBackend implements AssistantBackend {
   final rated = <(int, String?)>[];
   final ran = <String>[];
   final historyPages = Queue<RequestResult<AssistantHistoryPage>>();
+  int historyReads = 0;
+  final saved = <(int, String, Map<String, Object?>, String?)>[];
+  final saveResults = Queue<RequestResult<int>>();
   RequestResult<bool> cancelResult = RequestSuccess(true);
   RequestResult<bool> rateResult = RequestSuccess(true);
   RequestResult<AssistantActionResult> actionResult = RequestSuccess(
@@ -69,9 +73,25 @@ class _FakeBackend implements AssistantBackend {
   Future<RequestResult<AssistantHistoryPage>> history({
     int? before,
     int size = 20,
-  }) async => historyPages.isEmpty
-      ? RequestSuccess(const AssistantHistoryPage(items: [], hasMore: false))
-      : historyPages.removeFirst();
+  }) async {
+    historyReads++;
+    return historyPages.isEmpty
+        ? RequestSuccess(const AssistantHistoryPage(items: [], hasMore: false))
+        : historyPages.removeFirst();
+  }
+
+  @override
+  Future<RequestResult<int>> saveWidgetInputs(
+    int turnId,
+    String widgetId, {
+    required Map<String, Object?> inputs,
+    String? deviceId,
+  }) async {
+    saved.add((turnId, widgetId, inputs, deviceId));
+    return saveResults.isEmpty
+        ? RequestSuccess(saved.length)
+        : saveResults.removeFirst();
+  }
 
   @override
   Future<RequestResult<bool>> cancel(int turnId) async {
@@ -151,6 +171,54 @@ AssistantHistoryItem _item(int turnId, {String status = 'COMPLETED'}) =>
       parts: [TextPart('답 $turnId')],
     );
 
+const _calculator = {
+  'v': 1,
+  'id': 'w_calc',
+  'title': '수액 계산기',
+  'state': {'volume': 1000, 'hours': 8},
+  'root': {
+    'type': 'column',
+    'children': [
+      {'type': 'number_input', 'label': '총 수액량', 'bind': 'volume'},
+      {'type': 'number_input', 'label': '주입 시간', 'bind': 'hours'},
+    ],
+  },
+};
+
+/// A turn whose answer is the calculator, as the history has it.
+AssistantHistoryItem _calculatorTurn(
+  int turnId, {
+  Map<String, AssistantWidgetInputs> inputs = const {},
+}) => AssistantHistoryItem(
+  turnId: turnId,
+  clientMessageId: 'c-$turnId',
+  userText: '수액 계산기',
+  status: 'COMPLETED',
+  parts: const [WidgetPart(_calculator, '수액 계산기')],
+  widgetInputs: inputs,
+);
+
+/// The calculator of [turn] as its widget would draw it.
+WidgetRuntime _draw(AssistantChatController chat, ChatTurn turn) {
+  final runtime = WidgetRuntime(WidgetDocument.read(_calculator)!);
+  final saved = turn.widgetInputs['w_calc'];
+  if (saved != null) runtime.importInputs(saved.inputs);
+  runtime.onEdit = () => chat.widgetEdited(turn, runtime);
+  turn.partState[0] = runtime;
+  return runtime;
+}
+
+AssistantWidgetInputs _volume(num volume, int revision) =>
+    AssistantWidgetInputs(
+      inputs: {
+        'state': {'volume': volume, 'hours': 8},
+      },
+      revision: revision,
+    );
+
+Future<void> _wait([int milliseconds = 40]) =>
+    Future<void>.delayed(Duration(milliseconds: milliseconds));
+
 Future<void> _settle() async {
   for (var i = 0; i < 5; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -182,6 +250,7 @@ void main() {
       retryDelays: const [Duration.zero, Duration.zero],
       unavailableRetryDelays: const [Duration.zero, Duration.zero],
       stopTimeout: const Duration(milliseconds: 50),
+      widgetSaveDelay: const Duration(milliseconds: 10),
     );
     chat.onStart();
     chat.signals.listen(signals.add);
@@ -569,5 +638,83 @@ void main() {
     expect(chat.recent, hasLength(1));
     await _settle();
     expect(signals.whereType<ToastSignal>(), isNotEmpty);
+  });
+
+  group('what the user puts in a widget', () {
+    Future<ChatTurn> loadCalculator({
+      Map<String, AssistantWidgetInputs> inputs = const {},
+    }) async {
+      backend.historyPages.add(
+        RequestSuccess(
+          AssistantHistoryPage(
+            items: [_calculatorTurn(7, inputs: inputs)],
+            hasMore: false,
+          ),
+        ),
+      );
+      await chat.ensureLoaded();
+      return chat.recent.single;
+    }
+
+    test('is saved once, a moment after the user stops', () async {
+      final turn = await loadCalculator();
+      final runtime = _draw(chat, turn);
+      runtime.set('volume', 1200);
+      runtime.set('volume', 1500);
+      expect(backend.saved, isEmpty, reason: 'not while the user goes on');
+      await _wait();
+
+      final (turnId, widgetId, inputs, deviceId) = backend.saved.single;
+      expect((turnId, widgetId, deviceId), (7, 'w_calc', chat.deviceId));
+      expect(inputs, {
+        'state': {'volume': 1500, 'hours': 8},
+      });
+      expect(turn.widgetInputs['w_calc']?.revision, 1);
+      expect(
+        RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(chat.deviceId),
+        isTrue,
+        reason: 'as the server takes it',
+      );
+    });
+
+    test('that the history brings shows when the widget is drawn', () async {
+      final turn = await loadCalculator(inputs: {'w_calc': _volume(1800, 3)});
+      expect(_draw(chat, turn).value('volume'), 1800);
+      expect(backend.saved, isEmpty, reason: 'taking it in is no change');
+    });
+
+    test('that a later history brings shows, unless it is older or changed '
+        'here and not saved yet', () async {
+      final turn = await loadCalculator(inputs: {'w_calc': _volume(1800, 3)});
+      final runtime = _draw(chat, turn);
+      Future<void> refresh(AssistantWidgetInputs inputs) {
+        backend.historyPages.add(
+          RequestSuccess(
+            AssistantHistoryPage(
+              items: [
+                _calculatorTurn(7, inputs: {'w_calc': inputs}),
+              ],
+              hasMore: false,
+            ),
+          ),
+        );
+        return chat.ensureLoaded(refresh: true);
+      }
+
+      await refresh(_volume(2000, 4));
+      expect(runtime.value('volume'), 2000);
+      await refresh(_volume(900, 2));
+      expect(runtime.value('volume'), 2000, reason: 'older');
+
+      backend.saveResults.add(RequestSuccess(7));
+      runtime.set('volume', 2500);
+      await refresh(_volume(600, 6));
+      expect(runtime.value('volume'), 2500, reason: 'the change here is newer');
+      await _wait();
+      expect(backend.saved.single.$3['state'], {'volume': 2500, 'hours': 8});
+      expect(turn.widgetInputs['w_calc']?.revision, 7);
+      await refresh(_volume(600, 6));
+      expect(runtime.value('volume'), 2500, reason: 'older than what was kept');
+    });
   });
 }

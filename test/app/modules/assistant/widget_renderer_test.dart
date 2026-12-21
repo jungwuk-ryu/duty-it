@@ -1,3 +1,4 @@
+import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
@@ -20,6 +21,20 @@ import '../../../helpers/shown_text.dart';
 
 /// A server that is never reached in these tests.
 class _NoBackend implements AssistantBackend {
+  /// What widgets saved, the one thing these tests let through.
+  final saved = <(int, String, Map<String, Object?>)>[];
+
+  @override
+  Future<RequestResult<int>> saveWidgetInputs(
+    int turnId,
+    String widgetId, {
+    required Map<String, Object?> inputs,
+    String? deviceId,
+  }) async {
+    saved.add((turnId, widgetId, inputs));
+    return RequestSuccess(saved.length);
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
@@ -450,6 +465,7 @@ void main() {
   });
 
   group('AssistantWidgetView', () {
+    late _NoBackend backend;
     late AssistantChatController chat;
     late List<String> asked;
     late List<String> toasts;
@@ -457,7 +473,8 @@ void main() {
 
     setUp(() {
       Get.testMode = true;
-      chat = AssistantChatController(backend: _NoBackend());
+      backend = _NoBackend();
+      chat = AssistantChatController(backend: backend);
       asked = [];
       toasts = [];
       kept = [];
@@ -1354,6 +1371,80 @@ void main() {
       await tester.tap(findText('투약 원칙'));
       await tester.pumpAndSettle();
       expect(kept, hasLength(1));
+    });
+
+    testWidgets('a quiz picks up where it was left, here or on another '
+        'phone, and each answer is saved quietly', (tester) async {
+      final turn = ChatTurn(clientMessageId: 'c9', userText: '퀴즈', turnId: 9);
+      turn.widgetInputs['w_quiz'] = const AssistantWidgetInputs(
+        inputs: {
+          'quizzes': {
+            'root': {
+              'answers': {'q1': false},
+              'index': 0,
+              'finished': false,
+            },
+          },
+        },
+        revision: 2,
+      );
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_quiz',
+        'root': {
+          'type': 'quiz',
+          'questions': [
+            for (final (id, prompt) in [
+              ('q1', '정상 체온은 36.5도 안팎이다'),
+              ('q2', '손 위생은 환자 접촉 전에 한다'),
+            ])
+              {
+                'id': id,
+                'prompt': prompt,
+                'choices': [
+                  {'label': 'O', 'value': true},
+                  {'label': 'X', 'value': false},
+                ],
+                'answer': true,
+              },
+          ],
+        },
+      }, turn: turn);
+      expect(findText('아쉬워요. 정답은 O'), findsOneWidget);
+      expect(backend.saved, isEmpty, reason: 'showing it again is no change');
+
+      Map<String, Object?> saved(Map<String, Object?> answers, int index) => {
+        'state': <String, Object?>{},
+        'quizzes': {
+          'root': {'answers': answers, 'index': index, 'finished': false},
+        },
+      };
+      await tester.tap(findText('다음 문제'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      final (turnId, widgetId, first) = backend.saved.single;
+      expect((turnId, widgetId), (9, 'w_quiz'));
+      expect(first, saved({'q1': false}, 1));
+
+      await tester.tap(findText('○'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(backend.saved.last.$3, saved({'q1': false, 'q2': true}, 1));
+      expect(turn.widgetInputs['w_quiz']?.revision, 2);
+
+      // Answered on another phone meanwhile: it shows as it was left there.
+      turn.runtimeOf('w_quiz')!.importInputs({
+        'quizzes': {
+          'root': {
+            'answers': {'q1': true, 'q2': true},
+            'index': 1,
+            'finished': true,
+          },
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(findText('2문제 완료'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(backend.saved, hasLength(2), reason: 'taking it in is no change');
     });
 
     testWidgets('grades a quiz and asks about what was missed', (tester) async {
