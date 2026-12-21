@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
@@ -660,5 +661,28 @@ void main() {
         ),
       ),
     );
+  });
+
+  testWidgets('insets on a card stand apart from it in light and dark', (
+    tester,
+  ) async {
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      late AssistantColors colors;
+      await tester.pumpWidget(
+        // Not through the app's theme, which eases from one to the other.
+        MaterialApp(
+          home: Theme(
+            data: theme,
+            child: Builder(
+              builder: (context) {
+                colors = AssistantColors.of(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(colors.subtleFill, isNot(colors.surface));
+    }
   });
 }

@@ -30,7 +30,11 @@ class AssistantColors {
   Color get accentInk => dark ? palette.accent : const Color(0xFFA63129);
   Color get bubble => palette.mutedSurface;
   Color get fill => palette.mutedSurface;
-  Color get subtleFill => palette.subtleSurface;
+
+  /// An inset on a card. The dark palette's subtle surface is the card's
+  /// own color, so in dark it is a step lighter instead.
+  Color get subtleFill =>
+      dark ? const Color(0xFF232326) : palette.subtleSurface;
   Color get cardBorder => dark ? palette.border : const Color(0xFFE9EAEE);
   Color get hairline =>
       dark ? const Color(0xFF2C2D33) : const Color(0xFFF0F1F3);
