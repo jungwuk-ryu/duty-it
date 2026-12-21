@@ -232,16 +232,28 @@ class ChatTurn extends ChangeNotifier {
   void setStatus(String text) {
     _statusText = text;
     _statusSeq = ++_seq;
-    if (text.contains('북마크를 정리')) _touchedBookmarks = true;
-    if (text.contains('알림을 설정') || text.contains('알림 해지')) {
+    _noteChanges(text);
+    if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
+    _changed();
+  }
+
+  /// What a step says it changes. The server names its steps only in
+  /// words, so any step about bookmarks or alerts counts unless it only
+  /// looks: worded anew, it still has the lists read again, and reading them
+  /// once too often costs little. What the assistant keeps in mind goes by
+  /// the exact words, as a note under the answer shows for it.
+  void _noteChanges(String text) {
+    final looks = _looks.hasMatch(text);
+    if (!looks && text.contains('북마크')) _touchedBookmarks = true;
+    if (!looks && (text.contains('알림') || text.contains('구독'))) {
       _touchedAlerts = true;
     }
     if (text.contains('기억해 두고') || text.contains('기억을 지우')) {
       _touchedMemory = true;
     }
-    if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
-    _changed();
   }
+
+  static final _looks = RegExp('확인|찾|살펴|보고 있');
 
   void appendText(int slot, String text) {
     final current = _parts[slot];
