@@ -117,3 +117,45 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
     return result;
   }
 }
+
+/// Shows [child], and when its key changes, lets the new one rise into place
+/// as the one before rises away and fades.
+class RisingSwitcher extends StatelessWidget {
+  const RisingSwitcher({
+    super.key,
+    required this.child,
+    this.alignment = AlignmentDirectional.centerStart,
+    this.duration = const Duration(milliseconds: 450),
+  });
+
+  /// What shows now, keyed by what it says.
+  final Widget child;
+  final AlignmentGeometry alignment;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = child.key;
+    return AnimatedSwitcher(
+      duration: AssistantMotion.reduced(context) ? Duration.zero : duration,
+      switchInCurve: AssistantMotion.arrive,
+      switchOutCurve: Curves.easeOut,
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: alignment, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) {
+        final entering = child.key == current;
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: Offset(0, entering ? .45 : -.3),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}

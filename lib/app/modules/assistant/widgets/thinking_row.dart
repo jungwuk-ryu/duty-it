@@ -1,3 +1,4 @@
+import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:flutter/material.dart';
@@ -32,29 +33,7 @@ class ThinkingRow extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Flexible(
-                child: AnimatedSwitcher(
-                  duration: reduced
-                      ? Duration.zero
-                      : const Duration(milliseconds: 450),
-                  switchInCurve: AssistantMotion.arrive,
-                  switchOutCurve: Curves.easeOut,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [...previous, ?current],
-                  ),
-                  transitionBuilder: (child, animation) {
-                    final entering = child.key == ValueKey(text);
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween(
-                          begin: Offset(0, entering ? .45 : -.3),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
-                      ),
-                    );
-                  },
+                child: RisingSwitcher(
                   child: _Shimmer(
                     key: ValueKey(text),
                     still: reduced,
