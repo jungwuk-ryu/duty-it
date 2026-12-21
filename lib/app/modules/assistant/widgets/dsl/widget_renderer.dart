@@ -500,6 +500,7 @@ class _NodeBuilder {
           progress: progress,
           onReview: (wrong) => _review(data, wrong),
           showTitle: path != titledQuiz,
+          keepInView: handlers.keepInView,
         );
       case 'button':
         return _button(node);
@@ -685,6 +686,7 @@ class _NodeBuilder {
               if (!open.remove(index)) open.add(index);
               runtime.showChanged();
             },
+            keepInView: handlers.keepInView,
             child: column(
               item['children'],
               '$path.i$index',
@@ -2058,12 +2060,16 @@ class WidgetFold extends StatelessWidget {
     required this.open,
     required this.onToggle,
     required this.child,
+    this.keepInView,
   });
 
   final String title;
   final bool open;
   final VoidCallback onToggle;
   final Widget child;
+
+  /// Brings the fold into sight once it has opened.
+  final void Function(BuildContext target)? keepInView;
 
   @override
   Widget build(BuildContext context) {
@@ -2114,6 +2120,9 @@ class WidgetFold extends StatelessWidget {
           duration: reduced ? Duration.zero : const Duration(milliseconds: 340),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topCenter,
+          onEnd: () {
+            if (open) keepInView?.call(context);
+          },
           child: open
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 12),

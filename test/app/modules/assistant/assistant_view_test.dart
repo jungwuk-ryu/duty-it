@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:duty_it/app/modules/assistant/views/assistant_view.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
+import 'package:duty_it/app/modules/assistant/widgets/chat_composer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:flutter/material.dart';
@@ -344,6 +345,65 @@ void main() {
       final button = tester.getSemantics(find.bySemanticsLabel(name));
       expect(button.tooltip, isEmpty, reason: name);
     }
+  });
+
+  testWidgets('what a quiz answer opens is brought up above the field', (
+    tester,
+  ) async {
+    server.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(
+          items: [
+            _item(1),
+            AssistantHistoryItem(
+              turnId: 2,
+              clientMessageId: 'c-2',
+              userText: '퀴즈 내줘',
+              status: 'COMPLETED',
+              parts: [
+                const TextPart('한 문제 냈어요.'),
+                const WidgetPart({
+                  'v': 1,
+                  'id': 'w_quiz',
+                  'title': '기초 퀴즈',
+                  'root': {
+                    'type': 'quiz',
+                    'questions': [
+                      {
+                        'id': 'q1',
+                        'prompt': '정상 체온은 36.5도 안팎이다',
+                        'choices': [
+                          {'label': 'O', 'value': true},
+                          {'label': 'X', 'value': false},
+                        ],
+                        'answer': true,
+                        'explanation': '보통 36.5~37.5도 사이예요.',
+                      },
+                    ],
+                  },
+                }, '기초 퀴즈'),
+              ],
+              createdAt: DateTime(2026, 12, 20, 9, 2),
+            ),
+          ],
+          hasMore: false,
+        ),
+      ),
+    );
+    await open(tester);
+
+    await tester.tap(findText('○'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final field = tester.getRect(find.byType(ChatComposer));
+    expect(tester.getRect(findText('결과 보기')).bottom, lessThan(field.top));
+
+    await tester.tap(findText('결과 보기'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.getRect(findText('다시 풀기')).bottom, lessThan(field.top));
   });
 
   testWidgets('the conversation opens where it was left', (tester) async {

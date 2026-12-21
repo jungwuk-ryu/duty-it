@@ -286,12 +286,14 @@ void main() {
     late AssistantChatController chat;
     late List<String> asked;
     late List<String> toasts;
+    late List<BuildContext> kept;
 
     setUp(() {
       Get.testMode = true;
       chat = AssistantChatController(backend: _NoBackend());
       asked = [];
       toasts = [];
+      kept = [];
     });
 
     Future<void> pump(
@@ -308,6 +310,7 @@ void main() {
         openTab: (_) {},
         buildWidget: (context, turn, slot, part) => const SizedBox.shrink(),
         openLink: (_) {},
+        keepInView: kept.add,
       );
       await tester.pumpWidget(
         MaterialApp(
@@ -668,6 +671,36 @@ void main() {
       expect(findText('AI로 만들었어요'), findsOneWidget);
       expect(findText('퀴즈'), findsOneWidget);
       expect(findTextContaining('오답'), findsNothing);
+    });
+
+    testWidgets('a fold asks to be in sight once it has opened', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_fold',
+        'root': {
+          'type': 'accordion',
+          'items': [
+            {
+              'title': '투약 원칙',
+              'children': [
+                {'type': 'text', 'value': '다섯 가지를 확인해요'},
+              ],
+            },
+          ],
+        },
+      });
+      await tester.tap(findText('투약 원칙'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(kept, isEmpty);
+      await tester.pumpAndSettle();
+      expect(kept, hasLength(1));
+      expect(findText('다섯 가지를 확인해요'), findsOneWidget);
+
+      await tester.tap(findText('투약 원칙'));
+      await tester.pumpAndSettle();
+      expect(kept, hasLength(1));
     });
 
     testWidgets('grades a quiz and asks about what was missed', (tester) async {

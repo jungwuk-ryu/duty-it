@@ -127,6 +127,7 @@ class WidgetQuiz extends StatefulWidget {
     required this.progress,
     required this.onReview,
     this.showTitle = true,
+    this.keepInView,
   });
 
   final QuizData data;
@@ -135,6 +136,9 @@ class WidgetQuiz extends StatefulWidget {
   /// False when the card around the quiz shows its title: the count, and how
   /// many are right and wrong, then follow the progress bar.
   final bool showTitle;
+
+  /// Brings into sight what an answer opened, and what comes next.
+  final void Function(BuildContext target)? keepInView;
 
   /// Asks the assistant about the questions missed, as [QuizData.reviewPrompt]
   /// with `wrong` filled in.
@@ -151,6 +155,9 @@ class _WidgetQuizState extends State<WidgetQuiz> {
   /// Which way the questions move: forward, or back to the start.
   bool _forward = true;
 
+  /// Set as the user moves on, to bring what comes next into sight once.
+  bool _moved = false;
+
   void _answer(QuizQuestion question, Object? value) {
     if (_progress.answers.containsKey(question.id)) return;
     final right = question.isRight(value);
@@ -166,6 +173,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
     HapticFeedback.selectionClick();
     setState(() {
       _forward = true;
+      _moved = true;
       if (_progress.index >= _questions.length - 1) {
         _progress.finished = true;
       } else {
@@ -178,6 +186,7 @@ class _WidgetQuizState extends State<WidgetQuiz> {
     HapticFeedback.selectionClick();
     setState(() {
       _forward = false;
+      _moved = true;
       _progress.restart();
     });
   }
@@ -283,11 +292,29 @@ class _WidgetQuizState extends State<WidgetQuiz> {
             alignment: Alignment.topCenter,
             children: [...previous, ?current],
           ),
-          child: done
-              ? _result(colors)
-              : _question(colors, _questions[index], index),
+          child: _arriving(
+            done
+                ? _result(colors)
+                : _question(colors, _questions[index], index),
+          ),
         ),
       ],
+    );
+  }
+
+  /// [child], brought into sight once it shows after the user moved on.
+  Widget _arriving(Widget child) {
+    final keepInView = widget.keepInView;
+    if (!_moved || keepInView == null) return child;
+    _moved = false;
+    return Builder(
+      key: child.key,
+      builder: (context) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) keepInView(context);
+        });
+        return child;
+      },
     );
   }
 
@@ -414,68 +441,76 @@ class _WidgetQuizState extends State<WidgetQuiz> {
             if (i > 0) const SizedBox(height: 8),
             choice(item),
           ],
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
-          curve: AssistantMotion.arrive,
-          alignment: Alignment.topCenter,
-          child: !picked
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        liveRegion: true,
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-                          decoration: BoxDecoration(
-                            color: right
-                                ? colors.successSurface
-                                : colors.subtleFill,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppUtils.keepWords(
-                                  right
-                                      ? '정답이에요!'
-                                      : '아쉬워요. 정답은 ${question.rightChoice?.label ?? '–'}',
-                                ),
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: right ? colors.success : colors.text,
-                                ),
-                              ),
-                              if (explanation != null &&
-                                  explanation.isNotEmpty) ...[
-                                const SizedBox(height: 4),
+        Builder(
+          builder: (context) => AnimatedSize(
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 380),
+            curve: AssistantMotion.arrive,
+            alignment: Alignment.topCenter,
+            // Once open, why and what next are brought into sight.
+            onEnd: () {
+              if (picked) widget.keepInView?.call(context);
+            },
+            child: !picked
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Semantics(
+                          liveRegion: true,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                            decoration: BoxDecoration(
+                              color: right
+                                  ? colors.successSurface
+                                  : colors.subtleFill,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  AppUtils.keepWords(explanation),
+                                  AppUtils.keepWords(
+                                    right
+                                        ? '정답이에요!'
+                                        : '아쉬워요. 정답은 ${question.rightChoice?.label ?? '–'}',
+                                  ),
                                   style: TextStyle(
                                     fontSize: 13.5,
-                                    height: 1.6,
-                                    color: colors.secondary,
+                                    fontWeight: FontWeight.w700,
+                                    color: right ? colors.success : colors.text,
                                   ),
                                 ),
+                                if (explanation != null &&
+                                    explanation.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    AppUtils.keepWords(explanation),
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      height: 1.6,
+                                      color: colors.secondary,
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      CardButton(
-                        label: last ? '결과 보기' : '다음 문제',
-                        tone: CardButtonTone.strong,
-                        height: 46,
-                        onPressed: _next,
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        CardButton(
+                          label: last ? '결과 보기' : '다음 문제',
+                          tone: CardButtonTone.strong,
+                          height: 46,
+                          onPressed: _next,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     );

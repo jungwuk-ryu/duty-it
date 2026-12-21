@@ -72,6 +72,10 @@ class _AssistantViewState extends State<AssistantView> {
   /// Where a question just asked comes to rest: below the header and clear
   /// of the blur that fades out under it.
   static const _revealGap = 24.0;
+
+  /// Room the way down takes above the field when it shows, which what a tap
+  /// opened is kept clear of.
+  static const _wayDownRoom = 44.0;
   double _composerHeight = ChatComposer.height;
   double _headerHeight = ChatHeader.extent;
   double? _bottomInset;
@@ -145,6 +149,7 @@ class _AssistantViewState extends State<AssistantView> {
       ),
       openLink: (href) =>
           unawaited(AssistantEntities.openLink(href, toast: _showToast)),
+      keepInView: (target) => unawaited(_keepInView(target)),
     );
     _signals = chat.signals.listen(_onSignal);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -288,6 +293,56 @@ class _AssistantViewState extends State<AssistantView> {
       }
       await _nextFrame();
     }
+  }
+
+  /// Brings what a tap opened in an answer into sight between the header and
+  /// the field: all of it when it fits, else from its top.
+  Future<void> _keepInView(BuildContext target) async {
+    final motion = ++_motion;
+    final scroll = _scroll;
+    await _nextFrame();
+    if (!mounted ||
+        motion != _motion ||
+        !scroll.hasClients ||
+        !target.mounted) {
+      return;
+    }
+    final position = scroll.position;
+    final box = target.findRenderObject();
+    // Measured in the conversation's own list, whatever scrolls inside it.
+    final list = position.context.storageContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || list is! RenderBox) return;
+    final top = box.localToGlobal(Offset.zero, ancestor: list).dy;
+    final bottom = top + box.size.height;
+    final shownTop = MediaQuery.paddingOf(context).top + _headerHeight + 12;
+    final shownBottom =
+        position.viewportDimension - (_bottomInset ?? 0) - _wayDownRoom;
+    final double by;
+    if (top < shownTop) {
+      by = top - shownTop;
+    } else if (bottom > shownBottom) {
+      // Down to its end, but never past its start.
+      by = math.min(bottom - shownBottom, top - shownTop);
+    } else {
+      return;
+    }
+    final to = (position.pixels + by).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    final distance = (to - position.pixels).abs();
+    if (distance < 1) return;
+    if (AssistantMotion.reduced(context)) {
+      position.jumpTo(to);
+      return;
+    }
+    await position.animateTo(
+      to,
+      duration: Duration(
+        milliseconds: (300 + distance * .4).clamp(360, 640).round(),
+      ),
+      curve: AssistantMotion.arrive,
+    );
   }
 
   bool _onScrollNotification(Notification notification) {

@@ -39,6 +39,7 @@ class TurnHandlers {
     required this.openTab,
     required this.buildWidget,
     required this.openLink,
+    this.keepInView = _leaveAsIs,
   });
 
   final AssistantChatController chat;
@@ -53,6 +54,12 @@ class TurnHandlers {
   final void Function(int tab) openTab;
   final WidgetPartBuilder buildWidget;
   final void Function(String href) openLink;
+
+  /// Brings [target] into sight between the header and the field, as when a
+  /// tap opened it below them.
+  final void Function(BuildContext target) keepInView;
+
+  static void _leaveAsIs(BuildContext target) {}
 }
 
 /// A question and its answer.
