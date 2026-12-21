@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
@@ -64,9 +65,9 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
       currentUid: () => auth.currentUser?.uid,
       authChanges: auth.authStateChanges().map((user) => user?.uid),
       backend: ApiAssistantBackend.of(api),
-      storage: () => box ??= GetStorage.init(
-        storageBoxName,
-      ).then((_) => GetStorage(storageBoxName)),
+      storage: () =>
+          box ??= GetStorage.init(storageBoxName)
+              .then((_) => GetStorage(storageBoxName)),
     );
   }
 
@@ -74,12 +75,16 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
   static const _availableKey = 'available';
   static const _introducedKey = 'introduced';
 
-  static AssistantService? get current =>
-      Get.isRegistered<AssistantService>() ? Get.find<AssistantService>() : null;
+  static AssistantService? get current => Get.isRegistered<AssistantService>()
+      ? Get.find<AssistantService>()
+      : null;
 
   static AssistantService ensureRegistered() =>
       current ??
-      Get.put(AssistantService.firebase(Get.find<ApiClient>()), permanent: true);
+      Get.put(
+        AssistantService.firebase(Get.find<ApiClient>()),
+        permanent: true,
+      );
 
   final String? Function() currentUid;
   final Stream<String?> authChanges;
@@ -101,6 +106,20 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
 
   /// Where the chat that is open was opened from.
   final visit = Rxn<AssistantVisit>();
+
+  /// Bookmarks changed since the answers that show them were made, by item
+  /// such as `job:12`, so that a card in an older answer shows the bookmark
+  /// as it is now.
+  final bookmarks = <String, bool>{}.obs;
+
+  /// Notes a bookmark the server confirmed, for the chat's cards.
+  static void noteBookmark(String ref, bool isBookmarked) {
+    final service = current;
+    if (service == null || service.isClosed) return;
+    if (service.bookmarks[ref] != isBookmarked) {
+      service.bookmarks[ref] = isBookmarked;
+    }
+  }
 
   StreamSubscription<String?>? _authSubscription;
   String? _uid;
@@ -169,6 +188,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     if (isClosed || uid != currentUid() || uid == _uid) return;
     _uid = uid;
     _closeChat();
+    bookmarks.clear();
     status.value = null;
     _statusAt = null;
     _statusVisit = null;
@@ -334,7 +354,9 @@ abstract final class AssistantAppSync {
     final target = effect.target;
     final separator = target?.indexOf(':') ?? -1;
     final kind = separator > 0 ? target!.substring(0, separator) : null;
-    final id = separator > 0 ? int.tryParse(target!.substring(separator + 1)) : null;
+    final id = separator > 0
+        ? int.tryParse(target!.substring(separator + 1))
+        : null;
     final bookmarked = switch (effect.kind) {
       'bookmark' => true,
       'unbookmark' => false,
@@ -351,6 +373,13 @@ abstract final class AssistantAppSync {
         case 'volunteer':
           BookmarkSync.volunteer(id, bookmarked);
           return;
+        case 'company':
+          // The company screens read their bookmarks from here.
+          final companies = CompanyService.ensureRegistered();
+          companies.remember([
+            Company(id: id, isBookmarked: bookmarked),
+          ], since: companies.mark);
+          return;
       }
     }
     if (effect.bookmarks) {
@@ -358,7 +387,9 @@ abstract final class AssistantAppSync {
       // bookmarks read them again.
       if (Get.isRegistered<BookmarkViewController>()) {
         unawaited(
-          Get.find<BookmarkViewController>().refreshCurrent().catchError((_) {}),
+          Get.find<BookmarkViewController>().refreshCurrent().catchError(
+            (_) {},
+          ),
         );
       }
       HomeWidgetService.current?.onBookmarkChanged(isBookmarked: true);
@@ -367,9 +398,9 @@ abstract final class AssistantAppSync {
       CompanyService.alertsChanged();
       if (Get.isRegistered<NotificationSettingsController>()) {
         unawaited(
-          Get.find<NotificationSettingsController>().refreshSettings().catchError(
-            (_) {},
-          ),
+          Get.find<NotificationSettingsController>()
+              .refreshSettings()
+              .catchError((_) {}),
         );
       }
     }
