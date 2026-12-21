@@ -2,6 +2,7 @@ import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_control
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -37,23 +38,29 @@ String _shown(WidgetTester tester) => [
     rich.text.toPlainText().replaceAll('\u2060', ''),
 ].join('\n');
 
-/// Taps [name] where the answer's text names an item.
-void _tapName(WidgetTester tester, String name) {
-  TapGestureRecognizer? tap;
+/// The link in the answer's text that reads [name], if there is one.
+TextSpan? _link(WidgetTester tester, String name) {
+  TextSpan? link;
   for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
     rich.text.visitChildren((span) {
-      final text = span is TextSpan ? span.text?.replaceAll('\u2060', '') : '';
       if (span is TextSpan &&
           span.recognizer is TapGestureRecognizer &&
-          text == name) {
-        tap = span.recognizer! as TapGestureRecognizer;
+          span.text?.replaceAll('\u2060', '') == name) {
+        link = span;
         return false;
       }
       return true;
     });
+    if (link != null) break;
   }
-  expect(tap, isNotNull, reason: '$name is not a link');
-  tap!.onTap!();
+  return link;
+}
+
+/// Taps [name] where the answer's text names an item.
+void _tapName(WidgetTester tester, String name) {
+  final link = _link(tester, name);
+  expect(link, isNotNull, reason: '$name is not a link');
+  (link!.recognizer! as TapGestureRecognizer).onTap!();
 }
 
 void main() {
@@ -116,6 +123,31 @@ void main() {
     _tapName(tester, '심폐소생술 교육');
     _tapName(tester, '채용 공고');
     expect(links, ['volunteer:288', 'job:3']);
+  });
+
+  testWidgets('links in an answer are in 듀잇 red, not the app link blue', (
+    tester,
+  ) async {
+    final turn = ChatTurn.fromHistory(
+      const AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: '봉사 추천해 줘',
+        status: 'COMPLETED',
+        parts: [
+          _cards,
+          TextPart('volunteer:288 은 [듀잇](https://dutyit.net/volunteer) 에도 있어요'),
+        ],
+      ),
+    );
+    await pump(tester, turn);
+
+    final colors = AssistantColors.of(tester.element(find.byType(TurnView)));
+    expect(colors.accentInk, isNot(colors.palette.link));
+    // An item the text names, and a page of 듀잇's.
+    for (final name in ['심폐소생술 교육', '듀잇']) {
+      expect(_link(tester, name)?.style?.color, colors.accentInk, reason: name);
+    }
   });
 
   testWidgets('a copied answer names its items too', (tester) async {

@@ -22,7 +22,10 @@ class AssistantColors {
   Color get icon => palette.icon;
   Color get accent => palette.accent;
   Color get accentSurface => palette.accentSurface;
-  Color get link => palette.link;
+
+  /// Links in answers, in the red the assistant writes in rather than the
+  /// app's link blue, so the screen keeps to 듀잇's own color.
+  Color get link => accentInk;
   Color get success => palette.positive;
   Color get successSurface => palette.calendarGreen;
 
