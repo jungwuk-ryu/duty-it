@@ -180,6 +180,31 @@ void main() {
       expect(events.last, isA<DoneEvent>());
     });
 
+    test(
+      'takes a token it cannot have for now for a broken connection',
+      () async {
+        final stream = AssistantStreamClient(
+          baseUrl: 'http://127.0.0.1:${server.port}/api/',
+          userAgent: 'test',
+          token: ({bool refresh = false}) async =>
+              throw const SocketException('offline'),
+        ).follow(1);
+        await expectLater(
+          stream.toList(),
+          throwsA(
+            isA<AssistantStreamException>()
+                .having(
+                  (e) => e.failure,
+                  'failure',
+                  AssistantStreamFailure.network,
+                )
+                .having((e) => e.retryable, 'retryable', isTrue),
+          ),
+        );
+        expect(requests, isEmpty);
+      },
+    );
+
     test('tells a missing assistant apart from a broken connection', () async {
       handle = (request) async {
         request.response.statusCode = 404;

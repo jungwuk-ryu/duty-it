@@ -953,12 +953,23 @@ class ApiClient extends GetConnect {
   /// A bearer token for the signed-in user, for requests sent around
   /// GetConnect, such as the assistant's streams. [refresh] signs in again
   /// first, after the server turned the last token down. Null for a guest,
-  /// or when the account changed meanwhile.
+  /// when the account changed meanwhile, or when the server turned the
+  /// account down. Throws [TokenUnavailableException] when signing in could
+  /// not finish for now, as without a connection: asking again may work.
   Future<String?> accessToken({bool refresh = false}) async {
     final uid = _currentUser()?.uid;
     if (uid == null) return null;
     if (refresh || uid != _tokenUid || _token == null) {
-      await loginAndRefreshToken();
+      final result = await loginAndRefreshToken();
+      if (_currentUser()?.uid != uid) return null;
+      if (result case RequestFail(:final response)) {
+        final status = response?.statusCode;
+        if (status == HttpStatus.unauthorized ||
+            status == HttpStatus.forbidden) {
+          return null;
+        }
+        throw TokenUnavailableException(status);
+      }
     } else if (_loginUid == uid && _loginFuture != null) {
       await _loginFuture;
     }
@@ -1051,16 +1062,12 @@ class ApiClient extends GetConnect {
   );
 
   /// AI 비서 기억 지우기 (/assistant/memories/{memoryId}) - DELETE (204)
-  Future<RequestResult<bool>> deleteAssistantMemory(int memoryId) => _send(
-    () => delete('/v1/assistant/memories/$memoryId'),
-    map: (_) => true,
-  );
+  Future<RequestResult<bool>> deleteAssistantMemory(int memoryId) =>
+      _send(() => delete('/v1/assistant/memories/$memoryId'), map: (_) => true);
 
   /// AI 비서 기억 모두 지우기 (/assistant/memories) - DELETE (204)
-  Future<RequestResult<bool>> deleteAllAssistantMemories() => _send(
-    () => delete('/v1/assistant/memories'),
-    map: (_) => true,
-  );
+  Future<RequestResult<bool>> deleteAllAssistantMemories() =>
+      _send(() => delete('/v1/assistant/memories'), map: (_) => true);
 
   /// AI 비서 기억 켜기·끄기 (/assistant/memories/settings) - PUT (204)
   Future<RequestResult<bool>> setAssistantMemoryEnabled(bool enabled) => _send(
@@ -1087,6 +1094,19 @@ class ApiClient extends GetConnect {
 
 class _SessionChanged implements Exception {
   const _SessionChanged();
+}
+
+/// Signing in could not finish for now, as without a connection or while
+/// the server was down. Asking again may work; signing in again is not
+/// needed.
+class TokenUnavailableException implements Exception {
+  const TokenUnavailableException(this.statusCode);
+
+  /// What the server answered, if it did: 0 when it could not be reached.
+  final int? statusCode;
+
+  @override
+  String toString() => 'TokenUnavailableException($statusCode)';
 }
 
 sealed class RequestResult<T> {}

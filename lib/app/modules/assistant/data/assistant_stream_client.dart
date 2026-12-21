@@ -50,7 +50,9 @@ class AssistantStreamException implements Exception {
 }
 
 /// Signs requests for the signed-in user. [refresh] signs in again first,
-/// after the server turned the last token down.
+/// after the server turned the last token down. Null when there is no one
+/// to sign in as; an error when signing in could not finish for now, which
+/// is tried again like a broken connection.
 typedef AssistantTokenProvider = Future<String?> Function({bool refresh});
 
 /// Opens the assistant's answer streams.
