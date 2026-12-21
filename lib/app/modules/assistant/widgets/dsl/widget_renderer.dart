@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_confirm.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_actions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
@@ -19,7 +20,6 @@ import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
-import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -1558,69 +1558,18 @@ class WidgetActions {
     }
   }
 
-  Future<bool> _confirm(String? kind) async {
-    if (!context.mounted) return false;
+  Future<bool> _confirm(String? kind) {
     final (question, confirm) = switch (kind) {
       'unbookmark' => ('북마크를 해제할까요?', '해제하기'),
       'unsubscribe' => ('알림 구독을 해지할까요?', '해지하기'),
       _ => ('이대로 진행할까요?', '진행하기'),
     };
-    final answer = await showDuitBottomSheet<bool>(
-      context: context,
-      useRootNavigator: true,
-      builder: (sheetContext) {
-        final colors = AssistantColors.of(sheetContext);
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  question,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '듀잇 AI가 대신 처리해요.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: colors.secondary,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: CardButton(
-                        label: '취소',
-                        onPressed: () => Navigator.pop(sheetContext, false),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: CardButton(
-                        label: confirm,
-                        tone: CardButtonTone.accent,
-                        onPressed: () => Navigator.pop(sheetContext, true),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    return showAssistantConfirm(
+      context,
+      title: question,
+      message: '듀잇 AI가 대신 처리해요.',
+      confirmLabel: confirm,
     );
-    return answer == true;
   }
 }
 
