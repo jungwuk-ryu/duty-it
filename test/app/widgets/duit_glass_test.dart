@@ -42,6 +42,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  for (final brightness in Brightness.values) {
+    testWidgets('${brightness.name} tab bar glass hides more of what passes '
+        'under it than other chrome', (tester) async {
+      const chrome = Key('chrome');
+      const bar = Key('bar');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          home: const Scaffold(
+            body: Column(
+              children: [
+                DuitGlass(child: SizedBox.square(key: chrome, dimension: 48)),
+                DuitGlass(
+                  style: DuitGlassStyle.bar,
+                  child: SizedBox.square(key: bar, dimension: 48),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      double wash(Key key) => tester
+          .widget<LiquidGlass>(
+            find
+                .ancestor(
+                  of: find.byKey(key),
+                  matching: find.byType(LiquidGlass),
+                )
+                .first,
+          )
+          .appearance!
+          .tint
+          .a;
+      double tinted(Key key) =>
+          LiquidGlassSettings.of(tester.element(find.byKey(key))).tintAmount;
+
+      expect(wash(bar), greaterThan(wash(chrome)));
+      expect(tinted(bar), greaterThan(tinted(chrome)));
+    });
+  }
+
   testWidgets('event bookmarks stay independent without backdrop copies', (
     tester,
   ) async {

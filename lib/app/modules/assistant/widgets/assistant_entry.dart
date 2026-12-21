@@ -157,7 +157,9 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
                   children: [
                     // The orb sits over the glass rather than in it, so that
                     // its motion does not redraw the glass.
+                    // The same glass as the tab bar it sits beside.
                     const DuitGlass(
+                      style: DuitGlassStyle.bar,
                       radius: extent / 2,
                       child: SizedBox.square(dimension: extent),
                     ),

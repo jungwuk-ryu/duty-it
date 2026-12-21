@@ -3,6 +3,7 @@ import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -88,6 +89,18 @@ void main() {
     await settle(tester);
 
     expect(find.byType(AssistantEntryButton), findsOneWidget);
+    // The same glass as the tab bar it sits beside.
+    expect(
+      tester
+          .widget<DuitGlass>(
+            find.descendant(
+              of: find.byType(AssistantEntryButton),
+              matching: find.byType(DuitGlass),
+            ),
+          )
+          .style,
+      DuitGlassStyle.bar,
+    );
 
     await tester.tap(find.bySemanticsLabel('듀잇 AI 열기'));
     await settle(tester);
