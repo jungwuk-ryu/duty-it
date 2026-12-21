@@ -1,0 +1,334 @@
+import 'dart:collection';
+
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:flutter/foundation.dart';
+
+/// Where a question and its answer are.
+enum TurnPhase {
+  /// Asked, and the answer has not started yet.
+  sending,
+
+  /// The answer is coming.
+  streaming,
+
+  /// The connection broke, and the answer is being joined again.
+  reconnecting,
+
+  /// The answer ended, as [ChatTurn.outcome] says how.
+  finished,
+
+  /// The question was not taken, or its answer could not be followed.
+  failed,
+}
+
+/// Why a turn stopped short, in words for the user.
+class TurnError {
+  const TurnError({
+    required this.code,
+    required this.message,
+    this.retryAfterSeconds,
+    this.canRetry = true,
+    this.notCounted = true,
+  });
+
+  /// The connection broke and joining again kept failing.
+  static const network = 'NETWORK';
+
+  /// The account signed out, or its sign-in expired.
+  static const signedOut = 'SIGNED_OUT';
+
+  /// This server has no assistant.
+  static const unsupported = 'UNSUPPORTED';
+
+  final String code;
+  final String message;
+  final int? retryAfterSeconds;
+  final bool canRetry;
+
+  /// The question did not use up one of today's.
+  final bool notCounted;
+
+  bool get isDailyLimit => code == 'ASSISTANT_DAILY_LIMIT';
+}
+
+/// A question and its answer, as the chat shows them.
+class ChatTurn extends ChangeNotifier {
+  ChatTurn({
+    required this._clientMessageId,
+    required this.userText,
+    this.turnId,
+    this.screen,
+    this.ref,
+    DateTime? createdAt,
+    this.live = false,
+    this._phase = TurnPhase.sending,
+    this.outcome,
+    this.feedback,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  factory ChatTurn.fromHistory(AssistantHistoryItem item) {
+    final running = item.status == 'RUNNING';
+    final turn = ChatTurn(
+      clientMessageId: item.clientMessageId,
+      userText: item.userText,
+      turnId: item.turnId,
+      screen: item.screen,
+      ref: item.ref,
+      createdAt: item.createdAt?.toLocal(),
+      phase: running ? TurnPhase.streaming : TurnPhase.finished,
+      outcome: running ? null : item.status,
+      feedback: item.feedback,
+    );
+    for (final (index, part) in item.parts.indexed) {
+      turn._parts[index] = part;
+    }
+    return turn;
+  }
+
+  String _clientMessageId;
+
+  /// What the server knows this question by before it has a [turnId].
+  String get clientMessageId => _clientMessageId;
+  final String userText;
+  int? turnId;
+  final String? screen;
+  final String? ref;
+  DateTime createdAt;
+
+  /// Asked or followed while the chat was open, so its answer grows in place
+  /// instead of arriving whole.
+  final bool live;
+
+  final SplayTreeMap<int, TurnPart> _parts = SplayTreeMap();
+  TurnPhase _phase;
+
+  /// COMPLETED, FAILED, CANCELLED or INTERRUPTED, once [phase] is finished.
+  String? outcome;
+  String? feedback;
+  TurnError? _error;
+  String? _statusText;
+  int _seq = 0;
+  int _statusSeq = 0;
+  int _contentSeq = 0;
+  bool _stopRequested = false;
+  bool _touchedBookmarks = false;
+  bool _disposed = false;
+
+  /// What the server's tools changed while answering, for the app to catch
+  /// up on.
+  bool get touchedBookmarks => _touchedBookmarks;
+  bool get touchedAlerts => _touchedAlerts;
+  bool _touchedAlerts = false;
+
+  TurnPhase get phase => _phase;
+  TurnError? get error => _error;
+  bool get stopRequested => _stopRequested;
+
+  bool get running =>
+      _phase == TurnPhase.sending ||
+      _phase == TurnPhase.streaming ||
+      _phase == TurnPhase.reconnecting;
+
+  bool get stopped => _phase == TurnPhase.finished && outcome == 'CANCELLED';
+
+  /// The parts in order, keyed by the stream's slot numbers.
+  Iterable<MapEntry<int, TurnPart>> get parts => _parts.entries;
+
+  /// The part in [slot], if any.
+  TurnPart? partAt(int slot) => _parts[slot];
+
+  /// The slot that is growing now, while text streams into it.
+  int? get growingSlot {
+    if (!running || _parts.isEmpty) return null;
+    final last = _parts.lastKey()!;
+    return _parts[last] is TextPart ? last : null;
+  }
+
+  bool get hasVisibleOutput => _parts.values.any(
+    (part) => switch (part) {
+      TextPart(:final text) => text.trim().isNotEmpty,
+      NoticePart() => false,
+      _ => true,
+    },
+  );
+
+  /// The plain text of the answer, for copying.
+  String get answerText => [
+    for (final part in _parts.values)
+      switch (part) {
+        TextPart(:final text) => text.trim(),
+        WidgetPart(:final fallbackText) => fallbackText.trim(),
+        ConfirmPart(:final text) => text.trim(),
+        NoticePart() => '',
+      },
+  ].where((text) => text.isNotEmpty).join('\n\n');
+
+  /// What the assistant is busy with, while nothing new shows for it.
+  String? get activity {
+    if (!running) return null;
+    if (_phase == TurnPhase.reconnecting) return '다시 연결하고 있어요';
+    if (_stopRequested) return '멈추고 있어요';
+    if (_statusSeq > _contentSeq || !hasVisibleOutput) {
+      return _statusText ?? '생각하고 있어요';
+    }
+    return null;
+  }
+
+  /// The question did not use up one of today's: it was not taken, or its
+  /// answer ended before showing anything.
+  bool get notCounted {
+    if (_phase == TurnPhase.failed) return _error?.notCounted ?? false;
+    return _phase == TurnPhase.finished &&
+        outcome != 'COMPLETED' &&
+        !hasVisibleOutput;
+  }
+
+  /// Can be rated: the answer ended and the server keeps it.
+  bool get canRate =>
+      turnId != null && _phase == TurnPhase.finished && hasVisibleOutput;
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void applySnapshot({
+    required int turnId,
+    required DateTime? createdAt,
+    required String? statusText,
+    required Map<int, TurnPart> parts,
+  }) {
+    this.turnId = turnId;
+    if (createdAt != null) this.createdAt = createdAt.toLocal();
+    _parts
+      ..clear()
+      ..addAll(parts);
+    _statusText = statusText;
+    // What was busy before joining again is not known to come after the
+    // text, so it shows only while there is nothing else.
+    _statusSeq = ++_seq;
+    _contentSeq = hasVisibleOutput ? ++_seq : 0;
+    if (_phase != TurnPhase.finished) _phase = TurnPhase.streaming;
+    _error = null;
+    _changed();
+  }
+
+  void setStatus(String text) {
+    _statusText = text;
+    _statusSeq = ++_seq;
+    if (text.contains('북마크를 정리')) _touchedBookmarks = true;
+    if (text.contains('알림을 설정') || text.contains('알림 해지')) {
+      _touchedAlerts = true;
+    }
+    if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
+    _changed();
+  }
+
+  void appendText(int slot, String text) {
+    final current = _parts[slot];
+    _parts[slot] = TextPart(
+      current is TextPart ? current.text + text : text,
+    );
+    _contentSeq = ++_seq;
+    if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
+    _changed();
+  }
+
+  void replaceText(int slot, String text) {
+    _parts[slot] = TextPart(text);
+    _contentSeq = ++_seq;
+    _changed();
+  }
+
+  void setPart(int slot, TurnPart part) {
+    _parts[slot] = part;
+    if (part is! NoticePart) _contentSeq = ++_seq;
+    if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
+    _changed();
+  }
+
+  void markSending() {
+    _phase = TurnPhase.sending;
+    _error = null;
+    _changed();
+  }
+
+  void markReconnecting() {
+    _phase = TurnPhase.reconnecting;
+    _changed();
+  }
+
+  void requestStop() {
+    _stopRequested = true;
+    _changed();
+  }
+
+  void clearStopRequest() {
+    if (!_stopRequested) return;
+    _stopRequested = false;
+    _changed();
+  }
+
+  void finish(String status) {
+    _phase = TurnPhase.finished;
+    outcome = status;
+    _stopRequested = false;
+    _error = null;
+    _changed();
+  }
+
+  void fail(TurnError error) {
+    _phase = TurnPhase.failed;
+    _error = error;
+    _stopRequested = false;
+    _changed();
+  }
+
+  /// Asks again under a new id, for a question the server turned down: the
+  /// old id would only replay the refusal.
+  void renew(String clientMessageId) {
+    _clientMessageId = clientMessageId;
+    turnId = null;
+    _parts.clear();
+    _statusText = null;
+    _statusSeq = 0;
+    _contentSeq = 0;
+    outcome = null;
+    markSending();
+  }
+
+  void setFeedback(String? value) {
+    feedback = value;
+    _changed();
+  }
+
+  /// Takes in what the server's history says of a turn this app had lost
+  /// track of.
+  void absorb(AssistantHistoryItem item) {
+    turnId = item.turnId;
+    _parts.clear();
+    for (final (index, part) in item.parts.indexed) {
+      _parts[index] = part;
+    }
+    feedback = item.feedback;
+    if (item.status == 'RUNNING') {
+      _phase = TurnPhase.streaming;
+      outcome = null;
+    } else {
+      _phase = TurnPhase.finished;
+      outcome = item.status;
+    }
+    _error = null;
+    _changed();
+  }
+
+  /// Per-part state kept for as long as the chat is: a widget's inputs, a
+  /// quiz's answers, an action's result. It outlives the part scrolling out
+  /// of view.
+  final Map<int, Object> partState = {};
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

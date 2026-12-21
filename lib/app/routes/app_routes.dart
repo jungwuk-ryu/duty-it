@@ -21,6 +21,8 @@ abstract class Routes {
   static const VOLUNTEER_DETAIL = _Paths.VOLUNTEER_DETAIL;
   static const VOLUNTEER_FILTER = _Paths.VOLUNTEER_FILTER;
   static const VOLUNTEER_ORGANIZATION = _Paths.VOLUNTEER_ORGANIZATION;
+  static const ASSISTANT = _Paths.ASSISTANT;
+  static const ASSISTANT_MEMORY = _Paths.ASSISTANT_MEMORY;
 }
 
 abstract class _Paths {
@@ -41,4 +43,6 @@ abstract class _Paths {
   static const VOLUNTEER_DETAIL = '/volunteer-detail';
   static const VOLUNTEER_FILTER = '/volunteer-filter';
   static const VOLUNTEER_ORGANIZATION = '/volunteer-organization';
+  static const ASSISTANT = '/assistant';
+  static const ASSISTANT_MEMORY = '/assistant/memory';
 }
