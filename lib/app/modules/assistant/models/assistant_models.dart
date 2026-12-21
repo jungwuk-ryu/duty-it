@@ -5,6 +5,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:duty_it/app/core/utils/event_time.dart';
+
 Map<String, dynamic>? asJsonMap(Object? value) {
   if (value is Map<String, dynamic>) return value;
   if (value is Map) return value.map((k, v) => MapEntry(k.toString(), v));
@@ -54,10 +56,16 @@ bool? asBool(Object? value) => switch (value) {
   _ => null,
 };
 
+/// A time from the server. One without an offset is Korean wall time, as
+/// the server keeps it, whatever the phone's own time zone.
 DateTime? asDateTime(Object? value) {
-  final text = asText(value);
+  final text = asText(value)?.trim();
   if (text == null || text.isEmpty) return null;
-  return DateTime.tryParse(text);
+  try {
+    return parseEventTimestamp(text);
+  } on FormatException {
+    return null;
+  }
 }
 
 class AssistantQuota {
