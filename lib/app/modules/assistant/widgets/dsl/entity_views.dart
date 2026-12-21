@@ -41,21 +41,31 @@ class EntityRow extends StatelessWidget {
     final note = this.note?.trim();
     // One of a kind from a newer server cannot be bookmarked here.
     final bookmarkable = AssistantEntities.kinds.contains(item.kind);
+    // The card's texts are read once, as its label, and its buttons each on
+    // their own.
     final header = Row(
       children: [
-        if (badge != null) ...[
-          _Badge(text: badge.text, urgent: badge.urgent),
-          const SizedBox(width: 8),
-        ],
         Expanded(
-          child: Text(
-            byline ?? item.kindLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: colors.muted,
+          child: ExcludeSemantics(
+            child: Row(
+              children: [
+                if (badge != null) ...[
+                  _Badge(text: badge.text, urgent: badge.urgent),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    byline ?? item.kindLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.muted,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -70,54 +80,65 @@ class EntityRow extends StatelessWidget {
       children: [
         header,
         SizedBox(height: compact ? 2 : 6),
-        Text(
-          item.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15,
-            height: 1.45,
-            fontWeight: FontWeight.w700,
-            color: colors.text,
-          ),
-        ),
-        if (facts.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(
-            facts.join(' · '),
-            maxLines: compact ? 1 : 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, height: 1.55, color: colors.muted),
-          ),
-        ],
-        if (note != null && note.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Row(
+        ExcludeSemantics(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 12,
-                  color: colors.accent,
+              Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.45,
+                  fontWeight: FontWeight.w700,
+                  color: colors.text,
                 ),
               ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  AppUtils.keepWords(note),
+              if (facts.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  facts.join(' · '),
+                  maxLines: compact ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.5,
-                    fontWeight: FontWeight.w600,
-                    color: colors.accentInk,
+                    fontSize: 12,
+                    height: 1.55,
+                    color: colors.muted,
                   ),
                 ),
-              ),
+              ],
+              if (note != null && note.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 12,
+                        color: colors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        AppUtils.keepWords(note),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.accentInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
-        ],
+        ),
         if (!compact) ...[
           const SizedBox(height: 12),
           Row(
@@ -139,7 +160,12 @@ class EntityRow extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      label: item.spoken,
+      // A small card opens with a tap anywhere on it.
+      button: compact,
+      label: [
+        item.spoken,
+        if (note != null && note.isNotEmpty) note,
+      ].join(', '),
       child: compact
           ? Pressable(
               onTap: () => AssistantEntities.open(item, toast: toast),
@@ -188,32 +214,36 @@ class _OpenButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
-    return Material(
-      color: colors.fill,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onPressed,
+    return Semantics(
+      container: true,
+      button: true,
+      child: Material(
+        color: colors.fill,
         borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: colors.text,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.arrow_outward_rounded, size: 16, color: colors.text),
-            ],
+                const SizedBox(width: 4),
+                Icon(Icons.arrow_outward_rounded, size: 16, color: colors.text),
+              ],
+            ),
           ),
         ),
       ),
@@ -244,20 +274,25 @@ class BookmarkToggle extends StatelessWidget {
           AssistantEntities.busy.contains(item.ref.key) ||
           (item.kind == 'company' &&
               CompanyService.ensureRegistered().isBookmarkBusy(item.id));
+      final toggle = busy
+          ? null
+          : () =>
+                unawaited(AssistantEntities.toggleBookmark(item, toast: toast));
       return Semantics(
+        container: true,
         button: true,
+        // Said outright: a switch that does not say it can be used reads as
+        // turned off for good.
+        enabled: !busy,
         toggled: saved,
         label: saved ? '북마크 해제' : '북마크',
+        onTap: toggle,
         excludeSemantics: true,
         child: Material(
           color: saved ? colors.accentSurface : colors.fill,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            onTap: busy
-                ? null
-                : () => unawaited(
-                    AssistantEntities.toggleBookmark(item, toast: toast),
-                  ),
+            onTap: toggle,
             borderRadius: BorderRadius.circular(12),
             child: SizedBox.square(
               dimension: size,

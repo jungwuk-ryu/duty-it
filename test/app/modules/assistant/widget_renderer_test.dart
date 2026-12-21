@@ -833,6 +833,88 @@ void main() {
       expect(toasts, ['앱을 업데이트하면 열 수 있어요.']);
     });
 
+    group('a screen reader', () {
+      const entities = {
+        'volunteer:288': {
+          'kind': 'volunteer',
+          'id': 288,
+          'title': '심폐소생술 교육',
+          'organizationName': '보건소',
+        },
+      };
+
+      void expectCard(WidgetTester tester, {required bool compact}) {
+        final card = tester.getSemantics(find.byType(EntityRow));
+        // The card's text once, with why it was picked, and none of its
+        // buttons.
+        expect('심폐소생술 교육'.allMatches(card.label), hasLength(1));
+        expect(card.label, contains('기간이 길어요'));
+        expect(card.label, isNot(contains('상세 페이지 열기')));
+        expect(card.label, isNot(contains('북마크')));
+        expect(
+          card,
+          isSemantics(
+            hasToggledState: false,
+            isButton: compact,
+            hasTapAction: compact,
+          ),
+        );
+        // The bookmark on its own, a switch that can be used.
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('북마크')),
+          isSemantics(
+            isButton: true,
+            hasToggledState: true,
+            isToggled: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+      }
+
+      testWidgets('reads a card once and reaches each of its buttons', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, {
+          'v': 1,
+          'root': {
+            'type': 'volunteer_card',
+            'ref': 'volunteer:288',
+            'note': '기간이 길어요',
+          },
+          'entities': entities,
+        });
+        expectCard(tester, compact: false);
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('상세 페이지 열기')),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('opens a small card from it, the bookmark beside it', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, {
+          'v': 1,
+          'root': {
+            'type': 'entity_list',
+            'layout': 'carousel',
+            'items': [
+              {'ref': 'volunteer:288', 'note': '기간이 길어요'},
+            ],
+          },
+          'entities': entities,
+        });
+        expectCard(tester, compact: true);
+        expect(find.bySemanticsLabel('상세 페이지 열기'), findsNothing);
+        semantics.dispose();
+      });
+    });
+
     testWidgets('keeps its values when it is built again for the same turn', (
       tester,
     ) async {
