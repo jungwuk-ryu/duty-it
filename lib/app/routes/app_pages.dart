@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_view.dart';
+import '../modules/assistant/views/assistant_memory_view.dart';
 import '../modules/assistant/views/assistant_view.dart';
 import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
@@ -125,6 +126,10 @@ class AppPages {
       transitionDuration: FluidRouteTransition.duration,
       showCupertinoParallax: false,
       opaque: false,
+    ),
+    GetPage(
+      name: _Paths.ASSISTANT_MEMORY,
+      page: () => const AssistantMemoryView(),
     ),
     GetPage(
       name: _Paths.NOTIFICATIONS,

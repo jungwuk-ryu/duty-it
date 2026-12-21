@@ -74,6 +74,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
   static const storageBoxName = 'assistant';
   static const _availableKey = 'available';
   static const _introducedKey = 'introduced';
+  static const _memoriesSeenKey = 'memoriesSeenAt';
 
   static AssistantService? get current => Get.isRegistered<AssistantService>()
       ? Get.find<AssistantService>()
@@ -166,7 +167,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _write(String key, bool value) async {
+  Future<void> _write(String key, Object value) async {
     try {
       final box = await _storage?.call();
       await box?.write(key, value);
@@ -185,6 +186,29 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     if (introduced.value) return;
     introduced.value = true;
     unawaited(_write(_introducedKey, true));
+  }
+
+  /// When the signed-in account last looked at what the assistant
+  /// remembers, on this device.
+  Future<DateTime?> memoriesSeenAt() async {
+    final uid = currentUid();
+    if (uid == null) return null;
+    try {
+      final box = await _storage?.call();
+      final seen = box?.read<String>('$_memoriesSeenKey:$uid');
+      return seen == null ? null : DateTime.tryParse(seen);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The signed-in account looked at what the assistant remembers.
+  void markMemoriesSeen() {
+    final uid = currentUid();
+    if (uid == null) return;
+    unawaited(
+      _write('$_memoriesSeenKey:$uid', DateTime.now().toIso8601String()),
+    );
   }
 
   void _changeAccount(String? uid) {

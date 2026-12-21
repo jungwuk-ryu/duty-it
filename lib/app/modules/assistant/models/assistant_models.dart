@@ -417,15 +417,16 @@ class AssistantMemory {
     );
   }
 
-  AssistantMemory copyWith({String? content}) => AssistantMemory(
-    id: id,
-    category: category,
-    categoryLabel: categoryLabel,
-    content: content ?? this.content,
-    source: source,
-    createdAt: createdAt,
-    updatedAt: DateTime.now(),
-  );
+  AssistantMemory copyWith({String? content, String? source}) =>
+      AssistantMemory(
+        id: id,
+        category: category,
+        categoryLabel: categoryLabel,
+        content: content ?? this.content,
+        source: source ?? this.source,
+        createdAt: createdAt,
+        updatedAt: DateTime.now(),
+      );
 }
 
 class AssistantMemories {

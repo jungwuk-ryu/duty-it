@@ -1,0 +1,245 @@
+import 'dart:collection';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/views/assistant_memory_view.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+class _Server implements AssistantBackend {
+  final reads = Queue<RequestResult<AssistantMemories>>();
+  final toggles = <bool>[];
+  final edits = <(int, String?)>[];
+  final removed = <int>[];
+  int cleared = 0;
+
+  @override
+  Future<RequestResult<AssistantStatus>> status({
+    String? screen,
+    String? ref,
+  }) async => RequestSuccess(
+    const AssistantStatus(
+      available: true,
+      quota: AssistantQuota(limit: 30, used: 6, remaining: 24),
+    ),
+  );
+
+  @override
+  Future<RequestResult<AssistantMemories>> memories() async =>
+      reads.isEmpty ? RequestFail(null) : reads.removeFirst();
+
+  @override
+  Future<RequestResult<bool>> setMemoryEnabled(bool enabled) async {
+    toggles.add(enabled);
+    return RequestSuccess(true);
+  }
+
+  @override
+  Future<RequestResult<AssistantMemory>> updateMemory(
+    int memoryId, {
+    String? category,
+    String? content,
+  }) async {
+    edits.add((memoryId, content));
+    return RequestSuccess(_memory(memoryId, content: content, source: 'USER'));
+  }
+
+  @override
+  Future<RequestResult<bool>> deleteMemory(int memoryId) async {
+    removed.add(memoryId);
+    return RequestSuccess(true);
+  }
+
+  @override
+  Future<RequestResult<bool>> deleteAllMemories() async {
+    cleared++;
+    return RequestSuccess(true);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}
+
+AssistantMemory _memory(
+  int id, {
+  String category = 'PROFILE',
+  String source = 'AGENT',
+  String? content,
+}) {
+  final at = DateTime.now().subtract(const Duration(hours: 1));
+  return AssistantMemory(
+    id: id,
+    category: category,
+    categoryLabel: MemoryCategory.fromCode(category)!.label,
+    content: content ?? '기억 $id',
+    source: source,
+    createdAt: at,
+    updatedAt: at,
+  );
+}
+
+RequestSuccess<AssistantMemories> _page(List<AssistantMemory> items) =>
+    RequestSuccess(AssistantMemories(enabled: true, limit: 40, items: items));
+
+void main() {
+  late _Server server;
+
+  setUp(() {
+    Get.testMode = true;
+    server = _Server();
+  });
+
+  tearDown(() async {
+    await Get.delete<AssistantService>(force: true);
+    Get.reset();
+  });
+
+  Future<void> wait(WidgetTester tester, [int frames = 10]) async {
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(1290, 5400)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Get.put(
+      AssistantService(
+        currentUid: () => 'nurse',
+        authChanges: const Stream.empty(),
+        backend: server,
+        applyEffect: (_) {},
+        openLogin: () async {},
+        openChat: (_) async {},
+      ),
+      permanent: true,
+    );
+    await tester.pumpWidget(const GetMaterialApp(home: AssistantMemoryView()));
+    await wait(tester);
+  }
+
+  testWidgets('memories show by what they are about', (tester) async {
+    server.reads.add(
+      _page([
+        _memory(1, content: '서울 송파구에 살아요'),
+        _memory(2, content: '신규 간호사예요', source: 'USER'),
+        _memory(3, category: 'GOAL', content: '내년 2월 국시 합격'),
+      ]),
+    );
+    await open(tester);
+
+    expect(find.text('나에 대해'), findsOneWidget);
+    expect(find.text('목표'), findsOneWidget);
+    expect(
+      find.textContaining('서울 송파구에 살아요', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('내년 2월 국시 합격', findRichText: true),
+      findsOneWidget,
+    );
+    // Only what the assistant remembered on its own is news.
+    expect(find.text('새로'), findsNWidgets(2));
+    expect(find.text('오늘 · 대화에서 기억함'), findsNWidgets(2));
+    expect(find.text('오늘 · 직접 남김'), findsOneWidget);
+    expect(find.text('오늘 남은 질문'), findsOneWidget);
+    expect(find.text('기억 모두 지우기'), findsOneWidget);
+  });
+
+  testWidgets('with nothing remembered, it says so', (tester) async {
+    server.reads.add(_page([]));
+    await open(tester);
+
+    expect(find.text('아직 기억한 게 없어요'), findsOneWidget);
+    expect(find.text('기억 모두 지우기'), findsNothing);
+  });
+
+  testWidgets('memories that did not load can load again', (tester) async {
+    server.reads
+      ..add(RequestFail(null))
+      ..add(_page([_memory(1, content: '서울 송파구에 살아요')]));
+    await open(tester);
+
+    expect(find.text('기억을 불러오지 못했어요'), findsOneWidget);
+
+    await tester.tap(find.text('다시 불러오기'));
+    await wait(tester);
+
+    expect(
+      find.textContaining('서울 송파구에 살아요', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('기억을 불러오지 못했어요'), findsNothing);
+  });
+
+  testWidgets('a memory taken away can be put back', (tester) async {
+    server.reads.add(_page([_memory(1, content: '서울 송파구에 살아요')]));
+    await open(tester);
+
+    await tester.tap(find.byTooltip('지우기'));
+    await wait(tester, 3);
+
+    expect(find.text('기억을 지웠어요'), findsOneWidget);
+    await tester.tap(find.text('되돌리기'));
+    await wait(tester, 3);
+
+    expect(
+      find.textContaining('서울 송파구에 살아요', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('아직 기억한 게 없어요'), findsNothing);
+    await wait(tester, 30);
+    expect(server.removed, isEmpty);
+  });
+
+  testWidgets('a memory is changed where it is', (tester) async {
+    server.reads.add(_page([_memory(1, content: '서울 송파구에 살아요')]));
+    await open(tester);
+
+    await tester.tap(find.byTooltip('고치기'));
+    await wait(tester, 2);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '서울 강동구에 살아요');
+    await tester.tap(find.text('저장'));
+    await wait(tester, 3);
+
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('서울 강동구에 살아요', findRichText: true), findsOneWidget);
+    expect(server.edits, [(1, '서울 강동구에 살아요')]);
+  });
+
+  testWidgets('every memory goes, after asking', (tester) async {
+    server.reads.add(_page([_memory(1), _memory(2, category: 'GOAL')]));
+    await open(tester);
+
+    await tester.tap(find.text('기억 모두 지우기'));
+    await wait(tester, 3);
+    expect(find.text('기억을 모두 지울까요?'), findsOneWidget);
+
+    await tester.tap(find.text('모두 지우기'));
+    await wait(tester);
+
+    expect(server.cleared, 1);
+    expect(find.text('아직 기억한 게 없어요'), findsOneWidget);
+  });
+
+  testWidgets('with memories off, a note says they are not used', (
+    tester,
+  ) async {
+    server.reads.add(_page([_memory(1)]));
+    await open(tester);
+
+    await tester.tap(find.text('기억 사용'));
+    await wait(tester, 4);
+
+    expect(server.toggles, [false]);
+    expect(find.textContaining('지금은 기억을 답에 쓰지 않아요'), findsOneWidget);
+  });
+}
