@@ -1,0 +1,232 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
+import 'package:duty_it/app/modules/assistant/views/assistant_view.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+class _Server implements AssistantBackend {
+  final asked = <String>[];
+  final answers = <StreamController<AssistantStreamEvent>>[];
+  final historyPages = Queue<RequestResult<AssistantHistoryPage>>();
+  int historyReads = 0;
+
+  AssistantStatus statusResult = const AssistantStatus(
+    available: true,
+    quota: AssistantQuota(limit: 20, used: 0, remaining: 20),
+    suggestions: [
+      AssistantSuggestion(label: '신규 간호사 공고', text: '서울 신규 간호사 공고 보여줘'),
+      AssistantSuggestion(label: '수액 계산기', text: '수액 계산기 만들어줘'),
+    ],
+  );
+
+  @override
+  Future<RequestResult<AssistantStatus>> status({
+    String? screen,
+    String? ref,
+  }) async => RequestSuccess(statusResult);
+
+  @override
+  Future<RequestResult<AssistantHistoryPage>> history({
+    int? before,
+    int size = 20,
+  }) async {
+    historyReads++;
+    return historyPages.isEmpty
+        ? RequestSuccess(const AssistantHistoryPage(items: [], hasMore: false))
+        : historyPages.removeFirst();
+  }
+
+  @override
+  Stream<AssistantStreamEvent> ask({
+    required String clientMessageId,
+    required String text,
+    String? screen,
+    String? ref,
+  }) {
+    asked.add(text);
+    final answer = StreamController<AssistantStreamEvent>();
+    answers.add(answer);
+    return answer.stream;
+  }
+
+  @override
+  Stream<AssistantStreamEvent> follow(int turnId) => const Stream.empty();
+
+  @override
+  Future<RequestResult<bool>> cancel(int turnId) async => RequestSuccess(true);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}
+
+AssistantHistoryItem _item(int turnId) => AssistantHistoryItem(
+  turnId: turnId,
+  clientMessageId: 'c-$turnId',
+  userText: '질문 $turnId',
+  status: 'COMPLETED',
+  parts: [TextPart('답 $turnId')],
+  createdAt: DateTime(2026, 12, 20, 9, turnId),
+);
+
+void main() {
+  late _Server server;
+  String? uid;
+
+  setUp(() {
+    Get.testMode = true;
+    server = _Server();
+    uid = 'nurse';
+  });
+
+  tearDown(() async {
+    await Get.delete<AssistantService>(force: true);
+    Get.reset();
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    Get.put(
+      AssistantService(
+        currentUid: () => uid,
+        authChanges: const Stream.empty(),
+        backend: server,
+        applyEffect: (_) {},
+        openLogin: () async {},
+        openChat: (_) async {},
+      ),
+      permanent: true,
+    );
+    await tester.pumpWidget(const GetMaterialApp(home: AssistantView()));
+    // The history comes in, the list settles, and the welcome arrives.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  testWidgets('a first visit welcomes with what to ask', (tester) async {
+    await open(tester);
+
+    expect(find.text('무엇을 도와드릴까요?'), findsOneWidget);
+    expect(find.text('신규 간호사 공고'), findsOneWidget);
+    expect(find.text('수액 계산기'), findsOneWidget);
+    expect(find.text('오늘 20번 물어볼 수 있어요'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('a suggestion asks its question', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.text('수액 계산기'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(server.asked, ['수액 계산기 만들어줘']);
+    expect(find.text('수액 계산기 만들어줘'), findsOneWidget);
+    expect(find.text('무엇을 도와드릴까요?'), findsNothing);
+  });
+
+  testWidgets('the field sends what was typed and empties', (tester) async {
+    await open(tester);
+
+    await tester.enterText(find.byType(TextField), '  이번 주 행사 알려줘 ');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('보내기'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(server.asked, ['이번 주 행사 알려줘']);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    // While the answer is written, the button stops it instead.
+    expect(find.bySemanticsLabel('답 멈추기'), findsOneWidget);
+
+    server.answers.single
+      ..add(const TextDeltaEvent(0, '이번 주에는 세미나가 두 개 있어요.'))
+      ..add(const DoneEvent(turnId: 3, status: 'COMPLETED'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.bySemanticsLabel('보내기'), findsOneWidget);
+  });
+
+  testWidgets('the conversation opens where it was left', (tester) async {
+    server.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(items: [_item(1), _item(2)], hasMore: false),
+      ),
+    );
+    await open(tester);
+
+    expect(find.text('질문 2'), findsOneWidget);
+    expect(find.text('무엇을 도와드릴까요?'), findsNothing);
+    expect(find.text('여기서부터 대화가 이어져요'), findsOneWidget);
+  });
+
+  testWidgets('a history that did not load can load again, and asking still '
+      'works', (tester) async {
+    server.historyPages
+      ..add(RequestFail(null))
+      ..add(RequestFail(null))
+      ..add(RequestFail(null))
+      ..add(
+        RequestSuccess(AssistantHistoryPage(items: [_item(1)], hasMore: false)),
+      );
+    await open(tester);
+
+    expect(find.text('지난 대화를 불러오지 못했어요'), findsOneWidget);
+    expect(find.text('신규 간호사 공고'), findsOneWidget);
+
+    server.historyPages
+      ..clear()
+      ..add(
+        RequestSuccess(AssistantHistoryPage(items: [_item(1)], hasMore: false)),
+      );
+    await tester.tap(find.text('다시 불러오기'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('질문 1'), findsOneWidget);
+    expect(find.text('지난 대화를 불러오지 못했어요'), findsNothing);
+  });
+
+  testWidgets('a guest is asked to sign in first', (tester) async {
+    uid = null;
+    await open(tester);
+
+    expect(find.bySemanticsLabel('로그인하고 물어보기'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(server.historyReads, 0);
+  });
+
+  testWidgets('a question over the limit is kept for editing', (tester) async {
+    server.statusResult = const AssistantStatus(
+      available: true,
+      maxInputChars: 10,
+    );
+    await open(tester);
+
+    await tester.enterText(find.byType(TextField), '열 글자를 훌쩍 넘는 아주 긴 질문');
+    await tester.pump();
+
+    // The field takes no more than the server does.
+    final text = tester
+        .widget<TextField>(find.byType(TextField))
+        .controller!
+        .text;
+    expect(text.length, 10);
+    expect(find.text('10 / 10'), findsOneWidget);
+  });
+}

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_view.dart';
+import '../modules/assistant/views/assistant_view.dart';
 import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
 import '../modules/home_widget/views/home_widget_settings_view.dart';
@@ -114,6 +115,16 @@ class AppPages {
           page: () => const HomeWidgetSettingsView(),
         ),
       ],
+    ),
+    GetPage(
+      name: _Paths.ASSISTANT,
+      page: () => const AssistantView(),
+      // The chat grows out of the button that opened it, over the blurred
+      // screen it was opened from, and flows back into it.
+      customTransition: FluidRouteTransition(),
+      transitionDuration: FluidRouteTransition.duration,
+      showCupertinoParallax: false,
+      opaque: false,
     ),
     GetPage(
       name: _Paths.NOTIFICATIONS,

@@ -101,6 +101,9 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
   /// The way in has been introduced on this device.
   final introduced = true.obs;
 
+  /// The signed-in account the conversation belongs to, if any.
+  final account = RxnString();
+
   /// The assistant's state for the signed-in account, once read.
   final status = Rxn<AssistantStatus>();
 
@@ -188,6 +191,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     if (isClosed || uid != currentUid() || uid == _uid) return;
     _uid = uid;
     _closeChat();
+    account.value = uid;
     bookmarks.clear();
     status.value = null;
     _statusAt = null;
