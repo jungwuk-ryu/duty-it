@@ -6,6 +6,8 @@ import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:duty_it/app/modules/assistant/views/assistant_view.dart';
+import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,13 +69,13 @@ class _Server implements AssistantBackend {
       throw UnimplementedError('${invocation.memberName}');
 }
 
-AssistantHistoryItem _item(int turnId) => AssistantHistoryItem(
+AssistantHistoryItem _item(int turnId, {DateTime? at}) => AssistantHistoryItem(
   turnId: turnId,
   clientMessageId: 'c-$turnId',
   userText: '질문 $turnId',
   status: 'COMPLETED',
   parts: [TextPart('답 $turnId')],
-  createdAt: DateTime(2026, 12, 20, 9, turnId),
+  createdAt: at ?? DateTime(2026, 12, 20, 9, turnId),
 );
 
 void main() {
@@ -159,6 +161,52 @@ void main() {
     }
 
     expect(find.bySemanticsLabel('보내기'), findsOneWidget);
+  });
+
+  testWidgets('a question asked rests in full below the header', (
+    tester,
+  ) async {
+    // Asked a moment ago, so no time shows above the new question.
+    final now = DateTime.now();
+    server.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(
+          items: [
+            for (var id = 6; id >= 1; id--)
+              _item(id, at: now.subtract(Duration(seconds: 60 - id))),
+          ],
+          hasMore: false,
+        ),
+      ),
+    );
+    await open(tester);
+
+    await tester.enterText(find.byType(TextField), '중환자실 공고 알려줘');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('보내기'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    final header = tester.getRect(find.byType(ChatHeader));
+    final question = tester.getRect(find.text('중환자실 공고 알려줘'));
+    // Clear of the blur that fades out below the header.
+    expect(question.top, greaterThan(header.bottom + 24));
+  });
+
+  testWidgets('a first question rests in full below the header', (
+    tester,
+  ) async {
+    await open(tester);
+
+    await tester.tap(find.text('수액 계산기'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    final header = tester.getRect(find.byType(ChatHeader));
+    final time = tester.getRect(find.byType(TimeDivider));
+    expect(time.top, greaterThanOrEqualTo(header.bottom + 24));
   });
 
   testWidgets('the conversation opens where it was left', (tester) async {

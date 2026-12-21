@@ -67,6 +67,10 @@ class _AssistantViewState extends State<AssistantView> {
   /// older one gives way.
   int _motion = 0;
   bool _nearEnd = true;
+
+  /// Where a question just asked comes to rest: below the header and clear
+  /// of the blur that fades out under it.
+  static const _revealGap = 24.0;
   double _composerHeight = ChatComposer.height;
   double _headerHeight = ChatHeader.extent;
   double? _bottomInset;
@@ -651,7 +655,10 @@ class _AssistantViewState extends State<AssistantView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
-        final anchor = height <= 0 ? 0.0 : (topInset / height).clamp(0.0, 1.0);
+        // Where the newest turns start, and a question asked comes to rest.
+        final anchor = height <= 0
+            ? 0.0
+            : ((topInset + _revealGap) / height).clamp(0.0, 1.0);
         return Obx(() {
           final older = chat.older.toList(growable: false);
           final recent = chat.recent.toList(growable: false);
@@ -664,7 +671,8 @@ class _AssistantViewState extends State<AssistantView> {
               handlers: handlers,
               last: last,
               room: identical(turn, pinned)
-                  ? (bottom) => math.max(0.0, height - topInset - bottom)
+                  ? (bottom) =>
+                        math.max(0.0, height - topInset - _revealGap - bottom)
                   : null,
               bottomSpace: _bottomSpace,
             );
