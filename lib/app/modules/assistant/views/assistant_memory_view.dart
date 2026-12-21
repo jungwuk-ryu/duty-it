@@ -936,12 +936,11 @@ class _MemoryEditor extends StatefulWidget {
 }
 
 class _MemoryEditorState extends State<_MemoryEditor> {
-  late final TextEditingController _text =
-      TextEditingController(text: widget.initial)
-        ..selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: widget.initial.length,
-        );
+  // The caret waits at the end: a memory is mostly changed in part, and
+  // typing over text selected for it loses keys to iOS's suggestions.
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initial,
+  )..selection = TextSelection.collapsed(offset: widget.initial.length);
   final _focus = FocusNode();
   bool _focused = false;
 

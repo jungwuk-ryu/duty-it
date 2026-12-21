@@ -205,6 +205,12 @@ void main() {
     await tester.tap(find.byTooltip('고치기'));
     await wait(tester, 2);
     expect(find.byType(TextField), findsOneWidget);
+    // Ready to be added to, where it ends.
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(
+      field.controller!.selection,
+      const TextSelection.collapsed(offset: '서울 송파구에 살아요'.length),
+    );
 
     await tester.enterText(find.byType(TextField), '서울 강동구에 살아요');
     await tester.tap(find.text('저장'));
