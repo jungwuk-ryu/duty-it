@@ -67,19 +67,18 @@ class ChatWelcome extends StatelessWidget {
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            // A question left on its own takes the whole row.
             children: [
-              for (var j = 0; j < 2; j++) ...[
+              for (var j = 0; j < pair.length; j++) ...[
                 if (j > 0) const SizedBox(width: 10),
                 Expanded(
-                  child: j < pair.length
-                      ? arrive(
-                          3 + i + j,
-                          _SuggestionCard(
-                            suggestion: pair[j],
-                            onTap: () => onAsk(pair[j].text),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
+                  child: arrive(
+                    3 + i + j,
+                    _SuggestionCard(
+                      suggestion: pair[j],
+                      onTap: () => onAsk(pair[j].text),
+                    ),
+                  ),
                 ),
               ],
             ],

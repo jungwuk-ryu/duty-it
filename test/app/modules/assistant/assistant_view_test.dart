@@ -122,6 +122,30 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
+  testWidgets('a suggestion left on its own takes the whole row', (
+    tester,
+  ) async {
+    server.statusResult = const AssistantStatus(
+      available: true,
+      quota: AssistantQuota(limit: 20, used: 0, remaining: 20),
+      suggestions: [
+        AssistantSuggestion(label: '신규 간호사 공고', text: '서울 신규 간호사 공고 보여줘'),
+        AssistantSuggestion(label: '수액 계산기', text: '수액 계산기 만들어줘'),
+        AssistantSuggestion(label: '1월 학회 일정', text: '1월에 열리는 학회 알려줘'),
+      ],
+    );
+    await open(tester);
+
+    double width(String label) => tester
+        .getSize(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Expanded))
+              .first,
+        )
+        .width;
+    expect(width('1월 학회 일정'), greaterThan(width('수액 계산기') * 1.8));
+  });
+
   testWidgets('a suggestion asks its question', (tester) async {
     await open(tester);
 
