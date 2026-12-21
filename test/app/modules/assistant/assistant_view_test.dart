@@ -146,6 +146,39 @@ void main() {
     expect(width('1월 학회 일정'), greaterThan(width('수액 계산기') * 1.8));
   });
 
+  testWidgets(
+    'with the day\'s questions used, the field says when they return',
+    (tester) async {
+      final now = DateTime.now();
+      server.statusResult = AssistantStatus(
+        available: true,
+        quota: AssistantQuota(
+          limit: 20,
+          used: 20,
+          remaining: 0,
+          resetsAt: DateTime(now.year, now.month, now.day + 1),
+        ),
+        suggestions: const [],
+      );
+      await open(tester);
+
+      expect(find.text('오늘 질문을 모두 썼어요'), findsOneWidget);
+      expect(find.text('자정에 다시 물어볼 수 있어요'), findsWidgets);
+      // It still sends: the server knows best when the day turns.
+      await tester.enterText(find.byType(TextField), '공고 알려줘');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('보내기'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(server.asked, ['공고 알려줘']);
+
+      // The service waits for midnight to read the new day's questions.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await Get.delete<AssistantService>(force: true);
+    },
+  );
+
   testWidgets('a suggestion asks its question', (tester) async {
     await open(tester);
 

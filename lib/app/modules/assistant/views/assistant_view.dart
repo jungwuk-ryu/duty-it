@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/assistant/widgets/chat_welcome.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_actions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -558,6 +559,14 @@ class _AssistantViewState extends State<AssistantView> {
       final active = chat.active.value;
       final empty = chat.isEmpty;
       final maxChars = _maxChars;
+      // With the day's questions used, the field says when they come back.
+      // It still sends: the server knows best when the day turns.
+      final quota = _service.status.value?.quota;
+      final resetsAt = quota?.resetsAt;
+      final waiting =
+          quota != null &&
+          quota.exhausted &&
+          (resetsAt == null || resetsAt.isAfter(DateTime.now()));
       return ListenableBuilder(
         listenable: active ?? _never,
         builder: (context, _) => ChatComposer(
@@ -567,7 +576,10 @@ class _AssistantViewState extends State<AssistantView> {
           onStop: chat.stop,
           working: active?.running ?? false,
           stopping: active?.stopRequested ?? false,
-          hints: empty ? ChatComposer.exampleHints : const [],
+          placeholder: waiting
+              ? '${DailyLimitCard.refillAt(resetsAt)} 다시 물어볼 수 있어요'
+              : ChatComposer.defaultPlaceholder,
+          hints: empty && !waiting ? ChatComposer.exampleHints : const [],
           maxChars: maxChars,
         ),
       );

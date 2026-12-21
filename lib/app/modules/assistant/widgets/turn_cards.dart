@@ -697,6 +697,13 @@ class DailyLimitCard extends StatefulWidget {
   final String message;
   final void Function(int tab) onOpenTab;
 
+  /// When the day's questions come back, as "자정에" or "9시 30분에".
+  static String refillAt(DateTime? resetsAt) {
+    final reset = resetsAt?.toLocal();
+    if (reset == null || (reset.hour == 0 && reset.minute == 0)) return '자정에';
+    return '${reset.hour}시 ${reset.minute.toString().padLeft(2, '0')}분에';
+  }
+
   @override
   State<DailyLimitCard> createState() => _DailyLimitCardState();
 }
@@ -731,12 +738,7 @@ class _DailyLimitCardState extends State<DailyLimitCard>
       final quota = AssistantService.current?.status.value?.quota;
       final limit = quota?.limit ?? 30;
       final used = quota == null ? limit : math.min(quota.used, limit);
-      final reset = quota?.resetsAt?.toLocal();
-      final when = reset == null
-          ? '자정에 다시 채워져요'
-          : (reset.hour == 0 && reset.minute == 0
-                ? '자정에 다시 채워져요'
-                : '${reset.hour}시 ${reset.minute.toString().padLeft(2, '0')}분에 다시 채워져요');
+      final when = '${DailyLimitCard.refillAt(quota?.resetsAt)} 다시 채워져요';
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
