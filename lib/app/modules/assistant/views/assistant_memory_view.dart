@@ -362,6 +362,7 @@ class _UseCard extends StatelessWidget {
     return Obx(() {
       final on = memory.enabled.value;
       final ready = memory.load.value == MemoryLoad.ready;
+      final kept = memory.shown.isNotEmpty;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -379,12 +380,15 @@ class _UseCard extends StatelessWidget {
           ),
           _Reveal(
             open: ready && !on,
-            child: const Padding(
-              padding: EdgeInsets.only(top: 12),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
               child: _Note(
                 tone: 'warning',
                 icon: Icons.pause_circle_outline_rounded,
-                text: '지금은 기억을 답에 쓰지 않아요. 다시 켜면 아래 기억을 그대로 써요.',
+                text: kept
+                    ? '지금은 기억을 답에 쓰지 않아요. 다시 켜면 아래 기억을 그대로 써요.'
+                    : '지금은 새로 기억하지 않아요. 다시 켜면 대화에서 알려 주신 내용을 '
+                          '기억해요.',
               ),
             ),
           ),

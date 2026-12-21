@@ -248,4 +248,18 @@ void main() {
     expect(server.toggles, [false]);
     expect(find.textContaining('지금은 기억을 답에 쓰지 않아요'), findsOneWidget);
   });
+
+  testWidgets('with memories off and none kept, the note says so', (
+    tester,
+  ) async {
+    server.reads.add(
+      RequestSuccess(
+        const AssistantMemories(enabled: false, limit: 40, items: []),
+      ),
+    );
+    await open(tester);
+
+    expect(find.textContaining('지금은 새로 기억하지 않아요'), findsOneWidget);
+    expect(find.textContaining('아래 기억을'), findsNothing);
+  });
 }
