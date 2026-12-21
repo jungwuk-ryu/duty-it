@@ -22,16 +22,19 @@ class ThinkingRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 28),
           child: Row(
             children: [
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: AssistantOrb(
-                  size: 18,
-                  motion: OrbMotion.thinking,
-                  breath: 1.12,
+              // Room for the ring that turns just outside the orb, so that
+              // the row's reveal does not cut it.
+              const SizedBox.square(
+                dimension: 28,
+                child: Center(
+                  child: AssistantOrb(
+                    size: 18,
+                    motion: OrbMotion.thinking,
+                    breath: 1.12,
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 6),
               Flexible(
                 child: RisingSwitcher(
                   child: _Shimmer(

@@ -828,10 +828,13 @@ class _OlderStatus extends StatelessWidget {
       HistoryState.loading => const Padding(
         key: ValueKey('loading'),
         padding: EdgeInsets.only(bottom: 20),
+        // Room for the ring turning just outside the orb.
         child: Center(
           child: SizedBox.square(
-            dimension: 22,
-            child: AssistantOrb(size: 22, motion: OrbMotion.thinking),
+            dimension: 32,
+            child: Center(
+              child: AssistantOrb(size: 22, motion: OrbMotion.thinking),
+            ),
           ),
         ),
       ),
