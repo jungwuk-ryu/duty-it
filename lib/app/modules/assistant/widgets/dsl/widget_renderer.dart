@@ -1595,10 +1595,33 @@ class WidgetActions {
   void openTarget(String target) {
     final item = _item(target);
     if (item.id <= 0) return;
-    AssistantEntities.open(item);
+    AssistantEntities.open(item, toast: handlers.toast);
   }
 
+  /// Whether this app can do [action], rather than it being one from a
+  /// newer server: a kind of action, a page or a kind of item this app
+  /// does not have.
+  bool _can(WidgetAction action) => switch (action) {
+    UnknownAction() => false,
+    OpenAction(:final page?) => AssistantEntities.pages.contains(page),
+    OpenAction(:final target?) => _opens(target),
+    OpenSourceAction(:final target) =>
+      _item(target).sourceUrl != null || _opens(target),
+    _ => true,
+  };
+
+  bool _opens(String target) => switch (EntityRef.parse(target)) {
+    final ref? => AssistantEntities.kinds.contains(ref.kind),
+    // Nothing to open: left as it was.
+    null => true,
+  };
+
   Future<void> run(List<WidgetAction> actions) async {
+    // None runs, so that the rest do not do half of what the button means.
+    if (!actions.every(_can)) {
+      handlers.toast('앱을 업데이트하면 쓸 수 있어요.');
+      return;
+    }
     for (final action in actions) {
       switch (action) {
         case SetAction(:final key, :final value, :final expr):
@@ -1653,6 +1676,9 @@ class WidgetActions {
           if (result.message.isNotEmpty) {
             handlers.toast(result.message, done: true);
           }
+        case UnknownAction():
+          // Caught before any ran.
+          return;
       }
     }
   }

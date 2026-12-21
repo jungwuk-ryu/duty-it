@@ -319,19 +319,40 @@ class WidgetRuntime extends ChangeNotifier {
 sealed class WidgetAction {
   const WidgetAction();
 
-  /// The actions in [json], in order: a list of up to three, or one alone.
-  /// Kinds this app does not know are left out.
+  /// The kinds of action this app carries out.
+  static const types = {
+    'set',
+    'reset',
+    'send',
+    'open',
+    'open_source',
+    'add_to_calendar',
+    'copy',
+    'server',
+  };
+
+  /// The actions in [json], in order: a list, or one alone. One of a kind
+  /// this app does not know stays, as an [UnknownAction]; one that lacks
+  /// what it needs is left out.
   static List<WidgetAction> readAll(Object? json) {
     final items = json is List ? json : [json];
     return [
-      for (final item in items.take(3))
+      for (final item in items)
         if (asJsonMap(item) case final map? when read(map) != null) read(map)!,
     ];
   }
 
-  static WidgetAction? read(Map<String, dynamic> json) => switch (asText(
-    json['type'],
-  )) {
+  static WidgetAction? read(Map<String, dynamic> json) {
+    final type = asText(json['type']);
+    if (type == null) return null;
+    if (!types.contains(type)) return UnknownAction(type);
+    return _known(json, type);
+  }
+
+  static WidgetAction? _known(
+    Map<String, dynamic> json,
+    String type,
+  ) => switch (type) {
     'set' when asText(json['key']) != null => SetAction(
       key: asText(json['key'])!,
       value: WidgetExpressions.normalize(json['value']),
@@ -361,6 +382,13 @@ sealed class WidgetAction {
     ),
     _ => null,
   };
+}
+
+/// An action from a newer server, which this app cannot carry out.
+final class UnknownAction extends WidgetAction {
+  const UnknownAction(this.type);
+
+  final String type;
 }
 
 final class SetAction extends WidgetAction {

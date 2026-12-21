@@ -26,6 +26,26 @@ import 'package:url_launcher/url_launcher.dart';
 /// bookmarking them and saving them to the calendar, the way the rest of the
 /// app does.
 abstract final class AssistantEntities {
+  /// The kinds of item this app opens and bookmarks.
+  static const kinds = {'event', 'job', 'company', 'volunteer'};
+
+  /// The pages a widget can open, by the names the server gives them.
+  static const pages = {
+    'home',
+    'events',
+    'jobs',
+    'volunteers',
+    'bookmarks',
+    'calendar',
+    'notifications',
+    'alerts',
+    'settings',
+    'assistant_memory',
+  };
+
+  /// What to say when something comes from a newer server.
+  static const openLater = '앱을 업데이트하면 열 수 있어요.';
+
   /// Items whose bookmark is changing now.
   static final busy = <String>{}.obs;
 
@@ -123,9 +143,14 @@ abstract final class AssistantEntities {
     };
   }
 
-  /// Opens the item's own page in the app.
-  static void open(EntityItem item) {
+  /// Opens the item's own page in the app. One of a kind from a newer
+  /// server has none here, and [toast] says so.
+  static void open(EntityItem item, {ShowToast? toast}) {
     unawaited(HapticFeedback.selectionClick());
+    if (!kinds.contains(item.kind)) {
+      toast?.call(openLater);
+      return;
+    }
     switch (item.kind) {
       case 'event':
         unawaited(EventDeepLinkService.ensureRegistered().openEvent(item.id));
@@ -154,7 +179,7 @@ abstract final class AssistantEntities {
     final url = item.sourceUrl;
     if (url == null) {
       // The app's own page links to it when there is one.
-      open(item);
+      open(item, toast: toast);
       return;
     }
     await openLink(url, toast: toast);

@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_views.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
@@ -323,7 +324,7 @@ void main() {
   });
 
   group('WidgetAction', () {
-    test('reads the first three, leaving out those it does not know', () {
+    test('reads them all in order, keeping those it does not know', () {
       final actions = WidgetAction.readAll([
         {'type': 'set', 'key': 'a', 'value': 1},
         {'type': 'teleport'},
@@ -333,8 +334,14 @@ void main() {
       ]);
       expect(actions.map((action) => action.runtimeType).toList(), [
         SetAction,
+        UnknownAction,
         SendAction,
+        ResetAction,
+        CopyAction,
       ]);
+      expect((actions[1] as UnknownAction).type, 'teleport');
+      // One it knows that lacks what it needs is left out.
+      expect(WidgetAction.readAll({'type': 'set'}), isEmpty);
     });
 
     test('reads a server action and whether it asks first', () {
@@ -741,6 +748,64 @@ void main() {
       await tester.tap(findText('물어보기'));
       await tester.pump();
       expect(asked, ['3잔이면 괜찮아?']);
+    });
+
+    testWidgets('a button from a newer server says so and does none of it', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'state': {'count': 1},
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'text', 'value': '{{count}}잔'},
+            {
+              'type': 'button',
+              'label': '기록하고 공유',
+              'action': [
+                {'type': 'set', 'key': 'count', 'expr': 'count + 1'},
+                {'type': 'share', 'text': '{{count}}잔'},
+              ],
+            },
+            {
+              'type': 'button',
+              'label': '근무표 열기',
+              'action': {'type': 'open', 'page': 'duty_roster'},
+            },
+          ],
+        },
+      });
+      await tester.tap(findText('기록하고 공유'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(findText('1잔'), findsOneWidget);
+      expect(toasts, ['앱을 업데이트하면 쓸 수 있어요.']);
+      await tester.tap(findText('근무표 열기'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(toasts.last, '앱을 업데이트하면 쓸 수 있어요.');
+    });
+
+    testWidgets('an item of a newer kind shows, and says it opens later', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'entity_list',
+          'items': [
+            {'ref': 'course:3'},
+          ],
+        },
+        'entities': {
+          'course:3': {'kind': 'course', 'id': 3, 'title': '정맥주사 실무 과정'},
+        },
+      });
+      expect(findText('정맥주사 실무 과정'), findsOneWidget);
+      // It cannot be bookmarked here, so no way to is offered.
+      expect(find.byType(BookmarkToggle), findsNothing);
+      await tester.tap(findText('상세 페이지 열기'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(toasts, ['앱을 업데이트하면 열 수 있어요.']);
     });
 
     testWidgets('keeps its values when it is built again for the same turn', (

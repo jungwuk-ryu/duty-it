@@ -39,6 +39,8 @@ class EntityRow extends StatelessWidget {
     final byline = item.byline;
     final facts = item.facts;
     final note = this.note?.trim();
+    // One of a kind from a newer server cannot be bookmarked here.
+    final bookmarkable = AssistantEntities.kinds.contains(item.kind);
     final header = Row(
       children: [
         if (badge != null) ...[
@@ -57,7 +59,7 @@ class EntityRow extends StatelessWidget {
             ),
           ),
         ),
-        if (compact) ...[
+        if (compact && bookmarkable) ...[
           const SizedBox(width: 4),
           BookmarkToggle(item: item, toast: toast, size: 36),
         ],
@@ -123,11 +125,13 @@ class EntityRow extends StatelessWidget {
               Expanded(
                 child: _OpenButton(
                   label: item.kind == 'company' ? '병원 정보 열기' : '상세 페이지 열기',
-                  onPressed: () => AssistantEntities.open(item),
+                  onPressed: () => AssistantEntities.open(item, toast: toast),
                 ),
               ),
-              const SizedBox(width: 8),
-              BookmarkToggle(item: item, toast: toast),
+              if (bookmarkable) ...[
+                const SizedBox(width: 8),
+                BookmarkToggle(item: item, toast: toast),
+              ],
             ],
           ),
         ],
@@ -137,7 +141,10 @@ class EntityRow extends StatelessWidget {
       container: true,
       label: item.spoken,
       child: compact
-          ? Pressable(onTap: () => AssistantEntities.open(item), child: body)
+          ? Pressable(
+              onTap: () => AssistantEntities.open(item, toast: toast),
+              child: body,
+            )
           : body,
     );
   }
