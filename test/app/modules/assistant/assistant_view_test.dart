@@ -207,6 +207,8 @@ void main() {
     final header = tester.getRect(find.byType(ChatHeader));
     final time = tester.getRect(find.byType(TimeDivider));
     expect(time.top, greaterThanOrEqualTo(header.bottom + 24));
+    // Its time marks the start; nothing else sits under the header.
+    expect(find.text('여기서부터 대화가 이어져요'), findsNothing);
   });
 
   testWidgets('the conversation opens where it was left', (tester) async {

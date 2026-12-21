@@ -696,12 +696,18 @@ class _AssistantViewState extends State<AssistantView> {
             slivers: [
               SliverToBoxAdapter(child: SizedBox(height: topInset)),
               SliverToBoxAdapter(
-                child: Obx(
-                  () => _OlderStatus(
-                    state: chat.olderState.value,
+                child: Obx(() {
+                  final state = chat.olderState.value;
+                  // A single question's time already marks where the
+                  // conversation starts.
+                  final alone = older.length + recent.length < 2;
+                  return _OlderStatus(
+                    state: state == HistoryState.end && alone
+                        ? HistoryState.idle
+                        : state,
                     onRetry: () => unawaited(chat.loadOlder()),
-                  ),
-                ),
+                  );
+                }),
               ),
               // Grows upward from where the two lists meet: the newest of
               // the older turns first.
