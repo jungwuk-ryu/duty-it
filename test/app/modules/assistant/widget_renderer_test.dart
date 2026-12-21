@@ -771,6 +771,33 @@ void main() {
       expect(hours.where((shown) => shown.contains('.')), isEmpty);
     });
 
+    testWidgets('a value set between steps shows as the sums use it', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_weight',
+        'state': {'weight': 62.5},
+        'computed': {'dose': 'weight * 2'},
+        'root': {
+          'type': 'column',
+          'children': [
+            {
+              'type': 'slider',
+              'bind': 'weight',
+              'min': 30,
+              'max': 150,
+              'label': '체중',
+              'unit': 'kg',
+            },
+            {'type': 'stat', 'label': '용량', 'value': '{{dose}} mg'},
+          ],
+        },
+      });
+      expect(findText('62.5kg'), findsOneWidget);
+      expect(findText('125 mg'), findsOneWidget);
+    });
+
     testWidgets('postings and events that follow one another are ruled apart', (
       tester,
     ) async {

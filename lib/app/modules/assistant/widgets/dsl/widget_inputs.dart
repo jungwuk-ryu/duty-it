@@ -65,6 +65,15 @@ double _round(double value, int places) {
   return (value * scale).roundToDouble() / scale;
 }
 
+/// [value] to [places], or, when it sits between steps, as it is, so that
+/// it reads as the numbers worked out from it do.
+String _shownValue(double value, int places) {
+  final rounded = _round(value, places);
+  return WidgetExpressions.formatNumber(
+    rounded == value ? rounded : _round(value, math.max(places, 2)),
+  );
+}
+
 /// One answer or several, as chips, a segmented control or a list.
 class WidgetChoice extends StatelessWidget {
   const WidgetChoice({super.key, required this.node, required this.runtime});
@@ -538,8 +547,7 @@ class WidgetSlider extends StatelessWidget {
         .clamp(min, max)
         .toDouble();
     final unit = asText(node['unit']) ?? '';
-    final shown =
-        '${WidgetExpressions.formatNumber(_round(value, places))}$unit';
+    final shown = '${_shownValue(value, places)}$unit';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -579,7 +587,7 @@ class WidgetSlider extends StatelessWidget {
                   ? divisions
                   : null,
               semanticFormatterCallback: (value) =>
-                  '${WidgetExpressions.formatNumber(_round(value, places))}$unit',
+                  '${_shownValue(value, places)}$unit',
               onChanged: (next) {
                 final rounded = _round(next, places);
                 if (divisions != null &&
