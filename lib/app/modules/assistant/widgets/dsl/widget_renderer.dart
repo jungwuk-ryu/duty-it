@@ -124,20 +124,9 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
       );
     }
     final document = runtime.document;
-    final picks = WidgetDocument.contains(document.root, const {
-      'event_card',
-      'job_card',
-      'company_card',
-      'volunteer_card',
-      'entity_list',
-    });
     final root = document.root;
     final flatten = root['type'] == 'card';
     final quiz = _soleQuiz(root);
-    // Numbers worked out from what the user sets: a calculator.
-    final calculator =
-        document.computed.isNotEmpty &&
-        WidgetDocument.contains(root, const {'slider', 'number_input'});
     final title =
         document.title ??
         _named(flatten ? root['title'] : null) ??
@@ -171,37 +160,13 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
               refs: names,
             );
           }
+          // Made by the AI, as all the chat is: it goes without saying.
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 13,
-                      color: colors.accent,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      picks
-                          ? 'AI로 골랐어요'
-                          : quiz != null
-                          ? 'AI가 낸 퀴즈'
-                          : calculator
-                          ? 'AI가 만든 계산기'
-                          : 'AI로 만들었어요',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: colors.accent,
-                      ),
-                    ),
-                  ],
-                ),
                 if (title != null && title.isNotEmpty) ...[
-                  const SizedBox(height: 4),
                   Text(
                     AppUtils.keepWords(title),
                     style: TextStyle(
@@ -211,8 +176,8 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
                       color: colors.text,
                     ),
                   ),
+                  const SizedBox(height: 14),
                 ],
-                const SizedBox(height: 14),
                 body,
               ],
             ),

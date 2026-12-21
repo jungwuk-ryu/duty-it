@@ -1033,7 +1033,6 @@ void main() {
         'title': '기초 퀴즈',
         'root': quiz(title: '간호사 기초 퀴즈'),
       });
-      expect(findText('AI가 낸 퀴즈'), findsOneWidget);
       expect(findText('기초 퀴즈'), findsOneWidget);
       expect(findText('간호사 기초 퀴즈'), findsNothing);
       expect(findText('1 / 1'), findsOneWidget);
@@ -1066,7 +1065,6 @@ void main() {
           ],
         },
       });
-      expect(findText('AI로 만들었어요'), findsOneWidget);
       expect(findText('퀴즈'), findsOneWidget);
       expect(findTextContaining('오답'), findsNothing);
     });
@@ -1108,7 +1106,9 @@ void main() {
       expect(findText('정답 2 · 오답 0'), findsOneWidget);
     });
 
-    testWidgets('a calculator says it is one', (tester) async {
+    testWidgets('no widget says the AI made it: the chat already does', (
+      tester,
+    ) async {
       await pump(tester, {
         'v': 1,
         'id': 'w_calc',
@@ -1131,17 +1131,29 @@ void main() {
           ],
         },
       });
-      expect(findText('AI가 만든 계산기'), findsOneWidget);
+      expect(findText('수액 주입 속도'), findsOneWidget);
       expect(findText('125 mL/h'), findsOneWidget);
+      expect(findTextContaining('AI'), findsNothing);
 
-      // A slider with nothing worked out from it is no calculator.
       await pump(tester, {
         'v': 1,
-        'id': 'w_mood',
-        'state': {'mood': 5},
-        'root': {'type': 'slider', 'bind': 'mood', 'min': 1, 'max': 10},
+        'id': 'w_picks',
+        'root': {
+          'type': 'entity_list',
+          'items': [
+            {'ref': 'volunteer:288'},
+          ],
+        },
+        'entities': {
+          'volunteer:288': {
+            'kind': 'volunteer',
+            'id': 288,
+            'title': '심폐소생술 교육',
+          },
+        },
       });
-      expect(findText('AI로 만들었어요'), findsOneWidget);
+      expect(findText('심폐소생술 교육'), findsOneWidget);
+      expect(findTextContaining('AI'), findsNothing);
     });
 
     testWidgets('a slider runs in line with its label', (tester) async {
