@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:flutter/material.dart';
 
@@ -46,6 +48,7 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
     curve: AssistantMotion.arrive,
   );
   bool _started = false;
+  Timer? _wait;
 
   @override
   void initState() {
@@ -65,7 +68,7 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
     if (widget.delay == Duration.zero) {
       _controller.forward();
     } else {
-      Future.delayed(widget.delay, () {
+      _wait = Timer(widget.delay, () {
         if (mounted) _controller.forward();
       });
     }
@@ -73,6 +76,7 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _wait?.cancel();
     _controller.dispose();
     super.dispose();
   }
