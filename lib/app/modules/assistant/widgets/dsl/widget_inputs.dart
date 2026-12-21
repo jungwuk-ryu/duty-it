@@ -481,6 +481,11 @@ class WidgetToggle extends StatelessWidget {
     }
 
     return Semantics(
+      // A switch of its own, not the whole answer around it, and said
+      // outright to be usable: one that does not say so reads as turned off
+      // for good.
+      container: true,
+      enabled: true,
       toggled: on,
       label: label,
       excludeSemantics: true,

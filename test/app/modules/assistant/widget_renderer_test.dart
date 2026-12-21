@@ -915,6 +915,34 @@ void main() {
       });
     });
 
+    testWidgets('a switch is one of its own that a screen reader can use', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, {
+        'v': 1,
+        'state': {'night': false},
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'text', 'value': '야간 근무를 넣으면 시급이 달라져요'},
+            {'type': 'toggle', 'bind': 'night', 'label': '야간 포함'},
+          ],
+        },
+      });
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('야간 포함')),
+        isSemantics(
+          hasToggledState: true,
+          isToggled: false,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('keeps its values when it is built again for the same turn', (
       tester,
     ) async {
