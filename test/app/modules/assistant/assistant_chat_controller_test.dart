@@ -180,6 +180,7 @@ void main() {
       onQuota: quotas.add,
       onEffect: effects.add,
       retryDelays: const [Duration.zero, Duration.zero],
+      unavailableRetryDelays: const [Duration.zero, Duration.zero],
       stopTimeout: const Duration(milliseconds: 50),
     );
     chat.onStart();
@@ -292,6 +293,99 @@ void main() {
     expect(chat.recent.map((t) => t.turnId), [4]);
     expect(backend.last.kind, 'follow');
     expect(backend.last.turnId, 4);
+  });
+
+  group('an answer no server can hand over', () {
+    // What a server sends for an answer that another one was writing: an
+    // empty snapshot, as it has nothing of it, and then that it cannot help.
+    void refuse() => backend.last
+      ..add(_snapshot(30))
+      ..add(
+        const ErrorEvent(
+          code: 'ASSISTANT_TURN_UNAVAILABLE',
+          message: '답을 이어서 받을 수 없어요.',
+        ),
+      );
+
+    test('keeps what it showed and ends after a few tries', () async {
+      chat.send('질문');
+      final turn = chat.recent.single;
+      backend.last.add(_snapshot(30));
+      backend.last.add(const TextDeltaEvent(0, '앞부분'));
+      await _settle();
+      // The server writing it went away.
+      backend.last.drop();
+      await _settle();
+
+      for (var round = 0; round < 3; round++) {
+        expect(backend.last.kind, 'follow', reason: 'round $round');
+        refuse();
+        await _settle();
+        expect(
+          (turn.partAt(0)! as TextPart).text,
+          '앞부분',
+          reason: 'round $round',
+        );
+      }
+      await _settle();
+      expect(backend.calls, hasLength(4), reason: 'one ask, three follows');
+      expect(turn.phase, TurnPhase.failed);
+      expect(turn.error?.code, 'ASSISTANT_TURN_UNAVAILABLE');
+      expect(chat.busy, isFalse);
+      expect(chat.send('다른 질문'), isTrue);
+    });
+
+    test('is not followed again while the server still says it runs', () async {
+      AssistantHistoryPage page() => AssistantHistoryPage(
+        items: [_item(30, status: 'RUNNING')],
+        hasMore: false,
+      );
+      backend.historyPages.add(RequestSuccess(page()));
+      await chat.ensureLoaded();
+      final turn = chat.recent.single;
+      // The history read again once the tries run out says the same.
+      backend.historyPages.add(RequestSuccess(page()));
+
+      for (var round = 0; round < 3; round++) {
+        expect(backend.last.kind, 'follow', reason: 'round $round');
+        refuse();
+        await _settle();
+      }
+      await _settle();
+      expect(backend.historyPages, isEmpty, reason: 'the history was read');
+      expect(backend.calls, hasLength(3));
+      expect(turn.phase, TurnPhase.failed);
+      expect((turn.partAt(0)! as TextPart).text, '답 30');
+
+      // The server still holds it, so a new question is turned away.
+      status = const AssistantStatus(available: true, runningTurnId: 30);
+      chat.send('다시 물어볼게요');
+      backend.last.add(
+        const ErrorEvent(code: 'ASSISTANT_BUSY', message: '앞의 질문에 아직 답하고 있어요.'),
+      );
+      await _settle();
+      expect(chat.composer.text, '다시 물어볼게요');
+      expect(backend.calls, hasLength(4), reason: 'only the question');
+      expect(turn.phase, TurnPhase.failed);
+    });
+
+    test('an empty snapshot still clears an answer that ended so', () async {
+      chat.send('질문');
+      final turn = chat.recent.single;
+      backend.last.add(_snapshot(30));
+      backend.last.add(const TextDeltaEvent(0, '막힌 글'));
+      await _settle();
+      backend.last.drop();
+      await _settle();
+      // The answer ended elsewhere with nothing kept, as when the check
+      // after it took the text back.
+      backend.last
+        ..add(_snapshot(30))
+        ..add(const DoneEvent(turnId: 30, status: 'FAILED'));
+      await _settle();
+      expect(turn.partAt(0), isNull);
+      expect(turn.phase, TurnPhase.finished);
+    });
   });
 
   test('the daily limit cannot be retried', () async {

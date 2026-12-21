@@ -73,6 +73,7 @@ class AssistantChatController extends GetxController
     this.onUnsupported,
     this.onEffect,
     List<Duration>? retryDelays,
+    this.unavailableRetryDelays = defaultUnavailableRetryDelays,
     this.pageSize = 20,
     this.stopTimeout = const Duration(seconds: 12),
   }) : retryDelays = retryDelays ?? defaultRetryDelays;
@@ -83,6 +84,15 @@ class AssistantChatController extends GetxController
     Duration(seconds: 3),
     Duration(seconds: 6),
     Duration(seconds: 10),
+  ];
+
+  /// How long to wait each time no server could hand an answer over, while
+  /// the one writing it may still finish it, as while a new version rolls
+  /// out.
+  static const defaultUnavailableRetryDelays = [
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 12),
   ];
 
   static const failedText = '앗.. 답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
@@ -98,6 +108,7 @@ class AssistantChatController extends GetxController
   final void Function()? onUnsupported;
   final void Function(AssistantEffect effect)? onEffect;
   final List<Duration> retryDelays;
+  final List<Duration> unavailableRetryDelays;
   final int pageSize;
 
   /// How long to wait for a stopped answer to say it stopped.
@@ -133,6 +144,15 @@ class AssistantChatController extends GetxController
   StreamSubscription<AssistantStreamEvent>? _subscription;
   int _generation = 0;
   int _attempt = 0;
+
+  /// How often no server could hand each answer over. Counted apart from
+  /// broken connections, since each such refusal comes after a snapshot.
+  final _unavailable = Expando<int>();
+
+  /// A snapshot that would take away all an answer shows, kept back until
+  /// the next event says whether it holds.
+  SnapshotEvent? _held;
+
   Timer? _retryTimer;
   Timer? _stopTimer;
   DateTime? _pausedAt;
@@ -253,7 +273,11 @@ class AssistantChatController extends GetxController
       // that ended here is already whole: its parts keep their slots.
       if (existing != active.value) {
         if (existing.phase != TurnPhase.finished) {
-          existing.absorb(item);
+          // No server could hand it over: it stays as it failed until the
+          // server says it ended, instead of being followed again.
+          if (!_gaveUp(existing) || item.status != 'RUNNING') {
+            existing.absorb(item);
+          }
         } else if (existing.feedback != item.feedback) {
           existing.setFeedback(item.feedback);
         }
@@ -361,6 +385,7 @@ class AssistantChatController extends GetxController
 
   void _run(ChatTurn turn) {
     _retryTimer?.cancel();
+    _held = null;
     unawaited(_subscription?.cancel());
     _subscription = null;
     final generation = ++_generation;
@@ -397,6 +422,7 @@ class AssistantChatController extends GetxController
   /// Stops listening to the current stream without touching its turn.
   void _detach() {
     _generation++;
+    _held = null;
     _retryTimer?.cancel();
     unawaited(_subscription?.cancel());
     _subscription = null;
@@ -408,16 +434,21 @@ class AssistantChatController extends GetxController
   }
 
   void _onEvent(ChatTurn turn, AssistantStreamEvent event) {
+    // A server asked for an answer that another one was writing has none of
+    // it: it sends an empty snapshot and then says it cannot hand the answer
+    // over, and what the answer showed stays. Any other event means the
+    // snapshot holds, as for an answer that ended with nothing kept.
+    final held = _held;
+    _held = null;
+    if (held != null && !_isUnavailable(event)) _applySnapshot(turn, held);
     switch (event) {
       case SnapshotEvent():
         _attempt = 0;
-        turn.applySnapshot(
-          turnId: event.turnId,
-          createdAt: event.createdAt,
-          statusText: event.statusText,
-          parts: event.parts,
-        );
-        if (turn.stopRequested) unawaited(_cancelOnServer(turn));
+        if (event.parts.isEmpty && turn.parts.isNotEmpty) {
+          _held = event;
+        } else {
+          _applySnapshot(turn, event);
+        }
       case StatusEvent(:final text):
         turn.setStatus(text);
       case TextDeltaEvent(:final part, :final text):
@@ -432,6 +463,24 @@ class AssistantChatController extends GetxController
         _onRefused(turn, event);
     }
   }
+
+  void _applySnapshot(ChatTurn turn, SnapshotEvent snapshot) {
+    turn.applySnapshot(
+      turnId: snapshot.turnId,
+      createdAt: snapshot.createdAt,
+      statusText: snapshot.statusText,
+      parts: snapshot.parts,
+    );
+    if (turn.stopRequested) unawaited(_cancelOnServer(turn));
+  }
+
+  static bool _isUnavailable(AssistantStreamEvent event) =>
+      event is ErrorEvent && event.code == 'ASSISTANT_TURN_UNAVAILABLE';
+
+  /// No server could hand this answer over, when this app last asked.
+  static bool _gaveUp(ChatTurn turn) =>
+      turn.phase == TurnPhase.failed &&
+      turn.error?.code == 'ASSISTANT_TURN_UNAVAILABLE';
 
   void _finish(ChatTurn turn, DoneEvent done) {
     _detach();
@@ -465,11 +514,14 @@ class AssistantChatController extends GetxController
           TurnError(code: error.code, message: message, canRetry: false),
         );
         unawaited(refreshStatus?.call(force: true));
-      case 'ASSISTANT_TURN_UNAVAILABLE' when _attempt < 3:
-        // Another server is finishing it, as while a new version rolls out.
+      case 'ASSISTANT_TURN_UNAVAILABLE'
+          when (_unavailable[turn] ?? 0) < unavailableRetryDelays.length:
+        // Another server may still finish it, as while a new version rolls
+        // out.
+        final tries = _unavailable[turn] ?? 0;
+        _unavailable[turn] = tries + 1;
         turn.markReconnecting();
-        final delay = Duration(seconds: 4 * ++_attempt);
-        _retryTimer = Timer(delay, () {
+        _retryTimer = Timer(unavailableRetryDelays[tries], () {
           if (!isClosed && active.value == turn) _run(turn);
         });
         return;
@@ -512,6 +564,9 @@ class AssistantChatController extends GetxController
     if (isClosed || runningId == null || busy) return;
     for (final turn in turns) {
       if (turn.turnId == runningId) {
+        // No server could hand it over a moment ago: the question that was
+        // turned away is back in the field, to send once it has ended.
+        if (_gaveUp(turn)) return;
         if (!turn.running) turn.markSending();
         _attempt = 0;
         _run(turn);
