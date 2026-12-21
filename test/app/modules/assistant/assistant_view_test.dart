@@ -211,6 +211,50 @@ void main() {
     expect(find.text('여기서부터 대화가 이어져요'), findsNothing);
   });
 
+  testWidgets('the way down shows once a row of the answer is out of sight', (
+    tester,
+  ) async {
+    await open(tester);
+
+    await tester.tap(find.text('수액 계산기'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+    final down = find.bySemanticsLabel(RegExp('^맨 아래로'));
+
+    // The answer grows a paragraph at a time until it runs past the field.
+    for (var line = 0; line < 80; line++) {
+      server.answers.single.add(
+        TextDeltaEvent(0, '${line == 0 ? '' : '\n\n'}한 줄씩 늘어나는 답이에요.'),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      final below = position.maxScrollExtent - position.pixels;
+      if (below <= 64) {
+        expect(down, findsNothing);
+        continue;
+      }
+      // Just past the edge, not a screenful later.
+      expect(below, lessThan(160));
+      expect(down, findsOneWidget);
+      server.answers.single.add(
+        const DoneEvent(turnId: 3, status: 'COMPLETED'),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      return;
+    }
+    fail('The answer never ran past the field.');
+  });
+
   testWidgets('the conversation opens where it was left', (tester) async {
     server.historyPages.add(
       RequestSuccess(

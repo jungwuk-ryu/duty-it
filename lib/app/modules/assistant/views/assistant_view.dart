@@ -325,7 +325,8 @@ class _AssistantViewState extends State<AssistantView> {
         .clamp(0.0, 1.0);
     final below = metrics.maxScrollExtent - metrics.pixels;
     _nearEnd = below < 48;
-    _hasBelow.value = below > 160;
+    // More than a row out of sight: the way down shows.
+    _hasBelow.value = below > 64;
     final chat = _chat;
     if (chat != null &&
         _settled.value &&
