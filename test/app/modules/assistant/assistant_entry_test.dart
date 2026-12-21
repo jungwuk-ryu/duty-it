@@ -1,0 +1,138 @@
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+class _Server implements AssistantBackend {
+  bool here = true;
+
+  @override
+  Future<RequestResult<AssistantStatus>> status({
+    String? screen,
+    String? ref,
+  }) async => RequestSuccess(
+    AssistantStatus(
+      available: here,
+      code: here ? null : 'ASSISTANT_UNAVAILABLE',
+    ),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}
+
+void main() {
+  late _Server server;
+  late List<AssistantVisit?> opened;
+
+  setUp(() {
+    Get.testMode = true;
+    server = _Server();
+    opened = [];
+  });
+
+  tearDown(() async {
+    await Get.delete<AssistantService>(force: true);
+    Get.reset();
+  });
+
+  AssistantService register() => Get.put(
+    AssistantService(
+      currentUid: () => 'nurse',
+      authChanges: const Stream.empty(),
+      backend: server,
+      applyEffect: (_) {},
+      openLogin: () async {},
+      openChat: (visit) async => opened.add(visit),
+    ),
+    permanent: true,
+  );
+
+  Widget bar() => GetMaterialApp(
+    home: Scaffold(
+      floatingActionButton: AssistantCoachSlot(
+        visit: () => const AssistantVisit(screen: 'JOBS'),
+      ),
+      bottomNavigationBar: Row(
+        children: [
+          const Expanded(child: SizedBox(height: 56)),
+          AssistantEntrySlot(visit: () => const AssistantVisit(screen: 'JOBS')),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  testWidgets('nothing shows before the assistant is here', (tester) async {
+    await tester.pumpWidget(bar());
+    await settle(tester);
+
+    expect(find.byType(AssistantEntryButton), findsNothing);
+    expect(find.byType(AssistantCoach), findsNothing);
+  });
+
+  testWidgets('the button shows once the server says the assistant is here, '
+      'and opens the chat from the tab', (tester) async {
+    register();
+    await tester.pumpWidget(bar());
+    await settle(tester);
+
+    expect(find.byType(AssistantEntryButton), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('듀잇 AI 열기'));
+    await settle(tester);
+
+    expect(opened, [const AssistantVisit(screen: 'JOBS')]);
+  });
+
+  testWidgets('the button stays away while the assistant is switched off', (
+    tester,
+  ) async {
+    server.here = false;
+    register();
+    await tester.pumpWidget(bar());
+    await settle(tester);
+
+    expect(find.byType(AssistantEntryButton), findsNothing);
+  });
+
+  testWidgets('the first time, a bubble points the button out until it is '
+      'closed', (tester) async {
+    final service = register();
+    service.introduced.value = false;
+    await tester.pumpWidget(bar());
+    await settle(tester);
+
+    expect(find.text('궁금한 건 듀잇 AI에게 물어보세요'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('안내 닫기'));
+    await settle(tester);
+
+    expect(find.text('궁금한 건 듀잇 AI에게 물어보세요'), findsNothing);
+    expect(service.introduced.value, isTrue);
+    expect(find.byType(AssistantEntryButton), findsOneWidget);
+  });
+
+  testWidgets('pressing the bubble opens the chat too', (tester) async {
+    final service = register();
+    service.introduced.value = false;
+    await tester.pumpWidget(bar());
+    await settle(tester);
+
+    await tester.tap(find.text('궁금한 건 듀잇 AI에게 물어보세요'));
+    await settle(tester);
+
+    expect(opened, hasLength(1));
+    expect(find.text('궁금한 건 듀잇 AI에게 물어보세요'), findsNothing);
+  });
+}

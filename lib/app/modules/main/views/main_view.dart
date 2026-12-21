@@ -1,4 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
+import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/end_drawer.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
@@ -7,6 +9,7 @@ import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -107,6 +110,10 @@ class MainView extends GetView<MainViewController> {
             );
           },
         ),
+        // Points out the assistant's button the first time, just above it.
+        floatingActionButton: hasSideBar
+            ? null
+            : AssistantCoachSlot(visit: _assistantVisit),
         bottomNavigationBar: hasSideBar
             ? null
             : Obx(
@@ -114,15 +121,39 @@ class MainView extends GetView<MainViewController> {
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                    child: MainTabBar(
-                      selectedIndex: controller.pageIndex.value,
-                      onSelected: controller.changeTab,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: MainTabBar(
+                            selectedIndex: controller.pageIndex.value,
+                            onSelected: controller.changeTab,
+                          ),
+                        ),
+                        AssistantEntrySlot(visit: _assistantVisit),
+                      ],
                     ),
                   ),
                 ),
               ),
       ),
     );
+  }
+
+  /// Where the assistant opens from on the main screen: the tab showing.
+  AssistantVisit _assistantVisit() {
+    switch (controller.pageIndex.value) {
+      case 0:
+        final volunteers =
+            Get.isRegistered<HomeViewController>() &&
+            Get.find<HomeViewController>().feed == HomeFeed.volunteer;
+        return AssistantVisit(screen: volunteers ? 'VOLUNTEERS' : 'EVENTS');
+      case 1:
+        return const AssistantVisit(screen: 'JOBS');
+      case 2:
+        return const AssistantVisit(screen: 'BOOKMARKS');
+      default:
+        return const AssistantVisit(screen: 'CALENDAR');
+    }
   }
 
   Widget _sideNavigation(
@@ -161,6 +192,10 @@ class MainView extends GetView<MainViewController> {
                           selectedIndex: controller.pageIndex.value,
                           onSelected: controller.changeTab,
                         ),
+                      ),
+                      AssistantEntrySlot(
+                        axis: Axis.vertical,
+                        visit: _assistantVisit,
                       ),
                       if (!showActions) const Spacer(),
                     ],
