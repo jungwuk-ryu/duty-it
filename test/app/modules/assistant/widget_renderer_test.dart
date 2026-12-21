@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_support.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +163,165 @@ void main() {
     });
   });
 
+  group('WidgetSupport', () {
+    bool draws(Map<String, dynamic> json) =>
+        WidgetSupport.draws(_document(json));
+
+    test('knows every node the server lists', () {
+      // As rules/assistant.md on the server lists them.
+      expect(WidgetSupport.nodeTypes, {
+        ...['column', 'row', 'card', 'section', 'grid', 'tabs', 'accordion'],
+        ...['divider', 'spacer', 'text', 'markdown', 'badge', 'icon'],
+        ...['key_value', 'list', 'table', 'stat', 'stat_grid', 'progress'],
+        ...['timeline', 'callout', 'chart', 'countdown', 'svg', 'image'],
+        ...['event_card', 'job_card', 'company_card', 'volunteer_card'],
+        ...['entity_list', 'choice', 'toggle', 'slider', 'number_input'],
+        ...['text_input', 'checklist', 'quiz', 'button'],
+      });
+    });
+
+    test('draws a widget made only of what it knows', () {
+      expect(
+        draws({
+          'state': {'rate': 60, 'on': false},
+          'computed': {'drops': 'rate * 20'},
+          'root': {
+            'type': 'card',
+            'children': [
+              {'type': 'text', 'value': '분당 {{drops}}방울', 'visible': ''},
+              {'type': 'progress', 'value': 'rate / 100'},
+              {
+                'type': 'chart',
+                'kind': 'donut',
+                'labels': ['a'],
+                'series': [],
+              },
+              {
+                'type': 'svg',
+                'svg':
+                    '<svg><rect width="{{rate &gt; 50 ? 50 : rate}}"/></svg>',
+              },
+              {
+                'type': 'tabs',
+                'tabs': [
+                  {
+                    'label': '첫 탭',
+                    'children': [
+                      {'type': 'toggle', 'bind': 'on', 'label': '켜기'},
+                    ],
+                  },
+                ],
+              },
+              {
+                'type': 'button',
+                'label': '더하기',
+                'disabled': 'rate >= 100',
+                'action': [
+                  {'type': 'set', 'key': 'rate', 'expr': 'rate + 10'},
+                ],
+              },
+            ],
+          },
+        }),
+        isTrue,
+      );
+    });
+
+    test('leaves to the text a node it does not know, however deep', () {
+      Map<String, dynamic> inside(Map<String, dynamic> node) => {
+        'root': {
+          'type': 'card',
+          'children': [
+            {
+              'type': 'accordion',
+              'items': [
+                {
+                  'title': '펼치기',
+                  'children': [node],
+                },
+              ],
+            },
+          ],
+        },
+      };
+      expect(draws(inside({'type': 'text', 'value': '안'})), isTrue);
+      expect(draws(inside({'type': 'map', 'pins': []})), isFalse);
+      expect(
+        draws({
+          'root': {'type': 'map'},
+        }),
+        isFalse,
+      );
+    });
+
+    test('leaves to the text a chart of a kind it does not draw', () {
+      expect(
+        draws({
+          'root': {
+            'type': 'chart',
+            'kind': 'radar',
+            'labels': ['a'],
+          },
+        }),
+        isFalse,
+      );
+    });
+
+    test('leaves to the text an expression it cannot read', () {
+      Map<String, dynamic> widget(Map<String, dynamic> node) => {
+        'state': {'rate': 60},
+        'root': {
+          'type': 'column',
+          'children': [node],
+        },
+      };
+      // A function from a newer server, wherever it is.
+      expect(
+        draws(widget({'type': 'text', 'value': '{{pad(rate, 3)}} mL'})),
+        isFalse,
+      );
+      expect(
+        draws(
+          widget({'type': 'text', 'value': '글', 'visible': 'pad(rate, 3)'}),
+        ),
+        isFalse,
+      );
+      expect(
+        draws(widget({'type': 'progress', 'value': 'pad(rate)'})),
+        isFalse,
+      );
+      expect(
+        draws(
+          widget({
+            'type': 'svg',
+            'svg': '<svg><text>{{pad(rate, 3)}}</text></svg>',
+          }),
+        ),
+        isFalse,
+      );
+      expect(
+        draws(
+          widget({
+            'type': 'button',
+            'label': '바꾸기',
+            'action': [
+              {'type': 'set', 'key': 'rate', 'expr': 'pad(rate)'},
+            ],
+          }),
+        ),
+        isFalse,
+      );
+      expect(
+        draws({
+          'state': {'rate': 60},
+          'computed': {'padded': 'pad(rate, 3)'},
+          'root': {'type': 'text', 'value': '{{padded}}'},
+        }),
+        isFalse,
+      );
+    });
+  });
+
   group('WidgetAction', () {
     test('reads the first three, leaving out those it does not know', () {
       final actions = WidgetAction.readAll([
@@ -300,6 +460,7 @@ void main() {
       WidgetTester tester,
       Map<String, dynamic> widgetJson, {
       ChatTurn? turn,
+      String fallback = '대신 보여 줄 글',
     }) async {
       final handlers = TurnHandlers(
         chat: chat,
@@ -320,7 +481,7 @@ void main() {
               child: AssistantWidgetView(
                 turn: turn ?? ChatTurn(clientMessageId: 'c1', userText: '질문'),
                 slot: 0,
-                part: WidgetPart(widgetJson, '대신 보여 줄 글'),
+                part: WidgetPart(widgetJson, fallback),
                 handlers: handlers,
               ),
             ),
@@ -532,7 +693,6 @@ void main() {
               'style': 'secondary',
               'action': {'type': 'reset'},
             },
-            {'type': 'unknown_kind', 'value': '새 노드'},
           ],
         },
       });
@@ -609,6 +769,43 @@ void main() {
         'root': {'type': 'hologram'},
       });
       expect(findText('대신 보여 줄 글'), findsOneWidget);
+    });
+
+    testWidgets('shows that text in place of a widget with a newer node', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'title': '병동 비교',
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'text', 'value': '세 병동을 견줘 봤어요'},
+            {'type': 'map', 'pins': []},
+          ],
+        },
+      });
+      expect(findText('대신 보여 줄 글'), findsOneWidget);
+      expect(findText('세 병동을 견줘 봤어요'), findsNothing);
+      expect(findText('병동 비교'), findsNothing);
+    });
+
+    testWidgets('says where to see a newer widget that comes with no text', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'root': {'type': 'map', 'pins': []},
+      }, fallback: '');
+      expect(findText('이 내용은 앱을 업데이트하면 볼 수 있어요.'), findsOneWidget);
+    });
+
+    testWidgets('shows nothing for a widget that came broken and bare', (
+      tester,
+    ) async {
+      await pump(tester, {'v': 1}, fallback: '');
+      expect(findTextContaining('업데이트'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a quiz that is the whole widget is named once, by its card', (

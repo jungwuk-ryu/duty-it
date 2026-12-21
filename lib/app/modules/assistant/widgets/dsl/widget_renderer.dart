@@ -17,6 +17,7 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_chart.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_inputs.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_support.dart';
 import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
@@ -48,6 +49,9 @@ class AssistantWidgetView extends StatefulWidget {
 class _AssistantWidgetViewState extends State<AssistantWidgetView> {
   WidgetRuntime? _runtime;
 
+  /// The widget is from a newer server than this app knows.
+  bool _newer = false;
+
   @override
   void initState() {
     super.initState();
@@ -68,8 +72,13 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
     WidgetDocument? document;
     try {
       document = WidgetDocument.read(widget.part.widget);
+      _newer = document == null
+          ? WidgetDocument.isNewer(widget.part.widget)
+          : !WidgetSupport.draws(document);
+      if (_newer) document = null;
     } catch (_) {
       document = null;
+      _newer = false;
     }
     if (document == null) {
       _runtime = null;
@@ -90,10 +99,22 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
     final runtime = _runtime;
     final fallback = widget.part.fallbackText.trim();
     if (runtime == null) {
-      if (fallback.isEmpty) return const SizedBox.shrink();
-      return AssistantMarkdown(
-        text: fallback,
-        onLink: widget.handlers.openLink,
+      if (fallback.isNotEmpty) {
+        return AssistantMarkdown(
+          text: fallback,
+          onLink: widget.handlers.openLink,
+        );
+      }
+      // Nothing to show in its place: say where it can be seen.
+      if (!_newer) return const SizedBox.shrink();
+      return NoticeView(
+        notice: const NoticePart(
+          level: 'info',
+          code: '',
+          text: '이 내용은 앱을 업데이트하면 볼 수 있어요.',
+        ),
+        onAsk: widget.handlers.ask,
+        question: widget.turn.userText,
       );
     }
     final document = runtime.document;

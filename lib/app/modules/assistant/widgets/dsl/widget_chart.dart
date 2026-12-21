@@ -25,11 +25,12 @@ class ChartData {
     this.stacked = false,
   });
 
+  /// The kinds this app draws.
+  static const kinds = {'bar', 'line', 'pie', 'donut'};
+
   static ChartData? read(Map<String, dynamic> node) {
     final kind = asText(node['kind']);
-    if (kind == null || !const {'bar', 'line', 'pie', 'donut'}.contains(kind)) {
-      return null;
-    }
+    if (kind == null || !kinds.contains(kind)) return null;
     final labels = [
       for (final label in asJsonList(node['labels'])) asText(label) ?? '',
     ];

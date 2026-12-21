@@ -10,6 +10,7 @@ class WidgetDocument {
     required this.title,
     required this.state,
     required this.computed,
+    required this.unreadComputed,
     required this.root,
     required this.entities,
   });
@@ -37,15 +38,21 @@ class WidgetDocument {
         if (asJsonMap(value) case final entity?) key: entity,
     };
     final title = asText(json['title'])?.trim();
+    final unread = <String>{};
     return WidgetDocument._(
       id: asText(json['id']),
       title: title == null || title.isEmpty ? null : title,
       state: Map.unmodifiable(state),
-      computed: _ordered(asJsonMap(json['computed'])),
+      computed: _ordered(asJsonMap(json['computed']), unread),
+      unreadComputed: Set.unmodifiable(unread),
       root: root,
       entities: entities,
     );
   }
+
+  /// Whether [json] is a widget of a version after this app.
+  static bool isNewer(Map<String, dynamic>? json) =>
+      (asInt(json?['v']) ?? 1) > 1;
 
   /// Gives each input a starting value when the state has none for it, as
   /// the server does, so that no input is left unable to change.
@@ -84,8 +91,12 @@ class WidgetDocument {
 
   /// Computed values in the order they can be worked out, each after those
   /// it reads, as the server orders them. One that does not parse, or that
-  /// waits on itself, is left out and reads as null.
-  static List<(String, WidgetExpr)> _ordered(Map<String, dynamic>? raw) {
+  /// waits on itself, is left out and reads as null; those that do not
+  /// parse are put in [unread].
+  static List<(String, WidgetExpr)> _ordered(
+    Map<String, dynamic>? raw,
+    Set<String> unread,
+  ) {
     if (raw == null) return const [];
     final parsed = <String, WidgetExpr>{};
     for (final MapEntry(:key, :value) in raw.entries) {
@@ -95,6 +106,7 @@ class WidgetDocument {
         parsed[key] = WidgetExpressions.parse(source.trim());
       } on ExpressionException {
         // Reads as null.
+        unread.add(key);
       }
     }
     final ordered = <(String, WidgetExpr)>[];
@@ -124,6 +136,10 @@ class WidgetDocument {
   /// The state as the widget starts.
   final Map<String, Object?> state;
   final List<(String, WidgetExpr)> computed;
+
+  /// Computed values whose expressions this app cannot read, as one from a
+  /// newer server: they read as null.
+  final Set<String> unreadComputed;
   final Map<String, dynamic> root;
 
   /// Items the widget shows, by ref such as `job:12`, as the server filled
