@@ -126,10 +126,15 @@ class WidgetQuiz extends StatefulWidget {
     required this.data,
     required this.progress,
     required this.onReview,
+    this.showTitle = true,
   });
 
   final QuizData data;
   final QuizProgress progress;
+
+  /// False when the card around the quiz shows its title: the count, and how
+  /// many are right and wrong, then follow the progress bar.
+  final bool showTitle;
 
   /// Asks the assistant about the questions missed, as [QuizData.reviewPrompt]
   /// with `wrong` filled in.
@@ -197,51 +202,64 @@ class _WidgetQuizState extends State<WidgetQuiz> {
     final reduced = AssistantMotion.reduced(context);
     final title = widget.data.title;
 
+    final countStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
+      color: colors.muted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final count = Text(
+      done ? '$total문제 완료' : '${index + 1} / $total',
+      style: countStyle,
+    );
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: total == 0 ? 0 : answered / total),
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 500),
+        curve: AssistantMotion.arrive,
+        builder: (context, value, _) => LinearProgressIndicator(
+          value: value,
+          minHeight: 5,
+          color: colors.accent,
+          backgroundColor: colors.fill,
+        ),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                AppUtils.keepWords(
-                  title == null || title.isEmpty ? '퀴즈' : title,
-                ),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: colors.text,
+        if (widget.showTitle) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppUtils.keepWords(
+                    title == null || title.isEmpty ? '퀴즈' : title,
+                  ),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: colors.text,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              done ? '$total문제 완료' : '${index + 1} / $total',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: colors.muted,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: total == 0 ? 0 : answered / total),
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 500),
-            curve: AssistantMotion.arrive,
-            builder: (context, value, _) => LinearProgressIndicator(
-              value: value,
-              minHeight: 5,
-              color: colors.accent,
-              backgroundColor: colors.fill,
-            ),
+              count,
+            ],
           ),
-        ),
+          const SizedBox(height: 8),
+          bar,
+        ] else ...[
+          bar,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: count),
+              Text('정답 $_score · 오답 ${_wrong.length}', style: countStyle),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         AnimatedSwitcher(
           duration: reduced ? Duration.zero : const Duration(milliseconds: 420),

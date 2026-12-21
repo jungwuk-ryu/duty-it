@@ -106,8 +106,11 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
     });
     final root = document.root;
     final flatten = root['type'] == 'card';
+    final quiz = _soleQuiz(root);
     final title =
-        document.title ?? (flatten ? asText(root['title'])?.trim() : null);
+        document.title ??
+        _named(flatten ? root['title'] : null) ??
+        _named(quiz?.node['title']);
     final colors = AssistantColors.of(context);
 
     return AssistantCard(
@@ -121,6 +124,7 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
             firstTime: (key) =>
                 widget.turn.live &&
                 widget.turn.shown.add('w${widget.slot}:$key'),
+            titledQuiz: quiz?.path,
           );
           Widget body;
           try {
@@ -148,7 +152,11 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      picks ? 'AI로 골랐어요' : 'AI로 만들었어요',
+                      picks
+                          ? 'AI로 골랐어요'
+                          : quiz != null
+                          ? 'AI가 낸 퀴즈'
+                          : 'AI로 만들었어요',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -178,6 +186,25 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
       ),
     );
   }
+}
+
+/// A quiz that is all a widget holds, alone or in a card: the card is
+/// named for it, so that its title shows once.
+({String path, Map<String, dynamic> node})? _soleQuiz(
+  Map<String, dynamic> root,
+) {
+  if (root['type'] == 'quiz') return (path: 'root', node: root);
+  if (root['type'] != 'card') return null;
+  final children = asJsonList(root['children']);
+  final only = children.length == 1 ? asJsonMap(children.single) : null;
+  if (only == null || only['type'] != 'quiz') return null;
+  return (path: 'root.0', node: only);
+}
+
+/// A title as text, or null when there is none to show.
+String? _named(Object? value) {
+  final text = asText(value)?.trim();
+  return text == null || text.isEmpty ? null : text;
 }
 
 /// A node that fails to draw is left out for the user, and told about while
@@ -234,6 +261,7 @@ class _NodeBuilder {
     required this.runtime,
     required this.handlers,
     required this.firstTime,
+    this.titledQuiz,
   });
 
   final BuildContext context;
@@ -242,6 +270,9 @@ class _NodeBuilder {
 
   /// The first time [key] shows in a live answer, to play its entrance once.
   final bool Function(String key) firstTime;
+
+  /// Where the quiz is whose title the card shows, if one is.
+  final String? titledQuiz;
 
   late final AssistantColors colors = AssistantColors.of(context);
   late final WidgetActions actions = WidgetActions(
@@ -468,6 +499,7 @@ class _NodeBuilder {
           data: data,
           progress: progress,
           onReview: (wrong) => _review(data, wrong),
+          showTitle: path != titledQuiz,
         );
       case 'button':
         return _button(node);

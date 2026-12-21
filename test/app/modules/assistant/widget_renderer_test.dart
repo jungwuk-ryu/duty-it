@@ -607,6 +607,69 @@ void main() {
       expect(findText('대신 보여 줄 글'), findsOneWidget);
     });
 
+    testWidgets('a quiz that is the whole widget is named once, by its card', (
+      tester,
+    ) async {
+      Map<String, dynamic> quiz({String? title}) => {
+        'type': 'quiz',
+        'title': ?title,
+        'questions': [
+          {
+            'id': 'q1',
+            'prompt': '정상 체온은 36.5도 안팎이다',
+            'choices': [
+              {'label': 'O', 'value': true},
+              {'label': 'X', 'value': false},
+            ],
+            'answer': true,
+          },
+        ],
+      };
+
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_both',
+        'title': '기초 퀴즈',
+        'root': quiz(title: '간호사 기초 퀴즈'),
+      });
+      expect(findText('AI가 낸 퀴즈'), findsOneWidget);
+      expect(findText('기초 퀴즈'), findsOneWidget);
+      expect(findText('간호사 기초 퀴즈'), findsNothing);
+      expect(findText('1 / 1'), findsOneWidget);
+      expect(findText('정답 0 · 오답 0'), findsOneWidget);
+      await tester.tap(findText('○'));
+      await tester.pumpAndSettle();
+      expect(findText('정답 1 · 오답 0'), findsOneWidget);
+
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_own',
+        'root': {
+          'type': 'card',
+          'children': [quiz(title: '간호사 기초 퀴즈')],
+        },
+      });
+      expect(findText('간호사 기초 퀴즈'), findsOneWidget);
+      expect(findText('퀴즈'), findsNothing);
+
+      // Beside other things, a quiz says what it is itself.
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_among',
+        'title': '오늘 공부',
+        'root': {
+          'type': 'column',
+          'children': [
+            {'type': 'text', 'value': '먼저 풀어 보세요'},
+            quiz(),
+          ],
+        },
+      });
+      expect(findText('AI로 만들었어요'), findsOneWidget);
+      expect(findText('퀴즈'), findsOneWidget);
+      expect(findTextContaining('오답'), findsNothing);
+    });
+
     testWidgets('grades a quiz and asks about what was missed', (tester) async {
       await pump(tester, {
         'v': 1,
