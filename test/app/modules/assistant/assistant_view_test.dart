@@ -18,6 +18,7 @@ import '../../../helpers/shown_text.dart';
 
 class _Server implements AssistantBackend {
   final asked = <String>[];
+  final askedIds = <String>[];
   final answers = <StreamController<AssistantStreamEvent>>[];
   final historyPages = Queue<RequestResult<AssistantHistoryPage>>();
   int historyReads = 0;
@@ -56,6 +57,7 @@ class _Server implements AssistantBackend {
     String? ref,
   }) {
     asked.add(text);
+    askedIds.add(clientMessageId);
     final answer = StreamController<AssistantStreamEvent>();
     answers.add(answer);
     return answer.stream;
@@ -71,6 +73,27 @@ class _Server implements AssistantBackend {
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName}');
 }
+
+const _quiz = WidgetPart({
+  'v': 1,
+  'id': 'w_quiz',
+  'title': '기초 퀴즈',
+  'root': {
+    'type': 'quiz',
+    'questions': [
+      {
+        'id': 'q1',
+        'prompt': '정상 체온은 36.5도 안팎이다',
+        'choices': [
+          {'label': 'O', 'value': true},
+          {'label': 'X', 'value': false},
+        ],
+        'answer': true,
+        'explanation': '보통 36.5~37.5도 사이예요.',
+      },
+    ],
+  },
+}, '기초 퀴즈');
 
 AssistantHistoryItem _item(int turnId, {DateTime? at}) => AssistantHistoryItem(
   turnId: turnId,
@@ -360,29 +383,7 @@ void main() {
               clientMessageId: 'c-2',
               userText: '퀴즈 내줘',
               status: 'COMPLETED',
-              parts: [
-                const TextPart('한 문제 냈어요.'),
-                const WidgetPart({
-                  'v': 1,
-                  'id': 'w_quiz',
-                  'title': '기초 퀴즈',
-                  'root': {
-                    'type': 'quiz',
-                    'questions': [
-                      {
-                        'id': 'q1',
-                        'prompt': '정상 체온은 36.5도 안팎이다',
-                        'choices': [
-                          {'label': 'O', 'value': true},
-                          {'label': 'X', 'value': false},
-                        ],
-                        'answer': true,
-                        'explanation': '보통 36.5~37.5도 사이예요.',
-                      },
-                    ],
-                  },
-                }, '기초 퀴즈'),
-              ],
+              parts: [const TextPart('한 문제 냈어요.'), _quiz],
               createdAt: DateTime(2026, 12, 20, 9, 2),
             ),
           ],
@@ -404,6 +405,66 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.getRect(findText('다시 풀기')).bottom, lessThan(field.top));
+  });
+
+  testWidgets('an answer still shows once the history numbers its parts anew', (
+    tester,
+  ) async {
+    await open(tester);
+
+    await tester.tap(findText('신규 간호사 공고'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // The stream gives a line break a part of its own; the history leaves
+    // it out, so the parts after it move up by one there.
+    server.answers.single
+      ..add(
+        SnapshotEvent(
+          turnId: 3,
+          clientMessageId: null,
+          createdAt: DateTime.now(),
+          status: 'RUNNING',
+          statusText: null,
+          parts: const {},
+        ),
+      )
+      ..add(const TextDeltaEvent(0, '\n\n'))
+      ..add(const PartEvent(1, _quiz))
+      ..add(const TextDeltaEvent(2, '끝까지 풀어 보세요.'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(findText('기초 퀴즈'), findsOneWidget);
+
+    server.historyPages.add(
+      RequestSuccess(
+        AssistantHistoryPage(
+          items: [
+            AssistantHistoryItem(
+              turnId: 3,
+              clientMessageId: server.askedIds.single,
+              userText: '서울 신규 간호사 공고 보여줘',
+              status: 'COMPLETED',
+              parts: const [_quiz, TextPart('끝까지 풀어 보세요.')],
+            ),
+          ],
+          hasMore: false,
+        ),
+      ),
+    );
+    // Lost on the way, so the chat reads the history again.
+    server.answers.single.add(
+      const ErrorEvent(code: 'NOT_FOUND', message: '대화를 찾을 수 없습니다'),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(tester.takeException(), isNull);
+    expect(server.historyPages, isEmpty, reason: 'the history was read');
+    expect(findText('기초 퀴즈'), findsOneWidget);
+    expect(findText('끝까지 풀어 보세요.'), findsOneWidget);
   });
 
   testWidgets('the conversation opens where it was left', (tester) async {

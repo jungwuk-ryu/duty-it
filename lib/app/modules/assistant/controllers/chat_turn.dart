@@ -203,9 +203,7 @@ class ChatTurn extends ChangeNotifier {
   }) {
     this.turnId = turnId;
     if (createdAt != null) this.createdAt = createdAt.toLocal();
-    _parts
-      ..clear()
-      ..addAll(parts);
+    _replaceParts(parts);
     _statusText = statusText;
     // What was busy before joining again is not known to come after the
     // text, so it shows only while there is nothing else.
@@ -214,6 +212,21 @@ class ChatTurn extends ChangeNotifier {
     if (_phase != TurnPhase.finished) _phase = TurnPhase.streaming;
     _error = null;
     _changed();
+  }
+
+  /// Puts [parts] in place of all the parts. What the screen kept for a
+  /// slot stays only while the same kind of part is in it: the stream gives
+  /// a part of its own to a line break that the history leaves out, so a
+  /// part can move to another slot.
+  void _replaceParts(Map<int, TurnPart> parts) {
+    final before = Map.of(_parts);
+    _parts
+      ..clear()
+      ..addAll(parts);
+    partState.removeWhere((slot, _) {
+      final now = _parts[slot];
+      return now == null || now.runtimeType != before[slot]?.runtimeType;
+    });
   }
 
   void setStatus(String text) {
@@ -312,10 +325,9 @@ class ChatTurn extends ChangeNotifier {
   /// track of.
   void absorb(AssistantHistoryItem item) {
     turnId = item.turnId;
-    _parts.clear();
-    for (final (index, part) in item.parts.indexed) {
-      _parts[index] = part;
-    }
+    _replaceParts({
+      for (final (index, part) in item.parts.indexed) index: part,
+    });
     feedback = item.feedback;
     if (item.status == 'RUNNING') {
       _phase = TurnPhase.streaming;

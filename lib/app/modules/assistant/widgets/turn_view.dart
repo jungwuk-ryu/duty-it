@@ -205,8 +205,10 @@ class _Answer extends StatelessWidget {
       switch (part) {
         case TextPart(:final text):
           if (text.trim().isEmpty && slot != growing) continue;
-          final memo =
-              turn.partState.putIfAbsent(slot, RevealMemo.new) as RevealMemo;
+          final kept = turn.partState[slot];
+          final memo = kept is RevealMemo
+              ? kept
+              : (turn.partState[slot] = RevealMemo());
           add(
             FlowingText(
               key: ValueKey('text-$slot'),
