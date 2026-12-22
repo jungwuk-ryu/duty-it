@@ -7,9 +7,9 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
+import 'package:duty_it/app/core/utils/map_search.dart';
 import 'package:duty_it/app/services/company_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -230,25 +230,7 @@ class CompanyDetailController extends GetxController {
   Future<void> openMap() async {
     final address = CompanyText.address(company.value);
     if (address.isEmpty) return;
-    final naver = Uri.https('map.naver.com', '/p/search/$address');
-    final native = kIsWeb
-        ? naver
-        : switch (defaultTargetPlatform) {
-            TargetPlatform.android => Uri(
-              scheme: 'geo',
-              path: '0,0',
-              query: 'q=${Uri.encodeComponent(address)}',
-            ),
-            TargetPlatform.iOS || TargetPlatform.macOS => Uri.https(
-              'maps.apple.com',
-              '/',
-              {'q': address},
-            ),
-            _ => naver,
-          };
-    if (await _launch(native, LaunchMode.externalApplication)) return;
-    if (await _launch(naver, LaunchMode.inAppBrowserView)) return;
-    AppUtils.showSnackBar('지도에서 주소를 열지 못했어요.');
+    await MapSearch.open(address);
   }
 
   static Future<bool> _launch(Uri uri, LaunchMode mode) async {
