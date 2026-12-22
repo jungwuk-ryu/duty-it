@@ -33,7 +33,7 @@ abstract final class CompanyText {
   static String? region(Company company) {
     if (company.address.isEmpty) return null;
     final region = JobListSummary.location(company.address);
-    return region == '근무지 미정' ? null : region;
+    return region == '근무지 미등록' ? null : region;
   }
 
   /// The address without the postal code that leads some of them, which

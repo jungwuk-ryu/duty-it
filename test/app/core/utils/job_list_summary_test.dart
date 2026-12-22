@@ -10,6 +10,10 @@ void main() {
     );
   });
 
+  test('job card location does not call a missing workplace undecided', () {
+    expect(JobListSummary.location(''), '근무지 미등록');
+  });
+
   test('job card location counts the regions of a posting open in several', () {
     const several = '서울, 부산, 경기도';
     expect(JobListSummary.location(several), '서울 외 2곳');

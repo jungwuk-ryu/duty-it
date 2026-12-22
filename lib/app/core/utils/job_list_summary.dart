@@ -45,7 +45,7 @@ class JobListSummary {
     }
     final address = _clean(value)
         .replaceFirst(RegExp(r'^(?:\(\d{5}\)|\d{5})\s*'), '');
-    if (address.isEmpty) return '근무지 미정';
+    if (address.isEmpty) return '근무지 미등록';
 
     final parts = address.split(' ');
     final region = parts.first;
