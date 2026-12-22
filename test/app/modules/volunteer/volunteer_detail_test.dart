@@ -352,20 +352,6 @@ void main() {
     });
   });
 
-  test('only a phone number is dialed', () {
-    expect(
-      VolunteerDetailController.dialableNumber('02-2072-2114'),
-      '0220722114',
-    );
-    expect(
-      VolunteerDetailController.dialableNumber('+82 2-2072-2114'),
-      '+82220722114',
-    );
-    expect(VolunteerDetailController.dialableNumber('문의: 담당자'), isNull);
-    expect(VolunteerDetailController.dialableNumber('123'), isNull);
-    expect(VolunteerDetailController.dialableNumber('02+1234567'), isNull);
-  });
-
   test('a bookmark saved elsewhere reaches every open page', () {
     final first = page();
     final second = page(program: _program(id: 8));

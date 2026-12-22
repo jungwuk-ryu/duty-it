@@ -2,6 +2,7 @@ import 'package:device_calendar_plus/device_calendar_plus.dart' as device;
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/event_actions.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +48,7 @@ abstract final class DeviceCalendarSave {
   }) async {
     bool away() => !(stillThere?.call() ?? true);
     const declined = DeviceCalendarSaveResult(DeviceCalendarOutcome.declined);
-    final object = '$noun${_objectParticle(noun)}';
+    final object = '$noun${KoreanParticle.object(noun)}';
     try {
       final service = Get.find<CalendarService>();
       if (!await service.requestPermission()) {
@@ -138,14 +139,6 @@ abstract final class DeviceCalendarSave {
   /// Opens an entry [save] made, in the phone's calendar.
   static Future<void> show(String eventId) =>
       Get.find<CalendarService>().showEventModal(eventId);
-
-  /// 을 after a final consonant, 를 after a vowel.
-  static String _objectParticle(String noun) {
-    if (noun.isEmpty) return '을';
-    final last = noun.codeUnitAt(noun.length - 1);
-    if (last < 0xAC00 || last > 0xD7A3) return '을';
-    return (last - 0xAC00) % 28 == 0 ? '를' : '을';
-  }
 }
 
 class _CalendarPicker extends StatefulWidget {
