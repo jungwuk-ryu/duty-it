@@ -65,12 +65,14 @@ void main() {
         'corpNm': '   ',
         'indTpCdNm': null,
         'homePg': '',
+        'busiCont': '..',
         'totPsncnt': 0,
       });
 
       expect(company.name, isEmpty);
       expect(company.industry, isEmpty);
       expect(company.homepage, isEmpty);
+      expect(company.business, isEmpty);
       expect(company.employeeCount, isNull);
     });
 

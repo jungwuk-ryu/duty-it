@@ -89,9 +89,12 @@ Object? _readEmployeeCount(Map json, String key) =>
 int? companyEmployees(Object? value) =>
     value is num && value > 0 && value <= 12000 ? value.toInt() : null;
 
-/// Server text comes untrimmed, and an empty value means none.
+/// Server text comes untrimmed, and an empty value, or a mere "." or "-",
+/// means none.
 Object? _text(Object? value) {
   if (value is! String) return value?.toString();
   final trimmed = value.trim().replaceAll(RegExp(r'\s+'), ' ');
-  return trimmed.isEmpty ? null : trimmed;
+  return _letterOrDigit.hasMatch(trimmed) ? trimmed : null;
 }
+
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
