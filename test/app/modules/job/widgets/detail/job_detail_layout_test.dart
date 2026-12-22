@@ -156,6 +156,16 @@ void main() {
       );
     });
 
+    testWidgets('sends readers of a hospital\'s own posting back to it', (
+      tester,
+    ) async {
+      final text = await pumpFooter(tester, JobSourceType.hospital);
+
+      expect(find.byType(Image), findsNothing);
+      expect(text, contains('병원 채용 페이지에 올라온 공고예요. 지원하기 전에 원문을 확인해 주세요.'));
+      expect(text, isNot(contains('고용24')));
+    });
+
     testWidgets('does not turn a missing source into a provider name', (
       tester,
     ) async {

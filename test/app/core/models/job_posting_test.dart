@@ -252,6 +252,23 @@ void main() {
       );
     });
 
+    test('reads postings from hospitals\' own pages as their own source', () {
+      final job = JobPosting.fromJson({
+        'id': 8300,
+        'sourceType': 'HOSPITAL',
+        'dtlRecrContUrl': 'https://example.com/recruit/1',
+        'isBookmarked': false,
+      });
+
+      expect(job.sourceType, JobSourceType.hospital);
+      expect(
+        job.externalPostingUri.toString(),
+        'https://example.com/recruit/1',
+      );
+      expect(job.showsWantedAuthNo, isFalse);
+      expect(job.toJson()['sourceType'], 'HOSPITAL');
+    });
+
     test('leaves an unrecognised source unnamed', () {
       final job = JobPosting.fromJson({
         'id': 1,

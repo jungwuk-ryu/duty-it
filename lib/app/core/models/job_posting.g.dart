@@ -179,6 +179,7 @@ const _$JobSourceTypeEnumMap = {
   JobSourceType.saramin: 'SARAMIN',
   JobSourceType.work24: 'WORK24',
   JobSourceType.alio: 'ALIO',
+  JobSourceType.hospital: 'HOSPITAL',
   JobSourceType.unknown: 'unknown',
 };
 

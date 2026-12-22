@@ -132,6 +132,11 @@ class JobDetailFooter extends StatelessWidget {
           domain: null,
           tail: '',
         ),
+        JobSourceType.hospital => (
+          lead: '병원 채용 페이지에 올라온 공고예요. 지원하기 전에 원문을 확인해 주세요.',
+          domain: null,
+          tail: '',
+        ),
         // A missing source must not read as a provider name.
         JobSourceType.unknown => (
           lead: '지원 방법과 최신 모집 조건은 채용기관의 안내를 확인해 주세요.',
