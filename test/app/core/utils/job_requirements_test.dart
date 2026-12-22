@@ -40,6 +40,36 @@ void main() {
       );
     });
 
+    test('is taken from long terms that ask for one length', () {
+      String? career(List<String> terms, {String field = '경력'}) =>
+          JobRequirements.parse(
+            career: field,
+            certificate: [
+              '<공통자격>',
+              '- 병역의무자로서 병역기피를 하지 않은 자',
+              '- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자',
+              '- 인사규정에 따른 임용 결격사유에 해당하지 않는 자',
+              '- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자',
+              '<필수 자격>',
+              '- 간호사 면허증 소지자',
+              ...terms,
+              '※ 상기 요건을 모두 충족한 자에 한하여 지원 가능',
+            ].join('\r\n'),
+          ).career?.label;
+      expect(career(['- 공고일 기준 임상 간호 경력 3년 이상(병원급 이상)']), '경력 3년 이상');
+      expect(career(['- 임상경력 18개월 이상'], field: '신입'), '경력 1년 6개월 이상');
+      // The years to look back on, or how old a paper may be, are no career.
+      expect(career(['- 최근 5년 이내 임상경력 2년 이상인 자']), '경력 2년 이상');
+      expect(career(['- 경력증명서는 3개월 이내 발급분']), '경력');
+      // Which of them everyone needs is not certain.
+      expect(career(['- 임상경력 3년 이상', '- 투석실 경력 1년 이상']), '경력');
+      expect(career(['- 임상경력 3년 이상', '- 병동 1년 이상 근무한 자']), '경력');
+      expect(career(['- 임상경력 3년 이상', '- 위 사항 중 하나']), '경력');
+      expect(career(['- 전산직은 관련 경력 3년 이상']), '경력');
+      expect(career(['- 임상경력 3년 이상 우대']), '경력');
+      expect(career(['- 임상경력 3년 이상'], field: '신입, 경력'), '신입·경력');
+    });
+
     test('is both when newcomers are asked for and experience helps', () {
       expect(
         JobRequirements.parse(

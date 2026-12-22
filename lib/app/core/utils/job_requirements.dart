@@ -153,7 +153,7 @@ class JobRequirements {
     // The words tell more than the field: "신입" may come with "임상경력 3년
     // 이상".
     var asksFor = JobCareer.parse(career);
-    final asking = _careerForAll(required);
+    final asking = isText ? _careerIn(needs) : _careerForAll(required);
     if (asking != null &&
         asksFor?.length == null &&
         asksFor?.kind != JobCareerKind.both) {
@@ -430,6 +430,31 @@ class JobRequirements {
         ? lengths.first
         : null;
   }
+
+  /// The career that the long [terms] of an institution ask for, or null when
+  /// they do so more than once or are about other trades too.
+  static String? _careerIn(String terms) {
+    if (_anyOf.hasMatch(terms) || _otherTrade.hasMatch(terms)) return null;
+    final asked = [
+      for (final line in terms.replaceAll('\r', '\n').split('\n'))
+        if (line.contains(RegExp('경력|경험|근무|재직|종사')))
+          for (final match in _atLeast.allMatches(line)) (line, match[0]!),
+    ];
+    if (asked.length != 1) return null;
+    final (line, length) = asked.single;
+    return line.contains(RegExp('경력|경험')) &&
+            !line.contains(RegExp('우대|선호|가[산점]'))
+        ? JobCareer._length(length)
+        : null;
+  }
+
+  static final _atLeast = RegExp(
+    r'(?<!\d)\d{1,2}\s*(?:년(?!제)(?:\s*\d{1,2}\s*개월)?|개월)\s*이상',
+  );
+  static final _otherTrade = RegExp(
+    '조무사|보호사|치료사|병리사|방사선|영양사|약사|구조사|복지사|의사(?!소통)|'
+    '전산|행정|사무|기술직|기능직',
+  );
 
   /// What [certificate] asks for, and what it, or the rest of the posting in
   /// [words], only prefers.
