@@ -418,7 +418,7 @@ void main() {
       expect(typed.closing, JobCloseType.fixed);
       expect(typed.daysLeft, 0);
 
-      // The list calls these year-round; the page does not guess.
+      // Nothing says when it closes, so it is not taken for year-round.
       const silent = JobPosting(id: 4);
       expect(silent.closing, JobCloseType.unknown);
       expect(silent.daysLeft, isNull);
