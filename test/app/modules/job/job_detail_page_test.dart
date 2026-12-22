@@ -497,6 +497,28 @@ void main() {
     expect(find.text('고용24에서 지원하기'), findsOneWidget);
   });
 
+  testWidgets('long duties open without motion where it is reduced', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await open(
+      tester,
+      _ward.copyWith(
+        jobCont: [for (var i = 1; i <= 20; i++) '- 맡을 일 $i번째'].join('\n'),
+      ),
+      size: const Size(402, 4000),
+    );
+    expect(findText('맡을 일 20번째'), findsNothing);
+
+    await tester.tap(find.text('더 보기'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(findText('맡을 일 20번째'), findsOneWidget);
+  });
+
   testWidgets('a closed posting does not invite anyone', (tester) async {
     await open(tester, _ward.copyWith(receiptCloseDt: '20261219'));
 

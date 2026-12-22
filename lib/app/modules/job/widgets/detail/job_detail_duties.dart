@@ -43,30 +43,34 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
                 final fits = _linesThatFit(context, constraints.maxWidth);
                 final folds = fits < lines.length;
                 final shown = _expanded ? lines.length : fits;
+                // Employers leave a phone or an address in here.
+                final text = SelectionArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < shown; i++)
+                        _Line(
+                          lines[i],
+                          previous: i == 0 ? null : lines[i - 1],
+                          maxLines: folds && shown == 1 ? _foldedLines : null,
+                        ),
+                    ],
+                  ),
+                );
+                final duration = DuoMotion.durationOf(context);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AnimatedSize(
-                      duration: DuoMotion.durationOf(context),
-                      curve: DuoMotion.curve,
-                      alignment: Alignment.topCenter,
-                      // Employers leave a phone or an address in here.
-                      child: SelectionArea(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < shown; i++)
-                              _Line(
-                                lines[i],
-                                previous: i == 0 ? null : lines[i - 1],
-                                maxLines: folds && shown == 1
-                                    ? _foldedLines
-                                    : null,
-                              ),
-                          ],
-                        ),
+                    // AnimatedSize fails its layout when it is given no time.
+                    if (duration == Duration.zero)
+                      text
+                    else
+                      AnimatedSize(
+                        duration: duration,
+                        curve: DuoMotion.curve,
+                        alignment: Alignment.topCenter,
+                        child: text,
                       ),
-                    ),
                     if (folds)
                       ReadMoreButton(
                         expanded: _expanded,
