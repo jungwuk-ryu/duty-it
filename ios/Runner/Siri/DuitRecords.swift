@@ -467,7 +467,7 @@ struct DuitJobPosting: Hashable, Sendable {
     case "ON_HIRE": return .onHire
     case "ONGOING": return .ongoing
     default:
-      guard let expiresAt else { return .ongoing }
+      guard let expiresAt else { return .text("마감일 미등록") }
       return DuitFormat.daysUntil(expiresAt, now: now) < 0 ? .closed : .on(expiresAt)
     }
   }

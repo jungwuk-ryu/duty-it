@@ -155,6 +155,12 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(DuitJobPosting(json: json)?.deadlineDate(now: now), seoul(2026, 12, 16, 23, 59))
     json["closeType"] = "ONGOING"
     XCTAssertEqual(DuitJobPosting(json: json)?.deadlineText(now: now), "상시 채용")
+    // One that says nothing is not open all year.
+    json["closeType"] = nil
+    json["expiresAt"] = nil
+    XCTAssertEqual(DuitJobPosting(json: json)?.deadlineText(now: now), "마감일 미등록")
+    XCTAssertEqual(DuitJobPosting(json: json)?.isClosed(now: now), false)
+    json["closeType"] = "ONGOING"
 
     json["location"] = "서울, 부산, 대구, 전남광주"
     XCTAssertEqual(DuitJobPosting(json: json)?.shortLocation, "서울 외 3곳")

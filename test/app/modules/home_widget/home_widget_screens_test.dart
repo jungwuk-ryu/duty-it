@@ -216,12 +216,19 @@ void main() {
             location: '경상남도 김해시 김해대로',
             receiptCloseDt: '20261231',
           ),
+          const JobPosting(
+            id: 2,
+            title: '외래 간호사 모집',
+            companyName: '듀잇병원',
+            location: '서울특별시 종로구',
+          ),
         ],
       ),
     );
     expect(find.text('서울 병원·의원 새 공고'), findsOneWidget);
     expect(find.text('병동 간호사 모집'), findsOneWidget);
     expect(find.text('첨단선병원 · 경남 김해시 · 12.31까지'), findsOneWidget);
+    expect(find.text('듀잇병원 · 서울 종로구 · 마감일 미등록'), findsOneWidget);
   });
 
   for (final (size, dark, scale) in [

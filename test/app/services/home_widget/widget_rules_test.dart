@@ -157,6 +157,7 @@ void main() {
         job.deadline?.toIso8601String().substring(0, 16),
         expected['deadline'],
       );
+      expect(WidgetText.openEnd(job), expected['openEnd']);
     }
   });
 

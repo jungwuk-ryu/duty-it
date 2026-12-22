@@ -1,5 +1,8 @@
 import 'package:duty_it/app/core/enums/facility_type.dart';
+import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/extensions/job_posting_x.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 
@@ -94,6 +97,14 @@ abstract final class WidgetText {
         .any((match) => !_genericName.hasMatch(match.group(1)!));
     return namesWorkplace ? clean : '$name $clean';
   }
+
+  /// What a posting without a last day says instead, or null for one with.
+  static String? openEnd(JobPosting job) => switch (job.closing) {
+    _ when job.deadline != null => null,
+    JobCloseType.onHire => '채용 시까지',
+    JobCloseType.ongoing => '상시 채용',
+    JobCloseType.fixed || JobCloseType.unknown => job.closeLabel,
+  };
 
   /// "수도권 · 병원·의원", for postings from those regions and employers.
   static String conditions(
