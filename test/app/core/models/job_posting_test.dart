@@ -114,6 +114,28 @@ void main() {
       expect(job.jobCont, '<병동>\r\n- 투약 & 처치');
     });
 
+    test('reads how many people the company employs', () {
+      int? employees(Map<String, Object?> json) =>
+          JobPosting.fromJson({'id': 10, 'isBookmarked': false, ...json})
+              .companyEmployeeCount;
+
+      expect(
+        employees({
+          'company': {'corpNm': '듀잇병원', 'totPsncnt': 144},
+        }),
+        144,
+      );
+      expect(employees({'companyEmployeeCount': 57}), 57);
+      // Work24 has a zero for companies that did not say.
+      expect(
+        employees({
+          'company': {'corpNm': '듀잇병원', 'totPsncnt': 0},
+        }),
+        isNull,
+      );
+      expect(employees({}), isNull);
+    });
+
     test('strips leading postal code from map search address', () {
       final job = JobPosting.fromJson({
         'id': 12,
@@ -325,6 +347,30 @@ void main() {
       );
       expect(job.closeLabel, 'D - 01');
       expect(job.isClosed, isFalse);
+    });
+
+    test('the days left are counted only to a date', () {
+      const dated = JobPosting(id: 1, receiptCloseDt: '20261203');
+      expect(dated.closing, JobCloseType.fixed);
+      expect(dated.daysLeft, 2);
+
+      // What the posting says goes before the type the server made of it.
+      const onHire = JobPosting(
+        id: 2,
+        receiptCloseDt: '채용시까지',
+        closeType: JobCloseType.fixed,
+      );
+      expect(onHire.closing, JobCloseType.onHire);
+      expect(onHire.daysLeft, isNull);
+
+      final typed = JobPosting(id: 3, expiresAt: DateTime(2026, 12));
+      expect(typed.closing, JobCloseType.fixed);
+      expect(typed.daysLeft, 0);
+
+      // The list calls these year-round; the page does not guess.
+      const silent = JobPosting(id: 4);
+      expect(silent.closing, JobCloseType.unknown);
+      expect(silent.daysLeft, isNull);
     });
   });
 }

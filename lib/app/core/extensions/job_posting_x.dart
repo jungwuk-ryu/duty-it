@@ -66,6 +66,25 @@ extension JobPostingX on JobPosting {
     };
   }
 
+  /// How applications end. Unknown when the posting does not say.
+  JobCloseType get closing {
+    final receiptCloseDate = _receiptCloseDateText;
+    if (receiptCloseDate == null) {
+      return closeType == JobCloseType.unknown && expiresAt != null
+          ? JobCloseType.fixed
+          : closeType;
+    }
+    if (_isOngoingText(receiptCloseDate)) return JobCloseType.ongoing;
+    if (_isOnHireText(receiptCloseDate)) return JobCloseType.onHire;
+    return deadline == null ? JobCloseType.unknown : JobCloseType.fixed;
+  }
+
+  /// Days until [deadline]: 0 on the day itself, below zero after it.
+  int? get daysLeft {
+    final deadline = this.deadline;
+    return deadline == null ? null : _daysUntil(deadline);
+  }
+
   String get locationText {
     final rawLocation = _cleanInline(location);
     if (rawLocation != null) return rawLocation;

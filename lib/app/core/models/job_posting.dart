@@ -98,6 +98,9 @@ abstract class JobPosting with _$JobPosting {
     @JsonKey(readValue: _readCompanyBookmarked)
     @Default(false)
     bool isCompanyBookmarked,
+
+    /// How many people work there, when the company told Work24.
+    @JsonKey(readValue: _readCompanyEmployeeCount) int? companyEmployeeCount,
     DateTime? createdAt,
     DateTime? updatedAt,
 
@@ -138,6 +141,11 @@ Object? _readCompanyId(Map json, String key) {
 
 Object? _readCompanyBookmarked(Map json, String key) {
   return json[key] ?? _nestedJsonValue(json, 'company', 'isBookmarked');
+}
+
+Object? _readCompanyEmployeeCount(Map json, String key) {
+  final value = json[key] ?? _nestedJsonValue(json, 'company', 'totPsncnt');
+  return value is num && value > 0 ? value : null;
 }
 
 Object? _readCompanyAddress(Map json, String key) {
