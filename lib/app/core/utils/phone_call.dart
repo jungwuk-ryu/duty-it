@@ -26,4 +26,10 @@ abstract final class PhoneCall {
     if (number.lastIndexOf('+') > 0) return null;
     return number;
   }
+
+  /// Whether [phone] is a local number without its area code, which a mobile
+  /// phone cannot reach. "1544-0000" needs none.
+  static bool lacksAreaCode(String phone) =>
+      RegExp(r'^(?!0|1[568])\d{7,8}$')
+          .hasMatch(phone.replaceAll(RegExp(r'[^0-9+]'), ''));
 }
