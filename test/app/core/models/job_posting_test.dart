@@ -104,6 +104,16 @@ void main() {
       expect(detailJob.title, '[서울] 병동 간호사 "상시" 모집');
     });
 
+    test('decodes html entities in the duties', () {
+      final job = JobPosting.fromJson({
+        'id': 9,
+        'jobCont': '&lt;병동&gt;\r\n- 투약 &amp; 처치',
+        'isBookmarked': false,
+      });
+
+      expect(job.jobCont, '<병동>\r\n- 투약 & 처치');
+    });
+
     test('strips leading postal code from map search address', () {
       final job = JobPosting.fromJson({
         'id': 12,

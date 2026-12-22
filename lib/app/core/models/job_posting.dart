@@ -41,7 +41,7 @@ abstract class JobPosting with _$JobPosting {
     String companyIndustry,
     @JsonKey(readValue: _readJobCategory) @Default('') String jobCategory,
     @Default('') String relJobsNm,
-    @Default('') String jobCont,
+    @JsonKey(readValue: _readDecoded) @Default('') String jobCont,
     @Default('') String receiptCloseDt,
     @JsonKey(readValue: _readEmploymentName) @Default('') String employmentName,
     @JsonKey(readValue: _readLocation) @Default('') String location,
@@ -121,6 +121,8 @@ Object? _readTitle(Map json, String key) {
     _decodeHtmlEntities(_firstJsonValue(json, [key, 'wantedTitle'])),
   );
 }
+
+Object? _readDecoded(Map json, String key) => _decodeHtmlEntities(json[key]);
 
 Object? _readCompanyName(Map json, String key) {
   // The calendar's posting names its company at the top level.

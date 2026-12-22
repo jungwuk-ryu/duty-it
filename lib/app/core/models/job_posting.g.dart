@@ -26,7 +26,7 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
       _readCompanyIndustry(json, 'companyIndustry') as String? ?? '',
   jobCategory: _readJobCategory(json, 'jobCategory') as String? ?? '',
   relJobsNm: json['relJobsNm'] as String? ?? '',
-  jobCont: json['jobCont'] as String? ?? '',
+  jobCont: _readDecoded(json, 'jobCont') as String? ?? '',
   receiptCloseDt: json['receiptCloseDt'] as String? ?? '',
   employmentName: _readEmploymentName(json, 'employmentName') as String? ?? '',
   location: _readLocation(json, 'location') as String? ?? '',
