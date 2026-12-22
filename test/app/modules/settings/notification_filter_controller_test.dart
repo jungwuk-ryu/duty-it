@@ -3,12 +3,19 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
+import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -16,6 +23,7 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Api extends ApiClient {
@@ -23,7 +31,16 @@ class _Api extends ApiClient {
   void onInit() {}
 
   final operations = <String>[];
+  final created = <NotificationSubscriptionDraft>[];
   List<NotificationSubscription> existing = [];
+
+  /// Organizations found for a keyword, and for none.
+  Map<String?, List<VolunteerOrganization>> organizations = {};
+  bool organizationsFail = false;
+
+  @override
+  Future<EventTypeListAnswer> getEventTypes({String? etag}) async =>
+      const EventTypesUnavailable();
   Future<RequestResult<List<NotificationSubscription>>> Function()? fetch;
   Future<RequestResult<NotificationSubscription>> Function(
     NotificationSubscriptionDraft draft,
@@ -40,17 +57,30 @@ class _Api extends ApiClient {
     NotificationSubscriptionDraft draft,
   ) async {
     operations.add('create:${draft.key}');
+    created.add(draft);
     return await create?.call(draft) ??
         RequestSuccess(
           NotificationSubscription(
             id: operations.length,
             type: draft.type,
             keyword: draft.keyword,
-            eventType: draft.eventType,
+            eventTypeCode: draft.eventTypeCode,
+            eventTypeName: draft.eventTypeName,
             host: draft.host,
+            volunteerOrganization: draft.volunteerOrganization,
+            region: draft.region,
+            sigungu: draft.sigungu,
+            eligibility: draft.eligibility,
           ),
         );
   }
+
+  @override
+  Future<RequestResult<List<VolunteerOrganization>>>
+  searchVolunteerOrganizations({String? keyword, int size = 20}) async =>
+      organizationsFail
+      ? RequestFail(null)
+      : RequestSuccess(organizations[keyword] ?? const []);
 
   @override
   Future<RequestResult<bool>> deleteSubscription(int id) async {
@@ -67,6 +97,13 @@ class _Api extends ApiClient {
       RequestSuccess(const []);
 }
 
+/// The feed's filter, without the storage it keeps it in.
+class _Filter extends VolunteerFilterService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+}
+
 void main() {
   late _Api api;
   late String? uid;
@@ -74,7 +111,10 @@ void main() {
   late Future<PermissionStatus> Function() permission;
   var permissions = 0;
 
-  setUp(() {
+  setUpAll(() => GetStorage.init(EventTypeCatalogService.storageBoxName));
+
+  setUp(() async {
+    await GetStorage(EventTypeCatalogService.storageBoxName).erase();
     Get.reset();
     Get.testMode = true;
     uid = 'A';
@@ -264,7 +304,7 @@ void main() {
       final response = Completer<RequestResult<NotificationSubscription>>();
       api.create = (_) => response.future;
       await mount(tester);
-      controller.toggleEventType(EventType.CONTINUING_EDUCATION);
+      controller.toggleEventType(EventType.CONTINUING_EDUCATION.info);
       await tester.pump();
       await tester.tap(find.text('이 조건으로 알림 받기'));
       await tester.pump();
@@ -277,7 +317,7 @@ void main() {
           const NotificationSubscription(
             id: 1,
             type: NotificationSubscriptionType.eventType,
-            eventType: EventType.CONTINUING_EDUCATION,
+            eventTypeCode: 'CONTINUING_EDUCATION',
           ),
         ),
       );
@@ -294,20 +334,20 @@ void main() {
     (tester) async {
       var failing = true;
       api.create = (draft) async {
-        if (draft.eventType == EventType.VOLUNTEER && failing) {
+        if (draft.eventTypeCode == 'VOLUNTEER' && failing) {
           return RequestFail(null);
         }
         return RequestSuccess(
           NotificationSubscription(
             id: 1,
             type: draft.type,
-            eventType: draft.eventType,
+            eventTypeCode: draft.eventTypeCode,
           ),
         );
       };
       await mount(tester);
-      controller.toggleEventType(EventType.CONTINUING_EDUCATION);
-      controller.toggleEventType(EventType.VOLUNTEER);
+      controller.toggleEventType(EventType.CONTINUING_EDUCATION.info);
+      controller.toggleEventType(EventType.VOLUNTEER.info);
       await controller.apply();
       await tester.pumpAndSettle();
       expect(permissions, 0);
@@ -330,7 +370,7 @@ void main() {
       NotificationSubscription(
         id: 4,
         type: NotificationSubscriptionType.eventType,
-        eventType: EventType.VOLUNTEER,
+        eventTypeCode: 'VOLUNTEER',
       ),
     ];
     await mount(tester);
@@ -409,7 +449,7 @@ void main() {
     (tester) async {
       permission = () async => PermissionStatus.permanentlyDenied;
       await mount(tester);
-      controller.toggleEventType(EventType.VOLUNTEER);
+      controller.toggleEventType(EventType.VOLUNTEER.info);
       await controller.apply();
       await tester.pumpAndSettle();
       expect(api.operations, ['create:EVENT_TYPE:VOLUNTEER', 'permission']);
@@ -428,8 +468,8 @@ void main() {
       final response = Completer<RequestResult<NotificationSubscription>>();
       api.create = (_) => response.future;
       await mount(tester);
-      controller.toggleEventType(EventType.VOLUNTEER);
-      controller.toggleEventType(EventType.CONFERENCE);
+      controller.toggleEventType(EventType.VOLUNTEER.info);
+      controller.toggleEventType(EventType.CONFERENCE.info);
       final saving = controller.apply();
       await tester.pump();
       uid = 'B';
@@ -444,6 +484,291 @@ void main() {
       await saving;
       expect(api.operations.length, 1);
       expect(permissions, 0);
+      await finish(tester);
+    },
+  );
+
+  group('volunteer alerts', () {
+    testWidgets('start out for those the feed is filtered for', (tester) async {
+      Get.put<VolunteerFilterService>(_Filter())
+          .filterRx
+          .value = const VolunteerFilter(
+        eligibility: VolunteerEligibility.nurse,
+      );
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      await tester.pumpAndSettle();
+      expect(controller.eligibility.value, VolunteerEligibility.nurse);
+
+      controller.toggleRegion(WorkRegion.busan);
+      await tester.pump();
+      await tester.tap(find.text('이 조건으로 알림 받기'));
+      await tester.pumpAndSettle();
+
+      expect(api.operations, ['create:VOLUNTEER_REGION:busan:', 'permission']);
+      expect(api.created.single.toCreateJson(), {
+        'type': 'VOLUNTEER_REGION',
+        'region': 'BUSAN',
+        'eligibility': 'NURSE',
+      });
+      await finish(tester);
+    });
+
+    testWidgets('saved for others are saved again for whom is chosen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      api.existing = const [
+        NotificationSubscription(
+          id: 4,
+          type: NotificationSubscriptionType.volunteerKeyword,
+          keyword: '의료봉사',
+          eligibility: VolunteerEligibility.nursingStudent,
+        ),
+        NotificationSubscription(
+          id: 5,
+          type: NotificationSubscriptionType.volunteerRegion,
+          region: WorkRegion.seoul,
+          eligibility: VolunteerEligibility.nursingStudent,
+        ),
+        NotificationSubscription(
+          id: 6,
+          type: NotificationSubscriptionType.volunteerRegion,
+          region: WorkRegion.seoul,
+          sigungu: '종로구',
+          eligibility: VolunteerEligibility.all,
+        ),
+      ];
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      await tester.pumpAndSettle();
+      // Most of them were for nursing students.
+      expect(controller.eligibility.value, VolunteerEligibility.nursingStudent);
+      // The district shows apart from the region chips.
+      expect(find.text('서울 종로구'), findsOneWidget);
+
+      await tester.tap(find.text('간호사'));
+      controller.toggleRegion(WorkRegion.seoul);
+      await tester.pump();
+      await tester.tap(find.text('이 조건으로 알림 받기'));
+      await tester.pumpAndSettle();
+
+      // Each goes before it comes back: the server keeps one per keyword
+      // or region.
+      expect(api.operations, [
+        'delete:4',
+        'delete:6',
+        'create:VOLUNTEER_KEYWORD:의료봉사',
+        'create:VOLUNTEER_REGION:seoul:종로구',
+        'delete:5',
+        'permission',
+      ]);
+      expect(api.created.map((draft) => draft.toCreateJson()['eligibility']), [
+        'NURSE',
+        'NURSE',
+      ]);
+      await finish(tester);
+    });
+
+    testWidgets('an organization picked from a search stays listed', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      api.organizations = {
+        null: const [
+          VolunteerOrganization(
+            id: 1,
+            name: '대한적십자사 서울지사',
+            region: WorkRegion.seoul,
+            sigungu: '중구',
+            openProgramCount: 12,
+          ),
+        ],
+        '호스피스': const [
+          VolunteerOrganization(
+            id: 2,
+            name: '샘물호스피스',
+            region: WorkRegion.gyeonggi,
+            sigungu: '용인시',
+            openProgramCount: 3,
+          ),
+        ],
+      };
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      await tester.pumpAndSettle();
+      expect(find.text('모집 중인 봉사가 많은 기관'), findsOneWidget);
+      expect(find.text('서울 중구 · 모집 중 12개'), findsOneWidget);
+
+      final search = find.widgetWithText(TextField, '기관 이름으로 찾아 보세요.');
+      await tester.enterText(search, '호스피스');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('모집 중인 봉사가 많은 기관'), findsNothing);
+      expect(find.text('대한적십자사 서울지사'), findsNothing);
+      await tester.tap(find.text('샘물호스피스'));
+      await tester.pump();
+      expect(
+        controller.isOrganizationSelected(api.organizations['호스피스']!.single),
+        isTrue,
+      );
+
+      await tester.enterText(search, '');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      // Unchecked, it stays where it was to be checked again.
+      await tester.tap(find.text('샘물호스피스'));
+      await tester.pump();
+      expect(find.text('샘물호스피스'), findsOneWidget);
+      expect(find.text('대한적십자사 서울지사'), findsOneWidget);
+      await tester.tap(find.text('샘물호스피스'));
+      await tester.pump();
+
+      await tester.tap(find.text('이 조건으로 알림 받기'));
+      await tester.pumpAndSettle();
+      expect(api.created.single.toCreateJson(), {
+        'type': 'VOLUNTEER_ORGANIZATION',
+        'volunteerOrganizationId': 2,
+        'eligibility': 'ALL',
+      });
+      await finish(tester);
+    });
+
+    testWidgets('a failed organization search can be tried again', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      await tester.pumpAndSettle();
+      expect(find.text('기관 이름을 입력하면 바로 찾아 고를 수 있어요.'), findsOneWidget);
+
+      api.organizationsFail = true;
+      final search = find.widgetWithText(TextField, '기관 이름으로 찾아 보세요.');
+      await tester.enterText(search, '없는기관');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('기관을 찾지 못했어요.\n연결 상태를 확인하고 다시 시도해 주세요.'),
+        findsOneWidget,
+      );
+
+      api.organizationsFail = false;
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(find.text('찾는 기관이 없어요. 기관 이름의 일부만 입력해 보세요.'), findsOneWidget);
+      await finish(tester);
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets('fit a small phone with large text (dark $dark)', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        api.organizations = {
+          null: const [
+            VolunteerOrganization(
+              id: 1,
+              name: '국립중앙의료원 호스피스완화의료센터 자원봉사단',
+              region: WorkRegion.seoul,
+              sigungu: '중구',
+              openProgramCount: 4,
+            ),
+          ],
+        };
+        await mount(
+          tester,
+          mode: NotificationFilterMode.volunteer,
+          scale: 2,
+          dark: dark,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+          find.text('국립중앙의료원 호스피스완화의료센터 자원봉사단'),
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await finish(tester);
+      });
+    }
+  });
+
+  testWidgets('volunteering is an event alert type only to one who chose it', (
+    tester,
+  ) async {
+    api.existing = const [
+      NotificationSubscription(
+        id: 4,
+        type: NotificationSubscriptionType.eventType,
+        eventTypeCode: 'VOLUNTEER',
+      ),
+    ];
+    await mount(tester);
+    await tester.pumpAndSettle();
+    expect(controller.eventTypes.where((type) => type.code == 'VOLUNTEER'), [
+      const EventTypeInfo(code: 'VOLUNTEER', name: '봉사'),
+    ]);
+    await finish(tester);
+  });
+
+  testWidgets('new event alerts leave volunteering to its own', (tester) async {
+    await mount(tester);
+    await tester.pumpAndSettle();
+    final codes = [for (final type in controller.eventTypes) type.code];
+    expect(codes, isNot(contains('VOLUNTEER')));
+    expect(codes, hasLength(EventType.values.length - 1));
+    await finish(tester);
+  });
+
+  testWidgets(
+    'type chips follow the server list and keep a saved type it lacks',
+    (tester) async {
+      // The service's own reading is tested on its own; here the list is
+      // the one it last read.
+      EventTypeCatalogService.ensureRegistered()
+          .catalogRx
+          .value = EventTypeCatalog.listed(const [
+        EventTypeInfo(code: 'CONFERENCE', name: '컨퍼런스/학술대회', displayOrder: 10),
+        EventTypeInfo(code: 'INTERNSHIP', name: '인턴십·수련', displayOrder: 95),
+      ]);
+      api.existing = const [
+        NotificationSubscription(
+          id: 9,
+          type: NotificationSubscriptionType.eventType,
+          eventTypeCode: 'OLD_KIND',
+          eventTypeName: '옛 유형',
+        ),
+      ];
+      await mount(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('인턴십·수련'), findsOneWidget);
+      expect(find.text('옛 유형'), findsOneWidget);
+      expect(find.text('세미나'), findsNothing);
+
+      await tester.ensureVisible(find.text('인턴십·수련'));
+      await tester.tap(find.text('인턴십·수련'));
+      await tester.ensureVisible(find.text('옛 유형'));
+      await tester.tap(find.text('옛 유형'));
+      await tester.pump();
+      await controller.apply();
+      await tester.pumpAndSettle();
+      expect(api.operations, [
+        'create:EVENT_TYPE:INTERNSHIP',
+        'delete:9',
+        'permission',
+      ]);
       await finish(tester);
     },
   );

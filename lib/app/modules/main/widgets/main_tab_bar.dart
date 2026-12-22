@@ -85,6 +85,7 @@ class _MainTabBarState extends State<MainTabBar> {
       container: true,
       explicitChildNodes: true,
       child: DuitGlass(
+        style: DuitGlassStyle.bar,
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: LayoutBuilder(

@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 class CategoryTag extends StatelessWidget {
   final String? imageAsset;
+
+  /// Leads the name like [imageAsset], for an icon from the icon font or a
+  /// small spinner.
+  final Widget? leading;
   final String name;
   final bool isSelected;
   final GestureTapCallback? onTap;
@@ -23,6 +27,7 @@ class CategoryTag extends StatelessWidget {
     required this.isSelected,
     required this.name,
     this.imageAsset,
+    this.leading,
     this.onTap,
     this.imageColor,
     this.backgroundColor,
@@ -68,7 +73,16 @@ class CategoryTag extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (imageAsset != null)
+                    if (leading != null) ...[
+                      IconTheme.merge(
+                        data: IconThemeData(
+                          size: 16,
+                          color: imageColor ?? effectiveTextColor,
+                        ),
+                        child: leading!,
+                      ),
+                      const SizedBox(width: 4),
+                    ] else if (imageAsset != null)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [

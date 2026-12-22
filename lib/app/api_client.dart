@@ -3,16 +3,25 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/core/enums/volunteer_category.dart';
+import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/enums/volunteer_sorting_type.dart';
+import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
+import 'package:duty_it/app/core/enums/weekday.dart';
+import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
+import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -21,6 +30,7 @@ import 'package:duty_it/app/core/models/server_fail.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -243,6 +253,8 @@ class ApiClient extends GetConnect {
           'size': '$size',
           'sortDirection': 'DESC',
           'field': 'ID',
+          // Alarms about volunteer programs come only to apps that open them.
+          'includeVolunteer': 'true',
         },
       ),
       map: (rp) {
@@ -427,7 +439,7 @@ class ApiClient extends GetConnect {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,
@@ -446,7 +458,7 @@ class ApiClient extends GetConnect {
         else
           'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
         if (cursor != null) 'cursor': cursor,
-        if (types.isNotEmpty) 'types': types.map((type) => type.name),
+        if (types.codes.isNotEmpty) types.parameter: types.codes,
         if (hostId != null) 'hostId': hostId.toString(),
         if (searchKeyword != null) 'searchKeyword': searchKeyword,
         if (eventDateFrom != null)
@@ -476,6 +488,29 @@ class ApiClient extends GetConnect {
     );
   }
 
+  /// 행사 유형 목록 (/v1/event-types) - GET
+  ///
+  /// 관리자가 유형을 더하고 지우므로 서버가 목록을 준다. [etag] 를 보내면 바뀌지
+  /// 않은 목록은 304 로 온다. 목록이 없는 서버(그 전 버전)는 401·404·405·410
+  /// 으로 답하고, 그 서버의 유형은 앱에 든 기본 유형과 같다.
+  Future<EventTypeListAnswer> getEventTypes({String? etag}) async {
+    final result = await _send<EventTypeListAnswer>(
+      () => get('/v1/event-types', headers: {'If-None-Match': ?etag}),
+      map: (rp) => EventTypeListAnswer.fromBody(
+        rp.bodyString,
+        etag: rp.headers?['etag'],
+      ),
+    );
+    return switch (result) {
+      RequestSuccess(:final data) => data,
+      RequestFail(:final response) => switch (response?.statusCode) {
+        304 when etag != null => const EventTypesUnchanged(),
+        401 || 404 || 405 || 410 => const EventTypesNotListed(),
+        _ => const EventTypesUnavailable(),
+      },
+    };
+  }
+
   /// 행사 상세 조회 (/v2/events/{eventId}) - GET
   Future<RequestResult<EventDetail>> getEventDetail(int eventId) async {
     return _send(
@@ -494,7 +529,6 @@ class ApiClient extends GetConnect {
     required int year,
     required int month,
     bool bookmarked = true,
-    EventType? type, // 'CONFERENCE' | ... | 'ETC'
   }) async {
     return _send(
       () async => await get(
@@ -503,7 +537,6 @@ class ApiClient extends GetConnect {
           'year': year,
           'month': month,
           'bookmarked': bookmarked,
-          'type': type?.name,
         }),
       ),
       map: (rp) {
@@ -528,13 +561,23 @@ class ApiClient extends GetConnect {
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
     int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) async {
+    assert(
+      origin != null || (radiusKm == null && field != 'DISTANCE'),
+      'Distance needs the place to measure from.',
+    );
     final query = Uri(
       queryParameters: {
         'bookmarked': bookmarked.toString(),
         if (companyId != null) 'companyId': companyId.toString(),
         'size': size.toString(),
         'field': field,
+        // Only postings whose workplace the server placed come back, each
+        // with its distance from here.
+        if (origin != null) ...origin.toQuery(),
+        if (origin != null && radiusKm != null) 'radiusKm': '$radiusKm',
         if (cursor != null) 'cursor': cursor,
         if (workRegions.isNotEmpty)
           'workRegions': workRegions.map(
@@ -596,15 +639,161 @@ class ApiClient extends GetConnect {
     );
   }
 
+  // ---------- Volunteer ----------
+
+  /// 봉사 피드 (/v1/volunteers) - GET
+  ///
+  /// [categories] 가 비면 서버가 간호·의료 현장·건강 캠페인만 준다. 검색어는
+  /// 2~50자일 때만 보낸다. 청소년만 받는 봉사와 숨긴 카드는 오지 않는다.
+  Future<RequestResult<VolunteerProgramPage>> getVolunteers({
+    String? cursor,
+    int size = 20,
+    VolunteerSortingType sort = VolunteerSortingType.deadline,
+    Iterable<VolunteerCategory> categories = const [],
+    VolunteerEligibility eligibility = VolunteerEligibility.all,
+    Iterable<WorkRegion> regions = const [],
+    Iterable<Weekday> weekdays = const [],
+    Iterable<VolunteerTimeSlot> timeSlots = const [],
+    bool? online,
+    bool includeUpcoming = true,
+    String? keyword,
+    int? organizationId,
+  }) {
+    final searchKeyword = volunteerSearchKeyword(keyword);
+    final query = Uri(
+      queryParameters: {
+        'size': '$size',
+        'sort': sort.serverValue,
+        if (cursor != null) 'cursor': cursor,
+        if (categories.isNotEmpty)
+          'categories': [for (final c in categories) c.serverValue],
+        if (eligibility != VolunteerEligibility.all)
+          'eligibility': eligibility.serverValue,
+        if (regions.isNotEmpty)
+          'regions': [for (final r in regions) r.name.toUpperCase()],
+        if (weekdays.isNotEmpty)
+          'weekdays': [for (final d in weekdays) d.serverValue],
+        if (timeSlots.isNotEmpty)
+          'timeSlots': [for (final s in timeSlots) s.serverValue],
+        if (online != null) 'online': '$online',
+        if (!includeUpcoming) 'includeUpcoming': 'false',
+        if (searchKeyword != null) 'keyword': searchKeyword,
+        if (organizationId != null) 'organizationId': '$organizationId',
+      },
+    ).query;
+
+    return _send(
+      () async => await get('/v1/volunteers?$query'),
+      map: (rp) => VolunteerProgramPage.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 봉사 상세 (/v1/volunteers/{programId}) - GET. 마감한 카드도 준다.
+  Future<RequestResult<VolunteerProgramDetail>> getVolunteerDetail(
+    int programId,
+  ) {
+    return _send(
+      () async => await get('/v1/volunteers/$programId'),
+      map: (rp) => VolunteerProgramDetail.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 봉사 기관 찾기 (/v1/volunteers/organizations) - GET
+  ///
+  /// [keyword] 가 없으면 모집 중인 카드가 많은 기관 순으로 준다.
+  Future<RequestResult<List<VolunteerOrganization>>>
+  searchVolunteerOrganizations({String? keyword, int size = 20}) {
+    final trimmed = keyword?.trim();
+    return _send(
+      () async => await get(
+        '/v1/volunteers/organizations',
+        query: _cleanQuery({
+          'keyword': trimmed == null || trimmed.isEmpty ? null : trimmed,
+          'size': size,
+        }),
+      ),
+      map: (rp) => [
+        for (final item in json.decode(rp.bodyString!) as List)
+          if (item is Map)
+            VolunteerOrganization.fromJson(Map<String, dynamic>.from(item)),
+      ],
+    );
+  }
+
+  /// 봉사 기관 상세 (/v1/volunteers/organizations/{organizationId}) - GET
+  Future<RequestResult<VolunteerOrganizationDetail>> getVolunteerOrganization(
+    int organizationId,
+  ) {
+    return _send(
+      () async => await get('/v1/volunteers/organizations/$organizationId'),
+      map: (rp) => VolunteerOrganizationDetail.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// 봉사 북마크 토글 (/v1/volunteer-bookmarks/{programId}) - POST
+  ///
+  /// DU-IT 행사로 올라온 봉사도 행사 북마크가 아니라 이 북마크를 쓴다.
+  Future<RequestResult<bool>> toggleVolunteerBookmark(int programId) {
+    return _send(
+      () async => await post('/v1/volunteer-bookmarks/$programId', null),
+      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
+    );
+  }
+
+  /// 북마크한 봉사 (/v1/volunteer-bookmarks) - GET, 최근에 북마크한 순
+  Future<RequestResult<VolunteerProgramPage>> getVolunteerBookmarks({
+    String? cursor,
+    int size = 50,
+  }) {
+    return _send(
+      () async => await get(
+        '/v1/volunteer-bookmarks',
+        query: _cleanQuery({'cursor': cursor, 'size': size}),
+      ),
+      map: (rp) => VolunteerProgramPage.fromJson(
+        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
+      ),
+    );
+  }
+
+  /// The feed searches 2 to 50 characters, counted as the server counts
+  /// them. A shorter search is no search, and a longer one keeps its first 50.
+  static String? volunteerSearchKeyword(String? keyword) {
+    final trimmed = keyword?.trim() ?? '';
+    if (trimmed.length < 2) return null;
+    if (trimmed.length <= 50) return trimmed;
+    var end = 50;
+    // Keep an emoji whole rather than half of it.
+    final last = trimmed.codeUnitAt(end - 1);
+    if (last >= 0xD800 && last <= 0xDBFF) end--;
+    final cut = trimmed.substring(0, end).trim();
+    // Cut at a run of spaces, too little may be left to search.
+    return cut.length < 2 ? null : cut;
+  }
+
   // ---------- Subscription ----------
 
+  /// 맞춤 알림 조건 (/v1/subscriptions) - GET
+  ///
+  /// 봉사 조건도 함께 받는다. 서버가 나중에 새 종류를 더해도 그 조건만
+  /// 건너뛰고 나머지는 보여 준다.
   Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
     NotificationSubscriptionType? type,
   }) async {
     return _send(
       () async => await get(
         '/v1/subscriptions',
-        query: _cleanQuery({'type': type?.serverValue}),
+        query: _cleanQuery({
+          'type': type?.serverValue,
+          // The server keeps them from apps that would drop the whole list.
+          'includeVolunteer': type == null ? true : null,
+        }),
       ),
       map: (rp) {
         final body = rp.bodyString == null
@@ -612,14 +801,18 @@ class ApiClient extends GetConnect {
             : json.decode(rp.bodyString!);
         if (body is! List) return <NotificationSubscription>[];
 
-        return body
-            .whereType<Map>()
-            .map(
-              (e) => NotificationSubscription.fromJson(
-                Map<String, dynamic>.from(e),
+        // The server also keeps kinds this app does not offer, made on the
+        // web; they are left as they are rather than failing the list.
+        return [
+          for (final item in body.whereType<Map>())
+            if (NotificationSubscriptionType.fromServerValue(
+                  item['type']?.toString(),
+                ) !=
+                null)
+              NotificationSubscription.fromJson(
+                Map<String, dynamic>.from(item),
               ),
-            )
-            .toList();
+        ];
       },
     );
   }
@@ -751,10 +944,191 @@ class ApiClient extends GetConnect {
   Future<void> increaseViewCount(int eventId) async {
     await _send(() => patch('/v1/views/$eventId', null), map: (_) => true);
   }
+
+  // ---------- Assistant ----------
+
+  /// The API's base address, for requests this client does not send itself.
+  String? get serverBaseUrl => httpClient.baseUrl;
+
+  /// A bearer token for the signed-in user, for requests sent around
+  /// GetConnect, such as the assistant's streams. [refresh] signs in again
+  /// first, after the server turned the last token down. Null for a guest,
+  /// when the account changed meanwhile, or when the server turned the
+  /// account down. Throws [TokenUnavailableException] when signing in could
+  /// not finish for now, as without a connection: asking again may work.
+  Future<String?> accessToken({bool refresh = false}) async {
+    final uid = _currentUser()?.uid;
+    if (uid == null) return null;
+    if (refresh || uid != _tokenUid || _token == null) {
+      final result = await loginAndRefreshToken();
+      if (_currentUser()?.uid != uid) return null;
+      if (result case RequestFail(:final response)) {
+        final status = response?.statusCode;
+        if (status == HttpStatus.unauthorized ||
+            status == HttpStatus.forbidden) {
+          return null;
+        }
+        throw TokenUnavailableException(status);
+      }
+    } else if (_loginUid == uid && _loginFuture != null) {
+      await _loginFuture;
+    }
+    if (_currentUser()?.uid != uid || _tokenUid != uid) return null;
+    return _token;
+  }
+
+  static Object? _jsonBody(Response rp) {
+    final text = rp.bodyString;
+    if (text == null || text.isEmpty) return null;
+    return json.decode(text);
+  }
+
+  /// AI 비서 상태 (/assistant/status) - GET
+  Future<RequestResult<AssistantStatus>> getAssistantStatus({
+    String? screen,
+    String? ref,
+  }) => _send(
+    () => get(
+      '/v1/assistant/status',
+      query: _cleanQuery({'screen': screen, 'ref': ref}),
+    ),
+    map: (rp) => AssistantStatus.fromJson(_jsonBody(rp)),
+  );
+
+  /// AI 비서 대화 기록 (/assistant/messages) - GET, 오래된 것부터
+  Future<RequestResult<AssistantHistoryPage>> getAssistantHistory({
+    int? before,
+    int size = 20,
+  }) => _send(
+    () => get(
+      '/v1/assistant/messages',
+      query: _cleanQuery({'before': before, 'size': size}),
+    ),
+    map: (rp) => AssistantHistoryPage.fromJson(_jsonBody(rp)),
+  );
+
+  /// AI 비서 답 멈추기 (/assistant/turns/{turnId}/cancel) - POST
+  Future<RequestResult<bool>> cancelAssistantTurn(int turnId) => _send(
+    () => post('/v1/assistant/turns/$turnId/cancel', null),
+    map: (rp) => asBool(asJsonMap(_jsonBody(rp))?['cancelled']) ?? false,
+  );
+
+  /// AI 비서 답 평가 (/assistant/turns/{turnId}/feedback) - PUT (204)
+  Future<RequestResult<bool>> setAssistantFeedback(
+    int turnId, {
+    required String? feedback,
+    String? reason,
+  }) => _send(
+    () => put('/v1/assistant/turns/$turnId/feedback', {
+      'feedback': feedback,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    }),
+    map: (_) => true,
+  );
+
+  /// AI 비서 기억 목록 (/assistant/memories) - GET
+  Future<RequestResult<AssistantMemories>> getAssistantMemories() => _send(
+    () => get('/v1/assistant/memories'),
+    map: (rp) => AssistantMemories.fromJson(_jsonBody(rp)),
+  );
+
+  /// AI 비서 기억 추가 (/assistant/memories) - POST (201)
+  Future<RequestResult<AssistantMemory>> addAssistantMemory({
+    required String category,
+    required String content,
+  }) => _send(
+    () => post('/v1/assistant/memories', {
+      'category': category,
+      'content': content,
+    }),
+    map: (rp) =>
+        AssistantMemory.fromJson(_jsonBody(rp)) ??
+        (throw const FormatException('memory')),
+  );
+
+  /// AI 비서 기억 고치기 (/assistant/memories/{memoryId}) - PATCH
+  Future<RequestResult<AssistantMemory>> updateAssistantMemory(
+    int memoryId, {
+    String? category,
+    String? content,
+  }) => _send(
+    () => patch('/v1/assistant/memories/$memoryId', {
+      'category': ?category,
+      'content': ?content,
+    }),
+    map: (rp) =>
+        AssistantMemory.fromJson(_jsonBody(rp)) ??
+        (throw const FormatException('memory')),
+  );
+
+  /// AI 비서 기억 지우기 (/assistant/memories/{memoryId}) - DELETE (204)
+  Future<RequestResult<bool>> deleteAssistantMemory(int memoryId) =>
+      _send(() => delete('/v1/assistant/memories/$memoryId'), map: (_) => true);
+
+  /// AI 비서 기억 모두 지우기 (/assistant/memories) - DELETE (204)
+  Future<RequestResult<bool>> deleteAllAssistantMemories() =>
+      _send(() => delete('/v1/assistant/memories'), map: (_) => true);
+
+  /// AI 비서 기억 켜기·끄기 (/assistant/memories/settings) - PUT (204)
+  Future<RequestResult<bool>> setAssistantMemoryEnabled(bool enabled) => _send(
+    () => put('/v1/assistant/memories/settings', {'enabled': enabled}),
+    map: (_) => true,
+  );
+
+  static final _assistantWidgetId = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
+
+  /// AI 비서 위젯 입력 저장 (/assistant/turns/{turnId}/widgets/{widgetId}/inputs) - PUT
+  Future<RequestResult<int>> saveAssistantWidgetInputs(
+    int turnId,
+    String widgetId, {
+    required Map<String, Object?> inputs,
+    String? deviceId,
+  }) {
+    // An id from an answer goes into the path only as the server shapes it.
+    if (!_assistantWidgetId.hasMatch(widgetId)) {
+      return Future.value(RequestFail(null));
+    }
+    return _send(
+      () => put('/v1/assistant/turns/$turnId/widgets/$widgetId/inputs', {
+        'inputs': inputs,
+        'deviceId': ?deviceId,
+      }),
+      map: (rp) => asInt(asJsonMap(_jsonBody(rp))?['revision']) ?? 0,
+    );
+  }
+
+  static final _assistantActionId = RegExp(r'^[A-Za-z0-9_-]{8,40}$');
+
+  /// AI 비서 버튼 실행 (/assistant/actions/{actionId}) - POST
+  Future<RequestResult<AssistantActionResult>> runAssistantAction(
+    String actionId,
+  ) {
+    // An id from an answer goes into the path only as the server shapes it.
+    if (!_assistantActionId.hasMatch(actionId)) {
+      return Future.value(RequestFail(null));
+    }
+    return _send(
+      () => post('/v1/assistant/actions/$actionId', null),
+      map: (rp) => AssistantActionResult.fromJson(_jsonBody(rp), actionId),
+    );
+  }
 }
 
 class _SessionChanged implements Exception {
   const _SessionChanged();
+}
+
+/// Signing in could not finish for now, as without a connection or while
+/// the server was down. Asking again may work; signing in again is not
+/// needed.
+class TokenUnavailableException implements Exception {
+  const TokenUnavailableException(this.statusCode);
+
+  /// What the server answered, if it did: 0 when it could not be reached.
+  final int? statusCode;
+
+  @override
+  String toString() => 'TokenUnavailableException($statusCode)';
 }
 
 sealed class RequestResult<T> {}

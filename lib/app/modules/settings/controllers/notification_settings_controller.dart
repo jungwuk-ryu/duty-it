@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/company_service.dart';
@@ -26,7 +27,9 @@ class NotificationSettingsController extends GetxController {
 
   bool get pushNoti => hasPermission.value ? (settings?.push ?? false) : false;
 
-  bool get eventBookmarkNoti => settings?.bookmark ?? false;
+  /// Alarms for bookmarked events and volunteer programs, which the server
+  /// sends under one switch.
+  bool get bookmarkNoti => settings?.bookmark ?? false;
 
   bool get calendarNoti => settings?.calendar ?? false;
 
@@ -38,11 +41,18 @@ class NotificationSettingsController extends GetxController {
   bool get jobCustomNoti =>
       subscriptions.any((subscription) => subscription.type.isJob);
 
+  bool get volunteerCustomNoti =>
+      subscriptions.any((subscription) => subscription.type.isVolunteer);
+
   int get eventCustomCount =>
       subscriptions.where((subscription) => subscription.type.isEvent).length;
 
   int get jobCustomCount =>
       subscriptions.where((subscription) => subscription.type.isJob).length;
+
+  int get volunteerCustomCount => subscriptions
+      .where((subscription) => subscription.type.isVolunteer)
+      .length;
 
   @override
   void onInit() {
@@ -89,7 +99,7 @@ class NotificationSettingsController extends GetxController {
     );
   }
 
-  Future<void> toggleEventBookmarkNoti() async {
+  Future<void> toggleBookmarkNoti() async {
     HapticFeedback.mediumImpact();
 
     await _updateAlarmSettings(
@@ -134,6 +144,19 @@ class NotificationSettingsController extends GetxController {
     }
 
     await openCustomFilter(NotificationFilterMode.job);
+  }
+
+  Future<void> toggleVolunteerCustomNoti() async {
+    if (volunteerCustomNoti) {
+      await _deleteSubscriptions(
+        (subscription) => subscription.type.isVolunteer,
+      );
+      // Organization alerts went with them.
+      VolunteerOrganizationController.alertsChanged();
+      return;
+    }
+
+    await openCustomFilter(NotificationFilterMode.volunteer);
   }
 
   Future<void> openCustomFilter(NotificationFilterMode mode) async {

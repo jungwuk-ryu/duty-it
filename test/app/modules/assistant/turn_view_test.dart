@@ -1,0 +1,247 @@
+import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
+import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
+import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import '../../../helpers/shown_text.dart';
+
+/// A server that is never reached in these tests.
+class _NoBackend implements AssistantBackend {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+const _cards = WidgetPart({
+  'v': 1,
+  'id': 'w_picks',
+  'root': {
+    'type': 'entity_list',
+    'items': [
+      {'ref': 'volunteer:288'},
+    ],
+  },
+  'entities': {
+    'volunteer:288': {'title': '심폐소생술 교육'},
+  },
+}, '심폐소생술 교육');
+
+/// The text shown in the answer, as it reads.
+String _shown(WidgetTester tester) => [
+  for (final rich in tester.widgetList<RichText>(find.byType(RichText)))
+    rich.text.toPlainText().replaceAll('\u2060', ''),
+].join('\n');
+
+/// The link in the answer's text that reads [name], if there is one.
+TextSpan? _link(WidgetTester tester, String name) {
+  TextSpan? link;
+  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+    rich.text.visitChildren((span) {
+      if (span is TextSpan &&
+          span.recognizer is TapGestureRecognizer &&
+          span.text?.replaceAll('\u2060', '') == name) {
+        link = span;
+        return false;
+      }
+      return true;
+    });
+    if (link != null) break;
+  }
+  return link;
+}
+
+/// Taps [name] where the answer's text names an item.
+void _tapName(WidgetTester tester, String name) {
+  final link = _link(tester, name);
+  expect(link, isNotNull, reason: '$name is not a link');
+  (link!.recognizer! as TapGestureRecognizer).onTap!();
+}
+
+void main() {
+  late AssistantChatController chat;
+  late List<String> links;
+
+  setUp(() {
+    Get.testMode = true;
+    chat = AssistantChatController(backend: _NoBackend());
+    links = [];
+  });
+
+  Future<void> pump(WidgetTester tester, ChatTurn turn) async {
+    final handlers = TurnHandlers(
+      chat: chat,
+      ask: (_) {},
+      toast: (message, {action, onAction, done = false}) {},
+      openMemory: () {},
+      signIn: () {},
+      openTab: (_) {},
+      buildWidget: (context, turn, slot, part) => const SizedBox.shrink(),
+      openLink: links.add,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TurnView(turn: turn, handlers: handlers),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('an answer names the items it shows by ref, and opens them', (
+    tester,
+  ) async {
+    final turn = ChatTurn.fromHistory(
+      const AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: '봉사 추천해 줘',
+        status: 'COMPLETED',
+        parts: [
+          _cards,
+          TextPart('**volunteer:288** — 기간이 길어요\n\n- job:3 도 있어요'),
+        ],
+      ),
+    );
+    await pump(tester, turn);
+
+    final shown = _shown(tester);
+    expect(shown, contains('심폐소생술 교육 — 기간이 길어요'));
+    // Not shown by any widget here: named by what it is.
+    expect(shown, contains('채용 공고 도 있어요'));
+    expect(shown, isNot(contains('volunteer:288')));
+    expect(shown, isNot(contains('job:3')));
+
+    _tapName(tester, '심폐소생술 교육');
+    _tapName(tester, '채용 공고');
+    expect(links, ['volunteer:288', 'job:3']);
+  });
+
+  testWidgets('links in an answer are in 듀잇 red, not the app link blue', (
+    tester,
+  ) async {
+    final turn = ChatTurn.fromHistory(
+      const AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: '봉사 추천해 줘',
+        status: 'COMPLETED',
+        parts: [
+          _cards,
+          TextPart('volunteer:288 은 [듀잇](https://dutyit.net/volunteer) 에도 있어요'),
+        ],
+      ),
+    );
+    await pump(tester, turn);
+
+    final colors = AssistantColors.of(tester.element(find.byType(TurnView)));
+    expect(colors.accentInk, isNot(colors.palette.link));
+    // An item the text names, and a page of 듀잇's.
+    for (final name in ['심폐소생술 교육', '듀잇']) {
+      expect(_link(tester, name)?.style?.color, colors.accentInk, reason: name);
+    }
+  });
+
+  testWidgets('a copied answer names its items too', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final turn = ChatTurn.fromHistory(
+      const AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: '봉사 추천해 줘',
+        status: 'COMPLETED',
+        parts: [_cards, TextPart('**volunteer:288** 를 추천해요')],
+      ),
+    );
+    await pump(tester, turn);
+
+    await tester.tap(find.bySemanticsLabel('답 복사'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(copied, contains('**심폐소생술 교육** 를 추천해요'));
+    expect(copied, isNot(contains('volunteer:288')));
+  });
+
+  testWidgets('text that names an item before its widget comes is renamed', (
+    tester,
+  ) async {
+    final turn = ChatTurn(clientMessageId: 'c-1', userText: '봉사 추천해 줘');
+    turn.applySnapshot(
+      turnId: 1,
+      createdAt: null,
+      statusText: null,
+      parts: const {0: TextPart('**volunteer:288** 를 추천해요\n\n이유는')},
+    );
+    await pump(tester, turn);
+    expect(_shown(tester), contains('봉사 활동 를 추천해요'));
+
+    turn.applySnapshot(
+      turnId: 1,
+      createdAt: null,
+      statusText: null,
+      parts: const {0: TextPart('**volunteer:288** 를 추천해요\n\n이유는'), 1: _cards},
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(_shown(tester), contains('심폐소생술 교육 를 추천해요'));
+  });
+
+  testWidgets('a ref never shows while the answer flows in', (tester) async {
+    final turn = ChatTurn(
+      clientMessageId: 'c-1',
+      userText: '봉사 추천해 줘',
+      live: true,
+    );
+    const pieces = [
+      '추천은 **volun',
+      '추천은 **volunteer:2',
+      '추천은 **volunteer:288',
+      '추천은 **volunteer:288** 이에요. 기간이 길어서 좋아요.',
+    ];
+    final seen = <String>[];
+    for (final (index, text) in pieces.indexed) {
+      turn.applySnapshot(
+        turnId: 1,
+        createdAt: null,
+        statusText: null,
+        // The text after the cards is the part still being written.
+        parts: {0: _cards, 1: TextPart(text)},
+      );
+      if (index == 0) {
+        await pump(tester, turn);
+      }
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        seen.add(_shown(tester));
+      }
+    }
+    await tester.pump(const Duration(seconds: 2));
+    seen.add(_shown(tester));
+
+    expect(seen.where((text) => text.contains('volun')), isEmpty);
+    expect(seen.where((text) => text.contains(':2')), isEmpty);
+    expect(seen.last, contains('추천은 심폐소생술 교육 이에요.'));
+    expect(findTextContaining('volunteer', findRichText: true), findsNothing);
+  });
+}

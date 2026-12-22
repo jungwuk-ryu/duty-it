@@ -1,16 +1,19 @@
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
+import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
+import 'package:duty_it/app/services/event_type_catalog_service.dart';
 
-/// Why an alarm was sent: a date of a bookmarked event, or a new posting that
-/// matched one of the user's conditions.
+/// Why an alarm was sent: a date of a bookmarked event or volunteer program,
+/// or a new posting that matched one of the user's conditions.
 enum NotificationKind {
   eventStart('행사 시작'),
   recruitmentStart('모집 시작'),
@@ -20,6 +23,11 @@ enum NotificationKind {
   eventType('새 행사'),
   jobKeyword('새 채용공고'),
   jobCompany('새 채용공고'),
+  volunteerOrganization('새 봉사'),
+  volunteerKeyword('새 봉사'),
+  volunteerRegion('새 봉사'),
+  volunteerRecruitmentEnd('모집 마감'),
+  volunteerRecruitmentStart('모집 재개'),
   unknown('새 알림');
 
   const NotificationKind(this.label);
@@ -35,6 +43,11 @@ enum NotificationKind {
     'EVENT_SUBSCRIPTION_TYPE' => eventType,
     'JOB_SUBSCRIPTION_KEYWORD' => jobKeyword,
     'JOB_SUBSCRIPTION_COMPANY' => jobCompany,
+    'VOLUNTEER_SUBSCRIPTION_ORGANIZATION' => volunteerOrganization,
+    'VOLUNTEER_SUBSCRIPTION_KEYWORD' => volunteerKeyword,
+    'VOLUNTEER_SUBSCRIPTION_REGION' => volunteerRegion,
+    'VOLUNTEER_RECRUITMENT_END' => volunteerRecruitmentEnd,
+    'VOLUNTEER_RECRUITMENT_START' => volunteerRecruitmentStart,
     _ => unknown,
   };
 }
@@ -92,13 +105,16 @@ class NotificationSummary {
     final kind = NotificationKind.of(notification.type);
     final event = notification.event;
     final job = notification.jobPosting;
+    final program = notification.volunteerProgram;
     return NotificationSummary._(
       kind: kind,
       reason:
           _labelled(kind, notification.subscriptionLabel) ??
-          _reasonOf(kind, event, job, subscriptions),
-      title: event?.title ?? job?.title ?? '새 알림이 있어요',
-      facts: _factsOf(kind, event, job, now),
+          _reasonOf(kind, event, job, program, subscriptions),
+      title: event?.title ?? job?.title ?? program?.title ?? '새 알림이 있어요',
+      facts: program != null && event == null && job == null
+          ? _programFacts(kind, program, now)
+          : _factsOf(kind, event, job, now),
       time: sentTimeText(notification.createdAt, now),
     );
   }
@@ -158,10 +174,13 @@ class NotificationSummary {
     if (named == null) return null;
     return switch (kind) {
       NotificationKind.eventKeyword ||
-      NotificationKind.jobKeyword => '‘$named’ 키워드',
+      NotificationKind.jobKeyword ||
+      NotificationKind.volunteerKeyword => '‘$named’ 키워드',
       NotificationKind.eventHost ||
       NotificationKind.eventType ||
-      NotificationKind.jobCompany => named,
+      NotificationKind.jobCompany ||
+      NotificationKind.volunteerOrganization ||
+      NotificationKind.volunteerRegion => named,
       _ => null,
     };
   }
@@ -170,6 +189,7 @@ class NotificationSummary {
     NotificationKind kind,
     Event? event,
     JobPosting? job,
+    VolunteerProgram? program,
     List<NotificationSubscription> subscriptions,
   ) => switch (kind) {
     NotificationKind.eventStart ||
@@ -182,7 +202,7 @@ class NotificationSummary {
           ]) ??
           '맞춤 키워드',
     NotificationKind.eventHost => _named(event?.host.name) ?? '구독한 주최',
-    NotificationKind.eventType => event?.eventType.displayName ?? '구독한 행사 유형',
+    NotificationKind.eventType => event?.typeName ?? '구독한 행사 유형',
     NotificationKind.jobKeyword =>
       _keyword(subscriptions, NotificationSubscriptionType.jobKeyword, [
             job?.title,
@@ -193,6 +213,20 @@ class NotificationSummary {
           ]) ??
           '맞춤 키워드',
     NotificationKind.jobCompany => _named(job?.companyName) ?? '구독한 회사',
+    NotificationKind.volunteerRecruitmentEnd ||
+    NotificationKind.volunteerRecruitmentStart => '북마크한 봉사',
+    NotificationKind.volunteerOrganization =>
+      _named(program?.organization.name) ?? '구독한 기관',
+    // The server matches the title, the organization and the place.
+    NotificationKind.volunteerKeyword =>
+      _keyword(subscriptions, NotificationSubscriptionType.volunteerKeyword, [
+            program?.title,
+            program?.organization.name,
+            program?.place,
+          ]) ??
+          '맞춤 키워드',
+    NotificationKind.volunteerRegion =>
+      (program == null ? null : VolunteerText.location(program)) ?? '구독한 지역',
     NotificationKind.unknown => '',
   };
 
@@ -246,6 +280,37 @@ class NotificationSummary {
       return [if (where != null) _fact(where), _deadline(job)];
     }
     return [_fact('앱을 업데이트하면 자세히 볼 수 있어요')];
+  }
+
+  /// Where a program's applications stand, then who runs it, or where it is
+  /// when the organization is the reason.
+  static List<NotificationFact> _programFacts(
+    NotificationKind kind,
+    VolunteerProgram program,
+    DateTime now,
+  ) {
+    final where = kind == NotificationKind.volunteerOrganization
+        // The organization already names the reason.
+        ? VolunteerText.location(program)
+        : _named(program.organization.name);
+    return [?_programStatus(program, now), if (where != null) _fact(where)];
+  }
+
+  /// As the volunteer cards say it, today and tomorrow in words and in the
+  /// calendar's colors.
+  static NotificationFact? _programStatus(
+    VolunteerProgram program,
+    DateTime now,
+  ) {
+    final status = VolunteerText.status(program, now: now);
+    if (status.isEmpty) return null;
+    if (status == '마감') return _fact('모집 마감됨', past: true);
+    if (status == '오늘 마감') {
+      return _fact(status, tone: CalendarTone.deadline);
+    }
+    if (status == 'D-1') return _fact('내일 마감', tone: CalendarTone.deadline);
+    if (status == '모집 중') return _fact(status, tone: CalendarTone.opening);
+    return _fact(status);
   }
 
   /// A bookmarked event's deadline, then its day, if that is still ahead.

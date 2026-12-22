@@ -1,12 +1,16 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/job/widgets/nearby/nearby_consent_sheet.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/location/nearby_location_service.dart';
+import 'package:duty_it/app/services/theme_mode_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -50,6 +54,63 @@ class SettingsViewController extends GetxController {
   bool get hasHomeWidgets => HomeWidgetService.current?.isAvailable ?? false;
 
   void openHomeWidgetSettings() => Get.toNamed(Routes.HOME_WIDGETS);
+
+  ThemeModeService get _themeModeService => ThemeModeService.ensureRegistered();
+
+  /// The app's look: the system's, or always light or dark.
+  ThemeMode get themeMode => _themeModeService.mode;
+
+  void selectThemeMode(ThemeMode mode) {
+    if (mode == themeMode) return;
+    HapticFeedback.selectionClick();
+    _themeModeService.select(mode);
+  }
+
+  NearbyLocationService? get _nearby =>
+      Get.isRegistered<NearbyLocationService>()
+      ? Get.find<NearbyLocationService>()
+      : null;
+
+  /// Whether the app has nearby postings, and so their consent and terms.
+  bool get offersNearby => _nearby != null;
+
+  /// Whether the job list can use the phone's place for nearby postings.
+  /// An Obx built on it follows a change to the stored consent.
+  bool get locationConsented => _nearby?.hasConsent ?? false;
+
+  /// Agrees to, or withdraws, the use of location for nearby postings.
+  Future<void> toggleLocationConsent() async {
+    final nearby = _nearby;
+    if (nearby == null) return;
+    if (!nearby.hasConsent) {
+      if (!await NearbyConsentSheet.show(showsList: false)) return;
+      nearby.giveConsent();
+      AppUtils.showSnackBar('채용 탭의 ‘내 주변’에서 가까운 공고를 볼 수 있어요');
+      return;
+    }
+    final withdraw = await showDialog<bool>(
+      context: Get.context!,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('위치 정보 이용 동의를 철회할까요?'),
+        content: const Text('내 주변 공고가 꺼지고, 다시 보려면 새로 동의해야 해요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('철회'),
+          ),
+        ],
+      ),
+    );
+    if (withdraw != true) return;
+    nearby.withdrawConsent();
+    AppUtils.showSnackBar('위치 정보 이용 동의를 철회했어요');
+  }
+
+  Future<void> openLocationTerms() => NearbyConsentSheet.openTerms();
 
   // 북마크 알림
   bool get bookmarkNoti => settings?.bookmark ?? false;

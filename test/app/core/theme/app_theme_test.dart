@@ -12,7 +12,7 @@ import 'package:duty_it/app/core/theme/app_system_ui.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
-import 'package:duty_it/app/modules/event/views/event_poster_viewer.dart';
+import 'package:duty_it/app/widgets/event_poster_viewer.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';

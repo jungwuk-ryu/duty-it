@@ -3,13 +3,15 @@ import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_event_card.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_header.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_job_card.dart';
-import 'package:duty_it/app/modules/company/widgets/company_empty_state.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
@@ -19,10 +21,11 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
+import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 
 class BookmarkView extends GetView<BookmarkViewController> {
   const BookmarkView({super.key});
@@ -35,23 +38,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
       physics: const AlwaysScrollableScrollPhysics(),
       controller: controller.scrollController,
       slivers: [
-        SliverAppBar(
-          toolbarHeight: DuitTopAppBar.height,
-          backgroundColor: context.colors.canvas,
-          surfaceTintColor: context.colors.canvas,
-          elevation: 0,
-          floating: true,
-          snap: true,
-          automaticallyImplyLeading: false,
-          actions: <Widget>[SizedBox.shrink()],
-          leading: SizedBox.shrink(),
-          flexibleSpace: FlexibleSpaceBar(
-            background: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: BookmarkAppBar(),
-            ),
-          ),
-        ),
+        const DuitTopAppBarSliver(child: BookmarkAppBar()),
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
@@ -59,18 +46,14 @@ class BookmarkView extends GetView<BookmarkViewController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ListPageIntro(
-                    title: '내 북마크',
-                    description: '다시 보고 싶은 행사, 채용 공고, 회사를 모아보세요.',
-                  ),
+                  ListPageIntro(title: '내 북마크'),
                   HomeWidgetBanner(),
                 ],
               ),
             ),
           ),
         ),
-        const AdaptiveHeightSliverPersistentHeader(
-          pinned: true,
+        const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: FoldSafeHeader(child: BookmarkHeader()),
@@ -81,6 +64,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: Obx(() {
             if (controller.isCompanyTab) return const _CompanyList();
+            if (controller.isVolunteerTab) return const _VolunteerList();
             if (controller.isEventTab) {
               return AdaptivePagedSliver<String?, Rx<Event>>(
                 state: controller.eventPagingState,
@@ -134,6 +118,8 @@ class BookmarkView extends GetView<BookmarkViewController> {
     );
 
     return RefreshIndicator(
+      // The spinner comes in below the app bar, not behind it.
+      edgeOffset: DuitTopAppBarSliver.extentOf(context),
       onRefresh: controller.onPullToRefresh,
       child: scrollView,
     );
@@ -217,7 +203,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           );
         } else if (controller.hasCompanyError.value) {
-          child = CompanyEmptyState(
+          child = EmptyStateMessage(
             icon: Icons.wifi_off_rounded,
             title: '북마크한 회사를 불러오지 못했어요',
             message: '연결 상태를 확인하고 다시 시도해 주세요.',
@@ -225,7 +211,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
             onAction: controller.fetchCompanies,
           );
         } else if (query.isNotEmpty) {
-          child = CompanyEmptyState(
+          child = EmptyStateMessage(
             icon: Icons.search_off_rounded,
             title: '‘$query’ 회사가 북마크에 없어요',
             message: '회사 찾기에서 모든 회사를 찾아볼 수 있어요.',
@@ -233,7 +219,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
             onAction: controller.openCompanySearch,
           );
         } else {
-          child = CompanyEmptyState(
+          child = EmptyStateMessage(
             icon: Icons.apartment_rounded,
             title: '북마크한 회사가 없어요',
             message: '관심 있는 병원이나 기관을 북마크하고 새 공고 알림을 받아 보세요.',
@@ -254,4 +240,108 @@ class _CompanyList extends GetView<BookmarkViewController> {
       );
     });
   }
+}
+
+/// The bookmarked volunteer programs, filtered by the search above them.
+/// Programs still taking people come first; closed ones follow apart.
+class _VolunteerList extends GetView<BookmarkViewController> {
+  const _VolunteerList();
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final programs = controller.visibleVolunteerPrograms;
+      final query = controller.searchQuery.value;
+      if (programs.isEmpty) {
+        final Widget child;
+        if (controller.isLoadingVolunteers.value) {
+          child = const Padding(
+            padding: EdgeInsets.only(top: 48),
+            child: Center(child: CircularProgressIndicator.adaptive()),
+          );
+        } else if (controller.hasVolunteerError.value) {
+          child = EmptyStateMessage(
+            icon: Icons.wifi_off_rounded,
+            title: '북마크한 봉사를 불러오지 못했어요',
+            message: '연결 상태를 확인하고 다시 시도해 주세요.',
+            actionLabel: '다시 시도',
+            onAction: controller.fetchVolunteerBookmarks,
+          );
+        } else if (query.isNotEmpty) {
+          child = EmptyStateMessage(
+            icon: Icons.search_off_rounded,
+            title: '‘$query’ 봉사가 북마크에 없어요',
+            message: '봉사 목록에서 더 많은 봉사를 찾아볼 수 있어요.',
+            actionLabel: '봉사 찾기',
+            onAction: controller.openVolunteerFeed,
+          );
+        } else {
+          child = EmptyStateMessage(
+            icon: Icons.volunteer_activism_outlined,
+            title: '북마크한 봉사가 없어요',
+            message: '관심 있는 봉사를 북마크하면 마감 전에 알림을 보내 드려요.',
+            actionLabel: '봉사 둘러보기',
+            onAction: controller.openVolunteerFeed,
+          );
+        }
+        return SliverToBoxAdapter(child: child);
+      }
+      final open = <Rx<VolunteerProgram>>[];
+      final closed = <Rx<VolunteerProgram>>[];
+      for (final programRx in programs) {
+        (programRx.value.status == VolunteerStatus.closed ? closed : open).add(
+          programRx,
+        );
+      }
+      return SliverMainAxisGroup(
+        slivers: [
+          if (open.isNotEmpty) _programs(open),
+          if (closed.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: open.isEmpty ? 0 : 20, bottom: 8),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    '마감된 봉사 ${closed.length}개',
+                    style: TextStyle(
+                      color: context.colors.secondaryText,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _programs(closed),
+          ],
+        ],
+      );
+    });
+  }
+
+  // Laid out as the other bookmarks are, in columns on a wide screen.
+  Widget _programs(List<Rx<VolunteerProgram>> programs) =>
+      AdaptivePagedSliver<int, Rx<VolunteerProgram>>(
+        state: PagingState(
+          pages: [programs],
+          keys: const [0],
+          hasNextPage: false,
+          isLoading: false,
+        ),
+        fetchNextPage: () {},
+        builderDelegate: PagedChildBuilderDelegate<Rx<VolunteerProgram>>(
+          itemBuilder: (_, programRx, _) => Obx(
+            () => VolunteerProgramTile(
+              key: ValueKey(programRx.value.id),
+              program: programRx.value,
+              onTap: () => controller.openVolunteer(programRx),
+              onBookmarkTap: () {
+                HapticFeedback.mediumImpact();
+                controller.unbookmarkVolunteer(programRx);
+              },
+            ),
+          ),
+        ),
+      );
 }

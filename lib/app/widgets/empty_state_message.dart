@@ -3,9 +3,9 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
-/// What a company list says when it has nothing to show, and what to do.
-class CompanyEmptyState extends StatelessWidget {
-  const CompanyEmptyState({
+/// What a list or page says when it has nothing to show, and what to do.
+class EmptyStateMessage extends StatelessWidget {
+  const EmptyStateMessage({
     super.key,
     required this.icon,
     required this.title,

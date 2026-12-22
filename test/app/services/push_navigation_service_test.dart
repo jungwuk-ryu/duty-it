@@ -29,6 +29,7 @@ class _Notifications extends NotificationsViewController {
 class _App {
   final events = <int>[];
   final jobs = <int>[];
+  final programs = <int>[];
   final lists = <NotificationTab>[];
   final read = <int>[];
   final errors = <String>[];
@@ -41,6 +42,7 @@ class _App {
     fetchJob: (id) =>
         (responses[id] = Completer<RequestResult<JobPosting>>()).future,
     showJob: (job) => jobs.add(job.id),
+    showVolunteer: programs.add,
     showNotifications: lists.add,
     markRead: (id) async => read.add(id),
     refreshIndicators: () => refreshes++,
@@ -84,6 +86,29 @@ void main() {
       expect(
         PushTarget.fromData({'type': 'subscription_digest', 'tab': 'all'}),
         const NotificationsPushTarget(NotificationTab.all),
+      );
+      expect(
+        PushTarget.fromData({
+          'type': 'subscription_digest',
+          'tab': 'volunteer',
+        }),
+        const NotificationsPushTarget(NotificationTab.volunteer),
+      );
+    });
+
+    test('a volunteer alarm opens its program, not the event it was', () {
+      expect(
+        PushTarget.fromData({
+          'type': 'volunteer_recruitment_end',
+          'volunteerProgramId': '35',
+          'eventId': '811',
+          'alarmId': '7',
+        }),
+        const VolunteerPushTarget(35),
+      );
+      expect(
+        PushTarget.fromData({'volunteerProgramId': 'x', 'eventId': '811'}),
+        const EventPushTarget(811),
       );
     });
 
@@ -150,6 +175,24 @@ void main() {
     app.respond(42);
     await retry;
     expect(app.jobs, [42]);
+  });
+
+  test('a volunteer alarm opens its program and marks it read', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    final job = service.open({'jobPostingId': '42'});
+    await service.open({
+      'type': 'volunteer_subscription_keyword',
+      'volunteerProgramId': '35',
+      'alarmId': '7',
+    });
+    app.respond(42);
+    await job;
+    await pumpEventQueue();
+
+    expect(app.programs, [35]);
+    expect(app.jobs, isEmpty, reason: 'the program came after the posting');
+    expect(app.read, [7]);
   });
 
   test('a digest opens the alarm list on the tab it is about', () async {
@@ -251,6 +294,26 @@ void main() {
       await pumpEventQueue();
       expect(app.jobs, [42]);
       expect(app.read, [7]);
+    });
+
+    test('marks a volunteer push with its own icon', () {
+      final app = _App();
+      final service = app.service()..markNavigationReady();
+      service
+        ..receiveInForeground(
+          title: '북마크한 봉사, 내일 모집 마감 ⏰',
+          body: '서울 무료진료소 · 간호 봉사',
+          data: {'volunteerProgramId': '35', 'eventId': '811'},
+        )
+        ..receiveInForeground(
+          title: '새 맞춤 봉사 3건 🔔',
+          body: '…',
+          data: {'type': 'subscription_digest', 'tab': 'volunteer'},
+        );
+      expect(
+        [for (final banner in app.banners) banner.kind],
+        [InAppPushKind.volunteer, InAppPushKind.volunteer],
+      );
     });
 
     test('leaves the banner to iOS, which shows the push itself', () {

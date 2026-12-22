@@ -29,6 +29,9 @@ class _Settings extends SettingsViewController {
   String? get accountEmail => 'review@example.test';
   @override
   bool get includeDeviceEvents => include.value;
+  final theme = ThemeMode.system.obs;
+  @override
+  ThemeMode get themeMode => theme.value;
 }
 
 class _Notifications extends NotificationSettingsController {

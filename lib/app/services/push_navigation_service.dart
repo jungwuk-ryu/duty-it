@@ -20,10 +20,14 @@ sealed class PushTarget {
   /// The digest's `type`: several alarms at once, so the alarm list.
   static const digestType = 'subscription_digest';
 
-  /// An alarm about an event or a posting opens it; a digest opens the alarm
-  /// list on the tab it is about. Anything else, such as a test push, only
-  /// brings the app forward.
+  /// An alarm about an event, a posting or a volunteer program opens it; a
+  /// digest opens the alarm list on the tab it is about. Anything else, such
+  /// as a test push, only brings the app forward.
   static PushTarget? fromData(Map<String, dynamic> data) {
+    // A program posted as a DU-IT event names the event too, for apps from
+    // before volunteering had its own page.
+    final programId = _id(data['volunteerProgramId']);
+    if (programId != null) return VolunteerPushTarget(programId);
     final eventId = _id(data['eventId']);
     if (eventId != null) return EventPushTarget(eventId);
     final jobPostingId = _id(data['jobPostingId']);
@@ -32,6 +36,7 @@ sealed class PushTarget {
       return NotificationsPushTarget(switch (data['tab']) {
         'job' => NotificationTab.job,
         'event' => NotificationTab.event,
+        'volunteer' => NotificationTab.volunteer,
         _ => NotificationTab.all,
       });
     }
@@ -61,6 +66,18 @@ final class JobPushTarget extends PushTarget {
 
   @override
   int get hashCode => Object.hash(JobPushTarget, jobPostingId);
+}
+
+final class VolunteerPushTarget extends PushTarget {
+  const VolunteerPushTarget(this.programId);
+  final int programId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VolunteerPushTarget && other.programId == programId;
+
+  @override
+  int get hashCode => Object.hash(VolunteerPushTarget, programId);
 }
 
 final class NotificationsPushTarget extends PushTarget {
@@ -96,6 +113,7 @@ class PushNavigationService extends GetxService {
     Future<void> Function(int eventId)? openEvent,
     Future<RequestResult<JobPosting>> Function(int id)? fetchJob,
     void Function(JobPosting job)? showJob,
+    void Function(int programId)? showVolunteer,
     void Function(NotificationTab tab)? showNotifications,
     Future<void> Function(int alarmId)? markRead,
     void Function()? refreshIndicators,
@@ -105,6 +123,7 @@ class PushNavigationService extends GetxService {
   }) : _openEvent = openEvent ?? _openEventDetail,
        _fetchJob = fetchJob ?? _fetchJobPosting,
        _showJob = showJob ?? _showJobDetail,
+       _showVolunteer = showVolunteer ?? _showVolunteerDetail,
        _showNotifications = showNotifications ?? _showNotificationList,
        _markRead = markRead ?? _markAlarmRead,
        _refreshIndicators = refreshIndicators ?? _refreshAlarmIndicators,
@@ -119,6 +138,7 @@ class PushNavigationService extends GetxService {
   final Future<void> Function(int) _openEvent;
   final Future<RequestResult<JobPosting>> Function(int) _fetchJob;
   final void Function(JobPosting) _showJob;
+  final void Function(int) _showVolunteer;
   final void Function(NotificationTab) _showNotifications;
   final Future<void> Function(int) _markRead;
   final void Function() _refreshIndicators;
@@ -161,6 +181,9 @@ class PushNavigationService extends GetxService {
         await _openEvent(eventId);
       case JobPushTarget(:final jobPostingId):
         await _openJob(jobPostingId);
+      case VolunteerPushTarget(:final programId):
+        _cancelPendingJob();
+        _showVolunteer(programId);
       case NotificationsPushTarget(:final tab):
         _cancelPendingJob();
         _showNotifications(tab);
@@ -184,8 +207,11 @@ class PushNavigationService extends GetxService {
         kind: switch (PushTarget.fromData(data)) {
           JobPushTarget() => InAppPushKind.job,
           EventPushTarget() => InAppPushKind.event,
+          VolunteerPushTarget() => InAppPushKind.volunteer,
           NotificationsPushTarget(tab: NotificationTab.job) =>
             InAppPushKind.job,
+          NotificationsPushTarget(tab: NotificationTab.volunteer) =>
+            InAppPushKind.volunteer,
           _ => InAppPushKind.general,
         },
         onOpen: () => unawaited(open(data)),
@@ -247,6 +273,15 @@ class PushNavigationService extends GetxService {
     Get.toNamed(
       Routes.JOB_DETAIL,
       arguments: {'jobRx': job.obs, 'loaded': true},
+      preventDuplicates: false,
+    );
+  }
+
+  // Its page loads the program, whose push names only its id.
+  static void _showVolunteerDetail(int programId) {
+    Get.toNamed(
+      Routes.VOLUNTEER_DETAIL,
+      arguments: {'programId': programId},
       preventDuplicates: false,
     );
   }

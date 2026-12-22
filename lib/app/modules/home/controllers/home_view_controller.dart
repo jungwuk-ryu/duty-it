@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
@@ -29,6 +30,19 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:synchronized/synchronized.dart';
 
 enum HomeTab { event, bookmark }
+
+/// The lists the events tab switches between.
+enum HomeFeed {
+  event('행사'),
+  volunteer('봉사');
+
+  const HomeFeed(this.title);
+
+  final String title;
+
+  static HomeFeed fromName(String? name) =>
+      values.firstWhere((feed) => feed.name == name, orElse: () => event);
+}
 
 class HomeViewController extends GetxController {
   static const double _pullToRefreshTriggerFraction = 0.25;
@@ -66,6 +80,45 @@ class HomeViewController extends GetxController {
   }
 
   HomeTab get selectedTab => _selectedTab.value;
+
+  final Rx<HomeFeed> _feed = HomeFeed.event.obs;
+
+  /// The list the tab shows. It stays as the person left it.
+  HomeFeed get feed => _feed.value;
+  set feed(HomeFeed value) => _showFeed(value, picked: true);
+
+  // Picked in the tabs, or opened from elsewhere in the app.
+  void _showFeed(HomeFeed value, {required bool picked}) {
+    if (_feed.value == value) return;
+    _feed.value = value;
+    _settingsService.homeFeed.value = value.name;
+    if (picked) {
+      HapticFeedback.selectionClick();
+      analytics.logEvent(
+        name: 'home_feed_selected',
+        parameters: {'feed': value.name},
+      );
+    }
+    _startShownFeed();
+  }
+
+  /// Opens the volunteer list from a bookmark, an alert or a push.
+  void showVolunteerFeed() {
+    _selectedTab.value = HomeTab.event;
+    _showFeed(HomeFeed.volunteer, picked: false);
+    _startShownFeed();
+    scrollUpEventList();
+  }
+
+  VolunteerFeedController? get _volunteerFeed =>
+      Get.isRegistered<VolunteerFeedController>()
+      ? Get.find<VolunteerFeedController>()
+      : null;
+
+  // The volunteer list loads when it is first shown, not with the app.
+  void _startShownFeed() {
+    if (feed == HomeFeed.volunteer) _volunteerFeed?.ensureStarted();
+  }
 
   final Rx<EventSortingType> _sortingType = Rx(EventSortingType.latest);
   EventSortingType get sortingType => _sortingType.value;
@@ -119,6 +172,7 @@ class HomeViewController extends GetxController {
     _sortingType.value = EventSortingType.fromName(
       _settingsService.eventSortingType.value,
     );
+    _feed.value = HomeFeed.fromName(_settingsService.homeFeed.value);
 
     searchTextEditingController.addListener(() {
       final query = searchTextEditingController.text.trim();
@@ -160,6 +214,7 @@ class HomeViewController extends GetxController {
     checkNewNotification();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchNextPage(clearPage: true);
+      _startShownFeed();
     });
   }
 
@@ -192,7 +247,12 @@ class HomeViewController extends GetxController {
     _isPullToRefreshing.value = true;
     _pullToRefreshProgress.value = 1.0;
     try {
-      await fetchNextPage(clearPage: true);
+      final volunteerFeed = _volunteerFeed;
+      if (feed == HomeFeed.volunteer && volunteerFeed != null) {
+        await volunteerFeed.refreshFeed();
+      } else {
+        await fetchNextPage(clearPage: true);
+      }
       await checkNewNotification();
     } finally {
       _isPullToRefreshing.value = false;
@@ -298,6 +358,7 @@ class HomeViewController extends GetxController {
       searchTextEditingController.clear();
       searchQuery.value = '';
       _selectedTab.value = HomeTab.event;
+      _showFeed(HomeFeed.event, picked: false);
       Get.find<SearchFilterService>().updateFilter(SearchFilter(host: host));
       pagingState = PagingState<String?, EventCard>(isLoading: true);
     } finally {
@@ -350,8 +411,8 @@ class HomeViewController extends GetxController {
     // set params
     const int size = 5;
     var filter = sfService.filter;
-    List<String> categories = filter.categories.toList();
-    List<EventType> types = [];
+    // Volunteering is listed beside events, so events leave it out.
+    final types = sfService.feedTypeQuery;
     final List<String?> currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -362,10 +423,6 @@ class HomeViewController extends GetxController {
           );
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     int? hostId = sfService.filter.host?.id;
-
-    for (var category in categories) {
-      types.add(EventType.getByDisplayName(category));
-    }
 
     var onlyFinished = onlyFinishedMode;
     if (!onlyFinished) {
@@ -384,10 +441,12 @@ class HomeViewController extends GetxController {
               cachedResponse.pageInfo.nextCursor,
             ],
             pages: [
-              List<EventCard>.generate(
-                cachedResponse.events.length,
-                (i) => EventCard(eventRx: Rx(cachedResponse.events[i])),
-              ),
+              // A page saved before volunteering moved out of events.
+              [
+                for (final event in cachedResponse.events)
+                  if (event.eventTypeCode != EventType.VOLUNTEER.name)
+                    EventCard(eventRx: Rx(event)),
+              ],
             ],
             hasNextPage: false,
             isLoading: true,

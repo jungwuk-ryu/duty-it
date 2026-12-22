@@ -8,8 +8,8 @@ part of 'search_filter.dart';
 
 _SearchFilter _$SearchFilterFromJson(Map<String, dynamic> json) =>
     _SearchFilter(
-      categories:
-          (json['categories'] as List<dynamic>?)
+      typeCodes:
+          (_readTypeCodes(json, 'typeCodes') as List<dynamic>?)
               ?.map((e) => e as String)
               .toSet() ??
           const <String>{},
@@ -40,7 +40,7 @@ _SearchFilter _$SearchFilterFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$SearchFilterToJson(_SearchFilter instance) =>
     <String, dynamic>{
-      'categories': instance.categories.toList(),
+      'typeCodes': instance.typeCodes.toList(),
       'host': instance.host?.toJson(),
       'showEnded': instance.showEnded,
       'eventDateFrom': instance.eventDateFrom?.toIso8601String(),

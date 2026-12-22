@@ -19,6 +19,9 @@ _AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>
           : JobPosting.fromJson(
               _readJobPosting(json, 'jobPosting') as Map<String, dynamic>,
             ),
+      volunteerProgram: _volunteerProgramFromJson(
+        _readVolunteerProgram(json, 'volunteerProgram'),
+      ),
       subscriptionLabel: json['subscriptionLabel'] as String?,
       createdAt: json['createdAt'] == null
           ? null

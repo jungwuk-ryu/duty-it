@@ -1,13 +1,12 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/services/auth/auth_service.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
+import 'package:duty_it/app/services/alert_reach.dart';
+import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +33,7 @@ class CompanyService extends GetxService {
   }) : _api = api ?? Get.find<ApiClient>,
        _currentUid =
            currentUid ?? (() => FirebaseAuth.instance.currentUser?.uid),
-       _pushTurnedOff = pushTurnedOff ?? _appPushTurnedOff,
+       _pushTurnedOff = pushTurnedOff ?? AlertReach.appPushTurnedOff,
        _openLogin = openLogin ?? (() => Get.toNamed(Routes.LOGIN)),
        _showMessage = showMessage ?? AppUtils.showSnackBar,
        _requestPermission =
@@ -290,7 +289,7 @@ class CompanyService extends GetxService {
     if (_alerts.containsKey(company.id)) return;
     _showMessage(
       '북마크했어요. 새 공고 알림도 받아 볼까요?',
-      mainButton: _SnackAction(
+      mainButton: SnackAction(
         label: '알림 받기',
         onTap: () {
           if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
@@ -303,7 +302,7 @@ class CompanyService extends GetxService {
   void _offerUndo(Company company) {
     _showMessage(
       '북마크를 해제했어요.',
-      mainButton: _SnackAction(
+      mainButton: SnackAction(
         label: '되돌리기',
         onTap: () {
           if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
@@ -313,34 +312,12 @@ class CompanyService extends GetxService {
     );
   }
 
-  /// An alert only reaches the user with notifications allowed on the
-  /// device and push turned on in the app's settings.
-  Future<void> _confirmAlertCanReach(Company company) async {
-    PermissionStatus permission;
-    try {
-      permission = await _requestPermission();
-    } catch (_) {
-      permission = PermissionStatus.denied;
-    }
-    if (!permission.isGranted && !permission.isProvisional) {
-      _showMessage('알림을 켰어요. 기기 설정에서 듀잇 알림을 허용해 주세요.');
-      return;
-    }
-    if (_pushTurnedOff()) {
-      _showMessage(
-        '알림을 켰어요. 앱 설정에서 푸시 알림도 켜 주세요.',
-        mainButton: _SnackAction(
-          label: '설정',
-          onTap: () {
-            if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
-            Get.toNamed(Routes.NOTIFICATION_SETTINGS);
-          },
-        ),
-      );
-      return;
-    }
-    _showMessage('${_name(company)}에 새 공고가 올라오면 알려드릴게요.');
-  }
+  Future<void> _confirmAlertCanReach(Company company) => AlertReach.confirm(
+    reached: '${_name(company)}에 새 공고가 올라오면 알려드릴게요.',
+    requestPermission: _requestPermission,
+    pushTurnedOff: _pushTurnedOff,
+    showMessage: _showMessage,
+  );
 
   /// Drops what belongs to an account that is no longer signed in.
   void _syncOwner() {
@@ -359,11 +336,6 @@ class CompanyService extends GetxService {
   static String _name(Company company) =>
       company.name.isEmpty ? '이 회사' : company.name;
 
-  static bool _appPushTurnedOff() {
-    if (!Get.isRegistered<AuthService>()) return false;
-    return Get.find<AuthService>().appUser?.alarmSettings.push == false;
-  }
-
   static void _logAnalytics(String name, Map<String, Object> parameters) {
     unawaited(
       FirebaseAnalytics.instance
@@ -377,27 +349,4 @@ class CompanyService extends GetxService {
     _changes.close();
     super.onClose();
   }
-}
-
-class _SnackAction extends StatelessWidget {
-  const _SnackAction({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      // The snack bar is dark in either theme.
-      foregroundColor: AppPalette.dark.accent,
-      // A button's own style replaces the theme's font.
-      textStyle: const TextStyle(
-        fontFamily: FontFamily.pretendard,
-        fontSize: 15,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
-    child: Text(label),
-  );
 }

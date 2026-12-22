@@ -1,4 +1,3 @@
-
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -10,6 +9,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,6 +72,7 @@ void main() {
   late _Calendar calendar;
   late _Main main;
   late AppSettingsService settings;
+  late ThemeModeService themeMode;
   late List<String> notificationPermissionCalls;
 
   setUpAll(() async {
@@ -93,6 +94,9 @@ void main() {
     calendar = Get.put<CalendarService>(_Calendar()) as _Calendar;
     main = Get.put<MainViewController>(_Main()) as _Main;
     settings = Get.put(AppSettingsService());
+    themeMode = Get.put(
+      ThemeModeService(GetStorage(AppSettingsService.storageBoxName)),
+    );
     notificationPermissionCalls = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionChannel, (call) async {
@@ -109,6 +113,8 @@ void main() {
 
   Widget app() => GetMaterialApp(
     theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode: themeMode.mode,
     home: const Scaffold(body: DrawerCategorySection()),
     getPages: [
       GetPage(
@@ -146,7 +152,6 @@ void main() {
       expect(find.text('오픈소스 라이선스'), findsOneWidget);
       expect(find.text('문의하기'), findsOneWidget);
       expect(find.text('contact@dutyit.net'), findsOneWidget);
-      expect(find.text('버전 1.6.0'), findsOneWidget);
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
@@ -185,6 +190,12 @@ void main() {
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
+      // The footer sits below the groups, past the first screen.
+      await tester.scrollUntilVisible(
+        find.text('버전 1.6.0'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('오픈소스 라이선스'));
       await tester.pumpAndSettle();
       expect(find.byType(LicensePage), findsOneWidget);
@@ -192,6 +203,72 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('guests can keep the app light or dark, or follow the system', (
+    tester,
+  ) async {
+    Brightness brightness() =>
+        Theme.of(tester.element(find.text('테마'))).brightness;
+
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('앱 설정'));
+    await tester.pumpAndSettle();
+
+    // A fresh install follows the system, which is light under test.
+    expect(themeMode.mode, ThemeMode.system);
+    expect(find.text('기기 설정에 맞춰 바뀌어요'), findsOneWidget);
+    expect(brightness(), Brightness.light);
+
+    // Each choice reads as one of a group of radio buttons.
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.text('다크')),
+      matchesSemantics(
+        label: '다크',
+        hasCheckedState: true,
+        isChecked: false,
+        isInMutuallyExclusiveGroup: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+
+    await tester.tap(find.text('다크'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+    expect(find.text('항상 어두운 화면으로 보여요'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('다크')),
+      matchesSemantics(
+        label: '다크',
+        hasCheckedState: true,
+        isChecked: true,
+        isInMutuallyExclusiveGroup: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    semantics.dispose();
+
+    // The choice outlives the app: the next launch reads it back.
+    final box = GetStorage(AppSettingsService.storageBoxName);
+    expect(box.read(ThemeModeService.storageKey), 'dark');
+    expect(ThemeModeService(box).mode, ThemeMode.dark);
+
+    await tester.tap(find.text('라이트'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    expect(box.read(ThemeModeService.storageKey), 'light');
+
+    await tester.tap(find.text('시스템'));
+    await tester.pumpAndSettle();
+    expect(themeMode.mode, ThemeMode.system);
+    expect(box.read(ThemeModeService.storageKey), 'system');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('the profile card invites guests to sign in', (tester) async {
     await tester.pumpWidget(app());

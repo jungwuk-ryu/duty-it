@@ -17,23 +17,30 @@ class HomeTabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     const animationDuration = Duration(milliseconds: 150);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: animationDuration,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.main : context.colors.mutedSurface,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isSelected ? AppColors.white : context.colors.secondaryText,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+    // Read out as a tab: a button that says whether it is the one shown.
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: animationDuration,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.main : context.colors.mutedSurface,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            title,
+            style: TextStyle(
+              color: isSelected
+                  ? AppColors.white
+                  : context.colors.secondaryText,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),

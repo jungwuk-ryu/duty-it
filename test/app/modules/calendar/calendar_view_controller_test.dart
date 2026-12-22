@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
@@ -55,7 +54,6 @@ class _Api extends ApiClient {
     required int year,
     required int month,
     bool bookmarked = true,
-    EventType? type,
   }) async {
     requests.add(('events', year, month, bookmarked));
     return RequestSuccess(await events());

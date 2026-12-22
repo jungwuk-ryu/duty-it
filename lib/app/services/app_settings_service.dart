@@ -9,6 +9,10 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> includeDeviceEvents;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;
+  late final AppSetting<String> volunteerSortingType;
+
+  /// Which list the events tab opened last: events or volunteering.
+  late final AppSetting<String> homeFeed;
 
   /// The calendar shows only bookmarked events and postings, once signed in.
   late final AppSetting<bool> calendarBookmarkedOnly;
@@ -18,6 +22,14 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> calendarEventDays;
   late final AppSetting<bool> calendarRecruitment;
   late final AppSetting<bool> calendarJobs;
+
+  /// When the person agreed to the use of their location for nearby
+  /// postings, as `v<terms version> <ISO time>`, or empty.
+  late final AppSetting<String> locationConsent;
+
+  /// How far nearby postings reach, in km; 0 for any distance. Only the
+  /// choice is kept, never the place it was measured from.
+  late final AppSetting<int> jobNearbyRadiusKm;
 
   @override
   void onInit() async {
@@ -37,6 +49,12 @@ class AppSettingsService extends GetxService {
       box: _box,
       defaultValue: 'latest',
     );
+    volunteerSortingType = AppSetting(
+      key: 'volunteer_sorting_type',
+      box: _box,
+      defaultValue: 'deadline',
+    );
+    homeFeed = AppSetting(key: 'home_feed', box: _box, defaultValue: 'event');
     calendarBookmarkedOnly = AppSetting(
       key: 'calendar_bookmarked_only',
       box: _box,
@@ -56,6 +74,16 @@ class AppSettingsService extends GetxService {
       key: 'calendar_jobs',
       box: _box,
       defaultValue: true,
+    );
+    locationConsent = AppSetting(
+      key: 'location_consent',
+      box: _box,
+      defaultValue: '',
+    );
+    jobNearbyRadiusKm = AppSetting(
+      key: 'job_nearby_radius_km',
+      box: _box,
+      defaultValue: 0,
     );
   }
 }

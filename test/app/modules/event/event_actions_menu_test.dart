@@ -2,7 +2,7 @@ import 'package:device_calendar_plus/device_calendar_plus.dart' as device;
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/modules/event/widgets/event_image_backdrop.dart';
+import 'package:duty_it/app/widgets/event_image_backdrop.dart';
 import 'package:duty_it/app/modules/event/widgets/event_actions_menu.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';

@@ -15,59 +15,66 @@ class CalendarView extends GetView<CalendarViewController> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: DuitTopAppBar.height,
-          child: ColoredBox(
-            color: context.colors.canvas,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: HomeAppBar(),
+    // Unlike the feeds, the calendar stays clear of the status bar.
+    return SafeArea(
+      left: false,
+      right: false,
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: DuitTopAppBar.height,
+            child: ColoredBox(
+              color: context.colors.canvas,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: HomeAppBar(),
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
-          child: Row(
-            children: [
-              Semantics(
-                button: true,
-                hint: '다른 달 보기',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: controller.showDateSelectionBottomModal,
-                  child: Obx(
-                    () => CalendarViewTitleSection(dt: controller.currentDate),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  hint: '다른 달 보기',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: controller.showDateSelectionBottomModal,
+                    child: Obx(
+                      () =>
+                          CalendarViewTitleSection(dt: controller.currentDate),
+                    ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              Obx(
-                () => _TodayButton(
-                  visible: !controller.isTodaySelected,
-                  onPressed: () => controller.showToday(
-                    animate: !MediaQuery.disableAnimationsOf(context),
+                const Spacer(),
+                Obx(
+                  () => _TodayButton(
+                    visible: !controller.isTodaySelected,
+                    onPressed: () => controller.showToday(
+                      animate: !MediaQuery.disableAnimationsOf(context),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const CalendarFilterBar(),
-        Divider(height: 1, thickness: 1, color: context.colors.border),
-        Expanded(
-          child: PageView.builder(
-            controller: controller.pageController,
-            onPageChanged: controller.onPageChanged,
-            itemBuilder: (_, i) {
-              final month = controller.monthForPage(i);
-              return CustomCalendar(key: ValueKey(month), date: month);
-            },
+          const CalendarFilterBar(),
+          Divider(height: 1, thickness: 1, color: context.colors.border),
+          Expanded(
+            child: PageView.builder(
+              controller: controller.pageController,
+              onPageChanged: controller.onPageChanged,
+              itemBuilder: (_, i) {
+                final month = controller.monthForPage(i);
+                return CustomCalendar(key: ValueKey(month), date: month);
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/widgets/nearby/nearby_chip.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -29,19 +30,24 @@ class JobHeader extends StatelessWidget {
               hintText: '원하는 채용공고를 찾아보세요!',
             ),
             filters: Obx(() {
-              final sortMenu = SortMenu(
-                selected: controller.sortingType,
-                options: JobSortingType.values,
-                onSelected: (type) => controller.sortingType = type,
-              );
               if (controller.openedConditions case final opened?) {
                 return _OpenedConditions(
                   conditions: opened,
                   onOwnFilter: controller.returnToOwnFilter,
                   onEdit: controller.openJobFilterPage,
-                  sortMenu: sortMenu,
+                  // A widget's list has no place to measure from.
+                  sortMenu: SortMenu(
+                    selected: controller.sortingType,
+                    options: JobSortingType.withoutLocation,
+                    onSelected: (type) => controller.sortingType = type,
+                  ),
                 );
               }
+              final sortMenu = SortMenu(
+                selected: controller.sortingType,
+                options: JobSortingType.values,
+                onSelected: (type) => controller.sortingType = type,
+              );
               final filterService = Get.find<JobFilterService>();
               final filterApplied = filterService.hasFilterChanges();
 
@@ -49,8 +55,8 @@ class JobHeader extends StatelessWidget {
                 children: [
                   CategoryTag(
                     name: '전체',
-                    isSelected: !filterApplied,
-                    onTap: filterService.resetFilter,
+                    isSelected: !filterApplied && !controller.isNearby,
+                    onTap: controller.showEverything,
                   ),
                   const SizedBox(width: 8),
                   CategoryTag(
@@ -62,6 +68,8 @@ class JobHeader extends StatelessWidget {
                     textColor: filterApplied ? AppColors.white : null,
                     onTap: controller.openJobFilterPage,
                   ),
+                  const SizedBox(width: 8),
+                  NearbyChip(controller: controller),
                   sortMenu,
                 ],
               );

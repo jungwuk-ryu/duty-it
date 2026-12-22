@@ -100,6 +100,9 @@ class NotificationsView extends GetView<NotificationsViewController> {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: _ConditionCard(
                     title: condition,
+                    message: tab == NotificationTab.volunteer
+                        ? '조건을 정하면 새 봉사를 알려 드려요'
+                        : '조건을 정하면 새 공고를 알려 드려요',
                     onTap: controller.openSelectedConditionSettings,
                   ),
                 ),
@@ -200,6 +203,7 @@ class _NotificationTabs extends StatelessWidget {
         for (final (index, (tab, name)) in const [
           (NotificationTab.all, '전체'),
           (NotificationTab.event, '행사'),
+          (NotificationTab.volunteer, '봉사'),
           (NotificationTab.job, '채용'),
         ].indexed) ...[
           if (index > 0) const SizedBox(width: 8),
@@ -244,9 +248,14 @@ class _SectionHeader extends StatelessWidget {
 
 /// Leads to the conditions of the selected tab while it has none.
 class _ConditionCard extends StatelessWidget {
-  const _ConditionCard({required this.title, required this.onTap});
+  const _ConditionCard({
+    required this.title,
+    required this.message,
+    required this.onTap,
+  });
 
   final String title;
+  final String message;
   final VoidCallback onTap;
 
   @override
@@ -284,7 +293,7 @@ class _ConditionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      AppUtils.keepWords('조건을 정하면 새 공고를 알려 드려요'),
+                      AppUtils.keepWords(message),
                       style: TextStyle(
                         color: colors.muted,
                         fontSize: 12.5,
@@ -366,6 +375,10 @@ class _EmptyNotificationIndicator extends StatelessWidget {
       NotificationTab.event => (
         '받은 행사 알림이 없어요',
         '북마크한 행사의 일정과\n조건에 맞는 새 행사를 알려 드려요',
+      ),
+      NotificationTab.volunteer => (
+        '받은 봉사 알림이 없어요',
+        '북마크한 봉사의 마감과\n조건에 맞는 새 봉사를 알려 드려요',
       ),
       NotificationTab.job => ('받은 채용 알림이 없어요', '조건에 맞는 새 채용공고를 알려 드려요'),
     };

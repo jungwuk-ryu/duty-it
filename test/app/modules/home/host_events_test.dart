@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
@@ -58,7 +59,7 @@ class _Api extends ApiClient {
           String? search,
           bool bookmarked,
           bool finished,
-          List<EventType> types,
+          EventTypeQuery types,
           String? cursor,
           bool recruitingOnly,
           (DateTime?, DateTime?, DateTime?, DateTime?) dates,
@@ -77,7 +78,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
     int size = 10,
     String field = 'CREATED_AT',
-    required List<EventType> types,
+    EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
     bool recruitingOnly = false,
@@ -156,6 +157,34 @@ void main() {
 
   const host = Host(id: 60, name: '한국재활간호학회');
 
+  // Every event type but volunteering, which has its own list.
+  final feedTypes = EventTypeQuery([
+    for (final type in EventType.values)
+      if (type != EventType.VOLUNTEER) type.name,
+  ], exact: false);
+
+  test('the events list leaves volunteering out, picked or not', () async {
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    expect(api.requests.single.types, feedTypes);
+    expect(api.requests.single.types.codes, isNot(contains('VOLUNTEER')));
+    api.complete(0, [const Event(id: 1)]);
+    await first;
+
+    filters.updateFilter(
+      const SearchFilter(typeCodes: {'VOLUNTEER', 'SEMINAR'}),
+    );
+    final before = api.requests.length;
+    final second = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    expect(
+      api.requests.last.types,
+      const EventTypeQuery(['SEMINAR'], exact: false),
+    );
+    api.complete(before, [const Event(id: 2)]);
+    await second;
+  });
+
   test(
     'a past date range finds finished-only events in the first loading cycle',
     () async {
@@ -230,46 +259,43 @@ void main() {
     expect(HomeViewCache().getEvents(null)?.events.single.id, 99);
   });
 
-  test(
-    'opens all events from the host without previous search or bookmark filters',
-    () async {
-      filters.updateFilter(
-        const SearchFilter(
-          categories: {'세미나'},
-          host: Host(id: 134),
-          showEnded: false,
-        ),
-      );
-      controller.selectedTab = HomeTab.bookmark;
-      controller.searchTextEditingController.text = '이전 검색어';
-      controller.searchQuery.value = '이전 검색어';
-      controller.onlyFinishedMode = true;
+  test('opens all events from the host without previous search or bookmark filters', () async {
+    filters.updateFilter(
+      const SearchFilter(
+        typeCodes: {'SEMINAR'},
+        host: Host(id: 134),
+        showEnded: false,
+      ),
+    );
+    controller.selectedTab = HomeTab.bookmark;
+    controller.searchTextEditingController.text = '이전 검색어';
+    controller.searchQuery.value = '이전 검색어';
+    controller.onlyFinishedMode = true;
 
-      controller.showHostEvents(host);
-      await pumpEventQueue();
+    controller.showHostEvents(host);
+    await pumpEventQueue();
 
-      expect(controller.selectedTab, HomeTab.event);
-      expect(controller.searchTextEditingController.text, isEmpty);
-      expect(filters.filter.host, host);
-      expect(filters.filter.showEnded, isTrue);
-      expect(api.requests.single.hostId, host.id);
-      expect(api.requests.single.search, isNull);
-      expect(api.requests.single.types, isEmpty);
-      expect(api.requests.single.bookmarked, isFalse);
-      expect(api.requests.single.finished, isFalse);
-      expect(api.requests.single.cursor, isNull);
+    expect(controller.selectedTab, HomeTab.event);
+    expect(controller.searchTextEditingController.text, isEmpty);
+    expect(filters.filter.host, host);
+    expect(filters.filter.showEnded, isTrue);
+    expect(api.requests.single.hostId, host.id);
+    expect(api.requests.single.search, isNull);
+    expect(api.requests.single.types, feedTypes);
+    expect(api.requests.single.bookmarked, isFalse);
+    expect(api.requests.single.finished, isFalse);
+    expect(api.requests.single.cursor, isNull);
 
-      api.complete(0, [const Event(id: 789, host: host)]);
-      await pumpEventQueue();
-      final finishedPage = controller.fetchNextPage();
-      await pumpEventQueue();
-      expect(api.requests.last.hostId, host.id);
-      expect(api.requests.last.finished, isTrue);
-      api.complete(1, [const Event(id: 640, host: host)]);
-      await finishedPage;
-      await pumpEventQueue();
-    },
-  );
+    api.complete(0, [const Event(id: 789, host: host)]);
+    await pumpEventQueue();
+    final finishedPage = controller.fetchNextPage();
+    await pumpEventQueue();
+    expect(api.requests.last.hostId, host.id);
+    expect(api.requests.last.finished, isTrue);
+    api.complete(1, [const Event(id: 640, host: host)]);
+    await finishedPage;
+    await pumpEventQueue();
+  });
 
   test(
     'discards a pending unfiltered response after selecting a host',
@@ -329,51 +355,48 @@ void main() {
     },
   );
 
-  test(
-    'background refresh replays only the current owner’s query and drops stale results',
-    () async {
-      final storage = GetStorage(HomeViewCache.boxName);
-      final cache = HomeViewCache();
-      const page = EventsResponse(
-        events: [Event(id: 7, isBookmarked: true)],
-        pageInfo: EventsPageInfo(hasNext: false, nextCursor: null, pageSize: 5),
-        reqUrl: 'https://example.test/api/v2/events?hostId=7',
-      );
-      await storage.write('event_list', page.toJson());
-      await storage.write('last_update', DateTime.now().millisecondsSinceEpoch);
-      await storage.write('request_url', page.reqUrl);
-      for (final uid in ['A', 'B', null]) {
-        expect(cache.getEvents(uid), isNull);
-        expect(cache.getEventsPath(uid), isNull);
-      }
+  test('background refresh replays only the current owner’s query and drops stale results', () async {
+    final storage = GetStorage(HomeViewCache.boxName);
+    final cache = HomeViewCache();
+    const page = EventsResponse(
+      events: [Event(id: 7, isBookmarked: true)],
+      pageInfo: EventsPageInfo(hasNext: false, nextCursor: null, pageSize: 5),
+      reqUrl: 'https://example.test/api/v2/events?hostId=7',
+    );
+    await storage.write('event_list', page.toJson());
+    await storage.write('last_update', DateTime.now().millisecondsSinceEpoch);
+    await storage.write('request_url', page.reqUrl);
+    for (final uid in ['A', 'B', null]) {
+      expect(cache.getEvents(uid), isNull);
+      expect(cache.getEventsPath(uid), isNull);
+    }
 
-      await cache.saveEvents('A', page);
-      expect(cache.getEventsPath('A'), '/v2/events?hostId=7');
-      final response = Completer<EventsResponse>();
-      var activeUid = 'A';
-      final refresh = cache.refresh(
-        uid: activeUid,
-        isCurrent: () => activeUid == 'A',
-        load: (path) {
-          expect(path, '/v2/events?hostId=7');
-          return response.future;
-        },
-      );
-      activeUid = 'B';
-      response.complete(page.copyWith(events: [const Event(id: 1)]));
-      await refresh;
-      expect(cache.getEvents('A')?.events.single.id, 7);
-      expect(cache.getEvents('B'), isNull);
+    await cache.saveEvents('A', page);
+    expect(cache.getEventsPath('A'), '/v2/events?hostId=7');
+    final response = Completer<EventsResponse>();
+    var activeUid = 'A';
+    final refresh = cache.refresh(
+      uid: activeUid,
+      isCurrent: () => activeUid == 'A',
+      load: (path) {
+        expect(path, '/v2/events?hostId=7');
+        return response.future;
+      },
+    );
+    activeUid = 'B';
+    response.complete(page.copyWith(events: [const Event(id: 1)]));
+    await refresh;
+    expect(cache.getEvents('A')?.events.single.id, 7);
+    expect(cache.getEvents('B'), isNull);
 
-      await cache.refresh(
-        uid: 'A',
-        isCurrent: () => true,
-        load: (_) async => page.copyWith(events: [const Event(id: 2)]),
-      );
-      expect(cache.getEvents('A')?.events.single.id, 2);
-      expect(storage.hasData('event_list'), isFalse);
-    },
-  );
+    await cache.refresh(
+      uid: 'A',
+      isCurrent: () => true,
+      load: (_) async => page.copyWith(events: [const Event(id: 2)]),
+    );
+    expect(cache.getEvents('A')?.events.single.id, 2);
+    expect(storage.hasData('event_list'), isFalse);
+  });
 
   testWidgets(
     'host card exposes a tappable organizer and falls back without a logo',

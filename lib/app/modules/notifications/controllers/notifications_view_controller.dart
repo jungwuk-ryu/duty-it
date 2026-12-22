@@ -9,7 +9,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
-enum NotificationTab { all, event, job }
+enum NotificationTab { all, event, volunteer, job }
 
 class NotificationsViewController extends GetxController {
   ApiClient get _apiClient => Get.find<ApiClient>();
@@ -51,6 +51,7 @@ class NotificationsViewController extends GetxController {
     return switch (selectedTab.value) {
       NotificationTab.all => items,
       NotificationTab.event => items.where(_isEventNotification),
+      NotificationTab.volunteer => items.where(_isVolunteerNotification),
       NotificationTab.job => items.where(_isJobNotification),
     };
   }
@@ -72,9 +73,14 @@ class NotificationsViewController extends GetxController {
   bool get hasJobCondition =>
       subscriptions.any((subscription) => subscription.type.isJob);
 
+  bool get hasVolunteerCondition =>
+      subscriptions.any((subscription) => subscription.type.isVolunteer);
+
   String? get conditionMessage {
     return switch (selectedTab.value) {
       NotificationTab.event when !hasEventCondition => '행사공고 맞춤 알림 조건이 없어요',
+      NotificationTab.volunteer when !hasVolunteerCondition =>
+        '봉사 맞춤 알림 조건이 없어요',
       NotificationTab.job when !hasJobCondition => '채용공고 맞춤 알림 조건이 없어요',
       _ => null,
     };
@@ -189,6 +195,7 @@ class NotificationsViewController extends GetxController {
   Future<void> openSelectedConditionSettings() async {
     final mode = switch (selectedTab.value) {
       NotificationTab.event => NotificationFilterMode.event,
+      NotificationTab.volunteer => NotificationFilterMode.volunteer,
       NotificationTab.job => NotificationFilterMode.job,
       NotificationTab.all => null,
     };
@@ -253,6 +260,11 @@ class NotificationsViewController extends GetxController {
     return notification.event != null ||
         notification.type.startsWith('EVENT_') ||
         notification.type.startsWith('RECRUITMENT_');
+  }
+
+  bool _isVolunteerNotification(AppNotification notification) {
+    return notification.volunteerProgram != null ||
+        notification.type.startsWith('VOLUNTEER_');
   }
 
   bool _isJobNotification(AppNotification notification) {

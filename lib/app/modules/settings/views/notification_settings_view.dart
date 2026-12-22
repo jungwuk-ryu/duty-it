@@ -27,6 +27,13 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
                 onToggle: controller.togglePushNoti,
               ),
               SettingsToggleTile(
+                icon: Icons.bookmark_border_rounded,
+                title: '북마크 알림',
+                subtitle: '북마크한 행사·봉사의 일정과 마감 안내',
+                checked: controller.bookmarkNoti,
+                onToggle: controller.toggleBookmarkNoti,
+              ),
+              SettingsToggleTile(
                 icon: Icons.event_outlined,
                 title: '캘린더 알림',
                 subtitle: '북마크한 일정을 알려드려요',
@@ -49,13 +56,6 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
             title: '행사',
             children: [
               SettingsToggleTile(
-                icon: Icons.bookmark_border_rounded,
-                title: '북마크한 행사공고 알림',
-                subtitle: '주요 일정과 모집 마감 안내',
-                checked: controller.eventBookmarkNoti,
-                onToggle: controller.toggleEventBookmarkNoti,
-              ),
-              SettingsToggleTile(
                 icon: Icons.manage_search_rounded,
                 title: '행사공고 맞춤 알림',
                 subtitle: '조건에 맞는 새 공고 안내',
@@ -66,6 +66,27 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
                 count: controller.eventCustomCount,
                 onTap: () =>
                     controller.openCustomFilter(NotificationFilterMode.event),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+        Obx(
+          () => SettingsGroup(
+            title: '봉사',
+            children: [
+              SettingsToggleTile(
+                icon: Icons.manage_search_rounded,
+                title: '봉사 맞춤 알림',
+                subtitle: '조건에 맞는 새 봉사 안내',
+                checked: controller.volunteerCustomNoti,
+                onToggle: controller.toggleVolunteerCustomNoti,
+              ),
+              _FilterTile(
+                count: controller.volunteerCustomCount,
+                onTap: () => controller.openCustomFilter(
+                  NotificationFilterMode.volunteer,
+                ),
               ),
             ],
           ),

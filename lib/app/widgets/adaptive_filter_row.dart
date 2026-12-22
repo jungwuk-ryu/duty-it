@@ -44,17 +44,30 @@ class AdaptiveFilterRow extends StatelessWidget {
   const AdaptiveFilterRow({super.key, required this.children});
   final List<Widget> children;
 
+  static const double _gap = 8;
+
   @override
   Widget build(BuildContext context) => OverflowBar(
     alignment: MainAxisAlignment.spaceBetween,
     overflowAlignment: OverflowBarAlignment.start,
-    overflowSpacing: 8,
+    overflowSpacing: _gap,
     children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: children.sublist(0, children.length - 1),
+      // The filters wrap among themselves too, so a line that breaks starts
+      // flush rather than after a spacer.
+      Wrap(
+        spacing: _gap,
+        runSpacing: _gap,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          // Each keeps the width of its content, as it had in a row.
+          for (final child in children.sublist(0, children.length - 1))
+            if (!_isSpacer(child)) IntrinsicWidth(child: child),
+        ],
       ),
       IntrinsicWidth(child: children.last),
     ],
   );
+
+  static bool _isSpacer(Widget child) =>
+      child is SizedBox && child.child == null && child.height == null;
 }
