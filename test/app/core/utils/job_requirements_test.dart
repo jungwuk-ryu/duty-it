@@ -255,6 +255,23 @@ void main() {
       );
     });
 
+    test('that long terms say again are left to them', () {
+      const terms =
+          'ㅇ「국가유공자 등 예우 및 지원에 관한 법률」에 의한 취업지원대상자: 전형 단계별 5~10% 가산\r\n'
+          '→ 가점을 받아 합격한 사람이 선발예정인원의 30%를 넘지 않는 경우에 적용\r\n'
+          'ㅇ 장애인: 전형 단계별 5% 가산\r\n'
+          '※ 두 가지에 모두 해당하면 그중 유리한 한 가지만 부여\r\n'
+          '※ 증빙 서류를 서류전형 때 함께 내지 않으면 가점을 받을 수 없음';
+      const law = '국가유공자 등 예우 및 지원에 관한 법률에 의한 취업지원대상자';
+      JobRequirements of(String preference) =>
+          JobRequirements.parse(preference: preference, otherPreference: terms);
+      expect(of('$law, 공통 : 장애인').preferred, isEmpty);
+      expect(of('$law, 장애인').preferredText, terms.replaceAll('\r', ''));
+      // Short ones are quicker to read, and what the terms leave out stays.
+      expect(of('취업지원대상자, 장애인').preferred, ['취업지원대상자', '장애인']);
+      expect(of('$law, 의료급여 수급자').preferred, [law, '의료급여 수급자']);
+    });
+
     test('typed among the preferences are no preferences', () {
       final needs = JobRequirements.parse(
         otherPreference: '- 간호사 국가 자격증\r\n- 감염관리 경력\r\n- 만 60세 미만인 자(정년규정)',

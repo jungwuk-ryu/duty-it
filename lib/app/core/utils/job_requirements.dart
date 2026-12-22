@@ -276,6 +276,7 @@ class JobRequirements {
     if (helps.any((item) => item.contains('운전') && _core(item) != '운전')) {
       helps.removeWhere((item) => _core(item) == '운전');
     }
+    if (_saysAgain(preferredText.join('\n'), helps)) helps.clear();
     return JobRequirements(
       career: asksFor,
       careerOtherwise: _otherwise(asksFor, duties.replaceAll('\r', '\n')),
@@ -379,6 +380,19 @@ class JobRequirements {
         _nurseLicence.hasMatch(help) &&
             (need == '간호사 면허' ||
                 need.contains('간호조무사') && help.contains('간호조무사'));
+  }
+
+  /// Whether [text] says all of [items] again, some of them too long to scan:
+  /// "국가유공자 등 예우 및 지원에 관한 법률 제29조에 의한 취업지원대상자".
+  static bool _saysAgain(String text, Set<String> items) {
+    String letters(String text) =>
+        text.replaceAll(RegExp(r'[^가-힣A-Za-z0-9]'), '');
+    final said = letters(text);
+    return items.any((item) => item.length > 30) &&
+        items.every(
+          (item) =>
+              said.contains(letters(item.replaceFirst(RegExp(r'^공통\s*:'), ''))),
+        );
   }
 
   static String _core(String item) => item
