@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/address_text.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:flutter/material.dart';
@@ -102,7 +103,7 @@ extension JobPostingX on JobPosting {
 
   String get mapSearchAddress {
     if (workplaces.isNotEmpty) return '';
-    return _stripLeadingPostalCode(locationText);
+    return AddressText.tidy(locationText);
   }
 
   String get closeLabel {
@@ -281,10 +282,6 @@ extension JobPostingX on JobPosting {
   static bool _isWork24Host(String host) {
     final normalized = host.toLowerCase();
     return normalized == 'work24.go.kr' || normalized.endsWith('.work24.go.kr');
-  }
-
-  static String _stripLeadingPostalCode(String value) {
-    return value.replaceFirst(RegExp(r'^\(\s*\d{5}\s*\)\s*'), '').trim();
   }
 
   static bool _isOnHireText(String value) {
