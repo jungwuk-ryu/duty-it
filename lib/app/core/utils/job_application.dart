@@ -95,7 +95,7 @@ class JobApplication {
       // "온라인 지원만 가능(이메일 및 우편접수 불가)"
       final offered = text.replaceAll(RegExp(r'[^,;\n()]*불가'), '');
       // An address is no way to apply by itself: jobs@recruit.com is a mail.
-      final plain = offered.replaceAll(RegExp(r'\S+@\S+'), '@');
+      final plain = offered.replaceAll(RegExp(r'(?<!\S)\S+@\S+'), '@');
       Iterable<String> named(String text) => [
         for (final MapEntry(key: name, value: pattern) in _channels.entries)
           if (pattern.hasMatch(text)) name,

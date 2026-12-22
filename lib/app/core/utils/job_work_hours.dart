@@ -939,8 +939,10 @@ class _Reading {
 
   static const _maxShifts = 5;
 
+  // Bounded, or a long run of brackets takes seconds to read.
   static const _part =
-      r'(?:[(\s]*(?:익일|명일|다음\s?날|오전|오후|정오|자정|새벽|아침|저녁|밤|낮|AM|PM)[)\s]*:?\s*)*';
+      r'(?:[(\s]{0,4}(?:익일|명일|다음\s?날|오전|오후|정오|자정|새벽|아침|저녁|밤|낮|AM|PM)'
+      r'[)\s]{0,4}:?\s*)*';
   static const _clock =
       r'(\d{1,2})(?!\d)(?:\s*[:;]\s*(\d{2})(?!\d)(?:\s*분)?|'
       r'\s*시(?!간)\s*:?(?:\s*(\d{1,2})\s*분?(?!\d))?)?(?:\s*(AM|PM)\b)?';

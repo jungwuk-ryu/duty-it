@@ -598,7 +598,7 @@ class JobRequirements {
           RegExp(r'^간호사\s*(?:면허|자격)증?\s*(?:및|또는)\s*(?=(?:관련\s*)?경력$)'),
           '',
         )
-        .replaceFirst(RegExp(r'.*해당\s*없음$'), '')
+        .replaceFirst(RegExp(r'(?<!.).*해당\s*없음$'), '')
         .trim();
     return _spaced[plain] ?? plain;
   }
