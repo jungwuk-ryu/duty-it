@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
@@ -578,6 +579,9 @@ void main() {
     late WidgetScheduleStore store;
 
     setUp(() {
+      // Whether a posting is closed is told by its own clock.
+      JobPostingX.clock = () => now;
+      addTearDown(() => JobPostingX.clock = DateTime.now);
       api = _Api();
       store = WidgetScheduleStore(
         platform: HomeWidgetPlatform(
