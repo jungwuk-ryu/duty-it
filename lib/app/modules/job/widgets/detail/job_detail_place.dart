@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/utils/job_distance.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/core/utils/job_station.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
+import 'package:duty_it/app/widgets/fact_chip.dart';
 import 'package:flutter/material.dart';
 
 /// Where one works, and how to get there.
@@ -76,6 +77,24 @@ class JobDetailPlace extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The regions of a posting that is open in several and gives no address.
+class JobDetailPlaces extends StatelessWidget {
+  const JobDetailPlaces({super.key, required this.places});
+
+  final List<String> places;
+
+  @override
+  Widget build(BuildContext context) => JobDetailSection(
+    part: JobDetailPart.place,
+    headline: '근무 지역이 여러 곳이에요',
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [for (final place in places) FactChip(text: place)],
+    ),
+  );
 }
 
 class _Station extends StatelessWidget {

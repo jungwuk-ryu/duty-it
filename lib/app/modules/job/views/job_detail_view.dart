@@ -267,16 +267,19 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
     final isLoading = controller.isLoading.value;
     // Blanks count only in a posting that is all here.
     final isComplete = !isLoading && !controller.loadFailed.value;
+    final asks = isComplete && !job.isClosed;
     final parts = _parts(
       job,
       brief,
-      toAsk: isComplete && !job.isClosed ? brief.toAsk : [],
+      toAsk: asks ? brief.toAsk : [],
+      inDoubt: asks ? brief.inDoubt : [],
     );
     final image = job.attachFileUrlText;
     return [
       JobDetailHero(
         key: _heroKey,
         job: job,
+        closingNote: brief.closingNote,
         company: controller.company,
         onCompanyTap: controller.openCompany,
       ),
@@ -315,8 +318,10 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
     JobPosting job,
     JobBrief brief, {
     required List<String> toAsk,
+    required List<String> inDoubt,
   }) {
     final address = job.mapSearchAddress;
+    final places = job.workplaces;
     final phone = job.contactTelnoText;
     final fax = brief.application.takesFax && !(job.chargerFaxNo.contains('--'))
         ? job.chargerFaxNoText
@@ -335,8 +340,10 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           welfare: brief.welfare,
           contract: brief.contract,
         ),
+      if (places.isNotEmpty)
+        JobDetailPart.place: JobDetailPlaces(places: places)
       // A province alone is told in full by its tile.
-      if (address.contains(' '))
+      else if (address.contains(' '))
         JobDetailPart.place: JobDetailPlace(
           address: address,
           station: brief.station,
@@ -347,12 +354,15 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
       if (!brief.application.isEmpty ||
           brief.note != null ||
           toAsk.isNotEmpty ||
+          inDoubt.isNotEmpty ||
           phone != null)
         JobDetailPart.application: JobDetailApplication(
           application: brief.application,
           isClosed: job.isClosed,
           note: brief.note,
           toAsk: toAsk,
+          inDoubt: inDoubt,
+          isWhole: job.isWhole,
           phone: phone,
           phoneOwner: job.chargerDepartmentText,
           fax: fax,

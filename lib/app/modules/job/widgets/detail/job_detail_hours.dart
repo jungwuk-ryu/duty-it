@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/job_text.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_shift_timeline.dart';
@@ -25,7 +26,8 @@ class JobDetailHours extends StatelessWidget {
       if (hours.monthlyNights case final nights?) ('한 달 나이트', '$nights개'),
     ];
     final isBoxed = hours.shifts.isNotEmpty || counts.isNotEmpty;
-    if (!isBoxed && text == null) {
+    final otherwise = hours.otherwise;
+    if (!isBoxed && text == null && otherwise == null) {
       return JobDetailSection(
         part: JobDetailPart.hours,
         headline: hours.headline,
@@ -37,6 +39,13 @@ class JobDetailHours extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (otherwise != null)
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: isBoxed || text != null ? 14 : 0,
+              ),
+              child: JobDetailCaution(JobText.inText(otherwise)),
+            ),
           if (isBoxed)
             DecoratedBox(
               decoration: BoxDecoration(
@@ -62,7 +71,8 @@ class JobDetailHours extends StatelessWidget {
               padding: EdgeInsets.only(top: isBoxed ? 16 : 0),
               child: hours.isUnclear
                   ? Text(
-                      '공고에는 $text만 적혀 있어요. '
+                      '${otherwise == null ? '공고에는' : '등록된 근무 시간에는'} '
+                      '$text만 적혀 있어요. '
                       '실제 근무 시간은 지원하기 전에 확인해 보세요.',
                       style: TextStyle(
                         color: colors.secondaryText,

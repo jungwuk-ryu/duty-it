@@ -14,6 +14,8 @@ class JobDetailApplication extends StatelessWidget {
     this.isClosed = false,
     required this.note,
     required this.toAsk,
+    this.inDoubt = const [],
+    this.isWhole = true,
     required this.phone,
     required this.phoneOwner,
     required this.fax,
@@ -30,6 +32,12 @@ class JobDetailApplication extends StatelessWidget {
 
   /// What the posting leaves out.
   final List<String> toAsk;
+
+  /// What the posting tells in two ways.
+  final List<String> inDoubt;
+
+  /// Whether the page has all of the posting, and not a summary of it.
+  final bool isWhole;
   final String? phone;
 
   /// Whose [phone] it is, when it is not the employer's own.
@@ -103,9 +111,14 @@ class JobDetailApplication extends StatelessWidget {
             SelectionArea(child: ExpandableText(note, lines: 4)),
           ],
         ),
-      if (toAsk.isNotEmpty || phone != null || fax != null)
+      if (toAsk.isNotEmpty ||
+          inDoubt.isNotEmpty ||
+          phone != null ||
+          fax != null)
         _Ask(
           toAsk: toAsk,
+          inDoubt: inDoubt,
+          isWhole: isWhole,
           phone: phone,
           phoneOwner: phoneOwner,
           fax: fax,
@@ -210,10 +223,12 @@ class _Steps extends StatelessWidget {
   }
 }
 
-/// What the posting leaves out, next to the number to ask it at.
+/// What the posting leaves open, next to the number to ask it at.
 class _Ask extends StatelessWidget {
   const _Ask({
     required this.toAsk,
+    required this.inDoubt,
+    required this.isWhole,
     required this.phone,
     required this.phoneOwner,
     required this.fax,
@@ -221,16 +236,36 @@ class _Ask extends StatelessWidget {
   });
 
   final List<String> toAsk;
+  final List<String> inDoubt;
+  final bool isWhole;
   final String? phone;
   final String? phoneOwner;
   final String? fax;
   final ValueChanged<String> onCall;
+
+  String get _title => switch ((toAsk.isEmpty, inDoubt.isEmpty)) {
+    (false, false) => '확인이 필요한 내용이에요',
+    (true, false) => '공고 안에서 서로 달라요',
+    _ when isWhole => '공고에 없는 내용이에요',
+    _ => '여기에는 없는 내용이에요',
+  };
+
+  String get _advice => switch (phone) {
+    _ when !isWhole && toAsk.isNotEmpty => '지원하기 전에 공고 원문을 확인해 보세요.',
+    null => '지원하기 전에 확인해 보세요.',
+    _ => '지원하기 전에 물어보세요.',
+  };
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final phone = this.phone;
     final fax = this.fax;
+    final questions = [
+      ...toAsk,
+      for (final item in inDoubt)
+        toAsk.isEmpty ? item : '$item (공고 안에서 서로 달라요)',
+    ];
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.mutedSurface,
@@ -241,9 +276,9 @@ class _Ask extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (toAsk.isNotEmpty) ...[
+            if (questions.isNotEmpty) ...[
               Text(
-                '공고에 없는 내용이에요',
+                _title,
                 style: TextStyle(
                   color: colors.text,
                   fontSize: 15.5,
@@ -253,7 +288,7 @@ class _Ask extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                phone == null ? '지원하기 전에 확인해 보세요.' : '지원하기 전에 물어보세요.',
+                _advice,
                 style: TextStyle(
                   color: colors.muted,
                   fontSize: 13.5,
@@ -261,7 +296,7 @@ class _Ask extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              for (final (index, question) in toAsk.indexed)
+              for (final (index, question) in questions.indexed)
                 Padding(
                   padding: EdgeInsets.only(top: index == 0 ? 0 : 6),
                   child: Row(
@@ -292,7 +327,7 @@ class _Ask extends StatelessWidget {
                   ),
                 ),
             ],
-            if (toAsk.isNotEmpty && (phone != null || fax != null))
+            if (questions.isNotEmpty && (phone != null || fax != null))
               Divider(height: 33, thickness: 1, color: colors.border),
             if (phone != null)
               PhoneRow(

@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/utils/job_brief.dart';
 import 'package:duty_it/app/core/utils/job_distance.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/core/utils/job_requirements.dart';
+import 'package:duty_it/app/core/utils/job_text.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_shift_timeline.dart';
 import 'package:duty_it/app/widgets/skeleton_box.dart';
@@ -60,6 +61,7 @@ class JobDetailGlance extends StatelessWidget {
           picture: hours == null || hours.shifts.isEmpty
               ? null
               : JobShiftStrip(shifts: hours.shifts),
+          otherwise: hours?.otherwise,
         ),
         _answer(
           JobDetailPart.requirements,
@@ -67,6 +69,7 @@ class JobDetailGlance extends StatelessWidget {
           label: '경력',
           value: career?.label,
           note: _careerNote,
+          otherwise: brief.requirements.careerOtherwise,
         ),
         _answer(
           JobDetailPart.terms,
@@ -74,6 +77,7 @@ class JobDetailGlance extends StatelessWidget {
           label: '고용 형태',
           value: contract?.label,
           note: contract?.notes.join(' · '),
+          otherwise: contract?.otherwise,
         ),
         _answer(
           JobDetailPart.place,
@@ -95,6 +99,7 @@ class JobDetailGlance extends StatelessWidget {
     required String? note,
     String? spokenNote,
     Widget? picture,
+    String? otherwise,
   }) => _Answer(
     icon: icon,
     label: label,
@@ -102,20 +107,25 @@ class JobDetailGlance extends StatelessWidget {
     note: note == null || note.isEmpty ? null : note,
     spokenNote: spokenNote,
     picture: picture,
+    caution: otherwise == null ? null : JobText.inText(otherwise),
     blank: _blank,
     onTap: value != null && parts.contains(part) ? () => onOpen(part) : null,
   );
 
   _Blank get _blank => isLoading
       ? _Blank.loading
-      : isComplete
+      : !isComplete
+      ? _Blank.unknown
+      : job.isWhole
       ? _Blank.missing
-      : _Blank.unknown;
+      : _Blank.elsewhere;
 
   String? get _careerNote {
     final JobRequirements(:career, :education) = brief.requirements;
     if (education != null && !education.endsWith('무관')) return education;
-    if (career == null) return education;
+    if (career == null || brief.requirements.careerOtherwise != null) {
+      return education;
+    }
     if (career.isPreferred) return '필수는 아니에요';
     return career.kind == JobCareerKind.anyone ? '신입도 지원할 수 있어요' : education;
   }
@@ -273,7 +283,7 @@ class _Pay extends StatelessWidget {
               ),
             if (pay != null) ...[
               for (final line in [
-                [?pay.converted, ...notes].join(' · '),
+                [?brief.payConverted, ...notes].join(' · '),
                 ?(pay.text ?? pay.exact),
               ])
                 if (line.isNotEmpty)
@@ -289,6 +299,11 @@ class _Pay extends StatelessWidget {
                     ),
                   ),
             ],
+            if (brief.payOtherwise case final words?)
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: JobDetailCaution(JobText.inText(words), fontSize: 13.5),
+              ),
           ],
         ),
       ),
@@ -339,6 +354,7 @@ class _Answer extends StatelessWidget {
     required this.note,
     required this.spokenNote,
     required this.picture,
+    required this.caution,
     required this.blank,
     required this.onTap,
   });
@@ -355,6 +371,9 @@ class _Answer extends StatelessWidget {
 
   /// The answer drawn, under the words.
   final Widget? picture;
+
+  /// That the posting's text says something else.
+  final String? caution;
   final _Blank blank;
   final VoidCallback? onTap;
 
@@ -365,7 +384,12 @@ class _Answer extends StatelessWidget {
     final note = this.note;
     return Semantics(
       button: onTap != null,
-      label: [label, value ?? blank.words, ?(spokenNote ?? note)].join(', '),
+      label: [
+        label,
+        value ?? blank.words,
+        ?(spokenNote ?? note),
+        ?caution,
+      ].join(', '),
       onTapHint: onTap == null ? null : '자세히 보기',
       excludeSemantics: true,
       onTap: onTap,
@@ -417,6 +441,10 @@ class _Answer extends StatelessWidget {
               ),
             ],
             if (picture != null) ...[const SizedBox(height: 10), picture!],
+            if (caution case final caution?) ...[
+              const SizedBox(height: 8),
+              JobDetailCaution(caution, fontSize: 12.5, maxLines: 4),
+            ],
           ],
         ),
       ),
@@ -456,6 +484,9 @@ enum _Blank {
 
   /// The posting leaves it out, and the page says so.
   missing('공고에 없음'),
+
+  /// The original may have it: this is only a summary of it.
+  elsewhere('원문에서 확인'),
   unknown('확인하지 못했어요');
 
   const _Blank(this.words);

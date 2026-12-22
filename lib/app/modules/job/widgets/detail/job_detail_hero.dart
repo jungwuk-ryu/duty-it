@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/modules/company/widgets/company_link_row.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
 import 'package:flutter/material.dart';
 
 /// Who is hiring, for what, and until when.
@@ -14,11 +15,15 @@ class JobDetailHero extends StatelessWidget {
   const JobDetailHero({
     super.key,
     required this.job,
+    required this.closingNote,
     required this.company,
     required this.onCompanyTap,
   });
 
   final JobPosting job;
+
+  /// What the posting's words add to its deadline.
+  final String? closingNote;
 
   /// The company with a page of its own, if the posting names one.
   final Company? company;
@@ -55,6 +60,11 @@ class JobDetailHero extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _Deadline(job: job),
+        if (closingNote case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: JobDetailCaution(note, fontSize: 13.5),
+          ),
       ],
     );
   }
@@ -112,14 +122,18 @@ class _Deadline extends StatelessWidget {
   /// The part that stands out, and the date after it.
   (String?, String?) _words() {
     final deadline = job.deadline;
+    final left = job.daysLeft;
     final date = deadline == null
         ? null
-        : '${deadline.month}월 ${deadline.day}일'
-              '(${AppUtils.weekDay2Text(deadline.weekday)})';
+        : [
+            // Without its year, a day of next December reads as this one's.
+            if (left!.abs() > 180) '${deadline.year}년 ',
+            '${deadline.month}월 ${deadline.day}일',
+            '(${AppUtils.weekDay2Text(deadline.weekday)})',
+          ].join();
     if (job.isClosed) {
       return ('마감됐어요', date == null ? null : '$date까지');
     }
-    final left = job.daysLeft;
     return switch (job.closing) {
       JobCloseType.onHire => ('채용되면 바로 마감돼요', null),
       JobCloseType.ongoing => ('상시 채용이에요', null),

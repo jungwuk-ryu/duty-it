@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/job_contract.dart';
+import 'package:duty_it/app/core/utils/job_text.dart';
 import 'package:duty_it/app/core/utils/job_welfare.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
 import 'package:duty_it/app/widgets/expandable_text.dart';
@@ -51,7 +52,13 @@ class JobDetailTerms extends StatelessWidget {
                   for (final (index, (label, value)) in rows.indexed)
                     Padding(
                       padding: EdgeInsets.only(top: index == 0 ? 0 : 10),
-                      child: _Term(label: label, value: value),
+                      child: _Term(
+                        label: label,
+                        value: value,
+                        otherwise: label == '고용 형태'
+                            ? contract?.otherwise
+                            : null,
+                      ),
                     ),
                 ],
               ),
@@ -120,10 +127,13 @@ class _PerksState extends State<_Perks> {
 }
 
 class _Term extends StatelessWidget {
-  const _Term({required this.label, required this.value});
+  const _Term({required this.label, required this.value, this.otherwise});
 
   final String label;
   final String value;
+
+  /// The posting's own words, where they say something else.
+  final String? otherwise;
 
   @override
   Widget build(BuildContext context) {
@@ -140,14 +150,27 @@ class _Term extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                height: 1.45,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.45,
+                  ),
+                ),
+                if (otherwise case final words?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: JobDetailCaution(
+                      JobText.inText(words),
+                      fontSize: 13.5,
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

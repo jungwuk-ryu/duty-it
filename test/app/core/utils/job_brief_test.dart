@@ -77,6 +77,40 @@ void main() {
     expect(brief.toAsk, contains('정확한 근무 시간'));
   });
 
+  test('a year\'s pay is not told of a job that is over before it', () {
+    JobBrief brief(String employment) =>
+        JobBrief.of(posting.copyWith(employmentName: employment));
+    expect(brief('기간의 정함이 있는 근로계약 3 개월').payConverted, isNull);
+    expect(brief('기간의 정함이 있는 근로계약 12 개월').payConverted, '1년이면 3,600~3,840만원');
+    // A year's pay says itself what it is for.
+    expect(brief('기간의 정함이 있는 근로계약 3 개월').pay!.converted, isNotNull);
+  });
+
+  test('pay told only in the text is not called missing', () {
+    final brief = JobBrief.of(
+      posting.copyWith(salaryDescription: '', jobCont: '급여 : 월 300만원 이상'),
+    );
+    expect(brief.payText, '급여 : 월 300만원 이상');
+    expect(brief.payOtherwise, isNull);
+    expect(brief.toAsk, isEmpty);
+  });
+
+  test('what the posting tells in two ways is in doubt', () {
+    expect(JobBrief.of(posting).inDoubt, isEmpty);
+    final brief = JobBrief.of(
+      posting.copyWith(
+        careerDescription: '관계없음',
+        receiptCloseDt: '20991231',
+        jobCont:
+            '급여 : 월 280만원\n경력 2년 이상\n고용형태 : 계약직\n'
+            '근무시간 08:30~17:30\n접수기간 : ~ 12.20까지',
+      ),
+    );
+    expect(brief.inDoubt, ['급여', '근무 시간', '경력 조건', '고용 형태', '마감일']);
+    expect(brief.toAsk, isEmpty);
+    expect(brief.closingNote, '본문에는 ‘접수기간 : ~ 12.20까지’');
+  });
+
   test('the department is read where each source has it', () {
     expect(JobBrief.of(posting).duties!.department, '병동');
     expect(

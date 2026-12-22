@@ -79,6 +79,55 @@ class JobDetailSection extends StatelessWidget {
   }
 }
 
+/// A caution next to an answer: that the posting's text says something else,
+/// or what the answer leaves open.
+class JobDetailCaution extends StatelessWidget {
+  const JobDetailCaution(
+    this.text, {
+    super.key,
+    this.fontSize = 14,
+    this.maxLines,
+  });
+
+  final String text;
+  final double fontSize;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: fontSize * .17),
+          child: Icon(
+            Icons.info_outline_rounded,
+            size: fontSize + 1.5,
+            color: colors.icon,
+            applyTextScaling: true,
+          ),
+        ),
+        SizedBox(width: fontSize * .35),
+        Expanded(
+          child: Text(
+            AppUtils.keepWords(text),
+            semanticsLabel: text,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colors.secondaryText,
+              fontSize: fontSize,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// A smaller title inside a [JobDetailSection].
 class JobDetailSubtitle extends StatelessWidget {
   const JobDetailSubtitle(this.text, {super.key});

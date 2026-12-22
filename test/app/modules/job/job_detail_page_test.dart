@@ -324,6 +324,135 @@ void main() {
     expect(controller.calls, ['02-000-0000']);
   });
 
+  testWidgets('a summary of a posting sends to the original for blanks', (
+    tester,
+  ) async {
+    await open(tester, _bare.copyWith(sourceType: JobSourceType.hospital));
+
+    expect(find.text('원문에서 확인'), findsNWidgets(5));
+    expect(find.text('공고에 없음'), findsNothing);
+    expect(find.text('여기에는 없는 내용이에요'), findsOneWidget);
+    expect(find.text('지원하기 전에 공고 원문을 확인해 보세요.'), findsOneWidget);
+    expect(find.text('마감일'), findsOneWidget);
+  });
+
+  testWidgets('a posting that contradicts itself is quoted, not settled', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(
+      tester,
+      _ward.copyWith(
+        workdayWorkhrCont: '평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분',
+        jobCont:
+            '급여 : 월 300만원 이상\n경력 2년 이상\n고용형태 : 계약직\n'
+            '근무시간 08:30~17:30\n접수기간 : ~ 12.30까지',
+      ),
+    );
+
+    // The answers stay what was registered, next to the posting's own words.
+    for (final (label, answer, words) in [
+      ('근무', '09:00 – 18:00', '근무시간 08:30~17:30'),
+      ('경력', '경력무관', '경력 2년 이상'),
+      ('고용 형태', '정규직', '고용형태 : 계약직'),
+    ]) {
+      expect(
+        find.descendant(of: tile(label), matching: findText(answer)),
+        findsOneWidget,
+        reason: label,
+      );
+      expect(
+        find.descendant(of: tile(label), matching: findText('본문에는 ‘$words’')),
+        findsOneWidget,
+        reason: label,
+      );
+      expect(
+        tester.getSemantics(tile(label)).label,
+        allOf(startsWith('$label, $answer'), endsWith('본문에는 ‘$words’')),
+      );
+    }
+    expect(findText('본문에는 ‘급여 : 월 300만원 이상’'), findsOneWidget);
+    expect(findText('본문에는 ‘접수기간 : ~ 12.30까지’'), findsOneWidget);
+
+    // No headline claims what the posting takes back.
+    expect(findText('근무 시간은 확인이 필요해요'), findsOneWidget);
+    expect(findText('경력 조건은 확인이 필요해요'), findsOneWidget);
+    expect(findTextContaining('경력이 없어도'), findsNothing);
+    expect(findText('신입도 지원할 수 있어요'), findsNothing);
+    expect(find.text('공고 안에서 서로 달라요'), findsOneWidget);
+    for (final item in ['급여', '근무 시간', '경력 조건', '고용 형태', '마감일']) {
+      expect(
+        find.descendant(
+          of: section(JobDetailPart.application),
+          matching: find.text(item),
+        ),
+        findsOneWidget,
+        reason: item,
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('what is left out and what is in doubt are asked together', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _ward.copyWith(employmentName: '', jobCont: '급여 : 월 300만원 이상'),
+    );
+
+    expect(find.text('확인이 필요한 내용이에요'), findsOneWidget);
+    expect(find.text('고용 형태'), findsNWidgets(2));
+    expect(find.text('급여 (공고 안에서 서로 달라요)'), findsOneWidget);
+  });
+
+  testWidgets('a deadline far away names its year', (tester) async {
+    await open(
+      tester,
+      _ward.copyWith(receiptCloseDt: '20271231', expiresAt: null),
+    );
+    expect(findText('D-374  2027년 12월 31일(금)까지 · 5명 모집'), findsOneWidget);
+  });
+
+  testWidgets('a deadline that may come sooner says so', (tester) async {
+    await open(tester, _ward.copyWith(jobCont: '접수기간 : 채용시까지'));
+    expect(findText('채용되면 더 일찍 마감될 수 있어요'), findsOneWidget);
+  });
+
+  testWidgets('an old posting still up is not presented as open', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _bare.copyWith(
+        title: '2023년 신규간호사 모집',
+        sourceType: JobSourceType.hospital,
+        receiptCloseDt: '상시채용',
+        postedAt: DateTime(2026, 12, 20),
+        createdAt: DateTime(2026, 12, 20),
+      ),
+    );
+    expect(findText('올라온 지 오래된 공고일 수 있어요. 아직 뽑는지 확인해 보세요.'), findsOneWidget);
+    // Nobody knows when it went up.
+    expect(findText('처음 확인한 날'), findsOneWidget);
+    expect(findText('등록일'), findsNothing);
+  });
+
+  testWidgets('several regions are listed, and lead to no map', (tester) async {
+    await open(tester, _ward.copyWith(location: '서울, 부산, 경기'));
+
+    expect(
+      find.descendant(of: tile('근무지'), matching: findText('서울 외 2곳')),
+      findsOneWidget,
+    );
+    expect(findText('근무 지역이 여러 곳이에요'), findsOneWidget);
+    for (final region in ['서울', '부산', '경기']) {
+      expect(findText(region), findsOneWidget);
+    }
+    expect(find.text('지도에서 보기'), findsNothing);
+    expect(find.text('주소 복사'), findsNothing);
+  });
+
   testWidgets('a posting on its way is not blamed for blanks', (tester) async {
     await open(tester, _bare, isLoading: true);
 

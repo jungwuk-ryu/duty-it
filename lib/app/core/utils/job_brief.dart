@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/job_application.dart';
+import 'package:duty_it/app/core/utils/job_closing.dart';
 import 'package:duty_it/app/core/utils/job_contract.dart';
 import 'package:duty_it/app/core/utils/job_duties.dart';
 import 'package:duty_it/app/core/utils/job_pay.dart';
@@ -18,6 +19,7 @@ class JobBrief {
   const JobBrief._({
     required this.pay,
     required this.payText,
+    required this.payOtherwise,
     required this.hours,
     required this.contract,
     required this.requirements,
@@ -25,15 +27,26 @@ class JobBrief {
     required this.welfare,
     required this.application,
     required this.station,
+    required this.closingNote,
     required this.note,
     required this.toAsk,
+    required this.inDoubt,
     required this.isBare,
   });
 
   final JobPay? pay;
 
+  /// [pay] by the year or the month, unless the job is over before a year is.
+  String? get payConverted =>
+      pay?.period == JobPayPeriod.month && (contract?.endsWithinYear ?? false)
+      ? null
+      : pay?.converted;
+
   /// The pay in the employer's words, when they name no amount.
   final String? payText;
+
+  /// The posting's own words, where they name another amount.
+  final String? payOtherwise;
   final JobWorkHours? hours;
   final JobContract? contract;
   final JobRequirements requirements;
@@ -42,11 +55,17 @@ class JobBrief {
   final JobApplication application;
   final JobStation? station;
 
+  /// What the posting's words add to its deadline.
+  final String? closingNote;
+
   /// What the employer adds at the end.
   final String? note;
 
   /// What the posting leaves out and an applicant has to ask about.
   final List<String> toAsk;
+
+  /// What the posting tells in two ways, so that only the employer knows.
+  final List<String> inDoubt;
 
   /// Whether the posting answers none of the first questions. A bookmark's or
   /// a notification's copy does not, until the whole posting loads.
@@ -54,13 +73,21 @@ class JobBrief {
 
   factory JobBrief.of(JobPosting job) {
     final pay = JobPay.parse(job.salaryDescription);
-    final payText = pay == null ? JobText.block(job.salaryDescription) : null;
+    final payInWords = JobPay.otherwise(
+      pay,
+      '${job.jobCont}\n${job.workdayWorkhrCont}',
+    );
+    final payText = pay != null
+        ? null
+        : JobText.block(job.salaryDescription) ?? payInWords;
+    final payOtherwise = payInWords == payText ? null : payInWords;
     final hours = JobWorkHours.parse(
       job.workdayWorkhrCont,
       title: job.title,
       duties: job.jobCont,
       alsoTyped: [
         job.salaryDescription,
+        job.certificate,
         job.etcPfCond,
         job.etcWelfare,
         job.etcHopeCont,
@@ -70,6 +97,8 @@ class JobBrief {
       job.employmentName.trim().isEmpty
           ? job.employmentTypeText ?? ''
           : job.employmentName,
+      title: job.title,
+      duties: job.jobCont,
     );
     final requirements = JobRequirements.parse(
       career: job.careerDescription,
@@ -80,6 +109,7 @@ class JobBrief {
       computer: job.compAbl,
       preference: job.pfCond,
       otherPreference: job.etcPfCond,
+      duties: job.jobCont,
     );
     final worksNights =
         hours?.patterns.any(
@@ -93,9 +123,11 @@ class JobBrief {
         false;
     final asksOffs = worksNights && !hours!.tellsOffs;
     final asksNights = worksNights && !hours!.tellsNights;
+    final closingNote = JobClosing.note(job);
     return JobBrief._(
       pay: pay,
       payText: payText,
+      payOtherwise: payOtherwise,
       hours: hours,
       contract: contract,
       requirements: requirements,
@@ -117,10 +149,14 @@ class JobBrief {
         documents: job.submitDoc,
       ),
       station: JobStation.parse(job.nearLine, address: job.mapSearchAddress),
+      closingNote: closingNote,
       note: JobText.block(job.etcHopeCont),
       toAsk: [
         if (pay == null && !JobPay.isNamedIn(payText ?? '')) '급여 금액',
-        if (hours == null) '근무 시간' else if (!hours.tellsTimes) '정확한 근무 시간',
+        if (hours == null)
+          '근무 시간'
+        else if (!hours.tellsTimes && !hours.isInDoubt)
+          '정확한 근무 시간',
         if (asksOffs && asksNights)
           '한 달 오프와 나이트 개수'
         else if (asksOffs)
@@ -129,6 +165,13 @@ class JobBrief {
           '한 달 나이트 개수',
         if (contract == null) '고용 형태',
         if (job.closing == JobCloseType.unknown) '마감일',
+      ],
+      inDoubt: [
+        if (payOtherwise != null) '급여',
+        if (hours?.isInDoubt ?? false) '근무 시간',
+        if (requirements.careerOtherwise != null) '경력 조건',
+        if (contract?.otherwise != null) '고용 형태',
+        if (JobClosing.otherEnd(job) != null) '마감일',
       ],
       isBare:
           pay == null &&

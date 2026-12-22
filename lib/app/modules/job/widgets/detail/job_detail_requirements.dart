@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/job_requirements.dart';
+import 'package:duty_it/app/core/utils/job_text.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
 import 'package:duty_it/app/widgets/expandable_text.dart';
 import 'package:duty_it/app/widgets/fact_chip.dart';
@@ -19,6 +20,7 @@ class JobDetailRequirements extends StatelessWidget {
       :requiredText,
       :preferredText,
     ) = requirements;
+    final otherwise = requirements.careerOtherwise;
     final needs = required.isNotEmpty || requiredText != null;
     final helps = preferred.isNotEmpty || preferredText != null;
     return JobDetailSection(
@@ -27,6 +29,8 @@ class JobDetailRequirements extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (otherwise != null) JobDetailCaution(JobText.inText(otherwise)),
+          if (otherwise != null && (needs || helps)) const SizedBox(height: 18),
           if (needs) ...[
             const JobDetailSubtitle('꼭 필요해요'),
             for (final (index, item) in required.indexed)

@@ -20,7 +20,8 @@ class JobDetailRecord extends StatelessWidget {
     final rows = [
       if (category != null) ('직종', category),
       if (related != null && related != category) ('관련 직종', related),
-      if (postedAt != null) ('등록일', postedAt),
+      if (postedAt != null)
+        (job.isPostedAtFirstSeen ? '처음 확인한 날' : '등록일', postedAt),
       if (number != null && job.showsWantedAuthNo) ('구인인증번호', number),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
