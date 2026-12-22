@@ -4,7 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
-enum DuitGlassStyle { regular, selection, compact }
+enum DuitGlassStyle {
+  regular,
+  selection,
+  compact,
+
+  /// Denser glass for the tab bar, which whole pages scroll beneath, so what
+  /// passes under it does not compete with its labels.
+  bar,
+}
 
 /// Shared glass material for chrome and the smaller controls over event posters.
 class DuitGlass extends StatelessWidget {
@@ -65,15 +73,26 @@ class DuitGlass extends StatelessWidget {
     }
 
     final brightness = Theme.of(context).brightness;
+    // Where the glass sits on iOS's clear-to-tinted scale, which also sets
+    // its blur, and the wash it lays over what is behind it.
+    final (tintAmount, tint) = switch (style) {
+      DuitGlassStyle.selection => (
+        .4,
+        dark ? const Color(0x705A606B) : const Color(0x2470747C),
+      ),
+      DuitGlassStyle.bar => (
+        .6,
+        dark ? const Color(0xC8282A30) : const Color(0x99FFFFFF),
+      ),
+      _ => (.2, dark ? const Color(0xA8282A30) : const Color(0x10FFFFFF)),
+    };
     final settings = LiquidGlassSettings.ios27Regular(
       brightness: brightness,
-      tintAmount: selected ? .4 : .2,
+      tintAmount: tintAmount,
     );
     final appearance = LiquidGlassAppearance.ios27Regular(
       brightness: brightness,
-      tint: dark
-          ? (selected ? const Color(0x705A606B) : const Color(0xA8282A30))
-          : (selected ? const Color(0x2470747C) : const Color(0x10FFFFFF)),
+      tint: tint,
     );
     final shape = LiquidRoundedSuperellipse(borderRadius: radius);
 

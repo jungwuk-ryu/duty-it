@@ -65,6 +65,8 @@ dependencies:
   # Keep the prerelease API fixed while validating the shared glass surfaces.
   liquid_glass_renderer: 1.0.0-dev.2
   geolocator: ^14.0.2
+  # Reads the drawings the AI assistant makes, already cleaned by the server.
+  vector_graphics_compiler: ^1.1.19
 
 dev_dependencies:
   flutter_test:

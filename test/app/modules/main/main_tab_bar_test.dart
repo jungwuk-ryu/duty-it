@@ -1,6 +1,7 @@
 import 'dart:ui' show SemanticsRole, Tristate;
 
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,20 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the bar wears the denser glass meant for it', (tester) async {
+    await showBar(tester, []);
+
+    final glass = tester.widget<DuitGlass>(
+      find
+          .descendant(
+            of: find.byType(MainTabBar),
+            matching: find.byType(DuitGlass),
+          )
+          .first,
+    );
+    expect(glass.style, DuitGlassStyle.bar);
+  });
 
   testWidgets('tap, reselect, and refused tab match the active page', (
     tester,

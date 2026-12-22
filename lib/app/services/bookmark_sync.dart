@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_detail_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:get/get.dart';
@@ -13,9 +14,11 @@ import 'package:get/get.dart';
 /// Each list keeps its own copy of a posting, and the bookmark API toggles.
 /// A confirmed result must reach every copy, or a stale icon toggles the
 /// server the opposite way from what the user sees. Siri keeps copies too,
-/// unless the change came from Siri, and so does the schedule widget.
+/// unless the change came from Siri, and so do the schedule widget and the
+/// assistant's answers.
 abstract final class BookmarkSync {
   static void event(int eventId, bool isBookmarked, {bool fromSiri = false}) {
+    AssistantService.noteBookmark('event:$eventId', isBookmarked);
     if (Get.isRegistered<HomeViewController>()) {
       Get.find<HomeViewController>().applyEventBookmark(eventId, isBookmarked);
     }
@@ -41,6 +44,7 @@ abstract final class BookmarkSync {
   }
 
   static void job(int jobId, bool isBookmarked, {bool fromSiri = false}) {
+    AssistantService.noteBookmark('job:$jobId', isBookmarked);
     if (Get.isRegistered<JobViewController>()) {
       Get.find<JobViewController>().applyJobBookmark(jobId, isBookmarked);
     }
@@ -63,6 +67,7 @@ abstract final class BookmarkSync {
   /// Volunteer bookmarks are kept apart from event bookmarks, DU-IT events
   /// posted as volunteering included.
   static void volunteer(int programId, bool isBookmarked) {
+    AssistantService.noteBookmark('volunteer:$programId', isBookmarked);
     if (Get.isRegistered<BookmarkViewController>()) {
       Get.find<BookmarkViewController>().applyVolunteerBookmark(
         programId,
