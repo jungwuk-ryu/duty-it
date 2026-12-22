@@ -30,6 +30,7 @@ class JobDetailFooter extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -88,8 +89,8 @@ class JobDetailFooter extends StatelessWidget {
               padding: const EdgeInsets.only(top: 15),
               child: credit.domain == null
                   ? Text(credit.lead, style: textStyle)
-                  : RichText(
-                      text: TextSpan(
+                  : Text.rich(
+                      TextSpan(
                         style: textStyle,
                         children: [
                           TextSpan(text: credit.lead),

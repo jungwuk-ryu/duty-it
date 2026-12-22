@@ -3,14 +3,20 @@ import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class JobDetailViewController extends GetxController {
   final RxBool isLoading = false.obs;
+
+  /// Whether the whole posting could not be loaded, and the page shows only
+  /// what it was opened with.
+  final RxBool loadFailed = false.obs;
 
   late final Rx<JobPosting> jobRx;
   bool _hasJob = false;
@@ -72,6 +78,7 @@ class JobDetailViewController extends GetxController {
 
   Future<void> loadJobDetail() async {
     isLoading.value = true;
+    loadFailed.value = false;
     // A bookmark toggled while the detail loads is newer than the response.
     var bookmarked = job.isBookmarked;
     var bookmarkTouched = false;
@@ -89,10 +96,8 @@ class JobDetailViewController extends GetxController {
         jobRx.value = bookmarkTouched
             ? detail.copyWith(isBookmarked: job.isBookmarked)
             : detail;
-      } else if (result is RequestFail && kDebugMode) {
-        AppUtils.showSnackBar(
-          result.serverFail?.message ?? '채용 정보를 불러오지 못했습니다.',
-        );
+      } else {
+        loadFailed.value = true;
       }
     } finally {
       await bookmarkChanges.cancel();
@@ -120,6 +125,14 @@ class JobDetailViewController extends GetxController {
     if (!didLaunch) {
       AppUtils.showSnackBar('채용정보 링크를 열지 못했습니다.');
     }
+  }
+
+  /// Calls whoever takes questions about the posting.
+  Future<void> call(String phone) => PhoneCall.to(phone);
+
+  Future<void> copyAddress() async {
+    await Clipboard.setData(ClipboardData(text: job.mapSearchAddress));
+    AppUtils.showSnackBar('주소를 복사했어요.');
   }
 
   Future<void> openWorkLocationMap() async {

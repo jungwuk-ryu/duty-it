@@ -1,0 +1,419 @@
+import 'package:duty_it/app/core/enums/job_source_type.dart';
+import 'package:duty_it/app/core/extensions/job_posting_x.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
+import 'package:duty_it/app/modules/job/views/job_detail_view.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_bottom_bar.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_glance.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_hero.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/skeleton_box.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import '../../../helpers/shown_text.dart';
+
+class _DetailController extends JobDetailViewController {
+  _DetailController(JobPosting job) {
+    jobRx = job.obs;
+  }
+
+  int loads = 0;
+  final calls = <String>[];
+
+  @override
+  // The fixture supplies jobRx without production navigation or Firebase.
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  Future<void> loadJobDetail() async => loads++;
+
+  @override
+  Future<void> call(String phone) async => calls.add(phone);
+}
+
+class _GuestAuth extends AuthService {
+  @override
+  // The fixture needs a guest without production storage or providers.
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  bool isLoggined() => false;
+}
+
+const _statusBar = 62.0;
+
+/// A ward job on Work24 that answers everything but its days off.
+const _ward = JobPosting(
+  id: 7,
+  title: '병동 간호사 채용',
+  companyName: '듀잇병원',
+  companyEmployeeCount: 144,
+  sourceType: JobSourceType.work24,
+  wantedAuthNo: 'K000000000000001',
+  salaryDescription: '연봉 3780만원 이상 ~ 4280만원 이하',
+  careerDescription: '관계없음',
+  educationName: '학력무관',
+  employmentName: '기간의 정함이 없는 근로계약',
+  location: '(12345) 경기도 여주시 듀잇로 1',
+  workdayWorkhrCont:
+      '평일 : D 07:00~15:00\r\nE 15:00~23:00\r\nN 23:00~07:00\r\n'
+      '수습 3개월, 주 5일 근무, 평균근무시간 : 40',
+  jobCont: '- 투약 및 처치\r\n- 환자 상태 관찰',
+  certificate: '간호사',
+  fourIns: '국민연금 고용보험 산재보험 의료보험',
+  retirepay: '퇴직금',
+  etcWelfare: '기숙사,통근버스',
+  rcptMthd: '고용24, 이메일',
+  selMthd: '서류,면접',
+  submitDoc: '이력서,자기소개서',
+  contactTelno: '02-000-0000',
+  collectPsncnt: '5',
+  receiptCloseDt: '20270104',
+);
+
+/// The copy of a posting a bookmark or a notification opens the page with.
+const _bare = JobPosting(id: 8, title: '병동 간호사 채용', companyName: '듀잇병원');
+
+void main() {
+  setUp(() {
+    Get.reset();
+    Get.testMode = true;
+    Get.put<AuthService>(_GuestAuth());
+    JobPostingX.clock = () => DateTime.utc(2026, 12, 22, 4);
+  });
+  tearDown(() {
+    JobPostingX.clock = DateTime.now;
+    Get.reset();
+  });
+
+  Future<_DetailController> open(
+    WidgetTester tester,
+    JobPosting job, {
+    Size size = const Size(402, 874),
+    double textScale = 1,
+    bool isLoading = false,
+    bool hasFailed = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = _DetailController(job)
+      ..isLoading.value = isLoading
+      ..loadFailed.value = hasFailed;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            padding: const EdgeInsets.only(top: _statusBar, bottom: 34),
+            viewPadding: const EdgeInsets.only(top: _statusBar, bottom: 34),
+          ),
+          child: child!,
+        ),
+        home: JobDetailView(controller: controller),
+      ),
+    );
+    if (isLoading) {
+      // The loading bar never settles.
+      await tester.pump(const Duration(seconds: 1));
+    } else {
+      await tester.pumpAndSettle();
+    }
+    return controller;
+  }
+
+  Finder tile(String label) => find.descendant(
+    of: find.byType(JobDetailGlance),
+    matching: find.ancestor(
+      of: find.text(label),
+      matching: find.byType(InkWell),
+    ),
+  );
+
+  Finder section(JobDetailPart part) => find.byWidgetPredicate(
+    (widget) => widget is JobDetailSection && widget.part == part,
+  );
+
+  testWidgets('the first screen answers the first questions', (tester) async {
+    await open(tester, _ward);
+
+    final fold = tester.getRect(find.byType(JobDetailBottomBar)).top;
+    for (final (place, answers) in [
+      (JobDetailHero, ['듀잇병원', '병동 간호사 채용', 'D-13  1월 4일(월)까지 · 5명 모집']),
+      (JobDetailGlance, ['3,780~4,280만원', '3교대', '경력무관', '정규직', '경기 여주시']),
+    ]) {
+      for (final answer in answers) {
+        final shown = find.descendant(
+          of: find.byType(place),
+          matching: findText(answer),
+        );
+        expect(shown, findsOneWidget, reason: answer);
+        expect(tester.getRect(shown).bottom, lessThan(fold), reason: answer);
+      }
+    }
+    expect(find.text('고용24에서 지원하기'), findsOneWidget);
+  });
+
+  testWidgets('an answer opens the part of the page behind it', (tester) async {
+    await open(tester, _ward);
+    final barBottom = tester.getRect(find.byType(AppBar)).bottom;
+
+    await tester.tap(tile('경력'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(section(JobDetailPart.requirements)).top,
+      closeTo(barBottom + 20, 1),
+    );
+  });
+
+  testWidgets('what the pay includes is told with it', (tester) async {
+    const words = '4,400만원(세전, 월 나이트 4개 포함, 퇴직금 별도)';
+    await open(tester, _ward.copyWith(salaryDescription: words));
+
+    expect(findText('4,400만원'), findsOneWidget);
+    expect(findText(words), findsOneWidget);
+    // The words say "세전" themselves.
+    expect(findText('한 달이면 약 366만원'), findsOneWidget);
+  });
+
+  testWidgets('one stretch of hours is not passed off as every shift\'s', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _ward.copyWith(
+        workdayWorkhrCont: '평일 : (근무시간) (오전) 8시 30분 ~ (오후) 5시 30분',
+        jobCont: '병동 간호에 관한 사항(3교대 근무)',
+      ),
+    );
+
+    expect(findText('3교대'), findsOneWidget);
+    expect(findText('3교대로 일해요'), findsOneWidget);
+    expect(findTextContaining('공고에는 08:30 – 17:30만 적혀 있어요.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: section(JobDetailPart.application),
+        matching: find.text('정확한 근무 시간'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('hours a week are told once when there is no more', (
+    tester,
+  ) async {
+    await open(tester, _ward.copyWith(workdayWorkhrCont: '주 40시간 근무'));
+
+    expect(findText('주 40시간'), findsOneWidget);
+    expect(findText('주 40시간 일해요'), findsOneWidget);
+    expect(findText('평균 근무'), findsNothing);
+  });
+
+  testWidgets('a province alone has nothing more to open', (tester) async {
+    await open(tester, _ward.copyWith(location: '경기'));
+
+    expect(findText('경기'), findsOneWidget);
+    expect(tester.widget<InkWell>(tile('근무지')).onTap, isNull);
+    expect(section(JobDetailPart.place), findsNothing);
+  });
+
+  testWidgets('answers read as buttons, shifts as hours', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, _ward);
+
+    for (final (label, answer) in [
+      ('근무', '근무, 3교대, 주 5일 · 주 40시간'),
+      ('경력', '경력, 경력무관, 신입도 지원할 수 있어요'),
+      ('고용 형태', '고용 형태, 정규직'),
+      ('근무지', '근무지, 경기 여주시'),
+    ]) {
+      expect(
+        tester.getSemantics(tile(label)),
+        isSemantics(label: answer, isButton: true, hasTapAction: true),
+      );
+    }
+    await tester.scrollUntilVisible(
+      section(JobDetailPart.duties),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.bySemanticsLabel('데이, 오전 7시부터 오후 3시까지'), findsOneWidget);
+    expect(find.bySemanticsLabel('나이트, 오후 11시부터 오전 7시까지'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('how far it is reads as it is said', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, _ward.copyWith(distanceKm: 1.24));
+
+    expect(findText('내 위치에서 1.2km'), findsOneWidget);
+    expect(
+      tester.getSemantics(tile('근무지')).label,
+      '근무지, 경기 여주시, 내 위치에서 1점2킬로미터',
+    );
+    await tester.scrollUntilVisible(
+      section(JobDetailPart.place),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(findText('내 위치에서 1.2km 거리예요'), findsOneWidget);
+    expect(find.bySemanticsLabel('위치, 내 위치에서 1점2킬로미터 거리예요'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  for (final (workplace, headline) in [
+    ('소화기내과', '소화기내과에서 일해요'),
+    ('내과전담', '내과전담으로 일해요'),
+    ('외과 PA', '외과 PA로 일해요'),
+  ]) {
+    testWidgets('$workplace is told as the place or the role it is', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        _ward.copyWith(
+          sourceType: JobSourceType.hospital,
+          jobCont: '근무지: $workplace\n환자 간호',
+        ),
+      );
+      expect(findText(headline), findsOneWidget);
+    });
+  }
+
+  testWidgets('what the posting leaves out is said, and what to ask', (
+    tester,
+  ) async {
+    final controller = await open(
+      tester,
+      _bare.copyWith(
+        contactTelno: '02-000-0000',
+        location: '경기도 여주시 듀잇로 1',
+        receiptCloseDt: '채용시까지',
+      ),
+    );
+
+    // Pay, hours, career and contract.
+    expect(find.text('공고에 없음'), findsNWidgets(4));
+    expect(tester.widget<InkWell>(tile('근무')).onTap, isNull);
+    expect(tester.widget<InkWell>(tile('근무지')).onTap, isNotNull);
+
+    await Scrollable.ensureVisible(
+      tester.element(find.text('전화하기')),
+      alignment: .5,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('지원하기 전에 물어보세요.'), findsOneWidget);
+    for (final question in ['급여 금액', '근무 시간', '고용 형태']) {
+      expect(
+        find.descendant(
+          of: section(JobDetailPart.application),
+          matching: find.text(question),
+        ),
+        findsOneWidget,
+        reason: question,
+      );
+    }
+    await tester.tap(find.text('전화하기'));
+    expect(controller.calls, ['02-000-0000']);
+  });
+
+  testWidgets('a posting on its way is not blamed for blanks', (tester) async {
+    await open(tester, _bare, isLoading: true);
+
+    expect(find.byType(SkeletonBox), findsWidgets);
+    expect(find.text('공고에 없음'), findsNothing);
+    expect(findTextContaining('공고에 없는 내용'), findsNothing);
+    expect(find.text('공고를 불러오고 있어요'), findsOneWidget);
+  });
+
+  testWidgets('the list\'s copy waits for what it lacks', (tester) async {
+    await open(tester, _ward.copyWith(careerDescription: ''), isLoading: true);
+
+    expect(findText('3교대'), findsOneWidget);
+    expect(
+      find.descendant(of: tile('경력'), matching: find.byType(SkeletonBox)),
+      findsOneWidget,
+    );
+    expect(find.text('공고에 없음'), findsNothing);
+    expect(find.text('공고에 없는 내용이에요'), findsNothing);
+  });
+
+  testWidgets('a posting that did not come can be asked for again', (
+    tester,
+  ) async {
+    final controller = await open(tester, _bare, hasFailed: true);
+
+    expect(find.text('최신 공고 정보를 불러오지 못했어요.'), findsOneWidget);
+    expect(find.text('공고에 없음'), findsNothing);
+    expect(find.text('공고를 불러오지 못했어요'), findsOneWidget);
+
+    await tester.tap(find.text('다시 시도'));
+    expect(controller.loads, 1);
+  });
+
+  testWidgets('the list\'s copy keeps its answers when the rest fails', (
+    tester,
+  ) async {
+    await open(tester, _ward.copyWith(careerDescription: ''), hasFailed: true);
+
+    expect(findText('3교대'), findsOneWidget);
+    expect(find.text('확인하지 못했어요'), findsOneWidget);
+    expect(find.text('고용24에서 지원하기'), findsOneWidget);
+  });
+
+  testWidgets('a closed posting does not invite anyone', (tester) async {
+    await open(tester, _ward.copyWith(receiptCloseDt: '20261219'));
+
+    expect(findText('마감됐어요  12월 19일(토)까지 · 5명 모집'), findsOneWidget);
+    expect(find.text('공고 원문 보기'), findsOneWidget);
+    expect(findTextContaining('바로 지원할 수 있어요'), findsNothing);
+    expect(findText('모집이 끝난 공고예요'), findsOneWidget);
+    expect(find.text('공고에 없는 내용이에요'), findsNothing);
+  });
+
+  testWidgets('the app bar takes the title over from the page', (tester) async {
+    await open(tester, _ward);
+    double shown() => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(shown(), 0);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(shown(), 1);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(shown(), 0);
+  });
+
+  for (final width in [320.0, 402.0, 1024.0]) {
+    for (final textScale in [1.0, 2.0, 3.0]) {
+      testWidgets('nothing overflows at ${width}px and ${textScale}x text', (
+        tester,
+      ) async {
+        await open(tester, _ward, size: Size(width, 874), textScale: textScale);
+        // A page that overflows throws while it is laid out.
+        expect(tester.takeException(), isNull);
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}

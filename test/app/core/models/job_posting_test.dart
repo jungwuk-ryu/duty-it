@@ -48,8 +48,8 @@ void main() {
       expect(job.salaryText, '연봉23,350,156원 이상 ~ 23,350,156원 이하');
       expect(job.locationText, '(48110) 부산광역시 해운대구 세실로 48');
       expect(job.postingUrl, 'https://www.work24.go.kr/example');
-      expect(job.keywordText, '간호, 외래');
-      expect(job.welfareTags, containsAll(['퇴직금', '비급여 항목 할인']));
+      expect(job.keywordList, ['간호', '외래']);
+      expect(job.etcWelfare, '기타(비급여 항목 할인)');
     });
 
     test('keeps normalized work region enum fallback for list responses', () {
@@ -261,7 +261,7 @@ void main() {
       });
 
       expect(job.sourceType, JobSourceType.alio);
-      expect(job.sourceText, '잡알리오');
+      expect(job.sourceType.displayName, '잡알리오');
       expect(
         job.externalPostingUri.toString(),
         'https://job.alio.go.kr/recruitview.do?idx=307980',
@@ -299,7 +299,7 @@ void main() {
       });
 
       expect(job.sourceType, JobSourceType.unknown);
-      expect(job.sourceText, isNull);
+      expect(job.sourceType.displayName, isEmpty);
     });
 
     test('distinguishes ongoing close text from on-hire close text', () {
@@ -315,9 +315,9 @@ void main() {
       });
 
       expect(ongoingJob.closeLabel, '상시채용');
-      expect(ongoingJob.expiresAtText, '상시채용');
+      expect(ongoingJob.closing, JobCloseType.ongoing);
       expect(onHireJob.closeLabel, '채용시 마감');
-      expect(onHireJob.expiresAtText, '채용시 마감');
+      expect(onHireJob.closing, JobCloseType.onHire);
     });
   });
 

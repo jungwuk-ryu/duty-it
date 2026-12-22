@@ -1,60 +1,78 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/enums/job_source_type.dart';
+import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/modules/job/widgets/job_bookmark_button.dart';
-import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/detail_action_bar.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter/services.dart';
 
+/// The bookmark and the way to the posting itself, which is where one
+/// applies.
 class JobDetailBottomBar extends StatelessWidget {
-  final Rx<JobPosting> jobRx;
-  final Future<void> Function() onApplyTap;
-  final bool isApplyEnabled;
-
   const JobDetailBottomBar({
     super.key,
-    required this.jobRx,
-    required this.onApplyTap,
-    required this.isApplyEnabled,
+    required this.job,
+    required this.takesWork24,
+    this.isLoading = false,
+    this.hasFailed = false,
+    required this.onBookmarkTap,
+    required this.onOpenPosting,
   });
+
+  final JobPosting job;
+
+  /// Whether one can apply on Work24, and not only read the posting there.
+  final bool takesWork24;
+
+  /// Whether the posting, and its link with it, is on its way or did not come.
+  final bool isLoading;
+  final bool hasFailed;
+  final VoidCallback onBookmarkTap;
+  final VoidCallback onOpenPosting;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final colors = context.colors;
+    final hasPosting = job.externalPostingUri != null;
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: context.colors.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(32),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
       ),
       child: SafeArea(
         top: false,
         child: AdaptiveContent(
           screenLeft: MediaQuery.paddingOf(context).left,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 12, 32, 12),
-            child: Row(
-              children: [
-                JobBookmarkButton(jobRx: jobRx),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: AppNormalButton(
-                    text: '채용정보 제공사이트로 이동',
-                    color: isApplyEnabled
-                        ? AppColors.main
-                        : context.colors.border,
-                    onTap: onApplyTap,
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: DetailActionBar(
+              isBookmarked: job.isBookmarked,
+              onBookmarkTap: () {
+                HapticFeedback.mediumImpact();
+                onBookmarkTap();
+              },
+              label: _label(hasPosting: hasPosting),
+              icon: hasPosting || isLoading
+                  ? Icons.open_in_new_rounded
+                  : Icons.link_off_rounded,
+              onPressed: hasPosting ? onOpenPosting : null,
             ),
           ),
         ),
       ),
     );
   }
+
+  String _label({required bool hasPosting}) => switch (job.sourceType) {
+    _ when !hasPosting && isLoading => '공고를 불러오고 있어요',
+    _ when !hasPosting && hasFailed => '공고를 불러오지 못했어요',
+    _ when !hasPosting => '공고 링크가 없어요',
+    _ when job.isClosed => '공고 원문 보기',
+    JobSourceType.work24 => takesWork24 ? '고용24에서 지원하기' : '고용24에서 공고 보기',
+    JobSourceType.alio => '잡알리오에서 공고 보기',
+    JobSourceType.saramin => '사람인에서 공고 보기',
+    JobSourceType.hospital => '병원 채용 페이지 보기',
+    JobSourceType.unknown => '공고 원문 보기',
+  };
 }
