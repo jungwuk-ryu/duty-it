@@ -81,10 +81,13 @@ Object? _readHomepage(Map json, String key) =>
     _text(json[key] ?? json['homePg']);
 Object? _readRepresentative(Map json, String key) =>
     _text(json[key] ?? json['reperNm']);
-Object? _readEmployeeCount(Map json, String key) {
-  final value = json[key] ?? json['totPsncnt'];
-  return value is num && value > 0 ? value : null;
-}
+Object? _readEmployeeCount(Map json, String key) =>
+    companyEmployees(json[key] ?? json['totPsncnt']);
+
+/// How many people work at a company, or null when it did not say. More than
+/// the largest hospitals have is the count of the group that owns it.
+int? companyEmployees(Object? value) =>
+    value is num && value > 0 && value <= 12000 ? value.toInt() : null;
 
 /// Server text comes untrimmed, and an empty value means none.
 Object? _text(Object? value) {

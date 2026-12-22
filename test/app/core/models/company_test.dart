@@ -48,6 +48,17 @@ void main() {
       expect(company.isBookmarked, isFalse);
     });
 
+    test('a head count no hospital has reads as unknown', () {
+      expect(
+        Company.fromJson({'id': 5, 'totPsncnt': 19760}).employeeCount,
+        isNull,
+      );
+      expect(
+        Company.fromJson({'id': 5, 'totPsncnt': 9800}).employeeCount,
+        9800,
+      );
+    });
+
     test('blank text and a zero head count read as unknown', () {
       final company = Company.fromJson({
         'id': 4,

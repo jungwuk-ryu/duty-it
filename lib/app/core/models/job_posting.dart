@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/job_salary_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'job_posting.freezed.dart';
@@ -144,8 +145,9 @@ Object? _readCompanyBookmarked(Map json, String key) {
 }
 
 Object? _readCompanyEmployeeCount(Map json, String key) {
-  final value = json[key] ?? _nestedJsonValue(json, 'company', 'totPsncnt');
-  return value is num && value > 0 ? value : null;
+  return companyEmployees(
+    json[key] ?? _nestedJsonValue(json, 'company', 'totPsncnt'),
+  );
 }
 
 Object? _readCompanyAddress(Map json, String key) {
