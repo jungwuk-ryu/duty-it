@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/job_salary_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'job_posting.freezed.dart';
@@ -41,7 +42,7 @@ abstract class JobPosting with _$JobPosting {
     String companyIndustry,
     @JsonKey(readValue: _readJobCategory) @Default('') String jobCategory,
     @Default('') String relJobsNm,
-    @Default('') String jobCont,
+    @JsonKey(readValue: _readDecoded) @Default('') String jobCont,
     @Default('') String receiptCloseDt,
     @JsonKey(readValue: _readEmploymentName) @Default('') String employmentName,
     @JsonKey(readValue: _readLocation) @Default('') String location,
@@ -98,6 +99,9 @@ abstract class JobPosting with _$JobPosting {
     @JsonKey(readValue: _readCompanyBookmarked)
     @Default(false)
     bool isCompanyBookmarked,
+
+    /// How many people work there, when the company told Work24.
+    @JsonKey(readValue: _readCompanyEmployeeCount) int? companyEmployeeCount,
     DateTime? createdAt,
     DateTime? updatedAt,
 
@@ -122,6 +126,8 @@ Object? _readTitle(Map json, String key) {
   );
 }
 
+Object? _readDecoded(Map json, String key) => _decodeHtmlEntities(json[key]);
+
 Object? _readCompanyName(Map json, String key) {
   // The calendar's posting names its company at the top level.
   return _cleanJsonString(
@@ -136,6 +142,12 @@ Object? _readCompanyId(Map json, String key) {
 
 Object? _readCompanyBookmarked(Map json, String key) {
   return json[key] ?? _nestedJsonValue(json, 'company', 'isBookmarked');
+}
+
+Object? _readCompanyEmployeeCount(Map json, String key) {
+  return companyEmployees(
+    json[key] ?? _nestedJsonValue(json, 'company', 'totPsncnt'),
+  );
 }
 
 Object? _readCompanyAddress(Map json, String key) {

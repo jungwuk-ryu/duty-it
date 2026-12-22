@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/utils/address_text.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:flutter/widgets.dart';
 
@@ -33,15 +34,10 @@ abstract final class CompanyText {
   static String? region(Company company) {
     if (company.address.isEmpty) return null;
     final region = JobListSummary.location(company.address);
-    return region == '근무지 미정' ? null : region;
+    return region == '근무지 미등록' ? null : region;
   }
 
-  /// The address without the postal code that leads some of them, which
-  /// reads as noise on screen and confuses map searches.
-  static String address(Company company) =>
-      company.address.replaceFirst(_postalCode, '').trim();
-
-  static final _postalCode = RegExp(r'^(?:\(\d{5}\)|\d{5})\s*');
+  static String address(Company company) => AddressText.tidy(company.address);
 
   /// Industry and region, the line under a company's name in lists.
   static String meta(Company company) => [

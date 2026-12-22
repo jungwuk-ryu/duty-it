@@ -14,9 +14,7 @@ class JobDetailMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = imageUrl;
-    if (url == null || !_looksLikeImageUrl(url)) {
-      return const SizedBox.shrink();
-    }
+    if (url == null || !isImage(url)) return const SizedBox.shrink();
 
     return AspectRatio(
       aspectRatio: _mediaAspectRatio,
@@ -31,8 +29,9 @@ class JobDetailMedia extends StatelessWidget {
     );
   }
 
-  bool _looksLikeImageUrl(String url) {
-    final uri = Uri.tryParse(url);
+  /// Whether [url], a posting's attachment, is a picture to show.
+  static bool isImage(String? url) {
+    final uri = Uri.tryParse(url ?? '');
     if (uri == null || !uri.hasScheme) return false;
     final path = uri.path.toLowerCase();
     return path.endsWith('.png') ||

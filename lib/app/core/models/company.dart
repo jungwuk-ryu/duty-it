@@ -81,14 +81,20 @@ Object? _readHomepage(Map json, String key) =>
     _text(json[key] ?? json['homePg']);
 Object? _readRepresentative(Map json, String key) =>
     _text(json[key] ?? json['reperNm']);
-Object? _readEmployeeCount(Map json, String key) {
-  final value = json[key] ?? json['totPsncnt'];
-  return value is num && value > 0 ? value : null;
-}
+Object? _readEmployeeCount(Map json, String key) =>
+    companyEmployees(json[key] ?? json['totPsncnt']);
 
-/// Server text comes untrimmed, and an empty value means none.
+/// How many people work at a company, or null when it did not say. More than
+/// the largest hospitals have is the count of the group that owns it.
+int? companyEmployees(Object? value) =>
+    value is num && value > 0 && value <= 12000 ? value.toInt() : null;
+
+/// Server text comes untrimmed, and an empty value, or a mere "." or "-",
+/// means none.
 Object? _text(Object? value) {
   if (value is! String) return value?.toString();
   final trimmed = value.trim().replaceAll(RegExp(r'\s+'), ' ');
-  return trimmed.isEmpty ? null : trimmed;
+  return _letterOrDigit.hasMatch(trimmed) ? trimmed : null;
 }
+
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);

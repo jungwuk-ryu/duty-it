@@ -22,89 +22,93 @@ class JobDetailFooter extends StatelessWidget {
       height: 1.40,
     );
 
+    final source = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '정보출처',
+          style: TextStyle(
+            color: context.colors.text,
+            fontSize: 9,
+            fontWeight: FontWeight.w400,
+            height: 1.60,
+          ),
+        ),
+        const SizedBox(height: 7),
+        if (isWork24)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Image.asset(
+              Assets.icons.work24.path,
+              width: 79,
+              height: 22,
+              fit: BoxFit.contain,
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: context.colors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: context.colors.border),
+            ),
+            child: Text(
+              sourceName,
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                height: 1.40,
+              ),
+            ),
+          ),
+      ],
+    );
+    final notice = credit.domain == null
+        ? Text(credit.lead, style: textStyle)
+        : Text.rich(
+            TextSpan(
+              style: textStyle,
+              children: [
+                TextSpan(text: credit.lead),
+                TextSpan(
+                  text: '(${credit.domain})\n',
+                  style: TextStyle(color: context.colors.link),
+                ),
+                TextSpan(text: credit.tail),
+              ],
+            ),
+          );
+
     return Container(
       width: double.infinity,
       color: context.colors.subtleSurface,
       padding: const EdgeInsets.fromLTRB(28, 11, 28, 22),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '정보출처',
-                style: TextStyle(
-                  color: context.colors.text,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w400,
-                  height: 1.60,
-                ),
-              ),
-              const SizedBox(height: 7),
-              if (isWork24)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Image.asset(
-                    Assets.icons.work24.path,
-                    width: 79,
-                    height: 22,
-                    fit: BoxFit.contain,
-                  ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.colors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: context.colors.border),
-                  ),
-                  child: Text(
-                    sourceName,
-                    style: TextStyle(
-                      color: context.colors.text,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      height: 1.40,
-                    ),
+      // Large text leaves no room for the notice beside its source.
+      child: MediaQuery.textScalerOf(context).scale(10) > 13
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [source, const SizedBox(height: 10), notice],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                source,
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 15),
+                    child: notice,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 15),
-              child: credit.domain == null
-                  ? Text(credit.lead, style: textStyle)
-                  : RichText(
-                      text: TextSpan(
-                        style: textStyle,
-                        children: [
-                          TextSpan(text: credit.lead),
-                          TextSpan(
-                            text: '(${credit.domain})\n',
-                            style: TextStyle(color: context.colors.link),
-                          ),
-                          TextSpan(text: credit.tail),
-                        ],
-                      ),
-                    ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -129,6 +133,11 @@ class JobDetailFooter extends StatelessWidget {
         ),
         JobSourceType.saramin => (
           lead: '사람인에서 제공된 채용 정보입니다.',
+          domain: null,
+          tail: '',
+        ),
+        JobSourceType.hospital => (
+          lead: '병원 채용 페이지에 올라온 공고예요. 지원하기 전에 원문을 확인해 주세요.',
           domain: null,
           tail: '',
         ),

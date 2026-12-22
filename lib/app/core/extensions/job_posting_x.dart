@@ -2,7 +2,9 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/address_text.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:flutter/material.dart';
 
 extension JobPostingX on JobPosting {
@@ -66,6 +68,25 @@ extension JobPostingX on JobPosting {
     };
   }
 
+  /// How applications end. Unknown when the posting does not say.
+  JobCloseType get closing {
+    final receiptCloseDate = _receiptCloseDateText;
+    if (receiptCloseDate == null) {
+      return closeType == JobCloseType.unknown && expiresAt != null
+          ? JobCloseType.fixed
+          : closeType;
+    }
+    if (_isOngoingText(receiptCloseDate)) return JobCloseType.ongoing;
+    if (_isOnHireText(receiptCloseDate)) return JobCloseType.onHire;
+    return deadline == null ? JobCloseType.unknown : JobCloseType.fixed;
+  }
+
+  /// Days until [deadline]: 0 on the day itself, below zero after it.
+  int? get daysLeft {
+    final deadline = this.deadline;
+    return deadline == null ? null : _daysUntil(deadline);
+  }
+
   String get locationText {
     final rawLocation = _cleanInline(location);
     if (rawLocation != null) return rawLocation;
@@ -77,10 +98,12 @@ extension JobPostingX on JobPosting {
     return '$region $workDistrict';
   }
 
+  /// The regions of a posting that is open in several, and has no address.
+  List<String> get workplaces => JobListSummary.places(locationText);
+
   String get mapSearchAddress {
-    final address = _stripLeadingPostalCode(locationText);
-    if (address.isEmpty) return '';
-    return address;
+    if (workplaces.isNotEmpty) return '';
+    return AddressText.tidy(locationText);
   }
 
   String get closeLabel {
@@ -116,7 +139,7 @@ extension JobPostingX on JobPosting {
       case JobCloseType.unknown:
         final targetDate = expiresAt;
         if (targetDate == null) {
-          return '상시채용';
+          return '마감일 미등록';
         }
 
         final diff = _daysUntil(targetDate);
@@ -142,44 +165,35 @@ extension JobPostingX on JobPosting {
         _cleanInline(employmentType?.displayName ?? '');
   }
 
-  String? get sourceText {
-    final text = sourceType.displayName;
-    return text.isEmpty ? null : text;
-  }
-
   String? get postedAtText {
     final date = postedAt;
     if (date == null) return null;
     return _formatDotDate(date);
   }
 
-  String? get expiresAtText {
-    final receiptCloseDate = _receiptCloseDateText;
-    if (receiptCloseDate != null) {
-      if (_isOngoingText(receiptCloseDate)) {
-        return '상시채용';
-      }
-
-      if (_isOnHireText(receiptCloseDate)) {
-        return '채용시 마감';
-      }
-
-      final parsedDate = _parseReceiptCloseDate(receiptCloseDate);
-      return parsedDate == null ? receiptCloseDate : _formatDotDate(parsedDate);
-    }
-
-    switch (closeType) {
-      case JobCloseType.onHire:
-        return '채용시 마감';
-      case JobCloseType.ongoing:
-        return '상시채용';
-      case JobCloseType.fixed:
-      case JobCloseType.unknown:
-        final date = expiresAt;
-        if (date == null) return null;
-        return _formatDotDate(date);
-    }
+  /// Days since it was posted, or null when nobody knows.
+  int? get daysPosted {
+    final date = postedAt;
+    return date == null ? null : -_daysUntil(date);
   }
+
+  /// Whether [postedAt] is only the day a hospital's page was first read.
+  /// Many of those pages do not say when a posting went up.
+  bool get isPostedAtFirstSeen {
+    final posted = postedAt;
+    final created = createdAt;
+    return sourceType == JobSourceType.hospital &&
+        posted != null &&
+        created != null &&
+        DateUtils.dateOnly(created)
+                .difference(DateUtils.dateOnly(posted))
+                .inDays <=
+            1;
+  }
+
+  /// Whether the server has all of what the posting says. The others are
+  /// summaries, so what they lack may still be in the original.
+  bool get isWhole => sourceType == JobSourceType.work24;
 
   String? get jobCategoryText {
     return _cleanInline(jobCategory);
@@ -216,84 +230,20 @@ extension JobPostingX on JobPosting {
 
   String? get relatedJobText => _cleanInline(relJobsNm);
 
-  String? get jobContentText => _cleanMultiline(jobCont);
-
-  String? get keywordText {
-    final keywords = keywordList
-        .map(_cleanInline)
-        .whereType<String>()
-        .where((keyword) => keyword.isNotEmpty)
-        .toList();
-    if (keywords.isNotEmpty) return keywords.join(', ');
-    return relatedJobText;
-  }
-
-  String? get majorText => _cleanInline(major);
-
-  String? get foreignLanguageText => _cleanInline(forLang);
-
-  String? get certificateText => _cleanInline(certificate);
-
-  String? get militaryServiceText => _cleanInline(mltsvcExcHope);
-
-  String? get computerAbilityText => _cleanInline(compAbl);
-
-  String? get preferredConditionText => _cleanInline(pfCond);
-
-  String? get etcPreferredConditionText => _cleanMultiline(etcPfCond);
-
-  String? get selectionMethodText => _cleanInline(selMthd);
-
-  String? get receiptMethodText => _cleanInline(rcptMthd);
-
-  String? get submitDocumentText => _cleanInline(submitDoc);
-
-  String? get etcHopeText => _cleanMultiline(etcHopeCont);
-
-  String? get nearLineText => _cleanInline(nearLine);
-
-  String? get workTimeText => _cleanMultiline(workdayWorkhrCont);
-
-  String? get workTypeText {
-    final text = workTimeText;
-    if (text == null) return null;
-    final match = RegExp(r'주\s*\d+\s*일\s*근무').firstMatch(text);
-    return match?.group(0)?.replaceAll(RegExp(r'\s+'), ' ');
-  }
-
-  String? get fourInsText => _cleanInline(fourIns);
-
-  String? get retirePayText => _cleanInline(retirepay);
-
-  String? get etcWelfareText => _cleanMultiline(etcWelfare);
-
-  String? get disabilityConvenienceText => _cleanInline(disableCvntl);
-
   String? get companyAddressText => _cleanInline(companyAddress);
 
   String? get companyBusinessText => _cleanInline(companyBusiness);
 
   String? get chargerDepartmentText => _cleanInline(empChargerDpt);
 
-  String? get contactTelnoText => _cleanInline(contactTelno);
+  /// Some numbers come with zeros where they have no area code:
+  /// "0000-1544-0000".
+  String? get contactTelnoText =>
+      _cleanInline(contactTelno.replaceFirst(RegExp(r'^\s*0000-(?=\d)'), ''));
 
   String? get chargerFaxNoText => _cleanInline(chargerFaxNo);
 
   String? get attachFileUrlText => _cleanInline(attachFileUrl);
-
-  List<String> get welfareTags {
-    final tags = <String>[];
-    for (final value in [
-      retirePayText,
-      etcWelfareText,
-      disabilityConvenienceText,
-    ]) {
-      if (value == null || _isEmptyInformation(value)) continue;
-      tags.addAll(_splitTagText(value));
-    }
-
-    return tags.toSet().toList();
-  }
 
   String? get _receiptCloseDateText => _cleanInline(receiptCloseDt);
 
@@ -334,12 +284,8 @@ extension JobPostingX on JobPosting {
     return normalized == 'work24.go.kr' || normalized.endsWith('.work24.go.kr');
   }
 
-  static String _stripLeadingPostalCode(String value) {
-    return value.replaceFirst(RegExp(r'^\(\s*\d{5}\s*\)\s*'), '').trim();
-  }
-
   static bool _isOnHireText(String value) {
-    return value.contains('채용시');
+    return value.replaceAll(' ', '').contains('채용시');
   }
 
   static bool _isOngoingText(String value) {
@@ -361,7 +307,9 @@ extension JobPostingX on JobPosting {
     final day = int.tryParse(compact.substring(6, 8));
     if (year == null || month == null || day == null) return null;
 
-    return DateTime(year, month, day);
+    // November 31 does not exist, and must not read as December 1.
+    final date = DateTime(year, month, day);
+    return date.month == month && date.day == day ? date : null;
   }
 
   static String? _cleanInline(String? value) {
@@ -377,37 +325,8 @@ extension JobPostingX on JobPosting {
     return cleaned;
   }
 
-  static String? _cleanMultiline(String? value) {
-    final cleaned = value
-        ?.replaceAll('\r\n', '\n')
-        .replaceAll('\r', '\n')
-        .split('\n')
-        .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
-        .where((line) => line.isNotEmpty)
-        .join('\n');
-    if (cleaned == null || cleaned.isEmpty || _isEmptyInformation(cleaned)) {
-      return null;
-    }
-
-    return cleaned;
-  }
-
   static bool _isEmptyInformation(String value) {
     final normalized = value.replaceAll(RegExp(r'[\s,()/-]'), '');
     return normalized.isEmpty || normalized == '없음' || normalized == '해당없음';
-  }
-
-  static List<String> _splitTagText(String value) {
-    final normalized = value
-        .replaceAll('기타(', '')
-        .replaceAll(')', '')
-        .replaceAll('/', ',')
-        .replaceAll('\n', ',');
-    return normalized
-        .split(',')
-        .map(_cleanInline)
-        .whereType<String>()
-        .where((tag) => tag.isNotEmpty)
-        .toList();
   }
 }

@@ -48,6 +48,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.calendarBlue,
     required this.calendarGreen,
     required this.positive,
+    required this.shiftDay,
+    required this.shiftEvening,
+    required this.shiftNight,
   });
 
   final Color canvas;
@@ -73,6 +76,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// An open or positive state, such as applications that have opened.
   final Color positive;
 
+  /// The hours of a day, evening and night shift. Told apart by people with
+  /// color blindness too, but always beside the shift's name.
+  final Color shiftDay;
+  final Color shiftEvening;
+  final Color shiftNight;
+
   static const light = AppPalette(
     canvas: AppColors.white,
     surface: AppColors.white,
@@ -92,6 +101,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarBlue: AppColors.cal3,
     calendarGreen: Color(0xFFE2F5EA),
     positive: Color(0xFF0E7C4B),
+    shiftDay: Color(0xFFE79A1F),
+    shiftEvening: Color(0xFFD65C82),
+    shiftNight: Color(0xFF4A5CC5),
   );
 
   static const dark = AppPalette(
@@ -113,6 +125,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarBlue: Color(0xFF243A4C),
     calendarGreen: Color(0xFF1F3A2C),
     positive: Color(0xFF5CD49B),
+    shiftDay: Color(0xFFCB8B22),
+    shiftEvening: Color(0xFFD65F84),
+    shiftNight: Color(0xFF7180E3),
   );
 
   @override
@@ -135,6 +150,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? calendarBlue,
     Color? calendarGreen,
     Color? positive,
+    Color? shiftDay,
+    Color? shiftEvening,
+    Color? shiftNight,
   }) => AppPalette(
     canvas: canvas ?? this.canvas,
     surface: surface ?? this.surface,
@@ -154,6 +172,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarBlue: calendarBlue ?? this.calendarBlue,
     calendarGreen: calendarGreen ?? this.calendarGreen,
     positive: positive ?? this.positive,
+    shiftDay: shiftDay ?? this.shiftDay,
+    shiftEvening: shiftEvening ?? this.shiftEvening,
+    shiftNight: shiftNight ?? this.shiftNight,
   );
 
   @override
@@ -178,6 +199,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       calendarBlue: Color.lerp(calendarBlue, other.calendarBlue, t)!,
       calendarGreen: Color.lerp(calendarGreen, other.calendarGreen, t)!,
       positive: Color.lerp(positive, other.positive, t)!,
+      shiftDay: Color.lerp(shiftDay, other.shiftDay, t)!,
+      shiftEvening: Color.lerp(shiftEvening, other.shiftEvening, t)!,
+      shiftNight: Color.lerp(shiftNight, other.shiftNight, t)!,
     );
   }
 }

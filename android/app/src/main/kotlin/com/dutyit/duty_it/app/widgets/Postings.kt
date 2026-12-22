@@ -29,8 +29,10 @@ internal data class Posting(
     val organization: String,
     val place: String,
     val facility: Facility,
-    /** Null for a posting open until it hires. */
+    /** Null for a posting that names no last day. */
     val deadline: Long?,
+    /** What it says instead, as "채용 시까지". Older versions did not keep it. */
+    val openEnd: String?,
     val postedAt: Long?,
     val createdAt: Long?,
 ) {
@@ -47,8 +49,8 @@ internal data class Posting(
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("title", title).put("organization", organization).put("place", place)
-        .put("facility", facility.code).put("deadline", deadline).put("postedAt", postedAt)
-        .put("createdAt", createdAt)
+        .put("facility", facility.code).put("deadline", deadline).put("openEnd", openEnd)
+        .put("postedAt", postedAt).put("createdAt", createdAt)
 
     companion object {
         const val NEWS_DAYS = 7
@@ -61,6 +63,7 @@ internal data class Posting(
                 place = json.text("place").orEmpty(),
                 facility = Facility.parse(json.text("facility")).firstOrNull() ?: return null,
                 deadline = json.number("deadline"),
+                openEnd = json.text("openEnd"),
                 postedAt = json.number("postedAt"),
                 createdAt = json.number("createdAt"),
             )
@@ -82,6 +85,7 @@ internal data class Posting(
                 place = WidgetText.place(location(json)),
                 facility = Facility.of(name, title, company?.text("indTpCdNm").orEmpty()),
                 deadline = deadline,
+                openEnd = if (deadline == null) openEnd(json) else null,
                 postedAt = json.time("postedAt"),
                 createdAt = json.time("createdAt"),
             )
@@ -96,6 +100,21 @@ internal data class Posting(
             val day = SeoulTime.compactDate(text) ?: return null
             // The server's date may have the time the source's lacks.
             return if (expiry != null && SeoulTime.daysUntil(expiry, day) == 0) expiry else day
+        }
+
+        /** What a posting without a last day says instead: the app's `closeLabel`. */
+        private fun openEnd(json: JSONObject): String {
+            val text = inline(json.text("receiptCloseDt"))
+                ?: return when (json.text("closeType")) {
+                    "ON_HIRE" -> "채용 시까지"
+                    "ONGOING" -> "상시 채용"
+                    else -> "마감일 미등록"
+                }
+            return when {
+                "상시" in text -> "상시 채용"
+                "채용시" in text -> "채용 시까지"
+                else -> text
+            }
         }
 
         /** The app's `locationText`: the address, else the region and district. */
@@ -240,7 +259,7 @@ internal data class PostingsFace(
         val name: String,
         /** Whose, and where. */
         val place: String,
-        /** "12.31까지", or "채용 시까지". */
+        /** "12.31까지", or "채용 시까지" for one without a last day. */
         val until: String,
         val deadline: Long?,
         val daysLeft: Int?,
@@ -355,7 +374,7 @@ internal data class PostingsFace(
                 name = if (hidesName) plain else posting.organization.ifEmpty { posting.title },
                 place = if (hidesName) "" else listOf(posting.organization, posting.place)
                     .filter(String::isNotEmpty).joinToString(" · "),
-                until = posting.deadline?.let { "${SeoulTime.shortDay(it)}까지" } ?: "채용 시까지",
+                until = posting.deadline?.let { "${SeoulTime.shortDay(it)}까지" } ?: posting.openEnd.orEmpty(),
                 deadline = posting.deadline,
                 daysLeft = posting.deadline?.let { SeoulTime.daysUntil(it, now) },
             )

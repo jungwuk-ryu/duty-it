@@ -1,28 +1,38 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
-import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/modules/company/widgets/company_link_card.dart';
+import 'package:duty_it/app/core/utils/job_brief.dart';
+import 'package:duty_it/app/modules/company/widgets/company_wash.dart';
 import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
+import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_application.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_bottom_bar.dart';
-import 'package:duty_it/app/widgets/info_chip_wrap.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_duties.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_footer.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_info_row.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_glance.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_hero.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_hours.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_media.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_place.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_record.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_requirements.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_summary_card.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_tab_bar.dart';
-import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
+import 'package:duty_it/app/modules/job/widgets/detail/job_detail_terms.dart';
+import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_actions_menu.dart';
-import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
-import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
+/// A job posting, led by the answers people open it for: what it pays, when
+/// one works, whom it takes, on what contract and where. The employer's own
+/// words follow in the parts those answers lead to.
 class JobDetailView extends StatefulWidget {
   const JobDetailView({super.key, this.controller});
 
@@ -38,13 +48,30 @@ class JobDetailView extends StatefulWidget {
 class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   late final String _tag = 'job-detail-${identityHashCode(this)}';
   late final JobDetailViewController controller;
-  final ScrollController _scrollController = ScrollController();
-  final List<GlobalKey> _sectionKeys = List.generate(4, (_) => GlobalKey());
-  int _selectedTabIndex = 0;
+  final _scroll = ScrollController();
   final _actionsKey = GlobalKey();
+  final _heroKey = GlobalKey();
+  final _partKeys = {
+    for (final part in JobDetailPart.values) part: GlobalKey(),
+  };
+
+  /// The app bar takes over the title once the page's own is gone.
+  final _titleShown = ValueNotifier(false);
 
   // Siri acts on this posting while the page shows it ("bookmark this").
   SiriScreen? _siriScreen;
+
+  JobPosting? _read;
+  late JobBrief _brief;
+
+  /// [job] read for its answers, once for each version of it.
+  JobBrief _briefOf(JobPosting job) {
+    if (!identical(job, _read)) {
+      _read = job;
+      _brief = JobBrief.of(job);
+    }
+    return _brief;
+  }
 
   @override
   void initState() {
@@ -54,13 +81,15 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
     if (controller.hasJob) {
       _siriScreen = SiriBridgeService.current?.showJobPosting(controller.jobRx);
     }
+    _scroll.addListener(_onScroll);
   }
 
   @override
   void dispose() {
     final siriScreen = _siriScreen;
     if (siriScreen != null) SiriBridgeService.current?.hideScreen(siriScreen);
-    _scrollController.dispose();
+    _scroll.dispose();
+    _titleShown.dispose();
     if (widget.controller == null) {
       Get.delete<JobDetailViewController>(tag: _tag);
     }
@@ -71,6 +100,54 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   @override
   void onSignedIn() => controller.loadJobDetail();
 
+  bool _willShowTitle = false;
+
+  // The hero has moved only once the frame of this scroll is laid out.
+  void _onScroll() {
+    if (_willShowTitle) return;
+    _willShowTitle = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _willShowTitle = false;
+      if (mounted) _showTitle();
+    });
+  }
+
+  void _showTitle() {
+    final hero = _heroKey.currentContext;
+    final box = hero?.findRenderObject();
+    if (hero == null || box is! RenderBox || !box.hasSize) return;
+    // The deadline still shows under the title when the bar covers it.
+    final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+    _titleShown.value = bottom < MediaQuery.paddingOf(hero).top + 36;
+  }
+
+  Future<void> _toggleBookmark() =>
+      Get.find<JobViewController>().onBookmarkButtonClick(controller.jobRx);
+
+  /// Brings [part] up under the app bar.
+  void _open(JobDetailPart part) {
+    final section = _partKeys[part]?.currentContext;
+    final box = section?.findRenderObject();
+    if (section == null || box is! RenderBox || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final offset =
+        (RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset -
+                MediaQuery.paddingOf(section).top -
+                20)
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(section)) {
+      _scroll.jumpTo(offset);
+      return;
+    }
+    unawaited(
+      _scroll.animateTo(
+        offset,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final layout = DuoLayoutData.of(context);
@@ -80,13 +157,20 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
         ? (sideWidth > media.padding.left ? sideWidth : media.padding.left)
         : media.padding.left;
     return DuitDetailScaffold(
-      title: Obx(() => Text(controller.job.title)),
+      title: ValueListenableBuilder(
+        valueListenable: _titleShown,
+        builder: (context, shown, title) => AnimatedOpacity(
+          opacity: shown ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: title,
+        ),
+        child: Obx(() => Text(controller.job.title)),
+      ),
       actions: Obx(
         () => JobActionsMenu(
           key: _actionsKey,
           job: controller.job,
-          onBookmarkTap: () => Get.find<JobViewController>()
-              .onBookmarkButtonClick(controller.jobRx),
+          onBookmarkTap: _toggleBookmark,
         ),
       ),
       onBack: Get.back,
@@ -98,405 +182,205 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
           right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
         ),
-        child: AdaptiveContent(
-          screenLeft: contentLeft,
-          child: Obx(() {
-            final job = controller.job;
-
-            return Stack(
-              children: [
-                NotificationListener<ScrollNotification>(
-                  onNotification: _handleScrollNotification,
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    slivers: [
-                      const _AppBarInset(),
-                      SliverToBoxAdapter(
-                        child: _HeaderContent(
-                          job: job,
-                          company: controller.company,
-                          onCompanyTap: controller.openCompany,
-                        ),
-                      ),
-                      JobDetailTabHeader(
-                        selectedIndex: _selectedTabIndex,
-                        onTap: _scrollToSection,
-                      ),
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            JobDetailMedia(imageUrl: job.attachFileUrlText),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _section(0, _buildRecruitmentSection(job)),
-                                  _section(1, _buildWorkConditionSection(job)),
-                                  _section(2, _buildPreferenceSection(job)),
-                                  _section(3, _buildWelfareSection(job)),
-                                  _buildEtcSection(job),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: JobDetailFooter(sourceType: job.sourceType),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (controller.isLoading.value)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    // Sit below the app bar the content scrolls under.
-                    child: Builder(
-                      builder: (context) => Padding(
-                        padding: EdgeInsets.only(
-                          top: MediaQuery.paddingOf(context).top,
-                        ),
-                        child: LinearProgressIndicator(
-                          minHeight: 2,
-                          color: context.colors.accent,
-                          backgroundColor: context.colors.mutedSurface,
-                        ),
+        // The scaffold gives the app bar's height as the top padding.
+        child: Builder(
+          builder: (context) {
+            final top = MediaQuery.paddingOf(context).top;
+            return Obx(
+              () => Stack(
+                children: [
+                  _page(top: top, contentLeft: contentLeft),
+                  if (controller.isLoading.value)
+                    Positioned(
+                      top: top,
+                      left: 0,
+                      right: 0,
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        color: context.colors.accent,
+                        backgroundColor: context.colors.mutedSurface,
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
-          }),
+          },
         ),
       ),
       bottomNavigationBar: Obx(
         () => JobDetailBottomBar(
-          jobRx: controller.jobRx,
-          onApplyTap: controller.openPostingUrl,
-          isApplyEnabled: controller.job.externalPostingUri != null,
+          job: controller.job,
+          takesWork24: _briefOf(controller.job).application.takesWork24,
+          isLoading: controller.isLoading.value,
+          hasFailed: controller.loadFailed.value,
+          onBookmarkTap: _toggleBookmark,
+          onOpenPosting: controller.openPostingUrl,
         ),
       ),
     );
   }
 
-  void _scrollToSection(int index) {
-    setState(() => _selectedTabIndex = index);
-    final context = _sectionKeys[index].currentContext;
-    final section = context?.findRenderObject();
-    if (context == null ||
-        section is! RenderBox ||
-        !_scrollController.hasClients) {
-      return;
-    }
-
-    // Lands the section's title clear of the app bar, the pinned tabs and
-    // the fade below them.
-    final landing =
-        MediaQuery.paddingOf(context).top +
-        JobDetailTabHeaderDelegate.coveredExtent +
-        8;
-    final viewport = RenderAbstractViewport.of(section);
-    final top = section.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    final position = _scrollController.position;
-    _scrollController.animateTo(
-      (position.pixels + top - landing).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      ),
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification.depth == 0) {
-      _syncSelectedTabWithScroll();
-    }
-    return false;
-  }
-
-  void _syncSelectedTabWithScroll() {
-    var nextIndex = _selectedTabIndex;
-    for (var i = 0; i < _sectionKeys.length; i++) {
-      final context = _sectionKeys[i].currentContext;
-      if (context == null) continue;
-
-      final renderObject = context.findRenderObject();
-      if (renderObject is! RenderBox) continue;
-
-      final top = renderObject.localToGlobal(Offset.zero).dy;
-      if (top <= 360) nextIndex = i;
-    }
-
-    if (nextIndex != _selectedTabIndex && mounted) {
-      setState(() => _selectedTabIndex = nextIndex);
-    }
-  }
-
-  Widget _section(int index, Widget child) {
-    return KeyedSubtree(key: _sectionKeys[index], child: child);
-  }
-
-  JobDetailSection _buildRecruitmentSection(JobPosting job) {
-    return JobDetailSection(
-      title: '모집요강',
-      rows: <JobDetailInfoRowData?>[
-        _row('모집 인원', job.recruitmentCountText),
-        _row('모집 직종', job.jobCategoryText),
-        _optionalRow('직종 키워드', job.keywordText),
-        _row('경력', job.careerText),
-        _optionalRow('자격 면허', job.certificateText),
-        _optionalRow('관련 직종', job.relatedJobText),
-        _row('학력', job.educationText),
-        _optionalRow('전형방법', job.selectionMethodText),
-        _optionalRow('접수방법', job.receiptMethodText),
-        _optionalRow('제출서류', job.submitDocumentText),
-        _optionalRow('직무내용', job.jobContentText),
-      ].whereType<JobDetailInfoRowData>().toList(),
-    );
-  }
-
-  JobDetailSection _buildWorkConditionSection(JobPosting job) {
-    return JobDetailSection(
-      title: '근무조건',
-      rows: [
-        _row('고용 형태', job.employmentTypeText),
-        _row('근무 시간', job.workTimeText),
-        _row('사회 보험', job.fourInsText),
-        _row('임금 조건', job.salaryText),
-        _row('근무 형태', job.workTypeText),
-        _row('퇴직 급여', job.retirePayText),
-        _row(
-          '근무 예정지',
-          job.locationText,
-          onTap: job.mapSearchAddress.isEmpty
-              ? null
-              : controller.openWorkLocationMap,
-        ),
-      ],
-      children: [
-        if (_optionalRow('인근 전철역', job.nearLineText) case final row?)
-          JobDetailInfoRow(row: row),
-        if (_optionalRow('채용 담당 부서', job.chargerDepartmentText) case final row?)
-          JobDetailInfoRow(row: row),
-        if (_optionalRow('문의 전화', job.contactTelnoText) case final row?)
-          JobDetailInfoRow(row: row),
-      ],
-    );
-  }
-
-  JobDetailSection _buildPreferenceSection(JobPosting job) {
-    return JobDetailSection(
-      title: '우대사항',
-      rows: [
-        _row('전공', job.majorText),
-        _row('컴퓨터 활용 능력', job.computerAbilityText),
-        _row('외국어 능력', job.foreignLanguageText),
-        _row('우대조건', job.preferredConditionText),
-        _row('기타 우대사항', job.etcPreferredConditionText),
-      ],
-    );
-  }
-
-  JobDetailSection _buildWelfareSection(JobPosting job) {
-    return JobDetailSection(
-      title: '복리후생',
-      rows: const [],
-      children: [
-        if (job.welfareTags.isNotEmpty) _chipInfoRow('복리후생', job.welfareTags),
-        if (_optionalRow('기타 복리후생', job.etcWelfareText) case final row?)
-          JobDetailInfoRow(row: row),
-        if (_optionalRow('장애인 편의시설', job.disabilityConvenienceText)
-            case final row?)
-          JobDetailInfoRow(row: row),
-      ],
-    );
-  }
-
-  JobDetailSection _buildEtcSection(JobPosting job) {
-    return JobDetailSection(
-      title: '기타사항',
-      rows: [
-        _row('병역 특례 복무자 채용', job.militaryServiceText),
-        _row('그 밖의 희망사항', job.etcHopeText),
-        if (job.showsWantedAuthNo) _row('구인인증번호', job.wantedAuthNoText),
-        _row('등록일', job.postedAtText),
-        _row('마감일', job.expiresAtText, valueColor: context.colors.accent),
-        _row('정보 출처', job.sourceText),
-      ],
-    );
-  }
-
-  JobDetailInfoRowData _row(
-    String label,
-    String? value, {
-    Color? valueColor,
-    VoidCallback? onTap,
-  }) {
-    return JobDetailInfoRowData(
-      label: label,
-      value: value == null || value.isEmpty ? '-' : value,
-      valueColor: valueColor,
-      onTap: onTap,
-    );
-  }
-
-  JobDetailInfoRowData? _optionalRow(
-    String label,
-    String? value, {
-    Color? valueColor,
-    VoidCallback? onTap,
-  }) {
-    if (value == null || value.isEmpty) return null;
-    return JobDetailInfoRowData(
-      label: label,
-      value: value,
-      valueColor: valueColor,
-      onTap: onTap,
-    );
-  }
-
-  Widget _chipInfoRow(String label, List<String> chips) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 108,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: context.colors.muted,
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                height: 1.60,
+  Widget _page({required double top, required double contentLeft}) {
+    final job = controller.job;
+    return CustomScrollView(
+      controller: _scroll,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Stack(
+            children: [
+              CompanyWash(name: job.companyName, height: top + 120),
+              Padding(
+                padding: EdgeInsets.only(top: top),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (controller.loadFailed.value)
+                      _LoadFailure(onRetry: controller.loadJobDetail),
+                    AdaptiveContent(
+                      screenLeft: contentLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _content(job, _briefOf(job)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          Expanded(child: InfoChipWrap(chips: chips)),
-        ],
-      ),
+        ),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: JobDetailFooter(sourceType: job.sourceType),
+          ),
+        ),
+      ],
     );
+  }
+
+  List<Widget> _content(JobPosting job, JobBrief brief) {
+    final isLoading = controller.isLoading.value;
+    // Blanks count only in a posting that is all here.
+    final isComplete = !isLoading && !controller.loadFailed.value;
+    final asks = isComplete && !job.isClosed;
+    final parts = _parts(
+      job,
+      brief,
+      toAsk: asks ? brief.toAsk : [],
+      inDoubt: asks ? brief.inDoubt : [],
+    );
+    final image = job.attachFileUrlText;
+    return [
+      JobDetailHero(
+        key: _heroKey,
+        job: job,
+        closingNote: brief.closingNote,
+        company: controller.company,
+        onCompanyTap: controller.openCompany,
+      ),
+      const SizedBox(height: 24),
+      if (isComplete || !brief.isBare)
+        JobDetailGlance(
+          job: job,
+          brief: brief,
+          parts: parts.keys.toSet(),
+          isLoading: isLoading,
+          isComplete: isComplete,
+          onOpen: _open,
+        )
+      else if (isLoading)
+        JobGlanceGrid.loading(),
+      if (JobDetailMedia.isImage(image))
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: JobDetailMedia(imageUrl: image),
+          ),
+        ),
+      for (final MapEntry(key: part, value: section) in parts.entries)
+        Padding(
+          padding: const EdgeInsets.only(top: 44),
+          child: KeyedSubtree(key: _partKeys[part], child: section),
+        ),
+      const SizedBox(height: 44),
+      JobDetailRecord(job: job),
+    ];
+  }
+
+  /// The parts [job] has something to say in, in reading order.
+  Map<JobDetailPart, Widget> _parts(
+    JobPosting job,
+    JobBrief brief, {
+    required List<String> toAsk,
+    required List<String> inDoubt,
+  }) {
+    final address = job.mapSearchAddress;
+    final places = job.workplaces;
+    final phone = job.contactTelnoText;
+    final fax = brief.application.takesFax && !(job.chargerFaxNo.contains('--'))
+        ? job.chargerFaxNoText
+        : null;
+    return {
+      if (brief.hours case final hours?)
+        JobDetailPart.hours: JobDetailHours(hours: hours),
+      if (brief.duties case final duties?)
+        JobDetailPart.duties: JobDetailDuties(duties: duties),
+      if (!brief.requirements.isEmpty)
+        JobDetailPart.requirements: JobDetailRequirements(
+          requirements: brief.requirements,
+        ),
+      if (!brief.welfare.isEmpty)
+        JobDetailPart.terms: JobDetailTerms(
+          welfare: brief.welfare,
+          contract: brief.contract,
+        ),
+      if (places.isNotEmpty)
+        JobDetailPart.place: JobDetailPlaces(places: places)
+      // A province alone is told in full by its tile.
+      else if (address.contains(' '))
+        JobDetailPart.place: JobDetailPlace(
+          address: address,
+          station: brief.station,
+          distanceKm: job.distanceKm,
+          onOpenMap: controller.openWorkLocationMap,
+          onCopy: controller.copyAddress,
+        ),
+      if (!brief.application.isEmpty ||
+          brief.note != null ||
+          toAsk.isNotEmpty ||
+          inDoubt.isNotEmpty ||
+          phone != null)
+        JobDetailPart.application: JobDetailApplication(
+          application: brief.application,
+          isClosed: job.isClosed,
+          note: brief.note,
+          toAsk: toAsk,
+          inDoubt: inDoubt,
+          isWhole: job.isWhole,
+          phone: phone,
+          phoneOwner: job.chargerDepartmentText,
+          fax: fax,
+          onCall: controller.call,
+        ),
+    };
   }
 }
 
-/// Reserves the app bar's height and stays pinned, so content scrolls under
-/// the bar while the tab bar pins just below it.
-class _AppBarInset extends StatelessWidget {
-  const _AppBarInset();
+class _LoadFailure extends StatelessWidget {
+  const _LoadFailure({required this.onRetry});
+
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => SliverPersistentHeader(
-    pinned: true,
-    delegate: _AppBarInsetDelegate(MediaQuery.paddingOf(context).top),
+  Widget build(BuildContext context) => MaterialBanner(
+    content: const Text('최신 공고 정보를 불러오지 못했어요.'),
+    backgroundColor: context.colors.subtleSurface,
+    actions: [TextButton(onPressed: onRetry, child: const Text('다시 시도'))],
   );
-}
-
-class _AppBarInsetDelegate extends SliverPersistentHeaderDelegate {
-  const _AppBarInsetDelegate(this.extent);
-
-  final double extent;
-
-  @override
-  double get minExtent => extent;
-
-  @override
-  double get maxExtent => extent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) => const SizedBox.expand(); // A header's paint extent is its child's size.
-
-  @override
-  bool shouldRebuild(_AppBarInsetDelegate oldDelegate) =>
-      extent != oldDelegate.extent;
-}
-
-class _HeaderContent extends StatelessWidget {
-  final JobPosting job;
-  final Company? company;
-  final VoidCallback onCompanyTap;
-
-  const _HeaderContent({
-    required this.job,
-    required this.company,
-    required this.onCompanyTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final companyName = job.companyName.trim();
-    final title = job.title.trim();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              companyName.isEmpty ? '-' : companyName,
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                height: 1.20,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              title.isEmpty ? '-' : title,
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-                height: 1.20,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              job.closeLabel,
-              style: TextStyle(
-                color: context.colors.accent,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                height: 1.60,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: JobDetailSummaryCard(job: job),
-          ),
-          if (company case final company?) ...[
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: CompanyLinkCard(company: company, onTap: onCompanyTap),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }

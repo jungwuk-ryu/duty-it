@@ -25,11 +25,27 @@ class JobListSummary {
     '제주특별자치도': '제주',
   };
 
+  /// The regions of a posting that is open in several: "서울, 부산, 경기도".
+  /// An address can hold commas too, but its parts are longer.
+  static List<String> places(String value) {
+    final places = [for (final place in value.split(',')) _clean(place)];
+    return places.length > 1 &&
+            places.every(
+              (place) =>
+                  place.isNotEmpty && place.length <= 8 && !place.contains(' '),
+            )
+        ? [for (final place in places) _regions[place] ?? place]
+        : const [];
+  }
+
   static String location(String value) {
-    final address = _clean(
-      value,
-    ).replaceFirst(RegExp(r'^(?:\(\d{5}\)|\d{5})\s*'), '');
-    if (address.isEmpty) return '근무지 미정';
+    final several = places(value);
+    if (several.isNotEmpty) {
+      return '${several.first} 외 ${several.length - 1}곳';
+    }
+    final address = _clean(value)
+        .replaceFirst(RegExp(r'^(?:\(\d{5}\)|\d{5})\s*'), '');
+    if (address.isEmpty) return '근무지 미등록';
 
     final parts = address.split(' ');
     final region = parts.first;

@@ -48,8 +48,8 @@ void main() {
       expect(job.salaryText, '연봉23,350,156원 이상 ~ 23,350,156원 이하');
       expect(job.locationText, '(48110) 부산광역시 해운대구 세실로 48');
       expect(job.postingUrl, 'https://www.work24.go.kr/example');
-      expect(job.keywordText, '간호, 외래');
-      expect(job.welfareTags, containsAll(['퇴직금', '비급여 항목 할인']));
+      expect(job.keywordList, ['간호', '외래']);
+      expect(job.etcWelfare, '기타(비급여 항목 할인)');
     });
 
     test('keeps normalized work region enum fallback for list responses', () {
@@ -102,6 +102,40 @@ void main() {
 
       expect(listJob.title, '<간호사> 채용 & 교육 담당자');
       expect(detailJob.title, '[서울] 병동 간호사 "상시" 모집');
+    });
+
+    test('decodes html entities in the duties', () {
+      final job = JobPosting.fromJson({
+        'id': 9,
+        'jobCont': '&lt;병동&gt;\r\n- 투약 &amp; 처치',
+        'isBookmarked': false,
+      });
+
+      expect(job.jobCont, '<병동>\r\n- 투약 & 처치');
+    });
+
+    test('reads how many people the company employs', () {
+      int? employees(Map<String, Object?> json) =>
+          JobPosting.fromJson({'id': 10, 'isBookmarked': false, ...json})
+              .companyEmployeeCount;
+
+      expect(
+        employees({
+          'company': {'corpNm': '듀잇병원', 'totPsncnt': 144},
+        }),
+        144,
+      );
+      expect(employees({'companyEmployeeCount': 57}), 57);
+      // A hospital registered with the count of the group that owns it.
+      expect(employees({'companyEmployeeCount': 19760}), isNull);
+      // Work24 has a zero for companies that did not say.
+      expect(
+        employees({
+          'company': {'corpNm': '듀잇병원', 'totPsncnt': 0},
+        }),
+        isNull,
+      );
+      expect(employees({}), isNull);
     });
 
     test('strips leading postal code from map search address', () {
@@ -229,7 +263,7 @@ void main() {
       });
 
       expect(job.sourceType, JobSourceType.alio);
-      expect(job.sourceText, '잡알리오');
+      expect(job.sourceType.displayName, '잡알리오');
       expect(
         job.externalPostingUri.toString(),
         'https://job.alio.go.kr/recruitview.do?idx=307980',
@@ -242,6 +276,23 @@ void main() {
       );
     });
 
+    test('reads postings from hospitals\' own pages as their own source', () {
+      final job = JobPosting.fromJson({
+        'id': 8300,
+        'sourceType': 'HOSPITAL',
+        'dtlRecrContUrl': 'https://example.com/recruit/1',
+        'isBookmarked': false,
+      });
+
+      expect(job.sourceType, JobSourceType.hospital);
+      expect(
+        job.externalPostingUri.toString(),
+        'https://example.com/recruit/1',
+      );
+      expect(job.showsWantedAuthNo, isFalse);
+      expect(job.toJson()['sourceType'], 'HOSPITAL');
+    });
+
     test('leaves an unrecognised source unnamed', () {
       final job = JobPosting.fromJson({
         'id': 1,
@@ -250,7 +301,7 @@ void main() {
       });
 
       expect(job.sourceType, JobSourceType.unknown);
-      expect(job.sourceText, isNull);
+      expect(job.sourceType.displayName, isEmpty);
     });
 
     test('distinguishes ongoing close text from on-hire close text', () {
@@ -265,11 +316,60 @@ void main() {
         'isBookmarked': false,
       });
 
+      // A posting that says neither is not said to be open all year.
+      const silent = JobPosting(id: 5);
+      expect(silent.closeLabel, '마감일 미등록');
+      expect(silent.closing, JobCloseType.unknown);
+      expect(
+        const JobPosting(id: 6, receiptCloseDt: '채용 시까지').closing,
+        JobCloseType.onHire,
+      );
+
       expect(ongoingJob.closeLabel, '상시채용');
-      expect(ongoingJob.expiresAtText, '상시채용');
+      expect(ongoingJob.closing, JobCloseType.ongoing);
       expect(onHireJob.closeLabel, '채용시 마감');
-      expect(onHireJob.expiresAtText, '채용시 마감');
+      expect(onHireJob.closing, JobCloseType.onHire);
     });
+  });
+
+  test('a posting open in several regions has no one address', () {
+    final several = JobPosting.fromJson({
+      'id': 1,
+      'workRegion': '서울, 부산, 경기',
+    });
+    expect(several.workplaces, ['서울', '부산', '경기']);
+    expect(several.mapSearchAddress, isEmpty);
+
+    const one = JobPosting(id: 2, location: '(12345) 경기도 여주시 듀잇로 1, 2층');
+    expect(one.workplaces, isEmpty);
+    expect(one.mapSearchAddress, '경기도 여주시 듀잇로 1, 2층');
+  });
+
+  test('a phone number loses the zeros that stand for no area code', () {
+    String? phone(String raw) =>
+        JobPosting(id: 1, contactTelno: raw).contactTelnoText;
+    expect(phone('0000-1544-0000'), '1544-0000');
+    expect(phone('02-000-0000'), '02-000-0000');
+    expect(phone('0000-'), '0000-');
+    expect(phone(''), isNull);
+  });
+
+  test('the day a hospital page was first read is not when it was posted', () {
+    bool isFirstSeen(JobSourceType source, DateTime? posted, DateTime? created) =>
+        JobPosting(
+          id: 1,
+          sourceType: source,
+          postedAt: posted,
+          createdAt: created,
+        ).isPostedAtFirstSeen;
+    final read = DateTime(2026, 12, 20, 9);
+
+    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 20), read), isTrue);
+    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 19), read), isTrue);
+    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 11, 2), read), isFalse);
+    expect(isFirstSeen(JobSourceType.work24, DateTime(2026, 12, 20), read), isFalse);
+    expect(isFirstSeen(JobSourceType.hospital, null, read), isFalse);
+    expect(isFirstSeen(JobSourceType.hospital, read, null), isFalse);
   });
 
   group('deadlines follow the Korean date on any device', () {
@@ -298,6 +398,30 @@ void main() {
       );
       expect(job.closeLabel, 'D - 01');
       expect(job.isClosed, isFalse);
+    });
+
+    test('the days left are counted only to a date', () {
+      const dated = JobPosting(id: 1, receiptCloseDt: '20261203');
+      expect(dated.closing, JobCloseType.fixed);
+      expect(dated.daysLeft, 2);
+
+      // What the posting says goes before the type the server made of it.
+      const onHire = JobPosting(
+        id: 2,
+        receiptCloseDt: '채용시까지',
+        closeType: JobCloseType.fixed,
+      );
+      expect(onHire.closing, JobCloseType.onHire);
+      expect(onHire.daysLeft, isNull);
+
+      final typed = JobPosting(id: 3, expiresAt: DateTime(2026, 12));
+      expect(typed.closing, JobCloseType.fixed);
+      expect(typed.daysLeft, 0);
+
+      // Nothing says when it closes, so it is not taken for year-round.
+      const silent = JobPosting(id: 4);
+      expect(silent.closing, JobCloseType.unknown);
+      expect(silent.daysLeft, isNull);
     });
   });
 }

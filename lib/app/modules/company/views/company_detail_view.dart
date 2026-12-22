@@ -7,16 +7,19 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/company/widgets/company_avatar.dart';
+import 'package:duty_it/app/modules/company/widgets/company_wash.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/expandable_text.dart';
+import 'package:duty_it/app/widgets/fact_chip.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
+import 'package:duty_it/app/widgets/skeleton_box.dart';
 import 'package:duty_it/app/widgets/toggle_action_button.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -231,7 +234,6 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = CompanyAvatar.colorsOf(company.name, dark: dark).background;
     final region = CompanyText.region(company);
     final employees = CompanyText.employees(company);
     final chips = [
@@ -241,21 +243,7 @@ class _Hero extends StatelessWidget {
     ];
     return Stack(
       children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: top + 110,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [tint, tint.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        ),
+        CompanyWash(name: company.name, height: top + 110),
         Padding(
           padding: EdgeInsets.fromLTRB(20, top + 28, 20, 0),
           child: Column(
@@ -308,7 +296,7 @@ class _Hero extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     for (final (icon, text) in chips)
-                      _FactChip(icon: icon, text: text),
+                      FactChip(icon: icon, text: text),
                   ],
                 ),
               ],
@@ -316,41 +304,6 @@ class _Hero extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _FactChip extends StatelessWidget {
-  const _FactChip({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
-      decoration: BoxDecoration(
-        color: colors.mutedSurface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: colors.icon),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              color: colors.secondaryText,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -642,7 +595,7 @@ class _About extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (company.business.isNotEmpty) ...[
-                        _ExpandableText(company.business),
+                        ExpandableText(company.business),
                         if (rows.isNotEmpty) const SizedBox(height: 14),
                       ],
                       ...rows,
@@ -728,68 +681,6 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// A long description, three lines until asked for the rest.
-class _ExpandableText extends StatefulWidget {
-  const _ExpandableText(this.text);
-
-  final String text;
-
-  @override
-  State<_ExpandableText> createState() => _ExpandableTextState();
-}
-
-class _ExpandableTextState extends State<_ExpandableText> {
-  bool _expanded = false;
-
-  static const _lines = 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final style = TextStyle(color: colors.text, fontSize: 15, height: 1.65);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
-          maxLines: _lines,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        painter.dispose();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.text,
-              style: style,
-              maxLines: _expanded ? null : _lines,
-              overflow: _expanded ? null : TextOverflow.ellipsis,
-            ),
-            if (overflows)
-              TextButton(
-                onPressed: () => setState(() => _expanded = !_expanded),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: colors.secondaryText,
-                  textStyle: const TextStyle(
-                    // A button's own style replaces the theme's font.
-                    fontFamily: FontFamily.pretendard,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: Text(_expanded ? '접기' : '더 보기'),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _JobTile extends StatelessWidget {
   const _JobTile({super.key, required this.jobRx, required this.companyId});
 
@@ -815,24 +706,6 @@ class _JobTile extends StatelessWidget {
   );
 }
 
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.height, this.width, this.radius = 8});
-
-  final double height;
-  final double? width;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    width: width,
-    decoration: BoxDecoration(
-      color: context.colors.mutedSurface,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-  );
-}
-
 class _AboutLoading extends StatelessWidget {
   const _AboutLoading();
 
@@ -840,11 +713,11 @@ class _AboutLoading extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _Skeleton(height: 14),
+      SkeletonBox(height: 14),
       SizedBox(height: 10),
-      _Skeleton(height: 14),
+      SkeletonBox(height: 14),
       SizedBox(height: 10),
-      _Skeleton(height: 14, width: 180),
+      SkeletonBox(height: 14, width: 180),
     ],
   );
 }
@@ -855,9 +728,9 @@ class _JobsLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Column(
     children: [
-      _Skeleton(height: 128, radius: 11),
+      SkeletonBox(height: 128, radius: 11),
       SizedBox(height: 12),
-      _Skeleton(height: 128, radius: 11),
+      SkeletonBox(height: 128, radius: 11),
     ],
   );
 }

@@ -126,17 +126,32 @@
     {
       "name": "a posting as the job list sends it",
       "json": {"id": 8136, "isActive": true, "wantedTitle": "[공고] 서울적십자병원 정규직 간호사 &amp; 신규채용", "company": {"corpNm": "의료법인 가평의료재단 첨단선병원", "indTpCdNm": "종합 병원"}, "receiptCloseDt": "20261231", "workRegion": "(50246)  경상남도 김해시 김해대로2596번길 4-8", "empTpNm": "정규직", "postedAt": "2026-12-15T00:00:00", "expiresAt": "2026-12-31T00:00:00", "createdAt": "2026-12-15T18:01:07.648849"},
-      "expected": {"id": 8136, "title": "서울적십자병원 정규직 간호사 & 신규채용", "organization": "첨단선병원", "facility": "HOSPITAL", "region": "경남 김해시", "deadline": "2026-12-31T00:00", "postedAt": "2026-12-15T00:00", "createdAt": "2026-12-15T18:01"}
+      "expected": {"id": 8136, "title": "서울적십자병원 정규직 간호사 & 신규채용", "organization": "첨단선병원", "facility": "HOSPITAL", "region": "경남 김해시", "deadline": "2026-12-31T00:00", "openEnd": null, "postedAt": "2026-12-15T00:00", "createdAt": "2026-12-15T18:01"}
     },
     {
       "name": "until it hires, in many regions",
       "json": {"id": 8313, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "온요양병원"}, "receiptCloseDt": "채용시까지", "workRegion": "서울,부산,대구,인천", "postedAt": "2026-12-14T00:00:00", "expiresAt": null, "createdAt": "2026-12-14T12:01:00"},
-      "expected": {"id": 8313, "title": "간호사 모집", "organization": "온요양병원", "facility": "CARE_HOSPITAL", "region": "서울 외 3곳", "deadline": null, "postedAt": "2026-12-14T00:00", "createdAt": "2026-12-14T12:01"}
+      "expected": {"id": 8313, "title": "간호사 모집", "organization": "온요양병원", "facility": "CARE_HOSPITAL", "region": "서울 외 3곳", "deadline": null, "openEnd": "채용 시까지", "postedAt": "2026-12-14T00:00", "createdAt": "2026-12-14T12:01"}
     },
     {
       "name": "in the region that took in two",
       "json": {"id": 8374, "isActive": true, "wantedTitle": "2024년 신규 및 경력직 간호사 채용공고", "company": {"corpNm": "세안종합병원"}, "receiptCloseDt": null, "workRegion": "(58642)  전남광주통합특별시 목포시 영산로 519", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
-      "expected": {"id": 8374, "title": "2024년 신규 및 경력직 간호사 채용공고", "organization": "세안종합병원", "facility": "HOSPITAL", "region": "전남광주 목포시", "deadline": null, "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+      "expected": {"id": 8374, "title": "2024년 신규 및 경력직 간호사 채용공고", "organization": "세안종합병원", "facility": "HOSPITAL", "region": "전남광주 목포시", "deadline": null, "openEnd": "마감일 미등록", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "all year",
+      "json": {"id": 8401, "isActive": true, "wantedTitle": "간호사 상시 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "상시채용", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8401, "title": "간호사 상시 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "상시 채용", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "in words of its own",
+      "json": {"id": 8402, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "충원 시까지", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8402, "title": "간호사 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "충원 시까지", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "until a day that does not exist",
+      "json": {"id": 8403, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "20270231", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8403, "title": "간호사 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "20270231", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
     }
   ],
   "newPostings": {
