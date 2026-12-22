@@ -79,6 +79,33 @@ void main() {
     expect(tester.getSize(footerBackground).height, lessThan(120));
   });
 
+  testWidgets('the footer stacks up where large text leaves no room', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(3)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: 320,
+                child: JobDetailFooter(sourceType: JobSourceType.hospital),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final source = tester.getRect(find.text('병원 채용 페이지'));
+    final notice = tester.getRect(find.textContaining('병원 채용 페이지에 올라온'));
+    expect(notice.top, greaterThan(source.bottom));
+    expect(notice.width, greaterThan(200));
+  });
+
   group('footer source credit', () {
     Future<String> pumpFooter(WidgetTester tester, JobSourceType source) async {
       await tester.pumpWidget(
