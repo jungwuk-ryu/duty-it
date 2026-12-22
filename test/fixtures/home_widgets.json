@@ -147,6 +147,11 @@
       "name": "in words of its own",
       "json": {"id": 8402, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "충원 시까지", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
       "expected": {"id": 8402, "title": "간호사 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "충원 시까지", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "until a day that does not exist",
+      "json": {"id": 8403, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "20270231", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8403, "title": "간호사 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "20270231", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
     }
   ],
   "newPostings": {

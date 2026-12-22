@@ -130,7 +130,9 @@ enum DuitTime {
     guard digits.count == 8, let year = Int(digits.prefix(4)),
       let month = Int(digits.dropFirst(4).prefix(2)), let day = Int(digits.suffix(2))
     else { return nil }
-    return calendar.date(from: DateComponents(year: year, month: month, day: day))
+    // November 31 does not exist, and must not read as December 1.
+    let date = DateComponents(year: year, month: month, day: day)
+    return date.isValidDate(in: calendar) ? calendar.date(from: date) : nil
   }
 }
 

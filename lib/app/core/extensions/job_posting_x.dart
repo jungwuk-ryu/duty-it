@@ -310,7 +310,9 @@ extension JobPostingX on JobPosting {
     final day = int.tryParse(compact.substring(6, 8));
     if (year == null || month == null || day == null) return null;
 
-    return DateTime(year, month, day);
+    // November 31 does not exist, and must not read as December 1.
+    final date = DateTime(year, month, day);
+    return date.month == month && date.day == day ? date : null;
   }
 
   static String? _cleanInline(String? value) {
