@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:flutter/material.dart';
 
 extension JobPostingX on JobPosting {
@@ -96,10 +97,12 @@ extension JobPostingX on JobPosting {
     return '$region $workDistrict';
   }
 
+  /// The regions of a posting that is open in several, and has no address.
+  List<String> get workplaces => JobListSummary.places(locationText);
+
   String get mapSearchAddress {
-    final address = _stripLeadingPostalCode(locationText);
-    if (address.isEmpty) return '';
-    return address;
+    if (workplaces.isNotEmpty) return '';
+    return _stripLeadingPostalCode(locationText);
   }
 
   String get closeLabel {
@@ -135,7 +138,7 @@ extension JobPostingX on JobPosting {
       case JobCloseType.unknown:
         final targetDate = expiresAt;
         if (targetDate == null) {
-          return '상시채용';
+          return '마감일 미등록';
         }
 
         final diff = _daysUntil(targetDate);
@@ -166,6 +169,30 @@ extension JobPostingX on JobPosting {
     if (date == null) return null;
     return _formatDotDate(date);
   }
+
+  /// Days since it was posted, or null when nobody knows.
+  int? get daysPosted {
+    final date = postedAt;
+    return date == null ? null : -_daysUntil(date);
+  }
+
+  /// Whether [postedAt] is only the day a hospital's page was first read.
+  /// Many of those pages do not say when a posting went up.
+  bool get isPostedAtFirstSeen {
+    final posted = postedAt;
+    final created = createdAt;
+    return sourceType == JobSourceType.hospital &&
+        posted != null &&
+        created != null &&
+        DateUtils.dateOnly(created)
+                .difference(DateUtils.dateOnly(posted))
+                .inDays <=
+            1;
+  }
+
+  /// Whether the server has all of what the posting says. The others are
+  /// summaries, so what they lack may still be in the original.
+  bool get isWhole => sourceType == JobSourceType.work24;
 
   String? get jobCategoryText {
     return _cleanInline(jobCategory);
@@ -208,7 +235,10 @@ extension JobPostingX on JobPosting {
 
   String? get chargerDepartmentText => _cleanInline(empChargerDpt);
 
-  String? get contactTelnoText => _cleanInline(contactTelno);
+  /// Some numbers come with zeros where they have no area code:
+  /// "0000-1544-0000".
+  String? get contactTelnoText =>
+      _cleanInline(contactTelno.replaceFirst(RegExp(r'^\s*0000-(?=\d)'), ''));
 
   String? get chargerFaxNoText => _cleanInline(chargerFaxNo);
 
@@ -258,7 +288,7 @@ extension JobPostingX on JobPosting {
   }
 
   static bool _isOnHireText(String value) {
-    return value.contains('채용시');
+    return value.replaceAll(' ', '').contains('채용시');
   }
 
   static bool _isOngoingText(String value) {

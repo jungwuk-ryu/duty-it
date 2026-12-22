@@ -126,6 +126,8 @@ void main() {
         144,
       );
       expect(employees({'companyEmployeeCount': 57}), 57);
+      // A hospital registered with the count of the group that owns it.
+      expect(employees({'companyEmployeeCount': 19760}), isNull);
       // Work24 has a zero for companies that did not say.
       expect(
         employees({
@@ -314,11 +316,60 @@ void main() {
         'isBookmarked': false,
       });
 
+      // A posting that says neither is not said to be open all year.
+      const silent = JobPosting(id: 5);
+      expect(silent.closeLabel, '마감일 미등록');
+      expect(silent.closing, JobCloseType.unknown);
+      expect(
+        const JobPosting(id: 6, receiptCloseDt: '채용 시까지').closing,
+        JobCloseType.onHire,
+      );
+
       expect(ongoingJob.closeLabel, '상시채용');
       expect(ongoingJob.closing, JobCloseType.ongoing);
       expect(onHireJob.closeLabel, '채용시 마감');
       expect(onHireJob.closing, JobCloseType.onHire);
     });
+  });
+
+  test('a posting open in several regions has no one address', () {
+    final several = JobPosting.fromJson({
+      'id': 1,
+      'workRegion': '서울, 부산, 경기',
+    });
+    expect(several.workplaces, ['서울', '부산', '경기']);
+    expect(several.mapSearchAddress, isEmpty);
+
+    const one = JobPosting(id: 2, location: '(12345) 경기도 여주시 듀잇로 1, 2층');
+    expect(one.workplaces, isEmpty);
+    expect(one.mapSearchAddress, '경기도 여주시 듀잇로 1, 2층');
+  });
+
+  test('a phone number loses the zeros that stand for no area code', () {
+    String? phone(String raw) =>
+        JobPosting(id: 1, contactTelno: raw).contactTelnoText;
+    expect(phone('0000-1544-0000'), '1544-0000');
+    expect(phone('02-000-0000'), '02-000-0000');
+    expect(phone('0000-'), '0000-');
+    expect(phone(''), isNull);
+  });
+
+  test('the day a hospital page was first read is not when it was posted', () {
+    bool isFirstSeen(JobSourceType source, DateTime? posted, DateTime? created) =>
+        JobPosting(
+          id: 1,
+          sourceType: source,
+          postedAt: posted,
+          createdAt: created,
+        ).isPostedAtFirstSeen;
+    final read = DateTime(2026, 12, 20, 9);
+
+    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 20), read), isTrue);
+    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 19), read), isTrue);
+    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 11, 2), read), isFalse);
+    expect(isFirstSeen(JobSourceType.work24, DateTime(2026, 12, 20), read), isFalse);
+    expect(isFirstSeen(JobSourceType.hospital, null, read), isFalse);
+    expect(isFirstSeen(JobSourceType.hospital, read, null), isFalse);
   });
 
   group('deadlines follow the Korean date on any device', () {
