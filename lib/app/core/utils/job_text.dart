@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// Text employers type into a posting's free fields.
 abstract final class JobText {
   /// The items of a list such as `간호사 면허증, 자격증 사본(해당자, 1부)`,
@@ -65,6 +67,43 @@ abstract final class JobText {
     final joined = lines.join('\n');
     return clean(joined).isEmpty ? null : joined;
   }
+
+  /// What [text] says where [match] is, short enough to quote: its line, or
+  /// the clause of a long one. "…" stands for what is left out of the line.
+  static String quote(String text, Match match) {
+    final start = match.start == 0
+        ? 0
+        : text.lastIndexOf('\n', match.start - 1) + 1;
+    final end = text.indexOf('\n', match.end);
+    final line = text.substring(start, end < 0 ? text.length : end);
+    if (line.length <= _quoted) return _plain(line);
+
+    final at = match.start - start;
+    // In whole characters, so that no emoji is cut in two.
+    final before = line.substring(0, at).split(_clause).last.runes.toList();
+    final after = line.substring(at).split(_clause).first.runes.toList();
+    final lead = before.skip(max(0, before.length - _quoted ~/ 2)).toList();
+    final said = _plain(
+      String.fromCharCodes([...lead, ...after.take(_quoted - lead.length)]),
+    );
+    return [
+      if (lead.length < before.length) '…',
+      said,
+      if (!clean(line).endsWith(said)) '…',
+    ].join();
+  }
+
+  /// [line] without its bullet or its "가."
+  static String _plain(String line) =>
+      clean(line).replaceFirst(RegExp(r'^[가-하][.)]\s+'), '');
+
+  /// How the page tells [words], a [quote], from its own.
+  static String inText(String words) => '본문에는 ‘$words’';
+
+  static const _quoted = 60;
+  static final _clause = RegExp(
+    r'[*※■▶★●○□◆;]|[.,]\s|\s[-/]\s|\s{2,}|[-=_~]{2,}',
+  );
 
   /// Whether [text] is long numbered prose, as public institutions write, and
   /// no list.

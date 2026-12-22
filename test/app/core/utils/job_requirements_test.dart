@@ -40,6 +40,47 @@ void main() {
       );
     });
 
+    test('is both when newcomers are asked for and experience helps', () {
+      expect(
+        JobRequirements.parse(
+          career: '신입',
+          preference: '요양병원 경력자 우대',
+        ).career!.label,
+        '신입·경력',
+      );
+    });
+
+    test('is in doubt where the text says otherwise', () {
+      String? otherwise(String field, String duties) =>
+          JobRequirements.parse(career: field, duties: duties).careerOtherwise;
+
+      expect(
+        otherwise('관계없음', '모집분야 : 3교대 간호사(경력 1년이상)'),
+        '모집분야 : 3교대 간호사(경력 1년이상)',
+      );
+      expect(otherwise('관계없음', '- 임상경험이 풍부한 자'), '임상경험이 풍부한 자');
+      expect(
+        otherwise('경력 (최소1년) 필수', '급여: 신규 - 연봉 3,800만원 ~'),
+        '급여: 신규 - 연봉 3,800만원 ~',
+      );
+      expect(
+        JobRequirements.parse(career: '관계없음', duties: '경력 3년 이상').headline,
+        '경력 조건은 확인이 필요해요',
+      );
+      for (final (field, duties) in [
+        ('관계없음', '경력 1년 이상 우대'),
+        ('관계없음', '신입 / 경력 1년이상'),
+        ('관계없음', '경력 3년 이상 수당 별도'),
+        ('경력 (최소1년) 필수', '신규 개원 병원'),
+        ('경력 (최소2년) 필수', '센터장 경력 없어도 가능'),
+        ('경력 (최소1년) 우대', '경력 1년 이상'),
+        ('신입, 경력', '경력 1년 이상'),
+        ('', '경력 1년 이상'),
+      ]) {
+        expect(otherwise(field, duties), isNull, reason: '$field / $duties');
+      }
+    });
+
     test('is not what only one of the teams asks for', () {
       JobRequirements needs(String certificate) =>
           JobRequirements.parse(career: '경력', certificate: certificate);
@@ -118,6 +159,105 @@ void main() {
       expect(needs.preferred, ['외래간호사: 병원 근무 경력자']);
     });
 
+    test('do not include what the posting only prefers', () {
+      JobRequirements needs(String certificate, String duties) =>
+          JobRequirements.parse(certificate: certificate, duties: duties);
+
+      final driver = needs('간호사,자동차운전면허1종보통', '방문간호\n- 운전면허 소지자 우대');
+      expect(driver.required, ['간호사 면허']);
+      expect(driver.preferred, ['자동차운전면허 1종 보통']);
+
+      // The body prefers a car; it asks for the licence.
+      final car = needs('간호사,자동차운전면허2종보통', '운전면허 소지 (차량 소지자 우대)');
+      expect(car.required, ['간호사 면허', '자동차운전면허 2종 보통']);
+
+      // What was typed as a must stays one.
+      expect(needs('간호사(기타: 운전가능자, 자차필수)', '운전 가능자 우대').required, [
+        '간호사 면허',
+        '운전가능자',
+        '자차',
+      ]);
+    });
+
+    test('are all only preferred where one word prefers them', () {
+      final needs = JobRequirements.parse(
+        certificate: '간호사(기타: 영양사, 물리치료사, 작업치료사 우대)',
+      );
+      expect(needs.required, ['간호사 면허']);
+      expect(needs.preferred, ['영양사', '물리치료사', '작업치료사']);
+    });
+
+    test('that are told elsewhere are not ticked', () {
+      final needs = JobRequirements.parse(certificate: '간호사 면허, 채용공고문 참조');
+      expect(needs.required, ['간호사 면허']);
+      expect(needs.requiredText, '채용공고문 참조');
+    });
+
+    test('are not said again as preferences', () {
+      final needs = JobRequirements.parse(
+        certificate: '간호사,자동차운전면허1종보통',
+        otherPreference: '운전면허증 소지자, 자차 소지자',
+      );
+      expect(needs.required, ['간호사 면허', '자동차운전면허 1종 보통']);
+      expect(needs.preferred, ['자차 소지자']);
+
+      final car = JobRequirements.parse(
+        certificate: '간호사(기타: 운전가능자, 자차필수)',
+        preference: '운전면허증, 차량소지자',
+      );
+      expect(car.required, ['간호사 면허', '운전가능자', '자차']);
+      expect(car.preferred, isEmpty);
+
+      final licence = JobRequirements.parse(
+        career: '경력 (최소2년) 필수',
+        certificate: '간호사',
+        otherPreference: '- 간호사 자격증 소지\r\n- 간호사 자격증 및 경력\r\n- 투석 경험',
+      );
+      expect(licence.required, ['간호사 면허', '경력 2년 이상']);
+      expect(licence.preferred, ['투석 경험']);
+      // Where either will do, the nurse's helps.
+      expect(
+        JobRequirements.parse(
+          certificate: '간호사,간호조무사',
+          otherPreference: '간호사 자격증 소지',
+        ).preferred,
+        ['간호사 자격증 소지'],
+      );
+    });
+
+    test('typed among the preferences are no preferences', () {
+      final needs = JobRequirements.parse(
+        otherPreference: '- 간호사 국가 자격증\r\n- 감염관리 경력\r\n- 만 60세 미만인 자(정년규정)',
+      );
+      expect(needs.required, ['간호사 면허', '만 60세 미만인 자(정년규정)']);
+      expect(needs.preferred, ['감염관리 경력']);
+    });
+
+    test('end where the same field turns to preferences', () {
+      final needs = JobRequirements.parse(
+        certificate:
+            '[필수] 아래의 필수사항을 모두 충족하는 자\r\n· 간호사 면허 소지자\r\n'
+            '·전 지역 근무 가능자(16개 시·도), 최초 근무지: 광주\r\n\r\n'
+            '[우대]\r\n· 응급실 1년 이상 근무 경력자\r\n· 병원선정, 전원 조정 경험자',
+      );
+      expect(needs.required, ['간호사 면허', '전 지역 근무 가능자(16개 시·도), 최초 근무지: 광주']);
+      expect(needs.preferredText, '· 응급실 1년 이상 근무 경력자\n· 병원선정, 전원 조정 경험자');
+      expect(needs.requiredText, isNull);
+
+      expect(
+        JobRequirements.parse(certificate: '- 간호사 면허 소지자\n- 우대사항 : 요양기관 경력자')
+            .preferred,
+        ['요양기관 경력자'],
+      );
+      // What the next job needs is not what the first prefers.
+      expect(
+        JobRequirements.parse(
+          certificate: '1. 병동\n간호사 면허\n[우대]\n병동 경력자\n2. 행정\n[필수]\n운전면허',
+        ).preferredText,
+        isNull,
+      );
+    });
+
     test('of which any one will do are not ticked one by one', () {
       const text = '호스피스전문간호사, 호스피스 2년 이상 경력 간호사, 방문간호 3년 이상 경력 간호사 중 최소 1가지';
       final needs = JobRequirements.parse(certificate: text);
@@ -141,6 +281,37 @@ void main() {
       );
       expect(needs.preferred, isEmpty);
       expect(needs.perksText, contains('명절 수당'));
+    });
+
+    test('keep what is no preference off the list of them', () {
+      JobRequirements helps(String field, {String other = ''}) =>
+          JobRequirements.parse(preference: field, otherPreference: other);
+
+      final elsewhere = helps(
+        '우대조건은 공고문을 확인하여 주시기 바랍니다.',
+        other: '장애인, 보훈대상자는 관계 법령에 따라 우대합니다.',
+      );
+      expect(elsewhere.preferred, ['장애인', '보훈대상자']);
+      expect(elsewhere.preferredText, '우대조건은 공고문을 확인하여 주시기 바랍니다');
+
+      final below = helps(
+        '하단 우대 내용 참조',
+        other: '취업지원대상자, 장애인 우대\r\n(보다 자세한 내용은 첨부파일의 공고문을 참조)',
+      );
+      expect(below.preferred, ['취업지원대상자', '장애인']);
+      expect(below.preferredText, isNull);
+
+      expect(helps('', other: '* 지원문의: (02-000-0000)').isEmpty, isTrue);
+      expect(helps('', other: '요양병원 경험자 우대,\r\n신규가능').preferred, ['요양병원 경험자']);
+      expect(helps('장애인 및 보훈대상자는 관계법에 의거하여 우대').preferred, ['장애인 및 보훈대상자']);
+      expect(helps('관련 부서, 진료협력센터 업무 경력자 우대').preferred, [
+        '관련 부서·진료협력센터 업무 경력자',
+      ]);
+
+      // A sentence is no label.
+      final sentence = helps('', other: '성실하신 분이면 충분합니다.');
+      expect(sentence.preferred, isEmpty);
+      expect(sentence.preferredText, '성실하신 분이면 충분합니다');
     });
 
     test('take a list of preferences apart, praise and all', () {

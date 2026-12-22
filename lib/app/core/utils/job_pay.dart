@@ -1,3 +1,5 @@
+import 'package:duty_it/app/core/utils/job_text.dart';
+
 /// What a posting's pay is counted by.
 enum JobPayPeriod {
   year('연봉'),
@@ -151,6 +153,60 @@ class JobPay {
       isBeforeTax: _beforeTax.hasMatch(text),
       text: leftover.isEmpty ? null : text,
     );
+  }
+
+  /// What [duties] say it pays, where that is not [registered]: "급여 : 월
+  /// 280만원 이상" under a pay of 290만원.
+  static String? otherwise(JobPay? registered, String duties) {
+    final text = duties.replaceAll('\r', '\n').replaceAll(RegExp('[∼〜～]'), '~');
+    for (final match in _inWords.allMatches(text)) {
+      final won = _parse(
+        match.namedGroup('from')!,
+        match.namedGroup('unit') ?? match.namedGroup('last')!,
+      );
+      final label = match[0]!;
+      final period = switch (won) {
+        _ when label.contains(RegExp('시급|시간당')) => JobPayPeriod.hour,
+        _ when label.contains('일급') => JobPayPeriod.day,
+        >= 1200 * _man => JobPayPeriod.year,
+        >= 80 * _man => JobPayPeriod.month,
+        _ => null,
+      };
+      if (period == null || !_isPlausible(won, period)) continue;
+      if (registered != null && registered._covers(won, period)) continue;
+      return JobText.quote(text, match);
+    }
+    return null;
+  }
+
+  /// "급여: 월 300만원 이상", "월급 세후 230 - 270만원", "D/E 간호사 : 260만원",
+  /// but not "수습기간 급여 …" or what nursing assistants get.
+  static final _inWords = RegExp(
+    r'(?<!수습[^\n]{0,12}|퇴직\s?|상여[^\n]{0,6}|최저\s?|별도로\s?)'
+    r'(?:(?:급여|월급|연봉|시급|일급|임금|보수|기본급|시간당)(?![가-힣]*(?:수당|상여|인상))'
+    r'(?:\s*(?:조건|수준|안내))?|(?<![가-힣])[A-Z/·\s]{0,6}(?:[가-힣]+\s?)?간호사\s*(?=:))'
+    r'[^\d\n수상장포별]{0,14}'
+    '(?<from>$_number)\\s*'
+    '(?:(?<unit>$_unit)|[~-]\\s*(?:$_number)\\s*(?<last>$_unit))',
+  );
+
+  /// Whether the pay takes in [won] a [period], give or take what rounding and
+  /// a month's twelfth of a year leave.
+  bool _covers(int won, JobPayPeriod period) {
+    int? monthly(int? amount, JobPayPeriod by) => switch (by) {
+      _ when amount == null => null,
+      JobPayPeriod.year => amount ~/ 12,
+      _ => amount,
+    };
+    final isByMonth = {JobPayPeriod.year, JobPayPeriod.month};
+    if (period != this.period &&
+        !(isByMonth.contains(period) && isByMonth.contains(this.period))) {
+      return false;
+    }
+    final said = monthly(won, period)!;
+    final low = monthly(from, this.period)!;
+    final high = monthly(to, this.period) ?? low;
+    return said >= low * .98 && said <= high * 1.02;
   }
 
   /// Whether [text] names what the job pays, if in no way to sum up. "나이트

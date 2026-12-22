@@ -83,6 +83,9 @@ class JobShift {
 
 const _dayMinutes = 24 * 60;
 
+/// What the shifts of a ward are called.
+const _ofWard = {'데이', '이브닝', '나이트'};
+
 /// How a job's shifts are arranged.
 enum JobShiftPattern {
   three('3교대'),
@@ -132,6 +135,7 @@ class JobWorkHours {
     this.tellsNights = false,
     this.text,
     this.isUnclear = false,
+    this.otherwise,
   });
 
   final List<JobShift> shifts;
@@ -164,6 +168,17 @@ class JobWorkHours {
   /// such as nine to six for a job that is said to rotate.
   final bool isUnclear;
 
+  /// The posting's own words, where they tell of other hours than were
+  /// registered, or of nights for a job that was registered for the day.
+  final String? otherwise;
+
+  /// Whether [otherwise] goes against what the rest of this says, and does not
+  /// only fill it in.
+  bool get isInDoubt =>
+      otherwise != null &&
+      !isUnclear &&
+      (shifts.isNotEmpty || patterns.isNotEmpty && text == null);
+
   /// Whether it says when the work starts and ends, drawn or in [text].
   bool get tellsTimes =>
       shifts.isNotEmpty ||
@@ -193,6 +208,7 @@ class JobWorkHours {
   /// The same answer in a sentence: `데이·이브닝·나이트 3교대예요`,
   /// `나이트 전담이에요`, `오전 9시부터 오후 6시까지 일해요`.
   String get headline {
+    if (isInDoubt) return '근무 시간은 확인이 필요해요';
     if (_keepsHours) {
       if (weekdayShift case final shift?) {
         final hours =
@@ -414,6 +430,9 @@ class JobWorkHours {
         : isWhole
         ? text
         : more.join('\n');
+    if (patterns.isEmpty && shifts.isEmpty && said.isEmpty) {
+      patterns = _patternsTyped(_normalize(alsoTyped));
+    }
     if (said.isEmpty &&
         shifts.isEmpty &&
         patterns.isEmpty &&
@@ -434,8 +453,65 @@ class JobWorkHours {
       tellsNights: tellsNights,
       text: said.isEmpty ? null : said,
       isUnclear: isUnclear,
+      otherwise: _otherwise(
+        elsewhere,
+        text,
+        known: [
+          ...shifts,
+          ...reading.shifts,
+          for (final (_, _, shift) in _Reading.stretchesIn(text)) shift,
+        ],
+        isByDay:
+            patterns.every((it) => it.saysLess || it == JobShiftPattern.day) &&
+            shifts.every((shift) => shift.time == ShiftTime.day) &&
+            (shifts.isNotEmpty || patterns.isNotEmpty),
+      ),
     );
   }
+
+  /// What [duties] tell of the hours that [registered] does not, whose shifts
+  /// are [known], or of nights for a job that [isByDay].
+  static String? _otherwise(
+    String duties,
+    String registered, {
+    required List<JobShift> known,
+    required bool isByDay,
+  }) {
+    if (known.isNotEmpty) {
+      // "D.06:40~16:10" is there, if not where a shift was looked for.
+      final times = {
+        for (final match in RegExp(
+          r'(\d{1,2})\s*[:;]\s*(\d{2})',
+        ).allMatches(registered))
+          (int.parse(match[1]!) * 60 + int.parse(match[2]!)) %
+              (_dayMinutes ~/ 2),
+      };
+      bool isThere(int minutes) => times.contains(minutes % (_dayMinutes ~/ 2));
+      for (final (line, match, shift) in _Reading.stretchesIn(duties)) {
+        if (_notOfWork.hasMatch(line) ||
+            known.any((it) => it.start == shift.start && it.end == shift.end) ||
+            isThere(shift.start) && isThere(shift.end)) {
+          continue;
+        }
+        return JobText.quote(line, match);
+      }
+    }
+    final match = isByDay ? _byNight.firstMatch(duties) : null;
+    return match == null ? null : JobText.quote(duties, match);
+  }
+
+  /// Times that are not those of the work.
+  static final _notOfWork = RegExp(
+    '면접|접수|문의|연락|통화|전화|상담|진료|외래\\s*시간|운영|회진|셔틀|통근|행사|설명회|일시',
+  );
+
+  /// "병동 교대 간호사", "야간근무 가능자", "24시 8일", but not "3교대 근무는
+  /// 아니며" or "야간 수당 별도"
+  static final _byNight = _words(
+    r'(?:[23]\s*교대|교대\s*(?:근무|제|간호)|(?:나이트|야간)\s*(?:근무|전담|당직|간호)|'
+    r'(?<![a-z])n(?:ight)?\s*-?\s*keep|(?<!\d)24\s*시간?\s*(?:근무|교대|\d{1,2}\s*일))'
+    r'(?![^\n]*(?:없|제외|안\s*함|않|아니|아님|아닌|지치|수당))',
+  );
 
   /// The shifts [duties] list and the lines of theirs that say more, when
   /// they are this job's: they name day, evening and night, or have the one
@@ -445,14 +521,14 @@ class JobWorkHours {
     List<JobShift> given,
     int? days,
   ) {
-    final reading = _Reading(duties, days: days)..run();
+    final reading = _Reading(duties, days: days, mayShareNames: true)..run();
     final listed = _named(reading.shifts);
     if (listed.length < 2 || listed.any((shift) => shift.name.isEmpty)) {
       return null;
     }
-    const shifts = {'데이', '이브닝', '나이트'};
+    final names = {for (final shift in listed) shift.name};
     final isThisJob =
-        listed.where((shift) => shifts.contains(shift.name)).length > 1 ||
+        names.where(_ofWard.contains).length > 1 ||
         listed.any(
           (shift) => given.any(
             (one) => one.start == shift.start && one.end == shift.end,
@@ -474,6 +550,20 @@ class JobWorkHours {
     for (final match in _turns.allMatches(duties))
       match[1] == '3' ? JobShiftPattern.three : JobShiftPattern.two,
   }.toList();
+
+  /// The same for what stands with the pay or the licences, where a posting
+  /// for several jobs has a line for each: "병동 3교대 야간근무 6개 기준",
+  /// "간호사(외래) - 상근(1명)", but not "간호조무사(병동) - 3교대(1명)".
+  static List<JobShiftPattern> _patternsTyped(String text) => {
+    for (final line in text.split('\n'))
+      if (!_ofOthers.hasMatch(line)) ...[
+        ..._turnsIn(line),
+        if (line.contains('간호사') && _regular.hasMatch(line))
+          JobShiftPattern.regular,
+      ],
+  }.toList();
+
+  static final _ofOthers = RegExp('조무사|보호사|기사|약사|사무|보안|위생사|치료사|선사|병리사');
 
   /// Shifts by when they start, then the days of the week.
   static List<JobShift> _inOrder(List<JobShift> shifts) {
@@ -667,7 +757,7 @@ class JobWorkHours {
   );
   static final _partTime = _words(r'단시간|(?<!로)시간제(?!공)|파트\s?타임');
   static final _turns = _words(
-    r'([23])\s*교대(?:제|\s*근무)?(?=\s*(?:\n|$|[,.()/:·-]|가능))',
+    r'([23])\s*교대(?:제|\s*근무)?(?=\s*(?:\n|$|[,.()/:·-]|가능|야간|기준))',
   );
 
   /// What the hours themselves say, when they are named after shifts.
@@ -742,9 +832,7 @@ class JobWorkHours {
     }
     final times = {for (final shift in shifts) shift.time};
     if (times.length == shifts.length &&
-        named.every(
-          (shift) => const {'데이', '이브닝', '나이트'}.contains(shift.name),
-        )) {
+        named.every((shift) => _ofWard.contains(shift.name))) {
       // Two sets of hours are day and evening; a day and a night may be two
       // jobs, so those keep what the posting says.
       if (named.isNotEmpty ||
@@ -789,9 +877,7 @@ class JobWorkHours {
         if (keep.contains(shift.name)) shift,
     ];
     if (kept.isNotEmpty) return kept;
-    final namesShifts = shifts.any(
-      (shift) => const {'데이', '이브닝', '나이트'}.contains(shift.name),
-    );
+    final namesShifts = shifts.any((shift) => _ofWard.contains(shift.name));
     return namesShifts ? null : shifts;
   }
 
@@ -823,9 +909,13 @@ class JobWorkHours {
 
 /// Reads the ranges of time in a posting's hours, telling work from breaks.
 class _Reading {
-  _Reading(this.text, {this.days});
+  _Reading(this.text, {this.days, this.mayShareNames = false});
 
   final String text;
+
+  /// Whether two sets of hours can both be a day, evening or night shift:
+  /// "D 07:00~16:00, D 09:00~18:00".
+  final bool mayShareNames;
 
   /// The days a week that the page tells already.
   final int? days;
@@ -890,6 +980,28 @@ class _Reading {
 
   /// A line that is all breaks: "휴게시간 : D 12:00~13:00, E 17:00~18:00".
   static final _breakLine = RegExp(r'^[^가-힣A-Za-z0-9]*(?:휴게|휴계|휴식|점심)');
+
+  /// The stretches of work in [text] with the lines they stand in, however
+  /// little of the rest can be read.
+  static Iterable<(String line, RegExpMatch match, JobShift shift)> stretchesIn(
+    String text,
+  ) sync* {
+    for (final line in text.split('\n')) {
+      if (_breakLine.hasMatch(line)) continue;
+      var from = 0;
+      for (final match in _range.allMatches(line).where(_isTime)) {
+        final before = line.substring(from, match.start);
+        from = match.end;
+        if (_break.hasMatch(before.replaceAll(_breakLength, ''))) continue;
+        final shift = _shift(match, before, '', '');
+        // "08:30 ~ 17:.30" is a slip of the finger, not 17:00.
+        final isCut = RegExp(r'\s*[:;]').matchAsPrefix(line, match.end) != null;
+        if (shift != null && shift.minutes >= 3 * 60 && !isCut) {
+          yield (line, match, shift);
+        }
+      }
+    }
+  }
 
   void run() {
     final found = <JobShift>[];
@@ -1078,7 +1190,7 @@ class _Reading {
 
   /// The shifts without repeats, or null when the same name has different
   /// hours in different wards, or there are too many to draw.
-  static List<JobShift>? _distinct(List<JobShift> found) {
+  List<JobShift>? _distinct(List<JobShift> found) {
     final kept = <JobShift>[];
     for (final shift in found) {
       // An hour or two inside a shift is a break nobody named.
@@ -1090,7 +1202,8 @@ class _Reading {
       );
       if (isInside || kept.contains(shift)) continue;
       if (shift.minutes < 60 ||
-          shift.name.isNotEmpty &&
+          !(mayShareNames && _ofWard.contains(shift.name)) &&
+              shift.name.isNotEmpty &&
               kept.any((other) => other.name == shift.name)) {
         return null;
       }

@@ -23,6 +23,65 @@ void main() {
       expect(JobContract.parse('정규직, 계약직')!.label, '정규직·계약직');
       expect(JobContract.parse(' '), isNull);
     });
+
+    test('without an end but by the hour is not called full-time', () {
+      final part = JobContract.parse('기간의 정함이 없는 근로계약(시간(선택)제)')!;
+      expect(part.label, '시간제');
+      expect(part.notes, ['기간 제한 없음']);
+    });
+
+    test('is the nurses\' own where a title has several', () {
+      String? label(String field, String title) =>
+          JobContract.parse(field, title: title)?.label;
+
+      expect(label('계약직, 정규직', '듀잇병원 직원(계약직 야간전담간호사, 정규직 간호조무사) 모집'), '계약직');
+      expect(label('계약직, 정규직', '직원(계약직 약사, 정규직 간호사) 모집'), '정규직');
+      expect(label('정규직, 계약직', '정규직 조리사, 계약직(사무보조원, 간호사, 보조원(고령)) 채용'), '계약직');
+      expect(label('기타', '돌봄의료센터 간호사(비정규직) 신규채용'), '비정규직');
+      expect(label('정규직, 기타', '정규직 및 비정규직 간호사 채용'), '정규직·비정규직');
+      expect(label('', '비정규직 육아대체 간호사 채용'), '비정규직');
+      // A title that does not tell leaves what was registered.
+      expect(label('정규직, 계약직', '간호사 채용'), '정규직·계약직');
+      expect(label('정규직', '계약직 간호사 채용'), '정규직');
+    });
+
+    test('for a while says how long, and what may follow', () {
+      final contract = JobContract.parse(
+        '임시직, 정규직',
+        title: '[임시직3개월 / 정규직전환] 외래 전담간호사 채용',
+      )!;
+      expect(contract.label, '임시직');
+      expect(contract.notes, ['3개월', '정규직 전환']);
+      expect(contract.endsWithinYear, isFalse);
+
+      bool ends(String field) => JobContract.parse(field)!.endsWithinYear;
+      expect(ends('기간의 정함이 있는 근로계약 3 개월/ 파견근로 비희망'), isTrue);
+      expect(ends('기간의 정함이 있는 근로계약 12 개월/ 파견근로 비희망'), isFalse);
+      expect(ends('기간의 정함이 있는 근로계약 3 개월/ 계약기간 만료 후 상용직전환검토'), isFalse);
+      expect(ends('기간의 정함이 없는 근로계약'), isFalse);
+    });
+
+    test('is in doubt where the text says otherwise', () {
+      String? otherwise(String field, String duties) =>
+          JobContract.parse(field, duties: duties)?.otherwise;
+      const open = '기간의 정함이 없는 근로계약';
+      const fixed = '기간의 정함이 있는 근로계약 24 개월';
+
+      expect(otherwise(fixed, '근무형태 : 정규직'), '근무형태 : 정규직');
+      expect(otherwise(open, '- 계약직 (채용일~2027.03.31) : 1명'), isNotNull);
+      expect(otherwise(open, '수습 3개월 후 정규직 전환 고려'), isNotNull);
+      expect(otherwise(fixed, '고용형태\n정규직(수습 3개월)'), '정규직(수습 3개월)');
+      expect(otherwise(fixed, '고용형태 : 계약직 12개월'), '고용형태 : 계약직 12개월');
+      for (final (field, duties) in [
+        (open, '고용형태 : 정규직(수습 3개월)'),
+        (fixed, '고용형태 : 계약직 24개월'),
+        (fixed, '근무 평가에 따라 정규직으로 전환될 수 있습니다'),
+        (fixed, '병동 간호사와 함께 일합니다'),
+        ('정규직, 계약직', '고용형태 : 계약직'),
+      ]) {
+        expect(otherwise(field, duties), isNull, reason: '$field / $duties');
+      }
+    });
   });
 
   group('welfare', () {

@@ -199,6 +199,75 @@ void main() {
       }
     });
 
+    test('can have two sets of hours for one shift', () {
+      final hours = parse(
+        nineToSix,
+        duties:
+            '- 근무시간: D : 07:00~16:00\nD: 09:00~18:00\n'
+            'E : 13:00~22:00\nN: 21:30~익일08:00',
+      );
+      expect(shifts(hours), [
+        '데이 07:00 – 16:00',
+        '데이 09:00 – 18:00',
+        '이브닝 13:00 – 22:00',
+        '나이트 21:30 – 08:00',
+      ]);
+      expect(hours.headline, '3교대로 일해요');
+      expect(hours.otherwise, isNull);
+    });
+
+    test('put hours in doubt that are not the same', () {
+      for (final duties in [
+        '근무시간 08:30 ~ 17:30 , 주 5일 근무',
+        '주5일 근무, 8시40분 - 18시',
+        '근무시간은 오전7:00~오후7:00 또는 오전9:00~오후9:00',
+        '야간근무 가능자(야간 전담 우대)',
+        '직종: 병동 교대 간호사',
+        '24시 8일 (한달 8일 근무)',
+      ]) {
+        final hours = parse(nineToSix, duties: '병동 간호\n$duties\n4대보험');
+        expect(hours.otherwise, duties, reason: duties);
+        expect(hours.isInDoubt, isTrue, reason: duties);
+        expect(hours.headline, '근무 시간은 확인이 필요해요', reason: duties);
+        expect(hours.summary, '09:00 – 18:00', reason: duties);
+      }
+    });
+
+    test('do not put them in doubt over anything else', () {
+      for (final duties in [
+        '근무시간 : 오전 9시 ~ 오후 6시 (휴게시간 12:00~13:00)',
+        '접수 시간 08:30~17:30',
+        '병원 설명회 : 14:00~17:00',
+        '점심시간 13:00~14:00',
+        '- 08:30 ~ 17:.30 근무',
+        '3교대 근무는 아니며 콜 발생합니다.',
+        '야간 수당 별도 지급',
+      ]) {
+        final hours = parse(nineToSix, duties: duties);
+        expect(hours.otherwise, isNull, reason: duties);
+      }
+    });
+
+    test('fill in what the hours leave open without a doubt', () {
+      final hours = parse(
+        '평일 : (근무시간) (오전) 7시 00분 ~ (오후) 3시 00분, 주 5일 근무',
+        title: '3교대 간호사, 나이트 전담 간호사 채용',
+        duties: '나이트 전담 간호사(1명: 오후10시~익일 07:30)',
+      );
+      expect(hours.isUnclear, isTrue);
+      expect(hours.otherwise, '나이트 전담 간호사(1명: 오후10시~익일 07:30)');
+      expect(hours.isInDoubt, isFalse);
+      expect(hours.headline, '3교대 또는 나이트 전담이에요');
+    });
+
+    test('do not repeat hours that could not be drawn', () {
+      final hours = parse(
+        'N간호사: 21:00-익일 08:30\nD/E간호사: D.06:40~16:10, E.13:00~22:00',
+        duties: 'D 06:40 ~16:10 E 13:00-22:00(OFF8일)',
+      );
+      expect(hours.otherwise, isNull);
+    });
+
     test('do not replace hours that could not be read', () {
       const text = 'N 21:30~07:30\nN keep 21:00~08:00';
       final hours = parse(
@@ -208,6 +277,17 @@ void main() {
       expect(hours.shifts, isEmpty);
       expect(hours.text, text);
     });
+  });
+
+  test('turns can be told with the pay or the licences', () {
+    JobWorkHours? hours(String alsoTyped) =>
+        JobWorkHours.parse('', alsoTyped: alsoTyped);
+
+    expect(hours('병동 3교대 야간근무 6개 기준으로 표시')!.summary, '3교대');
+    expect(hours('· 3교대 근무 가능자')!.summary, '3교대');
+    expect(hours('2. 간호사(외래) - 상근(1명)\n3. 간호조무사(병동) - 3교대(1명)')!.summary, '상근');
+    expect(hours('간호조무사(병동) - 3교대(1명)'), isNull);
+    expect(hours('회사 내규에 따름'), isNull);
   });
 
   test('days off and night shifts are counted when they are given', () {

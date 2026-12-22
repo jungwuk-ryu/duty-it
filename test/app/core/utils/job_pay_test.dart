@@ -59,6 +59,42 @@ void main() {
       expect(JobPay.parse('연봉 1억 2,000만원'), isNull);
     });
 
+    test('is in doubt where the text names another amount', () {
+      String? otherwise(String field, String duties) =>
+          JobPay.otherwise(JobPay.parse(field), duties);
+
+      for (final (field, duties) in [
+        ('월급2,250,000원 이상,', '급여: 월300만원 이상'),
+        ('월급3,100,000원 이상,', 'D/E 간호사 :260만원 (E3 포함)'),
+        ('시급10,320원 이상,', '급여 :270만원 이상'),
+        ('월급2,150,000원 이상,', '간호사: 2,356,880원(월급)'),
+        ('연봉40,000,000원 이상,', '3교대 - 연봉 4,200만원'),
+        ('월급3,300,000원 이상 ~ 3,500,000원 이하,', '급여 조건: 월 320~350만원'),
+      ]) {
+        expect(otherwise(field, duties), duties, reason: field);
+      }
+    });
+
+    test('is not in doubt over the same amount or over extras', () {
+      String? otherwise(String field, String duties) =>
+          JobPay.otherwise(JobPay.parse(field), duties);
+
+      for (final (field, duties) in [
+        ('월급3,000,000원 이상,', '급여 : 월 300만원'),
+        ('월급3,000,000원 이상,', '연봉 3,600만원'),
+        ('연봉36,000,000원 이상,', '월급 300만원'),
+        ('월급2,356,880원 이상,', '급여 : 월 236만원'),
+        ('월급2,800,000원 이상 ~ 3,200,000원 이하,', '급여 : 월 300만원'),
+        ('월급3,000,000원 이상,', '수습기간 급여 270만원'),
+        ('월급3,000,000원 이상,', '상여금 연 200만원, 퇴직급여 별도'),
+        ('월급3,000,000원 이상,', '간호조무사 : 250만원'),
+        ('월급3,000,000원 이상,', '급여일 : 매월 10일'),
+        ('월급3,000,000원 이상,', '급여수당 : 야간 1회 5만원'),
+      ]) {
+        expect(otherwise(field, duties), isNull, reason: '$field / $duties');
+      }
+    });
+
     test('is told from pay that is not named', () {
       expect(JobPay.isNamedIn('신규간호사 연 4,000~5,000만원'), isTrue);
       expect(JobPay.isNamedIn('신입 예상 연봉 45,000,000'), isTrue);
