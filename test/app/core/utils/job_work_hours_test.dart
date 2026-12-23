@@ -76,6 +76,26 @@ void main() {
       }
     });
 
+    test('can go on from the evening through the night', () {
+      for (final text in [
+        '평일 : ** EN근무 (월 10일)\n시간: 15:00 ~ 익일 08:00\n** D근무\nD : 08:00~16:30',
+        '데이 08:00~16:30\nEN (이브나이트)\n15:00~08:00',
+      ]) {
+        final hours = parse(text);
+        expect(shifts(hours), [
+          '데이 08:00 – 16:30',
+          'EN 15:00 – 08:00',
+        ], reason: text);
+        expect(hours.shifts.map((shift) => shift.times), [
+          {ShiftTime.day},
+          {ShiftTime.evening, ShiftTime.night},
+        ], reason: text);
+      }
+      final only = parse('EN 17:00~08:30').shifts.single;
+      expect('$only', 'EN 17:00 – 08:30');
+      expect(only.times, {ShiftTime.evening, ShiftTime.night});
+    });
+
     test('shrink to the ones the title hires for', () {
       final hours = parse(
         '평일 : D : 07:30~15:30\r\nE : 14:00~22:00\r\nN : 22:00~08:00',
@@ -231,6 +251,31 @@ void main() {
         expect(hours.headline, '근무 시간은 확인이 필요해요', reason: duties);
         expect(hours.summary, '09:00 – 18:00', reason: duties);
       }
+    });
+
+    test('put nights in doubt that they rule out', () {
+      const wards = 'D 07:00~15:00, E 14:30~22:00, N 21:30~07:00';
+      for (final (text, title) in [(wards, ''), ('', '3교대 간호사 모집')]) {
+        final hours = parse(text, title: title, duties: '야간근무는 없습니다.');
+        expect(hours.otherwise, '야간근무는 없습니다', reason: '$title $text');
+        expect(hours.isInDoubt, isTrue, reason: '$title $text');
+      }
+      for (final (text, duties) in [
+        // One of its jobs.
+        (wards, '- 외래: 야간근무 없음'),
+        (wards, '주간 근무자는 나이트 근무 없음'),
+        // Nothing that it goes against.
+        ('데이 07:00~15:00, 이브닝 14:00~22:00', '나이트 근무 없음'),
+        (nineToSix, '야간근무 없음'),
+      ]) {
+        expect(parse(text, duties: duties).otherwise, isNull, reason: duties);
+      }
+    });
+
+    test('are told of nights by the hours themselves', () {
+      final hours = parse('평일 : D 09:00~18:00\nN 근무 가능자');
+      expect(hours.otherwise, 'N 근무 가능자');
+      expect(hours.isInDoubt, isTrue);
     });
 
     test('do not put them in doubt over anything else', () {

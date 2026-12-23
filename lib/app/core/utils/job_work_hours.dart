@@ -33,6 +33,11 @@ class JobShift {
     return ShiftTime.night;
   }
 
+  /// Every shift of a roster it takes up: two for the "EN" that goes on from
+  /// the evening through the night.
+  Set<ShiftTime> get times =>
+      name == 'EN' ? const {ShiftTime.evening, ShiftTime.night} : {time};
+
   /// Whether [name] says which days have these hours, as in `월–금`.
   bool get isWeekdays =>
       isWeekend ||
@@ -113,6 +118,12 @@ enum JobShiftPattern {
     _ => false,
   };
 
+  /// Whether it takes the nurse through the night.
+  bool get hasNights => switch (this) {
+    three || two || eveningNight || dayNight || allShifts || night => true,
+    _ => false,
+  };
+
   /// Whether the hours themselves tell more, as with "상근".
   bool get saysLess => this == regular || this == daytime;
 }
@@ -169,7 +180,8 @@ class JobWorkHours {
   final bool isUnclear;
 
   /// The posting's own words, where they tell of other hours than were
-  /// registered, or of nights for a job that was registered for the day.
+  /// registered, of nights for a job registered for the day, or of none for
+  /// one registered with nights.
   final String? otherwise;
 
   /// Whether [otherwise] goes against what the rest of this says, and does not
@@ -465,17 +477,22 @@ class JobWorkHours {
             patterns.every((it) => it.saysLess || it == JobShiftPattern.day) &&
             shifts.every((shift) => shift.time == ShiftTime.day) &&
             (shifts.isNotEmpty || patterns.isNotEmpty),
+        hasNights:
+            patterns.any((pattern) => pattern.hasNights) ||
+            shifts.any((shift) => shift.time == ShiftTime.night),
       ),
     );
   }
 
   /// What [duties] tell of the hours that [registered] does not, whose shifts
-  /// are [known], or of nights for a job that [isByDay].
+  /// are [known]: other times, nights for a job that [isByDay], or none for
+  /// one that [hasNights].
   static String? _otherwise(
     String duties,
     String registered, {
     required List<JobShift> known,
     required bool isByDay,
+    required bool hasNights,
   }) {
     if (known.isNotEmpty) {
       // "D.06:40~16:10" is there, if not where a shift was looked for.
@@ -496,7 +513,15 @@ class JobWorkHours {
         return JobText.quote(line, match);
       }
     }
-    final match = isByDay ? _byNight.firstMatch(duties) : null;
+    if (isByDay) {
+      final asked = _nightsToo.firstMatch(registered);
+      if (asked != null) return JobText.quote(registered, asked);
+    }
+    final match = isByDay
+        ? _byNight.firstMatch(duties)
+        : hasNights
+        ? _withoutNights.firstMatch(duties)
+        : null;
     return match == null ? null : JobText.quote(duties, match);
   }
 
@@ -505,12 +530,22 @@ class JobWorkHours {
     '면접|접수|문의|연락|통화|전화|상담|진료|외래\\s*시간|운영|회진|셔틀|통근|행사|설명회|일시',
   );
 
-  /// "병동 교대 간호사", "야간근무 가능자", "24시 8일", but not "3교대 근무는
+  /// "병동 교대 간호사", "N 근무 가능자", "24시 8일", but not "3교대 근무는
   /// 아니며" or "야간 수당 별도"
   static final _byNight = _words(
     r'(?:[23]\s*교대|교대\s*(?:근무|제|간호)|(?:나이트|야간)\s*(?:근무|전담|당직|간호)|'
-    r'(?<![a-z])n(?:ight)?\s*-?\s*keep|(?<!\d)24\s*시간?\s*(?:근무|교대|\d{1,2}\s*일))'
+    r'(?<![a-z])n(?:ight)?\s*(?:-?\s*keep|근무)|'
+    r'(?<!\d)24\s*시간?\s*(?:근무|교대|\d{1,2}\s*일))'
     r'(?![^\n]*(?:없|제외|안\s*함|않|아니|아님|아닌|지치|수당))',
+  );
+
+  /// "N 근무 가능자" below the hours of a day shift
+  static final _nightsToo = _words('$_n\\s*근무\\s*(?:도\\s*)?가능');
+
+  /// "야간근무는 없습니다", but not "외래: 야간근무 없음" beside a ward's hours
+  static final _withoutNights = _words(
+    r'(?<!(?:외래|상근|주간|검진|데이)[^\n]*)(?:나이트|야간)\s*(?:근무)?\s*[은는이가]?\s*'
+    r'(?:없|안\s*함|하지\s*않)',
   );
 
   /// The shifts [duties] list and the lines of theirs that say more, when
@@ -799,7 +834,7 @@ class JobWorkHours {
       final shift = shifts.single;
       final says =
           shift.isWeekdays ||
-          const {'데이', '이브닝', '나이트', '주간', '야간'}.contains(shift.name);
+          const {'데이', '이브닝', '나이트', 'EN', '주간', '야간'}.contains(shift.name);
       return says ? shifts : [JobShift('', shift.start, shift.end)];
     }
     final named = [
@@ -1120,11 +1155,12 @@ class _Reading {
     while (end! <= start) {
       end += _dayMinutes;
     }
+    final name = _nameIn(before) ?? _nameAtStart(after) ?? _nameIn(heading);
     // "오후 2:30 - 10:30" means 10:30 at night, and "9시~1시" one o'clock.
     final endHasPart = _partOf(match[6]!, match[10]) != null;
     final startHasPart = _partOf(match[1]!, match[5]) != null;
     final isMorning = start >= 5 * 60 && start < 12 * 60;
-    final isNextDay = match[6]!.contains(_nextDay);
+    final isNextDay = match[6]!.contains(_nextDay) || name == 'EN';
     if (!endHasPart &&
         !isNextDay &&
         end - start >
@@ -1141,7 +1177,6 @@ class _Reading {
     if (end - start > 17 * 60 && !isNextDay) {
       return null;
     }
-    final name = _nameIn(before) ?? _nameAtStart(after) ?? _nameIn(heading);
     final unnamed = JobShift('', start, end);
     // The E of "D 06:00~13:00, E 09:00~16:00" is no evening.
     if (name == '이브닝' && _codeE.hasMatch(before) && end <= 16 * 60) {
@@ -1151,7 +1186,7 @@ class _Reading {
     final fits = switch (name) {
       '데이' => unnamed.time != ShiftTime.night,
       '이브닝' => unnamed.time != ShiftTime.day || start >= 9 * 60,
-      '나이트' => unnamed.time == ShiftTime.night,
+      '나이트' || 'EN' => unnamed.time == ShiftTime.night,
       _ => true,
     };
     return name == null || !fits ? unnamed : JobShift(name, start, end);
@@ -1225,6 +1260,7 @@ class _Reading {
     '월수금|화목토|월화목금|수토|$_weekday요일|평일|주말|'
     '(?<![가-힣\\d])$_weekday(?=[\\s:()]*\$))|'
     '(?<midday>미드\\s?데이|(?<![a-z])mid\\s?-?day)|'
+    '(?<both>이브(?:닝)?나이트)|'
     '(?<day>데\\s*이(?!케어)|(?<![a-z])day(?![a-z])|낮번|낮)|'
     '(?<evening>이\\s?브\\s?닝?|(?<![a-z])eve(?:n?ing)?(?![a-z])|(?<![a-z])enening|초번|저녁|오후\\s?근무)|'
     '(?<night>나이트|(?<![a-z])(?:night|ngt)(?![a-z])|밤번|밤|심야)|'
@@ -1258,6 +1294,7 @@ class _Reading {
       return _weekdayName(weekdays);
     }
     if (match.namedGroup('midday') != null) return '미드데이';
+    if (match.namedGroup('both') != null) return 'EN';
     if (match.namedGroup('day') != null) return '데이';
     if (match.namedGroup('evening') != null) return '이브닝';
     if (match.namedGroup('night') != null) return '나이트';
