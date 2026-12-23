@@ -287,9 +287,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   /// The job list showed the postings under [filter] as of [at].
   void jobsSeen(JobFilter filter, {required DateTime at}) {
-    // One that leaves out some employment types or careers has not shown all
-    // that a widget counts.
-    if (filter.careerFilters.isNotEmpty || filter.employmentTypes.isNotEmpty) {
+    // One that leaves out some employment types, careers or shifts has not
+    // shown all that a widget counts.
+    if (filter.careerFilters.isNotEmpty ||
+        filter.employmentTypes.isNotEmpty ||
+        filter.shifts.isNotEmpty) {
       return;
     }
     unawaited(

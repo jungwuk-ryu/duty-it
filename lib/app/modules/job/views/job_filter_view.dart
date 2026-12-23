@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/job/widgets/filter/job_filter_distance_secti
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_employment_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_facility_section.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_filter_region_section.dart';
+import 'package:duty_it/app/modules/job/widgets/filter/job_filter_shift_section.dart';
 import 'package:duty_it/app/widgets/filter_page_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,6 +20,7 @@ class JobFilterView extends GetView<JobFilterViewController> {
       header: const JobFilterAppBar(),
       sections: [
         const JobFilterCareerSection(),
+        const JobFilterShiftSection(),
         const JobFilterEmploymentSection(),
         const JobFilterFacilitySection(),
         // Where the posting is: how far from here, then which regions.

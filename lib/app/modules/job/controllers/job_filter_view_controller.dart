@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/filter/job_region_selection_bottom_modal.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
@@ -65,7 +66,7 @@ class JobFilterViewController extends GetxController {
   bool get findsPlaceOnApply =>
       radiusKm != null && !(_distance?.nearby ?? true);
 
-  List<JobCareerFilter> get careerFilters => JobCareerFilter.values;
+  List<JobCareerFilter> get careerFilters => supportedJobFilterCareers;
 
   List<JobEmploymentType> get employmentTypes =>
       supportedJobFilterEmploymentTypes;
@@ -131,6 +132,19 @@ class JobFilterViewController extends GetxController {
     final values = Set<FacilityType>.from(filter.facilityTypes);
     if (!values.remove(type)) values.add(type);
     _filterRx(filter.copyWith(facilityTypes: values));
+  }
+
+  bool isShiftSelected(ShiftTime? shift) =>
+      shift == null ? filter.shifts.isEmpty : filter.shifts.contains(shift);
+
+  void clearSelectedShifts() {
+    _filterRx(filter.copyWith(shifts: <ShiftTime>{}));
+  }
+
+  void toggleShiftSelection(ShiftTime shift) {
+    final values = Set<ShiftTime>.from(filter.shifts);
+    if (!values.remove(shift)) values.add(shift);
+    _filterRx(filter.copyWith(shifts: values));
   }
 
   bool isRegionSelected(WorkRegion? region) {

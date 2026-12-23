@@ -2,6 +2,10 @@ import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/job_brief.dart';
+import 'package:duty_it/app/core/utils/job_newcomers.dart';
+import 'package:duty_it/app/core/utils/job_requirements.dart';
+import 'package:duty_it/app/core/utils/job_roster.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 
 class JobFilterMatcher {
@@ -17,6 +21,7 @@ class JobFilterMatcher {
   static bool requiresLocalFiltering(JobFilter filter) {
     return filter.careerFilters.isNotEmpty ||
         filter.facilityTypes.isNotEmpty ||
+        filter.shifts.isNotEmpty ||
         !filter.showClosed;
   }
 
@@ -28,11 +33,12 @@ class JobFilterMatcher {
         !filter.facilityTypes.contains(job.facilityType)) {
       return false;
     }
-    if (filter.careerFilters.isEmpty) return true;
-
-    return filter.careerFilters.any((careerFilter) {
-      return _matchesCareerFilter(job.careerDescription, careerFilter);
-    });
+    if (filter.careerFilters.isNotEmpty &&
+        !filter.careerFilters.any((career) => _matchesCareer(job, career))) {
+      return false;
+    }
+    // Last, since hours take the longest to read.
+    return filter.shifts.isEmpty || JobRoster.of(job).keepsTo(filter.shifts);
   }
 
   static bool _matchesRegion(JobPosting job, Set<WorkRegion> regions) {
@@ -119,46 +125,44 @@ class JobFilterMatcher {
     }
   }
 
-  static bool _matchesCareerFilter(
-    String careerDescription,
-    JobCareerFilter filter,
-  ) {
-    final text = careerDescription.replaceAll(' ', '');
-    if (text.isEmpty) return false;
-
-    switch (filter) {
-      case JobCareerFilter.entry:
-        return text.contains('신입');
-      case JobCareerFilter.noPreference:
-        return text.contains('무관') || text.contains('관계없음');
-      case JobCareerFilter.oneToThree:
-        return _matchesCareerYears(text, 1, 3);
-      case JobCareerFilter.threeToFive:
-        return _matchesCareerYears(text, 3, 5);
-      case JobCareerFilter.fiveToTen:
-        return _matchesCareerYears(text, 5, 10);
-      case JobCareerFilter.tenPlus:
-        return _extractCareerYears(text).any((year) => year >= 10);
+  static bool _matchesCareer(JobPosting job, JobCareerFilter filter) {
+    final newcomers = JobNewcomers.of(job);
+    bool asksFor(int atLeast, [int? under]) {
+      final career = newcomers.career;
+      final otherwise = JobBrief.requirementsOf(job).careerOtherwise;
+      final years = [
+        for (final match in _careerLength.allMatches(
+          '${job.careerDescription} ${career?.length ?? ''} ${otherwise ?? ''}',
+        ))
+          // "3개월 이상" is less than a year.
+          int.parse(match[1] ?? '0'),
+      ];
+      if (years.isEmpty) {
+        // Any length may do.
+        return newcomers.isInDoubt ||
+            newcomers.takesNewcomers == false ||
+            career?.kind == JobCareerKind.experienced ||
+            career?.kind == JobCareerKind.both;
+      }
+      return years.any(
+        (years) => years >= atLeast && (under == null || years < under),
+      );
     }
+
+    return switch (filter) {
+      JobCareerFilter.graduate => newcomers.mayTakeGraduates,
+      JobCareerFilter.entry ||
+      JobCareerFilter.noPreference => newcomers.mayTakeNewcomers,
+      JobCareerFilter.oneToThree => asksFor(0, 3),
+      JobCareerFilter.threeToFive => asksFor(3, 5),
+      JobCareerFilter.fiveToTen => asksFor(5, 10),
+      JobCareerFilter.tenPlus => asksFor(10),
+    };
   }
 
-  static bool _matchesCareerYears(
-    String text,
-    int minYear,
-    int maxExclusiveYear,
-  ) {
-    return _extractCareerYears(
-      text,
-    ).any((year) => year >= minYear && year < maxExclusiveYear);
-  }
-
-  static List<int> _extractCareerYears(String text) {
-    final matches = RegExp(r'(\d+)\s*년').allMatches(text);
-    return matches
-        .map((match) => int.tryParse(match.group(1) ?? ''))
-        .whereType<int>()
-        .toList();
-  }
+  static final _careerLength = RegExp(
+    r'(?<!\d)(?:(\d{1,2})\s*년(?:\s*\d{1,2}\s*개월)?|\d{1,2}\s*개월)',
+  );
 }
 
 const Map<WorkRegion, List<String>> _regionAliases = {

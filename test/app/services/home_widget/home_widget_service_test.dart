@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
@@ -332,6 +333,7 @@ void main() {
       const JobFilter(careerFilters: {JobCareerFilter.entry}),
       at: now,
     );
+    service.jobsSeen(const JobFilter(shifts: {ShiftTime.day}), at: now);
     final seen = sent.where((call) => call.method == 'jobsSeen');
     expect(seen.single.arguments, {
       'at': '2026-12-16T01:00:00.000Z',

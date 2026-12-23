@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -43,6 +44,7 @@ class JobFilterService extends GetxService {
         filter.workRegions.isNotEmpty ||
         filter.employmentTypes.isNotEmpty ||
         filter.facilityTypes.isNotEmpty ||
+        filter.shifts.isNotEmpty ||
         !filter.showClosed;
   }
 
@@ -52,6 +54,16 @@ class JobFilterService extends GetxService {
 
   JobFilter _normalizeFilter(JobFilter filter) {
     return filter.copyWith(
+      careerFilters: {
+        for (final career in filter.careerFilters)
+          career == JobCareerFilter.noPreference
+              ? JobCareerFilter.entry
+              : career,
+      },
+      // Every shift is the same as any.
+      shifts: filter.shifts.length == ShiftTime.values.length
+          ? const {}
+          : filter.shifts,
       workRegions: filter.workRegions
           .where(supportedJobFilterWorkRegions.contains)
           .toSet(),
