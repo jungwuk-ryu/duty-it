@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/job_bookmark_changes.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -157,6 +158,7 @@ class JobViewController extends GetxController {
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
   final Set<int> _bookmarkRequests = {};
+  final _bookmarkChanges = JobBookmarkChanges();
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
   final Rx<RefreshIndicatorStatus?> _refreshIndicatorStatus =
@@ -528,6 +530,7 @@ class JobViewController extends GetxController {
     required String? uid,
   }) async {
     if (clearPage) _loaded = null;
+    _bookmarkChanges.restart();
     final previousPagingState = pagingState;
     final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
 
@@ -608,7 +611,7 @@ class JobViewController extends GetxController {
           keys: [...currentKeys, nextCursor],
           pages: [
             ...currentPages,
-            List<Rx<JobPosting>>.generate(jobs.length, (i) => Rx(jobs[i])),
+            [for (final job in jobs) Rx(_bookmarkChanges.apply(job))],
           ],
           hasNextPage: hasNext,
         );
@@ -706,6 +709,7 @@ class JobViewController extends GetxController {
   }
 
   void applyJobBookmark(int jobId, bool isBookmarked) {
+    _bookmarkChanges.add(jobId, isBookmarked);
     for (final jobRx in pagingState.items ?? const <Rx<JobPosting>>[]) {
       if (jobRx.value.id != jobId) continue;
       jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
