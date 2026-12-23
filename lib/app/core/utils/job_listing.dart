@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
 import 'package:duty_it/app/core/utils/job_pay.dart';
 import 'package:duty_it/app/core/utils/job_roster.dart';
+import 'package:duty_it/app/services/home_widget/widget_text.dart';
 
 /// What a list tells of a posting before it is opened: its shifts, its pay,
 /// who can apply and until when.
@@ -18,6 +19,18 @@ class JobListing {
   static final _cache = Expando<JobListing>();
 
   static JobListing of(JobPosting job) => _cache[job] ??= JobListing._(job);
+
+  /// Who hires, by the name people know it by.
+  late final String employer = WidgetText.organization(job.companyName);
+
+  /// What the posting calls itself, without the employer's name in front and
+  /// a bracket the name leaves behind: "한빛의원) 간호사 모집".
+  late final String title = WidgetText.eventTitle(
+    job.title,
+    employer,
+  ).replaceFirst(_strayBracket, '');
+
+  static final _strayBracket = RegExp(r'^[)\]>】）]\s*(?=\S)');
 
   JobRoster get roster => JobRoster.of(job);
   JobNewcomers get newcomers => JobNewcomers.of(job);

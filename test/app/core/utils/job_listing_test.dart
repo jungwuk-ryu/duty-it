@@ -8,6 +8,24 @@ void main() {
   setUp(() => JobPostingX.clock = () => DateTime.utc(2026, 12, 22, 4));
   tearDown(() => JobPostingX.clock = DateTime.now);
 
+  test('a line names who hires, then what for', () {
+    (String, String) named(String company, String title) {
+      final listing = JobListing.of(
+        JobPosting(id: 1, companyName: company, title: title),
+      );
+      return (listing.employer, listing.title);
+    }
+
+    expect(named('의료법인 한빛병원', '한빛병원 병동 간호사 모집'), ('한빛병원', '병동 간호사 모집'));
+    // The name leaves its bracket behind.
+    expect(named('한빛의원', '(한빛의원) 외래 간호사 모집').$2, isNot(startsWith(')')));
+    expect(named('한빛의원', '한빛의원) 외래 간호사 모집').$2, '외래 간호사 모집');
+    // Another workplace of the employer's stays.
+    expect(named('한빛의료재단', '무지개병원 간호사 모집').$2, '무지개병원 간호사 모집');
+    expect(named('한빛병원', '한빛병원').$2, '한빛병원', reason: 'there is no more');
+    expect(named('', '병동 간호사 모집'), ('', '병동 간호사 모집'));
+  });
+
   group('pay', () {
     String? pay(String raw) =>
         JobListing.of(JobPosting(id: 1, salaryDescription: raw)).pay;

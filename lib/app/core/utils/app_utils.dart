@@ -37,6 +37,10 @@ class AppUtils {
   static String keepWords(String text) =>
       text.split(' ').map((word) => word.characters.join('\u2060')).join(' ');
 
+  /// A short phrase that goes to the next line as a whole.
+  static String keepWhole(String text) =>
+      keepWords(text).replaceAll(' ', '\u00A0');
+
   /// 2025년 00월 00일(일) 형태
   static String formatDateTime(DateTime dt) {
     final mm = dt.month.toString().padLeft(2, '0');

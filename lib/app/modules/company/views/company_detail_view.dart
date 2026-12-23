@@ -162,7 +162,9 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20 - JobPostingTile.inset,
+            ),
             sliver: PagedSliverList<String?, Rx<JobPosting>>(
               state: controller.jobs,
               fetchNextPage: controller.fetchNextJobs,
@@ -173,7 +175,8 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
                   jobRx: jobRx,
                   companyId: company.id,
                 ),
-                firstPageProgressIndicatorBuilder: (_) => const _JobsLoading(),
+                firstPageProgressIndicatorBuilder: (_) =>
+                    const JobPostingTilesLoading(count: 2),
                 newPageProgressIndicatorBuilder: (_) => const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(
@@ -691,6 +694,7 @@ class _JobTile extends StatelessWidget {
   Widget build(BuildContext context) => Obx(
     () => JobPostingTile(
       job: jobRx.value,
+      showsEmployer: false,
       // The posting's page leads back here rather than to a second copy.
       onTap: () => Get.toNamed(
         Routes.JOB_DETAIL,
@@ -718,19 +722,6 @@ class _AboutLoading extends StatelessWidget {
       SkeletonBox(height: 14),
       SizedBox(height: 10),
       SkeletonBox(height: 14, width: 180),
-    ],
-  );
-}
-
-class _JobsLoading extends StatelessWidget {
-  const _JobsLoading();
-
-  @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      SkeletonBox(height: 128, radius: 11),
-      SizedBox(height: 12),
-      SkeletonBox(height: 128, radius: 11),
     ],
   );
 }

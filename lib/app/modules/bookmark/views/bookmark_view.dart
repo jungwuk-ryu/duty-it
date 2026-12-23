@@ -20,6 +20,7 @@ import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart'
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
@@ -60,56 +61,13 @@ class BookmarkView extends GetView<BookmarkViewController> {
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing)),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: Obx(() {
-            if (controller.isCompanyTab) return const _CompanyList();
-            if (controller.isVolunteerTab) return const _VolunteerList();
-            if (controller.isEventTab) {
-              return AdaptivePagedSliver<String?, Rx<Event>>(
-                state: controller.eventPagingState,
-                fetchNextPage: controller.fetchNextEventPage,
-                eventTiles: true,
-                builderDelegate: PagedChildBuilderDelegate<Rx<Event>>(
-                  animateTransitions: true,
-                  transitionDuration: const Duration(milliseconds: 100),
-                  itemBuilder: (_, item, _) => BookmarkEventCard(eventRx: item),
-                  firstPageProgressIndicatorBuilder: (_) =>
-                      const Center(child: CircularProgressIndicator.adaptive()),
-                  newPageProgressIndicatorBuilder: (_) =>
-                      const _NewPageProgressIndicator(),
-                  noItemsFoundIndicatorBuilder: (_) =>
-                      _NoBookmarkItems(tab: controller.selectedTab),
-                  firstPageErrorIndicatorBuilder: (_) => _RetryButton(
-                    onTap: () => controller.fetchNextEventPage(clearPage: true),
-                  ),
-                  newPageErrorIndicatorBuilder: (_) =>
-                      _RetryButton(onTap: controller.fetchNextEventPage),
-                ),
-              );
-            }
-
-            return AdaptivePagedSliver<String?, Rx<JobPosting>>(
-              state: controller.jobPagingState,
-              fetchNextPage: controller.fetchNextJobPage,
-              builderDelegate: PagedChildBuilderDelegate<Rx<JobPosting>>(
-                animateTransitions: true,
-                transitionDuration: const Duration(milliseconds: 100),
-                itemBuilder: (_, item, _) => BookmarkJobCard(jobRx: item),
-                firstPageProgressIndicatorBuilder: (_) =>
-                    const Center(child: CircularProgressIndicator.adaptive()),
-                newPageProgressIndicatorBuilder: (_) =>
-                    const _NewPageProgressIndicator(),
-                noItemsFoundIndicatorBuilder: (_) =>
-                    _NoBookmarkItems(tab: controller.selectedTab),
-                firstPageErrorIndicatorBuilder: (_) => _RetryButton(
-                  onTap: () => controller.fetchNextJobPage(clearPage: true),
-                ),
-                newPageErrorIndicatorBuilder: (_) =>
-                    _RetryButton(onTap: controller.fetchNextJobPage),
-              ),
-            );
-          }),
+        Obx(
+          () => SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal: controller.isJobTab ? 16 - JobPostingTile.inset : 16,
+            ),
+            sliver: _list(),
+          ),
         ),
         SliverToBoxAdapter(
           child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
@@ -122,6 +80,55 @@ class BookmarkView extends GetView<BookmarkViewController> {
       edgeOffset: DuitTopAppBarSliver.extentOf(context),
       onRefresh: controller.onPullToRefresh,
       child: scrollView,
+    );
+  }
+
+  Widget _list() {
+    if (controller.isCompanyTab) return const _CompanyList();
+    if (controller.isVolunteerTab) return const _VolunteerList();
+    if (controller.isEventTab) {
+      return AdaptivePagedSliver<String?, Rx<Event>>(
+        state: controller.eventPagingState,
+        fetchNextPage: controller.fetchNextEventPage,
+        eventTiles: true,
+        builderDelegate: PagedChildBuilderDelegate<Rx<Event>>(
+          animateTransitions: true,
+          transitionDuration: const Duration(milliseconds: 100),
+          itemBuilder: (_, item, _) => BookmarkEventCard(eventRx: item),
+          firstPageProgressIndicatorBuilder: (_) =>
+              const Center(child: CircularProgressIndicator.adaptive()),
+          newPageProgressIndicatorBuilder: (_) =>
+              const _NewPageProgressIndicator(),
+          noItemsFoundIndicatorBuilder: (_) =>
+              _NoBookmarkItems(tab: controller.selectedTab),
+          firstPageErrorIndicatorBuilder: (_) => _RetryButton(
+            onTap: () => controller.fetchNextEventPage(clearPage: true),
+          ),
+          newPageErrorIndicatorBuilder: (_) =>
+              _RetryButton(onTap: controller.fetchNextEventPage),
+        ),
+      );
+    }
+
+    return AdaptivePagedSliver<String?, Rx<JobPosting>>(
+      state: controller.jobPagingState,
+      fetchNextPage: controller.fetchNextJobPage,
+      builderDelegate: PagedChildBuilderDelegate<Rx<JobPosting>>(
+        animateTransitions: true,
+        transitionDuration: const Duration(milliseconds: 100),
+        itemBuilder: (_, item, _) => BookmarkJobCard(jobRx: item),
+        firstPageProgressIndicatorBuilder: (_) =>
+            const Center(child: CircularProgressIndicator.adaptive()),
+        newPageProgressIndicatorBuilder: (_) =>
+            const _NewPageProgressIndicator(),
+        noItemsFoundIndicatorBuilder: (_) =>
+            _NoBookmarkItems(tab: controller.selectedTab),
+        firstPageErrorIndicatorBuilder: (_) => _RetryButton(
+          onTap: () => controller.fetchNextJobPage(clearPage: true),
+        ),
+        newPageErrorIndicatorBuilder: (_) =>
+            _RetryButton(onTap: controller.fetchNextJobPage),
+      ),
     );
   }
 }
