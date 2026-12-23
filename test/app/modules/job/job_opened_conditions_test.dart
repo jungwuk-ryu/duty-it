@@ -24,6 +24,7 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/shown_text.dart';
 
 class _Api extends ApiClient {
   /// The order and the regions asked for.
@@ -170,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls.last, 'CREATED_AT seoul gyeonggi incheon');
     expect(jobs.pagingState.items?.map((job) => job.value.id), [1]);
-    expect(find.text('수도권 · 병원·의원'), findsOneWidget);
+    expect(find.semantics.byLabel('간호사를 위한 수도권 병원·의원 공고'), findsOne);
 
     // Sorting it another way is for now too.
     jobs.sortingType = JobSortingType.closingSoon;
@@ -179,10 +180,31 @@ void main() {
     expect(settings.jobSortingType.value, 'salary');
     expect(filters.filter, own);
 
-    await tester.tap(find.text('내 필터'));
+    // So is another place, but not one to measure from.
+    await tester.tap(findText('수도권'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 주변'), findsNothing);
+    await tester.tap(find.text('전국'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('적용하기'));
+    await tester.pumpAndSettle();
+    expect(api.calls.last, 'EXPIRES_AT');
+    expect(filters.filter, own);
+
+    // And whom it is for, which is asked about the person's own list yet.
+    await tester.tap(findText('간호사'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('예비 간호사'));
+    await tester.pumpAndSettle();
+    expect(jobs.filter.careerFilters, {JobCareerFilter.graduate});
+    expect(filters.filter, own);
+    expect(settings.jobCareerAnswered.value, isFalse);
+
+    await tester.tap(find.text('내 조건으로 보기'));
     await tester.pumpAndSettle();
     expect(api.calls.last, 'SALARY jeju');
-    expect(find.text('수도권 · 병원·의원'), findsNothing);
+    expect(find.text('내 조건으로 보기'), findsNothing);
+    expect(find.semantics.byLabel('간호사를 위한 제주 병원·시설 공고'), findsOne);
   });
 
   testWidgets('a filter the person applies takes over', (tester) async {
@@ -237,6 +259,9 @@ void main() {
     jobs.openWith(opened);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('수도권 · 병원·의원'));
+    for (final word in ['간호사', '수도권', '병원·의원']) {
+      await tester.ensureVisible(findText(word));
+      expect(findText(word).hitTestable(), findsOneWidget, reason: word);
+    }
   });
 }

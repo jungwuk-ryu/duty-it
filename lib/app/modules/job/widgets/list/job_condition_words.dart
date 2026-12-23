@@ -1,0 +1,57 @@
+import 'package:duty_it/app/core/enums/facility_type.dart';
+import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+
+/// The list's conditions in the words of its headline: "예비 간호사를 위한
+/// 수도권 병원 공고".
+abstract final class JobConditionWords {
+  /// `간호사`, `예비 간호사`, `예비·신규 간호사`, `1~3년 차 간호사`.
+  static String who(Set<JobCareerFilter> careers) {
+    final experienced = careers.where((career) => career.isExperienced);
+    final kinds = [
+      if (careers.contains(JobCareerFilter.graduate)) '예비',
+      if (careers.contains(JobCareerFilter.entry)) '신규',
+      if (experienced.length == 1)
+        years(experienced.single)
+      else if (experienced.isNotEmpty)
+        '경력',
+    ];
+    return kinds.isEmpty ? '간호사' : '${kinds.join('·')} 간호사';
+  }
+
+  /// `1~3년 차`, `10년 차 이상`.
+  static String years(JobCareerFilter career) => switch (career) {
+    JobCareerFilter.oneToThree => '1~3년 차',
+    JobCareerFilter.threeToFive => '3~5년 차',
+    JobCareerFilter.fiveToTen => '5~10년 차',
+    JobCareerFilter.tenPlus => '10년 차 이상',
+    JobCareerFilter.graduate ||
+    JobCareerFilter.entry ||
+    JobCareerFilter.noPreference => career.displayName,
+  };
+
+  /// `전국`, `수도권`, `서울 외 2곳`.
+  static String where(JobFilter filter) =>
+      WidgetRegions.label(filter.workRegions);
+
+  /// `병원·시설`, `요양병원`, `병원·요양병원`.
+  static String what(Set<FacilityType> facilities) {
+    if (facilities.isEmpty || facilities.length == FacilityType.values.length) {
+      return '병원·시설';
+    }
+    if (facilities.length == 1) {
+      final only = facilities.single;
+      return only == FacilityType.other ? '그 외 기관' : only.displayName;
+    }
+    return [
+      for (final type in FacilityType.values)
+        if (facilities.contains(type))
+          switch (type) {
+            FacilityType.hospital => '병원',
+            FacilityType.careHospital => '요양병원',
+            FacilityType.careFacility => '요양원',
+            FacilityType.other => '그 외',
+          },
+    ].join('·');
+  }
+}

@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -271,6 +272,45 @@ class JobViewController extends GetxController {
     if (openedConditions != null) _openedConditions.value = null;
   }
 
+  /// Nobody has said yet whom the list is for.
+  bool get asksCareer =>
+      !_settingsService.jobCareerAnswered.value &&
+      filter.careerFilters.isEmpty &&
+      openedConditions == null &&
+      selectedTab == JobTab.job &&
+      searchQuery.isEmpty;
+
+  /// Shows the postings for nurses with [careers], or all of them if empty.
+  /// An answer in a list a widget opened is for that list alone.
+  void answerCareer(Set<JobCareerFilter> careers) {
+    if (openedConditions == null) {
+      _settingsService.jobCareerAnswered.value = true;
+    }
+    if (!setEquals(careers, filter.careerFilters)) {
+      applyFilter(filter.copyWith(careerFilters: careers));
+    }
+  }
+
+  /// Hospitals recruiting new nurses are worth a look above the whole list,
+  /// not above what someone has searched for or a list for the experienced.
+  bool get showsRecruitments =>
+      selectedTab == JobTab.job &&
+      openedConditions == null &&
+      !isNearby &&
+      searchQuery.isEmpty &&
+      (filter.careerFilters.isEmpty ||
+          filter.careerFilters.any((career) => !career.isExperienced));
+
+  /// Changes the list's conditions from the page itself. In a list a widget
+  /// opened that is for now, like the rest of its conditions.
+  void applyFilter(JobFilter next) {
+    if (openedConditions case (:final sort, filter: _)) {
+      _openedConditions.value = (filter: next, sort: sort);
+    } else {
+      _filterService.updateFilter(next);
+    }
+  }
+
   /// Shows postings nearest to where the phone is: asks the person to agree
   /// to the use of their location the first time, then the phone for its
   /// place. Turned on already, it finds the place again and keeps the order.
@@ -332,10 +372,11 @@ class JobViewController extends GetxController {
     }
   }
 
-  /// Every posting: no filter, and no distance.
+  /// Every posting: no filter, and no distance. In a list a widget opened
+  /// that is for now, and leaves the person's own filter alone.
   void showEverything() {
-    turnOffNearby();
-    _filterService.resetFilter();
+    if (openedConditions == null) turnOffNearby();
+    applyFilter(const JobFilter());
   }
 
   /// Back to the whole list in the order it had before.
@@ -596,11 +637,13 @@ class JobViewController extends GetxController {
 
         final response = reqResult.data;
         final pageInfo = response.pageInfo;
-        jobs.addAll(
-          response.jobs.where(
-            (job) => JobFilterMatcher.matches(job, localFilter),
-          ),
-        );
+        for (final (index, job) in response.jobs.indexed) {
+          if (index > 0 && index % JobListing.perFrame == 0) {
+            await Future<void>.delayed(Duration.zero);
+            if (!_isCurrentRequest(uid, revision)) return;
+          }
+          if (JobFilterMatcher.matches(job, localFilter)) jobs.add(job);
+        }
         nextCursor = pageInfo.nextCursor;
         hasNext = pageInfo.hasNext && nextCursor != previousCursor;
         requestCursor = nextCursor;
