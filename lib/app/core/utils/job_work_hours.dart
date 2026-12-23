@@ -2,7 +2,17 @@ import 'package:duty_it/app/core/utils/job_text.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
 
 /// The part of the day a shift covers.
-enum ShiftTime { day, evening, night }
+enum ShiftTime {
+  day('D', '데이'),
+  evening('E', '이브닝'),
+  night('N', '나이트');
+
+  const ShiftTime(this.letter, this.label);
+
+  /// What a duty roster writes for it.
+  final String letter;
+  final String label;
+}
 
 /// One stretch of work in a day, as a posting gives it.
 class JobShift {
