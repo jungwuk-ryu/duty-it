@@ -97,18 +97,39 @@ void main() {
         JobRequirements.parse(career: '관계없음', duties: '경력 3년 이상').headline,
         '경력 조건은 확인이 필요해요',
       );
+      // Only a help in the field, and a must in the text.
+      for (final duties in [
+        '투석실 경력 1년 이상',
+        '필수조건 : 감염관리실 업무 1년 이상 경력자',
+        '해당분야 3년 이상 경력직',
+        '요양원 1년 이상 경력 필요',
+      ]) {
+        expect(otherwise('경력 (최소1년) 우대', duties), duties, reason: duties);
+      }
+      // What tells the most of several.
+      expect(
+        otherwise('경력 (최소7년) 우대', '경력필수 사항\n- 병원 간호경력 7년 이상\n- 경력자만 지원'),
+        '병원 간호경력 7년 이상',
+      );
       for (final (field, duties) in [
         ('관계없음', '경력 1년 이상 우대'),
         ('관계없음', '신입 / 경력 1년이상'),
         ('관계없음', '경력 3년 이상 수당 별도'),
+        ('관계없음', '우대사항\n- 병동 경력 2년 이상\n- 운전 가능자'),
         ('경력 (최소1년) 필수', '신규 개원 병원'),
         ('경력 (최소2년) 필수', '센터장 경력 없어도 가능'),
-        ('경력 (최소1년) 우대', '경력 1년 이상'),
+        ('경력 (최소1년) 우대', '투석실 경력 1년 이상 우대'),
+        ('경력 (최소1년) 우대', '1년 이상 경력자 우대'),
+        ('경력 (최소1년) 우대', '4. 우대사항\n - 나이트 경력 1년 이상'),
+        ('경력 (최소1년) 우대', '경력 우대하여 급여 산정'),
         ('신입, 경력', '경력 1년 이상'),
         ('', '경력 1년 이상'),
       ]) {
         expect(otherwise(field, duties), isNull, reason: '$field / $duties');
       }
+      // The next heading ends what only helps.
+      const terms = '[우대조건]\n- 투석 경험\n[지원자격]\n- 병동 경력 2년 이상';
+      expect(otherwise('관계없음', terms), '병동 경력 2년 이상');
     });
 
     test('is not what only one of the teams asks for', () {
