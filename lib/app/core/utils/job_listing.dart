@@ -20,6 +20,10 @@ class JobListing {
 
   static JobListing of(JobPosting job) => _cache[job] ??= JobListing._(job);
 
+  /// About as many postings as can be read before the screen misses a frame.
+  /// Whoever reads more lets it draw in between.
+  static const int perFrame = 10;
+
   /// Who hires, by the name people know it by.
   late final String employer = WidgetText.organization(job.companyName);
 
