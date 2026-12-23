@@ -22,17 +22,6 @@ void main() {
     expect(find.byType(Text), findsOneWidget);
   });
 
-  testWidgets('a way onward sits at the end of the title line', (tester) async {
-    await pump(
-      tester,
-      const ListPageIntro(title: '간호 채용 공고', trailing: Text('회사 찾기')),
-    );
-    final title = tester.getRect(find.text('간호 채용 공고'));
-    final action = tester.getRect(find.text('회사 찾기'));
-    expect(action.left, greaterThanOrEqualTo(title.right));
-    expect(action.center.dy, closeTo(title.center.dy, 1));
-  });
-
   group('tabs', () {
     TabController tabs(WidgetTester tester) =>
         tester.widget<TabBar>(find.byType(TabBar)).controller!;
