@@ -81,18 +81,7 @@ class JobBrief {
         ? null
         : JobText.block(job.salaryDescription) ?? payInWords;
     final payOtherwise = payInWords == payText ? null : payInWords;
-    final hours = JobWorkHours.parse(
-      job.workdayWorkhrCont,
-      title: job.title,
-      duties: job.jobCont,
-      alsoTyped: [
-        job.salaryDescription,
-        job.certificate,
-        job.etcPfCond,
-        job.etcWelfare,
-        job.etcHopeCont,
-      ].join('\n'),
-    );
+    final hours = hoursOf(job);
     final contract = JobContract.parse(
       job.employmentName.trim().isEmpty
           ? job.employmentTypeText ?? ''
@@ -100,17 +89,7 @@ class JobBrief {
       title: job.title,
       duties: job.jobCont,
     );
-    final requirements = JobRequirements.parse(
-      career: job.careerDescription,
-      education: job.educationText ?? '',
-      certificate: job.certificate,
-      major: job.major,
-      language: job.forLang,
-      computer: job.compAbl,
-      preference: job.pfCond,
-      otherPreference: job.etcPfCond,
-      duties: job.jobCont,
-    );
+    final requirements = requirementsOf(job);
     final worksNights =
         hours?.patterns.any(
           (pattern) => const {
@@ -182,4 +161,31 @@ class JobBrief {
           job.locationText.isEmpty,
     );
   }
+
+  /// [job]'s working hours, read with what its other fields say of them.
+  static JobWorkHours? hoursOf(JobPosting job) => JobWorkHours.parse(
+    job.workdayWorkhrCont,
+    title: job.title,
+    duties: job.jobCont,
+    alsoTyped: [
+      job.salaryDescription,
+      job.certificate,
+      job.etcPfCond,
+      job.etcWelfare,
+      job.etcHopeCont,
+    ].join('\n'),
+  );
+
+  static JobRequirements requirementsOf(JobPosting job) =>
+      JobRequirements.parse(
+        career: job.careerDescription,
+        education: job.educationText ?? '',
+        certificate: job.certificate,
+        major: job.major,
+        language: job.forLang,
+        computer: job.compAbl,
+        preference: job.pfCond,
+        otherPreference: job.etcPfCond,
+        duties: job.jobCont,
+      );
 }
