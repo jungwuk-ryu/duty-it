@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/job_brief.dart';
+import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
 import 'package:duty_it/app/core/utils/job_requirements.dart';
 import 'package:duty_it/app/core/utils/job_roster.dart';
@@ -41,41 +42,55 @@ class JobFilterMatcher {
     return filter.shifts.isEmpty || JobRoster.of(job).keepsTo(filter.shifts);
   }
 
-  static bool _matchesRegion(JobPosting job, Set<WorkRegion> regions) {
-    if (regions.isEmpty) return true;
+  static bool _matchesRegion(JobPosting job, Set<WorkRegion> regions) =>
+      regions.isEmpty || _regionsOf(job).any(regions.contains);
 
-    final inferredRegion = _inferRegion(job);
-    if (inferredRegion == null) return false;
-
-    return regions.contains(inferredRegion);
-  }
-
-  static WorkRegion? _inferRegion(JobPosting job) {
+  static Set<WorkRegion> _regionsOf(JobPosting job) {
     final explicitRegion = job.workRegion;
     if (explicitRegion != null && explicitRegion != WorkRegion.unknown) {
-      return explicitRegion;
+      return {explicitRegion};
     }
 
-    return _parseRegion(job.location) ??
-        _parseRegion(job.workDistrict) ??
-        _parseRegion(job.companyAddress);
+    for (final raw in [job.location, job.workDistrict, job.companyAddress]) {
+      final regions = _parseRegions(raw);
+      if (regions.isNotEmpty) return regions;
+    }
+    return const {};
   }
 
-  static WorkRegion? _parseRegion(String raw) {
+  static Set<WorkRegion> _parseRegions(String raw) {
     final address = raw
         .replaceFirst(RegExp(r'^\s*\([^)]*\)\s*'), '')
         .replaceFirst(RegExp(r'^\s*\d{5}\s*'), '')
         .trim();
-    if (address.isEmpty) return null;
+    final several = JobListSummary.places(address);
+    return {
+      for (final place in several.isEmpty ? [address] : several)
+        ..._regionsNamedBy(place),
+    };
+  }
 
-    for (final entry in _regionAliases.entries) {
-      if (entry.value.any(address.startsWith)) {
-        return entry.key;
-      }
+  static Set<WorkRegion> _regionsNamedBy(String place) {
+    final merged = _mergedCity.firstMatch(place);
+    if (merged != null) {
+      final district = merged.group(1)!;
+      if (district.isEmpty) return {WorkRegion.gwangju, WorkRegion.jeonnam};
+      return {
+        _gwangjuDistricts.contains(district)
+            ? WorkRegion.gwangju
+            : WorkRegion.jeonnam,
+      };
     }
 
-    return null;
+    for (final entry in _regionAliases.entries) {
+      if (entry.value.any(place.startsWith)) return {entry.key};
+    }
+    return const {};
   }
+
+  /// 광주 and 전남 share a name now, and only the districts tell them apart.
+  static final _mergedCity = RegExp(r'^전남광주(?:통합특별시)?\s*([가-힣]*)');
+  static const _gwangjuDistricts = {'동구', '서구', '남구', '북구', '광산구'};
 
   static bool _matchesEmploymentType(
     JobPosting job,

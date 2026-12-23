@@ -115,6 +115,50 @@ void main() {
       );
     });
 
+    test('tells 광주 from 전남 in the city they became', () {
+      Set<WorkRegion> regionsOf(String place) {
+        final job = JobPosting.fromJson({'id': 1, 'workRegion': place});
+        return {
+          for (final region in WorkRegion.values)
+            if (JobFilterMatcher.matches(job, JobFilter(workRegions: {region})))
+              region,
+        };
+      }
+
+      const gwangju = {WorkRegion.gwangju};
+      const jeonnam = {WorkRegion.jeonnam};
+      expect(regionsOf('(61600)  전남광주통합특별시 남구 한빛로 1'), gwangju);
+      expect(regionsOf('전남광주통합특별시 광산구 한빛로 2, 2층'), gwangju);
+      expect(regionsOf('(58600)  전남광주통합특별시 목포시 한빛로 3'), jeonnam);
+      expect(regionsOf('전남광주통합특별시 화순군 화순읍'), jeonnam);
+      // Nothing says which of the two.
+      expect(regionsOf('전남광주'), {...gwangju, ...jeonnam});
+      expect(regionsOf('광주광역시 남구 한빛로 1'), gwangju);
+      expect(regionsOf('전라남도 목포시 한빛로 3'), jeonnam);
+      // 광주 in 경기 is another.
+      expect(regionsOf('경기도 광주시 한빛로 4'), {WorkRegion.gyeonggi});
+    });
+
+    test('a posting open in several regions is in each of them', () {
+      final job = JobPosting.fromJson({
+        'id': 1,
+        'workRegion': '서울, 부산, 전남광주, 경남',
+      });
+      for (final region in WorkRegion.values) {
+        expect(
+          JobFilterMatcher.matches(job, JobFilter(workRegions: {region})),
+          const {
+            WorkRegion.seoul,
+            WorkRegion.busan,
+            WorkRegion.gwangju,
+            WorkRegion.jeonnam,
+            WorkRegion.gyeongnam,
+          }.contains(region),
+          reason: region.name,
+        );
+      }
+    });
+
     test('uses normalized region enums when the server sends them', () {
       final job = JobPosting.fromJson({
         'id': 3,
