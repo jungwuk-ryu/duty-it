@@ -20,6 +20,7 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
   final int _maxLen = 10;
   final int _minLen = 2;
   int _txtLen = 0;
+  bool _isSending = false;
 
   @override
   void initState() {
@@ -136,6 +137,7 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
   }
 
   Future<void> onSubmitted() async {
+    if (_isSending) return;
     final AccountViewController controller = Get.find<AccountViewController>();
 
     var newName = editingController.text.trim();
@@ -144,15 +146,22 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
       return;
     }
 
+    _isSending = true;
     var available = await controller.isNicknameAvailable(newName);
     if (!available) {
+      _isSending = false;
       AppUtils.showSnackBar('이 닉네임은 사용할 수 없어요');
       return;
     }
 
     bool result = await controller.setUserName(newName);
+    _isSending = false;
     if (result) {
-      AppUtils.back();
+      // The sheet may have been closed in the meantime, with a page below
+      // that is not to go with it.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        AppUtils.back();
+      }
       AppUtils.showSnackBar('닉네임이 변경되었어요');
     } else {
       AppUtils.showSnackBar('닉네임을 변경하지 못했어요');
