@@ -432,7 +432,9 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         HomeWidgetOffer(
           HomeWidgetKind.newJobs,
           regions: filter.workRegions,
-          facilities: filter.facilityTypes,
+          facilities: filter.facilityTypes.isEmpty
+              ? const {defaultFacility}
+              : filter.facilityTypes,
         ),
       );
     });

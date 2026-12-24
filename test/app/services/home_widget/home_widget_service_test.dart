@@ -487,6 +487,19 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 1600));
     expect(offers.single.kind, HomeWidgetKind.newJobs);
     expect(offers.single.regions, {WorkRegion.busan});
+    // Which the widget follows without a kind of employer of its own.
+    expect(offers.single.facilities, {FacilityType.hospital});
+  });
+
+  test('offers it for the kinds of employers the filter names', () async {
+    final service = start()..markNavigationReady();
+    await settle();
+    service.onJobFilterApplied(
+      const JobFilter(facilityTypes: {FacilityType.careHospital}),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    expect(offers.single.regions, isEmpty);
+    expect(offers.single.facilities, {FacilityType.careHospital});
   });
 
   test('reports widgets added and removed, by kind and size alone', () async {
