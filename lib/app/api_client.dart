@@ -69,6 +69,8 @@ class ApiClient extends GetConnect {
     httpClient.timeout = const Duration(seconds: 15);
     httpClient.defaultContentType = 'application/json';
     httpClient.userAgent = buildUserAgent();
+    // Browsers send their own.
+    httpClient.sendUserAgent = !kIsWeb;
 
     httpClient.addRequestModifier<void>((request) async {
       final path = request.url.path;

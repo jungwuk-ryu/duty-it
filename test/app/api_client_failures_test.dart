@@ -102,4 +102,17 @@ void main() {
       expect(crashlytics.reports, isEmpty, reason: '$status');
     }
   });
+
+  test('a request says which app sent it', () async {
+    final agent = Completer<String?>();
+    answer = (request) {
+      agent.complete(request.headers.value(HttpHeaders.userAgentHeader));
+      request.response.write('{"isBookmarked":true}');
+      return request.response.close();
+    };
+    final api = client();
+
+    expect(await api.toggleBookmark(1), isA<RequestSuccess<bool>>());
+    expect(await agent.future, api.buildUserAgent());
+  });
 }
