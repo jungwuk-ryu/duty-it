@@ -10,6 +10,15 @@ void main() {
     expect(PhoneCall.dialable('02+1234567'), isNull);
   });
 
+  test('the first of several numbers is dialed', () {
+    expect(PhoneCall.dialable('02-200-0000~2'), '022000000');
+    expect(PhoneCall.dialable('02-200-0000, 010-2000-0000'), '022000000');
+    expect(PhoneCall.dialable('02–200–0000 / 02–300–0000'), '022000000');
+    expect(PhoneCall.dialable('02-200-0000 (내선 12)'), '022000000');
+    expect(PhoneCall.dialable('3층 031)200-0000'), '0312000000');
+    expect(PhoneCall.lacksAreaCode('2000-0000~2'), isTrue);
+  });
+
   test('a local number is known by its missing area code', () {
     expect(PhoneCall.lacksAreaCode('2000-0000'), isTrue);
     expect(PhoneCall.lacksAreaCode('200-0000'), isTrue);

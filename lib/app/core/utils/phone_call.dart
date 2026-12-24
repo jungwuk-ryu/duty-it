@@ -18,18 +18,24 @@ abstract final class PhoneCall {
     }
   }
 
-  /// The digits of [phone] a dialer takes, or null when it is no number.
+  /// A number with what comes between its digits. A word, a comma, or the "~"
+  /// of "02-200-0000~2" ends it.
+  static final _number = RegExp(r'[\d+][^\p{L},/~∼～]*', unicode: true);
+
+  /// The digits of the first number in [phone], as a dialer takes them, or
+  /// null when there is none.
   static String? dialable(String phone) {
-    final number = phone.replaceAll(RegExp(r'[^0-9+]'), '');
-    final digits = number.replaceAll('+', '');
-    if (digits.length < 7 || digits.length > 15) return null;
-    if (number.lastIndexOf('+') > 0) return null;
-    return number;
+    for (final match in _number.allMatches(phone)) {
+      final number = match[0]!.replaceAll(RegExp(r'[^0-9+]'), '');
+      final digits = number.replaceAll('+', '');
+      if (digits.length < 7 || digits.length > 15) continue;
+      if (number.lastIndexOf('+') <= 0) return number;
+    }
+    return null;
   }
 
   /// Whether [phone] is a local number without its area code, which a mobile
   /// phone cannot reach. "1544-0000" needs none.
   static bool lacksAreaCode(String phone) =>
-      RegExp(r'^(?!0|1[568])\d{7,8}$')
-          .hasMatch(phone.replaceAll(RegExp(r'[^0-9+]'), ''));
+      RegExp(r'^(?!0|1[568])\d{7,8}$').hasMatch(dialable(phone) ?? '');
 }
