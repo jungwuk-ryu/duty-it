@@ -435,6 +435,17 @@ void main() {
     expect(JobWorkHours.parse(' - '), isNull);
   });
 
+  test('a clinic\'s timetable is read as fast as any text', () {
+    // A page's table comes as one line, a cell after another.
+    final timetable =
+        '진료 시간표 ${'오전 ' * 16}${'오후 ' * 16}휴진\n'
+        '외래 간호사 09:00~18:00';
+    final watch = Stopwatch()..start();
+    final hours = parse(timetable);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(shifts(hours), ['09:00 – 18:00']);
+  }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('times are said the way people say them', () {
     expect(JobShift.spoken(7 * 60), '오전 7시');
     expect(JobShift.spoken(12 * 60), '낮 12시');
