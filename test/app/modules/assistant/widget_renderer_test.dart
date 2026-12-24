@@ -1177,6 +1177,41 @@ void main() {
       expect(findText('정답 2 · 오답 0'), findsOneWidget);
     });
 
+    testWidgets('tapping on to the next question twice passes over none', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_three',
+        'root': {
+          'type': 'quiz',
+          'questions': [
+            for (var i = 1; i <= 3; i++)
+              {
+                'id': 'q$i',
+                'prompt': '문제 $i',
+                'choices': [
+                  {'label': 'O', 'value': true},
+                  {'label': 'X', 'value': false},
+                ],
+                'answer': true,
+              },
+          ],
+        },
+      });
+      await tester.tap(findText('○'));
+      await tester.pumpAndSettle();
+
+      final next = tester.getCenter(findText('다음 문제'));
+      await tester.tapAt(next);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(next);
+      await tester.pumpAndSettle();
+
+      expect(findText('2 / 3'), findsOneWidget);
+      expect(findText('Q2. 문제 2'), findsOneWidget);
+    });
+
     testWidgets('no widget says the AI made it: the chat already does', (
       tester,
     ) async {

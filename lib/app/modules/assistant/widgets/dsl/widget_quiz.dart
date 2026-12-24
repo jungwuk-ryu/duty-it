@@ -164,6 +164,13 @@ class _WidgetQuizState extends State<WidgetQuiz> {
   }
 
   void _next() {
+    // The question before still takes taps while it slides away: tapping its
+    // button twice must not pass over one not answered yet.
+    final index = math.min(_progress.index, _questions.length - 1);
+    if (_progress.finished ||
+        !_progress.answers.containsKey(_questions[index].id)) {
+      return;
+    }
     HapticFeedback.selectionClick();
     setState(() {
       _forward = true;
