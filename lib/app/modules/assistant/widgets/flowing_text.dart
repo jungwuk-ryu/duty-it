@@ -54,13 +54,15 @@ List<String> markdownChunks(String text) {
   final chunks = <String>[];
   final lines = text.split('\n');
   final buffer = <String>[];
-  var fenced = false;
+  String? fence;
   for (final line in lines) {
     final trimmed = line.trimLeft();
-    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
-      fenced = !fenced;
+    if (fence == null) {
+      fence = MarkdownParser.fence(trimmed);
+    } else if (trimmed.startsWith(fence)) {
+      fence = null;
     }
-    if (!fenced && line.trim().isEmpty) {
+    if (fence == null && line.trim().isEmpty) {
       if (buffer.isNotEmpty) {
         chunks.add(buffer.join('\n'));
         buffer.clear();

@@ -143,7 +143,7 @@ class MarkdownParser {
   /// show as written.
   final RefNames? refs;
 
-  static final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+  static final _fence = RegExp(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})');
   static final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$');
   static final _closingHashes = RegExp(r'[ \t]+#+[ \t]*$');
   static final _rule = RegExp(r'^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$');
@@ -163,6 +163,11 @@ class MarkdownParser {
     return _blocks(lines, atEnd: open);
   }
 
+  /// The marks that open a block of code on [line], if one opens there. Code
+  /// that closes on the line it opens on, as ```` ```a``` ````, is part of
+  /// the text around it.
+  static String? fence(String line) => _fence.firstMatch(line)?.group(1);
+
   static bool _restBlank(List<String> lines, int from) {
     for (var i = from; i < lines.length; i++) {
       if (lines[i].trim().isNotEmpty) return false;
@@ -181,14 +186,13 @@ class MarkdownParser {
         i++;
         continue;
       }
-      final fence = _fence.firstMatch(line);
-      if (fence != null) {
-        final marker = fence.group(1)!;
+      final marker = fence(line);
+      if (marker != null) {
         final body = <String>[];
         i++;
         while (i < lines.length) {
           final current = lines[i];
-          if (current.trimLeft().startsWith(marker[0] * marker.length)) {
+          if (current.trimLeft().startsWith(marker)) {
             i++;
             break;
           }

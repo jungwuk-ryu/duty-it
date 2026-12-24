@@ -85,6 +85,15 @@ void main() {
       expect((blocks.last as MdCode).text, 'code');
     });
 
+    test('code written on one line is part of the text', () {
+      final blocks = parser.parse('```60 * 20```\n방울로 나눠요.\n\n- 하나');
+      expect(
+        _describe((blocks.first as MdParagraph).runs),
+        '[c:60 * 20]\n방울로 나눠요.',
+      );
+      expect(blocks.last, isA<MdList>());
+    });
+
     test('a numbered list keeps counting after a paragraph between items', () {
       final blocks = parser.parse('1. 하나\n\n설명\n\n2. 둘');
       expect((blocks.last as MdList).start, 2);
@@ -119,6 +128,12 @@ void main() {
       '가',
       '나\n```\n\n```',
       '다',
+    ]);
+    // Code written on one line opens no block.
+    expect(markdownChunks('```가```\n\n나\n\n```\n다\n\n라\n```'), [
+      '```가```',
+      '나',
+      '```\n다\n\n라\n```',
     ]);
   });
 
