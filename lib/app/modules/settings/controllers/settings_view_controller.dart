@@ -30,11 +30,13 @@ class SettingsViewController extends GetxController {
   ApiClient get api => Get.find<ApiClient>();
   AppSettingsService get appSettingsService => Get.find<AppSettingsService>();
   AuthService get authService => Get.find<AuthService>();
-  bool get isSignedIn => authService.isLoggined();
-  bool get canManageNotifications => isSignedIn;
 
   // The account getters read the observable profile before the sign-in check,
   // so an Obx built on them always subscribes, even for a guest.
+
+  bool get isSignedIn =>
+      authService.appUser != null || authService.isLoggined();
+  bool get canManageNotifications => isSignedIn;
 
   /// The member's nickname; null for guests, while the profile loads, and
   /// for the API's "?" placeholder.

@@ -20,6 +20,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 class _Auth extends AuthService {
   bool signedIn = false;
+  final profile = Rxn<AppUser>();
   int profileLoads = 0;
 
   @override
@@ -29,6 +30,9 @@ class _Auth extends AuthService {
 
   @override
   bool isLoggined() => signedIn;
+
+  @override
+  AppUser? get appUser => profile.value;
 
   @override
   Future<AppUser?> ensureAppUserLoaded() async {
@@ -279,6 +283,27 @@ void main() {
     await tester.tap(find.text('로그인이 필요해요'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.LOGIN);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('signing in from here brings the notification settings along', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('앱 설정'));
+    await tester.pumpAndSettle();
+    expect(find.text('알림 설정'), findsNothing);
+
+    await tester.tap(find.text('로그인이 필요해요'));
+    await tester.pumpAndSettle();
+    auth
+      ..signedIn = true
+      ..profile.value = const AppUser(id: 1);
+    Get.key.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    expect(find.text('로그인이 필요해요'), findsNothing);
+    expect(find.text('알림 설정'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

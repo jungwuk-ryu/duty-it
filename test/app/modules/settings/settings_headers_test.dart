@@ -20,8 +20,9 @@ class _Settings extends SettingsViewController {
   // ignore: must_call_super
   void onInit() {}
   final include = false.obs;
+  final signedIn = true.obs;
   @override
-  bool get isSignedIn => true;
+  bool get isSignedIn => signedIn.value;
   final name = '듀잇'.obs;
   @override
   String? get accountName => name.value;
