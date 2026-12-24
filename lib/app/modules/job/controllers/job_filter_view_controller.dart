@@ -1,13 +1,15 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/job_region_selection_bottom_modal.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/job_filter/job_filter_counter.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
-import 'package:duty_it/app/widgets/duit_modal.dart';
-import 'package:flutter/material.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:get/get.dart';
 
 /// How far the job list's nearby postings reach. The list hands it to its
@@ -23,185 +25,180 @@ class JobFilterDistance {
   final int? radiusKm;
 }
 
+/// The list the filter page opens from, and what else narrows it.
+class JobFilterScope {
+  const JobFilterScope({
+    this.opened,
+    this.distance,
+    this.origin,
+    this.searchKeyword,
+    this.isBookmarks = false,
+  });
+
+  /// What a home-screen widget opened the list with, in place of the
+  /// person's own filter.
+  final JobFilter? opened;
+
+  /// Null for a list that has no place to measure from.
+  final JobFilterDistance? distance;
+
+  /// Where nearby postings are measured from, once it is known.
+  final NearbyOrigin? origin;
+  final String? searchKeyword;
+  final bool isBookmarks;
+}
+
 class JobFilterViewController extends GetxController {
-  /// [arguments] stands in for the route's, for tests.
-  JobFilterViewController({Object? arguments}) : _givenArguments = arguments;
+  /// [arguments] stand in for the route's and [counter] for the page's own,
+  /// for tests.
+  JobFilterViewController({Object? arguments, JobFilterCounter? counter})
+    : _givenArguments = arguments,
+      _givenCounter = counter;
 
   final Object? _givenArguments;
+  final JobFilterCounter? _givenCounter;
 
   JobFilterService get service => Get.find<JobFilterService>();
+
+  JobFilterScope _scope = const JobFilterScope();
 
   final Rx<JobFilter> _filterRx = const JobFilter().obs;
   JobFilter get filter => _filterRx.value;
 
-  JobFilterDistance? _distance;
   final RxnInt _radiusKm = RxnInt();
 
   @override
   void onInit() {
     super.onInit();
-    final opened = _givenArguments ?? Get.arguments;
-    _filterRx.value = opened is JobFilter ? opened : service.filter;
-    if (opened is JobFilterDistance) {
-      _distance = opened;
-      _radiusKm.value = opened.nearby ? opened.radiusKm : null;
+    if (_givenArguments ?? Get.arguments case final JobFilterScope scope) {
+      _scope = scope;
     }
+    _filterRx.value = _scope.opened ?? service.filter;
+    if (_scope.distance case JobFilterDistance(nearby: true, :final radiusKm)) {
+      _radiusKm.value = radiusKm;
+    }
+    everAll([_filterRx, _radiusKm], (_) => _recount());
+    _recount();
   }
 
+  @override
+  void onClose() {
+    _outdated?.cancel();
+    super.onClose();
+  }
+
+  /// Whether any condition is left to lift.
+  bool get isAnySet =>
+      radiusKm != null ||
+      filter.copyWith(showClosed: true) != const JobFilter();
+
+  /// Whether the list holds every posting until a condition is set.
+  bool get opensFromEverything =>
+      _scope.searchKeyword == null &&
+      _scope.origin == null &&
+      !_scope.isBookmarks;
+
+  late final _counter =
+      _givenCounter ??
+      JobFilterCounter(
+        searchKeyword: _scope.searchKeyword,
+        isBookmarks: _scope.isBookmarks,
+        origin: _scope.origin,
+      );
+  final Rxn<JobFilterCount> _count = Rxn();
+  int _countRevision = 0;
+
+  /// Most numbers change at once. One that takes longer to count leaves the
+  /// last, which is about other conditions, in sight for no longer than this.
+  static const _changeover = Duration(milliseconds: 100);
+  Timer? _outdated;
+
+  /// What the conditions leave in the list, or null while nobody can tell.
+  JobFilterCount? get count => _count.value;
+
+  Future<void> _recount() async {
+    final revision = ++_countRevision;
+    _outdated?.cancel();
+    // Every posting is more than anyone counts, and what is around a place
+    // is not known before the place is.
+    if (!isAnySet || (radiusKm != null && _scope.origin == null)) {
+      _count.value = null;
+      return;
+    }
+    bool isCurrent() => !isClosed && revision == _countRevision;
+    void show(JobFilterCount? count) {
+      if (!isCurrent()) return;
+      _outdated?.cancel();
+      _count.value = count;
+    }
+
+    _outdated = Timer(_changeover, () => show(null));
+    show(
+      await _counter.count(
+        filter,
+        radiusKm: radiusKm,
+        onWait: show,
+        isCurrent: isCurrent,
+      ),
+    );
+  }
+
+  /// Takes out the condition that leaves nothing to show.
+  void lift(JobFilterPart part) => _filterRx(part.liftedFrom(filter));
+
   /// Only the job list's own filter can limit the distance.
-  bool get offersDistance => _distance != null;
+  bool get offersDistance => _scope.distance != null;
 
   List<int> get nearbyRadii => JobViewController.nearbyRadii;
 
   /// How far postings will reach, or null for any distance.
   int? get radiusKm => _radiusKm.value;
 
-  bool isRadiusSelected(int? km) => radiusKm == km;
-
   void selectRadius(int? km) => _radiusKm.value = km;
+
+  /// Whether the list will be measured from the phone's place.
+  bool get isNearby => radiusKm != null || (_scope.distance?.nearby ?? false);
 
   /// A distance picked while nearby is off needs the phone's place. Reads
   /// the radius first, so an Obx built on it always has it to follow.
   bool get findsPlaceOnApply =>
-      radiusKm != null && !(_distance?.nearby ?? true);
+      radiusKm != null && !(_scope.distance?.nearby ?? true);
 
-  List<JobCareerFilter> get careerFilters => JobCareerFilter.values;
+  void toggleCareer(JobCareerFilter career) => _filterRx(
+    filter.copyWith(careerFilters: _toggling(filter.careerFilters, career)),
+  );
 
-  List<JobEmploymentType> get employmentTypes =>
-      supportedJobFilterEmploymentTypes;
+  /// Null for any contract.
+  void selectEmploymentType(JobEmploymentType? type) => _filterRx(
+    filter.copyWith(employmentTypes: type == null ? const {} : {type}),
+  );
 
-  List<WorkRegion> get workRegions => supportedJobFilterWorkRegions;
+  void toggleFacilityType(FacilityType type) => _filterRx(
+    filter.copyWith(facilityTypes: _toggling(filter.facilityTypes, type)),
+  );
 
-  bool get showClosed => filter.showClosed;
-  set showClosed(bool value) => _filterRx(filter.copyWith(showClosed: value));
+  void toggleShift(ShiftTime shift) => _filterRx(filter.togglingShift(shift));
 
-  bool isCareerFilterSelected(JobCareerFilter? careerFilter) {
-    if (careerFilter == null) {
-      return filter.careerFilters.isEmpty;
-    }
-    return filter.careerFilters.contains(careerFilter);
-  }
+  /// Empty for the whole country.
+  void selectRegions(Set<WorkRegion> regions) =>
+      _filterRx(filter.copyWith(workRegions: regions));
 
-  void clearSelectedCareerFilters() {
-    _filterRx(filter.copyWith(careerFilters: <JobCareerFilter>{}));
-  }
+  static Set<T> _toggling<T>(Set<T> values, T value) =>
+      values.contains(value) ? values.difference({value}) : {...values, value};
 
-  void toggleCareerFilterSelection(JobCareerFilter careerFilter) {
-    final values = Set<JobCareerFilter>.from(filter.careerFilters);
-
-    _filterRx(
-      filter.copyWith(
-        careerFilters: values.contains(careerFilter)
-            ? (values..remove(careerFilter))
-            : (values..add(careerFilter)),
-      ),
-    );
-  }
-
-  bool isEmploymentTypeSelected(JobEmploymentType? type) {
-    if (type == null) {
-      return filter.employmentTypes.isEmpty;
-    }
-    return filter.employmentTypes.contains(type);
-  }
-
-  void clearSelectedEmploymentTypes() {
-    _filterRx(filter.copyWith(employmentTypes: <JobEmploymentType>{}));
-  }
-
-  void selectEmploymentType(JobEmploymentType? type) {
-    _filterRx(
-      filter.copyWith(
-        employmentTypes: type == null ? <JobEmploymentType>{} : {type},
-      ),
-    );
-  }
-
-  List<FacilityType> get facilityTypes => FacilityType.values;
-
-  bool isFacilityTypeSelected(FacilityType? type) => type == null
-      ? filter.facilityTypes.isEmpty
-      : filter.facilityTypes.contains(type);
-
-  void clearSelectedFacilityTypes() {
-    _filterRx(filter.copyWith(facilityTypes: <FacilityType>{}));
-  }
-
-  void toggleFacilityTypeSelection(FacilityType type) {
-    final values = Set<FacilityType>.from(filter.facilityTypes);
-    if (!values.remove(type)) values.add(type);
-    _filterRx(filter.copyWith(facilityTypes: values));
-  }
-
-  bool isRegionSelected(WorkRegion? region) {
-    if (region == null) {
-      return filter.workRegions.isEmpty;
-    }
-    return filter.workRegions.contains(region);
-  }
-
-  void selectAllRegions() {
-    _filterRx(filter.copyWith(workRegions: <WorkRegion>{}));
-  }
-
-  void toggleRegionSelection(WorkRegion region) {
-    final values = Set<WorkRegion>.from(filter.workRegions);
-    if (values.contains(region)) {
-      values.remove(region);
-    } else {
-      values.add(region);
-    }
-    _filterRx(filter.copyWith(workRegions: values));
-  }
-
-  String get selectedRegionSummary {
-    if (filter.workRegions.isEmpty) {
-      return '전체';
-    }
-
-    final selected = workRegions
-        .where(filter.workRegions.contains)
-        .map((e) => e.displayName)
-        .toList();
-    if (selected.isEmpty) {
-      return '전체';
-    }
-
-    if (selected.length == 1) {
-      return selected.first;
-    }
-
-    return '${selected.first} 외 ${selected.length - 1}건';
-  }
-
-  bool get hasSelectedRegions => filter.workRegions.isNotEmpty;
-
-  void onResetSettingsButtonClicked() {
+  void reset() {
     _filterRx(const JobFilter());
     _radiusKm.value = null;
   }
 
-  void onApplyButtonClicked() {
+  void apply() {
     service.updateFilter(filter);
-    final distance = _distance;
+    final distance = _scope.distance;
     Get.back(
       result: distance == null
           ? true
-          : JobFilterDistance(
-              nearby: distance.nearby || radiusKm != null,
-              radiusKm: radiusKm,
-            ),
+          : JobFilterDistance(nearby: isNearby, radiusKm: radiusKm),
     );
     HomeWidgetService.current?.onJobFilterApplied(filter);
-  }
-
-  void showRegionSelectionBottomModal() {
-    showDuitBottomSheet(
-      context: Get.context!,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => const JobRegionSelectionBottomModal(),
-    );
   }
 }

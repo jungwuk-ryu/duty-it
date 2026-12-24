@@ -2,6 +2,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/nearby/nearby_prompt_sheets.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
@@ -45,6 +46,7 @@ class MainBinding extends Bindings {
     Get.put<VolunteerFeedController>(VolunteerFeedController());
     Get.put<HomeViewController>(HomeViewController());
     Get.put<JobViewController>(JobViewController());
+    Get.put<NewNurseJobsController>(NewNurseJobsController());
     Get.put<BookmarkViewController>(BookmarkViewController());
     Get.put<CalendarViewController>(CalendarViewController());
     Get.lazyPut(() => CalendarService());

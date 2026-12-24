@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/job_bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -157,6 +160,7 @@ class JobViewController extends GetxController {
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
   final Set<int> _bookmarkRequests = {};
+  final _bookmarkChanges = JobBookmarkChanges();
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
   final Rx<RefreshIndicatorStatus?> _refreshIndicatorStatus =
@@ -269,6 +273,45 @@ class JobViewController extends GetxController {
     if (openedConditions != null) _openedConditions.value = null;
   }
 
+  /// Nobody has said yet whom the list is for.
+  bool get asksCareer =>
+      !_settingsService.jobCareerAnswered.value &&
+      filter.careerFilters.isEmpty &&
+      openedConditions == null &&
+      selectedTab == JobTab.job &&
+      searchQuery.isEmpty;
+
+  /// Shows the postings for nurses with [careers], or all of them if empty.
+  /// An answer in a list a widget opened is for that list alone.
+  void answerCareer(Set<JobCareerFilter> careers) {
+    if (openedConditions == null) {
+      _settingsService.jobCareerAnswered.value = true;
+    }
+    if (!setEquals(careers, filter.careerFilters)) {
+      applyFilter(filter.copyWith(careerFilters: careers));
+    }
+  }
+
+  /// Hospitals recruiting new nurses are worth a look above the whole list,
+  /// not above what someone has searched for or a list for the experienced.
+  bool get showsRecruitments =>
+      selectedTab == JobTab.job &&
+      openedConditions == null &&
+      !isNearby &&
+      searchQuery.isEmpty &&
+      (filter.careerFilters.isEmpty ||
+          filter.careerFilters.any((career) => !career.isExperienced));
+
+  /// Changes the list's conditions from the page itself. In a list a widget
+  /// opened that is for now, like the rest of its conditions.
+  void applyFilter(JobFilter next) {
+    if (openedConditions case (:final sort, filter: _)) {
+      _openedConditions.value = (filter: next, sort: sort);
+    } else {
+      _filterService.updateFilter(next);
+    }
+  }
+
   /// Shows postings nearest to where the phone is: asks the person to agree
   /// to the use of their location the first time, then the phone for its
   /// place. Turned on already, it finds the place again and keeps the order.
@@ -330,10 +373,11 @@ class JobViewController extends GetxController {
     }
   }
 
-  /// Every posting: no filter, and no distance.
+  /// Every posting: no filter, and no distance. In a list a widget opened
+  /// that is for now, and leaves the person's own filter alone.
   void showEverything() {
-    turnOffNearby();
-    _filterService.resetFilter();
+    if (openedConditions == null) turnOffNearby();
+    applyFilter(const JobFilter());
   }
 
   /// Back to the whole list in the order it had before.
@@ -528,8 +572,10 @@ class JobViewController extends GetxController {
     required String? uid,
   }) async {
     if (clearPage) _loaded = null;
+    _bookmarkChanges.restart();
     final previousPagingState = pagingState;
-    final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
+    final preserveVisibleItems =
+        clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     if (preserveVisibleItems) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);
@@ -593,11 +639,13 @@ class JobViewController extends GetxController {
 
         final response = reqResult.data;
         final pageInfo = response.pageInfo;
-        jobs.addAll(
-          response.jobs.where(
-            (job) => JobFilterMatcher.matches(job, localFilter),
-          ),
-        );
+        for (final (index, job) in response.jobs.indexed) {
+          if (index > 0 && index % JobListing.perFrame == 0) {
+            await Future<void>.delayed(Duration.zero);
+            if (!_isCurrentRequest(uid, revision)) return;
+          }
+          if (JobFilterMatcher.matches(job, localFilter)) jobs.add(job);
+        }
         nextCursor = pageInfo.nextCursor;
         hasNext = pageInfo.hasNext && nextCursor != previousCursor;
         requestCursor = nextCursor;
@@ -608,7 +656,7 @@ class JobViewController extends GetxController {
           keys: [...currentKeys, nextCursor],
           pages: [
             ...currentPages,
-            List<Rx<JobPosting>>.generate(jobs.length, (i) => Rx(jobs[i])),
+            [for (final job in jobs) Rx(_bookmarkChanges.apply(job))],
           ],
           hasNextPage: hasNext,
         );
@@ -706,6 +754,7 @@ class JobViewController extends GetxController {
   }
 
   void applyJobBookmark(int jobId, bool isBookmarked) {
+    _bookmarkChanges.add(jobId, isBookmarked);
     for (final jobRx in pagingState.items ?? const <Rx<JobPosting>>[]) {
       if (jobRx.value.id != jobId) continue;
       jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
@@ -732,19 +781,30 @@ class JobViewController extends GetxController {
   /// Starts from what the list shows. Applying it, changed or not, makes it
   /// the person's own filter.
   Future<void> openJobFilterPage() async {
+    final opened = openedConditions?.filter;
     final applied = await Get.toNamed(
       Routes.JOB_FILTER,
-      // A widget's list has no place to measure from, so only the list's
-      // own filter offers a distance.
-      arguments:
-          openedConditions?.filter ??
-          JobFilterDistance(
-            nearby: isNearby,
-            radiusKm: isNearby ? nearbyRadiusKm : null,
-          ),
+      arguments: JobFilterScope(
+        opened: opened,
+        // A widget's list has no place to measure from, so only the list's
+        // own filter offers a distance.
+        distance: opened != null
+            ? null
+            : JobFilterDistance(
+                nearby: isNearby,
+                radiusKm: isNearby ? nearbyRadiusKm : null,
+              ),
+        origin: showsNearby ? nearbyOrigin : null,
+        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+        isBookmarks: selectedTab == JobTab.bookmark,
+      ),
     );
     if (isClosed) return;
-    if (applied == true) returnToOwnFilter();
+    if (applied == true) {
+      returnToOwnFilter();
+      // The page had no distance to show, so none may be left on.
+      turnOffNearby();
+    }
     if (applied is JobFilterDistance) applyFilterDistance(applied);
   }
 

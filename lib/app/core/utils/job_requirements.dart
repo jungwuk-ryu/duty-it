@@ -87,7 +87,7 @@ class JobRequirements {
   final JobCareer? career;
 
   /// The posting's own words, where they ask for experience that [career] does
-  /// not, or take newcomers that it turns away.
+  /// not need, or take newcomers that it turns away.
   final String? careerOtherwise;
 
   /// `학력무관`, `전문대졸 이상`, `4년제 대졸 이상`
@@ -298,26 +298,47 @@ class JobRequirements {
   );
 
   static String? _otherwise(JobCareer? career, String duties) {
-    final words = switch (career) {
-      null => null,
-      JobCareer(kind: JobCareerKind.anyone || JobCareerKind.newcomers) =>
-        _needsCareer,
-      JobCareer(takesNewcomers: false) => _takesNewcomers,
-      _ => null,
-    };
-    if (words == null) return null;
-    final match = words.firstMatch(duties);
-    return match == null ? null : JobText.quote(duties, match);
+    if (career == null || career.kind == JobCareerKind.both) return null;
+    final matches = career.takesNewcomers
+        ? [
+            for (final match in _needsCareer.allMatches(duties))
+              if (!_isAmongHelps(duties, match)) match,
+          ]
+        : _takesNewcomers.allMatches(duties).toList();
+    if (matches.isEmpty) return null;
+    // "경력 7년 이상" tells more than the "경력필수 사항" above it.
+    final match = matches.firstWhere(
+      (match) => match[0]!.contains(RegExp(r'\d')),
+      orElse: () => matches.first,
+    );
+    return JobText.quote(duties, match);
   }
 
-  /// "경력 1년이상", "임상경험이 풍부한 자", but not "경력 1년 이상 우대" or
-  /// "신입 / 경력 1년 이상"
+  /// "경력 1년이상", "3년 이상 경력직", "임상경험이 풍부한 자", but not "경력
+  /// 1년 이상 우대" or "신입 / 경력 1년 이상"
   static final _needsCareer = RegExp(
-    r'(?<!(?:신입|신규|무관)[^\n]*)(?:'
-    r'(?:경력|경험)\s*\(?\s*(?:최소\s*)?\d{1,2}\s*(?:년|개월)\s*이상'
+    r'(?<!(?:신입|신규|무관)[^\n]*)(?:(?:'
+    r'(?:경력|경험)\s*\(?\s*(?:최소\s*)?\d{1,2}\s*(?:년|개월)\s*이상|'
+    r'\d{1,2}\s*(?:년|개월)\s*이상의?\s*(?:[가-힣]+\s*)?경력(?:자|직|\s*필))'
     r'(?![^\n]*(?:우대|선호|환영|협의|수당|경우))|'
     r'(?:경력|경험)이?\s*풍부(?![^\n]*(?:우대|선호|환영))|'
     r'경력(?:자|직)?\s*(?:필수|만\s*(?:지원|가능)))',
+  );
+
+  /// Whether [match] is in the list below an "우대사항" of [text], where
+  /// "경력 1년 이상" only helps.
+  static bool _isAmongHelps(String text, Match match) {
+    var helps = false;
+    for (final line in text.substring(0, match.start).split('\n')) {
+      if (_heading.hasMatch(line)) helps = line.contains(RegExp(r'우\s*대'));
+    }
+    return helps;
+  }
+
+  /// "[자격요건]", "■ 근무조건", "4. 우 대 :"
+  static final _heading = RegExp(
+    r'^[^가-힣A-Za-z]*(?:우\s*대|자격|지원|응시|필수|모집|채용|담당|업무|근무|급여|'
+    r'전형|제출|접수|복리|복지|혜택|문의|기타)[가-힣\s]{0,6}(?:[^가-힣\sA-Za-z0-9].{0,2})?$',
   );
 
   /// "신규 & 경력직", "신규 - 연봉 3,800만원", but not "신규 개원" or "센터장

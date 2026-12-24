@@ -49,9 +49,12 @@ enum DuitFacility: String, CaseIterable, Codable, Sendable {
     }
   }
 
-  private static let transport = DuitPattern("이송단|구급차|응급환자이송")
-  private static let elderlyHospital = DuitPattern("요양병원|노인병원|노인전문병원")
+  /// No hospitals, though their postings may have the word.
+  private static let notHospital = DuitPattern("이송단|구급차|응급환자이송|동물 ?병원")
+  private static let elderlyHospital = DuitPattern("요양 ?병원|노인병원|노인전문병원")
   private static let hospitals = DuitPattern("병원|의원|의료원|의학원|암센터|혈액원|보건소")
+  /// Neither, though the industry they give may be health or care.
+  private static let neither = DuitPattern("교육원|간호학원|산후조리원")
   private static let medicalIndustry = DuitPattern("병원|의원|의료업|보건업")
   private static let careFacilities = DuitPattern(
     "요양원|요양센터|복지|재가|주간보호|주야간|데이케어|방문|실버|양로|케어|노인")
@@ -59,9 +62,10 @@ enum DuitFacility: String, CaseIterable, Codable, Sendable {
 
   static func of(company: String, title: String, industry: String) -> DuitFacility {
     let text = "\(company) \(title)"
-    if transport.matches(text) { return .other }
+    if notHospital.matches(text) { return .other }
     if elderlyHospital.matches(text) || industry.contains("요양 병원") { return .careHospital }
     if hospitals.matches(text) { return .hospital }
+    if neither.matches(text) { return .other }
     let looksLikeCare = careFacilities.matches(text)
     if medicalIndustry.matches(industry) && !looksLikeCare { return .hospital }
     if looksLikeCare || careIndustry.matches(industry) { return .careFacility }

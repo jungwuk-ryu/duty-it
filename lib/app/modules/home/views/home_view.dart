@@ -48,6 +48,15 @@ class HomeView extends GetView<HomeViewController> {
         slivers: [
           const DuitTopAppBarSliver(child: HomeAppBar()),
 
+          // Right under the bar: a pull reaches it only while nothing of the
+          // page's own content comes before it.
+          if (useCupertinoRefreshControl)
+            CupertinoSliverRefreshControl(
+              refreshTriggerPullDistance: _iosRefreshTriggerPullDistance,
+              refreshIndicatorExtent: _iosRefreshIndicatorExtent,
+              onRefresh: controller.onPullToRefresh,
+            ),
+
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -79,11 +88,7 @@ class HomeView extends GetView<HomeViewController> {
           ),
 
           if (useCupertinoRefreshControl)
-            CupertinoSliverRefreshControl(
-              refreshTriggerPullDistance: _iosRefreshTriggerPullDistance,
-              refreshIndicatorExtent: _iosRefreshIndicatorExtent,
-              onRefresh: controller.onPullToRefresh,
-            )
+            const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing))
           else
             Obx(() {
               final showIndicator = controller.shouldShowRefreshIndicator;
@@ -115,9 +120,6 @@ class HomeView extends GetView<HomeViewController> {
                 ),
               );
             }),
-
-          if (useCupertinoRefreshControl)
-            const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing)),
 
           SliverPadding(
             key: ValueKey((#list, feed)),

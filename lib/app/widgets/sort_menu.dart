@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/sort_option.dart';
 import 'package:duty_it/app/widgets/duit_glass_menu.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -113,9 +114,8 @@ class _SortMenuState<T extends SortOption> extends State<SortMenu<T>> {
   Widget _option(T option) {
     final selected = option == widget.selected;
     return MergeSemantics(
-      child: Semantics(
-        checked: selected,
-        inMutuallyExclusiveGroup: true,
+      child: RadioSemantics(
+        isChosen: selected,
         child: DuitGlassMenuItem(
           label: option.displayName,
           selected: selected,

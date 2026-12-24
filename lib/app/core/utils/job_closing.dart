@@ -9,7 +9,7 @@ abstract final class JobClosing {
   static String? note(JobPosting job) {
     if (job.isClosed) return null;
     if (job.deadline == null) {
-      return _mayBeOver(job) ? '올라온 지 오래된 공고일 수 있어요. 아직 뽑는지 확인해 보세요.' : null;
+      return mayBeOver(job) ? '올라온 지 오래된 공고일 수 있어요. 아직 뽑는지 확인해 보세요.' : null;
     }
     if (otherEnd(job) case final words?) return JobText.inText(words);
     return _untilHired.hasMatch(_textOf(job)) ? '채용되면 더 일찍 마감될 수 있어요' : null;
@@ -44,7 +44,7 @@ abstract final class JobClosing {
 
   /// Whether [job], which has no deadline, may be long over: "2022년 간호사
   /// 상시채용공고", still up on a hospital's page.
-  static bool _mayBeOver(JobPosting job) {
+  static bool mayBeOver(JobPosting job) {
     if ((job.daysPosted ?? 0) > 180) return true;
     final posted = job.postedAt ?? DateTime.now();
     final years = [

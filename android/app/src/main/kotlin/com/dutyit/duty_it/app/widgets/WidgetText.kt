@@ -8,9 +8,13 @@ internal enum class Facility(val code: String, val label: String) {
     OTHER("OTHER", "그 외");
 
     companion object {
-        private val transport = Regex("이송단|구급차|응급환자이송")
-        private val elderlyHospital = Regex("요양병원|노인병원|노인전문병원")
+        /** No hospitals, though their postings may have the word. */
+        private val notHospital = Regex("이송단|구급차|응급환자이송|동물 ?병원")
+        private val elderlyHospital = Regex("요양 ?병원|노인병원|노인전문병원")
         private val hospitals = Regex("병원|의원|의료원|의학원|암센터|혈액원|보건소")
+
+        /** Neither, though the industry they give may be health or care. */
+        private val neither = Regex("교육원|간호학원|산후조리원")
         private val medicalIndustry = Regex("병원|의원|의료업|보건업")
         private val careFacilities =
             Regex("요양원|요양센터|복지|재가|주간보호|주야간|데이케어|방문|실버|양로|케어|노인")
@@ -18,9 +22,10 @@ internal enum class Facility(val code: String, val label: String) {
 
         fun of(company: String, title: String, industry: String): Facility {
             val text = "$company $title"
-            if (transport in text) return OTHER
+            if (notHospital in text) return OTHER
             if (elderlyHospital in text || "요양 병원" in industry) return CARE_HOSPITAL
             if (hospitals in text) return HOSPITAL
+            if (neither in text) return OTHER
             val looksLikeCare = careFacilities in text
             if (medicalIndustry in industry && !looksLikeCare) return HOSPITAL
             return if (looksLikeCare || careIndustry in industry) CARE_FACILITY else OTHER

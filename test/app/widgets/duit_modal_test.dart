@@ -4,11 +4,10 @@ import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/modules/account/controllers/account_view_controller.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
-import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_condition_sheets.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
-import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -50,11 +49,6 @@ class _NotificationFilter extends NotificationFilterController {
   void onReady() {}
 }
 
-class _JobFilter extends JobFilterViewController {
-  @override
-  final service = JobFilterService();
-}
-
 class _Auth extends AuthService {
   @override
   // The fixture never authenticates or modifies a real account.
@@ -90,7 +84,6 @@ void main() {
     Get.put<SearchFilterService>(_SearchFilter());
     Get.put(SearchFilterViewController());
     Get.put<NotificationFilterController>(_NotificationFilter());
-    Get.put<JobFilterViewController>(_JobFilter());
     Get.put<AuthService>(_Auth());
     Get.put<AccountViewController>(_Account());
     Get.put<CalendarViewController>(_Calendar());
@@ -157,7 +150,7 @@ void main() {
     '알림 주최': () =>
         Get.find<NotificationFilterController>().showHostSelectionBottomModal,
     '채용 지역': () =>
-        Get.find<JobFilterViewController>().showRegionSelectionBottomModal,
+        () => JobWhereSheet.show(Get.context!, const {}, offersNearby: true),
     '닉네임': () => Get.find<AccountViewController>().onUserNameEditButtonClicked,
     '월': () => Get.find<CalendarViewController>().showDateSelectionBottomModal,
   };

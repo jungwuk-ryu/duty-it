@@ -11,6 +11,9 @@ extension JobPostingX on JobPosting {
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
 
+  /// The time in Korea now, whose dates postings are told in.
+  static DateTime get now => clock().toUtc().seoulWallTime;
+
   // Deadlines are Korean dates, whatever time zone the device is set to.
   static int _daysUntil(DateTime date) => kstDaysUntil(date, now: clock());
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
@@ -393,7 +394,8 @@ class HomeViewController extends GetxController {
     loadEventListFromCache = false;
 
     final previousPagingState = pagingState;
-    final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
+    final preserveVisibleItems =
+        clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     // Update paging state
     if (clearPage) onlyFinishedMode = false;

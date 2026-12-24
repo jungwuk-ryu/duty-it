@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/volunteer_sorting_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -136,7 +137,7 @@ class VolunteerFeedController extends GetxController {
       if (!_isCurrentRequest(uid, revision)) return;
       await _fetchNextPage(
         clearPage: clearPage,
-        keepVisible: keepVisible,
+        keepVisible: keepVisible && pagingState.hasFirstPage,
         revision: revision,
         uid: uid,
       );
