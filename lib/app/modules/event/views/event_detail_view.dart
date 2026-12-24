@@ -112,6 +112,8 @@ class _EventDetailViewState extends State<_EventDetailContent>
   Object get _posterHeroTag => widget.posterHeroTag ?? _fallbackPosterHeroTag;
   bool _loading = true;
   bool _loadFailed = false;
+  // The event has been taken down since the list was loaded.
+  bool _isGone = false;
   bool _bookmarkBusy = false;
   bool _bookmarkTouched = false;
   String? _status;
@@ -169,6 +171,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
     setState(() {
       _loading = true;
       _loadFailed = false;
+      _isGone = false;
     });
     RequestResult<EventDetail>? result;
     try {
@@ -194,7 +197,8 @@ class _EventDetailViewState extends State<_EventDetailContent>
     } else {
       setState(() {
         _loading = false;
-        _loadFailed = true;
+        _isGone = result is RequestFail && result.response?.statusCode == 404;
+        _loadFailed = !_isGone;
       });
     }
   }
@@ -291,18 +295,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
               children: [
                 DetailPageLayout(
                   contentInsets: contentInsets,
-                  header: _loadFailed
-                      ? MaterialBanner(
-                          content: const Text('최신 행사 정보를 불러오지 못했어요.'),
-                          backgroundColor: context.colors.subtleSurface,
-                          actions: [
-                            TextButton(
-                              onPressed: _loadDetail,
-                              child: const Text('다시 시도'),
-                            ),
-                          ],
-                        )
-                      : null,
+                  header: _notice(),
                   safeLeft: edge == 'left' ? sideWidth : media.padding.left,
                   poster: _poster(event),
                   actions: _bottomBar(event),
@@ -526,6 +519,21 @@ class _EventDetailViewState extends State<_EventDetailContent>
     host: event.host.name,
     heroTag: _posterHeroTag,
   );
+
+  /// Why the page shows only what the list knew, and what to do about it.
+  Widget? _notice() {
+    if (!_isGone && !_loadFailed) return null;
+    return MaterialBanner(
+      content: Text(_isGone ? '더 이상 볼 수 없는 행사예요.' : '최신 행사 정보를 불러오지 못했어요.'),
+      backgroundColor: context.colors.subtleSurface,
+      actions: [
+        TextButton(
+          onPressed: _isGone ? AppUtils.back : _loadDetail,
+          child: Text(_isGone ? '돌아가기' : '다시 시도'),
+        ),
+      ],
+    );
+  }
 
   Widget _bottomBar(Event event) => DetailActionBar(
     isBookmarked: event.isBookmarked,
