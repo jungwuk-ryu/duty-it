@@ -180,52 +180,52 @@ class _CalendarPickerState extends State<_CalendarPicker> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '캘린더에 추가',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              widget.draft.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${_date(widget.draft.start)} – ${_date(widget.draft.end)} (KST)',
-              style: TextStyle(fontSize: 12, color: context.colors.muted),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              '저장할 캘린더',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
             Flexible(
+              // What it says of the event scrolls too: in large text that
+              // alone can fill the sheet, with no room for the calendars.
               child: ListView(
                 shrinkWrap: true,
-                children: widget.calendars
-                    .map(
-                      (calendar) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        selected: _selected == calendar.id,
-                        selectedColor: context.colors.accent,
-                        leading: const Icon(Icons.calendar_month_outlined),
-                        title: Text(calendar.name),
-                        subtitle: _accountLabel(calendar) == null
-                            ? null
-                            : Text(_accountLabel(calendar)!),
-                        trailing: Icon(
-                          _selected == calendar.id
-                              ? Icons.check_circle_rounded
-                              : Icons.circle_outlined,
-                        ),
-                        onTap: () => setState(() => _selected = calendar.id),
+                children: [
+                  const Text(
+                    '캘린더에 추가',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.draft.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${_date(widget.draft.start)} – ${_date(widget.draft.end)} (KST)',
+                    style: TextStyle(fontSize: 12, color: context.colors.muted),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    '저장할 캘린더',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final calendar in widget.calendars)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      selected: _selected == calendar.id,
+                      selectedColor: context.colors.accent,
+                      leading: const Icon(Icons.calendar_month_outlined),
+                      title: Text(calendar.name),
+                      subtitle: _accountLabel(calendar) == null
+                          ? null
+                          : Text(_accountLabel(calendar)!),
+                      trailing: Icon(
+                        _selected == calendar.id
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
                       ),
-                    )
-                    .toList(),
+                      onTap: () => setState(() => _selected = calendar.id),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 12),

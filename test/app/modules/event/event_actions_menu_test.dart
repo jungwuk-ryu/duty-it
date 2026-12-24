@@ -425,6 +425,31 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('every calendar can be reached in the largest text', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 780)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calendar = FakeCalendarService();
+    Get.put<CalendarService>(calendar);
+    await mount(tester, textScaler: const TextScaler.linear(3));
+    await openMenu(tester);
+    await tester.tap(find.text('캘린더에 추가'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.scrollUntilVisible(find.text('업무'), 100);
+    await tester.tap(find.text('업무'));
+    await tester.pump();
+    await tester.tap(find.text('선택한 캘린더에 추가'));
+    await tester.pumpAndSettle();
+    expect(calendar.selectedCalendar, 'work');
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('denied calendar permission offers settings without saving', (
     tester,
   ) async {
