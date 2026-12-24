@@ -107,6 +107,18 @@ void main() {
     }
   });
 
+  testWidgets('is read row by row, then the groups', (tester) async {
+    await open(tester);
+
+    final read = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        node.label,
+    ];
+    expect(read.take(5), ['인천', '서울', '경기', '강원', '충남']);
+    expect(read[16], '제주');
+    expect(read[17], '전국');
+  });
+
   testWidgets('regions next to each other run into one area', (tester) async {
     picked = {...WidgetRegions.groups['충청권']!, WorkRegion.jeonnam};
     await open(tester);

@@ -129,43 +129,48 @@ class _JoinedCellsState<T> extends State<JoinedCells<T>>
         cellHeight: JoinedCells._heightOf(context),
         apartRows: widget.apartRows,
       );
-      return SizedBox(
-        height: grid.height,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _CellsPainter(
-                  grid: grid,
-                  levelOf: (index) => _levelOf(widget.cells[index].value),
-                  empty: colors.mutedSurface,
-                  filled: colors.accentSurface,
-                  outline: colors.accent,
-                  repaint: _filling,
+      // On its own, so that it is read row by row whatever is beside it.
+      return Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: SizedBox(
+          height: grid.height,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _CellsPainter(
+                    grid: grid,
+                    levelOf: (index) => _levelOf(widget.cells[index].value),
+                    empty: colors.mutedSurface,
+                    filled: colors.accentSurface,
+                    outline: colors.accent,
+                    repaint: _filling,
+                  ),
                 ),
               ),
-            ),
-            Positioned.fill(
-              // Its own ink layer, so a pressed cell shows above its color.
-              child: Material(
-                type: MaterialType.transparency,
-                child: Stack(
-                  children: [
-                    for (final (index, cell) in widget.cells.indexed)
-                      Positioned.fromRect(
-                        rect: grid.cells[index],
-                        child: _CellLabel(
-                          label: cell.label,
-                          spoken: cell.spoken ?? cell.label,
-                          isPicked: _picked.contains(cell.value),
-                          onTap: () => _tap(cell.value),
+              Positioned.fill(
+                // Its own ink layer, so a pressed cell shows above its color.
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Stack(
+                    children: [
+                      for (final (index, cell) in widget.cells.indexed)
+                        Positioned.fromRect(
+                          rect: grid.cells[index],
+                          child: _CellLabel(
+                            label: cell.label,
+                            spoken: cell.spoken ?? cell.label,
+                            isPicked: _picked.contains(cell.value),
+                            onTap: () => _tap(cell.value),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
