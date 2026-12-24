@@ -530,6 +530,7 @@ class NotificationFilterController extends GetxController {
       AppUtils.showSnackBar('알림 받을 조건을 하나 이상 골라주세요.');
       return;
     }
+    final page = Get.currentRoute;
     isSaving.value = true;
     var changed = false;
 
@@ -614,7 +615,9 @@ class NotificationFilterController extends GetxController {
         }
       }
       if (!_sameOwner) return;
-      AppUtils.back(result: true);
+      // Left meanwhile, it is closing already: the page below is not to go in
+      // its place.
+      if (Get.currentRoute == page) AppUtils.back();
       if (permission != null &&
           !permission.isGranted &&
           !permission.isProvisional) {

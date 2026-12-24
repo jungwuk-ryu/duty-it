@@ -286,6 +286,50 @@ void main() {
     },
   );
 
+  testWidgets('leaving while it saves keeps the page below', (tester) async {
+    final saved = Completer<RequestResult<NotificationSubscription>>();
+    api.create = (_) => saved.future;
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(body: Text('홈')),
+      ),
+    );
+    Get.to(() => const Scaffold(body: Text('알림 설정')));
+    await tester.pumpAndSettle();
+    Get.to(
+      () => const NotificationFilterView(),
+      arguments: NotificationFilterMode.event,
+      binding: BindingsBuilder(
+        () => Get.put<NotificationFilterController>(controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    controller.keywordController.text = '간호';
+    controller.addKeyword();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 조건으로 알림 받기'));
+    await tester.pump();
+    expect(find.text('저장 중'), findsOneWidget);
+
+    Get.key.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    saved.complete(
+      RequestSuccess(
+        const NotificationSubscription(
+          id: 1,
+          type: NotificationSubscriptionType.eventKeyword,
+          keyword: '간호',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('알림 설정'), findsOneWidget);
+    expect(find.text('홈'), findsNothing);
+    await finish(tester);
+  });
+
   testWidgets('empty conditions never subscribe or ask for permission', (
     tester,
   ) async {
