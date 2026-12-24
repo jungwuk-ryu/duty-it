@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
@@ -24,6 +26,7 @@ import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -61,6 +64,17 @@ class _Main extends MainViewController {
 class _Api extends ApiClient {
   _Api() : super(currentFirebaseUser: () => null);
 
+  /// The lists asked for, in order.
+  final calls = <HomeFeed>[];
+
+  /// What answers wait for, when a test wants to look at the page meanwhile.
+  Completer<void>? held;
+
+  Future<void> _answer(HomeFeed feed) async {
+    calls.add(feed);
+    await held?.future;
+  }
+
   @override
   // ignore: must_call_super
   void onInit() {}
@@ -80,16 +94,19 @@ class _Api extends ApiClient {
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
-  }) async => RequestSuccess(
-    EventsResponse(
-      events: finished ? const [] : const [Event(id: 1, title: '간호 리더십 세미나')],
-      pageInfo: const EventsPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: 1,
+  }) async {
+    await _answer(HomeFeed.event);
+    return RequestSuccess(
+      EventsResponse(
+        events: finished ? const [] : const [Event(id: 1, title: '간호 리더십 세미나')],
+        pageInfo: const EventsPageInfo(
+          hasNext: false,
+          nextCursor: null,
+          pageSize: 1,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Future<RequestResult<VolunteerProgramPage>> getVolunteers({
@@ -105,31 +122,35 @@ class _Api extends ApiClient {
     bool includeUpcoming = true,
     String? keyword,
     int? organizationId,
-  }) async => RequestSuccess(
-    VolunteerProgramPage(
-      programs: const [
-        VolunteerProgram(
-          id: 7,
-          title: '무료 진료소 간호 봉사',
-          organization: VolunteerOrganizationRef(id: 3, name: '서울 무료진료소'),
-          category: VolunteerCategory.nursing,
-          status: VolunteerStatus.open,
-          region: WorkRegion.seoul,
-          sigungu: '종로구',
+  }) async {
+    await _answer(HomeFeed.volunteer);
+    return RequestSuccess(
+      VolunteerProgramPage(
+        programs: const [
+          VolunteerProgram(
+            id: 7,
+            title: '무료 진료소 간호 봉사',
+            organization: VolunteerOrganizationRef(id: 3, name: '서울 무료진료소'),
+            category: VolunteerCategory.nursing,
+            status: VolunteerStatus.open,
+            region: WorkRegion.seoul,
+            sigungu: '종로구',
+          ),
+        ],
+        pageInfo: const CursorPageInfo(
+          hasNext: false,
+          nextCursor: null,
+          pageSize: 1,
         ),
-      ],
-      pageInfo: const CursorPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: 1,
       ),
-    ),
-  );
+    );
+  }
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late FakeAppSettings settings;
+  late _Api api;
 
   setUpAll(() async {
     await GetStorage.init(SearchFilterService.storageBoxName);
@@ -148,7 +169,7 @@ void main() {
     Get.put<AuthService>(_Auth());
     Get.put(SearchFilterService());
     Get.put(VolunteerFilterService());
-    Get.put<ApiClient>(_Api());
+    api = Get.put<ApiClient>(_Api()) as _Api;
     Get.put<MainViewController>(_Main());
     final auth = FakeFirebaseAuth();
     Get.put(VolunteerFeedController(auth: auth, analytics: _Analytics()));
@@ -158,13 +179,19 @@ void main() {
   });
   tearDown(Get.reset);
 
-  Future<void> pumpHome(WidgetTester tester, {bool dark = false}) async {
+  Future<void> pumpHome(
+    WidgetTester tester, {
+    bool dark = false,
+    TargetPlatform platform = TargetPlatform.android,
+  }) async {
     tester.view.physicalSize = const Size(402, 874);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       GetMaterialApp(
-        theme: dark ? AppTheme.dark : AppTheme.light,
+        theme: (dark ? AppTheme.dark : AppTheme.light).copyWith(
+          platform: platform,
+        ),
         home: const Scaffold(body: HomeView()),
       ),
     );
@@ -229,6 +256,67 @@ void main() {
     // The search moved with the list, on under the bar.
     expect(tester.getTopLeft(search).dy, searchTop - scroll.offset);
     expect(tester.getTopLeft(search).dy, lessThan(DuitTopAppBar.height));
+  });
+
+  group('a pull', () {
+    final spinner = find.byWidgetPredicate(
+      (widget) =>
+          widget is CupertinoActivityIndicator ||
+          widget is CircularProgressIndicator,
+    );
+    const titles = {
+      HomeFeed.event: '간호 리더십 세미나',
+      HomeFeed.volunteer: '무료 진료소 간호 봉사',
+    };
+
+    /// Pulls the list down far enough to fetch it again, and lets go.
+    Future<void> pull(WidgetTester tester) async {
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var step = 0; step < 20; step++) {
+        await finger.moveBy(const Offset(0, 16));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(spinner, findsOneWidget);
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+      for (final MapEntry(key: feed, value: title) in titles.entries) {
+        testWidgets('fetches the ${feed.name} list again on ${platform.name}', (
+          tester,
+        ) async {
+          await pumpHome(tester, platform: platform);
+          await tester.tap(tab(feed.title));
+          await tester.pumpAndSettle();
+          final item = find.text(title);
+          final itemTop = tester.getTopLeft(item).dy;
+          expect(spinner, findsNothing);
+
+          api.calls.clear();
+          final answer = api.held = Completer<void>();
+          await pull(tester);
+          // The list stays, below the one spinner, until the new one is here.
+          expect(api.calls, [feed]);
+          expect(item, findsOneWidget);
+          expect(
+            tester.getTopLeft(spinner).dy,
+            greaterThanOrEqualTo(DuitTopAppBar.height),
+          );
+          expect(
+            tester.getBottomLeft(spinner).dy,
+            lessThan(tester.getTopLeft(item).dy),
+          );
+
+          answer.complete();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(spinner, findsNothing);
+          expect(tester.getTopLeft(item).dy, itemTop);
+        });
+      }
+    }
   });
 
   testWidgets('the volunteer list opened from elsewhere moves the tab', (
