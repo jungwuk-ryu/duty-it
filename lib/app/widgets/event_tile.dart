@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/extensions/host_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
@@ -30,11 +31,12 @@ class EventTile extends StatelessWidget {
         : AppUtils.daysUntilKstDate(start);
     final lastDay = event.finishesAt;
     final ended = lastDay != null && AppUtils.daysUntilKstDate(lastDay) < 0;
+    final host = event.host.knownName;
 
     return Semantics(
       button: true,
       explicitChildNodes: true,
-      label: '$category, ${event.title}, ${event.host.name}',
+      label: [category, event.title, ?host].join(', '),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -115,13 +117,15 @@ class EventTile extends StatelessWidget {
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 7),
-            Text(
-              event.host.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: context.colors.muted, fontSize: 12),
-            ),
+            if (host != null) ...[
+              const SizedBox(height: 7),
+              Text(
+                host,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: context.colors.muted, fontSize: 12),
+              ),
+            ],
           ],
         ),
       ),

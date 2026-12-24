@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/extensions/host_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -328,14 +329,16 @@ class _EventDetailViewState extends State<_EventDetailContent>
                           height: 1.45,
                         ),
                       ),
-                      const SizedBox(height: 9),
-                      Text(
-                        event.host.name,
-                        style: TextStyle(
-                          color: context.colors.muted,
-                          fontSize: 14,
+                      if (event.host.knownName case final host?) ...[
+                        const SizedBox(height: 9),
+                        Text(
+                          host,
+                          style: TextStyle(
+                            color: context.colors.muted,
+                            fontSize: 14,
+                          ),
                         ),
-                      ),
+                      ],
                       const SizedBox(height: 28),
                       Divider(height: 1, color: context.colors.border),
                       const SizedBox(height: 23),
@@ -369,12 +372,14 @@ class _EventDetailViewState extends State<_EventDetailContent>
                         const SizedBox(height: 12),
                         _contentCard(event.id),
                       ],
-                      const SizedBox(height: 28),
-                      Divider(height: 1, color: context.colors.border),
-                      const SizedBox(height: 23),
-                      const DetailSectionHeading('주최 안내'),
-                      const SizedBox(height: 14),
-                      _hostCard(event),
+                      if (event.host.knownName != null) ...[
+                        const SizedBox(height: 28),
+                        Divider(height: 1, color: context.colors.border),
+                        const SizedBox(height: 23),
+                        const DetailSectionHeading('주최 안내'),
+                        const SizedBox(height: 14),
+                        _hostCard(event),
+                      ],
                       if (_viewCount != null) ...[
                         const SizedBox(height: 24),
                         Row(
@@ -516,7 +521,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
     source,
     image: CachedNetworkImageProvider(event.thumbnail),
     title: event.title,
-    host: event.host.name,
+    host: event.host.knownName ?? '',
     heroTag: _posterHeroTag,
   );
 

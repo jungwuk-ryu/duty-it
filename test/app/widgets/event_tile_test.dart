@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/widgets/event_tile.dart';
 import 'package:flutter/material.dart';
@@ -46,5 +47,32 @@ void main() {
     expect(find.text('종료된 행사'), findsNothing);
     expect(find.textContaining('D-'), findsNothing);
     expect(find.text('D-day'), findsNothing);
+  });
+
+  testWidgets('an event is told with the name of its organizer', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      const Event(
+        id: 1,
+        title: '간호 학술대회',
+        eventTypeName: '세미나',
+        host: Host(id: 3, name: '대한간호협회'),
+      ),
+    );
+    expect(find.text('대한간호협회'), findsOneWidget);
+    expect(find.bySemanticsLabel('세미나, 간호 학술대회, 대한간호협회'), findsOneWidget);
+  });
+
+  testWidgets('an event the server names no organizer for shows none', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      const Event(id: 1, title: '간호 학술대회', eventTypeName: '세미나'),
+    );
+    expect(find.text('?'), findsNothing);
+    expect(find.bySemanticsLabel('세미나, 간호 학술대회'), findsOneWidget);
   });
 }

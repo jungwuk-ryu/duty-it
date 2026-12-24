@@ -3,6 +3,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
+import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -64,13 +65,13 @@ void main() {
     matching: find.text(label),
   );
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Event event = const Event(id: 7, title: '목록에서 본 행사'),
+  }) async {
     await tester.pumpWidget(
       GetMaterialApp(
-        home: EventDetailView(
-          eventRx: const Event(id: 7, title: '목록에서 본 행사').obs,
-          onBookmarkTap: () async {},
-        ),
+        home: EventDetailView(eventRx: event.obs, onBookmarkTap: () async {}),
       ),
     );
     await tester.pumpAndSettle();
@@ -111,4 +112,29 @@ void main() {
     expect(offer('다시 시도'), findsNothing);
     expect(find.text('목록에서 본 행사'), findsOneWidget);
   });
+
+  testWidgets('the page tells who holds the event', (tester) async {
+    await open(
+      tester,
+      event: const Event(
+        id: 7,
+        title: '목록에서 본 행사',
+        host: Host(id: 3, name: '대한간호협회'),
+      ),
+    );
+
+    expect(find.text('주최 안내', skipOffstage: false), findsOneWidget);
+    // Under the title, and on the organizer's own card.
+    expect(find.text('대한간호협회', skipOffstage: false), findsNWidgets(2));
+  });
+
+  testWidgets(
+    'an event the server names no organizer for says nothing of one',
+    (tester) async {
+      await open(tester);
+
+      expect(find.text('?', skipOffstage: false), findsNothing);
+      expect(find.text('주최 안내', skipOffstage: false), findsNothing);
+    },
+  );
 }
