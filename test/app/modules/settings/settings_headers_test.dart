@@ -53,8 +53,6 @@ class _Account extends GetxController implements AccountViewController {
   @override
   String? get email => mail.value;
   @override
-  String getUserName() => name.value;
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

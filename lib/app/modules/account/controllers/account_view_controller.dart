@@ -38,10 +38,6 @@ class AccountViewController extends GetxController {
   /// The address of the signed-in account; null until the profile loads.
   String? get email => _user?.email;
 
-  String getUserName() {
-    return nickname ?? '불러오지 못했어요 :(';
-  }
-
   void onUserNameEditButtonClicked() {
     showDuitBottomSheet(
       context: Get.context!,

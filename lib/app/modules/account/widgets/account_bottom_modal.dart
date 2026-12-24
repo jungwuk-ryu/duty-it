@@ -30,7 +30,7 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
   void initState() {
     super.initState();
 
-    String username = Get.find<AccountViewController>().getUserName();
+    final username = Get.find<AccountViewController>().nickname ?? '';
     editingController = TextEditingController(text: username);
     editingController.addListener(() => _onTextChanged());
     _txtLen = username.length;

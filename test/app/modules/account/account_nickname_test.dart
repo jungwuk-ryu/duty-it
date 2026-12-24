@@ -113,6 +113,19 @@ void main() {
   String typed(WidgetTester tester) =>
       tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
+  testWidgets('the sheet starts with the nickname', (tester) async {
+    await open(tester);
+    expect(typed(tester), '듀잇');
+  });
+
+  testWidgets('the sheet starts empty while the profile has not loaded', (
+    tester,
+  ) async {
+    await open(tester, profile: null);
+    expect(typed(tester), '');
+    expect(find.text('0/10'), findsOneWidget);
+  });
+
   // A keyboard with ㅣ, ㆍ and ㅡ types 어 as ㅇ, ㅇㆍ, 어, and 여 through ᆢ.
   for (final dot in ['ㆍ', 'ᆞ', 'ᆢ', '·']) {
     testWidgets('a vowel can be typed through $dot', (tester) async {
