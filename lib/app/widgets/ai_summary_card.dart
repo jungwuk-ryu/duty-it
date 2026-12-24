@@ -26,12 +26,14 @@ class AiSummaryCard extends StatelessWidget {
                 color: context.colors.accent,
               ),
               const SizedBox(width: 6),
-              Text(
-                'AI로 정리했어요',
-                style: TextStyle(
-                  color: context.colors.accent,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  'AI로 정리했어요',
+                  style: TextStyle(
+                    color: context.colors.accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
