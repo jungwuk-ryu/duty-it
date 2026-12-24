@@ -1,0 +1,161 @@
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
+import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
+import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
+import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import '../../../helpers/fake_app_settings.dart';
+import '../../../helpers/fake_firebase_auth.dart';
+
+class _DeviceCalendar extends GetxService implements CalendarService {
+  @override
+  final revision = 0.obs;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Auth extends GetxService implements AuthService {
+  final _signedIn = false.obs;
+  @override
+  bool isLoggined() => _signedIn.value;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Home extends GetxController implements HomeViewController {
+  final _notification = false.obs;
+  @override
+  bool get hasNewNotification => _notification.value;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Main extends GetxController implements MainViewController {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Calendar extends CalendarViewController {
+  _Calendar()
+    : super(auth: FakeFirebaseAuth(), initialDate: DateTime(2026, 8, 15));
+
+  @override
+  // The fixture keeps no storage and follows no account.
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  Stream<CalendarMonthData> loadMonth(DateTime month) =>
+      Stream.value(const CalendarMonthData(settled: true));
+}
+
+void main() {
+  late CalendarViewController calendar;
+  final onCalendar = true.obs;
+
+  setUp(() {
+    Get.testMode = true;
+    Get.put<AppSettingsService>(FakeAppSettings());
+    Get.put<CalendarService>(_DeviceCalendar());
+    Get.put<AuthService>(_Auth());
+    Get.put<HomeViewController>(_Home());
+    Get.put<MainViewController>(_Main());
+    calendar = Get.put<CalendarViewController>(_Calendar());
+    onCalendar.value = true;
+  });
+  tearDown(Get.reset);
+
+  /// The calendar's tab, which is taken down while another one shows.
+  Future<void> show(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: Scaffold(
+          body: Obx(
+            () => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              // Without a key, as in the main view, two calendars can show at
+              // once while one fades out.
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
+              child: onCalendar.value
+                  ? const CalendarView(key: ValueKey('calendar'))
+                  : const Text('홈', key: ValueKey('home')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> goTo(WidgetTester tester, {required bool calendar}) async {
+    onCalendar.value = calendar;
+    await tester.pumpAndSettle();
+  }
+
+  DateTime monthOnScreen(WidgetTester tester) =>
+      tester.widget<CustomCalendar>(find.byType(CustomCalendar)).date;
+
+  testWidgets('coming back to the calendar finds it on the month it was left', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(monthOnScreen(tester), DateTime(2026, 8));
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(monthOnScreen(tester), DateTime(2026, 9));
+
+    await goTo(tester, calendar: false);
+    await goTo(tester, calendar: true);
+
+    // The month under the title is the one it names.
+    expect(calendar.currentDate, DateTime(2026, 9));
+    expect(monthOnScreen(tester), DateTime(2026, 9));
+  });
+
+  testWidgets('the calendar opens again while it still fades out', (
+    tester,
+  ) async {
+    await show(tester);
+    onCalendar.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    onCalendar.value = true;
+    await tester.pump();
+    expect(find.byType(CalendarView), findsNWidgets(2));
+
+    calendar.showDay(DateTime(2026, 12, 24));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(calendar.currentDate, DateTime(2026, 12));
+    expect(monthOnScreen(tester), DateTime(2026, 12));
+  });
+
+  testWidgets(
+    'a widget opens its day over the month the calendar was left on',
+    (tester) async {
+      await show(tester);
+      calendar.showDay(DateTime(2026, 11, 3), animate: false);
+      await tester.pumpAndSettle();
+      await goTo(tester, calendar: false);
+
+      calendar.openFor(bookmarksOnly: false, day: DateTime(2026, 8, 20));
+      await goTo(tester, calendar: true);
+
+      expect(calendar.currentDate, DateTime(2026, 8));
+      expect(calendar.selectedDay, DateTime.utc(2026, 8, 20));
+      expect(monthOnScreen(tester), DateTime(2026, 8));
+    },
+  );
+}

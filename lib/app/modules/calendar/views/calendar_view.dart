@@ -63,18 +63,46 @@ class CalendarView extends GetView<CalendarViewController> {
           ),
           const CalendarFilterBar(),
           Divider(height: 1, thickness: 1, color: context.colors.border),
-          Expanded(
-            child: PageView.builder(
-              controller: controller.pageController,
-              onPageChanged: controller.onPageChanged,
-              itemBuilder: (_, i) {
-                final month = controller.monthForPage(i);
-                return CustomCalendar(key: ValueKey(month), date: month);
-              },
-            ),
-          ),
+          const Expanded(child: _MonthPages()),
         ],
       ),
+    );
+  }
+}
+
+/// The months, one to a page.
+class _MonthPages extends StatefulWidget {
+  const _MonthPages();
+
+  @override
+  State<_MonthPages> createState() => _MonthPagesState();
+}
+
+class _MonthPagesState extends State<_MonthPages> {
+  final _calendar = Get.find<CalendarViewController>();
+  late final PageController _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = _calendar.openPages();
+  }
+
+  @override
+  void dispose() {
+    _calendar.closePages(_pages);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PageView.builder(
+      controller: _pages,
+      onPageChanged: _calendar.onPageChanged,
+      itemBuilder: (_, i) {
+        final month = _calendar.monthForPage(i);
+        return CustomCalendar(key: ValueKey(month), date: month);
+      },
     );
   }
 }
