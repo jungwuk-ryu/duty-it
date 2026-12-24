@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
@@ -18,6 +20,9 @@ class _Api extends ApiClient {
   int pageSize = 100;
   RequestResult<JobPostingsResponse>? failure;
   bool isBroken = false;
+
+  /// Holds back every answer until it completes.
+  Completer<void>? held;
 
   /// What each request asked for besides the size of a page.
   final calls = <Map<String, Object?>>[];
@@ -47,6 +52,7 @@ class _Api extends ApiClient {
       'origin': origin,
       'radius': radiusKm,
     });
+    await held?.future;
     if (isBroken) throw StateError('no network');
     if (failure case final failure?) return failure;
     final from = int.parse(cursor ?? '0');
@@ -213,24 +219,52 @@ void main() {
     expect(api.calls, hasLength(2));
   });
 
-  test('quick picks pass as one', () async {
-    api.postings = _several(3, '무지개병원');
+  group('picks one after another', () {
     var current = 0;
-    Future<JobFilterCount?> pick(Set<WorkRegion> regions) {
+
+    /// Counts for [filter] until the next pick.
+    Future<JobFilterCount?> pick(JobFilter filter) {
       final revision = ++current;
       return counter.count(
-        JobFilter(workRegions: regions),
+        filter,
         onWait: (_) {},
         isCurrent: () => revision == current,
       );
     }
 
-    final first = pick({WorkRegion.seoul});
-    final second = pick({WorkRegion.seoul, WorkRegion.incheon});
+    test('pass as one while they are quick', () async {
+      api.postings = _several(3, '무지개병원');
 
-    expect(await first, isNull);
-    expect((await second)?.postings, 3);
-    expect(api.calls.single['regions'], {WorkRegion.seoul, WorkRegion.incheon});
+      final first = pick(const JobFilter(workRegions: {WorkRegion.seoul}));
+      final second = pick(
+        const JobFilter(workRegions: {WorkRegion.seoul, WorkRegion.incheon}),
+      );
+
+      expect(await first, isNull);
+      expect((await second)?.postings, 3);
+      expect(api.calls.single['regions'], {
+        WorkRegion.seoul,
+        WorkRegion.incheon,
+      });
+    });
+
+    test('count each posting once, whenever the page comes', () async {
+      api
+        ..postings = [..._several(3, '무지개병원'), _posting('고래요양원')]
+        ..held = Completer();
+
+      final first = pick(const JobFilter());
+      while (api.calls.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      // The page comes while the next pick still waits for another.
+      final second = pick(hospitals);
+      api.held!.complete();
+
+      expect(await first, isNull);
+      expect((await second)?.postings, 3);
+      expect(api.calls, hasLength(1));
+    });
   });
 
   test('has no number when the server gives none', () async {

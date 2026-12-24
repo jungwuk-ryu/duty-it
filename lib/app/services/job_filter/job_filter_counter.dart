@@ -87,6 +87,7 @@ class JobFilterCounter {
     var read = 0;
     while (true) {
       for (; read < list.jobs.length; read++) {
+        if (found >= plenty && list.hasMore) break;
         if (!await _keepsUp(read, isCurrent)) return null;
         if (JobFilterMatcher.matches(list.jobs[read], own)) found++;
       }
@@ -101,6 +102,8 @@ class JobFilterCounter {
       if (list.pages == 0) {
         await Future<void>.delayed(_settling);
         if (!isCurrent()) return null;
+        // An earlier pick may have asked for the first page, and got it.
+        if (list.pages > 0) continue;
       }
       final isLoaded = await list.loadMore(
         (cursor) => Get.find<ApiClient>().getJobPostings(
