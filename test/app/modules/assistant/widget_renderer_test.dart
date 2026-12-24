@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_support.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -415,6 +416,75 @@ void main() {
         fill('<svg><text data-x="a>b" y="{{y}}">c</text></svg>', {'y': '3'}),
         '<svg><text data-x="a>b" y="3">c</text></svg>',
       );
+    });
+  });
+
+  group('WidgetSvg', () {
+    /// A square of [color]; one with many [parts] takes a while to read.
+    String square(String color, {int parts = 0}) =>
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '${'<path d="M0 0L1 1"/>' * parts}'
+        '<rect width="10" height="10" fill="$color"/></svg>';
+
+    /// The color in the middle of the drawing under [key].
+    Future<int> shown(WidgetTester tester, Key key) async {
+      final color = await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(find.byKey(key))
+            .toImage();
+        final pixels = (await image.toByteData())!;
+        final middle = image.width * (image.height ~/ 2) + image.width ~/ 2;
+        image.dispose();
+        return pixels.getUint32(middle * 4) >> 8;
+      });
+      return color!;
+    }
+
+    testWidgets('keeps the drawing its values went back to', (tester) async {
+      const first = ValueKey('first');
+      const second = ValueKey('second');
+      final red = square('#ff0000');
+      final green = square('#00ff00', parts: 300);
+      Future<void> draw(Map<Key, String> drawings) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Column(
+              children: [
+                for (final MapEntry(:key, value: svg) in drawings.entries)
+                  RepaintBoundary(
+                    key: key,
+                    child: WidgetSvg(
+                      svg: svg,
+                      alt: '그림',
+                      height: 100,
+                      animate: false,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await draw({first: red});
+      expect(await shown(tester, first), 0xff0000);
+
+      // On to one that is still being read, and back before it is. Another
+      // reads the same one, to tell when it has been.
+      await draw({first: green, second: green});
+      await draw({first: red, second: green});
+      var read = false;
+      for (var i = 0; i < 100 && !read; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        read = await shown(tester, second) == 0x00ff00;
+      }
+      expect(read, isTrue);
+
+      expect(await shown(tester, first), 0xff0000);
     });
   });
 
