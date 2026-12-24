@@ -521,6 +521,29 @@ void main() {
     expect(findText('지난 대화를 불러오지 못했어요'), findsNothing);
   });
 
+  testWidgets('that a history did not load is read across the screen in the '
+      'largest text', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390, 780)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    server.historyPages
+      ..add(RequestFail(null))
+      ..add(RequestFail(null))
+      ..add(RequestFail(null));
+    await open(tester);
+
+    expect(tester.takeException(), isNull);
+    final text = findText('지난 대화를 불러오지 못했어요');
+    expect(tester.getSize(text).width, greaterThan(200));
+    expect(
+      tester.getRect(findText('다시 불러오기')).top,
+      greaterThan(tester.getRect(text).bottom),
+    );
+  });
+
   testWidgets('a guest is asked to sign in first', (tester) async {
     final semantics = tester.ensureSemantics();
     uid = null;

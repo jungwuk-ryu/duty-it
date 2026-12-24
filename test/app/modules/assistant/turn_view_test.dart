@@ -301,4 +301,49 @@ void main() {
     final line = await height(1);
     expect(await height(3), greaterThan(line * 3));
   });
+
+  testWidgets('a notice is read across the screen in the largest text', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 780)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final asked = <String>[];
+    Future<void> show(double scale) => tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: NoticeView(
+            notice: const NoticePart(
+              level: 'error',
+              code: 'ASSISTANT_FAILED',
+              text: '답을 끝까지 만들지 못했어요.',
+            ),
+            question: '질문',
+            onAsk: asked.add,
+          ),
+        ),
+      ),
+    );
+    final text = find.text('답을 끝까지 만들지 못했어요.');
+    final button = find.text('다시 물어보기');
+
+    await show(1);
+    expect(tester.getCenter(button).dy, tester.getCenter(text).dy);
+
+    await show(3);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(text).width, greaterThan(200));
+    expect(
+      tester.getRect(button).top,
+      greaterThan(tester.getRect(text).bottom),
+    );
+    await tester.tap(button);
+    expect(asked, ['질문']);
+  });
 }

@@ -426,6 +426,15 @@ class NoticeView extends StatelessWidget {
       ),
       _ => (colors.subtleFill, colors.secondary, Icons.info_outline_rounded),
     };
+    final message = Text(
+      notice.text.isEmpty ? '답을 끝까지 만들지 못했어요.' : notice.text,
+      style: TextStyle(fontSize: 13, height: 1.5, color: ink),
+    );
+    final button = label != null && text != null && text.isNotEmpty
+        ? PillButton(label: label, onPressed: () => onAsk(text), dense: true)
+        : null;
+    // Large text leaves no room for the message beside its button.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
@@ -437,15 +446,14 @@ class NoticeView extends StatelessWidget {
           Icon(icon, size: 16, color: ink),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              notice.text.isEmpty ? '답을 끝까지 만들지 못했어요.' : notice.text,
-              style: TextStyle(fontSize: 13, height: 1.5, color: ink),
-            ),
+            child: button != null && stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [message, const SizedBox(height: 8), button],
+                  )
+                : message,
           ),
-          if (label != null && text != null && text.isNotEmpty) ...[
-            const SizedBox(width: 6),
-            PillButton(label: label, onPressed: () => onAsk(text), dense: true),
-          ],
+          if (button != null && !stacked) ...[const SizedBox(width: 6), button],
         ],
       ),
     );
