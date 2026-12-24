@@ -41,6 +41,7 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
     super.onInit();
 
     await GetStorage.init('inAppReview');
+    if (isClosed) return;
     _box = GetStorage('inAppReview');
 
     binding.addObserver(this);
@@ -65,6 +66,13 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
     eventService.addListener(EventBookmarkEvent, _handleEventBookmarkEvent);
 
     _startTimer();
+  }
+
+  @override
+  void onClose() {
+    binding.removeObserver(this);
+    _stopTimer();
+    super.onClose();
   }
 
   @override
