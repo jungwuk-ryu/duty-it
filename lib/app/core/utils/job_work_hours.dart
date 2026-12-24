@@ -28,6 +28,9 @@ class JobShift {
 
   int get minutes => end - start;
 
+  /// The longest a night on call lasts.
+  static const _nightOnCall = 17 * 60;
+
   ShiftTime get time {
     switch (name) {
       case '데이':
@@ -59,6 +62,13 @@ class JobShift {
 
   /// `07:00 – 15:00`
   String get range => '${clock(start)} – ${clock(end)}';
+
+  /// `오전 7시부터 오후 3시까지`. A shift longer than a night says that it ends on
+  /// the next day, which its times alone would not tell.
+  String get spokenRange {
+    final next = minutes > _nightOnCall ? '다음 날 ' : '';
+    return '${spoken(start)}부터 $next${spoken(end)}까지';
+  }
 
   /// `07:00`, and `24:00` for the midnight a shift ends at.
   static String clock(int minutes) {
@@ -233,9 +243,7 @@ class JobWorkHours {
     if (isInDoubt) return '근무 시간은 확인이 필요해요';
     if (_keepsHours) {
       if (weekdayShift case final shift?) {
-        final hours =
-            '${JobShift.spoken(shift.start)}부터 '
-            '${JobShift.spoken(shift.end)}까지';
+        final hours = shift.spokenRange;
         return worksSaturdays ? '$hours, 토요일에도 일해요' : '$hours 일해요';
       }
       if (shifts.isNotEmpty) {
@@ -1188,7 +1196,7 @@ class _Reading {
       if (sooner - start >= 3 * 60) end = sooner;
     }
     // A stretch longer than a night on call is a typo, unless it says 익일.
-    if (end - start > 17 * 60 && !isNextDay) {
+    if (end - start > JobShift._nightOnCall && !isNextDay) {
       return null;
     }
     final unnamed = JobShift('', start, end);
