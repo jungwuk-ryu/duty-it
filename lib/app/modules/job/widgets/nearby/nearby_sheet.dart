@@ -5,6 +5,7 @@ import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -236,6 +237,8 @@ class _PlaceCard extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                   foregroundColor: colors.accent,
                   textStyle: const TextStyle(
+                    // A button's own style replaces the theme's font.
+                    fontFamily: FontFamily.pretendard,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -311,6 +314,7 @@ class _Note extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.padded,
                     foregroundColor: colors.accent,
                     textStyle: const TextStyle(
+                      fontFamily: FontFamily.pretendard,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),

@@ -1232,6 +1232,21 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets("a checklist is in the app's font", (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'checklist',
+          'bind': 'done',
+          'items': [
+            {'id': 'c1', 'label': '서류'},
+          ],
+        },
+      });
+
+      expect(fontOf(tester, find.text('서류')), FontFamily.pretendard);
+    });
+
     testWidgets('choices, answers and buttons can be pressed by voice', (
       tester,
     ) async {

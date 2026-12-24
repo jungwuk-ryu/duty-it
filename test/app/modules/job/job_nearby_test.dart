@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/job/bindings/job_filter_binding.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_filter_view.dart';
+import 'package:duty_it/app/modules/job/widgets/nearby/nearby_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
@@ -22,6 +23,7 @@ import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,8 +102,10 @@ class _Phone implements NearbyLocationSource {
   @override
   Future<Position> currentPosition({required Duration timeLimit}) async =>
       place ?? (throw TimeoutException('no fix'));
+  bool approximate = false;
+
   @override
-  Future<bool> isApproximate() async => false;
+  Future<bool> isApproximate() async => approximate;
   @override
   Future<bool> openAppSettings() async => true;
   @override
@@ -295,6 +299,18 @@ void main() {
     expect(jobs.sortingType, JobSortingType.closingSoon);
     expect(api.calls.last, (field: 'EXPIRES_AT', origin: null, radiusKm: null));
     expect(jobs.pagingState.items?.single.value.distanceKm, isNull);
+  });
+
+  testWidgets("the sheet's buttons are in the app's font", (tester) async {
+    phone.approximate = true;
+    await settle(tester);
+    await jobs.turnOnNearby();
+    unawaited(NearbySheet.show(jobs));
+    await tester.pumpAndSettle();
+
+    for (final button in ['다시 찾기', '정확한 위치 켜기']) {
+      expect(fontOf(tester, find.text(button)), FontFamily.pretendard);
+    }
   });
 
   testWidgets('choosing nearest first finds the place', (tester) async {

@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/assistant/widgets/utf16_limit.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -1059,6 +1060,8 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                       minimumSize: const Size(44, 40),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       textStyle: const TextStyle(
+                        // A button's own style replaces the theme's font.
+                        fontFamily: FontFamily.pretendard,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1082,6 +1085,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         textStyle: const TextStyle(
+                          fontFamily: FontFamily.pretendard,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),

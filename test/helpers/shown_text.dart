@@ -14,6 +14,15 @@ Finder findTextContaining(String text, {bool findRichText = false}) => _find(
   findRichText: findRichText,
 );
 
+/// The font that the text found by [text] is drawn in.
+String? fontOf(WidgetTester tester, Finder text) => tester
+    .widget<RichText>(
+      find.descendant(of: text, matching: find.byType(RichText)),
+    )
+    .text
+    .style
+    ?.fontFamily;
+
 Finder _find(
   bool Function(String shown) matches,
   String description, {

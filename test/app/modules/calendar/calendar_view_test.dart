@@ -1,4 +1,6 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
+import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
@@ -8,12 +10,20 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/shown_text.dart';
+
+JobPosting _job(int id, {required int closes}) => JobPosting(
+  id: id,
+  title: '병동 간호사 $id',
+  expiresAt: DateTime(2026, 8, closes, 12),
+);
 
 class _DeviceCalendar extends GetxService implements CalendarService {
   @override
@@ -76,12 +86,17 @@ void main() {
   tearDown(Get.reset);
 
   /// The calendar's tab, which is taken down while another one shows.
-  Future<void> show(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(400, 900);
+  Future<void> show(
+    WidgetTester tester, {
+    double height = 900,
+    ThemeData? theme,
+  }) async {
+    tester.view.physicalSize = Size(400, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       GetMaterialApp(
+        theme: theme,
         home: Scaffold(
           body: Obx(
             () => AnimatedSwitcher(
@@ -172,6 +187,49 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('8월'), findsOneWidget);
     expect(tester.getRect(find.text('오늘')).right, lessThan(400));
+  });
+
+  for (final (what, button, data) in [
+    (
+      'a month that did not load',
+      '다시 시도',
+      const CalendarMonthData(settled: true, failed: true),
+    ),
+    (
+      'a free day',
+      '다음 일정 20일 (목)',
+      CalendarMonthData(jobs: [_job(1, closes: 20)], settled: true),
+    ),
+    (
+      'a day with many postings',
+      '1개 더 보기',
+      CalendarMonthData(
+        jobs: [for (var id = 1; id <= 4; id++) _job(id, closes: 15)],
+        settled: true,
+      ),
+    ),
+  ]) {
+    testWidgets("the buttons over $what are in the app's font", (tester) async {
+      calendar.data = data;
+      // Tall enough for the day's list to show down to its button.
+      await show(tester, height: 1800, theme: AppTheme.light);
+
+      for (final label in ['오늘', button]) {
+        expect(fontOf(tester, find.text(label)), FontFamily.pretendard);
+      }
+    });
+  }
+
+  testWidgets("the years and months to pick are in the app's font", (
+    tester,
+  ) async {
+    await show(tester, theme: AppTheme.light);
+    calendar.showDateSelectionBottomModal();
+    await tester.pumpAndSettle();
+
+    for (final label in ['2026년', '9월']) {
+      expect(fontOf(tester, find.text(label)), FontFamily.pretendard);
+    }
   });
 
   testWidgets("a month that did not load says so beside the device's events", (

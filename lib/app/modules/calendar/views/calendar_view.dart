@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -142,6 +143,8 @@ class _TodayButton extends StatelessWidget {
               minimumSize: const Size(52, 32),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               textStyle: const TextStyle(
+                // A button's own style replaces the theme's font.
+                fontFamily: FontFamily.pretendard,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.40,

@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/calendar/controllers/date_selection_modal_co
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
 import 'package:get/get.dart';
@@ -111,6 +112,9 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                                       controller.selectedYear == year;
                                   return AnimatedDefaultTextStyle(
                                     style: TextStyle(
+                                      // Replaces the theme's style, font and
+                                      // all.
+                                      fontFamily: FontFamily.pretendard,
                                       color: selected
                                           ? context.colors.text
                                           : context.colors.muted,
@@ -153,6 +157,7 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                                       controller.selectedMonth == i + 1;
                                   return AnimatedDefaultTextStyle(
                                     style: TextStyle(
+                                      fontFamily: FontFamily.pretendard,
                                       color: selected
                                           ? context.colors.text
                                           : context.colors.muted,

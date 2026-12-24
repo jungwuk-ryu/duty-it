@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -325,6 +326,8 @@ class _MoreButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(CalendarEntryCard.radius),
         ),
         textStyle: const TextStyle(
+          // A button's own style replaces the theme's font.
+          fontFamily: FontFamily.pretendard,
           fontSize: 13,
           fontWeight: FontWeight.w600,
           height: 1.40,
@@ -385,6 +388,7 @@ class _FreeDay extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 12, right: 6),
                 minimumSize: const Size(0, 44),
                 textStyle: const TextStyle(
+                  fontFamily: FontFamily.pretendard,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   height: 1.40,
@@ -460,6 +464,7 @@ class _Notice extends StatelessWidget {
               minimumSize: const Size(0, 36),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               textStyle: const TextStyle(
+                fontFamily: FontFamily.pretendard,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.40,

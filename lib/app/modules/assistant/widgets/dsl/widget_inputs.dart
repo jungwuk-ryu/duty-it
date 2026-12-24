@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1155,7 +1156,9 @@ class WidgetChecklist extends StatelessWidget {
                               duration: reduced
                                   ? Duration.zero
                                   : const Duration(milliseconds: 220),
+                              // Replaces the theme's style, font and all.
                               style: TextStyle(
+                                fontFamily: FontFamily.pretendard,
                                 fontSize: 14.5,
                                 height: 1.45,
                                 fontWeight: FontWeight.w500,

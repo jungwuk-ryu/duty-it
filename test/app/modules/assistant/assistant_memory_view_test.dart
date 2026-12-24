@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/views/assistant_memory_view.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -129,9 +131,11 @@ void main() {
     );
   }
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {ThemeData? theme}) async {
     signIn(tester);
-    await tester.pumpWidget(const GetMaterialApp(home: AssistantMemoryView()));
+    await tester.pumpWidget(
+      GetMaterialApp(theme: theme, home: const AssistantMemoryView()),
+    );
     await wait(tester);
   }
 
@@ -239,6 +243,20 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(findText('서울 강동구에 살아요', findRichText: true), findsOneWidget);
     expect(server.edits, [(1, '서울 강동구에 살아요')]);
+  });
+
+  testWidgets("the buttons of a memory being changed are in the app's font", (
+    tester,
+  ) async {
+    server.reads.add(_page([_memory(1)]));
+    await open(tester, theme: AppTheme.light);
+
+    await tester.tap(find.byTooltip('고치기'));
+    await wait(tester, 2);
+
+    for (final button in ['취소', '저장']) {
+      expect(fontOf(tester, find.text(button)), FontFamily.pretendard);
+    }
   });
 
   testWidgets('every memory goes, after asking', (tester) async {

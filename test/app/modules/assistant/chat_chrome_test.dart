@@ -1,6 +1,10 @@
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/shown_text.dart';
 
 void main() {
   testWidgets('a note is checked only when it confirms what was done', (
@@ -32,6 +36,25 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('북마크에 저장했어요'), findsNothing);
+  });
+
+  testWidgets("a note's button is in the app's font", (tester) async {
+    final host = GlobalKey<ChatToastHostState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(child: ChatToastHost(key: host)),
+        ),
+      ),
+    );
+
+    host.currentState!.show('기억했어요', action: '보기', onAction: () {});
+    await tester.pumpAndSettle();
+    expect(fontOf(tester, find.text('보기')), FontFamily.pretendard);
+
+    await tester.tap(find.text('보기'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('assistive technology can press the way down', (tester) async {
