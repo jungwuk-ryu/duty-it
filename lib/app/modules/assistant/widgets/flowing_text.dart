@@ -145,15 +145,13 @@ class _MarkdownRenderer {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
+                    _ListMark(
+                      ordered ? '${start + index}.' : '•',
                       width: ordered ? 12.0 + digits * 9 : 18,
-                      child: Text(
-                        ordered ? '${start + index}.' : '•',
-                        style: style.body.copyWith(
-                          color: ordered ? colors.secondary : colors.muted,
-                          fontWeight: ordered ? FontWeight.w600 : null,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                      style: style.body.copyWith(
+                        color: ordered ? colors.secondary : colors.muted,
+                        fontWeight: ordered ? FontWeight.w600 : null,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Expanded(
@@ -433,6 +431,27 @@ class _Fade {
     final step = (fromEnd * steps ~/ count) + 1;
     final base = step / (steps + 1);
     return (base + (1 - base) * settled).clamp(0.0, 1.0);
+  }
+}
+
+/// The number or dot before a list's item. Its room grows with the text, so
+/// that a number stays on one line.
+class _ListMark extends StatelessWidget {
+  const _ListMark(this.mark, {required this.width, required this.style});
+
+  final String mark;
+
+  /// The room in text of the usual size.
+  final double width;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = style.fontSize ?? 15;
+    return SizedBox(
+      width: width * MediaQuery.textScalerOf(context).scale(size) / size,
+      child: Text(mark, style: style),
+    );
   }
 }
 
