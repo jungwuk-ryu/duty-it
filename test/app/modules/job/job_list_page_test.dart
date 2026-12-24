@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
@@ -8,6 +10,7 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
+import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.dart';
@@ -20,6 +23,7 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/cupertino.dart';
@@ -38,6 +42,9 @@ class _Api extends ApiClient {
   /// What each call searched for, or how it was sorted.
   final calls = <String>[];
 
+  /// What answers wait for, when a test wants to look at the page meanwhile.
+  Completer<void>? held;
+
   @override
   void onInit() {}
 
@@ -55,6 +62,7 @@ class _Api extends ApiClient {
     int? radiusKm,
   }) async {
     calls.add(searchKeyword ?? field);
+    await held?.future;
     if (isDown) return RequestFail(null);
     return RequestSuccess(
       JobPostingsResponse(
@@ -579,26 +587,33 @@ void main() {
       expect(findText('지금 신규 간호사를 뽑는 곳'), findsOneWidget);
     });
 
+    /// Pulls the list down far enough to fetch it again, and lets go.
+    Future<void> pull(WidgetTester tester) async {
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var step = 0; step < 20; step++) {
+        await finger.moveBy(const Offset(0, 16));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CupertinoActivityIndicator ||
+              widget is CircularProgressIndicator,
+        ),
+        findsOneWidget,
+      );
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
     for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
       testWidgets('is fetched again when pulled down on ${platform.name}', (
         tester,
       ) async {
         await show(tester, size: const Size(390, 844), platform: platform);
         final before = api.calls.length;
-        final finger = await tester.startGesture(const Offset(200, 300));
-        for (var step = 0; step < 20; step++) {
-          await finger.moveBy(const Offset(0, 16));
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-        expect(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is CupertinoActivityIndicator ||
-                widget is CircularProgressIndicator,
-          ),
-          findsOneWidget,
-        );
-        await finger.up();
+        await pull(tester);
         await tester.pumpAndSettle();
         expect(
           api.calls.skip(before),
@@ -607,6 +622,50 @@ void main() {
         expect(jobs.scrollController.offset, 0);
       });
     }
+
+    testWidgets('is not called empty before it is known when pulled', (
+      tester,
+    ) async {
+      await show(tester);
+      api.isDown = true;
+      await expectLater(
+        jobs.fetchNextPage(clearPage: true),
+        throwsA(isA<Exception>()),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(findText('공고를 불러오지 못했어요'), findsOneWidget);
+
+      api.isDown = false;
+      final answer = api.held = Completer<void>();
+      await pull(tester);
+      expect(find.byType(JobPostingTilesLoading), findsOneWidget);
+      expect(find.byType(EmptyStateMessage), findsNothing);
+      expect(find.byType(NoSearchItemIndicator), findsNothing);
+
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(listed(tester), hasLength(11));
+    });
+
+    testWidgets('is not listed twice when pulled while it loads', (
+      tester,
+    ) async {
+      await show(tester);
+      final first = api.held = Completer<void>();
+      unawaited(jobs.fetchNextPage(clearPage: true));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(JobPostingTilesLoading), findsOneWidget);
+
+      final second = api.held = Completer<void>();
+      await pull(tester);
+      first.complete();
+      await tester.pump();
+      second.complete();
+      await tester.pumpAndSettle();
+      expect(listed(tester), hasLength(11));
+    });
   });
 
   group('fits', () {

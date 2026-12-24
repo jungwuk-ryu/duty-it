@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
@@ -573,7 +574,8 @@ class JobViewController extends GetxController {
     if (clearPage) _loaded = null;
     _bookmarkChanges.restart();
     final previousPagingState = pagingState;
-    final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
+    final preserveVisibleItems =
+        clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     if (preserveVisibleItems) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);

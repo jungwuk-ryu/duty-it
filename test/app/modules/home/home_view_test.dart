@@ -18,12 +18,15 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
+import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/cupertino.dart';
@@ -69,6 +72,7 @@ class _Api extends ApiClient {
 
   /// What answers wait for, when a test wants to look at the page meanwhile.
   Completer<void>? held;
+  bool isDown = false;
 
   Future<void> _answer(HomeFeed feed) async {
     calls.add(feed);
@@ -96,6 +100,7 @@ class _Api extends ApiClient {
     DateTime? recruitmentDateTo,
   }) async {
     await _answer(HomeFeed.event);
+    if (isDown) return RequestFail(null);
     return RequestSuccess(
       EventsResponse(
         events: finished ? const [] : const [Event(id: 1, title: '간호 리더십 세미나')],
@@ -124,6 +129,7 @@ class _Api extends ApiClient {
     int? organizationId,
   }) async {
     await _answer(HomeFeed.volunteer);
+    if (isDown) return RequestFail(null);
     return RequestSuccess(
       VolunteerProgramPage(
         programs: const [
@@ -192,6 +198,9 @@ void main() {
         theme: (dark ? AppTheme.dark : AppTheme.light).copyWith(
           platform: platform,
         ),
+        // As in main.dart, where snackbars find an overlay above the navigator.
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
         home: const Scaffold(body: HomeView()),
       ),
     );
@@ -269,6 +278,15 @@ void main() {
       HomeFeed.volunteer: '무료 진료소 간호 봉사',
     };
 
+    Future<void> reload(HomeFeed feed) => switch (feed) {
+      HomeFeed.event => Get.find<HomeViewController>().fetchNextPage(
+        clearPage: true,
+      ),
+      HomeFeed.volunteer => Get.find<VolunteerFeedController>().fetchNextPage(
+        clearPage: true,
+      ),
+    };
+
     /// Pulls the list down far enough to fetch it again, and lets go.
     Future<void> pull(WidgetTester tester) async {
       final finger = await tester.startGesture(const Offset(200, 300));
@@ -316,6 +334,58 @@ void main() {
           expect(tester.getTopLeft(item).dy, itemTop);
         });
       }
+    }
+
+    for (final MapEntry(key: feed, value: title) in titles.entries) {
+      testWidgets('does not call the ${feed.name} list empty before it is '
+          'known', (tester) async {
+        await pumpHome(tester, platform: TargetPlatform.iOS);
+        await tester.tap(tab(feed.title));
+        await tester.pumpAndSettle();
+        api.isDown = true;
+        await reload(feed);
+        // Debug builds tell of the failure in a snackbar.
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppNormalButton), findsWidgets);
+
+        api.isDown = false;
+        final answer = api.held = Completer<void>();
+        await pull(tester);
+        expect(find.byType(AppNormalButton), findsNothing);
+        expect(find.byType(NoSearchItemIndicator), findsNothing);
+
+        answer.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(title), findsOneWidget);
+      });
+
+      testWidgets('while the ${feed.name} list loads does not list it twice', (
+        tester,
+      ) async {
+        // Nothing comes after the one page, not even events that are over.
+        Get.find<SearchFilterService>().updateFilter(
+          const SearchFilter(showEnded: false),
+        );
+        await pumpHome(tester, platform: TargetPlatform.iOS);
+        await tester.tap(tab(feed.title));
+        await tester.pumpAndSettle();
+        final first = api.held = Completer<void>();
+        unawaited(reload(feed));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(title), findsNothing);
+
+        final second = api.held = Completer<void>();
+        await pull(tester);
+        first.complete();
+        await tester.pump();
+        second.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(title), findsOneWidget);
+      });
     }
   });
 
