@@ -57,7 +57,7 @@ class ApiClient extends GetConnect {
   // the account that initiated the operation, including anonymous requests.
   String? _requestUid() {
     final session = Zone.current[_requestSessionKey] as (String?, int)?;
-    if (session != _session) throw const _SessionChanged();
+    if (session != _session) throw _SessionChanged();
     return session?.$1;
   }
 
@@ -90,7 +90,7 @@ class ApiClient extends GetConnect {
       _requestUid();
       if (deviceRequest &&
           (uid == null || uid != _tokenUid || _token == null)) {
-        throw const _SessionChanged();
+        throw _SessionChanged();
       }
       request.headers.remove('Authorization');
       if (uid != null && uid == _tokenUid && _token != null) {
@@ -188,37 +188,10 @@ class ApiClient extends GetConnect {
         zoneValues: {_requestSessionKey: session},
       );
       if (_session != session) return RequestFail(null);
+      if (rp.statusCode == null) return _unanswered(rp);
       return _wrap<T>(rp, map);
     } on _SessionChanged {
       return RequestFail(null);
-    } on TimeoutException {
-      return RequestFail(
-        Response(
-          statusCode: 408,
-          statusText: 'Request Timeout',
-          bodyString: json.encode(
-            ServerFail(
-              code: 'TIMEOUT',
-              message: '요청 시간이 초과되었습니다.',
-              timestamp: DateTime.now(),
-            ).toJson(),
-          ),
-        ),
-      );
-    } on SocketException {
-      return RequestFail(
-        Response(
-          statusCode: 0,
-          statusText: 'Network Error',
-          bodyString: json.encode(
-            ServerFail(
-              code: 'NETWORK_ERROR',
-              message: '네트워크 연결을 확인해 주세요.',
-              timestamp: DateTime.now(),
-            ).toJson(),
-          ),
-        ),
-      );
     } catch (e, s) {
       if (kDebugMode) rethrow;
       FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
@@ -236,6 +209,39 @@ class ApiClient extends GetConnect {
         ),
       );
     }
+  }
+
+  /// A request the server gave no answer to. GetConnect catches what stopped
+  /// it, and leaves only its name in the text of a response without a status.
+  static RequestFail _unanswered(Response rp) {
+    if (rp.statusText?.startsWith('TimeoutException') ?? false) {
+      return RequestFail(
+        Response(
+          statusCode: 408,
+          statusText: 'Request Timeout',
+          bodyString: json.encode(
+            ServerFail(
+              code: 'TIMEOUT',
+              message: '요청 시간이 초과되었습니다.',
+              timestamp: DateTime.now(),
+            ).toJson(),
+          ),
+        ),
+      );
+    }
+    return RequestFail(
+      Response(
+        statusCode: 0,
+        statusText: 'Network Error',
+        bodyString: json.encode(
+          ServerFail(
+            code: 'NETWORK_ERROR',
+            message: '네트워크 연결을 확인해 주세요.',
+            timestamp: DateTime.now(),
+          ).toJson(),
+        ),
+      ),
+    );
   }
 
   // ---------- Alarm ----------
@@ -1114,9 +1120,9 @@ class ApiClient extends GetConnect {
   }
 }
 
-class _SessionChanged implements Exception {
-  const _SessionChanged();
-}
+/// Not an [Exception], which GetConnect would answer for as if the server
+/// could not be reached.
+class _SessionChanged extends Error {}
 
 /// Signing in could not finish for now, as without a connection or while
 /// the server was down. Asking again may work; signing in again is not
