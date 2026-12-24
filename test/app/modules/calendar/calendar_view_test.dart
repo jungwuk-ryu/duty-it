@@ -232,6 +232,22 @@ void main() {
     }
   });
 
+  testWidgets('the years and months to pick stay whole in larger text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(tester, theme: AppTheme.light);
+    calendar.showDateSelectionBottomModal();
+    await tester.pumpAndSettle();
+
+    for (final label in ['2026년', '9월']) {
+      expect(drawnWhole(tester, find.text(label)), isTrue, reason: label);
+    }
+    // Nor shrunk to a row for smaller text.
+    expect(tester.getRect(find.text('9월')).height, greaterThan(60));
+  });
+
   testWidgets("a month that did not load says so beside the device's events", (
     tester,
   ) async {

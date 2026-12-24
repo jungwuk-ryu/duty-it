@@ -1132,9 +1132,10 @@ class _ClearAllButton extends StatelessWidget {
         button: true,
         child: SettingsInkWell(
           onTap: onPressed,
-          child: SizedBox(
-            height: 52,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
             child: Center(
+              heightFactor: 1,
               child: Text(
                 '기억 모두 지우기',
                 style: TextStyle(

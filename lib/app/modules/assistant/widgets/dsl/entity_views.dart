@@ -223,8 +223,8 @@ class _OpenButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

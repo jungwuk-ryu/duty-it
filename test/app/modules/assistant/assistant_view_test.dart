@@ -558,6 +558,15 @@ void main() {
     expect(server.historyReads, 0);
   });
 
+  testWidgets("a guest's way in grows with larger text", (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    uid = null;
+    await open(tester);
+
+    expect(drawnWhole(tester, find.text('로그인하고 물어보기')), isTrue);
+  });
+
   testWidgets('a question over the limit is kept for editing', (tester) async {
     server.statusResult = const AssistantStatus(
       available: true,

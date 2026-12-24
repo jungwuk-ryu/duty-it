@@ -40,7 +40,10 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
 
   @override
   Widget build(BuildContext context) {
-    final double itemExtent = 50;
+    final itemExtent = max(
+      50.0,
+      MediaQuery.textScalerOf(context).scale(16) * 1.6 + 4,
+    );
     final int startYear = 2000;
 
     return Padding(
@@ -123,9 +126,10 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                                       height: 1.60,
                                     ),
                                     duration: Duration(milliseconds: 100),
-                                    child: Text(
-                                      '$year년',
-                                      textAlign: TextAlign.center,
+                                    // On one line, however large.
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('$year년'),
                                     ),
                                   );
                                 }),
@@ -166,9 +170,9 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                                       height: 1.60,
                                     ),
                                     duration: Duration(milliseconds: 100),
-                                    child: Text(
-                                      '${i + 1}월',
-                                      textAlign: TextAlign.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('${i + 1}월'),
                                     ),
                                   );
                                 }),

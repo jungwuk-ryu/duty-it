@@ -304,9 +304,10 @@ class _Segments extends StatelessWidget {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => onPick(value),
-                          child: SizedBox(
-                            height: 40,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 40),
                             child: Center(
+                              heightFactor: 1,
                               child: Text(
                                 label,
                                 maxLines: 1,

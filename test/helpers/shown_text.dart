@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +23,15 @@ String? fontOf(WidgetTester tester, Finder text) => tester
     .text
     .style
     ?.fontFamily;
+
+/// Whether the text found by [text] has the height its lines take, rather
+/// than being cut by a box too low for them.
+bool drawnWhole(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: text, matching: find.byType(RichText)),
+  );
+  return paragraph.size.height >= paragraph.textSize.height;
+}
 
 Finder _find(
   bool Function(String shown) matches,

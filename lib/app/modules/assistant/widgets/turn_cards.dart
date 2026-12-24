@@ -88,8 +88,8 @@ class CardButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              height: height,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

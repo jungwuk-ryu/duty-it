@@ -71,8 +71,6 @@ class _TitleTabs extends StatefulWidget {
   /// How far a tab reaches above and below its text; the underline sits at
   /// the bottom of that reach.
   static const double inset = 6;
-  static const double _height =
-      ListPageIntro._titleSize * ListPageIntro._titleLineHeight + inset * 2;
 
   final List<String> titles;
   final int selected;
@@ -111,6 +109,10 @@ class _TitleTabsState extends State<_TitleTabs>
     final dimmed = Theme.of(context).brightness == Brightness.dark
         ? colors.disabled
         : colors.muted;
+    final height =
+        MediaQuery.textScalerOf(context).scale(ListPageIntro._titleSize) *
+            ListPageIntro._titleLineHeight +
+        _TitleTabs.inset * 2;
     return TabBar(
       controller: _tabs,
       isScrollable: true,
@@ -132,8 +134,7 @@ class _TitleTabsState extends State<_TitleTabs>
       splashFactory: NoSplash.splashFactory,
       onTap: widget.onSelected,
       tabs: [
-        for (final title in widget.titles)
-          Tab(height: _TitleTabs._height, text: title),
+        for (final title in widget.titles) Tab(height: height, text: title),
       ],
     );
   }

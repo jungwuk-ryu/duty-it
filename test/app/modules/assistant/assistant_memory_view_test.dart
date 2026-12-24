@@ -274,6 +274,18 @@ void main() {
     expect(findText('아직 기억한 게 없어요'), findsOneWidget);
   });
 
+  testWidgets('the button that takes them all away grows with larger text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    server.reads.add(_page([_memory(1)]));
+    await open(tester);
+    await tester.scrollUntilVisible(find.text('기억 모두 지우기'), 200);
+
+    expect(drawnWhole(tester, find.text('기억 모두 지우기')), isTrue);
+  });
+
   testWidgets('closes when another account comes, with what it asks', (
     tester,
   ) async {

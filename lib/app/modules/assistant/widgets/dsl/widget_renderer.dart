@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
@@ -910,9 +911,13 @@ class _NodeBuilder {
         : null;
     Widget? leading;
     if (ordered) {
+      final side = math.max(
+        24.0,
+        MediaQuery.textScalerOf(context).scale(12) * 1.5,
+      );
       leading = Container(
-        width: 24,
-        height: 24,
+        width: side,
+        height: side,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: colors.fill, shape: BoxShape.circle),
         child: Text(
@@ -1769,7 +1774,7 @@ class WidgetButton extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             curve: AssistantMotion.press,
-            height: 44,
+            constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: background,
@@ -2077,9 +2082,12 @@ class WidgetTabs extends StatelessWidget {
                                 HapticFeedback.selectionClick();
                                 onSelect(index);
                               },
-                              child: SizedBox(
-                                height: 36,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 36,
+                                ),
                                 child: Center(
+                                  heightFactor: 1,
                                   child: Text(
                                     label,
                                     maxLines: 1,

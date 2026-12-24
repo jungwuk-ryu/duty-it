@@ -666,6 +666,89 @@ void main() {
       expect(tester.getRect(find.text('1000 mL/h')).right, slider.right);
     });
 
+    testWidgets('buttons, choices and numbers grow with larger text', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 2400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> show() => pump(tester, {
+        'v': 1,
+        'id': 'w_large',
+        'state': {'shift': 'day'},
+        'root': {
+          'type': 'column',
+          'children': [
+            {
+              'type': 'button',
+              'label': '계산',
+              'action': {'type': 'share', 'text': '계산'},
+            },
+            {
+              'type': 'choice',
+              'bind': 'shift',
+              'style': 'segmented',
+              'options': [
+                {'label': '낮', 'value': 'day'},
+                {'label': '밤', 'value': 'night'},
+              ],
+            },
+            {
+              'type': 'tabs',
+              'tabs': [
+                {
+                  'label': '앞',
+                  'children': [
+                    {'type': 'text', 'value': '앞쪽'},
+                  ],
+                },
+                {
+                  'label': '뒤',
+                  'children': [
+                    {'type': 'text', 'value': '뒤쪽'},
+                  ],
+                },
+              ],
+            },
+            {
+              'type': 'list',
+              'ordered': true,
+              'items': [
+                {'title': '손 씻기'},
+              ],
+            },
+            {
+              'type': 'entity_list',
+              'items': [
+                {'ref': 'course:3'},
+              ],
+            },
+          ],
+        },
+        'entities': {
+          'course:3': {'kind': 'course', 'id': 3, 'title': '정맥주사 실무 과정'},
+        },
+      });
+      await show();
+      final sizes = {
+        for (final label in ['계산', '낮', '앞', '1', '상세 페이지 열기'])
+          label: tester.getSize(find.text(label)).height,
+      };
+
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show();
+      expect(tester.takeException(), isNull);
+      for (final label in sizes.keys) {
+        expect(drawnWhole(tester, find.text(label)), isTrue, reason: label);
+        expect(
+          tester.getSize(find.text(label)).height,
+          greaterThan(sizes[label]! * 3),
+        );
+      }
+    });
+
     testWidgets('draws every kind of node without failing', (tester) async {
       await pump(tester, {
         'v': 1,

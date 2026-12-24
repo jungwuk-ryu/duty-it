@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:duty_it/gen/assets.gen.dart';
@@ -70,7 +72,10 @@ class LoginButton extends StatelessWidget {
               onTap: onTap,
               child: SizedBox(
                 width: double.infinity,
-                height: 54,
+                height: math.max(
+                  54,
+                  MediaQuery.textScalerOf(context).scale(16) * 1.5 + 8,
+                ),
                 child: Semantics(
                   liveRegion: state != LoginButtonState.idle,
                   label: switch (state) {
@@ -99,15 +104,18 @@ class LoginButton extends StatelessWidget {
                           children: [
                             icon,
                             const SizedBox(width: 10),
+                            // Smaller, rather than cut, where larger text
+                            // does not fit.
                             Flexible(
-                              child: Text(
-                                "$providerName로 계속하기",
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: foreground,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  "$providerName로 계속하기",
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: foreground,
+                                  ),
                                 ),
                               ),
                             ),

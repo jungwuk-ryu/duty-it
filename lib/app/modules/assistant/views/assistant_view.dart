@@ -1088,8 +1088,8 @@ class _SignInButton extends StatelessWidget {
         child: Pressable(
           onTap: onPressed,
           child: Container(
-            height: ChatComposer.height,
-            alignment: Alignment.center,
+            constraints: const BoxConstraints(minHeight: ChatComposer.height),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: colors.accent,
               borderRadius: BorderRadius.circular(27),
@@ -1101,12 +1101,16 @@ class _SignInButton extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Text(
-              '로그인하고 물어보기',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+            child: const Center(
+              heightFactor: 1,
+              child: Text(
+                '로그인하고 물어보기',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),

@@ -94,4 +94,23 @@ void main() {
       '연결이 불안정해 질문을 보내지 못했어요.',
     );
   });
+
+  testWidgets('its buttons grow with larger text', (tester) async {
+    Future<void> show() => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [CardButton(label: '다시 시도', onPressed: () {})],
+          ),
+        ),
+      ),
+    );
+    await show();
+    expect(tester.getSize(find.byType(CardButton)).height, 48);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show();
+    expect(drawnWhole(tester, find.text('다시 시도')), isTrue);
+  });
 }

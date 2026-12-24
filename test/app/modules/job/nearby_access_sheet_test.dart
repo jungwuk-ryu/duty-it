@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 void main() {
   Future<Future<bool>> open(
     WidgetTester tester,
@@ -87,6 +89,18 @@ void main() {
     await tester.tap(find.text('다음에 할게요'));
     await tester.pumpAndSettle();
     expect(await shown, isFalse);
+  });
+
+  testWidgets('the choice to make stays whole in larger text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(
+      tester,
+      NearbyAccessFix.appPermission,
+      platform: TargetPlatform.iOS,
+    );
+
+    expect(drawnWhole(tester, find.text('앱을 사용하는 동안')), isTrue);
   });
 
   testWidgets('with motion on, the finger shows the change over and over', (
