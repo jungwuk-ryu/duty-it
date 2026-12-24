@@ -1986,19 +1986,25 @@ class _WidgetCountdownState extends State<WidgetCountdown> {
                 style: number.copyWith(fontSize: 18, color: colors.muted),
               )
             else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (days > 0) ...[
-                    block('$days', '일'),
-                    const SizedBox(width: 14),
-                  ],
-                  block(two(hours), '시간'),
-                  const SizedBox(width: 14),
-                  block(two(minutes), '분'),
-                  const SizedBox(width: 14),
-                  block(two(seconds), '초'),
-                ],
+              // Half a row, as in a grid, is narrower than this.
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      if (days > 0) ...[
+                        block('$days', '일'),
+                        const SizedBox(width: 14),
+                      ],
+                      block(two(hours), '시간'),
+                      const SizedBox(width: 14),
+                      block(two(minutes), '분'),
+                      const SizedBox(width: 14),
+                      block(two(seconds), '초'),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),

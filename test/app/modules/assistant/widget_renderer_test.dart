@@ -616,6 +616,29 @@ void main() {
       );
     });
 
+    testWidgets('a countdown fits beside something else on a phone', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_left',
+        'root': {
+          'type': 'grid',
+          'columns': 2,
+          'children': [
+            {'type': 'countdown', 'to': '2099-12-31T09:00', 'label': '마감까지'},
+            {'type': 'text', 'value': '오른쪽'},
+          ],
+        },
+      });
+      expect(tester.takeException(), isNull);
+      expect(find.text('시간'), findsOneWidget);
+    });
+
     testWidgets('draws every kind of node without failing', (tester) async {
       await pump(tester, {
         'v': 1,
