@@ -26,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
+import '../../../helpers/fake_firebase_auth.dart';
+
 class _Auth extends AuthService {
   @override
   // ignore: must_call_super
@@ -45,7 +47,7 @@ class _Analytics extends Fake implements FirebaseAnalytics {
 }
 
 class _Home extends HomeViewController {
-  _Home() : super(analytics: _Analytics());
+  _Home() : super(analytics: _Analytics(), auth: FakeFirebaseAuth());
   final toggles = <Completer<bool>>[];
 
   @override

@@ -613,6 +613,9 @@ class HomeViewController extends GetxController {
       if (eventRx.value.id != eventId) continue;
       eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
     }
+    unawaited(
+      _cache.applyBookmark(_auth.currentUser?.uid, eventId, isBookmarked),
+    );
   }
 
   Future<bool> toggleBookmark(Event event) async {

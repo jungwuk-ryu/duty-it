@@ -252,6 +252,28 @@ void main() {
     );
   });
 
+  test('the next launch starts with the bookmarks as they are now', () async {
+    final load = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [
+      const Event(id: 1),
+      const Event(id: 2, isBookmarked: true),
+      const Event(id: 3, isBookmarked: true),
+    ]);
+    await load;
+    controller
+      ..applyEventBookmark(1, true)
+      ..applyEventBookmark(2, false);
+    await pumpEventQueue();
+    expect(
+      [
+        for (final event in HomeViewCache().getEvents(null)!.events)
+          event.isBookmarked,
+      ],
+      [true, false, true],
+    );
+  });
+
   test('open applications do not enter finished pagination or reuse a general cached page', () async {
     await HomeViewCache().saveEvents(
       null,
