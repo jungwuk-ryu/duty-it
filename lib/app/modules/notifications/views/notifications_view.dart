@@ -206,22 +206,23 @@ class _NotificationTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      spacing: 8,
       children: [
-        for (final (index, (tab, name)) in const [
+        for (final (tab, name) in const [
           (NotificationTab.all, '전체'),
           (NotificationTab.event, '행사'),
           (NotificationTab.volunteer, '봉사'),
           (NotificationTab.job, '채용'),
-        ].indexed) ...[
-          if (index > 0) const SizedBox(width: 8),
-          CategoryTag(
-            compact: true,
-            name: name,
-            isSelected: selected == tab,
-            onTap: () => onSelected(tab),
+        ])
+          IntrinsicWidth(
+            child: CategoryTag(
+              compact: true,
+              name: name,
+              isSelected: selected == tab,
+              onTap: () => onSelected(tab),
+            ),
           ),
-        ],
       ],
     );
   }

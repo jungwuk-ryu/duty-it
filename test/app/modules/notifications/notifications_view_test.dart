@@ -260,6 +260,19 @@ void main() {
     expect(_title('행사 1'), findsOneWidget);
   });
 
+  testWidgets('the tabs wrap where larger text does not fit', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 780)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, []);
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text('채용')).right, lessThan(360));
+  });
+
   testWidgets('conditions that did not load are not said to be missing', (
     tester,
   ) async {
