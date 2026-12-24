@@ -12,16 +12,20 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
+import 'package:duty_it/app/modules/job/bindings/job_filter_binding.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.dart';
+import 'package:duty_it/app/modules/job/views/job_filter_view.dart';
 import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/modules/job/widgets/list/new_nurse_board.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
@@ -242,6 +246,13 @@ void main() {
           ),
         ),
         home: const Scaffold(body: JobView()),
+        getPages: [
+          GetPage(
+            name: Routes.JOB_FILTER,
+            page: () => const JobFilterView(),
+            binding: JobFilterBinding(),
+          ),
+        ],
       ),
     );
     await tester.pumpAndSettle();
@@ -387,6 +398,52 @@ void main() {
       expect(findText('지금 신규 간호사를 뽑는 곳'), findsNothing);
       expect(findText('‘외래’ 검색 결과'), findsOneWidget);
       expect(listed(tester), ['숲속의원']);
+    });
+  });
+
+  group('the filter page', () {
+    setUp(() => settings.jobCareerAnswered.value = true);
+
+    Future<void> open(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('필터'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('counts the postings the list then shows', (tester) async {
+      await show(tester);
+      await open(tester);
+      await tester.tap(find.text('수도권'));
+      await tester.tap(find.text('신규'));
+      await tester.pumpAndSettle();
+      // All in 서울 but the one that asks for three years.
+      expect(findText('공고 6개 보기'), findsOneWidget);
+
+      await tester.tap(find.byType(AppNormalButton));
+      await tester.pumpAndSettle();
+      expect(listed(tester), hasLength(6));
+      expect(findText('신규 간호사'), findsOneWidget);
+      expect(findText('수도권'), findsOneWidget);
+
+      // Closed without applying, it leaves the list alone.
+      await open(tester);
+      await tester.tap(find.text('제주'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('뒤로 가기'));
+      await tester.pumpAndSettle();
+      expect(listed(tester), hasLength(6));
+    });
+
+    testWidgets('counts within the search it was opened from', (tester) async {
+      await show(tester);
+      await tester.enterText(find.byType(TextField), '외래');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      await open(tester);
+      expect(findText('공고 보기'), findsOneWidget);
+      await tester.tap(find.text('서울'));
+      await tester.pumpAndSettle();
+      expect(findText('공고 1개 보기'), findsOneWidget);
     });
   });
 

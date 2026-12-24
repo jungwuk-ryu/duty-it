@@ -781,16 +781,23 @@ class JobViewController extends GetxController {
   /// Starts from what the list shows. Applying it, changed or not, makes it
   /// the person's own filter.
   Future<void> openJobFilterPage() async {
+    final opened = openedConditions?.filter;
     final applied = await Get.toNamed(
       Routes.JOB_FILTER,
-      // A widget's list has no place to measure from, so only the list's
-      // own filter offers a distance.
-      arguments:
-          openedConditions?.filter ??
-          JobFilterDistance(
-            nearby: isNearby,
-            radiusKm: isNearby ? nearbyRadiusKm : null,
-          ),
+      arguments: JobFilterScope(
+        opened: opened,
+        // A widget's list has no place to measure from, so only the list's
+        // own filter offers a distance.
+        distance: opened != null
+            ? null
+            : JobFilterDistance(
+                nearby: isNearby,
+                radiusKm: isNearby ? nearbyRadiusKm : null,
+              ),
+        origin: showsNearby ? nearbyOrigin : null,
+        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+        isBookmarks: selectedTab == JobTab.bookmark,
+      ),
     );
     if (isClosed) return;
     if (applied == true) returnToOwnFilter();

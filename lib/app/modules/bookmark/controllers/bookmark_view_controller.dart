@@ -12,6 +12,7 @@ import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -363,7 +364,17 @@ class BookmarkViewController extends GetxController {
 
   void openCurrentFilterPage() {
     if (_searchesLoadedList) return;
-    Get.toNamed(isEventTab ? Routes.SEARCH_FILTER : Routes.JOB_FILTER);
+    if (isEventTab) {
+      Get.toNamed(Routes.SEARCH_FILTER);
+      return;
+    }
+    Get.toNamed(
+      Routes.JOB_FILTER,
+      arguments: JobFilterScope(
+        isBookmarks: true,
+        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+      ),
+    );
   }
 
   Future<void> checkNewNotification() async {

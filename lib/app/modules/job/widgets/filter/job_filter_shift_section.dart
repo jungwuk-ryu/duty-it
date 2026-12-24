@@ -1,47 +1,121 @@
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/search_filter_section_subtitle.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/search_filter_section_title.dart';
-import 'package:duty_it/app/widgets/category_tag.dart';
-import 'package:flutter/widgets.dart';
+import 'package:duty_it/app/modules/job/widgets/filter/job_filter_section.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
+import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/job_roster_cell.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// The shifts someone would work. A posting with any other, or one that does
-/// not tell its shifts, is left out.
+/// The shifts someone would work, all of them until one is left out, as on
+/// the list. They look as they do on a posting's roster, only larger.
 class JobFilterShiftSection extends GetView<JobFilterViewController> {
   const JobFilterShiftSection({super.key});
 
   @override
+  Widget build(BuildContext context) => Obx(() {
+    final filter = controller.filter;
+    final when = JobConditionWords.when(filter.shifts);
+    return JobFilterSection(
+      title: '근무',
+      note: when == null
+          ? '원하지 않는 근무를 누르면 빼고 볼게요'
+          : '$when 공고를 볼게요. 근무 시간을 적지 않은 공고는 빠져요.',
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final shift in ShiftTime.values)
+            Expanded(
+              child: _ShiftCell(
+                shift: shift,
+                isOn: filter.allowsShift(shift),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  controller.toggleShift(shift);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  });
+}
+
+class _ShiftCell extends StatelessWidget {
+  const _ShiftCell({
+    required this.shift,
+    required this.isOn,
+    required this.onTap,
+  });
+
+  final ShiftTime shift;
+  final bool isOn;
+  final VoidCallback onTap;
+
+  @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
-          children: [
-            SearchFilterSectionTitle('근무 시간'),
-            SizedBox(width: 8),
-            Flexible(child: SearchFilterSectionSubtitle('고른 근무만 하는 공고를 보여드려요')),
-          ],
+    final colors = context.colors;
+    final radius = BorderRadius.circular(14);
+    return Semantics(
+      label: '${shift.label} 근무 공고',
+      toggled: isOn,
+      // Without it iOS reads a switch that cannot be used.
+      enabled: true,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: DuoMotion.durationOf(context) == Duration.zero
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: isOn
+              ? JobRosterCell.fillOf(context, shift)
+              : colors.mutedSurface,
+          borderRadius: radius,
         ),
-        Obx(
-          () => Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final shift in <ShiftTime?>[null, ...ShiftTime.values])
-                IntrinsicWidth(
-                  child: CategoryTag(
-                    name: shift?.label ?? '전체',
-                    isSelected: controller.isShiftSelected(shift),
-                    onTap: () => shift == null
-                        ? controller.clearSelectedShifts()
-                        : controller.toggleShiftSelection(shift),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: colors.text.withValues(alpha: .05),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              child: Column(
+                children: [
+                  Text(
+                    shift.letter,
+                    style: TextStyle(
+                      color: isOn ? colors.text : colors.disabled,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                    ),
                   ),
-                ),
-            ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      shift.label,
+                      style: TextStyle(
+                        color: isOn ? colors.text : colors.secondaryText,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.2,
+                        height: 1.5,
+                        decoration: isOn ? null : TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
