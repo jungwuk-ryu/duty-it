@@ -22,7 +22,16 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
   bool _expanded = false;
 
   static const _foldedLines = 9;
-  static const _indent = 16.0;
+
+  /// The room before an item, for the longest number of the list. It grows
+  /// with the text, so that a number stays on one line.
+  double _indentOf(BuildContext context) {
+    final isLong = widget.duties.lines.any(
+      (line) => (line.number?.length ?? 1) > 1,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    return (isLong ? 24 : 16) * scaler.scale(15) / 15;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +49,12 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
           ? null
           : LayoutBuilder(
               builder: (context, constraints) {
-                final fits = _linesThatFit(context, constraints.maxWidth);
+                final indent = _indentOf(context);
+                final fits = _linesThatFit(
+                  context,
+                  constraints.maxWidth,
+                  indent: indent,
+                );
                 final folds = fits < lines.length;
                 final shown = _expanded ? lines.length : fits;
                 // Employers leave a phone or an address in here.
@@ -52,6 +66,7 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
                         _Line(
                           lines[i],
                           previous: i == 0 ? null : lines[i - 1],
+                          indent: indent,
                           maxLines: folds && shown == 1 ? _foldedLines : null,
                         ),
                     ],
@@ -85,7 +100,11 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
 
   /// How many of the lines to show folded: whole ones, up to
   /// [_foldedLines] rows, and all of them when little would be left out.
-  int _linesThatFit(BuildContext context, double width) {
+  int _linesThatFit(
+    BuildContext context,
+    double width, {
+    required double indent,
+  }) {
     final lines = widget.duties.lines;
     final base = DefaultTextStyle.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
@@ -98,7 +117,7 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
             textDirection: TextDirection.ltr,
             textScaler: scaler,
           )..layout(
-            maxWidth: line.kind == JobLineKind.item ? width - _indent : width,
+            maxWidth: line.kind == JobLineKind.item ? width - indent : width,
           );
       rows += painter.computeLineMetrics().length;
       painter.dispose();
@@ -114,10 +133,16 @@ class _JobDetailDutiesState extends State<JobDetailDuties> {
 }
 
 class _Line extends StatelessWidget {
-  const _Line(this.line, {required this.previous, this.maxLines});
+  const _Line(
+    this.line, {
+    required this.previous,
+    required this.indent,
+    this.maxLines,
+  });
 
   final JobLine line;
   final JobLine? previous;
+  final double indent;
   final int? maxLines;
 
   static TextSpan span(JobLine line, BuildContext context) {
@@ -166,7 +191,7 @@ class _Line extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: _JobDetailDutiesState._indent,
+                  width: indent,
                   child: Text(
                     line.number == null ? '·' : '${line.number}.',
                     style: TextStyle(
