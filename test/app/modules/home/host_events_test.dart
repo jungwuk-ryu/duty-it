@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
+import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -107,14 +108,20 @@ class _Api extends ApiClient {
     return response.future;
   }
 
-  void complete(int index, List<Event> events) {
+  @override
+  Future<RequestResult<List<AppNotification>>> getNotificationList(
+    int page, {
+    int size = 10,
+  }) async => RequestSuccess([]);
+
+  void complete(int index, List<Event> events, {String? next}) {
     responses[index].complete(
       RequestSuccess(
         EventsResponse(
           events: events,
-          pageInfo: const EventsPageInfo(
-            hasNext: false,
-            nextCursor: null,
+          pageInfo: EventsPageInfo(
+            hasNext: next != null,
+            nextCursor: next,
             pageSize: 5,
           ),
         ),
@@ -235,6 +242,25 @@ void main() {
       expect(api.requests.map((request) => request.finished), [false, true]);
     },
   );
+
+  test('a list that a refresh shows to have ended takes no more', () async {
+    filters.updateFilter(const SearchFilter(showEnded: false));
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [const Event(id: 1), const Event(id: 2)], next: 'next');
+    await first;
+
+    // Scrolled to the end while the list, still shown, is fetched again.
+    final refresh = controller.onPullToRefresh();
+    final more = controller.fetchNextPage();
+    await pumpEventQueue();
+    api.complete(1, [const Event(id: 1)]);
+    await refresh;
+    await pumpEventQueue();
+    expect(api.requests, hasLength(2));
+    await more;
+    expect(controller.pagingState.pages!.single.single.eventRx.value.id, 1);
+  });
 
   test('a page asked for before a bookmark was set still has it', () async {
     final load = controller.fetchNextPage(clearPage: true);

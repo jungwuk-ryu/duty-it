@@ -212,6 +212,24 @@ void main() {
     expect(feed.pagingState.hasNextPage, isFalse);
   });
 
+  test('a list that a refresh shows to have ended takes no more', () async {
+    feed.ensureStarted();
+    await pumpEventQueue();
+    api.respond(0, [1, 2], next: 'c1');
+    await pumpEventQueue();
+
+    // Scrolled to the end while the list, still shown, is fetched again.
+    final refresh = feed.refreshFeed();
+    final more = feed.fetchNextPage();
+    await pumpEventQueue();
+    api.respond(1, [1]);
+    await refresh;
+    await pumpEventQueue();
+    expect(api.requests, hasLength(2));
+    await more;
+    expect(shownIds(), [1]);
+  });
+
   test('a search waits for two letters, then reloads once', () async {
     feed.ensureStarted();
     await pumpEventQueue();

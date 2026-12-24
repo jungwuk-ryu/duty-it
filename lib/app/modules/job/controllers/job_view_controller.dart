@@ -554,6 +554,8 @@ class JobViewController extends GetxController {
     final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
     await _pageFetchLock.synchronized(() async {
       if (!_isCurrentRequest(uid, revision)) return;
+      // A refresh may have shown meanwhile that the list ends here.
+      if (!clearPage && !pagingState.hasNextPage) return;
       await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
     });
   }
