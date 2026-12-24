@@ -154,23 +154,16 @@ class JobApplication {
     if (text.contains('\n')) return (const [], JobText.block(raw));
 
     // "서류 → 면접 → 최종합격. 면접 2027년 1월 중"
-    final [flow, ...dates] = text.split(RegExp(r'(?<=[가-힣)])\.\s+(?=\S)'));
-    final items = JobText.items(
-      flow.replaceAll(
-        RegExp(
-          r'\s*(?:→|->|>|➜|▶|\s[-–]\s|(?<=[가-힣])-(?=[가-힣])|'
-          r'(?<=전형)\s*후\s(?=[가-힣]+전형))\s*',
-        ),
-        ',',
-      ),
-    );
+    final [flow, ...dates] = _parted(text)
+        .split(RegExp(r'(?<=[가-힣)])\.\s+(?=\S)'));
+    final items = JobText.items(flow.replaceAll(_next, ','));
     final hasExamStep = items.any(
       RegExp(r'^(?:\d\s*차\s*)?(?:채용\s*)?신체검사').hasMatch,
     );
     var hasDetails = dates.isNotEmpty;
     final names = <String>[];
     for (final item in items) {
-      final plain = item.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+      final plain = item.replaceAll(RegExp('\\s*$_bracket'), '').trim();
       // "서류전형은 채용 시까지, 합격자 개별 발표" tells of steps and is none.
       if (RegExp(r'[은는]\s|^합격자\s*개별').hasMatch(plain)) {
         hasDetails = true;
@@ -188,6 +181,7 @@ class JobApplication {
       names.add(plain.isEmpty ? item : plain);
       if (hasExam && !isLast) names.add('신체검사');
     }
+    if (names.any(_isUnclear.hasMatch)) return (const [], JobText.block(raw));
     final short = [for (final name in names) _step(name)];
     final steps = [
       for (final (index, step) in short.indexed)
@@ -202,17 +196,73 @@ class JobApplication {
     return (steps, own ?? (hasDetails ? text : null));
   }
 
+  /// "(5배수)", with room for brackets of its own.
+  static const _bracket = r'\((?:[^()]|\([^()]*\))*\)';
+
+  static const _stage =
+      r'(?:\d\s*차\s*)?[가-힣]*(?:전형|심사|면접|시험|평가|검사|검진|합격)(?![가-힣])';
+
+  /// What leads from one step to the next: an arrow, a dash, or "후", if there
+  /// is anything.
+  static final _next = RegExp(
+    r'\s*(?:→|->|>|➜|▶|\s[-–]\s|(?<=[가-힣)])-(?=[가-힣])|'
+    '(?<=서류|전형|심사|면접|시험|평가|검사|검진|합격)\\s*후\\s*(?=,|$_stage)|'
+    '(?<=전형)\\s+(?=(?!합격)$_stage))\\s*',
+  );
+
+  /// A name that holds another step's number, or who may take the next one.
+  static final _isUnclear = RegExp(
+    r'\s(?:\(?\d[.)]|\d\s*(?:차|단계))\s*[가-힣]|한하여|한해|대상$',
+  );
+
+  /// [text] with a comma before every step that its number tells from the one
+  /// before, as in "1.서류전형 2.면접전형" or "1차(서류) 2차(면접)".
+  static String _parted(String text) {
+    var parted = text
+        .replaceAllMapped(
+          RegExp('[①-⑨]'),
+          (match) => ' ${match[0]!.codeUnitAt(0) - 0x245F}. ',
+        )
+        // "1,2차 면접" is said in one.
+        .replaceAllMapped(
+          RegExp(r'(?<![\d./])(\d)\s*차?\s*[,·ㆍ&]\s*(?=\d\s*차)'),
+          (match) => '${match[1]}·',
+        )
+        // "1차 - 서류전형"
+        .replaceAllMapped(
+          RegExp(r'(\d\s*(?:차|단계))\s*[-–:.]\s*(?=[가-힣])'),
+          (match) => '${match[1]} ',
+        )
+        // "1차(서류전형)"
+        .replaceAllMapped(
+          RegExp('(\\d\\s*(?:차|단계))\\s*(?=\\([가-힣])($_bracket)'),
+          (match) =>
+              '${match[1]} ${match[2]!.substring(1, match[2]!.length - 1)}',
+        );
+    for (final number in [
+      RegExp(r'(?<![^\s,+/&·ㆍ])\(?(\d)[.)](?=\s*[가-힣])'),
+      RegExp(r'(?<![\d가-힣]|\d·)(\d)\s*(?:차|단계)(?=\s*[가-힣])'),
+    ]) {
+      final found = [for (final match in number.allMatches(parted)) match[1]];
+      if (found.length > 1 && '123456789'.startsWith(found.join())) {
+        parted = parted
+            .replaceAllMapped(number, (match) => ',${match[0]}')
+            .replaceAll(RegExp(r'\s*(?:[+/&·ㆍ]|및|(?<=[\s)])후)\s*(?=,)'), '');
+      }
+    }
+    return parted;
+  }
+
   /// "1차 서류전형" → "서류"
   static String _step(String name, {bool numbered = false}) {
-    if (RegExp(r'^최종\s*합격').hasMatch(name)) {
+    final step = numbered
+        ? name
+        : name.replaceFirst(RegExp(r'^\d\s*(?:차|단계)\s*[:)]?\s*(?=\S)'), '');
+    if (RegExp(r'^최종\s*합격').hasMatch(step)) {
       // "최종합격자 채용신체검사"
-      return name.contains('신체검사') ? '신체검사' : '최종 합격';
+      return step.contains('신체검사') ? '신체검사' : '최종 합격';
     }
-    return name
-        .replaceFirst(
-          numbered ? RegExp(r'^$') : RegExp(r'^\d\s*차\s*[:)]?\s*'),
-          '',
-        )
+    return step
         .replaceAll(RegExp(r'(?<=\S)\s*(?:전형|심사|시험)(?=\s|$|·)'), '')
         .replaceAll(RegExp(r'\s*(?:및|/)\s*'), '·')
         .trim();
