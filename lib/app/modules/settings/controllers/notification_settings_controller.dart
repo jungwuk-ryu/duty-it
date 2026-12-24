@@ -9,6 +9,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/company_service.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:synchronized/synchronized.dart';
@@ -54,10 +55,20 @@ class NotificationSettingsController extends GetxController {
       .where((subscription) => subscription.type.isVolunteer)
       .length;
 
+  /// Alarms may be allowed or turned off in the phone's settings meanwhile.
+  AppLifecycleListener? _backToApp;
+
   @override
   void onInit() {
     super.onInit();
+    _backToApp = AppLifecycleListener(onResume: _updatePermissionStatus);
     refreshSettings();
+  }
+
+  @override
+  void onClose() {
+    _backToApp?.dispose();
+    super.onClose();
   }
 
   Future<void> refreshSettings() async {
