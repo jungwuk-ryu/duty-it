@@ -639,6 +639,33 @@ void main() {
       expect(find.text('시간'), findsOneWidget);
     });
 
+    testWidgets("a slider's ends fit under it in the largest text", (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 640)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_rate',
+        'state': {'rate': 60},
+        'root': {
+          'type': 'slider',
+          'bind': 'rate',
+          'min': 10,
+          'max': 1000,
+          'unit': ' mL/h',
+        },
+      });
+      expect(tester.takeException(), isNull);
+      final slider = tester.getRect(find.byType(Slider));
+      expect(tester.getRect(find.text('10 mL/h')).left, slider.left);
+      expect(tester.getRect(find.text('1000 mL/h')).right, slider.right);
+    });
+
     testWidgets('draws every kind of node without failing', (tester) async {
       await pump(tester, {
         'v': 1,

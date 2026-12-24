@@ -611,13 +611,18 @@ class WidgetSlider extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '${WidgetExpressions.formatNumber(min)}$unit',
-              style: AssistantText.caption(colors),
+            Flexible(
+              child: Text(
+                '${WidgetExpressions.formatNumber(min)}$unit',
+                style: AssistantText.caption(colors),
+              ),
             ),
-            Text(
-              '${WidgetExpressions.formatNumber(max)}$unit',
-              style: AssistantText.caption(colors),
+            Flexible(
+              child: Text(
+                '${WidgetExpressions.formatNumber(max)}$unit',
+                textAlign: TextAlign.end,
+                style: AssistantText.caption(colors),
+              ),
             ),
           ],
         ),
