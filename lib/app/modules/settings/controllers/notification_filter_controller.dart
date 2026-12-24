@@ -526,6 +526,13 @@ class NotificationFilterController extends GetxController {
       AppUtils.showSnackBar('알림 조건을 다시 불러온 뒤 저장해 주세요.');
       return;
     }
+    // A keyword still in the field is one of them. The button that turns the
+    // alerts off leaves it alone.
+    if (!willClearSubscriptions && keywordController.text.trim().isNotEmpty) {
+      addKeyword();
+      // It says why when the text cannot be a keyword.
+      if (keywordController.text.isNotEmpty) return;
+    }
     if (drafts.isEmpty && _existingSubscriptions.isEmpty) {
       AppUtils.showSnackBar('알림 받을 조건을 하나 이상 골라주세요.');
       return;

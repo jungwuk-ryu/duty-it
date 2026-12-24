@@ -330,6 +330,46 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('a keyword typed but not added is saved too', (tester) async {
+    await mount(tester);
+    final keyword = find.byType(TextField).first;
+    await tester.enterText(keyword, '!!');
+    await tester.tap(find.text('이 조건으로 알림 받기'));
+    await tester.pumpAndSettle();
+    expect(api.operations, isEmpty);
+    expect(find.text('키워드에 글자나 숫자를 넣어 주세요.'), findsOneWidget);
+    expect(find.byType(NotificationFilterView), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(keyword, '보수교육');
+    await tester.tap(find.text('이 조건으로 알림 받기'));
+    await tester.pumpAndSettle();
+    expect([for (final draft in api.created) draft.keyword], ['보수교육']);
+    expect(find.byType(NotificationFilterView), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('turning the alerts off saves no keyword left in the field', (
+    tester,
+  ) async {
+    api.existing = const [
+      NotificationSubscription(
+        id: 3,
+        type: NotificationSubscriptionType.eventKeyword,
+        keyword: '간호',
+      ),
+    ];
+    await mount(tester);
+    await tester.tap(find.widgetWithText(FilterChip, '간호'));
+    await tester.enterText(find.byType(TextField).first, '보수교육');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('맞춤 알림 해제'));
+    await tester.pumpAndSettle();
+    expect(api.operations, ['delete:3']);
+    await finish(tester);
+  });
+
   testWidgets('empty conditions never subscribe or ask for permission', (
     tester,
   ) async {
