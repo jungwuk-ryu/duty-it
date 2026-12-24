@@ -51,6 +51,9 @@ class JoinedCells<T> extends StatefulWidget {
   static const double _fontSize = 14.5;
   static const double _labelInset = 3;
 
+  /// The narrowest cell a finger still finds.
+  static const double _minWidth = 48;
+
   /// How wide [columns] cells are together, with labels up to [ems] wide.
   static double widthFor(
     BuildContext context, {
@@ -58,7 +61,8 @@ class JoinedCells<T> extends StatefulWidget {
     required double ems,
   }) {
     final label = MediaQuery.textScalerOf(context).scale(_fontSize) * ems;
-    return (label + _labelInset * 2) * columns + _gap * (columns - 1);
+    return math.max(_minWidth, label + _labelInset * 2) * columns +
+        _gap * (columns - 1);
   }
 
   static double _heightOf(BuildContext context) => math.max(

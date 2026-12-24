@@ -89,7 +89,9 @@ void main() {
   ) async {
     for (final (width, textScale, isBeside) in [
       (358.0, 1.0, true),
-      (280.0, 1.0, true),
+      (328.0, 1.0, true),
+      // Beside the map they would leave cells too narrow to tap.
+      (288.0, 1.0, false),
       (358.0, 2.0, false),
       (280.0, 3.0, false),
     ]) {
@@ -104,6 +106,11 @@ void main() {
       );
       expect(nationwide.bottom <= map.top, !isBeside);
       expect(map.right, lessThanOrEqualTo(width));
+      expect(
+        tester.getCenter(find.text('서울')).dx -
+            tester.getCenter(find.text('인천')).dx,
+        greaterThanOrEqualTo(48),
+      );
     }
   });
 
