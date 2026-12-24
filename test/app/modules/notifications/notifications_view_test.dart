@@ -25,6 +25,9 @@ class _Api extends ApiClient {
   final deleted = <int>[];
   bool refusesDeletion = false;
 
+  /// What the server answers for the alert conditions; none are saved.
+  RequestResult<List<NotificationSubscription>> conditions = RequestSuccess([]);
+
   @override
   void onInit() {}
 
@@ -40,7 +43,7 @@ class _Api extends ApiClient {
   @override
   Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
     NotificationSubscriptionType? type,
-  }) async => RequestSuccess([]);
+  }) async => conditions;
 
   @override
   Future<RequestResult<bool>> readAllNotification() async =>
@@ -255,6 +258,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(_title('무료 진료소 간호 봉사'), findsNothing);
     expect(_title('행사 1'), findsOneWidget);
+  });
+
+  testWidgets('conditions that did not load are not said to be missing', (
+    tester,
+  ) async {
+    final api = await open(tester, [_alarm(1, '2026-12-05T08:00:00')]);
+    final missing = _title('행사공고 맞춤 알림 조건이 없어요');
+    await tester.tap(find.text('행사'));
+    await tester.pumpAndSettle();
+    expect(missing, findsOneWidget);
+
+    Get.delete<NotificationsViewController>(force: true);
+    api.conditions = RequestFail(null);
+    final controller = Get.put(NotificationsViewController());
+    await tester.pumpWidget(
+      GetMaterialApp(key: UniqueKey(), home: const NotificationsView()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('행사'));
+    await tester.pumpAndSettle();
+    expect(missing, findsNothing);
+
+    api.conditions = RequestSuccess([]);
+    await controller.fetchSubscriptions();
+    await tester.pumpAndSettle();
+    expect(missing, findsOneWidget);
   });
 
   testWidgets('an alarm that could not be deleted stays, and it is said', (

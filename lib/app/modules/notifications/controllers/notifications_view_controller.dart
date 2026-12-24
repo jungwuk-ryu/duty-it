@@ -28,6 +28,10 @@ class NotificationsViewController extends GetxController {
   final RxList<NotificationSubscription> subscriptions =
       <NotificationSubscription>[].obs;
 
+  /// Whether [subscriptions] have been read: until then, an empty list does
+  /// not mean that there are none.
+  final RxBool _knowsSubscriptions = false.obs;
+
   final Rx<PagingState<int, AppNotification>> _pagingState =
       PagingState<int, AppNotification>().obs;
   PagingState<int, AppNotification> get pagingState => _pagingState.value;
@@ -78,6 +82,7 @@ class NotificationsViewController extends GetxController {
       subscriptions.any((subscription) => subscription.type.isVolunteer);
 
   String? get conditionMessage {
+    if (!_knowsSubscriptions.value) return null;
     return switch (selectedTab.value) {
       NotificationTab.event when !hasEventCondition => '행사공고 맞춤 알림 조건이 없어요',
       NotificationTab.volunteer when !hasVolunteerCondition =>
@@ -187,6 +192,7 @@ class NotificationsViewController extends GetxController {
         generation == _subscriptionsGeneration &&
         result is RequestSuccess<List<NotificationSubscription>>) {
       subscriptions.assignAll(result.data);
+      _knowsSubscriptions.value = true;
     }
   }
 
