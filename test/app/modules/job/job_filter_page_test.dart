@@ -115,6 +115,7 @@ void main() {
     JobFilterCounter? counter,
     Size size = const Size(390, 1800),
     double textScale = 1,
+    DuoLayoutData layout = const DuoLayoutData(),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -124,8 +125,15 @@ void main() {
     await tester.pumpWidget(
       GetMaterialApp(
         theme: AppTheme.light,
-        builder: (_, child) =>
-            DuoLayoutScope(data: const DuoLayoutData(), child: child!),
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              displayFeatures: layout.displayFeatures(media),
+            ),
+            child: DuoLayoutScope(data: layout, child: child!),
+          );
+        },
         home: Scaffold(
           body: TextButton(
             onPressed: () async =>
@@ -425,6 +433,52 @@ void main() {
       expect(tester.takeException(), isNull);
       await apply(tester);
       Get.delete<JobFilterViewController>();
+    }
+  });
+
+  testWidgets('a phone on its side keeps the button in sight', (tester) async {
+    await open(tester, size: const Size(844, 390));
+
+    expect(find.byType(AppNormalButton).hitTestable(), findsOneWidget);
+    // The sentence would leave no room for what it is about.
+    expect(findText('간호사를 위한\n전국 병원·시설 공고'), findsNothing);
+    final career = tester.getRect(find.text('예비'));
+    expect(career.top, lessThan(390));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('half open, everything is on one side of the hinge', (
+    tester,
+  ) async {
+    const hinge = Rect.fromLTWH(480, 0, 24, 720);
+    for (final edge in ['left', 'right']) {
+      await open(
+        tester,
+        size: const Size(1000, 720),
+        layout: DuoLayoutData(
+          isDuo: true,
+          verticalBarEdge: edge,
+          divisions: const [hinge],
+          obstructions: [Rect.fromLTWH(edge == 'left' ? 0 : 928, 0, 72, 152)],
+        ),
+      );
+      final page = [
+        for (final shown in [
+          find.text('예비'),
+          find.text('제주'),
+          findText('간호사를 위한\n전국 병원·시설 공고'),
+          find.byType(AppNormalButton),
+        ])
+          tester.getRect(shown),
+      ].reduce((all, one) => all.expandToInclude(one));
+      expect(
+        page.right <= hinge.left || page.left >= hinge.right,
+        isTrue,
+        reason: '$edge: $page',
+      );
+      expect(tester.takeException(), isNull);
+      await apply(tester);
+      await Get.delete<JobFilterViewController>();
     }
   });
 
