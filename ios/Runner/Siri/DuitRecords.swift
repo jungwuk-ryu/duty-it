@@ -243,6 +243,11 @@ enum KoreanParticle {
   static func topic(_ word: String) -> String {
     endsWithConsonant(word).map { $0 ? "은" : "는" } ?? "은(는)"
   }
+
+  /// 이에요 or 예요, which ends a sentence Siri says aloud.
+  static func copula(_ word: String) -> String {
+    endsWithConsonant(word) == false ? "예요" : "이에요"
+  }
 }
 
 /// A title as said in a sentence: quoted, and short enough to hear.

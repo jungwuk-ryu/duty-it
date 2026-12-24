@@ -244,6 +244,9 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(KoreanParticle.subject("2026"), "이")
     XCTAssertEqual(KoreanParticle.subject("‘간호’"), "가")
     XCTAssertEqual(KoreanParticle.subject("ICU"), "이(가)")
+    XCTAssertEqual(KoreanParticle.copula("대한간호협회"), "예요")
+    XCTAssertEqual(KoreanParticle.copula("일정 미정"), "이에요")
+    XCTAssertEqual(KoreanParticle.copula("ICN"), "이에요")
   }
 
   func testSiriReadsOutTheFirstFew() {
