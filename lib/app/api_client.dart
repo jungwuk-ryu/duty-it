@@ -218,6 +218,19 @@ class ApiClient extends GetConnect {
     }
   }
 
+  /// Deletes what [path] names. What is gone already counts as deleted: it
+  /// went on another device, or the answer to an earlier try was lost.
+  Future<RequestResult<bool>> _delete(String path) async {
+    final result = await _send(
+      () => delete(path),
+      map: (rp) => rp.statusCode == HttpStatus.noContent,
+    );
+    return result is RequestFail &&
+            result.response?.statusCode == HttpStatus.notFound
+        ? RequestSuccess(true)
+        : result;
+  }
+
   /// A request the server gave no answer to. GetConnect catches what stopped
   /// it, and leaves only its text, [reason], in a response without a status.
   static RequestFail _unanswered(String? reason) {
@@ -306,15 +319,8 @@ class ApiClient extends GetConnect {
   }
 
   /// 알람 삭제 처리 (/alarms/{alarmId})
-  Future<RequestResult<bool>> deleteNotification(int alarmId) async {
-    return await _send(
-      () async => await delete('/v1/alarms/$alarmId'),
-      map: (rp) {
-        if (rp.statusCode == HttpStatus.noContent) return true;
-        return false;
-      },
-    );
-  }
+  Future<RequestResult<bool>> deleteNotification(int alarmId) =>
+      _delete('/v1/alarms/$alarmId');
 
   // ---------- Auth ----------
 
@@ -854,12 +860,8 @@ class ApiClient extends GetConnect {
     );
   }
 
-  Future<RequestResult<bool>> deleteSubscription(int subscriptionId) async {
-    return _send(
-      () async => await delete('/v1/subscriptions/$subscriptionId'),
-      map: (rp) => rp.statusCode == HttpStatus.noContent,
-    );
-  }
+  Future<RequestResult<bool>> deleteSubscription(int subscriptionId) =>
+      _delete('/v1/subscriptions/$subscriptionId');
 
   // ---------- Company ----------
 

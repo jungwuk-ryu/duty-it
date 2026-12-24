@@ -62,6 +62,25 @@ void main() {
     expect(result.serverFail?.message, '요청 시간이 초과되었습니다.');
   });
 
+  test('what is gone already counts as deleted', () async {
+    var status = HttpStatus.notFound;
+    answer = (request) {
+      request.response.statusCode = status;
+      return request.response.close();
+    };
+    final api = client(user: _User());
+
+    for (final delete in [api.deleteNotification, api.deleteSubscription]) {
+      status = HttpStatus.notFound;
+      final result = await delete(3);
+      expect(result, isA<RequestSuccess<bool>>());
+      expect((result as RequestSuccess<bool>).data, isTrue);
+
+      status = HttpStatus.internalServerError;
+      expect(await delete(3), isA<RequestFail>());
+    }
+  });
+
   test('an answer that stalls halfway is given up on', () async {
     final hold = Completer<void>();
     addTearDown(hold.complete);
