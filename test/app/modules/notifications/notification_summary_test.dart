@@ -128,6 +128,24 @@ void main() {
       expect(startsOnMonday.facts.single.tone, isNull);
     });
 
+    test('a deadline that names only its day lasts through it', () {
+      final thatDay = DateTime.utc(2026, 12, 6, 1);
+      final nextDay = DateTime.utc(2026, 12, 6, 15);
+      for (final (type, tonight, today, after) in [
+        ('RECRUITMENT_END', '내일 마감', '오늘 마감', '모집 마감됨'),
+        ('RECRUITMENT_START', '내일 마감', '오늘 마감', '모집 마감됨'),
+        ('EVENT_SUBSCRIPTION_HOST', '내일 모집 마감', '오늘 모집 마감', '모집 마감됨'),
+      ]) {
+        final alarm = _alarm(
+          type,
+          event: _event(recruitmentEndAt: '2026-12-06T00:00:00'),
+        );
+        expect(_texts(_summary(alarm)), [tonight], reason: type);
+        expect(_texts(_summary(alarm, now: thatDay)), [today], reason: type);
+        expect(_texts(_summary(alarm, now: nextDay)), [after], reason: type);
+      }
+    });
+
     test('an event that has begun runs until its last day, then ends', () {
       final running = _summary(
         _alarm(
