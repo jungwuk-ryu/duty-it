@@ -379,6 +379,19 @@ void main() {
     expect(backend.last.turnId, 4);
   });
 
+  test('a refused question keeps what was typed since', () async {
+    chat.send('야간 전담 공고 찾아줘');
+    chat.composer.text = '서울만요';
+    backend.last.add(
+      const ErrorEvent(code: 'INVALID_REQUEST', message: '질문을 보낼 수 없어요.'),
+    );
+    await _settle();
+
+    expect(chat.recent, isEmpty);
+    expect(chat.composer.text, '야간 전담 공고 찾아줘\n서울만요');
+    expect(chat.composer.selection.baseOffset, chat.composer.text.length);
+  });
+
   group('an answer no server can hand over', () {
     // What a server sends for an answer that another one was writing: an
     // empty snapshot, as it has nothing of it, and then that it cannot help.

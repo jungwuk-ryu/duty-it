@@ -663,16 +663,18 @@ class AssistantChatController extends GetxController
   }
 
   /// Takes back a question the server would not take, and puts it back
-  /// where it was typed.
+  /// where it was typed, before what has been typed there since.
   void _withdraw(ChatTurn turn) {
     recent.remove(turn);
     if (pinned.value == turn) pinned.value = null;
-    if (composer.text.trim().isEmpty) {
-      composer.value = TextEditingValue(
-        text: turn.userText,
-        selection: TextSelection.collapsed(offset: turn.userText.length),
-      );
-    }
+    final since = composer.text;
+    final text = since.trim().isEmpty
+        ? turn.userText
+        : '${turn.userText}\n$since';
+    composer.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 
   /// Follows the answer the server is busy with, asked elsewhere.
