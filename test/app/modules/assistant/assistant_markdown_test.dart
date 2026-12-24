@@ -62,6 +62,13 @@ void main() {
       expect(_describe(inline('*1*번과 *3교대*(필수)')), '[i:1]번과 [i:3교대](필수)');
     });
 
+    test('breaks a line at <br>, as within a table', () {
+      expect(_describe(inline('데이<br>이브닝<BR />나이트')), '데이\n이브닝\n나이트');
+      expect(_describe(inline('첫 줄<br/>\n둘째 줄')), '첫 줄\n둘째 줄');
+      expect(_describe(inline('`<br>` 5 < 6 <b')), '[c:<br>] 5 < 6 <b');
+      expect(_describe(inline('데이<b', open: true)), '데이');
+    });
+
     test('while text arrives, markup that opened applies to the rest', () {
       expect(_describe(inline('앞 **굵게 쓰는', open: true)), '앞 [b:굵게 쓰는]');
       expect(_describe(inline('`코드 쓰는', open: true)), '[c:코드 쓰는]');

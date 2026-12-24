@@ -494,6 +494,14 @@ class MarkdownParser {
     unicode: true,
   );
 
+  /// The one way to break a line within a table's cell, and its start while
+  /// it is being written.
+  static final _lineBreak = RegExp(r'<br\s*/?>\n?', caseSensitive: false);
+  static final _lineBreakSoFar = RegExp(
+    r'<(?:b(?:r\s*/?)?)?$',
+    caseSensitive: false,
+  );
+
   /// Reads the bold, italic, code, strikethrough and links in [text]. With
   /// [open], [text] is still being written.
   List<MdRun> inline(String text, {bool open = false}) {
@@ -562,6 +570,15 @@ class MarkdownParser {
           i = link.$3;
           continue;
         }
+      }
+      if (char == '<') {
+        final match = _lineBreak.matchAsPrefix(text, i);
+        if (match != null) {
+          buffer.write('\n');
+          i = match.end;
+          continue;
+        }
+        if (open && _lineBreakSoFar.matchAsPrefix(text, i) != null) break;
       }
       if (char == '*' || char == '_' || char == '~') {
         var count = 1;
