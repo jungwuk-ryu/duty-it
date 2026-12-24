@@ -217,7 +217,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           job: controller.job,
           takesWork24: _briefOf(controller.job).application.takesWork24,
           isLoading: controller.isLoading.value,
-          hasFailed: controller.loadFailed.value,
+          hasFailed: controller.loadFailed.value || controller.isGone.value,
           onBookmarkTap: _toggleBookmark,
           onOpenPosting: controller.openPostingUrl,
         ),
@@ -239,8 +239,18 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (controller.loadFailed.value)
-                      _LoadFailure(onRetry: controller.loadJobDetail),
+                    if (controller.isGone.value)
+                      const _Notice(
+                        '더 이상 볼 수 없는 공고예요.',
+                        action: '돌아가기',
+                        onAction: AppUtils.back,
+                      )
+                    else if (controller.loadFailed.value)
+                      _Notice(
+                        '최신 공고 정보를 불러오지 못했어요.',
+                        action: '다시 시도',
+                        onAction: controller.loadJobDetail,
+                      ),
                     AdaptiveContent(
                       screenLeft: contentLeft,
                       child: Padding(
@@ -271,7 +281,8 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   List<Widget> _content(JobPosting job, JobBrief brief) {
     final isLoading = controller.isLoading.value;
     // Blanks count only in a posting that is all here.
-    final isComplete = !isLoading && !controller.loadFailed.value;
+    final isComplete =
+        !isLoading && !controller.loadFailed.value && !controller.isGone.value;
     final asks = isComplete && !job.isClosed;
     final parts = _parts(
       job,
@@ -377,15 +388,18 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
   }
 }
 
-class _LoadFailure extends StatelessWidget {
-  const _LoadFailure({required this.onRetry});
+/// Why the page shows only what it was opened with, and what to do about it.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text, {required this.action, required this.onAction});
 
-  final VoidCallback onRetry;
+  final String text;
+  final String action;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) => MaterialBanner(
-    content: const Text('최신 공고 정보를 불러오지 못했어요.'),
+    content: Text(text),
     backgroundColor: context.colors.subtleSurface,
-    actions: [TextButton(onPressed: onRetry, child: const Text('다시 시도'))],
+    actions: [TextButton(onPressed: onAction, child: Text(action))],
   );
 }

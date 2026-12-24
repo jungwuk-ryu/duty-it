@@ -19,6 +19,9 @@ class JobDetailViewController extends GetxController {
   /// what it was opened with.
   final RxBool loadFailed = false.obs;
 
+  /// Whether the posting has been taken down since the page's copy of it.
+  final RxBool isGone = false.obs;
+
   late final Rx<JobPosting> jobRx;
   bool _hasJob = false;
 
@@ -83,6 +86,7 @@ class JobDetailViewController extends GetxController {
   Future<void> loadJobDetail() async {
     isLoading.value = true;
     loadFailed.value = false;
+    isGone.value = false;
     // A bookmark toggled while the detail loads is newer than the response.
     var bookmarked = job.isBookmarked;
     var bookmarkTouched = false;
@@ -100,6 +104,8 @@ class JobDetailViewController extends GetxController {
         jobRx.value = bookmarkTouched
             ? detail.copyWith(isBookmarked: job.isBookmarked)
             : detail;
+      } else if (result is RequestFail && result.response?.statusCode == 404) {
+        isGone.value = true;
       } else {
         loadFailed.value = true;
       }
