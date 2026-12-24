@@ -49,6 +49,17 @@ void main() {
       expect(_describe(inline(r'\*별표\*')), '*별표*');
     });
 
+    test('a sum keeps its times signs', () {
+      for (final sum in [
+        '60*20=1200, 1200*2=2400',
+        '(5+3)*2*(1+1)',
+        '5mg*3회*7일',
+      ]) {
+        expect(_describe(inline(sum)), sum);
+      }
+      expect(_describe(inline('*1*번과 *3교대*(필수)')), '[i:1]번과 [i:3교대](필수)');
+    });
+
     test('while text arrives, markup that opened applies to the rest', () {
       expect(_describe(inline('앞 **굵게 쓰는', open: true)), '앞 [b:굵게 쓰는]');
       expect(_describe(inline('`코드 쓰는', open: true)), '[c:코드 쓰는]');

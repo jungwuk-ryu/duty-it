@@ -488,6 +488,12 @@ class MarkdownParser {
 
   static const _escapable = r'\`*_{}[]()#+-.!|~>';
 
+  /// A `*` that multiplies, as in `60*20` or `5mg*3회`.
+  static final _times = RegExp(
+    r'(?<=[0-9)][\p{L}%/]{0,4})\*(?=[0-9])|(?<=[0-9)])\*(?=\()',
+    unicode: true,
+  );
+
   /// Reads the bold, italic, code, strikethrough and links in [text]. With
   /// [open], [text] is still being written.
   List<MdRun> inline(String text, {bool open = false}) {
@@ -569,6 +575,11 @@ class MarkdownParser {
         }
         final before = i == 0 ? ' ' : text[i - 1];
         final after = i + count >= text.length ? ' ' : text[i + count];
+        if (count == 1 && _times.matchAsPrefix(text, i) != null) {
+          buffer.write(char);
+          i++;
+          continue;
+        }
         var canOpen = !_isSpace(after);
         var canClose = !_isSpace(before);
         if (char == '_') {
