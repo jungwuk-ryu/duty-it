@@ -157,6 +157,10 @@ class JobViewController extends GetxController {
       _nearbyRadiusKm.value == 0 ? null : _nearbyRadiusKm.value;
 
   final RxString searchQuery = ''.obs;
+
+  /// The search the list was last loaded for. A search cleared on the way to
+  /// another list, which loads at once, needs no loading of its own.
+  String _loadedQuery = '';
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
   final Set<int> _bookmarkRequests = {};
@@ -205,6 +209,8 @@ class JobViewController extends GetxController {
     });
 
     debounce(searchQuery, (_) async {
+      if (searchQuery.value == _loadedQuery) return;
+      _loadedQuery = searchQuery.value;
       analytics.logSearch(searchTerm: searchQuery.value);
       await fetchNextPage(clearPage: true);
     }, time: const Duration(milliseconds: 500));
@@ -573,7 +579,10 @@ class JobViewController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
-    if (clearPage) _loaded = null;
+    if (clearPage) {
+      _loaded = null;
+      _loadedQuery = searchQuery.value;
+    }
     _bookmarkChanges.restart();
     final previousPagingState = pagingState;
     final preserveVisibleItems =

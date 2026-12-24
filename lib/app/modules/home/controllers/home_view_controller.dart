@@ -134,6 +134,10 @@ class HomeViewController extends GetxController {
       TextEditingController();
   final RxString searchQuery = RxString('');
 
+  /// The search the list was last loaded for. A search cleared on the way to
+  /// a host's events, which load at once, needs no loading of its own.
+  String _loadedQuery = '';
+
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
   bool _updatingHostFilter = false;
@@ -183,6 +187,8 @@ class HomeViewController extends GetxController {
     });
 
     debounce(searchQuery, (v) async {
+      if (searchQuery.value == _loadedQuery) return;
+      _loadedQuery = searchQuery.value;
       analytics.logSearch(searchTerm: searchQuery.value);
       await fetchNextPage(clearPage: true);
     }, time: Duration(milliseconds: 500));
@@ -396,6 +402,7 @@ class HomeViewController extends GetxController {
     final sfService = Get.find<SearchFilterService>();
     final loadCache = loadEventListFromCache && !sfService.hasFilterChanges();
     loadEventListFromCache = false;
+    if (clearPage) _loadedQuery = searchQuery.value;
     _bookmarkChanges.restart();
 
     final previousPagingState = pagingState;
