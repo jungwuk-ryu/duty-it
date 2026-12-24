@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
+import '../../../helpers/app_directories.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 
 const _channel = MethodChannel('test/widgets');
@@ -543,6 +544,33 @@ void main() {
       'regions': 'SEOUL',
       'facilities': 'HOSPITAL',
     });
+  });
+
+  test('a phone that cannot open its box can still sign out', () async {
+    // The box the other tests share is done writing.
+    await settle();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async {
+            mockAppDirectories();
+            throw PlatformException(code: 'storage');
+          },
+        );
+    final service = Get.put(
+      HomeWidgetService(
+        platform: HomeWidgetPlatform(
+          channel: _channel,
+          platform: TargetPlatform.iOS,
+        ),
+        auth: auth,
+      ),
+      permanent: true,
+    );
+
+    await service.clear().timeout(const Duration(seconds: 2));
+
+    expect(saved('schedule').last['isSignedIn'], isFalse);
   });
 
   test('does nothing on other systems', () async {

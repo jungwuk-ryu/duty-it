@@ -127,7 +127,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   }
 
   Future<void> _start() async {
-    if (_givenBox == null) await GetStorage.init(storageBoxName);
+    try {
+      if (_givenBox == null) await GetStorage.init(storageBoxName);
+    } catch (error, stack) {
+      // As on a phone without room for it. It still keeps what it is given
+      // until the app closes, and signing out waits for this to be ready.
+      developer.log(
+        'Failed to open the box of the widgets',
+        error: error,
+        stackTrace: stack,
+      );
+    }
     _box = _givenBox ?? GetStorage(storageBoxName);
     _store = WidgetScheduleStore(platform: platform, box: _box, now: _now);
     _offers = HomeWidgetOffers(box: _box, now: _now);
