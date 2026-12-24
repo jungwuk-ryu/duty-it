@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
@@ -8,13 +10,17 @@ import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_views.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_chart.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_support.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -1065,6 +1071,46 @@ void main() {
         },
       });
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("a chart's text is in the app's font", (tester) async {
+      await (FontLoader(
+        FontFamily.pretendard,
+      )..addFont(rootBundle.load(Assets.fonts.pretendardRegular))).load();
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'chart',
+          'kind': 'bar',
+          'labels': ['1월', '2월'],
+          'series': [
+            {
+              'name': '공고',
+              'values': [10, 20],
+            },
+          ],
+        },
+      });
+      final texts = <ui.Paragraph>[];
+      expect(
+        find.descendant(
+          of: find.byType(WidgetChart),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..everything((method, arguments) {
+          if (method == #drawParagraph) {
+            texts.add(arguments[0] as ui.Paragraph);
+          }
+          return true;
+        }),
+      );
+      expect(texts, isNotEmpty);
+      for (final text in texts) {
+        // Each starts with a digit: narrow, where the font of tests has
+        // squares for every letter.
+        final digit = text.getGlyphInfoAt(0)!.graphemeClusterLayoutBounds;
+        expect(digit.width, lessThan(digit.height * .8));
+      }
     });
 
     testWidgets('choices, answers and buttons can be pressed by voice', (

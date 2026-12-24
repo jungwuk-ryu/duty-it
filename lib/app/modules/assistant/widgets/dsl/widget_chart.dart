@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -367,9 +368,13 @@ class _ChartPainter extends CustomPainter {
   final AssistantColors colors;
   final TextStyle label;
 
+  /// Painted text takes no font from the app around it, unlike [Text].
   static TextPainter _text(String text, TextStyle style, {double? maxWidth}) =>
       TextPainter(
-        text: TextSpan(text: text, style: style),
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(fontFamily: FontFamily.pretendard),
+        ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
         ellipsis: '…',
