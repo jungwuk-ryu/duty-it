@@ -117,8 +117,16 @@ class CalendarService extends GetxService {
     }
   }
 
-  Future<void> showEventModal(String eventId) =>
-      _plugin.showEventModal(eventId);
+  /// Shows an event in the device's calendar until it is closed there. Given
+  /// a repeating event's instance ID, that is the one it shows.
+  Future<void> showEventModal(String eventId) async {
+    try {
+      await _plugin.showEventModal(eventId);
+    } finally {
+      // It may have been changed or removed there, or be gone already.
+      revision.value++;
+    }
+  }
 
   Future<List<Event>> retrieveEvents(DateTime start, DateTime end) async {
     if (kIsWeb) return [];

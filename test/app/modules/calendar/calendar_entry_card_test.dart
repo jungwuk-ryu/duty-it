@@ -4,8 +4,12 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
+import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import '../../../helpers/fake_device_calendar.dart';
 
 const _host = {'id': 1, 'name': '대한간호협회'};
 
@@ -207,5 +211,38 @@ void main() {
 
     expect(find.byType(IconButton), findsNothing);
     expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+  });
+
+  testWidgets("an event gone from the device's calendar says so", (
+    tester,
+  ) async {
+    Get.put(CalendarService(plugin: FakeDeviceCalendar()));
+    addTearDown(Get.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        // As in main.dart, where snackbars find an overlay above the navigator.
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        home: Scaffold(
+          body: CalendarEntryCard(
+            CalendarEntry(
+              type: CalendarEntryType.device,
+              title: '치과',
+              startDate: DateTime(2026, 12, 12, 10),
+              endDate: DateTime(2026, 12, 12, 11),
+              deviceEventId: 'device-1',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('치과'));
+    await tester.pump();
+    expect(find.textContaining('일정을 열지 못했어요'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

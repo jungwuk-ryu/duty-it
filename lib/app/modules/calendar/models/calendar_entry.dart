@@ -53,6 +53,9 @@ class CalendarEntry {
 
   final Event? event;
   final JobPosting? job;
+
+  /// The ID its device calendar shows it by: of this one of a repeating
+  /// event, rather than of its first.
   final String? deviceEventId;
 
   late final DateTime startDay = AppUtils.calendarDay(startDate);
@@ -169,7 +172,7 @@ class CalendarEntry {
       title: event.title,
       startDate: event.startDate,
       endDate: end,
-      deviceEventId: event.eventId,
+      deviceEventId: event.instanceId,
     );
   }
 
