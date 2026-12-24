@@ -311,6 +311,10 @@ class _Hero extends StatelessWidget {
   }
 }
 
+/// Whether the text is too large for two things side by side.
+bool _isLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 13;
+
 /// The bookmark and the new-posting alert, which are separate: a company can
 /// be saved without alerts, or followed without being saved.
 class _Actions extends StatelessWidget {
@@ -328,37 +332,39 @@ class _Actions extends StatelessWidget {
         final company = controller.company.value;
         final saved = service.isBookmarked(company);
         final alert = service.hasAlert(company.id);
+        final buttons = [
+          ToggleActionButton(
+            on: saved,
+            busy: false,
+            icon: Icons.bookmark_border_rounded,
+            onIcon: Icons.bookmark_rounded,
+            label: '북마크',
+            onLabel: '북마크함',
+            onTap: () => unawaited(controller.toggleBookmark()),
+          ),
+          ToggleActionButton(
+            on: alert,
+            busy: service.isAlertBusy(company.id),
+            icon: Icons.notifications_none_rounded,
+            onIcon: Icons.notifications_active_rounded,
+            label: '새 공고 알림',
+            onLabel: '알림 받는 중',
+            strong: true,
+            onTap: () => unawaited(controller.toggleAlert()),
+          ),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: ToggleActionButton(
-                    on: saved,
-                    busy: false,
-                    icon: Icons.bookmark_border_rounded,
-                    onIcon: Icons.bookmark_rounded,
-                    label: '북마크',
-                    onLabel: '북마크함',
-                    onTap: () => unawaited(controller.toggleBookmark()),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ToggleActionButton(
-                    on: alert,
-                    busy: service.isAlertBusy(company.id),
-                    icon: Icons.notifications_none_rounded,
-                    onIcon: Icons.notifications_active_rounded,
-                    label: '새 공고 알림',
-                    onLabel: '알림 받는 중',
-                    strong: true,
-                    onTap: () => unawaited(controller.toggleAlert()),
-                  ),
-                ),
-              ],
-            ),
+            if (_isLargeText(context))
+              Column(spacing: 10, children: buttons)
+            else
+              Row(
+                spacing: 10,
+                children: [
+                  for (final button in buttons) Expanded(child: button),
+                ],
+              ),
             const SizedBox(height: 10),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -411,6 +417,7 @@ class _Stats extends StatelessWidget {
         ),
         child: IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (index, (label, value, unit)) in stats.indexed) ...[
                 if (index > 0)
@@ -450,31 +457,40 @@ class _Stat extends StatelessWidget {
       label: value == null ? '$label 정보 없음' : '$label $value$unit',
       excludeSemantics: true,
       child: Column(
+        // Keeps the labels in line where a number had to shrink.
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Text.rich(
-            TextSpan(
-              children: [
+          // A number cut short would read as another number.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
                 TextSpan(
-                  text: value ?? '–',
-                  style: TextStyle(
-                    color: colors.text,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                if (value != null)
-                  TextSpan(
-                    text: unit,
-                    style: TextStyle(
-                      color: colors.secondaryText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                  children: [
+                    TextSpan(
+                      text: value ?? '–',
+                      style: TextStyle(
+                        color: colors.text,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-              ],
+                    if (value != null)
+                      TextSpan(
+                        text: unit,
+                        style: TextStyle(
+                          color: colors.secondaryText,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+              ),
             ),
-            maxLines: 1,
           ),
           const SizedBox(height: 2),
           Text(
@@ -502,14 +518,16 @@ class _SectionTitle extends StatelessWidget {
         header: true,
         child: Row(
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.3,
-                height: 1.35,
+            Flexible(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: colors.text,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                  height: 1.35,
+                ),
               ),
             ),
             if (trailing case final count? when count > 0) ...[
@@ -631,30 +649,35 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final large = _isLargeText(context);
+    final name = Text(
+      label,
+      style: TextStyle(color: colors.muted, fontSize: 14, height: 1.5),
+    );
+    final text = Text(
+      value,
+      style: TextStyle(
+        color: link ? colors.link : colors.text,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        height: 1.5,
+        decoration: link ? TextDecoration.underline : null,
+        decorationColor: colors.link.withValues(alpha: .5),
+      ),
+    );
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: TextStyle(color: colors.muted, fontSize: 14, height: 1.5),
-            ),
-          ),
+          if (!large) SizedBox(width: 76, child: name),
           Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                color: link ? colors.link : colors.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-                decoration: link ? TextDecoration.underline : null,
-                decorationColor: colors.link.withValues(alpha: .5),
-              ),
-            ),
+            child: large
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [name, text],
+                  )
+                : text,
           ),
           if (action != null) ...[
             const SizedBox(width: 8),
