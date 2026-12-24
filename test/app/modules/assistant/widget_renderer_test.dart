@@ -1039,6 +1039,34 @@ void main() {
       expect(card('가까워요').height, card(reason).height);
     });
 
+    testWidgets('a long name in a chart\'s legend goes on to the next line', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(360, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'chart',
+          'kind': 'bar',
+          'labels': ['1월', '2월'],
+          'series': [
+            {
+              'name': '서울특별시 상급종합병원 신규 간호사 평균 초봉 (수당과 상여금을 모두 더하고 세금을 떼기 전)',
+              'values': [3, 5],
+            },
+            {
+              'name': '전국 평균',
+              'values': [2, 4],
+            },
+          ],
+        },
+      });
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('choices, answers and buttons can be pressed by voice', (
       tester,
     ) async {

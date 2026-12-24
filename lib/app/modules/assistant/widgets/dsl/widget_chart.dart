@@ -264,11 +264,13 @@ class _WidgetChartState extends State<WidgetChart>
                         ),
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        name,
-                        style: label.copyWith(
-                          fontSize: 12,
-                          color: colors.secondary,
+                      Flexible(
+                        child: Text(
+                          name,
+                          style: label.copyWith(
+                            fontSize: 12,
+                            color: colors.secondary,
+                          ),
                         ),
                       ),
                     ],
