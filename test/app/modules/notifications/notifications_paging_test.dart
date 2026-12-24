@@ -176,6 +176,30 @@ void main() {
     },
   );
 
+  test('alarms a refresh brings are marked read too', () async {
+    final controller = Get.put(NotificationsViewController());
+    api.requests.single.complete(RequestSuccess([_event]));
+    await pumpEventQueue();
+    expect(api.markAsReadCount, 1);
+
+    // Once is enough for the pages of one list.
+    final more = controller.fetchNotificationList();
+    api.requests.last.complete(RequestSuccess([_job]));
+    await more;
+    expect(api.markAsReadCount, 1);
+
+    final refresh = controller.refreshNotificationList();
+    api.requests.last.complete(
+      RequestSuccess([
+        const AppNotification(id: 3, type: 'EVENT_START', isRead: false),
+        _event,
+      ]),
+    );
+    await refresh;
+    await pumpEventQueue();
+    expect(api.markAsReadCount, 2);
+  });
+
   group('offset pages after the list changes', () {
     Future<NotificationsViewController> loadTwoPages(_OffsetApi server) async {
       Get.reset();

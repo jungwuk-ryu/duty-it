@@ -119,6 +119,8 @@ class NotificationsViewController extends GetxController {
     if (refresh) {
       _lastServerPage = -1;
       _deletedSinceFetch = 0;
+      // It may bring alarms that came since.
+      _didMarkAllAsRead = false;
     }
     pagingState = refresh
         ? PagingState<int, AppNotification>(isLoading: true)
