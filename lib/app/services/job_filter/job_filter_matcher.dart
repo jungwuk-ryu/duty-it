@@ -2,7 +2,6 @@ import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/core/utils/job_brief.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
 import 'package:duty_it/app/core/utils/job_requirements.dart';
@@ -144,10 +143,10 @@ class JobFilterMatcher {
     final newcomers = JobNewcomers.of(job);
     bool asksFor(int atLeast, [int? under]) {
       final career = newcomers.career;
-      final otherwise = JobBrief.requirementsOf(job).careerOtherwise;
       final years = [
         for (final match in _careerLength.allMatches(
-          '${job.careerDescription} ${career?.length ?? ''} ${otherwise ?? ''}',
+          '${job.careerDescription} ${career?.length ?? ''} '
+          '${newcomers.careerOtherwise ?? ''}',
         ))
           // "3개월 이상" is less than a year.
           int.parse(match[1] ?? '0'),

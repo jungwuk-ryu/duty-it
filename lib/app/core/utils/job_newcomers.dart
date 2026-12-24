@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/utils/job_text.dart';
 class JobNewcomers {
   const JobNewcomers({
     this.career,
+    this.careerOtherwise,
     this.takesNewcomers,
     this.takesGraduates,
     this.takesLicensed = false,
@@ -21,6 +22,9 @@ class JobNewcomers {
 
   /// Whom the posting takes by experience, as registered.
   final JobCareer? career;
+
+  /// What its text asks for where that is something else.
+  final String? careerOtherwise;
 
   /// Null when the posting does not say, or says both.
   final bool? takesNewcomers;
@@ -133,6 +137,7 @@ class JobNewcomers {
         welcomes && career != null && !career.takesNewcomers;
     return JobNewcomers(
       career: career,
+      careerOtherwise: requirements.careerOtherwise,
       takesNewcomers: isInDoubt
           ? null
           : career?.takesNewcomers ??
