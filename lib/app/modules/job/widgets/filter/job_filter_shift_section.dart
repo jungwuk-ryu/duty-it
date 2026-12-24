@@ -23,7 +23,7 @@ class JobFilterShiftSection extends GetView<JobFilterViewController> {
       title: '근무',
       note: when == null
           ? '원하지 않는 근무를 누르면 빼고 볼게요'
-          : '$when 공고를 볼게요. 근무 시간을 적지 않은 공고는 빠져요.',
+          : '$when 자리가 있는 공고를 볼게요\n근무 시간을 알 수 없는 공고는 빠져요',
       child: Row(
         spacing: 8,
         children: [

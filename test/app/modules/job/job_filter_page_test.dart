@@ -192,7 +192,10 @@ void main() {
       findText('예비·신규 간호사를 위한\n나이트 없는 서울 외 3곳 병원·의원 정규직 공고'),
       findsOneWidget,
     );
-    expect(findTextContaining('근무 시간을 적지 않은 공고는 빠져요'), findsOneWidget);
+    expect(
+      findText('나이트 없는 자리가 있는 공고를 볼게요\n근무 시간을 알 수 없는 공고는 빠져요'),
+      findsOneWidget,
+    );
     expect(findText('공고 1개 보기'), findsOneWidget);
 
     await apply(tester);
