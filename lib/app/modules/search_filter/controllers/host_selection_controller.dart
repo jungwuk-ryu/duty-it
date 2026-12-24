@@ -24,6 +24,8 @@ class HostSelectionController extends GetxController {
 
   final List<Host> _hosts = <Host>[];
   final RxList<Host> filteredHosts = RxList<Host>();
+  final RxBool isLoading = true.obs;
+  final RxBool hasLoadError = false.obs;
 
   final RxString _query = RxString("");
   String get query => _query.value;
@@ -40,10 +42,12 @@ class HostSelectionController extends GetxController {
   @override
   void onReady() {
     super.onReady();
-    _fetchHosts();
+    fetchHosts();
   }
 
-  Future<void> _fetchHosts() async {
+  Future<void> fetchHosts() async {
+    isLoading.value = true;
+    hasLoadError.value = false;
     final hosts = <Host>[];
     final ids = <int>{};
     // Read every page; a single large page silently dropped later hosts.
@@ -57,8 +61,8 @@ class HostSelectionController extends GetxController {
       if (isClosed) return;
       if (reqResult is RequestFail) {
         if (hosts.isNotEmpty) break;
-        final fail = reqResult.serverFail;
-        AppUtils.showSnackBar('주최 목록을 불러오지 못했어요.\n${fail?.message ?? ''}');
+        hasLoadError.value = true;
+        isLoading.value = false;
         return;
       }
 
@@ -70,6 +74,7 @@ class HostSelectionController extends GetxController {
 
     _hosts.assignAll(hosts);
     _searchHosts();
+    isLoading.value = false;
   }
 
   void _searchHosts() {

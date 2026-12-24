@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/host_selection_controller.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -113,6 +114,24 @@ class _SearchFilterHostSelectionBottomModal
                 child: Obx(() {
                   List<Host> hosts = controller.filteredHosts;
 
+                  if (controller.isLoading.value) {
+                    return const Center(
+                      child: CircularProgressIndicator.adaptive(),
+                    );
+                  }
+                  if (controller.hasLoadError.value) {
+                    return Center(
+                      child: SingleChildScrollView(
+                        child: EmptyStateMessage(
+                          icon: Icons.wifi_off_rounded,
+                          title: '주최 목록을 불러오지 못했어요',
+                          message: '연결 상태를 확인하고 다시 시도해 주세요.',
+                          actionLabel: '다시 시도',
+                          onAction: controller.fetchHosts,
+                        ),
+                      ),
+                    );
+                  }
                   if (hosts.isEmpty) {
                     return Center(
                       child: Text(
