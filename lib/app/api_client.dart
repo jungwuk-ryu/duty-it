@@ -183,15 +183,19 @@ class ApiClient extends GetConnect {
   }) async {
     try {
       final session = _session;
+      // GetConnect's own limit ends where the answer begins, and would wait
+      // without end for the rest of one that stalls.
       final rp = await runZoned(
         reqFn,
         zoneValues: {_requestSessionKey: session},
-      );
+      ).timeout(httpClient.timeout * 4);
       if (_session != session) return RequestFail(null);
-      if (rp.statusCode == null) return _unanswered(rp);
+      if (rp.statusCode == null) return _unanswered(rp.statusText);
       return _wrap<T>(rp, map);
     } on _SessionChanged {
       return RequestFail(null);
+    } on TimeoutException catch (e) {
+      return _unanswered('$e');
     } catch (e, s) {
       if (kDebugMode) rethrow;
       FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
@@ -212,9 +216,9 @@ class ApiClient extends GetConnect {
   }
 
   /// A request the server gave no answer to. GetConnect catches what stopped
-  /// it, and leaves only its name in the text of a response without a status.
-  static RequestFail _unanswered(Response rp) {
-    if (rp.statusText?.startsWith('TimeoutException') ?? false) {
+  /// it, and leaves only its text, [reason], in a response without a status.
+  static RequestFail _unanswered(String? reason) {
+    if (reason?.startsWith('TimeoutException') ?? false) {
       return RequestFail(
         Response(
           statusCode: 408,

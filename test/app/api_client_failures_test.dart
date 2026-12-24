@@ -62,6 +62,23 @@ void main() {
     expect(result.serverFail?.message, '요청 시간이 초과되었습니다.');
   });
 
+  test('an answer that stalls halfway is given up on', () async {
+    final hold = Completer<void>();
+    addTearDown(hold.complete);
+    answer = (request) async {
+      request.response.write('{"isBook');
+      await request.response.flush();
+      await hold.future;
+    };
+    final api = client()..httpClient.timeout = const Duration(milliseconds: 50);
+
+    final result = await api
+        .toggleBookmark(1)
+        .timeout(const Duration(seconds: 5));
+
+    expect((result as RequestFail).response?.statusCode, 408);
+  });
+
   test('a device is not registered without its account, for no reason to '
       'show', () async {
     final result =
