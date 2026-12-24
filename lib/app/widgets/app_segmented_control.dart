@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -153,9 +154,8 @@ class _Segment<T> extends StatelessWidget {
       label = Semantics(label: spoken, excludeSemantics: true, child: label);
     }
     return MergeSemantics(
-      child: Semantics(
-        inMutuallyExclusiveGroup: true,
-        checked: selected,
+      child: RadioSemantics(
+        isChosen: selected,
         child: InkWell(
           onTap: onTap,
           customBorder: RoundedRectangleBorder(

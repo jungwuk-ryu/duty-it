@@ -492,7 +492,8 @@ void main() {
       ]) {
         expect(
           tester.getSemantics(find.text(option)),
-          isSemantics(isChecked: isChosen),
+          // An iPhone goes by the second.
+          isSemantics(isChecked: isChosen, isSelected: isChosen),
           reason: option,
         );
       }
@@ -508,7 +509,7 @@ void main() {
       await tester.tap(find.text('적용하기'));
       await tester.pumpAndSettle();
       expect(filters.filter.careerFilters, {JobCareerFilter.oneToThree});
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('changes what kind of employer', (tester) async {
       await show(tester);

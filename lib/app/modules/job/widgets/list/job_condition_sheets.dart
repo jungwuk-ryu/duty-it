@@ -8,6 +8,7 @@ import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
+import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -102,62 +103,64 @@ class _Option extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        checked: isSelected,
-        // Without it iOS reads a switch that cannot be used.
-        enabled: true,
-        inMutuallyExclusiveGroup: isExclusive,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 20, color: colors.accent),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: isSelected ? colors.accent : colors.text,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          height: 1.4,
-                        ),
-                      ),
-                      Text(
-                        note,
-                        style: TextStyle(
-                          color: colors.muted,
-                          fontSize: 13,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
+    final option = InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 20, color: colors.accent),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: isSelected ? colors.accent : colors.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Icon(
-                  Icons.check_rounded,
-                  size: 22,
-                  color: isSelected ? colors.accent : Colors.transparent,
-                ),
-              ],
+                  Text(
+                    note,
+                    style: TextStyle(
+                      color: colors.muted,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Icon(
+              Icons.check_rounded,
+              size: 22,
+              color: isSelected ? colors.accent : Colors.transparent,
+            ),
+          ],
         ),
       ),
+    );
+    return MergeSemantics(
+      child: isExclusive
+          ? RadioSemantics(isChosen: isSelected, child: option)
+          : Semantics(
+              button: true,
+              checked: isSelected,
+              // Without it iOS reads a switch that cannot be used.
+              enabled: true,
+              child: option,
+            ),
     );
   }
 }
