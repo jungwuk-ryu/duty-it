@@ -1002,6 +1002,43 @@ void main() {
       });
     });
 
+    testWidgets('small cards are as tall as the longest reason needs', (
+      tester,
+    ) async {
+      const reason = '집에서 가깝고 3교대가 없어서 신규에게 부담이 적고, 교육 기간이 길어 적응하기 좋아요';
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'entity_list',
+          'layout': 'carousel',
+          'items': [
+            {'ref': 'job:1', 'note': reason},
+            {'ref': 'job:2', 'note': '가까워요'},
+          ],
+        },
+        'entities': {
+          'job:1': {
+            'title': '2026년 하반기 신규 간호사 및 경력 간호사 공개채용 공고',
+            'companyName': '듀잇병원',
+            'employmentType': '정규직',
+          },
+          'job:2': {'title': '병동 간호사'},
+        },
+      });
+
+      expect(tester.takeException(), isNull);
+      Rect card(String text) => tester.getRect(
+        find
+            .ancestor(of: findText(text), matching: find.byType(Container))
+            .first,
+      );
+      expect(
+        tester.getRect(findText(reason)).bottom,
+        lessThan(card(reason).bottom),
+      );
+      expect(card('가까워요').height, card(reason).height);
+    });
+
     testWidgets('choices, answers and buttons can be pressed by voice', (
       tester,
     ) async {
