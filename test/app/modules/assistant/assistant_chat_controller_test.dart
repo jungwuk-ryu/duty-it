@@ -44,6 +44,15 @@ class _FakeBackend implements AssistantBackend {
   bool liveRefused = false;
   RequestResult<bool> cancelResult = RequestSuccess(true);
   RequestResult<bool> rateResult = RequestSuccess(true);
+
+  /// Answers the next rating once completed.
+  Completer<RequestResult<bool>>? heldRate;
+  Completer<RequestResult<AssistantHistoryPage>>? _heldHistory;
+
+  /// Keeps the next page of the history back until this completes.
+  Completer<RequestResult<AssistantHistoryPage>> holdHistory() =>
+      _heldHistory = Completer();
+
   RequestResult<AssistantActionResult> actionResult = RequestSuccess(
     const AssistantActionResult(
       actionId: 'action-0001',
@@ -81,6 +90,9 @@ class _FakeBackend implements AssistantBackend {
   }) async {
     historyReads++;
     historyBefore.add(before);
+    final held = _heldHistory;
+    _heldHistory = null;
+    if (held != null) return held.future;
     return historyPages.isEmpty
         ? RequestSuccess(const AssistantHistoryPage(items: [], hasMore: false))
         : historyPages.removeFirst();
@@ -120,7 +132,9 @@ class _FakeBackend implements AssistantBackend {
     String? reason,
   }) async {
     rated.add((turnId, feedback));
-    return rateResult;
+    final held = heldRate;
+    heldRate = null;
+    return held?.future ?? rateResult;
   }
 
   @override
@@ -737,6 +751,46 @@ void main() {
     await chat.rate(turn, 'DOWN', reason: '틀렸어요');
     expect(turn.feedback, 'DOWN');
     expect(backend.rated.last, (20, 'DOWN'));
+  });
+
+  test('a history read before a rating does not take it back', () async {
+    const answered = AssistantHistoryItem(
+      turnId: 20,
+      clientMessageId: 'c-20',
+      userText: '질문',
+      status: 'COMPLETED',
+      parts: [TextPart('답')],
+    );
+    RequestResult<AssistantHistoryPage> page(AssistantHistoryItem item) =>
+        RequestSuccess(AssistantHistoryPage(items: [item], hasMore: false));
+    backend.historyPages.add(page(answered));
+    await chat.ensureLoaded();
+    final turn = chat.recent.single;
+
+    // Rated while the page is on its way.
+    var held = backend.holdHistory();
+    var loading = chat.ensureLoaded(refresh: true);
+    await chat.rate(turn, 'UP');
+    held.complete(page(answered));
+    await loading;
+    expect(turn.feedback, 'UP');
+
+    // The page is on its way while the rating is.
+    final rating = Completer<RequestResult<bool>>();
+    backend.heldRate = rating;
+    unawaited(chat.rate(turn, 'DOWN'));
+    held = backend.holdHistory();
+    loading = chat.ensureLoaded(refresh: true);
+    rating.complete(RequestSuccess(true));
+    await _settle();
+    held.complete(page(answered));
+    await loading;
+    expect(turn.feedback, 'DOWN');
+
+    // One read since then says how it is now, as rated on another phone.
+    backend.historyPages.add(page(answered));
+    await chat.ensureLoaded(refresh: true);
+    expect(turn.feedback, isNull);
   });
 
   test('a button runs once and the app hears what changed', () async {

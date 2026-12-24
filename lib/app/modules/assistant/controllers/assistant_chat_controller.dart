@@ -211,6 +211,13 @@ class AssistantChatController extends GetxController
   DateTime? _pausedAt;
   final _ratings = <ChatTurn, int>{};
 
+  /// The answers whose rating is on its way to the server.
+  final _rating = <ChatTurn>{};
+
+  /// The answers rated since the page of the history coming now was asked
+  /// for, or being rated then: the page may not have those ratings.
+  final _justRated = <ChatTurn>{};
+
   static final _random = Random.secure();
   static const _alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -320,6 +327,7 @@ class AssistantChatController extends GetxController
 
   Future<void> _loadLatest() async {
     if (isEmpty) historyState.value = HistoryState.loading;
+    _justRated.retainAll(_rating);
     final result = await _guard(() => backend.history(size: pageSize));
     if (isClosed) return;
     switch (result) {
@@ -380,7 +388,8 @@ class AssistantChatController extends GetxController
           } else {
             existing.absorb(item);
           }
-        } else if (existing.feedback != item.feedback) {
+        } else if (existing.feedback != item.feedback &&
+            !_justRated.contains(existing)) {
           existing.setFeedback(item.feedback);
         }
       }
@@ -827,11 +836,14 @@ class AssistantChatController extends GetxController
     final previous = turn.feedback;
     final attempt = (_ratings[turn] ?? 0) + 1;
     _ratings[turn] = attempt;
+    _rating.add(turn);
+    _justRated.add(turn);
     turn.setFeedback(feedback);
     final result = await _guard(
       () => backend.rate(turnId, feedback: feedback, reason: reason),
     );
     if (isClosed || _ratings[turn] != attempt) return;
+    _rating.remove(turn);
     if (result is RequestFail) {
       turn.setFeedback(previous);
       _toast('평가를 보내지 못했어요. 잠시 후 다시 눌러 주세요.');
