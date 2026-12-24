@@ -35,7 +35,6 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     onSeen: _service.markMemoriesSeen,
   );
   final _toastKey = GlobalKey<ChatToastHostState>();
-  late final String? _account = _service.account.value;
   StreamSubscription<MemoryNotice>? _notices;
   Worker? _accountWorker;
 
@@ -47,9 +46,15 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     unawaited(_memory.reload());
     // What is left of today's questions, if it was read a while ago.
     unawaited(_service.refreshStatus());
-    // Another account's memories are not this one's.
-    _accountWorker = ever<String?>(_service.account, (account) {
-      if (account != _account && mounted) Navigator.of(context).maybePop();
+    // Another account's memories are not this one's: the page closes, with
+    // what it asks above it.
+    final account = _service.account.value;
+    _accountWorker = ever<String?>(_service.account, (now) {
+      if (now == account || !mounted) return;
+      final page = ModalRoute.of(context);
+      Navigator.of(context)
+        ..popUntil((route) => route == page || route.isFirst)
+        ..maybePop();
     });
   }
 

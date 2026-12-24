@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:duty_it/app/api_client.dart';
@@ -106,15 +107,19 @@ void main() {
     }
   }
 
-  Future<void> open(WidgetTester tester) async {
+  void signIn(
+    WidgetTester tester, {
+    String? Function()? currentUid,
+    Stream<String?> authChanges = const Stream.empty(),
+  }) {
     tester.view
       ..physicalSize = const Size(1290, 5400)
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     Get.put(
       AssistantService(
-        currentUid: () => 'nurse',
-        authChanges: const Stream.empty(),
+        currentUid: currentUid ?? () => 'nurse',
+        authChanges: authChanges,
         backend: server,
         applyEffect: (_) {},
         openLogin: () async {},
@@ -122,6 +127,10 @@ void main() {
       ),
       permanent: true,
     );
+  }
+
+  Future<void> open(WidgetTester tester) async {
+    signIn(tester);
     await tester.pumpWidget(const GetMaterialApp(home: AssistantMemoryView()));
     await wait(tester);
   }
@@ -245,6 +254,32 @@ void main() {
 
     expect(server.cleared, 1);
     expect(findText('아직 기억한 게 없어요'), findsOneWidget);
+  });
+
+  testWidgets('closes when another account comes, with what it asks', (
+    tester,
+  ) async {
+    String? uid = 'nurse';
+    final changes = StreamController<String?>.broadcast();
+    addTearDown(changes.close);
+    server.reads.add(_page([_memory(1, content: '서울 송파구에 살아요')]));
+    signIn(tester, currentUid: () => uid, authChanges: changes.stream);
+    await tester.pumpWidget(const GetMaterialApp(home: Text('대화')));
+    unawaited(Get.to<void>(() => const AssistantMemoryView()));
+    await wait(tester);
+    expect(findText('서울 송파구에 살아요'), findsOneWidget);
+    await tester.tap(findText('기억 모두 지우기'));
+    await wait(tester);
+    expect(findText('기억을 모두 지울까요?'), findsOneWidget);
+
+    uid = 'doctor';
+    changes.add(uid);
+    await wait(tester);
+
+    expect(findText('기억을 모두 지울까요?'), findsNothing);
+    expect(find.byType(AssistantMemoryView), findsNothing);
+    expect(find.text('대화'), findsOneWidget);
+    expect(server.cleared, 0);
   });
 
   testWidgets('with memories off, a note says they are not used', (
