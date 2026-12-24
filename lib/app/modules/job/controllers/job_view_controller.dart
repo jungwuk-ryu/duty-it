@@ -7,7 +7,7 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/job_bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -157,10 +157,14 @@ class JobViewController extends GetxController {
       _nearbyRadiusKm.value == 0 ? null : _nearbyRadiusKm.value;
 
   final RxString searchQuery = ''.obs;
+
+  /// The search the list was last loaded for. A search cleared on the way to
+  /// another list, which loads at once, needs no loading of its own.
+  String _loadedQuery = '';
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
   final Set<int> _bookmarkRequests = {};
-  final _bookmarkChanges = JobBookmarkChanges();
+  final _bookmarkChanges = BookmarkChanges();
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
   final Rx<RefreshIndicatorStatus?> _refreshIndicatorStatus =
@@ -205,6 +209,8 @@ class JobViewController extends GetxController {
     });
 
     debounce(searchQuery, (_) async {
+      if (searchQuery.value == _loadedQuery) return;
+      _loadedQuery = searchQuery.value;
       analytics.logSearch(searchTerm: searchQuery.value);
       await fetchNextPage(clearPage: true);
     }, time: const Duration(milliseconds: 500));
@@ -554,6 +560,8 @@ class JobViewController extends GetxController {
     final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
     await _pageFetchLock.synchronized(() async {
       if (!_isCurrentRequest(uid, revision)) return;
+      // A refresh may have shown meanwhile that the list ends here.
+      if (!clearPage && !pagingState.hasNextPage) return;
       await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
     });
   }
@@ -571,7 +579,10 @@ class JobViewController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
-    if (clearPage) _loaded = null;
+    if (clearPage) {
+      _loaded = null;
+      _loadedQuery = searchQuery.value;
+    }
     _bookmarkChanges.restart();
     final previousPagingState = pagingState;
     final preserveVisibleItems =
@@ -656,7 +667,7 @@ class JobViewController extends GetxController {
           keys: [...currentKeys, nextCursor],
           pages: [
             ...currentPages,
-            [for (final job in jobs) Rx(_bookmarkChanges.apply(job))],
+            [for (final job in jobs) Rx(_bookmarkChanges.job(job))],
           ],
           hasNextPage: hasNext,
         );

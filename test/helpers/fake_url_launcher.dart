@@ -1,5 +1,6 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/link.dart';
@@ -25,6 +26,10 @@ class FakeUrlLauncher extends UrlLauncherPlatform
   /// Whether what is opened really opens.
   bool opens = true;
 
+  /// Whether opening throws, as it does on an iPhone that is offline or an
+  /// Android phone without a browser.
+  bool throws = false;
+
   final launches = <({String url, PreferredLaunchMode mode})>[];
 
   @override
@@ -37,6 +42,7 @@ class FakeUrlLauncher extends UrlLauncherPlatform
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     launches.add((url: url, mode: options.mode));
+    if (throws) throw PlatformException(code: 'Error');
     return opens;
   }
 }

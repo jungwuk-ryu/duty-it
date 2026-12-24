@@ -46,7 +46,9 @@ class CalendarViewController extends GetxController {
   final DateTime _initialDate;
   late final Rx<DateTime> _currentDate = _initialDate.obs;
   late final Rx<DateTime> _selectedDay = AppUtils.calendarDay(_initialDate).obs;
-  final PageController pageController = PageController(initialPage: initPage);
+
+  /// The month pages, while the calendar is up.
+  PageController? _pages;
 
   late Future<GetStorage> _cacheStorageFuture;
   // Kept in the order used, so that the least recent leaves first.
@@ -63,6 +65,17 @@ class CalendarViewController extends GetxController {
 
   int pageForMonth(DateTime month) =>
       initPage + DateUtils.monthDelta(_initialDate, month);
+
+  /// The month pages for a calendar coming up. Its tab is taken down while
+  /// another one shows, so each time they start on the month it was left on.
+  PageController openPages() =>
+      _pages = PageController(initialPage: pageForMonth(currentDate));
+
+  void closePages(PageController pages) {
+    // The calendar may be up again while the last one still fades out.
+    if (_pages == pages) _pages = null;
+    pages.dispose();
+  }
 
   AppSettingsService get _settings => Get.find<AppSettingsService>();
 
@@ -83,13 +96,7 @@ class CalendarViewController extends GetxController {
   /// Shows [day], or today, with bookmarks only or with everything for now.
   void openFor({required bool bookmarksOnly, DateTime? day}) {
     _openedForBookmarks.value = bookmarksOnly;
-    final target = day ?? DateTime.now();
-    showDay(target, animate: false);
-    if (pageController.hasClients) return;
-    // The calendar is only now coming up, on this month.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!isClosed) showDay(target, animate: false);
-    });
+    showDay(day ?? DateTime.now(), animate: false);
   }
 
   void returnToOwnScope() {
@@ -183,20 +190,30 @@ class CalendarViewController extends GetxController {
   /// to.
   void showDay(DateTime day, {bool animate = true}) {
     selectDay(day);
-    if (!pageController.hasClients) return;
-    final page = pageForMonth(DateTime(day.year, day.month));
-    final current = pageController.page?.round() ?? initPage;
+    final month = DateTime(day.year, day.month);
+    final pages = _pages;
+    if (pages == null || !pages.hasClients) {
+      // The calendar comes up on this month.
+      currentDate = month;
+      return;
+    }
+    final page = pageForMonth(month);
+    final current = pages.page?.round() ?? pages.initialPage;
     if (page == current) return;
     if (animate && (page - current).abs() == 1) {
-      pageController.animateToPage(
+      pages.animateToPage(
         page,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
       );
     } else {
-      pageController.jumpToPage(page);
+      pages.jumpToPage(page);
     }
   }
+
+  /// Turns to [month], with the day it shows as selected.
+  void showMonth(DateTime month) =>
+      showDay(selectedDayIn(month), animate: false);
 
   void showToday({bool animate = true}) =>
       showDay(DateTime.now(), animate: animate);
@@ -276,7 +293,10 @@ class CalendarViewController extends GetxController {
         if (!isCurrentSession()) return;
       }
     }
-    yield shown(settled: true, failed: events == null);
+    yield shown(
+      settled: true,
+      failed: events == null || (withJobs && jobs == null),
+    );
   }
 
   /// The month's entries for the layers turned on. An event the app put on
@@ -352,14 +372,21 @@ class CalendarViewController extends GetxController {
     }
   }
 
+  /// The device's own events, or none when its calendar cannot be read: Duit's
+  /// events show regardless.
   Future<List<dcp.Event>> _readDeviceEvents(DateTime month) async {
     final deviceCalendar = Get.find<CalendarService>();
-    if (!await deviceCalendar.checkPermission()) return const [];
-    if (!_settings.includeDeviceEvents.value) return const [];
-    return deviceCalendar.retrieveEvents(
-      AppUtils.startOfMonth(month),
-      DateUtils.addMonthsToMonthDate(month, 1),
-    );
+    try {
+      if (!await deviceCalendar.checkPermission()) return const [];
+      if (!_settings.includeDeviceEvents.value) return const [];
+      return await deviceCalendar.retrieveEvents(
+        AppUtils.startOfMonth(month),
+        DateUtils.addMonthsToMonthDate(month, 1),
+      );
+    } catch (e, st) {
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      return const [];
+    }
   }
 
   String _monthKey(DateTime month) => '${month.year}-${month.month}';
@@ -438,7 +465,6 @@ class CalendarViewController extends GetxController {
   @override
   void onClose() {
     _authSubscription?.cancel();
-    pageController.dispose();
     super.onClose();
   }
 

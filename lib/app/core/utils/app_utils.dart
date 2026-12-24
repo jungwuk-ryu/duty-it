@@ -118,9 +118,11 @@ class AppUtils {
 
   static void showSnackBar(String content, {Widget? mainButton}) {
     final context = Get.context;
-    final colors = context?.colors ?? AppPalette.light;
-    final dark =
-        context != null && Theme.of(context).brightness == Brightness.dark;
+    // Before the first screen there is nowhere to show it, and GetX would hold
+    // back every later one after it.
+    if (context == null) return;
+    final colors = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     Get.showSnackbar(
       GetSnackBar(
         duration: const Duration(seconds: 2),
@@ -146,6 +148,13 @@ class AppUtils {
         mainButton: mainButton,
       ),
     );
+  }
+
+  /// Closes the page, sheet or dialog on top, with its [result]. [Get.back]
+  /// closes an open snackbar instead, leaving the page and its result behind.
+  static void back<T>({T? result}) {
+    final navigator = Get.key.currentState;
+    if (navigator != null && navigator.canPop()) navigator.pop<T>(result);
   }
 
   static DateTime startOfMonth(DateTime date) {

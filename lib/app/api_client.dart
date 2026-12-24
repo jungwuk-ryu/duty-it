@@ -57,7 +57,7 @@ class ApiClient extends GetConnect {
   // the account that initiated the operation, including anonymous requests.
   String? _requestUid() {
     final session = Zone.current[_requestSessionKey] as (String?, int)?;
-    if (session != _session) throw const _SessionChanged();
+    if (session != _session) throw _SessionChanged();
     return session?.$1;
   }
 
@@ -69,6 +69,8 @@ class ApiClient extends GetConnect {
     httpClient.timeout = const Duration(seconds: 15);
     httpClient.defaultContentType = 'application/json';
     httpClient.userAgent = buildUserAgent();
+    // Browsers send their own.
+    httpClient.sendUserAgent = !kIsWeb;
 
     httpClient.addRequestModifier<void>((request) async {
       final path = request.url.path;
@@ -79,7 +81,8 @@ class ApiClient extends GetConnect {
       final deviceRequest = path.contains('/v1/users/device/');
       // An account's first request, such as a list reloading the moment it
       // signs in, starts that account's login: sent anonymous, it would get
-      // a guest's answer, such as postings without their bookmarks.
+      // a guest's answer, such as postings without their bookmarks. So does
+      // the next one after a login that could not finish.
       if (uid != null &&
           uid != _tokenUid &&
           (deviceRequest || _loginUid != uid)) {
@@ -90,7 +93,7 @@ class ApiClient extends GetConnect {
       _requestUid();
       if (deviceRequest &&
           (uid == null || uid != _tokenUid || _token == null)) {
-        throw const _SessionChanged();
+        throw _SessionChanged();
       }
       request.headers.remove('Authorization');
       if (uid != null && uid == _tokenUid && _token != null) {
@@ -183,42 +186,19 @@ class ApiClient extends GetConnect {
   }) async {
     try {
       final session = _session;
+      // GetConnect's own limit ends where the answer begins, and would wait
+      // without end for the rest of one that stalls.
       final rp = await runZoned(
         reqFn,
         zoneValues: {_requestSessionKey: session},
-      );
+      ).timeout(httpClient.timeout * 4);
       if (_session != session) return RequestFail(null);
+      if (rp.statusCode == null) return _unanswered(rp.statusText);
       return _wrap<T>(rp, map);
     } on _SessionChanged {
       return RequestFail(null);
-    } on TimeoutException {
-      return RequestFail(
-        Response(
-          statusCode: 408,
-          statusText: 'Request Timeout',
-          bodyString: json.encode(
-            ServerFail(
-              code: 'TIMEOUT',
-              message: '요청 시간이 초과되었습니다.',
-              timestamp: DateTime.now(),
-            ).toJson(),
-          ),
-        ),
-      );
-    } on SocketException {
-      return RequestFail(
-        Response(
-          statusCode: 0,
-          statusText: 'Network Error',
-          bodyString: json.encode(
-            ServerFail(
-              code: 'NETWORK_ERROR',
-              message: '네트워크 연결을 확인해 주세요.',
-              timestamp: DateTime.now(),
-            ).toJson(),
-          ),
-        ),
-      );
+    } on TimeoutException catch (e) {
+      return _unanswered('$e');
     } catch (e, s) {
       if (kDebugMode) rethrow;
       FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
@@ -236,6 +216,52 @@ class ApiClient extends GetConnect {
         ),
       );
     }
+  }
+
+  /// Deletes what [path] names. What is gone already counts as deleted: it
+  /// went on another device, or the answer to an earlier try was lost.
+  Future<RequestResult<bool>> _delete(String path) async {
+    final result = await _send(
+      () => delete(path),
+      map: (rp) => rp.statusCode == HttpStatus.noContent,
+    );
+    return result is RequestFail &&
+            result.response?.statusCode == HttpStatus.notFound
+        ? RequestSuccess(true)
+        : result;
+  }
+
+  /// A request the server gave no answer to. GetConnect catches what stopped
+  /// it, and leaves only its text, [reason], in a response without a status.
+  static RequestFail _unanswered(String? reason) {
+    if (reason?.startsWith('TimeoutException') ?? false) {
+      return RequestFail(
+        Response(
+          statusCode: 408,
+          statusText: 'Request Timeout',
+          bodyString: json.encode(
+            ServerFail(
+              code: 'TIMEOUT',
+              message: '요청 시간이 초과되었습니다.',
+              timestamp: DateTime.now(),
+            ).toJson(),
+          ),
+        ),
+      );
+    }
+    return RequestFail(
+      Response(
+        statusCode: 0,
+        statusText: 'Network Error',
+        bodyString: json.encode(
+          ServerFail(
+            code: 'NETWORK_ERROR',
+            message: '네트워크 연결을 확인해 주세요.',
+            timestamp: DateTime.now(),
+          ).toJson(),
+        ),
+      ),
+    );
   }
 
   // ---------- Alarm ----------
@@ -293,15 +319,8 @@ class ApiClient extends GetConnect {
   }
 
   /// 알람 삭제 처리 (/alarms/{alarmId})
-  Future<RequestResult<bool>> deleteNotification(int alarmId) async {
-    return await _send(
-      () async => await delete('/v1/alarms/$alarmId'),
-      map: (rp) {
-        if (rp.statusCode == HttpStatus.noContent) return true;
-        return false;
-      },
-    );
-  }
+  Future<RequestResult<bool>> deleteNotification(int alarmId) =>
+      _delete('/v1/alarms/$alarmId');
 
   // ---------- Auth ----------
 
@@ -332,7 +351,11 @@ class ApiClient extends GetConnect {
 
     bool active() =>
         _currentUser()?.uid == user.uid && _loginAttempt == attempt;
-    if (fbToken == null || !active()) return RequestFail(null);
+    if (!active()) return RequestFail(null);
+    if (fbToken == null) {
+      _loginUid = null;
+      return RequestFail(null);
+    }
     final result = await _send<LoginResult>(
       () => post('/v1/auth/social', fbToken),
       map: (rp) => LoginResult.fromJson(json.decode(rp.bodyString!)),
@@ -344,9 +367,18 @@ class ApiClient extends GetConnect {
       final auth = Get.find<AuthService>();
       auth.appUser = result.data.user;
       await auth.syncAnalyticsUserId();
+    } else if (!_turnsAccountDown(result)) {
+      _loginUid = null;
     }
     return result;
   }
+
+  /// Whether the server refused the account, rather than could not answer for
+  /// now.
+  static bool _turnsAccountDown(RequestResult<LoginResult> result) =>
+      result is RequestFail &&
+      (result.response?.statusCode == HttpStatus.unauthorized ||
+          result.response?.statusCode == HttpStatus.forbidden);
 
   // ---------- User ----------
 
@@ -828,12 +860,8 @@ class ApiClient extends GetConnect {
     );
   }
 
-  Future<RequestResult<bool>> deleteSubscription(int subscriptionId) async {
-    return _send(
-      () async => await delete('/v1/subscriptions/$subscriptionId'),
-      map: (rp) => rp.statusCode == HttpStatus.noContent,
-    );
-  }
+  Future<RequestResult<bool>> deleteSubscription(int subscriptionId) =>
+      _delete('/v1/subscriptions/$subscriptionId');
 
   // ---------- Company ----------
 
@@ -962,13 +990,9 @@ class ApiClient extends GetConnect {
     if (refresh || uid != _tokenUid || _token == null) {
       final result = await loginAndRefreshToken();
       if (_currentUser()?.uid != uid) return null;
+      if (_turnsAccountDown(result)) return null;
       if (result case RequestFail(:final response)) {
-        final status = response?.statusCode;
-        if (status == HttpStatus.unauthorized ||
-            status == HttpStatus.forbidden) {
-          return null;
-        }
-        throw TokenUnavailableException(status);
+        throw TokenUnavailableException(response?.statusCode);
       }
     } else if (_loginUid == uid && _loginFuture != null) {
       await _loginFuture;
@@ -1114,9 +1138,9 @@ class ApiClient extends GetConnect {
   }
 }
 
-class _SessionChanged implements Exception {
-  const _SessionChanged();
-}
+/// Not an [Exception], which GetConnect would answer for as if the server
+/// could not be reached.
+class _SessionChanged extends Error {}
 
 /// Signing in could not finish for now, as without a connection or while
 /// the server was down. Asking again may work; signing in again is not
@@ -1144,9 +1168,11 @@ class RequestFail extends RequestResult<Never> {
   late final ServerFail? serverFail;
 
   RequestFail(this.response) {
-    if (response != null && response!.bodyString != null) {
+    final body = response?.bodyString;
+    // A 304, or a gateway's error, comes with nothing in it.
+    if (body != null && body.isNotEmpty) {
       try {
-        serverFail = ServerFail.fromJson(json.decode(response!.bodyString!));
+        serverFail = ServerFail.fromJson(json.decode(body));
       } catch (e, s) {
         if (kDebugMode) print(e);
         serverFail = null;

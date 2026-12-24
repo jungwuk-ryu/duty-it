@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,6 +14,24 @@ Finder findTextContaining(String text, {bool findRichText = false}) => _find(
   'text containing "$text"',
   findRichText: findRichText,
 );
+
+/// The font that the text found by [text] is drawn in.
+String? fontOf(WidgetTester tester, Finder text) => tester
+    .widget<RichText>(
+      find.descendant(of: text, matching: find.byType(RichText)),
+    )
+    .text
+    .style
+    ?.fontFamily;
+
+/// Whether the text found by [text] has the height its lines take, rather
+/// than being cut by a box too low for them.
+bool drawnWhole(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: text, matching: find.byType(RichText)),
+  );
+  return paragraph.size.height >= paragraph.textSize.height;
+}
 
 Finder _find(
   bool Function(String shown) matches,

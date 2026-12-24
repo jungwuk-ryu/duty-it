@@ -421,6 +421,9 @@ void main() {
     expect(headline('3교대 근무'), '3교대로 일해요');
     expect(headline('22:00~08:00', title: '간호사 모집(N keep)'), '나이트 전담이에요');
     expect(headline('09:00~18:00'), '오전 9시부터 오후 6시까지 일해요');
+    expect(headline('15:00~익일 08:00'), '오후 3시부터 오전 8시까지 일해요');
+    // The times alone would not tell that this takes a whole day.
+    expect(headline('격일 09:00~익일 09:00'), '오전 9시부터 다음 날 오전 9시까지 일해요');
     expect(
       headline('월~금 08:30~17:30, 토 08:30~13:00'),
       '오전 8시 30분부터 오후 5시 30분까지, 토요일에도 일해요',
@@ -434,6 +437,17 @@ void main() {
     expect(JobWorkHours.parse(''), isNull);
     expect(JobWorkHours.parse(' - '), isNull);
   });
+
+  test('a clinic\'s timetable is read as fast as any text', () {
+    // A page's table comes as one line, a cell after another.
+    final timetable =
+        '진료 시간표 ${'오전 ' * 16}${'오후 ' * 16}휴진\n'
+        '외래 간호사 09:00~18:00';
+    final watch = Stopwatch()..start();
+    final hours = parse(timetable);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(shifts(hours), ['09:00 – 18:00']);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('times are said the way people say them', () {
     expect(JobShift.spoken(7 * 60), '오전 7시');

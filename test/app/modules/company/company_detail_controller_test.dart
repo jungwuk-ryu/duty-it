@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/settings/models/notification_subscription.da
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
+import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,9 @@ class _Api extends ApiClient {
 
   /// Holds the company's answer until the test lets it through.
   Completer<void>? holdDetail;
+
+  /// Holds the postings' answer until the test lets it through.
+  Completer<void>? holdJobs;
   final jobPages = <RequestResult<JobPostingsResponse>>[];
   final jobRequests = <({String? cursor, int? companyId})>[];
   var bookmarked = false;
@@ -53,6 +57,7 @@ class _Api extends ApiClient {
     int? radiusKm,
   }) async {
     jobRequests.add((cursor: cursor, companyId: companyId));
+    await holdJobs?.future;
     return jobPages.isEmpty ? RequestFail(null) : jobPages.removeAt(0);
   }
 
@@ -279,6 +284,20 @@ void main() {
       expect(_bookmarked(controller), [false, true]);
     });
 
+    test('asked for before a bookmark was set still have it', () async {
+      final hold = api.holdJobs = Completer();
+      api.jobPages.add(_jobs([_job(1), _job(2)]));
+      final controller = open();
+      final load = controller.refreshJobs();
+      await pumpEventQueue();
+
+      controller.applyJobBookmark(2, true);
+      hold.complete();
+      await load;
+
+      expect(_bookmarked(controller), [false, true]);
+    });
+
     test(
       'follow a bookmark made on another screen, on each open page',
       () async {
@@ -317,6 +336,45 @@ void main() {
       await controller.toggleBookmark();
       expect(controller.company.value.isBookmarked, isFalse);
       expect(controller.company.value.bookmarkCount, 0);
+    });
+
+    test('counts a removal that is undone from its message', () async {
+      final actions = <SnackAction>[];
+      service = CompanyService(
+        api: () => api,
+        currentUid: () => 'nurse-a',
+        log: (_, _) {},
+        showMessage: (_, {mainButton}) {
+          if (mainButton is SnackAction) actions.add(mainButton);
+        },
+      );
+      api.bookmarked = true;
+      final controller = Get.put(
+        open(_fromList.copyWith(isBookmarked: true, bookmarkCount: 12)),
+      );
+      addTearDown(Get.reset);
+
+      await controller.toggleBookmark();
+      expect(controller.company.value.bookmarkCount, 11);
+
+      actions.single.onTap();
+      await pumpEventQueue();
+      expect(service.isBookmarked(controller.company.value), isTrue);
+      expect(controller.company.value.isBookmarked, isTrue);
+      expect(controller.company.value.bookmarkCount, 12);
+    });
+
+    test('counts from what the server said, not from a later tap', () async {
+      // Bookmarked in the list, whose count is from before that.
+      final listed = _fromList.copyWith(bookmarkCount: 12);
+      await service.toggleBookmark(listed, offerAlert: false);
+      final controller = Get.put(open(listed));
+      addTearDown(Get.reset);
+
+      await controller.toggleBookmark();
+
+      expect(controller.company.value.isBookmarked, isFalse);
+      expect(controller.company.value.bookmarkCount, 12);
     });
 
     test('leaves an unknown count unknown', () async {

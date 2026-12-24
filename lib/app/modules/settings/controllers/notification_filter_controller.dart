@@ -526,10 +526,18 @@ class NotificationFilterController extends GetxController {
       AppUtils.showSnackBar('알림 조건을 다시 불러온 뒤 저장해 주세요.');
       return;
     }
+    // A keyword still in the field is one of them. The button that turns the
+    // alerts off leaves it alone.
+    if (!willClearSubscriptions && keywordController.text.trim().isNotEmpty) {
+      addKeyword();
+      // It says why when the text cannot be a keyword.
+      if (keywordController.text.isNotEmpty) return;
+    }
     if (drafts.isEmpty && _existingSubscriptions.isEmpty) {
       AppUtils.showSnackBar('알림 받을 조건을 하나 이상 골라주세요.');
       return;
     }
+    final page = Get.currentRoute;
     isSaving.value = true;
     var changed = false;
 
@@ -614,7 +622,9 @@ class NotificationFilterController extends GetxController {
         }
       }
       if (!_sameOwner) return;
-      Get.back(result: true);
+      // Left meanwhile, it is closing already: the page below is not to go in
+      // its place.
+      if (Get.currentRoute == page) AppUtils.back();
       if (permission != null &&
           !permission.isGranted &&
           !permission.isProvisional) {

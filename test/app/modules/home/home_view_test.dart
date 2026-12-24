@@ -13,6 +13,7 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
+import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
@@ -40,12 +41,7 @@ import '../../../helpers/fake_firebase_auth.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {
   @override
-  Future<void> logEvent({
-    required String name,
-    Map<String, Object>? parameters,
-    List<AnalyticsEventItem>? items,
-    AnalyticsCallOptions? callOptions,
-  }) async {}
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
 class _Auth extends AuthService {
@@ -265,6 +261,22 @@ void main() {
     // The search moved with the list, on under the bar.
     expect(tester.getTopLeft(search).dy, searchTop - scroll.offset);
     expect(tester.getTopLeft(search).dy, lessThan(DuitTopAppBar.height));
+  });
+
+  testWidgets('a search left for a host loads the list once', (tester) async {
+    await pumpHome(tester);
+    final home = Get.find<HomeViewController>();
+    home.searchTextEditingController.text = '세미나';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final before = api.calls.length;
+
+    // The events under way, then those that ended.
+    home.showHostEvents(const Host(id: 60, name: '한국재활간호학회'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(home.searchQuery.value, isEmpty);
+    expect(api.calls, hasLength(before + 2));
   });
 
   group('a pull', () {

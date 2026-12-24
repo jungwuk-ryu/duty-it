@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -17,6 +18,9 @@ class JobDetailViewController extends GetxController {
   /// Whether the whole posting could not be loaded, and the page shows only
   /// what it was opened with.
   final RxBool loadFailed = false.obs;
+
+  /// Whether the posting has been taken down since the page's copy of it.
+  final RxBool isGone = false.obs;
 
   late final Rx<JobPosting> jobRx;
   bool _hasJob = false;
@@ -45,7 +49,7 @@ class JobDetailViewController extends GetxController {
     final company = this.company;
     if (company == null) return;
     if (companyContext == company.id) {
-      Get.back();
+      AppUtils.back();
       return;
     }
     CompanyDetailView.open(company);
@@ -57,8 +61,11 @@ class JobDetailViewController extends GetxController {
 
     final arguments = Get.arguments;
     if (arguments is! Map || arguments['jobRx'] is! Rx<JobPosting>) {
-      AppUtils.showSnackBar('채용 정보를 불러오지 못했습니다.');
-      Get.back();
+      // The page is only being built; it closes once it is up.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        AppUtils.showSnackBar('채용 정보를 불러오지 못했습니다.');
+        AppUtils.back();
+      });
       return;
     }
 
@@ -79,6 +86,7 @@ class JobDetailViewController extends GetxController {
   Future<void> loadJobDetail() async {
     isLoading.value = true;
     loadFailed.value = false;
+    isGone.value = false;
     // A bookmark toggled while the detail loads is newer than the response.
     var bookmarked = job.isBookmarked;
     var bookmarkTouched = false;
@@ -96,6 +104,8 @@ class JobDetailViewController extends GetxController {
         jobRx.value = bookmarkTouched
             ? detail.copyWith(isBookmarked: job.isBookmarked)
             : detail;
+      } else if (result is RequestFail && result.response?.statusCode == 404) {
+        isGone.value = true;
       } else {
         loadFailed.value = true;
       }

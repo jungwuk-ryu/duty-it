@@ -244,4 +244,106 @@ void main() {
     expect(seen.last, contains('추천은 심폐소생술 교육 이에요.'));
     expect(findTextContaining('volunteer', findRichText: true), findsNothing);
   });
+
+  testWidgets('small buttons wrap where larger text does not fit', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(320, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Column(
+            children: [
+              MemoryChip(onTap: () {}),
+              PillButton(label: '공고·행사가 실제와 달라요', onPressed: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a line between days wraps its date in larger text', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<double> height(double scale) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Column(
+              children: [TimeDivider(time: DateTime(2025, 12, 25, 23, 59))],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return tester.getSize(find.text('2025년 12월 25일 오후 11:59')).height;
+    }
+
+    final line = await height(1);
+    expect(await height(3), greaterThan(line * 3));
+  });
+
+  testWidgets('a notice is read across the screen in the largest text', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 780)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final asked = <String>[];
+    Future<void> show(double scale) => tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: NoticeView(
+            notice: const NoticePart(
+              level: 'error',
+              code: 'ASSISTANT_FAILED',
+              text: '답을 끝까지 만들지 못했어요.',
+            ),
+            question: '질문',
+            onAsk: asked.add,
+          ),
+        ),
+      ),
+    );
+    final text = find.text('답을 끝까지 만들지 못했어요.');
+    final button = find.text('다시 물어보기');
+
+    await show(1);
+    expect(tester.getCenter(button).dy, tester.getCenter(text).dy);
+
+    await show(3);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(text).width, greaterThan(200));
+    expect(
+      tester.getRect(button).top,
+      greaterThan(tester.getRect(text).bottom),
+    );
+    await tester.tap(button);
+    expect(asked, ['질문']);
+  });
 }

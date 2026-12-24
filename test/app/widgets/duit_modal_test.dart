@@ -62,7 +62,7 @@ class _Account extends AccountViewController {
   // ignore: must_call_super
   void onInit() {}
   @override
-  String getUserName() => '듀잇';
+  String? get nickname => '듀잇';
 }
 
 class _Calendar extends CalendarViewController {

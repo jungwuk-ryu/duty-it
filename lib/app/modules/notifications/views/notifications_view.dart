@@ -24,7 +24,7 @@ class NotificationsView extends GetView<NotificationsViewController> {
     final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
     return DuitDetailScaffold(
       title: const Text('알림'),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       actions: IconButton(
         tooltip: '알림 설정',
@@ -72,11 +72,19 @@ class NotificationsView extends GetView<NotificationsViewController> {
       // Keywords name the reason for a keyword alarm once they load.
       final subscriptions = controller.subscriptions.toList();
       final now = NotificationSummary.clock();
-      return NotificationListener<ScrollNotification>(
+      return NotificationListener<Notification>(
         onNotification: (notification) {
-          if (controller.hasNextPage &&
+          final metrics = switch (notification) {
+            ScrollNotification(:final metrics) => metrics,
+            // Alarms that do not fill the screen, as on a tab that few of
+            // them belong to, leave nothing to scroll.
+            ScrollMetricsNotification(:final metrics) => metrics,
+            _ => null,
+          };
+          if (metrics != null &&
+              controller.hasNextPage &&
               items.isNotEmpty &&
-              notification.metrics.extentAfter < 240) {
+              metrics.extentAfter < 240) {
             controller.fetchNotificationList();
           }
           return false;
@@ -198,22 +206,23 @@ class _NotificationTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      spacing: 8,
       children: [
-        for (final (index, (tab, name)) in const [
+        for (final (tab, name) in const [
           (NotificationTab.all, '전체'),
           (NotificationTab.event, '행사'),
           (NotificationTab.volunteer, '봉사'),
           (NotificationTab.job, '채용'),
-        ].indexed) ...[
-          if (index > 0) const SizedBox(width: 8),
-          CategoryTag(
-            compact: true,
-            name: name,
-            isSelected: selected == tab,
-            onTap: () => onSelected(tab),
+        ])
+          IntrinsicWidth(
+            child: CategoryTag(
+              compact: true,
+              name: name,
+              isSelected: selected == tab,
+              onTap: () => onSelected(tab),
+            ),
           ),
-        ],
       ],
     );
   }

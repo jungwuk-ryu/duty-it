@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/theme/app_system_ui.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:duty_it/app/core/utils/app_orientation.dart';
+import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
@@ -32,7 +33,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'app/routes/app_pages.dart';
 
@@ -197,8 +197,7 @@ void _handleUri(Uri uri) {
       uri.pathSegments.first == 'visitEvent') {
     final id = uri.pathSegments.length > 1 ? uri.pathSegments[1] : null;
     if (id != null && id.isNotEmpty) {
-      launchUrl(uri);
-
+      unawaited(WebPage.open(uri.toString()));
       FirebaseAnalytics.instance.logEvent(
         name: 'deep_link_visitEvent',
         parameters: {'id': id},

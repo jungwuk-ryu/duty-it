@@ -99,13 +99,15 @@ void main() {
     double textScale = 1,
     bool isLoading = false,
     bool hasFailed = false,
+    bool isGone = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = _DetailController(job)
       ..isLoading.value = isLoading
-      ..loadFailed.value = hasFailed;
+      ..loadFailed.value = hasFailed
+      ..isGone.value = isGone;
     await tester.pumpWidget(
       GetMaterialApp(
         theme: AppTheme.light,
@@ -485,6 +487,18 @@ void main() {
 
     await tester.tap(find.text('다시 시도'));
     expect(controller.loads, 1);
+  });
+
+  testWidgets('a posting taken down offers the way back, not a retry', (
+    tester,
+  ) async {
+    await open(tester, _bare, isGone: true);
+
+    expect(find.text('더 이상 볼 수 없는 공고예요.'), findsOneWidget);
+    expect(find.text('돌아가기'), findsOneWidget);
+    expect(find.text('다시 시도'), findsNothing);
+    expect(find.text('공고에 없음'), findsNothing);
+    expect(find.text('공고를 불러오지 못했어요'), findsOneWidget);
   });
 
   testWidgets('the list\'s copy keeps its answers when the rest fails', (

@@ -28,9 +28,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Auth extends GetxService implements AuthService {
-  _Auth(this.signedIn, this.signIn);
+  _Auth(this.signedIn, this.signIn, this.signOut);
   final bool Function() signedIn;
   final void Function() signIn;
+  final void Function() signOut;
 
   @override
   bool isLoggined() => signedIn();
@@ -39,6 +40,9 @@ class _Auth extends GetxService implements AuthService {
     signIn();
     return SocialLoginSuccess();
   }
+
+  @override
+  Future<void> logout() async => signOut();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -127,7 +131,7 @@ void main() {
   void bindServices() {
     if (!Get.isRegistered<AuthService>()) {
       Get.put<AuthService>(
-        _Auth(() => uid != null, () => uid = 'A'),
+        _Auth(() => uid != null, () => uid = 'A', () => uid = null),
         permanent: true,
       );
     }
@@ -267,6 +271,33 @@ void main() {
     expect(Get.currentRoute, Routes.LOGIN);
     expect(reads, 0);
     expect(permissions, 0);
+    await finish(tester);
+  });
+
+  testWidgets('a login the server fails can be tried again later', (
+    tester,
+  ) async {
+    loginSucceeds = false;
+    await mount(tester, NotificationFilterMode.event);
+    await tester.tap(find.text('일반 로그인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google로 계속하기'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.MAIN);
+
+    // The app is still a guest's, and the login screen does not close itself.
+    expect(Get.find<AuthService>().isLoggined(), isFalse);
+    loginSucceeds = true;
+    await tester.tap(find.text('일반 로그인'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.LOGIN);
+    await tester.tap(find.text('Google로 계속하기'));
+    await finishLogin(tester);
+    expect(Get.currentRoute, Routes.MAIN);
+    expect(Get.find<AuthService>().isLoggined(), isTrue);
     await finish(tester);
   });
 

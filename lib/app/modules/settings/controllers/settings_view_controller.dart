@@ -1,6 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/job/widgets/nearby/nearby_consent_sheet.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -30,11 +31,13 @@ class SettingsViewController extends GetxController {
   ApiClient get api => Get.find<ApiClient>();
   AppSettingsService get appSettingsService => Get.find<AppSettingsService>();
   AuthService get authService => Get.find<AuthService>();
-  bool get isSignedIn => authService.isLoggined();
-  bool get canManageNotifications => isSignedIn;
 
   // The account getters read the observable profile before the sign-in check,
   // so an Obx built on them always subscribes, even for a guest.
+
+  bool get isSignedIn =>
+      authService.appUser != null || authService.isLoggined();
+  bool get canManageNotifications => isSignedIn;
 
   /// The member's nickname; null for guests, while the profile loads, and
   /// for the API's "?" placeholder.
@@ -153,10 +156,7 @@ class SettingsViewController extends GetxController {
     }
   }
 
-  Future<void> openPrivacyPolicy() async {
-    if (await _launch(privacyPolicyUrl)) return;
-    AppUtils.showSnackBar('페이지를 열 수 없어요. 잠시 후 다시 시도해 주세요');
-  }
+  Future<void> openPrivacyPolicy() => WebPage.open(privacyPolicyUrl);
 
   Future toggleBookmarkNoti() async {
     HapticFeedback.mediumImpact();

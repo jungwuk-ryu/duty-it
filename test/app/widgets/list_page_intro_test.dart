@@ -3,6 +3,8 @@ import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/shown_text.dart';
+
 void main() {
   Future<void> pump(WidgetTester tester, ListPageIntro intro) async {
     tester.view.physicalSize = const Size(402, 874);
@@ -52,6 +54,21 @@ void main() {
       expect(selected, 1);
       expect(tabs(tester).index, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('grow with larger text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(
+        tester,
+        ListPageIntro.tabs(
+          tabs: const ['행사', '봉사'],
+          selectedTab: 0,
+          onTabSelected: (_) {},
+        ),
+      );
+
+      expect(drawnWhole(tester, find.text('행사')), isTrue);
     });
 
     testWidgets('follow a list switched from elsewhere', (tester) async {

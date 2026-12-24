@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
@@ -910,9 +911,13 @@ class _NodeBuilder {
         : null;
     Widget? leading;
     if (ordered) {
+      final side = math.max(
+        24.0,
+        MediaQuery.textScalerOf(context).scale(12) * 1.5,
+      );
       leading = Container(
-        width: 24,
-        height: 24,
+        width: side,
+        height: side,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: colors.fill, shape: BoxShape.circle),
         child: Text(
@@ -941,41 +946,33 @@ class _NodeBuilder {
         children: [
           if (leading != null) ...[leading, const SizedBox(width: 12)],
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppUtils.keepWords(title),
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.45,
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
-                  ),
-                ),
-                if (subtitle.isNotEmpty)
+            child: _WithTrailing(
+              trailing: trailing,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    AppUtils.keepWords(subtitle),
+                    AppUtils.keepWords(title),
                     style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: colors.muted,
+                      fontSize: _WithTrailing.titleSize,
+                      height: 1.45,
+                      fontWeight: FontWeight.w600,
+                      color: colors.text,
                     ),
                   ),
-              ],
-            ),
-          ),
-          if (trailing.isNotEmpty) ...[
-            const SizedBox(width: 10),
-            Text(
-              trailing,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.secondary,
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      AppUtils.keepWords(subtitle),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: colors.muted,
+                      ),
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
           if (onTap != null) ...[
             const SizedBox(width: 4),
             Icon(Icons.chevron_right_rounded, size: 18, color: colors.disabled),
@@ -1529,6 +1526,60 @@ DateTime? widgetInstant(String? raw) {
   }
 }
 
+/// A list row's texts with [trailing] at their end, or under them where it
+/// would leave them only a letter or two a line.
+class _WithTrailing extends StatelessWidget {
+  const _WithTrailing({required this.trailing, required this.child});
+
+  static const titleSize = 14.5;
+
+  final String trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (trailing.isEmpty) return child;
+    final style = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: AssistantColors.of(context).secondary,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final painter = TextPainter(
+          text: TextSpan(
+            text: trailing,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        const gap = 10.0;
+        final left = constraints.maxWidth - gap - painter.width;
+        painter.dispose();
+        if (left < scaler.scale(titleSize) * 5) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              child,
+              const SizedBox(height: 2),
+              Text(AppUtils.keepWords(trailing), style: style),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: child),
+            const SizedBox(width: gap),
+            Text(trailing, style: style),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Opens and closes its room as [shown] changes.
 class _Reveal extends StatelessWidget {
   const _Reveal({super.key, required this.shown, required this.child});
@@ -1749,25 +1800,27 @@ class WidgetButton extends StatelessWidget {
         ),
       ],
     );
+    final onTap = enabled
+        ? () {
+            HapticFeedback.lightImpact();
+            onPressed!();
+          }
+        : null;
     return Semantics(
       button: true,
       enabled: enabled,
       label: done ? doneText : label,
+      onTap: onTap,
       excludeSemantics: true,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
         opacity: onPressed == null && !done ? .45 : 1,
         child: Pressable(
-          onTap: enabled
-              ? () {
-                  HapticFeedback.lightImpact();
-                  onPressed!();
-                }
-              : null,
+          onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             curve: AssistantMotion.press,
-            height: 44,
+            constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: background,
@@ -1984,19 +2037,25 @@ class _WidgetCountdownState extends State<WidgetCountdown> {
                 style: number.copyWith(fontSize: 18, color: colors.muted),
               )
             else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (days > 0) ...[
-                    block('$days', '일'),
-                    const SizedBox(width: 14),
-                  ],
-                  block(two(hours), '시간'),
-                  const SizedBox(width: 14),
-                  block(two(minutes), '분'),
-                  const SizedBox(width: 14),
-                  block(two(seconds), '초'),
-                ],
+              // Half a row, as in a grid, is narrower than this.
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      if (days > 0) ...[
+                        block('$days', '일'),
+                        const SizedBox(width: 14),
+                      ],
+                      block(two(hours), '시간'),
+                      const SizedBox(width: 14),
+                      block(two(minutes), '분'),
+                      const SizedBox(width: 14),
+                      block(two(seconds), '초'),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),
@@ -2069,9 +2128,12 @@ class WidgetTabs extends StatelessWidget {
                                 HapticFeedback.selectionClick();
                                 onSelect(index);
                               },
-                              child: SizedBox(
-                                height: 36,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 36,
+                                ),
                                 child: Center(
+                                  heightFactor: 1,
                                   child: Text(
                                     label,
                                     maxLines: 1,

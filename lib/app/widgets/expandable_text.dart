@@ -41,14 +41,17 @@ class _ExpandableTextState extends State<ExpandableText> {
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         painter.dispose();
+        // Cut only where it can be opened: bold text, set on the phone, can
+        // take a line more than was measured.
+        final folded = overflows && !_expanded;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               widget.text,
               style: style,
-              maxLines: _expanded ? null : widget.lines,
-              overflow: _expanded ? null : TextOverflow.ellipsis,
+              maxLines: folded ? widget.lines : null,
+              overflow: folded ? TextOverflow.ellipsis : null,
             ),
             if (overflows)
               ReadMoreButton(

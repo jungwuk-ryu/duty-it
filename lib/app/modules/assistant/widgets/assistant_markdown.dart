@@ -143,14 +143,20 @@ class MarkdownParser {
   /// show as written.
   final RefNames? refs;
 
-  static final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+  static final _fence = RegExp(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})');
   static final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$');
   static final _closingHashes = RegExp(r'[ \t]+#+[ \t]*$');
   static final _rule = RegExp(r'^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$');
   static final _quote = RegExp(r'^ {0,3}>[ \t]?');
   static final _bullet = RegExp(r'^([ \t]*)([-*+•])[ \t]+(.*)$');
   static final _bulletEmpty = RegExp(r'^([ \t]*)([-*+•])[ \t]*$');
-  static final _number = RegExp(r'^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)$');
+
+  /// Not a date, as `2026. 12. 24.` or `12. 24.(목)` is written: as a list,
+  /// its first number would count up from line to line.
+  static final _number = RegExp(
+    r'^([ \t]*)(\d{1,3})'
+    r'(\)|\.(?![ \t]+\d{1,2}(?:\.(?!\d)| ?\([월화수목금토일]\))))[ \t]+(.*)$',
+  );
   static final _tableSeparator = RegExp(
     r'^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$',
   );
@@ -162,6 +168,11 @@ class MarkdownParser {
         .split('\n');
     return _blocks(lines, atEnd: open);
   }
+
+  /// The marks that open a block of code on [line], if one opens there. Code
+  /// that closes on the line it opens on, as ```` ```a``` ````, is part of
+  /// the text around it.
+  static String? fence(String line) => _fence.firstMatch(line)?.group(1);
 
   static bool _restBlank(List<String> lines, int from) {
     for (var i = from; i < lines.length; i++) {
@@ -181,14 +192,13 @@ class MarkdownParser {
         i++;
         continue;
       }
-      final fence = _fence.firstMatch(line);
-      if (fence != null) {
-        final marker = fence.group(1)!;
+      final marker = fence(line);
+      if (marker != null) {
         final body = <String>[];
         i++;
         while (i < lines.length) {
           final current = lines[i];
-          if (current.trimLeft().startsWith(marker[0] * marker.length)) {
+          if (current.trimLeft().startsWith(marker)) {
             i++;
             break;
           }
@@ -324,12 +334,16 @@ class MarkdownParser {
     final ordered = first.$2;
     final items = <List<String>>[];
     var contentIndent = first.$5;
+    var number = first.$3;
     var i = start;
     while (i < lines.length) {
       final line = lines[i];
       final item = _listItem(line);
       if (item != null && item.$1 <= indent + 1 && item.$1 + 1 >= indent) {
         if (item.$2 != ordered) break;
+        // Numbers that skip, as of questions picked out, stay as written.
+        if (ordered && item.$3 != number && item.$3 != number + 1) break;
+        number = item.$3;
         items.add([item.$4]);
         contentIndent = item.$5;
         i++;
@@ -478,6 +492,20 @@ class MarkdownParser {
 
   static const _escapable = r'\`*_{}[]()#+-.!|~>';
 
+  /// A `*` that multiplies, as in `60*20` or `5mg*3회`.
+  static final _times = RegExp(
+    r'(?<=[0-9)][\p{L}%/]{0,4})\*(?=[0-9])|(?<=[0-9)])\*(?=\()',
+    unicode: true,
+  );
+
+  /// The one way to break a line within a table's cell, and its start while
+  /// it is being written.
+  static final _lineBreak = RegExp(r'<br\s*/?>\n?', caseSensitive: false);
+  static final _lineBreakSoFar = RegExp(
+    r'<(?:b(?:r\s*/?)?)?$',
+    caseSensitive: false,
+  );
+
   /// Reads the bold, italic, code, strikethrough and links in [text]. With
   /// [open], [text] is still being written.
   List<MdRun> inline(String text, {bool open = false}) {
@@ -547,6 +575,15 @@ class MarkdownParser {
           continue;
         }
       }
+      if (char == '<') {
+        final match = _lineBreak.matchAsPrefix(text, i);
+        if (match != null) {
+          buffer.write('\n');
+          i = match.end;
+          continue;
+        }
+        if (open && _lineBreakSoFar.matchAsPrefix(text, i) != null) break;
+      }
       if (char == '*' || char == '_' || char == '~') {
         var count = 1;
         while (i + count < text.length && text[i + count] == char) {
@@ -559,6 +596,11 @@ class MarkdownParser {
         }
         final before = i == 0 ? ' ' : text[i - 1];
         final after = i + count >= text.length ? ' ' : text[i + count];
+        if (count == 1 && _times.matchAsPrefix(text, i) != null) {
+          buffer.write(char);
+          i++;
+          continue;
+        }
         var canOpen = !_isSpace(after);
         var canClose = !_isSpace(before);
         if (char == '_') {
@@ -669,9 +711,20 @@ class MarkdownParser {
   /// is arriving an opener applies to the rest of it.
   void _pair(List<_Token> tokens, bool open) {
     final stack = <_Token>[];
-    for (final token in tokens) {
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
       if (token.kind != _Kind.delimiter) continue;
       if (token.canClose) {
+        // Of the two marks of a `***`, the one that opened last closes first.
+        final next = tokens.elementAtOrNull(i + 1);
+        if (next != null &&
+            next.kind == _Kind.delimiter &&
+            next.text != token.text &&
+            next.text == stack.lastOrNull?.text) {
+          tokens[i] = next;
+          tokens[i + 1] = token;
+          token = next;
+        }
         final at = stack.lastIndexWhere((open) => open.text == token.text);
         if (at >= 0) {
           final opener = stack[at];

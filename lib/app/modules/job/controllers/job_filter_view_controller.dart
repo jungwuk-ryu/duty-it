@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
@@ -194,7 +195,7 @@ class JobFilterViewController extends GetxController {
   void apply() {
     service.updateFilter(filter);
     final distance = _scope.distance;
-    Get.back(
+    AppUtils.back(
       result: distance == null
           ? true
           : JobFilterDistance(nearby: isNearby, radiusKm: radiusKm),

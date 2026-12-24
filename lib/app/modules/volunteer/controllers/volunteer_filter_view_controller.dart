@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
 import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
@@ -67,7 +68,7 @@ class VolunteerFilterViewController extends GetxController {
 
   void apply() {
     service.updateFilter(draft);
-    Get.back(result: true);
+    AppUtils.back(result: true);
   }
 
   static Set<T> _toggled<T>(Set<T> values, T value) {

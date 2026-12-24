@@ -243,6 +243,11 @@ enum KoreanParticle {
   static func topic(_ word: String) -> String {
     endsWithConsonant(word).map { $0 ? "은" : "는" } ?? "은(는)"
   }
+
+  /// 이에요 or 예요, which ends a sentence Siri says aloud.
+  static func copula(_ word: String) -> String {
+    endsWithConsonant(word) == false ? "예요" : "이에요"
+  }
 }
 
 /// A title as said in a sentence: quoted, and short enough to hear.
@@ -350,9 +355,16 @@ struct DuitEvent: Hashable, Sendable {
     return DuitFormat.daysUntil(finishesAt, now: now) < 0
   }
 
+  /// Whether applications are over. A deadline at midnight, or the minute
+  /// before it, stands for its whole day, as it does on the widgets.
+  func isRecruitmentOver(now: Date) -> Bool {
+    guard let end = recruitmentEndAt else { return false }
+    return now >= DuitWidgetDate(kind: .closes, at: end).passesAt
+  }
+
   /// Whether applications are open now.
   func isRecruiting(now: Date = Date()) -> Bool {
-    guard let end = recruitmentEndAt, now < end else { return false }
+    guard recruitmentEndAt != nil, !isRecruitmentOver(now: now) else { return false }
     return recruitmentStartAt.map { $0 <= now } ?? true
   }
 
@@ -370,7 +382,7 @@ struct DuitEvent: Hashable, Sendable {
   /// What matters most about it now, in a few words.
   func statusText(now: Date = Date()) -> String {
     if isFinished(now: now) { return "종료된 행사" }
-    if let end = recruitmentEndAt, now < end {
+    if let end = recruitmentEndAt, !isRecruitmentOver(now: now) {
       if let open = recruitmentStartAt, now < open {
         return "\(DuitFormat.day(open, now: now)) 모집 시작"
       }
@@ -618,6 +630,8 @@ struct DuitAlarm: Hashable, Sendable {
   var isRead: Bool
   var event: DuitEvent?
   var job: DuitJobPosting?
+  /// The title of the volunteer program it is about.
+  var programTitle: String?
   var createdAt: Date?
 
   init?(json: Any?) {
@@ -630,6 +644,8 @@ struct DuitAlarm: Hashable, Sendable {
     isRead = DuitJSON.bool(object["isRead"]) ?? true
     event = DuitEvent(json: object["event"] ?? target?["event"])
     job = DuitJobPosting(json: object["jobPosting"] ?? target?["jobPosting"])
+    let program = DuitJSON.object(object["volunteerProgram"] ?? target?["volunteerProgram"])
+    programTitle = DuitJSON.string(program?["title"])
     createdAt = DuitTime.parse(object["createdAt"])
   }
 
@@ -642,11 +658,16 @@ struct DuitAlarm: Hashable, Sendable {
     case "EVENT_SUBSCRIPTION_KEYWORD", "EVENT_SUBSCRIPTION_HOST", "EVENT_SUBSCRIPTION_TYPE":
       return "새 행사"
     case "JOB_SUBSCRIPTION_KEYWORD", "JOB_SUBSCRIPTION_COMPANY": return "새 채용공고"
+    case "VOLUNTEER_SUBSCRIPTION_ORGANIZATION", "VOLUNTEER_SUBSCRIPTION_KEYWORD",
+      "VOLUNTEER_SUBSCRIPTION_REGION":
+      return "새 봉사"
+    case "VOLUNTEER_RECRUITMENT_END": return "모집 마감"
+    case "VOLUNTEER_RECRUITMENT_START": return "모집 재개"
     default: return "새 알림"
     }
   }
 
-  var title: String { event?.title ?? job?.title ?? "새 알림이 있어요" }
+  var title: String { event?.title ?? job?.title ?? programTitle ?? "새 알림이 있어요" }
 }
 
 // MARK: - Alarm conditions

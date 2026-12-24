@@ -89,6 +89,63 @@ void main() {
     });
   });
 
+  group('a request after signing in failed', () {
+    late HttpServer server;
+    late List<int> logins;
+    late List<String?> headers;
+    late ApiClient api;
+
+    /// Signs in as the app starts, which the server answers with [status].
+    Future<void> start(int status) async {
+      logins = [];
+      headers = [];
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+      server.listen((request) async {
+        final response = request.response;
+        response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/v1/auth/social') {
+          logins.add(response.statusCode = logins.isEmpty ? status : 200);
+          response.write(
+            response.statusCode == 200
+                ? '{"accessToken":"access","user":{"id":1}}'
+                : '{"code":"X","message":"no","timestamp":"2026-12-21"}',
+          );
+        } else {
+          headers.add(request.headers.value(HttpHeaders.authorizationHeader));
+          response.write('{"isBookmarked":true}');
+        }
+        await response.close();
+      });
+      Get.put<AuthService>(_Auth());
+      api = ApiClient(currentFirebaseUser: () => _User('A'))..onInit();
+      expect(await api.loginAndRefreshToken(), isA<RequestFail>());
+      expect(logins, [status]);
+    }
+
+    tearDown(() async {
+      Get.reset();
+      await server.close(force: true);
+    });
+
+    test(
+      'for now signs in again rather than going out as a guest\'s',
+      () async {
+        await start(503);
+        await Future.wait([api.toggleBookmark(7), api.toggleBookmark(8)]);
+        expect(headers, ['Bearer access', 'Bearer access']);
+        expect(logins, [503, 200]);
+      },
+    );
+
+    test('for good goes out as a guest\'s', () async {
+      await start(403);
+      await api.toggleBookmark(7);
+      expect(headers, [null]);
+      expect(logins, [403]);
+    });
+  });
+
   for (final nextUid in ['A', 'B']) {
     test(
       'a delayed 401 cannot replay a bookmark after signing in again as $nextUid',

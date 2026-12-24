@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
@@ -8,12 +10,17 @@ import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_views.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_chart.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_support.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -418,6 +425,75 @@ void main() {
     });
   });
 
+  group('WidgetSvg', () {
+    /// A square of [color]; one with many [parts] takes a while to read.
+    String square(String color, {int parts = 0}) =>
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '${'<path d="M0 0L1 1"/>' * parts}'
+        '<rect width="10" height="10" fill="$color"/></svg>';
+
+    /// The color in the middle of the drawing under [key].
+    Future<int> shown(WidgetTester tester, Key key) async {
+      final color = await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(find.byKey(key))
+            .toImage();
+        final pixels = (await image.toByteData())!;
+        final middle = image.width * (image.height ~/ 2) + image.width ~/ 2;
+        image.dispose();
+        return pixels.getUint32(middle * 4) >> 8;
+      });
+      return color!;
+    }
+
+    testWidgets('keeps the drawing its values went back to', (tester) async {
+      const first = ValueKey('first');
+      const second = ValueKey('second');
+      final red = square('#ff0000');
+      final green = square('#00ff00', parts: 300);
+      Future<void> draw(Map<Key, String> drawings) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Column(
+              children: [
+                for (final MapEntry(:key, value: svg) in drawings.entries)
+                  RepaintBoundary(
+                    key: key,
+                    child: WidgetSvg(
+                      svg: svg,
+                      alt: '그림',
+                      height: 100,
+                      animate: false,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await draw({first: red});
+      expect(await shown(tester, first), 0xff0000);
+
+      // On to one that is still being read, and back before it is. Another
+      // reads the same one, to tell when it has been.
+      await draw({first: green, second: green});
+      await draw({first: red, second: green});
+      var read = false;
+      for (var i = 0; i < 100 && !read; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        read = await shown(tester, second) == 0x00ff00;
+      }
+      expect(read, isTrue);
+
+      expect(await shown(tester, first), 0xff0000);
+    });
+  });
+
   group('QuizData', () {
     test('leaves out questions that cannot be answered', () {
       final quiz = QuizData.read({
@@ -538,6 +614,177 @@ void main() {
         findTextContaining('volunteer:288', findRichText: true),
         findsNothing,
       );
+    });
+
+    testWidgets('a countdown fits beside something else on a phone', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_left',
+        'root': {
+          'type': 'grid',
+          'columns': 2,
+          'children': [
+            {'type': 'countdown', 'to': '2099-12-31T09:00', 'label': '마감까지'},
+            {'type': 'text', 'value': '오른쪽'},
+          ],
+        },
+      });
+      expect(tester.takeException(), isNull);
+      expect(find.text('시간'), findsOneWidget);
+    });
+
+    testWidgets("a slider's ends fit under it in the largest text", (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 640)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_rate',
+        'state': {'rate': 60},
+        'root': {
+          'type': 'slider',
+          'bind': 'rate',
+          'min': 10,
+          'max': 1000,
+          'unit': ' mL/h',
+        },
+      });
+      expect(tester.takeException(), isNull);
+      final slider = tester.getRect(find.byType(Slider));
+      expect(tester.getRect(find.text('10 mL/h')).left, slider.left);
+      expect(tester.getRect(find.text('1000 mL/h')).right, slider.right);
+    });
+
+    testWidgets('a long value in a list goes under the title', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Map<String, dynamic> row(String trailing) => {
+        'root': {
+          'type': 'list',
+          'items': [
+            {
+              'title': '서류 접수',
+              'subtitle': '홈페이지',
+              'trailing': trailing,
+              'icon': 'calendar',
+            },
+          ],
+        },
+      };
+
+      await pump(tester, row('D-7'));
+      final title = tester.getRect(findText('서류 접수'));
+      var trailing = tester.getRect(findText('D-7'));
+      expect(trailing.left, greaterThan(title.right));
+
+      await pump(tester, row('2026년 12월 31일 18:00까지'));
+      trailing = tester.getRect(findText('2026년 12월 31일 18:00까지'));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(findText('서류 접수')).height,
+        title.height,
+        reason: 'the title is not squeezed into a column',
+      );
+      expect(
+        trailing.top,
+        greaterThanOrEqualTo(tester.getRect(findText('홈페이지')).bottom),
+      );
+    });
+
+    testWidgets('buttons, choices and numbers grow with larger text', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 2400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> show() => pump(tester, {
+        'v': 1,
+        'id': 'w_large',
+        'state': {'shift': 'day'},
+        'root': {
+          'type': 'column',
+          'children': [
+            {
+              'type': 'button',
+              'label': '계산',
+              'action': {'type': 'share', 'text': '계산'},
+            },
+            {
+              'type': 'choice',
+              'bind': 'shift',
+              'style': 'segmented',
+              'options': [
+                {'label': '낮', 'value': 'day'},
+                {'label': '밤', 'value': 'night'},
+              ],
+            },
+            {
+              'type': 'tabs',
+              'tabs': [
+                {
+                  'label': '앞',
+                  'children': [
+                    {'type': 'text', 'value': '앞쪽'},
+                  ],
+                },
+                {
+                  'label': '뒤',
+                  'children': [
+                    {'type': 'text', 'value': '뒤쪽'},
+                  ],
+                },
+              ],
+            },
+            {
+              'type': 'list',
+              'ordered': true,
+              'items': [
+                {'title': '손 씻기'},
+              ],
+            },
+            {
+              'type': 'entity_list',
+              'items': [
+                {'ref': 'course:3'},
+              ],
+            },
+          ],
+        },
+        'entities': {
+          'course:3': {'kind': 'course', 'id': 3, 'title': '정맥주사 실무 과정'},
+        },
+      });
+      await show();
+      final sizes = {
+        for (final label in ['계산', '낮', '앞', '1', '상세 페이지 열기'])
+          label: tester.getSize(find.text(label)).height,
+      };
+
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show();
+      expect(tester.takeException(), isNull);
+      for (final label in sizes.keys) {
+        expect(drawnWhole(tester, find.text(label)), isTrue, reason: label);
+        expect(
+          tester.getSize(find.text(label)).height,
+          greaterThan(sizes[label]! * 3),
+        );
+      }
     });
 
     testWidgets('draws every kind of node without failing', (tester) async {
@@ -932,6 +1179,249 @@ void main() {
       });
     });
 
+    testWidgets('small cards are as tall as the longest reason needs', (
+      tester,
+    ) async {
+      const reason = '집에서 가깝고 3교대가 없어서 신규에게 부담이 적고, 교육 기간이 길어 적응하기 좋아요';
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'entity_list',
+          'layout': 'carousel',
+          'items': [
+            {'ref': 'job:1', 'note': reason},
+            {'ref': 'job:2', 'note': '가까워요'},
+          ],
+        },
+        'entities': {
+          'job:1': {
+            'title': '2026년 하반기 신규 간호사 및 경력 간호사 공개채용 공고',
+            'companyName': '듀잇병원',
+            'employmentType': '정규직',
+          },
+          'job:2': {'title': '병동 간호사'},
+        },
+      });
+
+      expect(tester.takeException(), isNull);
+      Rect card(String text) => tester.getRect(
+        find
+            .ancestor(of: findText(text), matching: find.byType(Container))
+            .first,
+      );
+      expect(
+        tester.getRect(findText(reason)).bottom,
+        lessThan(card(reason).bottom),
+      );
+      expect(card('가까워요').height, card(reason).height);
+    });
+
+    testWidgets('a long name in a chart\'s legend goes on to the next line', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(360, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'chart',
+          'kind': 'bar',
+          'labels': ['1월', '2월'],
+          'series': [
+            {
+              'name': '서울특별시 상급종합병원 신규 간호사 평균 초봉 (수당과 상여금을 모두 더하고 세금을 떼기 전)',
+              'values': [3, 5],
+            },
+            {
+              'name': '전국 평균',
+              'values': [2, 4],
+            },
+          ],
+        },
+      });
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("a chart's text is in the app's font", (tester) async {
+      await (FontLoader(
+        FontFamily.pretendard,
+      )..addFont(rootBundle.load(Assets.fonts.pretendardRegular))).load();
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'chart',
+          'kind': 'bar',
+          'labels': ['1월', '2월'],
+          'series': [
+            {
+              'name': '공고',
+              'values': [10, 20],
+            },
+          ],
+        },
+      });
+      final texts = <ui.Paragraph>[];
+      expect(
+        find.descendant(
+          of: find.byType(WidgetChart),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..everything((method, arguments) {
+          if (method == #drawParagraph) {
+            texts.add(arguments[0] as ui.Paragraph);
+          }
+          return true;
+        }),
+      );
+      expect(texts, isNotEmpty);
+      for (final text in texts) {
+        // Each starts with a digit: narrow, where the font of tests has
+        // squares for every letter.
+        final digit = text.getGlyphInfoAt(0)!.graphemeClusterLayoutBounds;
+        expect(digit.width, lessThan(digit.height * .8));
+      }
+    });
+
+    testWidgets('a line with a value missing is filled only under itself', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'chart',
+          'kind': 'line',
+          'labels': ['1월', '2월', '3월', '4월', '5월'],
+          'series': [
+            {
+              'name': '공고',
+              'values': [10, 14, null, 6, 20],
+            },
+          ],
+        },
+      });
+      final fills = <Path>[];
+      expect(
+        find.descendant(
+          of: find.byType(WidgetChart),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..everything((method, arguments) {
+          if (method == #drawPath && (arguments[1] as Paint).shader != null) {
+            fills.add(arguments[0] as Path);
+          }
+          return true;
+        }),
+      );
+      final fill = fills.single;
+      final bounds = fill.getBounds();
+
+      /// Whether it is filled at the foot of the chart, [month] months in.
+      bool filledAt(double month) => fill.contains(
+        Offset(bounds.left + bounds.width * month / 4, bounds.bottom - 1),
+      );
+      expect(filledAt(.5), isTrue);
+      expect(filledAt(1.5), isFalse);
+      expect(filledAt(2), isFalse);
+      expect(filledAt(2.5), isFalse);
+      expect(filledAt(3.5), isTrue);
+    });
+
+    testWidgets('reads what a checklist says about an item', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'checklist',
+          'bind': 'done',
+          'items': [
+            {'id': 'c1', 'label': '서류'},
+            {'id': 'c2', 'label': '면접', 'description': '복장 확인'},
+          ],
+        },
+      });
+      expect(find.bySemanticsLabel('서류'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('면접, 복장 확인')),
+        isSemantics(
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets("a checklist is in the app's font", (tester) async {
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'checklist',
+          'bind': 'done',
+          'items': [
+            {'id': 'c1', 'label': '서류'},
+          ],
+        },
+      });
+
+      expect(fontOf(tester, find.text('서류')), FontFamily.pretendard);
+    });
+
+    testWidgets('choices, answers and buttons can be pressed by voice', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Map<String, dynamic> choice(String bind, String style, String label) => {
+        'type': 'choice',
+        'bind': bind,
+        'style': style,
+        'options': [
+          {'label': label, 'value': 1},
+          {'label': '$label 아님', 'value': 2},
+        ],
+      };
+      await pump(tester, {
+        'v': 1,
+        'state': {'shift': 2, 'ward': 2, 'years': 2, 'count': 0},
+        'root': {
+          'type': 'column',
+          'children': [
+            choice('shift', 'chips', '나이트'),
+            choice('ward', 'buttons', '중환자실'),
+            choice('years', 'radio', '신규'),
+            {
+              'type': 'quiz',
+              'questions': [
+                {
+                  'prompt': '정상 체온은?',
+                  'choices': [
+                    {'label': '36.5도', 'value': 1},
+                    {'label': '40도', 'value': 2},
+                  ],
+                  'answer': 1,
+                },
+              ],
+            },
+            {
+              'type': 'button',
+              'label': '더하기',
+              'action': {'type': 'set', 'key': 'count', 'expr': 'count + 1'},
+            },
+            {'type': 'text', 'value': '{{shift}}{{ward}}{{years}}{{count}}'},
+          ],
+        },
+      });
+      expect(findText('2220'), findsOneWidget);
+      for (final label in ['나이트', '중환자실', '신규', '36.5도', '더하기']) {
+        tester.semantics.tap(find.semantics.byLabel(label));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(findText('1111'), findsOneWidget);
+      expect(find.bySemanticsLabel('36.5도, 정답'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('a switch is one of its own that a screen reader can use', (
       tester,
     ) async {
@@ -1121,6 +1611,41 @@ void main() {
       expect(findTextContaining('성인 맥박은 분당 60~100회다'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(findText('정답 2 · 오답 0'), findsOneWidget);
+    });
+
+    testWidgets('tapping on to the next question twice passes over none', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'id': 'w_three',
+        'root': {
+          'type': 'quiz',
+          'questions': [
+            for (var i = 1; i <= 3; i++)
+              {
+                'id': 'q$i',
+                'prompt': '문제 $i',
+                'choices': [
+                  {'label': 'O', 'value': true},
+                  {'label': 'X', 'value': false},
+                ],
+                'answer': true,
+              },
+          ],
+        },
+      });
+      await tester.tap(findText('○'));
+      await tester.pumpAndSettle();
+
+      final next = tester.getCenter(findText('다음 문제'));
+      await tester.tapAt(next);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(next);
+      await tester.pumpAndSettle();
+
+      expect(findText('2 / 3'), findsOneWidget);
+      expect(findText('Q2. 문제 2'), findsOneWidget);
     });
 
     testWidgets('no widget says the AI made it: the chat already does', (

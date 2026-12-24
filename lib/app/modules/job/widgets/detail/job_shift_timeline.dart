@@ -126,9 +126,7 @@ class _ShiftName extends StatelessWidget {
     final colors = context.colors;
     final name = shift.name.isEmpty ? '출퇴근' : shift.name;
     return Semantics(
-      label:
-          '$name, ${JobShift.spoken(shift.start)}부터 '
-          '${JobShift.spoken(shift.end)}까지',
+      label: '$name, ${shift.spokenRange}',
       excludeSemantics: true,
       // Large text sets the hours under the name.
       child: Wrap(

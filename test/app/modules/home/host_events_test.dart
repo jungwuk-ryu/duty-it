@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
+import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -107,14 +108,20 @@ class _Api extends ApiClient {
     return response.future;
   }
 
-  void complete(int index, List<Event> events) {
+  @override
+  Future<RequestResult<List<AppNotification>>> getNotificationList(
+    int page, {
+    int size = 10,
+  }) async => RequestSuccess([]);
+
+  void complete(int index, List<Event> events, {String? next}) {
     responses[index].complete(
       RequestSuccess(
         EventsResponse(
           events: events,
-          pageInfo: const EventsPageInfo(
-            hasNext: false,
-            nextCursor: null,
+          pageInfo: EventsPageInfo(
+            hasNext: next != null,
+            nextCursor: next,
             pageSize: 5,
           ),
         ),
@@ -235,6 +242,90 @@ void main() {
       expect(api.requests.map((request) => request.finished), [false, true]);
     },
   );
+
+  test('a list that a refresh shows to have ended takes no more', () async {
+    filters.updateFilter(const SearchFilter(showEnded: false));
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [const Event(id: 1), const Event(id: 2)], next: 'next');
+    await first;
+
+    // Scrolled to the end while the list, still shown, is fetched again.
+    final refresh = controller.onPullToRefresh();
+    final more = controller.fetchNextPage();
+    await pumpEventQueue();
+    api.complete(1, [const Event(id: 1)]);
+    await refresh;
+    await pumpEventQueue();
+    expect(api.requests, hasLength(2));
+    await more;
+    expect(controller.pagingState.pages!.single.single.eventRx.value.id, 1);
+  });
+
+  test(
+    'a refresh that fails leaves the ended events where they were',
+    () async {
+      final first = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)]);
+      await first;
+      final ended = controller.fetchNextPage();
+      await pumpEventQueue();
+      api.complete(1, [const Event(id: 2)], next: 'ended-2');
+      await ended;
+
+      // The snackbar that says so in debug builds needs an app; none runs.
+      await runZonedGuarded(() async {
+        final refresh = controller.onPullToRefresh();
+        await pumpEventQueue();
+        api.responses.last.complete(RequestFail(null));
+        await refresh;
+      }, (_, _) {});
+
+      unawaited(controller.fetchNextPage());
+      await pumpEventQueue();
+      expect(api.requests.last.cursor, 'ended-2');
+      expect(api.requests.last.finished, isTrue);
+    },
+  );
+
+  test('a page asked for before a bookmark was set still has it', () async {
+    final load = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    // On a page of its own, such as the event's details.
+    controller.applyEventBookmark(2, true);
+    api.complete(0, [const Event(id: 1), const Event(id: 2)]);
+    await load;
+    expect(
+      [
+        for (final card in controller.pagingState.pages!.single)
+          card.eventRx.value.isBookmarked,
+      ],
+      [false, true],
+    );
+  });
+
+  test('the next launch starts with the bookmarks as they are now', () async {
+    final load = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [
+      const Event(id: 1),
+      const Event(id: 2, isBookmarked: true),
+      const Event(id: 3, isBookmarked: true),
+    ]);
+    await load;
+    controller
+      ..applyEventBookmark(1, true)
+      ..applyEventBookmark(2, false);
+    await pumpEventQueue();
+    expect(
+      [
+        for (final event in HomeViewCache().getEvents(null)!.events)
+          event.isBookmarked,
+      ],
+      [true, false, true],
+    );
+  });
 
   test('open applications do not enter finished pagination or reuse a general cached page', () async {
     await HomeViewCache().saveEvents(
@@ -414,6 +505,14 @@ void main() {
       expect(find.bySemanticsLabel('${host.name}의 행사 목록 보기'), findsOneWidget);
       await tester.tap(find.text(host.name));
       expect(tapped, isTrue);
+
+      // One without a list of events only names the organizer.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: EventHostCard(host: host)),
+        ),
+      );
+      expect(find.bySemanticsLabel(host.name), findsOneWidget);
       semantics.dispose();
     },
   );

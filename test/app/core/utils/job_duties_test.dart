@@ -95,6 +95,15 @@ void main() {
     });
   });
 
+  test('a date at the start of a line keeps its month', () {
+    String line(String text) => '${JobDuties.parse(text)!.lines.single}';
+    expect(line('12. 31.(목) 서류 마감'), 'plain(12. 31.(목) 서류 마감)');
+    expect(line('12. 24(목) 면접'), 'plain(12. 24(목) 면접)');
+    expect(line('12. 24시간 당직'), 'heading(24시간 당직)');
+    // Which of these is the list's number cannot be told, so all stay.
+    expect(line('1. 12. 31.까지 접수'), 'plain(1. 12. 31.까지 접수)');
+  });
+
   test('nothing is read from nothing', () {
     expect(JobDuties.parse(' \r\n- '), isNull);
   });

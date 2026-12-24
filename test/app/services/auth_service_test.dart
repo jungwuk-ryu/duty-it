@@ -95,6 +95,21 @@ void main() {
     expect(loadCount, 0);
   });
 
+  test('the sign-in service comes from Firebase when none is stored', () async {
+    auth.signInAs('A', provider: 'apple.com');
+    final service = Get.put(
+      AuthService(
+        firebaseAuth: auth,
+        storageFactory: (_) => GetStorage(authBoxName),
+        analyticsUserIdSetter: (_) async {},
+      ),
+    );
+    expect(service.getLastUsedProvider(), SocialProvider.apple);
+
+    await GetStorage(authBoxName).write('last_used_provider', 'google');
+    expect(service.getLastUsedProvider(), SocialProvider.google);
+  });
+
   test('restores the shared member ID from an authenticated cache', () async {
     await GetStorage(authBoxName).write('app_user', {
       'uid': 'A',

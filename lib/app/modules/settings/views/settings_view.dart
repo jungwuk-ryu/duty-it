@@ -47,47 +47,50 @@ class SettingsView extends GetView<SettingsViewController> {
           ),
         ),
         const SizedBox(height: 32),
-        SettingsGroup(
-          title: '일반',
-          children: [
-            if (controller.canManageNotifications)
-              SettingsTile(
-                icon: Icons.notifications_none_rounded,
-                title: '알림 설정',
-                subtitle: '푸시, 캘린더, 맞춤 공고 알림',
-                trailing: const SettingsChevron(),
-                onTap: controller.openNotificationSettings,
-              ),
-            Obx(
-              () => SettingsToggleTile(
-                icon: Icons.calendar_month_outlined,
-                title: '휴대폰 캘린더 일정 보기',
-                subtitle: '듀잇 캘린더에 함께 표시돼요',
-                checked: controller.includeDeviceEvents,
-                onToggle: controller.toggleIncludeDeviceEvents,
-              ),
-            ),
-            if (controller.offersNearby)
+        // A guest who signs in from here gets the notification settings too.
+        Obx(
+          () => SettingsGroup(
+            title: '일반',
+            children: [
+              if (controller.canManageNotifications)
+                SettingsTile(
+                  icon: Icons.notifications_none_rounded,
+                  title: '알림 설정',
+                  subtitle: '푸시, 캘린더, 맞춤 공고 알림',
+                  trailing: const SettingsChevron(),
+                  onTap: controller.openNotificationSettings,
+                ),
               Obx(
                 () => SettingsToggleTile(
-                  icon: Icons.near_me_outlined,
-                  title: '위치 정보 이용',
-                  subtitle: controller.locationConsented
-                      ? '내 주변 공고의 거리 계산에 써요'
-                      : '내 주변 공고를 보려면 동의가 필요해요',
-                  checked: controller.locationConsented,
-                  onToggle: controller.toggleLocationConsent,
+                  icon: Icons.calendar_month_outlined,
+                  title: '휴대폰 캘린더 일정 보기',
+                  subtitle: '듀잇 캘린더에 함께 표시돼요',
+                  checked: controller.includeDeviceEvents,
+                  onToggle: controller.toggleIncludeDeviceEvents,
                 ),
               ),
-            if (controller.hasHomeWidgets)
-              SettingsTile(
-                icon: Icons.widgets_outlined,
-                title: '홈 화면 위젯',
-                subtitle: '내 일정, 새 공고',
-                trailing: const SettingsChevron(),
-                onTap: controller.openHomeWidgetSettings,
-              ),
-          ],
+              if (controller.offersNearby)
+                Obx(
+                  () => SettingsToggleTile(
+                    icon: Icons.near_me_outlined,
+                    title: '위치 정보 이용',
+                    subtitle: controller.locationConsented
+                        ? '내 주변 공고의 거리 계산에 써요'
+                        : '내 주변 공고를 보려면 동의가 필요해요',
+                    checked: controller.locationConsented,
+                    onToggle: controller.toggleLocationConsent,
+                  ),
+                ),
+              if (controller.hasHomeWidgets)
+                SettingsTile(
+                  icon: Icons.widgets_outlined,
+                  title: '홈 화면 위젯',
+                  subtitle: '내 일정, 새 공고',
+                  trailing: const SettingsChevron(),
+                  onTap: controller.openHomeWidgetSettings,
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 32),
         SettingsGroup(

@@ -1,9 +1,9 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 /// The shell of the settings pages: cards on a faint brand glow that scroll
 /// under the blurred bar, as on the event and job pages.
@@ -32,7 +32,7 @@ class SettingsPageScaffold extends StatelessWidget {
     final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
     return DuitDetailScaffold(
       title: Text(title),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       body: Stack(
         fit: StackFit.expand,

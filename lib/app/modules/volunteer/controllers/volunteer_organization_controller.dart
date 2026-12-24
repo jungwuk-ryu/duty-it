@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/alert_reach.dart';
@@ -60,6 +61,7 @@ class VolunteerOrganizationController extends GetxController {
   /// A bookmark changed elsewhere, shown on every open organization page.
   static void applyBookmarkEverywhere(int programId, bool isBookmarked) {
     for (final page in _open) {
+      page._bookmarkChanges.add(programId, isBookmarked);
       for (final programRx in page.programs) {
         if (programRx.value.id != programId) continue;
         programRx.value = programRx.value.copyWith(isBookmarked: isBookmarked);
@@ -77,6 +79,7 @@ class VolunteerOrganizationController extends GetxController {
 
   final Rx<VolunteerOrganization> organization;
   final RxList<Rx<VolunteerProgram>> programs = <Rx<VolunteerProgram>>[].obs;
+  final _bookmarkChanges = BookmarkChanges();
 
   /// The person's alert for this organization's new programs.
   final RxnInt subscriptionId = RxnInt();
@@ -119,6 +122,7 @@ class VolunteerOrganizationController extends GetxController {
     isLoading.value = true;
     loadFailed.value = false;
     final alertChanges = _alertChanges;
+    _bookmarkChanges.restart();
     try {
       final result = await Get.find<ApiClient>().getVolunteerOrganization(
         organization.value.id,
@@ -131,7 +135,8 @@ class VolunteerOrganizationController extends GetxController {
           subscriptionId.value = detail.subscriptionId;
         }
         programs.assignAll([
-          for (final program in detail.programs) program.obs,
+          for (final program in detail.programs)
+            _bookmarkChanges.volunteer(program).obs,
         ]);
         hasLoaded.value = true;
       } else {

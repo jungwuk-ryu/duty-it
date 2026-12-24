@@ -86,6 +86,19 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(closedToday.statusText(now: now), "모집 마감")
   }
 
+  func testADeadlineThatNamesOnlyItsDayLastsThroughIt() throws {
+    let contest = try XCTUnwrap(DuitEvent(json: ["id": 8, "recruitmentEndAt": "2026-12-16"]))
+    XCTAssertEqual(contest.statusText(now: now), "내일 모집 마감")
+    let thatDay = seoul(2026, 12, 16, 10)
+    XCTAssertTrue(contest.isRecruiting(now: thatDay))
+    XCTAssertEqual(contest.statusText(now: thatDay), "오늘 모집 마감")
+    XCTAssertEqual(
+      DuitCardSnippet(event: contest, now: thatDay).facts.map(\.text), ["오늘 모집 마감"])
+    let nextDay = seoul(2026, 12, 17)
+    XCTAssertFalse(contest.isRecruiting(now: nextDay))
+    XCTAssertEqual(contest.statusText(now: nextDay), "종료된 행사")
+  }
+
   func testSpotlightTextStaysTrueForDays() throws {
     let event = try XCTUnwrap(
       DuitEvent(json: [
@@ -195,6 +208,24 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(alarm.kindLabel, "모집 마감")
     XCTAssertEqual(alarm.title, "학술대회")
     XCTAssertFalse(alarm.isRead)
+
+    func program(_ type: String) throws -> DuitAlarm {
+      try XCTUnwrap(
+        DuitAlarm(json: [
+          "id": 4, "type": type, "isRead": false,
+          "target": [
+            "targetType": "VOLUNTEER_PROGRAM",
+            "volunteerProgram": ["id": 35, "title": "무료 진료소 간호 봉사"],
+          ],
+        ]))
+    }
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_KEYWORD").title, "무료 진료소 간호 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_KEYWORD").kindLabel, "새 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_ORGANIZATION").kindLabel, "새 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_REGION").kindLabel, "새 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_RECRUITMENT_END").kindLabel, "모집 마감")
+    XCTAssertEqual(try program("VOLUNTEER_RECRUITMENT_START").kindLabel, "모집 재개")
+    XCTAssertEqual(try program("SOMETHING_NEW").kindLabel, "새 알림")
   }
 
   func testKeywordsMatchAsTheServerDoes() {
@@ -213,6 +244,9 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(KoreanParticle.subject("2026"), "이")
     XCTAssertEqual(KoreanParticle.subject("‘간호’"), "가")
     XCTAssertEqual(KoreanParticle.subject("ICU"), "이(가)")
+    XCTAssertEqual(KoreanParticle.copula("대한간호협회"), "예요")
+    XCTAssertEqual(KoreanParticle.copula("일정 미정"), "이에요")
+    XCTAssertEqual(KoreanParticle.copula("ICN"), "이에요")
   }
 
   func testSiriReadsOutTheFirstFew() {

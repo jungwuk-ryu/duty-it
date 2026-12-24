@@ -188,10 +188,17 @@ void main() {
       );
 
       expect(two.type, CalendarEntryType.device);
-      expect(two.deviceEventId, 'device-1');
       expect(two.endDay, DateTime.utc(2026, 12, 13));
       expect(two.dayCount, 2);
       expect(one.dayCount, 1);
+    });
+
+    test('that repeats opens on the day it was tapped, not its first', () {
+      final entry = CalendarEntry.forDeviceEvent(
+        _deviceEvent(DateTime(2026, 12, 12, 10), DateTime(2026, 12, 12, 11)),
+      );
+
+      expect(entry.deviceEventId, 'device-1@0');
     });
 
     test('at set times keeps its end', () {

@@ -40,6 +40,8 @@ void main() {
         '[a:듀잇] 보기',
       );
       expect(_describe(inline('***둘 다***')), '[bi:둘 다]');
+      expect(_describe(inline('***둘 다***는, ***끝***.')), '[bi:둘 다]는, [bi:끝].');
+      expect(_describe(inline('**굵게 *안쪽***은')), '[b:굵게 ][bi:안쪽]은');
     });
 
     test('leaves markup that does not close as it is written', () {
@@ -47,6 +49,24 @@ void main() {
       expect(_describe(inline('**열기만')), '**열기만');
       expect(_describe(inline('snake_case_name')), 'snake_case_name');
       expect(_describe(inline(r'\*별표\*')), '*별표*');
+    });
+
+    test('a sum keeps its times signs', () {
+      for (final sum in [
+        '60*20=1200, 1200*2=2400',
+        '(5+3)*2*(1+1)',
+        '5mg*3회*7일',
+      ]) {
+        expect(_describe(inline(sum)), sum);
+      }
+      expect(_describe(inline('*1*번과 *3교대*(필수)')), '[i:1]번과 [i:3교대](필수)');
+    });
+
+    test('breaks a line at <br>, as within a table', () {
+      expect(_describe(inline('데이<br>이브닝<BR />나이트')), '데이\n이브닝\n나이트');
+      expect(_describe(inline('첫 줄<br/>\n둘째 줄')), '첫 줄\n둘째 줄');
+      expect(_describe(inline('`<br>` 5 < 6 <b')), '[c:<br>] 5 < 6 <b');
+      expect(_describe(inline('데이<b', open: true)), '데이');
     });
 
     test('while text arrives, markup that opened applies to the rest', () {
@@ -85,9 +105,47 @@ void main() {
       expect((blocks.last as MdCode).text, 'code');
     });
 
+    test('code written on one line is part of the text', () {
+      final blocks = parser.parse('```60 * 20```\n방울로 나눠요.\n\n- 하나');
+      expect(
+        _describe((blocks.first as MdParagraph).runs),
+        '[c:60 * 20]\n방울로 나눠요.',
+      );
+      expect(blocks.last, isA<MdList>());
+    });
+
     test('a numbered list keeps counting after a paragraph between items', () {
       final blocks = parser.parse('1. 하나\n\n설명\n\n2. 둘');
       expect((blocks.last as MdList).start, 2);
+    });
+
+    test('numbers that skip show as they are written', () {
+      final blocks = parser.parse('2. 활력징후\n5. 투약 계산\n\n6. 감염 관리');
+      expect(blocks.map((block) => (block as MdList).start), [2, 5]);
+      expect((blocks.last as MdList).items, hasLength(2));
+      // All ones still count up.
+      final ones = parser.parse('1. 하나\n1. 둘\n1. 셋').single as MdList;
+      expect(ones.items, hasLength(3));
+    });
+
+    test('a date at the start of a line is no list', () {
+      const dates = [
+        '2026. 12. 24.(목) 접수\n2026. 12. 31.(목) 마감',
+        '12. 24.(목) 접수\n12. 31.(목) 마감',
+        '12. 24(목) 접수\n12. 31 (목) 마감',
+      ];
+      for (final text in dates) {
+        final block = parser.parse(text).single as MdParagraph;
+        expect(_describe(block.runs), text);
+      }
+      final bullets = parser.parse('- 2026. 12. 24. 접수').single as MdList;
+      expect(
+        _describe((bullets.items.single.single as MdParagraph).runs),
+        '2026. 12. 24. 접수',
+      );
+      // What starts with another number is still a list.
+      final numbers = parser.parse('1. 3.5mL 투여\n2. 24시간 관찰').single;
+      expect((numbers as MdList).items, hasLength(2));
     });
 
     test('reads a table', () {
@@ -119,6 +177,12 @@ void main() {
       '가',
       '나\n```\n\n```',
       '다',
+    ]);
+    // Code written on one line opens no block.
+    expect(markdownChunks('```가```\n\n나\n\n```\n다\n\n라\n```'), [
+      '```가```',
+      '나',
+      '```\n다\n\n라\n```',
     ]);
   });
 

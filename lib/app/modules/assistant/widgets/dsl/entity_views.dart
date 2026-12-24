@@ -223,8 +223,8 @@ class _OpenButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -334,31 +334,38 @@ class EntityCarousel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
-    return SizedBox(
-      height: 168,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final (item, note) = items[index];
-          return Container(
-            width: 248,
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colors.cardBorder),
-            ),
-            child: EntityRow(
-              item: item,
-              toast: toast,
-              note: note,
-              compact: true,
-            ),
-          );
-        },
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      // All as tall as the tallest, so that why the assistant picked one is
+      // never cut short, however long or large it is written.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 168),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, (item, note)) in items.indexed) ...[
+                if (index > 0) const SizedBox(width: 10),
+                Container(
+                  width: 248,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: colors.cardBorder),
+                  ),
+                  child: EntityRow(
+                    item: item,
+                    toast: toast,
+                    note: note,
+                    compact: true,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -2,22 +2,31 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/enums/job_employment_type.dart';
+import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
+import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+
+import '../../../helpers/fake_firebase_auth.dart';
 
 class _Auth extends AuthService {
   @override
@@ -38,7 +47,7 @@ class _Analytics extends Fake implements FirebaseAnalytics {
 }
 
 class _Home extends HomeViewController {
-  _Home() : super(analytics: _Analytics());
+  _Home() : super(analytics: _Analytics(), auth: FakeFirebaseAuth());
   final toggles = <Completer<bool>>[];
 
   @override
@@ -70,6 +79,12 @@ class _Filters extends SearchFilterService {
   void onInit() {}
 }
 
+class _JobFilters extends JobFilterService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+}
+
 class _Main extends GetxController implements MainViewController {
   @override
   RxInt pageIndex = 2.obs;
@@ -80,6 +95,10 @@ class _Main extends GetxController implements MainViewController {
 class _Api extends ApiClient {
   final jobToggles = <Completer<RequestResult<bool>>>[];
   final bookmarkedEvents = <Event>[];
+
+  /// Pages a test answers itself, in place of [bookmarkedEvents].
+  final eventPages = <Completer<RequestResult<EventsResponse>>>[];
+  final jobPages = <Completer<RequestResult<JobPostingsResponse>>>[];
 
   @override
   void onInit() {}
@@ -106,17 +125,49 @@ class _Api extends ApiClient {
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
-  }) async => RequestSuccess(
-    EventsResponse(
-      events: finished ? const [] : List.of(bookmarkedEvents),
-      pageInfo: const EventsPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: 5,
-      ),
-    ),
-  );
+  }) async {
+    if (eventPages.isNotEmpty) return eventPages.removeAt(0).future;
+    return _events(finished ? const [] : List.of(bookmarkedEvents));
+  }
+
+  @override
+  Future<RequestResult<JobPostingsResponse>> getJobPostings({
+    String? cursor,
+    required bool bookmarked,
+    int size = 10,
+    String field = 'CREATED_AT',
+    required List<WorkRegion> workRegions,
+    required List<JobEmploymentType> employmentTypes,
+    String? searchKeyword,
+    int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
+  }) => jobPages.removeAt(0).future;
 }
+
+RequestResult<EventsResponse> _events(List<Event> events, {String? next}) =>
+    RequestSuccess(
+      EventsResponse(
+        events: events,
+        pageInfo: EventsPageInfo(
+          hasNext: next != null,
+          nextCursor: next,
+          pageSize: 5,
+        ),
+      ),
+    );
+
+RequestResult<JobPostingsResponse> _postings(List<int> ids, {String? next}) =>
+    RequestSuccess(
+      JobPostingsResponse(
+        jobs: [for (final id in ids) JobPosting(id: id, isBookmarked: true)],
+        pageInfo: CursorPageInfo(
+          hasNext: next != null,
+          nextCursor: next,
+          pageSize: 10,
+        ),
+      ),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -129,6 +180,7 @@ void main() {
     Get.testMode = true;
     Get.put<AuthService>(_Auth());
     Get.put<SearchFilterService>(_Filters());
+    Get.put<JobFilterService>(_JobFilters());
     api = Get.put<ApiClient>(_Api()) as _Api;
     home = Get.put<HomeViewController>(_Home()) as _Home;
     jobs = Get.put<JobViewController>(_Jobs()) as _Jobs;
@@ -247,4 +299,91 @@ void main() {
       );
     },
   );
+
+  group('a bookmark let go while a page loads', () {
+    List<int>? events() => bookmarks.eventPagingState.items
+        ?.map((eventRx) => eventRx.value.id)
+        .toList();
+    List<int>? postings() =>
+        bookmarks.jobPagingState.items?.map((jobRx) => jobRx.value.id).toList();
+    Completer<RequestResult<EventsResponse>> eventPage() {
+      final page = Completer<RequestResult<EventsResponse>>();
+      api.eventPages.add(page);
+      return page;
+    }
+
+    Completer<RequestResult<JobPostingsResponse>> jobPage() {
+      final page = Completer<RequestResult<JobPostingsResponse>>();
+      api.jobPages.add(page);
+      return page;
+    }
+
+    const first = Event(id: 1, isBookmarked: true);
+    const second = Event(id: 2, isBookmarked: true);
+    const third = Event(id: 3, isBookmarked: true);
+
+    test('leaves the events for good', () async {
+      eventPage().complete(_events([first, second], next: 'more'));
+      await bookmarks.fetchNextEventPage(clearPage: true);
+
+      final next = eventPage();
+      final loading = bookmarks.fetchNextEventPage();
+      await Future<void>.delayed(Duration.zero);
+      BookmarkSync.event(1, false);
+      expect(events(), [2]);
+
+      next.complete(_events([third]));
+      await loading;
+      expect(events(), [2, 3]);
+      // Paging goes on from where it was.
+      expect(bookmarks.eventPagingState.keys, ['more', null]);
+    });
+
+    test('leaves the postings for good', () async {
+      jobPage().complete(_postings([1, 2], next: 'more'));
+      await bookmarks.fetchNextJobPage(clearPage: true);
+
+      final next = jobPage();
+      final loading = bookmarks.fetchNextJobPage();
+      await Future<void>.delayed(Duration.zero);
+      BookmarkSync.job(1, false);
+      expect(postings(), [2]);
+
+      next.complete(_postings([3]));
+      await loading;
+      expect(postings(), [2, 3]);
+      expect(bookmarks.jobPagingState.keys, ['more', null]);
+    });
+
+    test('is not brought back by an answer from before', () async {
+      final eventAnswer = eventPage();
+      final loadingEvents = bookmarks.fetchNextEventPage(clearPage: true);
+      final jobAnswer = jobPage();
+      final loadingJobs = bookmarks.fetchNextJobPage(clearPage: true);
+      await Future<void>.delayed(Duration.zero);
+
+      // Let go on a page opened from another tab.
+      BookmarkSync.event(1, false);
+      BookmarkSync.job(1, false);
+      // Let go and saved again: it stays.
+      BookmarkSync.event(2, false);
+      BookmarkSync.event(2, true);
+      BookmarkSync.job(2, false);
+      BookmarkSync.job(2, true);
+
+      eventAnswer.complete(_events([first, second], next: 'more'));
+      jobAnswer.complete(_postings([1, 2], next: 'more'));
+      await Future.wait([loadingEvents, loadingJobs]);
+      expect(events(), [2]);
+      expect(postings(), [2]);
+
+      // A later answer knows of the change, and of any since.
+      eventPage().complete(_events([first]));
+      jobPage().complete(_postings([1]));
+      await bookmarks.fetchNextEventPage();
+      await bookmarks.fetchNextJobPage();
+      expect(events(), [2, 1]);
+      expect(postings(), [2, 1]);
+    });
+  });
 }

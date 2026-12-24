@@ -97,4 +97,10 @@ void main() {
     expect(find.text('출퇴근'), findsOneWidget);
     expect(find.text('09:00 – 18:00'), findsOneWidget);
   });
+
+  testWidgets('a shift of a whole day says when it ends', (tester) async {
+    await pump(tester, of: const [JobShift('', 9 * 60, 33 * 60)]);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('출퇴근, 오전 9시부터 다음 날 오전 9시까지'), findsOneWidget);
+  });
 }

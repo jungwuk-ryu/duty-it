@@ -18,8 +18,11 @@ import 'package:duty_it/app/modules/volunteer/views/volunteer_detail_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_content_service.dart';
+import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -147,6 +150,7 @@ VolunteerProgramDetail _detail({
   VolunteerProgram? program,
   List<VolunteerSession>? sessions,
   Event? event,
+  String? content,
   VolunteerAiSummary? ai = const VolunteerAiSummary(
     summary: '외래·병동에서 환자 이송과 안내를 돕는 봉사예요.',
     details: '## 하는 일\n- 휠체어 이송 보조\n- **외래 안내**\n\n1. 오리엔테이션\n2. 현장 활동',
@@ -156,7 +160,7 @@ VolunteerProgramDetail _detail({
   program: program ?? _program(),
   address: '서울 종로구 대학로 101',
   phone: '02-2072-2114',
-  content: List.filled(12, '환자 이송과 외래 안내를 돕는 봉사입니다.').join('\n'),
+  content: content ?? List.filled(12, '환자 이송과 외래 안내를 돕는 봉사입니다.').join('\n'),
   contentTruncated: true,
   requirements: '봉사 전 감염 교육 이수',
   targetGroup: '입원 환자',
@@ -501,5 +505,34 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text(_program().title), findsOneWidget);
+  });
+
+  group('in the font of the app', () {
+    setUpAll(
+      () => (FontLoader(
+        FontFamily.pretendard,
+      )..addFont(rootBundle.load(Assets.fonts.pretendardRegular))).load(),
+    );
+
+    testWidgets('a text that shows whole does not offer to show more', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(402, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final content = List.filled(9, '환자 이송과 외래 안내를 돕는 봉사입니다.').join(' ');
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light,
+          home: VolunteerDetailView(
+            controller: page(detail: _detail(content: content)),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text(content), findsOneWidget);
+      expect(find.text('더 보기'), findsNothing);
+    });
   });
 }

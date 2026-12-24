@@ -82,6 +82,50 @@ void main() {
       expect(steps('서류전형, 1차 면접전형, 2차 면접전형'), ['서류', '1차 면접', '2차 면접']);
     });
 
+    test('are told apart by their numbers', () {
+      const expected = ['서류', '면접'];
+      expect(steps('1.서류전형 2.면접전형'), expected);
+      expect(steps('1) 서류전형 2) 면접'), expected);
+      expect(steps('(1) 서류전형 (2) 면접'), expected);
+      expect(steps('①서류전형 ②면접전형'), expected);
+      expect(steps('1차 서류전형 2차 면접전형'), expected);
+      expect(steps('1차:서류전형 2차:면접전형'), expected);
+      expect(steps('1차 - 서류전형, 2차 - 면접전형'), expected);
+      expect(steps('1차(서류전형) 2차(면접전형)'), expected);
+      expect(steps('1단계: 서류전형, 2단계: 면접전형'), expected);
+      expect(steps('1. 서류전형 2. 면접전형 3. 최종합격'), [...expected, '최종 합격']);
+      expect(steps('서류 1차면접 2차면접'), ['서류', '1차면접', '2차면접']);
+      expect(steps('1차 서류전형 / 2차 면접전형'), expected);
+      expect(steps('1. 서류전형(5배수) 후 2. 면접전형'), expected);
+      expect(steps('1차(서류전형(5배수)), 2차(면접전형)'), expected);
+      expect(steps('서류전형, 1,2차 면접'), ['서류', '1·2차 면접']);
+      expect(steps('서류전형, 2차 면접, 3차 신체검사'), ['서류', '면접', '신체검사']);
+    });
+
+    test('follow one after another', () {
+      const expected = ['서류', '면접'];
+      expect(steps('서류전형 후 면접'), expected);
+      expect(steps('서류심사 후 면접심사'), expected);
+      expect(steps('서류전형 후, 면접전형'), expected);
+      expect(steps('1차 서류전형 후 2차 면접'), expected);
+      expect(steps('서류 후 면접 후 최종합격'), [...expected, '최종 합격']);
+      // Neither of these goes on to another step.
+      expect(steps('서류심사 후 개별연락'), ['서류 후 개별연락']);
+      expect(steps('면접 후 채용'), ['면접 후 채용']);
+    });
+
+    test('are the posting\'s own words where their numbers make no sense', () {
+      for (final text in [
+        '1.서류전형 3.면접전형',
+        '서류전형 1. 5. 면접전형 1. 9. 발표',
+        '1차 서류전형 합격자에 한해 2차 면접',
+      ]) {
+        final apply = JobApplication.parse(selection: text);
+        expect(apply.steps, isEmpty, reason: text);
+        expect(apply.stepsText, text);
+      }
+    });
+
     test('have the exam that only the brackets tell of', () {
       const expected = ['서류', '면접', '신체검사', '최종 합격'];
       expect(steps('서류전형, 면접전형(면접 후 신체검사 실시), 최종합격'), expected);

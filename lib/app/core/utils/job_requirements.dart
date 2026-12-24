@@ -219,7 +219,7 @@ class JobRequirements {
 
     final alsoHelps = JobText.items(helpsToo, separators: ';\n');
     if (alsoHelps.length > 1) {
-      preferredText.add(JobText.block(helpsToo)!);
+      preferredText.addAll([?JobText.block(helpsToo)]);
     } else {
       alsoHelps.forEach(prefer);
     }
@@ -228,7 +228,7 @@ class JobRequirements {
     if (_isAboutPerks(otherPreference)) {
       perksText = JobText.block(otherPreference);
     } else if (JobText.isProse(otherPreference)) {
-      preferredText.add(JobText.block(otherPreference)!);
+      preferredText.addAll([?JobText.block(otherPreference)]);
     } else {
       for (final line in JobText.items(
         _bySentence(otherPreference),

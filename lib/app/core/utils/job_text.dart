@@ -50,9 +50,9 @@ abstract final class JobText {
   /// [text] on one line and without its bullet, or empty when it says nothing.
   static String clean(String text) {
     final line = text
-        .replaceAll(RegExp(r'\s+'), ' ')
         .trim()
         .replaceFirst(_bullet, '')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .replaceFirst(RegExp(r'[\s,.;*★]+$'), '')
         .trim();
     return _nothing.hasMatch(line) ? '' : line;
@@ -115,10 +115,18 @@ abstract final class JobText {
     return lines.length > 1 && text.length > 160 || lines.length > 8;
   }
 
+  /// What follows a month at the start of a line, as in "12. 31.(목) 마감" or
+  /// "12. 24(목)", but not the number of a list, as in "12. 24시간 당직".
+  static const dayOfMonth =
+      r'[^\S\r\n]*\d{1,2}(?:\.(?!\d)|[^\S\r\n]?\([월화수목금토일]\))';
+
   static final _bullet = RegExp(
-    r'^(?:[-–•·∙ㆍ‧・*○◦●□ㅁ■▪※★☆◆◇▶▷>ㅇ❍]+\s*|[Oo]\s+|\(?\d{1,2}[.)](?!\d)\s*)+',
+    r'^(?:[-–•·∙ㆍ‧・*○◦●□ㅁ■▪※★☆◆◇▶▷>ㅇ❍]+\s*|[Oo]\s+|'
+    '\\(?\\d{1,2}(?:\\)|\\.(?!$dayOfMonth))(?!\\d)\\s*)+',
   );
   static final _nothing = RegExp(
-    r'^(?:[\s.,()/~*–-]*|등|없음|무관|해당\s*(?:사항\s*)?없음|그\s*외\s*없음)$',
+    r'^(?:[\s.,()/~*–-]*|등|없음|무관|해당\s*(?:사항\s*)?없음|그\s*외\s*없음|'
+    // The numbers of a list nobody filled in.
+    r'(?:\d{1,2}\.\s+)+\d{1,2})$',
   );
 }

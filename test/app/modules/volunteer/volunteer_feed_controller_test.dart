@@ -212,6 +212,24 @@ void main() {
     expect(feed.pagingState.hasNextPage, isFalse);
   });
 
+  test('a list that a refresh shows to have ended takes no more', () async {
+    feed.ensureStarted();
+    await pumpEventQueue();
+    api.respond(0, [1, 2], next: 'c1');
+    await pumpEventQueue();
+
+    // Scrolled to the end while the list, still shown, is fetched again.
+    final refresh = feed.refreshFeed();
+    final more = feed.fetchNextPage();
+    await pumpEventQueue();
+    api.respond(1, [1]);
+    await refresh;
+    await pumpEventQueue();
+    expect(api.requests, hasLength(2));
+    await more;
+    expect(shownIds(), [1]);
+  });
+
   test('a search waits for two letters, then reloads once', () async {
     feed.ensureStarted();
     await pumpEventQueue();
@@ -301,6 +319,29 @@ void main() {
 
     feed.applyVolunteerBookmark(1, false);
     expect(programRx.value.isBookmarked, isFalse);
+  });
+
+  test('a page asked for before a bookmark was set still has it', () async {
+    feed.ensureStarted();
+    await pumpEventQueue();
+    api.respond(0, [1], next: 'c1');
+    await pumpEventQueue();
+
+    final more = feed.fetchNextPage();
+    await pumpEventQueue();
+    // On a page of their own, such as the program's details.
+    feed
+      ..applyVolunteerBookmark(1, true)
+      ..applyVolunteerBookmark(3, true);
+    api.respond(1, [2, 3]);
+    await more;
+    expect(
+      [
+        for (final program in feed.pagingState.items!)
+          if (program.value.isBookmarked) program.value.id,
+      ],
+      [1, 3],
+    );
   });
 
   test('a bookmark the server refuses goes back', () async {

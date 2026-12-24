@@ -191,10 +191,10 @@ class EntityItem {
         startDay.month == endDay.month &&
         startDay.day == endDay.day;
     if (sameDay) {
-      final time = until.length > from.length
-          ? until.substring(until.lastIndexOf(' ') + 1)
-          : null;
-      return time == null ? from : '$from ~ $time';
+      // The day is said once: only the time it ends at follows, if it has one.
+      final day = _date(end, withTime: false)!;
+      final time = until.substring(day.length).trim();
+      return time.isEmpty ? from : '$from ~ $time';
     }
     return '$from ~ $until';
   }

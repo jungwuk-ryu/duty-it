@@ -216,6 +216,7 @@ class _TermsLink extends StatelessWidget {
     return Semantics(
       link: true,
       label: '필수, 위치기반서비스 이용약관 보기',
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

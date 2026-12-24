@@ -270,7 +270,7 @@ extension DuitCardSnippet {
         let range = "\(DuitFormat.day(open, now: now)) ~ \(DuitFormat.dayAndTime(end, now: now))"
         return Fact(symbol: "clock", text: "모집 \(range)")
       }
-      if now < end {
+      if !event.isRecruitmentOver(now: now) {
         return Fact(symbol: "clock", text: "\(DuitFormat.dayAndTime(end, now: now)) 모집 마감")
       }
       if event.startAt.map({ now < $0 }) ?? true {

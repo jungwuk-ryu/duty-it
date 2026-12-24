@@ -91,6 +91,26 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  /// Switch Access and Voice Control press what the button says it does.
+  testWidgets('assistive technology can press the button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final send = find.semantics.byLabel('보내기');
+    await show(tester);
+    expect(send, isNot(isSemantics(hasTapAction: true)));
+
+    await tester.enterText(find.byType(TextField), '서울 공고 찾아줘');
+    await tester.pump();
+    tester.semantics.tap(send);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(sent, ['서울 공고 찾아줘']);
+
+    await show(tester, working: true);
+    tester.semantics.tap(find.semantics.byLabel('답 멈추기'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(stopped, 1);
+    semantics.dispose();
+  });
+
   group('at the limit', () {
     testWidgets('typing in the middle leaves the text as it was', (
       tester,

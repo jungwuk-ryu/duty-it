@@ -15,17 +15,22 @@ class AccountBottomModal extends StatefulWidget {
 }
 
 class _AccountBottomModalState extends State<AccountBottomModal> {
+  /// What keyboards with ㅣ, ㆍ and ㅡ for vowels type on the way to a letter:
+  /// ㅇㆍ becomes 어 with the next key. Each keyboard has its own dots.
+  static const _dots = 'ㆍ\u119E\u11A2·•‥﹕';
+
   late final TextEditingController editingController;
 
   final int _maxLen = 10;
   final int _minLen = 2;
   int _txtLen = 0;
+  bool _isSending = false;
 
   @override
   void initState() {
     super.initState();
 
-    String username = Get.find<AccountViewController>().getUserName();
+    final username = Get.find<AccountViewController>().nickname ?? '';
     editingController = TextEditingController(text: username);
     editingController.addListener(() => _onTextChanged());
     _txtLen = username.length;
@@ -67,9 +72,12 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
                   controller: editingController,
                   autofocus: true,
                   maxLength: _maxLen,
+                  // The tenth letter may take a dot before it is whole.
+                  maxLengthEnforcement:
+                      MaxLengthEnforcement.truncateAfterCompositionEnds,
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(
-                      RegExp(r'[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ ]'),
+                      RegExp('[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ $_dots]'),
                     ),
                   ],
                   textInputAction: TextInputAction.done,
@@ -136,28 +144,39 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
   }
 
   Future<void> onSubmitted() async {
+    if (_isSending) return;
     final AccountViewController controller = Get.find<AccountViewController>();
 
     var newName = editingController.text.trim();
+    if (newName == controller.nickname) {
+      _close();
+      return;
+    }
     if (newName.length < _minLen || newName.length > _maxLen) {
       AppUtils.showSnackBar('닉네임은 $_minLen~$_maxLen자여야 합니다.');
       return;
     }
-
-    var available = await controller.isNicknameAvailable(newName);
-    if (!available) {
-      AppUtils.showSnackBar('이 닉네임은 사용할 수 없어요');
+    if (newName.contains(RegExp('[$_dots]'))) {
+      AppUtils.showSnackBar('닉네임은 한글·영문·숫자만 쓸 수 있어요');
       return;
     }
 
-    bool result = await controller.setUserName(newName);
-    if (result) {
-      Get.back();
-      AppUtils.showSnackBar('닉네임이 변경되었어요');
-    } else {
-      AppUtils.showSnackBar('닉네임을 변경하지 못했어요');
+    _isSending = true;
+    final String? problem;
+    try {
+      problem = await controller.changeNickname(newName);
+    } finally {
+      _isSending = false;
     }
+    if (problem == null) _close();
+    AppUtils.showSnackBar(problem ?? '닉네임이 변경되었어요');
+  }
 
-    controller.fetchUser();
+  /// Closes the sheet, unless it has been closed in the meantime: the page
+  /// below is not to go in its place.
+  void _close() {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      AppUtils.back();
+    }
   }
 }

@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -181,6 +182,7 @@ class _Chips extends StatelessWidget {
                 selected: on,
                 checked: multiple ? on : null,
                 label: label,
+                onTap: () => onPick(value),
                 excludeSemantics: true,
                 child: Pressable(
                   onTap: () => onPick(value),
@@ -297,13 +299,15 @@ class _Segments extends StatelessWidget {
                         button: true,
                         selected: index == selected,
                         label: label,
+                        onTap: () => onPick(value),
                         excludeSemantics: true,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => onPick(value),
-                          child: SizedBox(
-                            height: 40,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 40),
                             child: Center(
+                              heightFactor: 1,
                               child: Text(
                                 label,
                                 maxLines: 1,
@@ -363,6 +367,7 @@ class _RadioList extends StatelessWidget {
                 checked: multiple ? on : null,
                 inMutuallyExclusiveGroup: multiple ? null : true,
                 label: label,
+                onTap: () => onPick(value),
                 excludeSemantics: true,
                 child: Pressable(
                   scale: .985,
@@ -608,13 +613,18 @@ class WidgetSlider extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '${WidgetExpressions.formatNumber(min)}$unit',
-              style: AssistantText.caption(colors),
+            Flexible(
+              child: Text(
+                '${WidgetExpressions.formatNumber(min)}$unit',
+                style: AssistantText.caption(colors),
+              ),
             ),
-            Text(
-              '${WidgetExpressions.formatNumber(max)}$unit',
-              style: AssistantText.caption(colors),
+            Flexible(
+              child: Text(
+                '${WidgetExpressions.formatNumber(max)}$unit',
+                textAlign: TextAlign.end,
+                style: AssistantText.caption(colors),
+              ),
             ),
           ],
         ),
@@ -1118,7 +1128,10 @@ class WidgetChecklist extends StatelessWidget {
         for (final (id, label, description) in items)
           Semantics(
             checked: done.contains(id),
-            label: label,
+            label: [
+              label,
+              if (description != null && description.isNotEmpty) description,
+            ].join(', '),
             excludeSemantics: true,
             onTap: () => flip(id),
             child: GestureDetector(
@@ -1144,7 +1157,9 @@ class WidgetChecklist extends StatelessWidget {
                               duration: reduced
                                   ? Duration.zero
                                   : const Duration(milliseconds: 220),
+                              // Replaces the theme's style, font and all.
                               style: TextStyle(
+                                fontFamily: FontFamily.pretendard,
                                 fontSize: 14.5,
                                 height: 1.45,
                                 fontWeight: FontWeight.w500,

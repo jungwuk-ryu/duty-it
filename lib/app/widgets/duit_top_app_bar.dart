@@ -47,13 +47,17 @@ class DuitTopAppBar extends StatelessWidget {
         children: [
           Image.asset(Assets.icons.logo.path, width: 16, height: 16),
           const SizedBox(width: 7),
-          Text(
-            '듀잇',
-            style: TextStyle(
-              color: context.colors.text,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              height: 1.60,
+          // As large as the bar has room for.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.8,
+            child: Text(
+              '듀잇',
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                height: 1.60,
+              ),
             ),
           ),
           const Spacer(),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/extensions/host_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -112,6 +113,8 @@ class _EventDetailViewState extends State<_EventDetailContent>
   Object get _posterHeroTag => widget.posterHeroTag ?? _fallbackPosterHeroTag;
   bool _loading = true;
   bool _loadFailed = false;
+  // The event has been taken down since the list was loaded.
+  bool _isGone = false;
   bool _bookmarkBusy = false;
   bool _bookmarkTouched = false;
   String? _status;
@@ -169,6 +172,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
     setState(() {
       _loading = true;
       _loadFailed = false;
+      _isGone = false;
     });
     RequestResult<EventDetail>? result;
     try {
@@ -194,7 +198,8 @@ class _EventDetailViewState extends State<_EventDetailContent>
     } else {
       setState(() {
         _loading = false;
-        _loadFailed = true;
+        _isGone = result is RequestFail && result.response?.statusCode == 404;
+        _loadFailed = !_isGone;
       });
     }
   }
@@ -276,7 +281,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
     return DuitDetailScaffold(
       title: const SizedBox.shrink(),
       actions: menu,
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       // Read the top padding the scaffold reserves for its app bar.
       body: Builder(
@@ -291,18 +296,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
               children: [
                 DetailPageLayout(
                   contentInsets: contentInsets,
-                  header: _loadFailed
-                      ? MaterialBanner(
-                          content: const Text('최신 행사 정보를 불러오지 못했어요.'),
-                          backgroundColor: context.colors.subtleSurface,
-                          actions: [
-                            TextButton(
-                              onPressed: _loadDetail,
-                              child: const Text('다시 시도'),
-                            ),
-                          ],
-                        )
-                      : null,
+                  header: _notice(),
                   safeLeft: edge == 'left' ? sideWidth : media.padding.left,
                   poster: _poster(event),
                   actions: _bottomBar(event),
@@ -335,14 +329,16 @@ class _EventDetailViewState extends State<_EventDetailContent>
                           height: 1.45,
                         ),
                       ),
-                      const SizedBox(height: 9),
-                      Text(
-                        event.host.name,
-                        style: TextStyle(
-                          color: context.colors.muted,
-                          fontSize: 14,
+                      if (event.host.knownName case final host?) ...[
+                        const SizedBox(height: 9),
+                        Text(
+                          host,
+                          style: TextStyle(
+                            color: context.colors.muted,
+                            fontSize: 14,
+                          ),
                         ),
-                      ),
+                      ],
                       const SizedBox(height: 28),
                       Divider(height: 1, color: context.colors.border),
                       const SizedBox(height: 23),
@@ -376,12 +372,14 @@ class _EventDetailViewState extends State<_EventDetailContent>
                         const SizedBox(height: 12),
                         _contentCard(event.id),
                       ],
-                      const SizedBox(height: 28),
-                      Divider(height: 1, color: context.colors.border),
-                      const SizedBox(height: 23),
-                      const DetailSectionHeading('주최 안내'),
-                      const SizedBox(height: 14),
-                      _hostCard(event),
+                      if (event.host.knownName != null) ...[
+                        const SizedBox(height: 28),
+                        Divider(height: 1, color: context.colors.border),
+                        const SizedBox(height: 23),
+                        const DetailSectionHeading('주최 안내'),
+                        const SizedBox(height: 14),
+                        _hostCard(event),
+                      ],
                       if (_viewCount != null) ...[
                         const SizedBox(height: 24),
                         Row(
@@ -523,9 +521,24 @@ class _EventDetailViewState extends State<_EventDetailContent>
     source,
     image: CachedNetworkImageProvider(event.thumbnail),
     title: event.title,
-    host: event.host.name,
+    host: event.host.knownName ?? '',
     heroTag: _posterHeroTag,
   );
+
+  /// Why the page shows only what the list knew, and what to do about it.
+  Widget? _notice() {
+    if (!_isGone && !_loadFailed) return null;
+    return MaterialBanner(
+      content: Text(_isGone ? '더 이상 볼 수 없는 행사예요.' : '최신 행사 정보를 불러오지 못했어요.'),
+      backgroundColor: context.colors.subtleSurface,
+      actions: [
+        TextButton(
+          onPressed: _isGone ? AppUtils.back : _loadDetail,
+          child: Text(_isGone ? '돌아가기' : '다시 시도'),
+        ),
+      ],
+    );
+  }
 
   Widget _bottomBar(Event event) => DetailActionBar(
     isBookmarked: event.isBookmarked,

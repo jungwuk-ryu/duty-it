@@ -4,8 +4,8 @@ import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:flutter/material.dart';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class DrawerCategorySection extends StatelessWidget {
   const DrawerCategorySection({super.key});
@@ -34,16 +34,16 @@ class DrawerCategorySection extends StatelessWidget {
         _PageItemButton(
           icon: Icons.campaign_outlined,
           title: "행사 제보하기",
-          onTap: () async {
-            launchUrlString('https://www.dutyit.net/submit-event');
+          onTap: () {
+            WebPage.open('https://www.dutyit.net/submit-event');
             Get.find<MainViewController>().closeEndDrawer();
           },
         ),
         _PageItemButton(
           icon: Icons.chat_bubble_outline,
           title: "피드백 남기기",
-          onTap: () async {
-            launchUrlString('https://forms.gle/YEUFTzspFMu6xoNW8');
+          onTap: () {
+            WebPage.open('https://forms.gle/YEUFTzspFMu6xoNW8');
             Get.find<MainViewController>().closeEndDrawer();
           },
         ),

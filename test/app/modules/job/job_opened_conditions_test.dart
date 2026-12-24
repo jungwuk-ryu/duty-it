@@ -207,6 +207,24 @@ void main() {
     expect(find.semantics.byLabel('간호사를 위한 제주 병원·시설 공고'), findsOne);
   });
 
+  testWidgets('a search left by a widget loads its list once', (tester) async {
+    await tester.pumpWidget(const GetMaterialApp(home: SizedBox()));
+    await tester.pumpAndSettle();
+    jobs.searchTextEditingController.text = '수술실';
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.calls, hasLength(2));
+
+    jobs.openWith(opened);
+    await tester.pump(const Duration(seconds: 1));
+    expect(jobs.searchQuery.value, isEmpty);
+    expect(api.calls, hasLength(3));
+
+    // One typed after that searches again.
+    jobs.searchTextEditingController.text = '수술실';
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.calls, hasLength(4));
+  });
+
   testWidgets('a filter the person applies takes over', (tester) async {
     await tester.pumpWidget(const GetMaterialApp(home: SizedBox()));
     await tester.pumpAndSettle();
