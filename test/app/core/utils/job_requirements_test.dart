@@ -423,5 +423,16 @@ void main() {
         isTrue,
       );
     });
+
+    test('are empty when a form was left blank', () {
+      final numbers = [for (var i = 1; i <= 10; i++) '$i.'].join('\n');
+      expect(JobRequirements.parse(otherPreference: numbers).isEmpty, isTrue);
+      final rules = List.filled(2, '-' * 90).join('\n');
+      expect(JobRequirements.parse(otherPreference: rules).isEmpty, isTrue);
+      expect(
+        JobRequirements.parse(certificate: '우대사항\n해당\n사항없음').isEmpty,
+        isTrue,
+      );
+    });
   });
 }
