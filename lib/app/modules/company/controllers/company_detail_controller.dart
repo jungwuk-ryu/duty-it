@@ -47,6 +47,8 @@ class CompanyDetailController extends GetxController {
 
   CompanyService get service => _service();
 
+  StreamSubscription<CompanyBookmarkChange>? _bookmarkChanges;
+
   /// The company pages open now. Each keeps its own copies of postings.
   static final _open = <CompanyDetailController>{};
 
@@ -62,6 +64,11 @@ class CompanyDetailController extends GetxController {
   void onInit() {
     super.onInit();
     _open.add(this);
+    // Also undone from the message a removal leaves, or changed on another
+    // page.
+    _bookmarkChanges = service.changes.listen((change) {
+      if (change.company.id == id) _showBookmark(change.isBookmarked);
+    });
     unawaited(
       FirebaseAnalytics.instance
           .logSelectContent(contentType: 'company', itemId: '$id')
@@ -78,6 +85,7 @@ class CompanyDetailController extends GetxController {
   @override
   void onClose() {
     _open.remove(this);
+    unawaited(_bookmarkChanges?.cancel());
     super.onClose();
   }
 
@@ -206,15 +214,19 @@ class CompanyDetailController extends GetxController {
   }
 
   Future<void> toggleBookmark() async {
-    final before = service.isBookmarked(company.value);
     final now = await service.toggleBookmark(company.value, offerAlert: false);
-    if (now == null || isClosed) return;
-    final count = company.value.bookmarkCount;
-    company.value = company.value.copyWith(
+    if (now != null && !isClosed) _showBookmark(now);
+  }
+
+  /// The count came with whether the user is in it, so it changes only when
+  /// that does.
+  void _showBookmark(bool now) {
+    final shown = company.value;
+    if (now == shown.isBookmarked) return;
+    final count = shown.bookmarkCount;
+    company.value = shown.copyWith(
       isBookmarked: now,
-      bookmarkCount: count == null || now == before
-          ? count
-          : math.max(0, count + (now ? 1 : -1)),
+      bookmarkCount: count == null ? null : math.max(0, count + (now ? 1 : -1)),
     );
   }
 
