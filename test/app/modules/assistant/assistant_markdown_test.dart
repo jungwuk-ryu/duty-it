@@ -119,6 +119,15 @@ void main() {
       expect((blocks.last as MdList).start, 2);
     });
 
+    test('numbers that skip show as they are written', () {
+      final blocks = parser.parse('2. 활력징후\n5. 투약 계산\n\n6. 감염 관리');
+      expect(blocks.map((block) => (block as MdList).start), [2, 5]);
+      expect((blocks.last as MdList).items, hasLength(2));
+      // All ones still count up.
+      final ones = parser.parse('1. 하나\n1. 둘\n1. 셋').single as MdList;
+      expect(ones.items, hasLength(3));
+    });
+
     test('a date at the start of a line is no list', () {
       const dates = [
         '2026. 12. 24.(목) 접수\n2026. 12. 31.(목) 마감',

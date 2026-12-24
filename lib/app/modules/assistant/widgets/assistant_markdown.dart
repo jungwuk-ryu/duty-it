@@ -334,12 +334,16 @@ class MarkdownParser {
     final ordered = first.$2;
     final items = <List<String>>[];
     var contentIndent = first.$5;
+    var number = first.$3;
     var i = start;
     while (i < lines.length) {
       final line = lines[i];
       final item = _listItem(line);
       if (item != null && item.$1 <= indent + 1 && item.$1 + 1 >= indent) {
         if (item.$2 != ordered) break;
+        // Numbers that skip, as of questions picked out, stay as written.
+        if (ordered && item.$3 != number && item.$3 != number + 1) break;
+        number = item.$3;
         items.add([item.$4]);
         contentIndent = item.$5;
         i++;
