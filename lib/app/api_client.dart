@@ -81,7 +81,8 @@ class ApiClient extends GetConnect {
       final deviceRequest = path.contains('/v1/users/device/');
       // An account's first request, such as a list reloading the moment it
       // signs in, starts that account's login: sent anonymous, it would get
-      // a guest's answer, such as postings without their bookmarks.
+      // a guest's answer, such as postings without their bookmarks. So does
+      // the next one after a login that could not finish.
       if (uid != null &&
           uid != _tokenUid &&
           (deviceRequest || _loginUid != uid)) {
@@ -344,7 +345,11 @@ class ApiClient extends GetConnect {
 
     bool active() =>
         _currentUser()?.uid == user.uid && _loginAttempt == attempt;
-    if (fbToken == null || !active()) return RequestFail(null);
+    if (!active()) return RequestFail(null);
+    if (fbToken == null) {
+      _loginUid = null;
+      return RequestFail(null);
+    }
     final result = await _send<LoginResult>(
       () => post('/v1/auth/social', fbToken),
       map: (rp) => LoginResult.fromJson(json.decode(rp.bodyString!)),
@@ -356,9 +361,18 @@ class ApiClient extends GetConnect {
       final auth = Get.find<AuthService>();
       auth.appUser = result.data.user;
       await auth.syncAnalyticsUserId();
+    } else if (!_turnsAccountDown(result)) {
+      _loginUid = null;
     }
     return result;
   }
+
+  /// Whether the server refused the account, rather than could not answer for
+  /// now.
+  static bool _turnsAccountDown(RequestResult<LoginResult> result) =>
+      result is RequestFail &&
+      (result.response?.statusCode == HttpStatus.unauthorized ||
+          result.response?.statusCode == HttpStatus.forbidden);
 
   // ---------- User ----------
 
@@ -974,13 +988,9 @@ class ApiClient extends GetConnect {
     if (refresh || uid != _tokenUid || _token == null) {
       final result = await loginAndRefreshToken();
       if (_currentUser()?.uid != uid) return null;
+      if (_turnsAccountDown(result)) return null;
       if (result case RequestFail(:final response)) {
-        final status = response?.statusCode;
-        if (status == HttpStatus.unauthorized ||
-            status == HttpStatus.forbidden) {
-          return null;
-        }
-        throw TokenUnavailableException(status);
+        throw TokenUnavailableException(response?.statusCode);
       }
     } else if (_loginUid == uid && _loginFuture != null) {
       await _loginFuture;
