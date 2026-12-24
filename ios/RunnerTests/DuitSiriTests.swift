@@ -195,6 +195,24 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(alarm.kindLabel, "모집 마감")
     XCTAssertEqual(alarm.title, "학술대회")
     XCTAssertFalse(alarm.isRead)
+
+    func program(_ type: String) throws -> DuitAlarm {
+      try XCTUnwrap(
+        DuitAlarm(json: [
+          "id": 4, "type": type, "isRead": false,
+          "target": [
+            "targetType": "VOLUNTEER_PROGRAM",
+            "volunteerProgram": ["id": 35, "title": "무료 진료소 간호 봉사"],
+          ],
+        ]))
+    }
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_KEYWORD").title, "무료 진료소 간호 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_KEYWORD").kindLabel, "새 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_ORGANIZATION").kindLabel, "새 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_SUBSCRIPTION_REGION").kindLabel, "새 봉사")
+    XCTAssertEqual(try program("VOLUNTEER_RECRUITMENT_END").kindLabel, "모집 마감")
+    XCTAssertEqual(try program("VOLUNTEER_RECRUITMENT_START").kindLabel, "모집 재개")
+    XCTAssertEqual(try program("SOMETHING_NEW").kindLabel, "새 알림")
   }
 
   func testKeywordsMatchAsTheServerDoes() {

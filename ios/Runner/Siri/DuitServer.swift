@@ -460,6 +460,8 @@ extension DuitServer {
       "GET", "/v2/alarms",
       query: [
         ("page", "0"), ("size", String(size)), ("sortDirection", "DESC"), ("field", "ID"),
+        // Alarms about volunteer programs come only to those that ask.
+        ("includeVolunteer", "true"),
       ],
       access: .required)
     return DuitJSON.list(body).compactMap(DuitAlarm.init(json:))

@@ -618,6 +618,8 @@ struct DuitAlarm: Hashable, Sendable {
   var isRead: Bool
   var event: DuitEvent?
   var job: DuitJobPosting?
+  /// The title of the volunteer program it is about.
+  var programTitle: String?
   var createdAt: Date?
 
   init?(json: Any?) {
@@ -630,6 +632,8 @@ struct DuitAlarm: Hashable, Sendable {
     isRead = DuitJSON.bool(object["isRead"]) ?? true
     event = DuitEvent(json: object["event"] ?? target?["event"])
     job = DuitJobPosting(json: object["jobPosting"] ?? target?["jobPosting"])
+    let program = DuitJSON.object(object["volunteerProgram"] ?? target?["volunteerProgram"])
+    programTitle = DuitJSON.string(program?["title"])
     createdAt = DuitTime.parse(object["createdAt"])
   }
 
@@ -642,11 +646,16 @@ struct DuitAlarm: Hashable, Sendable {
     case "EVENT_SUBSCRIPTION_KEYWORD", "EVENT_SUBSCRIPTION_HOST", "EVENT_SUBSCRIPTION_TYPE":
       return "새 행사"
     case "JOB_SUBSCRIPTION_KEYWORD", "JOB_SUBSCRIPTION_COMPANY": return "새 채용공고"
+    case "VOLUNTEER_SUBSCRIPTION_ORGANIZATION", "VOLUNTEER_SUBSCRIPTION_KEYWORD",
+      "VOLUNTEER_SUBSCRIPTION_REGION":
+      return "새 봉사"
+    case "VOLUNTEER_RECRUITMENT_END": return "모집 마감"
+    case "VOLUNTEER_RECRUITMENT_START": return "모집 재개"
     default: return "새 알림"
     }
   }
 
-  var title: String { event?.title ?? job?.title ?? "새 알림이 있어요" }
+  var title: String { event?.title ?? job?.title ?? programTitle ?? "새 알림이 있어요" }
 }
 
 // MARK: - Alarm conditions
