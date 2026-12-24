@@ -8,6 +8,9 @@ import 'package:flutter/services.dart';
 
 class AppNormalButton extends StatefulWidget {
   final String text;
+
+  /// What a screen reader says in place of [text].
+  final String? semanticLabel;
   final Function() onTap;
   final Color? color;
   final double width;
@@ -20,6 +23,7 @@ class AppNormalButton extends StatefulWidget {
   const AppNormalButton({
     super.key,
     required this.text,
+    this.semanticLabel,
     required this.onTap,
     this.width = double.infinity,
     this.color,
@@ -85,6 +89,7 @@ class _AppNormalButtonState extends State<AppNormalButton> {
                     alwaysIncludeSemantics: true,
                     child: Text(
                       widget.text,
+                      semanticsLabel: widget.semanticLabel,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: enabled
