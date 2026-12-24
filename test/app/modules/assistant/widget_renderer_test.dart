@@ -1157,6 +1157,31 @@ void main() {
       expect(filledAt(3.5), isTrue);
     });
 
+    testWidgets('reads what a checklist says about an item', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'checklist',
+          'bind': 'done',
+          'items': [
+            {'id': 'c1', 'label': '서류'},
+            {'id': 'c2', 'label': '면접', 'description': '복장 확인'},
+          ],
+        },
+      });
+      expect(find.bySemanticsLabel('서류'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('면접, 복장 확인')),
+        isSemantics(
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('choices, answers and buttons can be pressed by voice', (
       tester,
     ) async {

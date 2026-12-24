@@ -1121,7 +1121,10 @@ class WidgetChecklist extends StatelessWidget {
         for (final (id, label, description) in items)
           Semantics(
             checked: done.contains(id),
-            label: label,
+            label: [
+              label,
+              if (description != null && description.isNotEmpty) description,
+            ].join(', '),
             excludeSemantics: true,
             onTap: () => flip(id),
             child: GestureDetector(
