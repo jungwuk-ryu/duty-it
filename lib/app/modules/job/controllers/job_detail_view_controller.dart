@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -45,7 +46,7 @@ class JobDetailViewController extends GetxController {
     final company = this.company;
     if (company == null) return;
     if (companyContext == company.id) {
-      Get.back();
+      AppUtils.back();
       return;
     }
     CompanyDetailView.open(company);
@@ -57,8 +58,11 @@ class JobDetailViewController extends GetxController {
 
     final arguments = Get.arguments;
     if (arguments is! Map || arguments['jobRx'] is! Rx<JobPosting>) {
-      AppUtils.showSnackBar('채용 정보를 불러오지 못했습니다.');
-      Get.back();
+      // The page is only being built; it closes once it is up.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        AppUtils.showSnackBar('채용 정보를 불러오지 못했습니다.');
+        AppUtils.back();
+      });
       return;
     }
 

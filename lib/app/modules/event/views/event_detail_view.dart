@@ -276,7 +276,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
     return DuitDetailScaffold(
       title: const SizedBox.shrink(),
       actions: menu,
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       // Read the top padding the scaffold reserves for its app bar.
       body: Builder(

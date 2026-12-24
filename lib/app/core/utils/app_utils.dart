@@ -148,6 +148,13 @@ class AppUtils {
     );
   }
 
+  /// Closes the page, sheet or dialog on top, with its [result]. [Get.back]
+  /// closes an open snackbar instead, leaving the page and its result behind.
+  static void back<T>({T? result}) {
+    final navigator = Get.key.currentState;
+    if (navigator != null && navigator.canPop()) navigator.pop<T>(result);
+  }
+
   static DateTime startOfMonth(DateTime date) {
     return DateTime(date.year, date.month, 1);
   }

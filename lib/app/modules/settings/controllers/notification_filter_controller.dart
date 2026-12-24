@@ -614,7 +614,7 @@ class NotificationFilterController extends GetxController {
         }
       }
       if (!_sameOwner) return;
-      Get.back(result: true);
+      AppUtils.back(result: true);
       if (permission != null &&
           !permission.isGranted &&
           !permission.isProvisional) {

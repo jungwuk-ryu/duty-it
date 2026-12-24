@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_brief.dart';
 import 'package:duty_it/app/modules/company/widgets/company_wash.dart';
 import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
@@ -150,6 +151,10 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.controller == null && !controller.hasJob) {
+      // Opened without a posting, the page closes at once.
+      return Scaffold(backgroundColor: context.colors.canvas);
+    }
     final layout = DuoLayoutData.of(context);
     final media = MediaQuery.of(context);
     final sideWidth = layout.sideBarWidth(media);
@@ -173,7 +178,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           onBookmarkTap: _toggleBookmark,
         ),
       ),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       body: SafeArea(
         top: false,

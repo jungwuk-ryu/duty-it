@@ -99,7 +99,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
         ),
         child: Obx(() => Text(controller.company.value.name)),
       ),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       body: DisplayFeatureSubScreen(
         child: SafeArea(

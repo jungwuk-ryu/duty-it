@@ -24,7 +24,7 @@ class NotificationsView extends GetView<NotificationsViewController> {
     final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
     return DuitDetailScaffold(
       title: const Text('알림'),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       actions: IconButton(
         tooltip: '알림 설정',

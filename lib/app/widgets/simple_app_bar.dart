@@ -1,10 +1,9 @@
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_asset_icon.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/section_divider.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
-
-import 'package:get/get.dart';
 
 class SimpleAppBar extends StatelessWidget {
   final String title;
@@ -28,7 +27,7 @@ class SimpleAppBar extends StatelessWidget {
           children: [
             IconButton(
               tooltip: '뒤로 가기',
-              onPressed: () => Get.back(),
+              onPressed: () => AppUtils.back(),
               constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               padding: EdgeInsets.zero,
               icon: AppAssetIcon(

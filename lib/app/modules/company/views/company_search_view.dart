@@ -28,7 +28,7 @@ class CompanySearchView extends GetView<CompanySearchController> {
     final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
     return DuitDetailScaffold(
       title: const Text('회사 찾기'),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       body: _ReloadForAccount(
         onSignedIn: controller.reloadForAccount,
         child: DisplayFeatureSubScreen(

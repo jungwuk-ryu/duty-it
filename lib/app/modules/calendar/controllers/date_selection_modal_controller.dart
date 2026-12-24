@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -24,7 +25,7 @@ class DateSelectionModalController extends GetxController {
   }
 
   void closeAndApply() {
-    Get.back();
+    AppUtils.back();
     _calViewController.showMonth(DateTime(selectedYear, selectedMonth));
   }
 }

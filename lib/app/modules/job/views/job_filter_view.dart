@@ -72,7 +72,7 @@ class _JobFilterViewState extends State<JobFilterView> {
         child: const Text('채용 필터'),
       ),
       actions: _ResetButton(controller: controller),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       body: DisplayFeatureSubScreen(
         child: LayoutBuilder(
           builder: (context, constraints) {

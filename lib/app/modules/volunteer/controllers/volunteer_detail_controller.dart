@@ -118,7 +118,7 @@ class VolunteerDetailController extends GetxController {
     final organization = program.organization;
     if (organization.id <= 0) return;
     if (organizationContext == organization.id) {
-      Get.back();
+      AppUtils.back();
       return;
     }
     Get.toNamed(

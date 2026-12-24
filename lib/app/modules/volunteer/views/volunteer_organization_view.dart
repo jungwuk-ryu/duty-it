@@ -43,7 +43,7 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
     if (controller == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AppUtils.showSnackBar('기관 정보를 불러오지 못했어요.');
-        Get.back();
+        AppUtils.back();
       });
       return;
     }
@@ -78,7 +78,7 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       body: DisplayFeatureSubScreen(
         child: SafeArea(

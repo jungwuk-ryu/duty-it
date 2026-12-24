@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_asset_icon.dart';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
@@ -65,7 +66,7 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                 alignment: Alignment.centerRight,
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
-                  onTap: () => Get.back(),
+                  onTap: () => AppUtils.back(),
                   child: AppAssetIcon(
                     asset: Assets.icons.close.path,
                     color: context.colors.muted,

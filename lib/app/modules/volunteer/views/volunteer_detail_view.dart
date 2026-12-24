@@ -60,7 +60,7 @@ class _VolunteerDetailViewState extends State<VolunteerDetailView>
     if (controller == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AppUtils.showSnackBar('봉사 정보를 불러오지 못했어요.');
-        Get.back();
+        AppUtils.back();
       });
       return;
     }
@@ -142,7 +142,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
               )
             : const SizedBox.shrink(),
       ),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       // Read the top padding the scaffold reserves for its app bar.
       body: Builder(
@@ -201,7 +201,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
         title: '봉사를 찾을 수 없어요',
         message: '모집이 끝나 내려간 봉사일 수 있어요.',
         actionLabel: '돌아가기',
-        onAction: Get.back,
+        onAction: AppUtils.back,
       );
     } else if (controller.loadFailed.value) {
       child = EmptyStateMessage(
@@ -225,7 +225,9 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
       return MaterialBanner(
         content: const Text('더 이상 모집 정보를 볼 수 없는 봉사예요.'),
         backgroundColor: context.colors.subtleSurface,
-        actions: [TextButton(onPressed: Get.back, child: const Text('돌아가기'))],
+        actions: [
+          TextButton(onPressed: AppUtils.back, child: const Text('돌아가기')),
+        ],
       );
     }
     if (!controller.loadFailed.value) return null;

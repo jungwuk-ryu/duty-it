@@ -91,6 +91,6 @@ class HostSelectionController extends GetxController {
     } else {
       sfvController.selectedHost = host;
     }
-    Get.back();
+    AppUtils.back();
   }
 }
