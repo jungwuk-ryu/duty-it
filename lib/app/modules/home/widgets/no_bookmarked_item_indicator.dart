@@ -16,7 +16,6 @@ class NoBookmarkedItemIndicator extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        maxLines: 2,
         style: TextStyle(
           color: context.colors.icon,
           fontSize: 14,
