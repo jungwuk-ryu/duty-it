@@ -452,6 +452,14 @@ void main() {
       expect(find.bySemanticsLabel('${host.name}의 행사 목록 보기'), findsOneWidget);
       await tester.tap(find.text(host.name));
       expect(tapped, isTrue);
+
+      // One without a list of events only names the organizer.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: EventHostCard(host: host)),
+        ),
+      );
+      expect(find.bySemanticsLabel(host.name), findsOneWidget);
       semantics.dispose();
     },
   );
