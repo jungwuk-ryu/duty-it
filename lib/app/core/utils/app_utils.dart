@@ -118,9 +118,11 @@ class AppUtils {
 
   static void showSnackBar(String content, {Widget? mainButton}) {
     final context = Get.context;
-    final colors = context?.colors ?? AppPalette.light;
-    final dark =
-        context != null && Theme.of(context).brightness == Brightness.dark;
+    // Before the first screen there is nowhere to show it, and GetX would hold
+    // back every later one after it.
+    if (context == null) return;
+    final colors = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     Get.showSnackbar(
       GetSnackBar(
         duration: const Duration(seconds: 2),

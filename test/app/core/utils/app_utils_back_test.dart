@@ -90,6 +90,18 @@ void main() {
     await waitOutSnackbar(tester);
   });
 
+  testWidgets('a message before the first screen holds back no later one', (
+    tester,
+  ) async {
+    AppUtils.showSnackBar('페이지를 열 수 없어요');
+    await show(tester);
+    AppUtils.showSnackBar('저장했어요');
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('저장했어요'), findsOneWidget);
+    await waitOutSnackbar(tester);
+  });
+
   testWidgets('the first page stays', (tester) async {
     await show(tester);
     AppUtils.back();
