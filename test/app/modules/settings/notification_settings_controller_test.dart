@@ -1,8 +1,10 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_settings_controller.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/company_service.dart';
 import 'package:flutter/material.dart';
@@ -112,6 +114,40 @@ void main() {
     }
     await tester.pump();
     expect(settings.pushNoti, isTrue);
+  });
+
+  testWidgets('conditions saved before a save failed show once back', (
+    tester,
+  ) async {
+    final api = Get.put<ApiClient>(_Api()) as _Api;
+    Get.put<AuthService>(_Auth());
+    final settings = Get.put<NotificationSettingsController>(_Settings());
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: const Scaffold(body: Text('알림 설정')),
+        getPages: [
+          GetPage(
+            name: Routes.NOTIFICATION_FILTER,
+            page: () => const Scaffold(body: Text('맞춤 알림 조건')),
+          ),
+        ],
+      ),
+    );
+    settings.openCustomFilter(NotificationFilterMode.job);
+    await tester.pumpAndSettle();
+    expect(find.text('맞춤 알림 조건'), findsOneWidget);
+
+    // One condition of two is saved, and the person goes back.
+    api.saved = const [
+      NotificationSubscription(
+        id: 4,
+        type: NotificationSubscriptionType.jobKeyword,
+        keyword: '간호사',
+      ),
+    ];
+    Get.key.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(settings.jobCustomCount, 1);
   });
 
   test('job alerts turned off here are off on each company’s page', () async {

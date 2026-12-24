@@ -206,13 +206,10 @@ class NotificationsViewController extends GetxController {
       return;
     }
 
-    final result = await Get.toNamed(
-      Routes.NOTIFICATION_FILTER,
-      arguments: mode,
-    );
-    if (result == true) {
-      await fetchSubscriptions();
-    }
+    await Get.toNamed(Routes.NOTIFICATION_FILTER, arguments: mode);
+    // Whatever the page says of it: a save that failed halfway, or was left,
+    // has saved some of the conditions.
+    await fetchSubscriptions();
   }
 
   Future<void> _markAllAsReadOnce() async {
