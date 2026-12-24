@@ -58,7 +58,7 @@ class JobFilterCounter {
   static const int plenty = 100;
 
   static const int _pageSize = 100;
-  static const int _mostPages = 10;
+  static const int _mostPages = 20;
 
   /// Lets a few quick picks pass as one before asking the server.
   static const Duration _settling = Duration(milliseconds: 300);

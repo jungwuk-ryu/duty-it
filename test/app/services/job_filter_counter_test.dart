@@ -155,7 +155,7 @@ void main() {
       ..postings = [_posting('무지개병원'), ..._several(60, '고래요양원')];
 
     final (_, outcome) = await count(hospitals);
-    expect(api.calls, hasLength(10));
+    expect(api.calls, hasLength(20));
     expect((outcome?.postings, outcome?.isAtLeast), (1, true));
 
     // Nothing found so far is not nothing to find.
