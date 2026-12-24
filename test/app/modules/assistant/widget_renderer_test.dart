@@ -1113,6 +1113,50 @@ void main() {
       }
     });
 
+    testWidgets('a line with a value missing is filled only under itself', (
+      tester,
+    ) async {
+      await pump(tester, {
+        'v': 1,
+        'root': {
+          'type': 'chart',
+          'kind': 'line',
+          'labels': ['1월', '2월', '3월', '4월', '5월'],
+          'series': [
+            {
+              'name': '공고',
+              'values': [10, 14, null, 6, 20],
+            },
+          ],
+        },
+      });
+      final fills = <Path>[];
+      expect(
+        find.descendant(
+          of: find.byType(WidgetChart),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..everything((method, arguments) {
+          if (method == #drawPath && (arguments[1] as Paint).shader != null) {
+            fills.add(arguments[0] as Path);
+          }
+          return true;
+        }),
+      );
+      final fill = fills.single;
+      final bounds = fill.getBounds();
+
+      /// Whether it is filled at the foot of the chart, [month] months in.
+      bool filledAt(double month) => fill.contains(
+        Offset(bounds.left + bounds.width * month / 4, bounds.bottom - 1),
+      );
+      expect(filledAt(.5), isTrue);
+      expect(filledAt(1.5), isFalse);
+      expect(filledAt(2), isFalse);
+      expect(filledAt(2.5), isFalse);
+      expect(filledAt(3.5), isTrue);
+    });
+
     testWidgets('choices, answers and buttons can be pressed by voice', (
       tester,
     ) async {

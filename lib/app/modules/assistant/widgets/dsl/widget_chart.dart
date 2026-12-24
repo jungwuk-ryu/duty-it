@@ -605,31 +605,31 @@ class _ChartPainter extends CustomPainter {
   ) {
     for (final (index, series) in data.series.indexed) {
       final color = palette[index % palette.length];
-      final path = Path();
-      final points = <Offset>[];
-      var open = false;
+      // The line breaks where a value is missing.
+      final parts = <List<Offset>>[[]];
       for (var i = 0; i < series.values.length; i++) {
         final value = series.values[i];
         if (value == null) {
-          open = false;
-          continue;
-        }
-        final point = Offset(plot.left + slot * (i + .5), y(value));
-        points.add(point);
-        if (open) {
-          path.lineTo(point.dx, point.dy);
+          parts.add([]);
         } else {
-          path.moveTo(point.dx, point.dy);
-          open = true;
+          parts.last.add(Offset(plot.left + slot * (i + .5), y(value)));
         }
       }
+      parts.removeWhere((points) => points.isEmpty);
+      final path = Path();
+      for (final points in parts) {
+        path.addPolygon(points, false);
+      }
       // A single line gets a soft fill under it.
-      if (data.series.length == 1 && points.length > 1) {
-        final area = Path()..addPath(path, Offset.zero);
-        area
-          ..lineTo(points.last.dx, plot.bottom)
-          ..lineTo(points.first.dx, plot.bottom)
-          ..close();
+      if (data.series.length == 1) {
+        final area = Path();
+        for (final points in parts) {
+          area.addPolygon([
+            ...points,
+            Offset(points.last.dx, plot.bottom),
+            Offset(points.first.dx, plot.bottom),
+          ], true);
+        }
         canvas.save();
         canvas.clipRect(
           Rect.fromLTRB(
