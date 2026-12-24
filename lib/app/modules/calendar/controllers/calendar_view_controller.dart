@@ -369,14 +369,21 @@ class CalendarViewController extends GetxController {
     }
   }
 
+  /// The device's own events, or none when its calendar cannot be read: Duit's
+  /// events show regardless.
   Future<List<dcp.Event>> _readDeviceEvents(DateTime month) async {
     final deviceCalendar = Get.find<CalendarService>();
-    if (!await deviceCalendar.checkPermission()) return const [];
-    if (!_settings.includeDeviceEvents.value) return const [];
-    return deviceCalendar.retrieveEvents(
-      AppUtils.startOfMonth(month),
-      DateUtils.addMonthsToMonthDate(month, 1),
-    );
+    try {
+      if (!await deviceCalendar.checkPermission()) return const [];
+      if (!_settings.includeDeviceEvents.value) return const [];
+      return await deviceCalendar.retrieveEvents(
+        AppUtils.startOfMonth(month),
+        DateUtils.addMonthsToMonthDate(month, 1),
+      );
+    } catch (e, st) {
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      return const [];
+    }
   }
 
   String _monthKey(DateTime month) => '${month.year}-${month.month}';

@@ -16,10 +16,12 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/fake_app_settings.dart';
+import '../../../helpers/fake_crashlytics.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 
 class _Calendar extends CalendarService {
   bool granted = false;
+  bool readable = true;
   final queries = <(DateTime, DateTime)>[];
   final registered = <String, String>{};
 
@@ -29,6 +31,12 @@ class _Calendar extends CalendarService {
   @override
   Future<List<dcp.Event>> retrieveEvents(DateTime start, DateTime end) async {
     queries.add((start, end));
+    if (!readable) {
+      throw const dcp.DeviceCalendarException(
+        errorCode: dcp.DeviceCalendarError.operationFailed,
+        message: 'no provider',
+      );
+    }
     return [];
   }
 
@@ -113,8 +121,10 @@ void main() {
   late FakeAppSettings settings;
   late _Calendar device;
   late _Api api;
+  late FakeCrashlytics crashlytics;
 
   setUpAll(() async {
+    crashlytics = await FakeCrashlytics.install();
     for (final name in [
       CalendarService.registeredEventsBoxName,
       'calendarCache',
@@ -178,6 +188,22 @@ void main() {
     expect(api.eventRequests.single, ('events', month.year, month.month, true));
     expect(page.selectedDay, DateTime.utc(month.year, month.month));
   });
+
+  test(
+    "Duit's events show when the device's calendar cannot be read",
+    () async {
+      Get.put(CalendarViewController(auth: auth));
+      device
+        ..granted = true
+        ..readable = false;
+      api.events = () async => [aOnly];
+
+      final page = await open(month);
+
+      expect(page.entriesOn(DateTime(2026, 11, 9)), hasLength(1));
+      expect(crashlytics.reports, [contains('no provider')]);
+    },
+  );
 
   test('events near midnight appear on their Seoul calendar day', () async {
     Get.put(CalendarViewController(auth: auth));
