@@ -87,4 +87,19 @@ void main() {
     expect(result.response, isNull);
     expect(result.serverFail, isNull);
   });
+
+  test('an answer with nothing in it is not reported as broken', () async {
+    for (final status in [HttpStatus.notModified, HttpStatus.badGateway]) {
+      answer = (request) {
+        request.response.statusCode = status;
+        return request.response.close();
+      };
+
+      final result = await client().toggleBookmark(1) as RequestFail;
+
+      expect(result.response?.statusCode, status);
+      expect(result.serverFail, isNull);
+      expect(crashlytics.reports, isEmpty, reason: '$status');
+    }
+  });
 }

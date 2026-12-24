@@ -1154,9 +1154,11 @@ class RequestFail extends RequestResult<Never> {
   late final ServerFail? serverFail;
 
   RequestFail(this.response) {
-    if (response != null && response!.bodyString != null) {
+    final body = response?.bodyString;
+    // A 304, or a gateway's error, comes with nothing in it.
+    if (body != null && body.isNotEmpty) {
       try {
-        serverFail = ServerFail.fromJson(json.decode(response!.bodyString!));
+        serverFail = ServerFail.fromJson(json.decode(body));
       } catch (e, s) {
         if (kDebugMode) print(e);
         serverFail = null;
