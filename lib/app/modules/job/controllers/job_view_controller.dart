@@ -800,7 +800,11 @@ class JobViewController extends GetxController {
       ),
     );
     if (isClosed) return;
-    if (applied == true) returnToOwnFilter();
+    if (applied == true) {
+      returnToOwnFilter();
+      // The page had no distance to show, so none may be left on.
+      turnOffNearby();
+    }
     if (applied is JobFilterDistance) applyFilterDistance(applied);
   }
 

@@ -7,15 +7,21 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/job/bindings/job_filter_binding.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/views/job_filter_view.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +31,7 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/shown_text.dart';
 
 typedef _Call = ({String field, NearbyOrigin? origin, int? radiusKm});
 
@@ -172,7 +179,34 @@ void main() {
   late JobViewController jobs;
 
   Future<void> settle(WidgetTester tester) async {
-    await tester.pumpWidget(const GetMaterialApp(home: SizedBox()));
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        builder: (_, child) =>
+            DuoLayoutScope(data: const DuoLayoutData(), child: child!),
+        home: const SizedBox(),
+        getPages: [
+          GetPage(
+            name: Routes.JOB_FILTER,
+            page: () => const JobFilterView(),
+            binding: JobFilterBinding(),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the list's filter page and lets it count.
+  Future<void> openFilterPage(WidgetTester tester) async {
+    unawaited(jobs.openJobFilterPage());
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> applyFilter(WidgetTester tester) async {
+    await tester.tap(find.byType(AppNormalButton));
     await tester.pumpAndSettle();
   }
 
@@ -481,4 +515,48 @@ void main() {
     expect(api.calls.last.field, 'DISTANCE');
     expect(api.calls.last.origin, isNotNull);
   });
+
+  testWidgets('the filter page counts what is nearby as the list has it', (
+    tester,
+  ) async {
+    await settle(tester);
+    await jobs.turnOnNearby();
+    jobs.setNearbyRadius(5);
+    await tester.pumpAndSettle();
+
+    await openFilterPage(tester);
+
+    expect(findTextContaining('내 주변 5km'), findsOneWidget);
+    expect(findText('공고 1개 보기'), findsOneWidget);
+    expect(api.calls.last, (
+      field: 'CREATED_AT',
+      origin: jobs.nearbyOrigin,
+      radiusKm: 5,
+    ));
+  });
+
+  testWidgets(
+    'a widget’s list is no longer nearby once its filter is applied',
+    (tester) async {
+      await settle(tester);
+      await jobs.turnOnNearby();
+      jobs.setNearbyRadius(5);
+      jobs.openWith((
+        filter: const JobFilter(workRegions: {WorkRegion.busan}),
+        sort: JobSortingType.latest,
+      ));
+      await tester.pumpAndSettle();
+
+      await openFilterPage(tester);
+      expect(findTextContaining('내 주변'), findsNothing);
+      expect(findText('공고 1개 보기'), findsOneWidget);
+      expect(api.calls.last.origin, isNull);
+
+      await applyFilter(tester);
+      expect(jobs.openedConditions, isNull);
+      expect(jobs.filter.workRegions, {WorkRegion.busan});
+      expect(jobs.isNearby, isFalse);
+      expect(api.calls.last, (field: 'SALARY', origin: null, radiusKm: null));
+    },
+  );
 }
