@@ -244,4 +244,31 @@ void main() {
     expect(seen.last, contains('추천은 심폐소생술 교육 이에요.'));
     expect(findTextContaining('volunteer', findRichText: true), findsNothing);
   });
+
+  testWidgets('small buttons wrap where larger text does not fit', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(320, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Column(
+            children: [
+              MemoryChip(onTap: () {}),
+              PillButton(label: '공고·행사가 실제와 달라요', onPressed: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

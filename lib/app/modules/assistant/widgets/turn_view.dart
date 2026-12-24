@@ -787,7 +787,7 @@ class MemoryChip extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 36),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
+              padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -797,12 +797,14 @@ class MemoryChip extends StatelessWidget {
                     color: colors.accentInk,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    '기억했어요 · 기억과 설정에서 볼 수 있어요',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: colors.accentInk,
+                  Flexible(
+                    child: Text(
+                      '기억했어요 · 기억과 설정에서 볼 수 있어요',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.accentInk,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -857,7 +859,10 @@ class PillButton extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: height, minWidth: height),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: dense ? 12 : 16,
+              vertical: 6,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -865,12 +870,14 @@ class PillButton extends StatelessWidget {
                   Icon(icon, size: 15, color: colors.text),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? colors.accentInk : colors.text,
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? colors.accentInk : colors.text,
+                    ),
                   ),
                 ),
               ],
