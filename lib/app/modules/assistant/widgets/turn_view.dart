@@ -935,21 +935,27 @@ class TimeDivider extends StatelessWidget {
     final line = Expanded(child: Container(height: 1, color: colors.rule));
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          line,
-          const SizedBox(width: 10),
-          Text(
-            label(time, now),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: colors.icon,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            line,
+            Container(
+              // Wide text wraps, with some of the line left on either side.
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth - 32),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                label(time, now),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.icon,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          line,
-        ],
+            line,
+          ],
+        ),
       ),
     );
   }

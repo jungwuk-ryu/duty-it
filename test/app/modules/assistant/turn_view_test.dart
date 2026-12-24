@@ -271,4 +271,34 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a line between days wraps its date in larger text', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<double> height(double scale) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Column(
+              children: [TimeDivider(time: DateTime(2025, 12, 25, 23, 59))],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return tester.getSize(find.text('2025년 12월 25일 오후 11:59')).height;
+    }
+
+    final line = await height(1);
+    expect(await height(3), greaterThan(line * 3));
+  });
 }
