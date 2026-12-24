@@ -1,3 +1,4 @@
+import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
@@ -51,13 +52,14 @@ class _Calendar extends CalendarViewController {
   // ignore: must_call_super
   void onInit() {}
 
+  CalendarMonthData data = const CalendarMonthData(settled: true);
+
   @override
-  Stream<CalendarMonthData> loadMonth(DateTime month) =>
-      Stream.value(const CalendarMonthData(settled: true));
+  Stream<CalendarMonthData> loadMonth(DateTime month) => Stream.value(data);
 }
 
 void main() {
-  late CalendarViewController calendar;
+  late _Calendar calendar;
   final onCalendar = true.obs;
 
   setUp(() {
@@ -67,7 +69,8 @@ void main() {
     Get.put<AuthService>(_Auth());
     Get.put<HomeViewController>(_Home());
     Get.put<MainViewController>(_Main());
-    calendar = Get.put<CalendarViewController>(_Calendar());
+    calendar = _Calendar();
+    Get.put<CalendarViewController>(calendar);
     onCalendar.value = true;
   });
   tearDown(Get.reset);
@@ -158,4 +161,36 @@ void main() {
       expect(monthOnScreen(tester), DateTime(2026, 8));
     },
   );
+
+  testWidgets("a month that did not load says so beside the device's events", (
+    tester,
+  ) async {
+    calendar.data = CalendarMonthData(
+      deviceEvents: [
+        dcp.Event(
+          eventId: 'device-1',
+          instanceId: 'device-1',
+          calendarId: 'personal',
+          title: '치과',
+          startDate: DateTime(2026, 8, 20, 10),
+          endDate: DateTime(2026, 8, 20, 11),
+          isAllDay: false,
+          availability: dcp.EventAvailability.busy,
+          status: dcp.EventStatus.confirmed,
+          isRecurring: false,
+        ),
+      ],
+      settled: true,
+      failed: true,
+    );
+    await show(tester);
+
+    expect(calendar.selectedDay, DateTime.utc(2026, 8, 15));
+    expect(find.text('일정을 불러오지 못했어요'), findsOneWidget);
+    expect(find.text('일정 없음'), findsNothing);
+
+    calendar.selectDay(DateTime(2026, 8, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('치과'), findsWidgets);
+  });
 }

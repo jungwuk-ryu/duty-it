@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -53,6 +54,7 @@ class _Api extends ApiClient {
   final requests = <(String, int, int, bool)>[];
   Future<List<Event>> Function() events = () async => [];
   Future<List<JobPosting>> Function() jobs = () async => [];
+  bool answersJobs = true;
 
   Iterable<(String, int, int, bool)> get eventRequests =>
       requests.where((request) => request.$1 == 'events');
@@ -74,6 +76,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
   }) async {
     requests.add(('jobs', year, month, bookmarked));
+    if (!answersJobs) return RequestFail(null);
     return RequestSuccess(await jobs());
   }
 }
@@ -204,6 +207,31 @@ void main() {
       expect(crashlytics.reports, [contains('no provider')]);
     },
   );
+
+  testWidgets('a month whose postings did not come has failed, not nothing', (
+    tester,
+  ) async {
+    // Debug builds also say so in a snackbar, on an overlay above the
+    // navigator as in main.dart.
+    await tester.pumpWidget(
+      GetMaterialApp(
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        home: const SizedBox(),
+      ),
+    );
+    api.answersJobs = false;
+    await tester.runAsync(() async {
+      Get.put(CalendarViewController(auth: auth));
+      expect((await open(month)).data.value!.failed, isTrue);
+
+      // Postings that are turned off are not missed.
+      settings.calendarJobs.value = false;
+      expect((await open(month)).data.value!.failed, isFalse);
+    });
+    Get.closeAllSnackbars();
+    await tester.pumpAndSettle();
+  });
 
   test('events near midnight appear on their Seoul calendar day', () async {
     Get.put(CalendarViewController(auth: auth));

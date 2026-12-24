@@ -293,7 +293,10 @@ class CalendarViewController extends GetxController {
         if (!isCurrentSession()) return;
       }
     }
-    yield shown(settled: true, failed: events == null);
+    yield shown(
+      settled: true,
+      failed: events == null || (withJobs && jobs == null),
+    );
   }
 
   /// The month's entries for the layers turned on. An event the app put on
