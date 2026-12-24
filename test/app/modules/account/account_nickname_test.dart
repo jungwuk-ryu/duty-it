@@ -110,6 +110,53 @@ void main() {
   }
 
   final sheet = find.byType(AccountBottomModal);
+  String typed(WidgetTester tester) =>
+      tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+  // A keyboard with ㅣ, ㆍ and ㅡ types 어 as ㅇ, ㅇㆍ, 어, and 여 through ᆢ.
+  for (final dot in ['ㆍ', 'ᆞ', 'ᆢ', '·']) {
+    testWidgets('a vowel can be typed through $dot', (tester) async {
+      await open(tester);
+      final composing = 'ㅇ$dot';
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: composing,
+          selection: const TextSelection.collapsed(offset: 2),
+          composing: const TextRange(start: 0, end: 2),
+        ),
+      );
+      await tester.pump();
+      expect(typed(tester), composing);
+    });
+  }
+
+  testWidgets('the tenth syllable can be typed through a dot too', (
+    tester,
+  ) async {
+    await open(tester);
+    for (final text in ['가나다라마바사아자ㅇ', '가나다라마바사아자ㅇㆍ']) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+          composing: TextRange(start: 9, end: text.length),
+        ),
+      );
+      await tester.pump();
+      expect(typed(tester), text);
+    }
+  });
+
+  testWidgets('a name left with a dot in it is not sent', (tester) async {
+    await open(tester);
+    await tester.enterText(find.byType(TextField), '듀ㅇㆍ');
+    await done(tester);
+    await tester.pump();
+    expect(find.text('닉네임은 한글·영문·숫자만 쓸 수 있어요'), findsOneWidget);
+    expect(api.checked, isEmpty);
+    await settle(tester);
+    expect(sheet, findsOneWidget);
+  });
 
   testWidgets('a new name closes the sheet, not the page below', (
     tester,

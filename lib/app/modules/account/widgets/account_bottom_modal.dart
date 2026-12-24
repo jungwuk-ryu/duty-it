@@ -15,6 +15,10 @@ class AccountBottomModal extends StatefulWidget {
 }
 
 class _AccountBottomModalState extends State<AccountBottomModal> {
+  /// What keyboards with ㅣ, ㆍ and ㅡ for vowels type on the way to a letter:
+  /// ㅇㆍ becomes 어 with the next key. Each keyboard has its own dots.
+  static const _dots = 'ㆍ\u119E\u11A2·•‥﹕';
+
   late final TextEditingController editingController;
 
   final int _maxLen = 10;
@@ -68,9 +72,12 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
                   controller: editingController,
                   autofocus: true,
                   maxLength: _maxLen,
+                  // The tenth letter may take a dot before it is whole.
+                  maxLengthEnforcement:
+                      MaxLengthEnforcement.truncateAfterCompositionEnds,
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(
-                      RegExp(r'[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ ]'),
+                      RegExp('[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ $_dots]'),
                     ),
                   ],
                   textInputAction: TextInputAction.done,
@@ -143,6 +150,10 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
     var newName = editingController.text.trim();
     if (newName.length < _minLen || newName.length > _maxLen) {
       AppUtils.showSnackBar('닉네임은 $_minLen~$_maxLen자여야 합니다.');
+      return;
+    }
+    if (newName.contains(RegExp('[$_dots]'))) {
+      AppUtils.showSnackBar('닉네임은 한글·영문·숫자만 쓸 수 있어요');
       return;
     }
 
