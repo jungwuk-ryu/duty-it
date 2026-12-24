@@ -1071,6 +1071,7 @@ class _SignInButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: '로그인하고 물어보기',
+      onTap: onPressed,
       child: ExcludeSemantics(
         child: Pressable(
           onTap: onPressed,

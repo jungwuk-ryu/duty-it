@@ -347,6 +347,7 @@ class ScrollDownButton extends StatelessWidget {
               child: Semantics(
                 button: true,
                 label: writing ? '맨 아래로, 답을 쓰는 중' : '맨 아래로',
+                onTap: onPressed,
                 child: ExcludeSemantics(
                   child: GestureDetector(
                     onTap: onPressed,

@@ -108,6 +108,19 @@ void main() {
     expect(opened, [const AssistantVisit(screen: 'JOBS')]);
   });
 
+  testWidgets('assistive technology can press the button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    register();
+    await tester.pumpWidget(bar());
+    await settle(tester);
+
+    tester.semantics.tap(find.semantics.byLabel('듀잇 AI 열기'));
+    await settle(tester);
+
+    expect(opened, hasLength(1));
+    semantics.dispose();
+  });
+
   testWidgets('the button stays away while the assistant is switched off', (
     tester,
   ) async {

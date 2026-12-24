@@ -302,6 +302,7 @@ class _SuggestionCard extends StatelessWidget {
       button: true,
       label: suggestion.label,
       hint: suggestion.text,
+      onTap: onTap,
       child: ExcludeSemantics(
         child: Pressable(
           onTap: onTap,

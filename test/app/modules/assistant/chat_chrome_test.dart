@@ -33,4 +33,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('북마크에 저장했어요'), findsNothing);
   });
+
+  testWidgets('assistive technology can press the way down', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var pressed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: ScrollDownButton(visible: true, onPressed: () => pressed++),
+          ),
+        ),
+      ),
+    );
+
+    tester.semantics.tap(find.semantics.byLabel('맨 아래로'));
+
+    expect(pressed, 1);
+    semantics.dispose();
+  });
 }

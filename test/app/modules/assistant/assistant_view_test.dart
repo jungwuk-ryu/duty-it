@@ -218,6 +218,19 @@ void main() {
     expect(findText('무엇을 도와드릴까요?'), findsNothing);
   });
 
+  testWidgets('assistive technology can press a suggestion', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+
+    tester.semantics.tap(find.semantics.byLabel('수액 계산기'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(server.asked, ['수액 계산기 만들어줘']);
+    semantics.dispose();
+  });
+
   testWidgets('the field sends what was typed and empties', (tester) async {
     await open(tester);
 
@@ -509,10 +522,15 @@ void main() {
   });
 
   testWidgets('a guest is asked to sign in first', (tester) async {
+    final semantics = tester.ensureSemantics();
     uid = null;
     await open(tester);
 
-    expect(find.bySemanticsLabel('로그인하고 물어보기'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('로그인하고 물어보기')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
     expect(find.byType(TextField), findsNothing);
     expect(server.historyReads, 0);
   });

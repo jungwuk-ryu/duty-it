@@ -395,14 +395,17 @@ class _ComposerButton extends StatelessWidget {
             color: enabled ? Colors.white : colors.disabled,
           );
 
+    final canPress = working ? !stopping : enabled;
+    final onTap = !canPress ? null : (working ? onStop : onSend);
     return Semantics(
       button: true,
-      enabled: working ? !stopping : enabled,
+      enabled: canPress,
       label: working ? '답 멈추기' : '보내기',
+      onTap: onTap,
       child: ExcludeSemantics(
         child: Pressable(
           scale: .9,
-          onTap: working ? onStop : (enabled ? onSend : null),
+          onTap: onTap,
           child: AnimatedContainer(
             duration: duration,
             curve: Curves.easeOut,
