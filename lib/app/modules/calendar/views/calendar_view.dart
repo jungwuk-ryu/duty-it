@@ -37,19 +37,28 @@ class CalendarView extends GetView<CalendarViewController> {
             padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
             child: Row(
               children: [
-                Semantics(
-                  button: true,
-                  hint: '다른 달 보기',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: controller.showDateSelectionBottomModal,
-                    child: Obx(
-                      () =>
-                          CalendarViewTitleSection(dt: controller.currentDate),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      button: true,
+                      hint: '다른 달 보기',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: controller.showDateSelectionBottomModal,
+                        // The largest text makes room for the button beside.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Obx(
+                            () => CalendarViewTitleSection(
+                              dt: controller.currentDate,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const Spacer(),
                 Obx(
                   () => _TodayButton(
                     visible: !controller.isTodaySelected,

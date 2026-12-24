@@ -162,6 +162,18 @@ void main() {
     },
   );
 
+  testWidgets('the way back to today stays on screen in the largest text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('8월'), findsOneWidget);
+    expect(tester.getRect(find.text('오늘')).right, lessThan(400));
+  });
+
   testWidgets("a month that did not load says so beside the device's events", (
     tester,
   ) async {
