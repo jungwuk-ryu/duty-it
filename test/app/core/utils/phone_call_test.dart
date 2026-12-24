@@ -19,6 +19,36 @@ void main() {
     expect(PhoneCall.lacksAreaCode('2000-0000~2'), isTrue);
   });
 
+  test('what follows a number is not dialed with it', () {
+    for (final (written, dialed) in [
+      ('02-200-0000 (123)', '022000000'),
+      ('02-200-0000·0001', '022000000'),
+      ('062-200-0000-1', '0622000000'),
+      ('02-200-0000 (09:00~18:00)', '022000000'),
+      ('010-2000-0000 9시~18시', '01020000000'),
+      ('02-200-0000\n010-2000-0000', '022000000'),
+      ('1588-0000 02-200-0000', '15880000'),
+      ('09:00~18:00 02-200-0000', '022000000'),
+    ]) {
+      expect(PhoneCall.dialable(written), dialed, reason: written);
+    }
+    expect(PhoneCall.lacksAreaCode('2000-0000 (12)'), isTrue);
+  });
+
+  test('a number is dialed however its digits are parted', () {
+    for (final (written, dialed) in [
+      ('02·200·0000', '022000000'),
+      ('031 8000 0000', '03180000000'),
+      ('(02) 200 - 0000', '022000000'),
+      ('0312000000', '0312000000'),
+      ('0507-1300-0000', '050713000000'),
+      ('+82 10 2000 0000', '+821020000000'),
+      ('+1 212 555 0100', '+12125550100'),
+    ]) {
+      expect(PhoneCall.dialable(written), dialed, reason: written);
+    }
+  });
+
   test('a local number is known by its missing area code', () {
     expect(PhoneCall.lacksAreaCode('2000-0000'), isTrue);
     expect(PhoneCall.lacksAreaCode('200-0000'), isTrue);

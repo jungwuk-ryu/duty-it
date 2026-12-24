@@ -18,14 +18,28 @@ abstract final class PhoneCall {
     }
   }
 
-  /// A number with what comes between its digits. A word, a comma, or the "~"
-  /// of "02-200-0000~2" ends it.
-  static final _number = RegExp(r'[\d+][^\p{L},/~∼～]*', unicode: true);
+  /// What ends a number: a word, a comma, its line, or the "~" of
+  /// "02-200-0000~2".
+  static const _end = r'\p{L},/~∼～\r\n';
+  static const _gap = '[^\\d+$_end]{0,4}';
+
+  /// A Korean number, whose groups of digits tell where it ends: what follows
+  /// may be the "(123)" of an extension, or the hours to call.
+  static final _korean = RegExp(
+    '(?<!\\d|\\+[^$_end]*)'
+    '(?:(?:\\+82$_gap|0)[1-9]\\d{0,2}$_gap\\d{3,4}|[1-9]\\d{2,3})'
+    '$_gap\\d{4}(?!\\d)',
+    unicode: true,
+  );
+
+  /// Any other number, with what comes between its digits.
+  static final _number = RegExp('[\\d+][^$_end]*', unicode: true);
 
   /// The digits of the first number in [phone], as a dialer takes them, or
   /// null when there is none.
   static String? dialable(String phone) {
-    for (final match in _number.allMatches(phone)) {
+    final korean = _korean.firstMatch(phone);
+    for (final match in korean != null ? [korean] : _number.allMatches(phone)) {
       final number = match[0]!.replaceAll(RegExp(r'[^0-9+]'), '');
       final digits = number.replaceAll('+', '');
       if (digits.length < 7 || digits.length > 15) continue;
