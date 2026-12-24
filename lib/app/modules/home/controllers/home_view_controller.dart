@@ -403,7 +403,6 @@ class HomeViewController extends GetxController {
         clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     // Update paging state
-    if (clearPage) onlyFinishedMode = false;
     if (preserveVisibleItems) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);
     } else {
@@ -431,7 +430,9 @@ class HomeViewController extends GetxController {
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     int? hostId = sfService.filter.host?.id;
 
-    var onlyFinished = onlyFinishedMode;
+    // The phase changes only along with the cursor: a refresh that fails
+    // leaves both as they were.
+    var onlyFinished = !clearPage && onlyFinishedMode;
     if (!onlyFinished) {
       if (pageKey == null && filter.includeFinished && currentKeys.isNotEmpty) {
         onlyFinished = true;

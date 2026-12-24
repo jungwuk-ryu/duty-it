@@ -262,6 +262,33 @@ void main() {
     expect(controller.pagingState.pages!.single.single.eventRx.value.id, 1);
   });
 
+  test(
+    'a refresh that fails leaves the ended events where they were',
+    () async {
+      final first = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)]);
+      await first;
+      final ended = controller.fetchNextPage();
+      await pumpEventQueue();
+      api.complete(1, [const Event(id: 2)], next: 'ended-2');
+      await ended;
+
+      // The snackbar that says so in debug builds needs an app; none runs.
+      await runZonedGuarded(() async {
+        final refresh = controller.onPullToRefresh();
+        await pumpEventQueue();
+        api.responses.last.complete(RequestFail(null));
+        await refresh;
+      }, (_, _) {});
+
+      unawaited(controller.fetchNextPage());
+      await pumpEventQueue();
+      expect(api.requests.last.cursor, 'ended-2');
+      expect(api.requests.last.finished, isTrue);
+    },
+  );
+
   test('a page asked for before a bookmark was set still has it', () async {
     final load = controller.fetchNextPage(clearPage: true);
     await pumpEventQueue();
