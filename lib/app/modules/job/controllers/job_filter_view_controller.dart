@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -47,10 +49,14 @@ class JobFilterScope {
 }
 
 class JobFilterViewController extends GetxController {
-  /// [arguments] stands in for the route's, for tests.
-  JobFilterViewController({Object? arguments}) : _givenArguments = arguments;
+  /// [arguments] stand in for the route's and [counter] for the page's own,
+  /// for tests.
+  JobFilterViewController({Object? arguments, JobFilterCounter? counter})
+    : _givenArguments = arguments,
+      _givenCounter = counter;
 
   final Object? _givenArguments;
+  final JobFilterCounter? _givenCounter;
 
   JobFilterService get service => Get.find<JobFilterService>();
 
@@ -75,6 +81,12 @@ class JobFilterViewController extends GetxController {
     _recount();
   }
 
+  @override
+  void onClose() {
+    _outdated?.cancel();
+    super.onClose();
+  }
+
   /// Whether any condition is left to lift.
   bool get isAnySet =>
       radiusKm != null ||
@@ -86,19 +98,27 @@ class JobFilterViewController extends GetxController {
       _scope.origin == null &&
       !_scope.isBookmarks;
 
-  late final _counter = JobFilterCounter(
-    searchKeyword: _scope.searchKeyword,
-    isBookmarks: _scope.isBookmarks,
-    origin: _scope.origin,
-  );
+  late final _counter =
+      _givenCounter ??
+      JobFilterCounter(
+        searchKeyword: _scope.searchKeyword,
+        isBookmarks: _scope.isBookmarks,
+        origin: _scope.origin,
+      );
   final Rxn<JobFilterCount> _count = Rxn();
   int _countRevision = 0;
+
+  /// Most numbers change at once. One that takes longer to count leaves the
+  /// last, which is about other conditions, in sight for no longer than this.
+  static const _changeover = Duration(milliseconds: 100);
+  Timer? _outdated;
 
   /// What the conditions leave in the list, or null while nobody can tell.
   JobFilterCount? get count => _count.value;
 
   Future<void> _recount() async {
     final revision = ++_countRevision;
+    _outdated?.cancel();
     // Every posting is more than anyone counts, and what is around a place
     // is not known before the place is.
     if (!isAnySet || (radiusKm != null && _scope.origin == null)) {
@@ -106,15 +126,21 @@ class JobFilterViewController extends GetxController {
       return;
     }
     bool isCurrent() => !isClosed && revision == _countRevision;
-    final count = await _counter.count(
-      filter,
-      radiusKm: radiusKm,
-      onWait: (soFar) {
-        if (isCurrent()) _count.value = soFar;
-      },
-      isCurrent: isCurrent,
+    void show(JobFilterCount? count) {
+      if (!isCurrent()) return;
+      _outdated?.cancel();
+      _count.value = count;
+    }
+
+    _outdated = Timer(_changeover, () => show(null));
+    show(
+      await _counter.count(
+        filter,
+        radiusKm: radiusKm,
+        onWait: show,
+        isCurrent: isCurrent,
+      ),
     );
-    if (isCurrent()) _count.value = count;
   }
 
   /// Takes out the condition that leaves nothing to show.

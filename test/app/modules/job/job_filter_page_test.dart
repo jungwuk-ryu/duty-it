@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_filter_view.dart';
+import 'package:duty_it/app/services/job_filter/job_filter_counter.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
@@ -70,6 +71,19 @@ class _Api extends ApiClient {
   }
 }
 
+/// Has a number when the test gives it one.
+class _Counter extends JobFilterCounter {
+  Completer<JobFilterCount?> answer = Completer();
+
+  @override
+  Future<JobFilterCount?> count(
+    JobFilter filter, {
+    int? radiusKm,
+    required void Function(JobFilterCount? soFar) onWait,
+    required bool Function() isCurrent,
+  }) => answer.future;
+}
+
 int _lastId = 0;
 
 JobPosting _posting(String company, {String hours = ''}) =>
@@ -98,6 +112,7 @@ void main() {
   Future<JobFilterViewController> open(
     WidgetTester tester, {
     JobFilterScope scope = const JobFilterScope(),
+    JobFilterCounter? counter,
     Size size = const Size(390, 1800),
     double textScale = 1,
   }) async {
@@ -120,7 +135,9 @@ void main() {
         ),
       ),
     );
-    final controller = Get.put(JobFilterViewController(arguments: scope));
+    final controller = Get.put(
+      JobFilterViewController(arguments: scope, counter: counter),
+    );
     await tester.tap(find.text('목록'));
     await tester.pumpAndSettle();
     return controller;
@@ -253,6 +270,49 @@ void main() {
     api.rest!.complete();
     await tester.pumpAndSettle();
     expect(findText('공고 2개 보기'), findsOneWidget);
+  });
+
+  testWidgets('no number stays that is about other conditions', (tester) async {
+    final counter = _Counter();
+    await open(tester, counter: counter);
+    await tester.tap(find.text('병원·의원'));
+    counter.answer.complete(const JobFilterCount(32));
+    await tester.pumpAndSettle();
+    expect(findText('공고 32개 보기'), findsOneWidget);
+
+    // One that is counted at once goes without a word in between.
+    counter.answer = Completer();
+    await tester.tap(find.text('나이트'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(findText('공고 32개 보기'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(findText('이 조건으로 보기'), findsOneWidget);
+
+    counter.answer.complete(const JobFilterCount(12));
+    await tester.pumpAndSettle();
+    expect(findText('공고 12개 보기'), findsOneWidget);
+  });
+
+  testWidgets('counts no further once it is closed', (tester) async {
+    api
+      ..rest = Completer()
+      ..pages = [
+        for (var page = 0; page < 3; page++) [_posting('고래요양원')],
+      ];
+    await open(tester);
+    await tester.tap(find.text('병원·의원'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.calls, 2);
+
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    await Get.delete<JobFilterViewController>();
+    api.rest!.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(api.calls, 2);
   });
 
   testWidgets('nothing left names the condition to take out', (tester) async {
