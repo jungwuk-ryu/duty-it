@@ -154,7 +154,10 @@ class JobDuties {
     r'〈([^〈〉]{1,24})〉|《([^《》]{1,24})》|\(([가-힣][가-힣\s]{1,9})\))'
     r'\s*:?\s*$',
   );
-  static final _numbered = RegExp(r'^\(?(\d{1,2})\s*[.)](?!\d)\s*(\S.*)$');
+  static final _numbered = RegExp(
+    '^\\(?(\\d{1,2})\\s*(?:\\)|\\.(?!${JobText.dayOfMonth}))'
+    r'(?!\d)\s*(\S.*)$',
+  );
   static final _marked = RegExp(
     r'^[■□▣◆◇◈●★☆▶▷▪▸◎⊙◉ㅁ※✅📌📢]+\s*(.*?)\s*[■□▣◆◇◈●★☆◀◁]*$',
     unicode: true,

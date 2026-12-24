@@ -426,7 +426,9 @@ void main() {
 
     test('are empty when a form was left blank', () {
       final numbers = [for (var i = 1; i <= 10; i++) '$i.'].join('\n');
-      expect(JobRequirements.parse(otherPreference: numbers).isEmpty, isTrue);
+      for (final form in [numbers, numbers.replaceAll('\n', ' ')]) {
+        expect(JobRequirements.parse(otherPreference: form).isEmpty, isTrue);
+      }
       final rules = List.filled(2, '-' * 90).join('\n');
       expect(JobRequirements.parse(otherPreference: rules).isEmpty, isTrue);
       expect(

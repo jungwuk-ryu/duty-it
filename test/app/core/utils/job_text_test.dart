@@ -38,4 +38,24 @@ void main() {
       expect(words.runes.every((rune) => rune == '🏥'.runes.single), isTrue);
     });
   });
+
+  test('a line is cleaned of its bullet or number, but not of a date', () {
+    for (final (line, clean) in [
+      ('- 이력서', '이력서'),
+      ('1. 병동 간호', '병동 간호'),
+      ('(2) 3교대 근무 가능자', '3교대 근무 가능자'),
+      ('12. 24시간 당직', '24시간 당직'),
+      ('2. 1) 간호사 면허증', '간호사 면허증'),
+      ('12. 31.(목) 18:00까지', '12. 31.(목) 18:00까지'),
+      ('12. 24(목) ~ 12. 31(목)', '12. 24(목) ~ 12. 31(목)'),
+      ('- 3. 1. 임용 예정', '3. 1. 임용 예정'),
+      ('1) 12. 31.까지 우편 접수', '12. 31.까지 우편 접수'),
+      // A form nobody filled in.
+      ('1.\n2.\n3.', ''),
+      ('1. 2. 3.', ''),
+      ('1.\n2.\n3. 토익', '토익'),
+    ]) {
+      expect(JobText.clean(line), clean, reason: line);
+    }
+  });
 }
