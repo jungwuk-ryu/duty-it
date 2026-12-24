@@ -666,6 +666,44 @@ void main() {
       expect(tester.getRect(find.text('1000 mL/h')).right, slider.right);
     });
 
+    testWidgets('a long value in a list goes under the title', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Map<String, dynamic> row(String trailing) => {
+        'root': {
+          'type': 'list',
+          'items': [
+            {
+              'title': '서류 접수',
+              'subtitle': '홈페이지',
+              'trailing': trailing,
+              'icon': 'calendar',
+            },
+          ],
+        },
+      };
+
+      await pump(tester, row('D-7'));
+      final title = tester.getRect(findText('서류 접수'));
+      var trailing = tester.getRect(findText('D-7'));
+      expect(trailing.left, greaterThan(title.right));
+
+      await pump(tester, row('2026년 12월 31일 18:00까지'));
+      trailing = tester.getRect(findText('2026년 12월 31일 18:00까지'));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(findText('서류 접수')).height,
+        title.height,
+        reason: 'the title is not squeezed into a column',
+      );
+      expect(
+        trailing.top,
+        greaterThanOrEqualTo(tester.getRect(findText('홈페이지')).bottom),
+      );
+    });
+
     testWidgets('buttons, choices and numbers grow with larger text', (
       tester,
     ) async {

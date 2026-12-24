@@ -946,41 +946,33 @@ class _NodeBuilder {
         children: [
           if (leading != null) ...[leading, const SizedBox(width: 12)],
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppUtils.keepWords(title),
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.45,
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
-                  ),
-                ),
-                if (subtitle.isNotEmpty)
+            child: _WithTrailing(
+              trailing: trailing,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    AppUtils.keepWords(subtitle),
+                    AppUtils.keepWords(title),
                     style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: colors.muted,
+                      fontSize: _WithTrailing.titleSize,
+                      height: 1.45,
+                      fontWeight: FontWeight.w600,
+                      color: colors.text,
                     ),
                   ),
-              ],
-            ),
-          ),
-          if (trailing.isNotEmpty) ...[
-            const SizedBox(width: 10),
-            Text(
-              trailing,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.secondary,
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      AppUtils.keepWords(subtitle),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: colors.muted,
+                      ),
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
           if (onTap != null) ...[
             const SizedBox(width: 4),
             Icon(Icons.chevron_right_rounded, size: 18, color: colors.disabled),
@@ -1531,6 +1523,60 @@ DateTime? widgetInstant(String? raw) {
     return parseEventTimestamp(text);
   } on FormatException {
     return null;
+  }
+}
+
+/// A list row's texts with [trailing] at their end, or under them where it
+/// would leave them only a letter or two a line.
+class _WithTrailing extends StatelessWidget {
+  const _WithTrailing({required this.trailing, required this.child});
+
+  static const titleSize = 14.5;
+
+  final String trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (trailing.isEmpty) return child;
+    final style = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: AssistantColors.of(context).secondary,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final painter = TextPainter(
+          text: TextSpan(
+            text: trailing,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        const gap = 10.0;
+        final left = constraints.maxWidth - gap - painter.width;
+        painter.dispose();
+        if (left < scaler.scale(titleSize) * 5) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              child,
+              const SizedBox(height: 2),
+              Text(AppUtils.keepWords(trailing), style: style),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: child),
+            const SizedBox(width: gap),
+            Text(trailing, style: style),
+          ],
+        );
+      },
+    );
   }
 }
 
