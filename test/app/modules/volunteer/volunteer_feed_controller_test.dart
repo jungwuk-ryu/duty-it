@@ -303,6 +303,29 @@ void main() {
     expect(programRx.value.isBookmarked, isFalse);
   });
 
+  test('a page asked for before a bookmark was set still has it', () async {
+    feed.ensureStarted();
+    await pumpEventQueue();
+    api.respond(0, [1], next: 'c1');
+    await pumpEventQueue();
+
+    final more = feed.fetchNextPage();
+    await pumpEventQueue();
+    // On a page of their own, such as the program's details.
+    feed
+      ..applyVolunteerBookmark(1, true)
+      ..applyVolunteerBookmark(3, true);
+    api.respond(1, [2, 3]);
+    await more;
+    expect(
+      [
+        for (final program in feed.pagingState.items!)
+          if (program.value.isBookmarked) program.value.id,
+      ],
+      [1, 3],
+    );
+  });
+
   test('a bookmark the server refuses goes back', () async {
     final programRx = _program(5).obs;
     // The snackbar that says so needs an app; none runs here.

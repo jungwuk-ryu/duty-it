@@ -6,7 +6,7 @@ import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
-import 'package:duty_it/app/core/utils/job_bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
@@ -37,7 +37,7 @@ class NewNurseJobsController extends GetxController {
   final RxBool _hasFailed = false.obs;
   int _revision = 0;
 
-  final _bookmarkChanges = JobBookmarkChanges();
+  final _bookmarkChanges = BookmarkChanges();
 
   /// The first to close on top and those without a day last. Null until they
   /// have loaded.
@@ -106,7 +106,7 @@ class NewNurseJobsController extends GetxController {
       }
       _jobs.value = [
         for (final job in byId.values.toList()..sort(_byDeadline))
-          _bookmarkChanges.apply(job).obs,
+          _bookmarkChanges.job(job).obs,
       ];
     } finally {
       if (!isClosed && revision == _revision) _isLoading.value = false;

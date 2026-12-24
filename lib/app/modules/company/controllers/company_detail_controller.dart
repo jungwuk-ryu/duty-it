@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/core/utils/map_search.dart';
 import 'package:duty_it/app/services/company_service.dart';
@@ -44,6 +45,7 @@ class CompanyDetailController extends GetxController {
   PagingState<String?, Rx<JobPosting>> get jobs => _jobs.value;
 
   int _jobsGeneration = 0;
+  final _jobBookmarkChanges = BookmarkChanges();
 
   CompanyService get service => _service();
 
@@ -157,6 +159,7 @@ class CompanyDetailController extends GetxController {
 
   Future<void> _fetchJobs(int generation) async {
     final cursor = jobs.keys?.lastOrNull;
+    _jobBookmarkChanges.restart();
     _jobs.value = jobs.copyWith(isLoading: true, error: null);
     RequestResult<JobPostingsResponse> result;
     try {
@@ -193,7 +196,7 @@ class CompanyDetailController extends GetxController {
         ...?jobs.pages,
         [
           for (final job in own)
-            if (shown.add(job.id)) job.obs,
+            if (shown.add(job.id)) _jobBookmarkChanges.job(job).obs,
         ],
       ],
       keys: [...?jobs.keys, response.pageInfo.nextCursor],
@@ -206,6 +209,7 @@ class CompanyDetailController extends GetxController {
 
   /// A posting bookmarked elsewhere, so this list shows it too.
   void applyJobBookmark(int jobId, bool isBookmarked) {
+    _jobBookmarkChanges.add(jobId, isBookmarked);
     for (final jobRx in jobs.items ?? const <Rx<JobPosting>>[]) {
       if (jobRx.value.id == jobId) {
         jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);

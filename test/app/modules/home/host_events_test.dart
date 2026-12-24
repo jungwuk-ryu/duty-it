@@ -236,6 +236,22 @@ void main() {
     },
   );
 
+  test('a page asked for before a bookmark was set still has it', () async {
+    final load = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    // On a page of its own, such as the event's details.
+    controller.applyEventBookmark(2, true);
+    api.complete(0, [const Event(id: 1), const Event(id: 2)]);
+    await load;
+    expect(
+      [
+        for (final card in controller.pagingState.pages!.single)
+          card.eventRx.value.isBookmarked,
+      ],
+      [false, true],
+    );
+  });
+
   test('open applications do not enter finished pagination or reuse a general cached page', () async {
     await HomeViewCache().saveEvents(
       null,

@@ -30,6 +30,9 @@ class _Api extends ApiClient {
 
   /// Holds the company's answer until the test lets it through.
   Completer<void>? holdDetail;
+
+  /// Holds the postings' answer until the test lets it through.
+  Completer<void>? holdJobs;
   final jobPages = <RequestResult<JobPostingsResponse>>[];
   final jobRequests = <({String? cursor, int? companyId})>[];
   var bookmarked = false;
@@ -54,6 +57,7 @@ class _Api extends ApiClient {
     int? radiusKm,
   }) async {
     jobRequests.add((cursor: cursor, companyId: companyId));
+    await holdJobs?.future;
     return jobPages.isEmpty ? RequestFail(null) : jobPages.removeAt(0);
   }
 
@@ -276,6 +280,20 @@ void main() {
       await controller.refreshJobs();
 
       controller.applyJobBookmark(2, true);
+
+      expect(_bookmarked(controller), [false, true]);
+    });
+
+    test('asked for before a bookmark was set still have it', () async {
+      final hold = api.holdJobs = Completer();
+      api.jobPages.add(_jobs([_job(1), _job(2)]));
+      final controller = open();
+      final load = controller.refreshJobs();
+      await pumpEventQueue();
+
+      controller.applyJobBookmark(2, true);
+      hold.complete();
+      await load;
 
       expect(_bookmarked(controller), [false, true]);
     });
