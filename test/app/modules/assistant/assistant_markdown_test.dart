@@ -40,6 +40,8 @@ void main() {
         '[a:듀잇] 보기',
       );
       expect(_describe(inline('***둘 다***')), '[bi:둘 다]');
+      expect(_describe(inline('***둘 다***는, ***끝***.')), '[bi:둘 다]는, [bi:끝].');
+      expect(_describe(inline('**굵게 *안쪽***은')), '[b:굵게 ][bi:안쪽]은');
     });
 
     test('leaves markup that does not close as it is written', () {

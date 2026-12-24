@@ -690,9 +690,20 @@ class MarkdownParser {
   /// is arriving an opener applies to the rest of it.
   void _pair(List<_Token> tokens, bool open) {
     final stack = <_Token>[];
-    for (final token in tokens) {
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
       if (token.kind != _Kind.delimiter) continue;
       if (token.canClose) {
+        // Of the two marks of a `***`, the one that opened last closes first.
+        final next = tokens.elementAtOrNull(i + 1);
+        if (next != null &&
+            next.kind == _Kind.delimiter &&
+            next.text != token.text &&
+            next.text == stack.lastOrNull?.text) {
+          tokens[i] = next;
+          tokens[i + 1] = token;
+          token = next;
+        }
         final at = stack.lastIndexWhere((open) => open.text == token.text);
         if (at >= 0) {
           final opener = stack[at];
