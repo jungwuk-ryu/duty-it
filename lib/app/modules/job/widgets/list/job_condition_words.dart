@@ -1,4 +1,6 @@
 import 'package:duty_it/app/core/enums/facility_type.dart';
+import 'package:duty_it/app/core/enums/job_employment_type.dart';
+import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 
@@ -30,6 +32,16 @@ abstract final class JobConditionWords {
     JobCareerFilter.noPreference => career.displayName,
   };
 
+  /// `나이트 없는`, `데이만 하는`. Null while any shifts will do.
+  static String? when(Set<ShiftTime> shifts) {
+    if (shifts.length == 1) return '${shifts.single.label}만 하는';
+    final left = [
+      for (final shift in ShiftTime.values)
+        if (!shifts.contains(shift)) shift,
+    ];
+    return left.length == 1 ? '${left.single.label} 없는' : null;
+  }
+
   /// `전국`, `수도권`, `서울 외 2곳`.
   static String where(JobFilter filter) =>
       WidgetRegions.label(filter.workRegions);
@@ -54,4 +66,20 @@ abstract final class JobConditionWords {
           },
     ].join('·');
   }
+
+  /// The names people know each kind of employer by.
+  static String examplesOf(FacilityType type) => switch (type) {
+    FacilityType.hospital => '대학병원, 종합병원, 의원',
+    FacilityType.careHospital => '요양병원, 노인전문병원',
+    FacilityType.careFacility => '요양원, 주간보호센터, 방문간호',
+    FacilityType.other => '기업, 교육원, 산후조리원 등',
+  };
+
+  /// `정규직`. Null while any contract will do.
+  static String? contract(Set<JobEmploymentType> types) => types.isEmpty
+      ? null
+      : [
+          for (final type in supportedJobFilterEmploymentTypes)
+            if (types.contains(type)) type.displayName,
+        ].join('·');
 }

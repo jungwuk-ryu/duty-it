@@ -1,8 +1,8 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/modules/job/widgets/filter/job_region_map.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
-import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -175,26 +175,6 @@ class _Chips extends StatelessWidget {
   );
 }
 
-class _ChipsTitle extends StatelessWidget {
-  const _ChipsTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 14, bottom: 6),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: context.colors.text,
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        height: 1.4,
-      ),
-    ),
-  );
-}
-
 /// Whom the list is for. Most choices apply at once; a nurse with experience
 /// can say how much first.
 class JobWhoSheet extends StatefulWidget {
@@ -352,19 +332,6 @@ class JobWhereSheet extends StatefulWidget {
 class _JobWhereSheetState extends State<JobWhereSheet> {
   late Set<WorkRegion> _regions = {...widget.selected};
 
-  void _toggle(Set<WorkRegion> regions) => setState(() {
-    if (regions.isEmpty) {
-      _regions = {};
-    } else if (_regions.containsAll(regions)) {
-      _regions.removeAll(regions);
-    } else {
-      _regions.addAll(regions);
-    }
-  });
-
-  bool _has(Set<WorkRegion> regions) =>
-      regions.isEmpty ? _regions.isEmpty : _regions.containsAll(regions);
-
   @override
   Widget build(BuildContext context) => _ConditionSheet(
     title: '어디에서 찾을까요?',
@@ -378,28 +345,12 @@ class _JobWhereSheetState extends State<JobWhereSheet> {
           isSelected: false,
           onTap: () => Navigator.of(context).pop(const JobNearbyPlace()),
         ),
-      const _ChipsTitle('권역'),
-      _Chips(
-        children: [
-          for (final MapEntry(key: name, value: regions)
-              in WidgetRegions.groups.entries)
-            CategoryTag(
-              name: name,
-              isSelected: _has(regions),
-              onTap: () => _toggle(regions),
-            ),
-        ],
-      ),
-      const _ChipsTitle('시·도'),
-      _Chips(
-        children: [
-          for (final region in supportedJobFilterWorkRegions)
-            CategoryTag(
-              name: region.displayName,
-              isSelected: _has({region}),
-              onTap: () => _toggle({region}),
-            ),
-        ],
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: JobRegionMap(
+          picked: _regions,
+          onChanged: (regions) => setState(() => _regions = regions),
+        ),
       ),
     ],
   );
@@ -441,12 +392,7 @@ class _JobWhatSheetState extends State<JobWhatSheet> {
       for (final type in FacilityType.values)
         _Option(
           title: type.displayName,
-          note: switch (type) {
-            FacilityType.hospital => '대학병원, 종합병원, 의원',
-            FacilityType.careHospital => '요양병원, 노인전문병원',
-            FacilityType.careFacility => '요양원, 주간보호센터, 방문간호',
-            FacilityType.other => '기업, 교육원, 산후조리원 등',
-          },
+          note: JobConditionWords.examplesOf(type),
           isExclusive: false,
           isSelected: _types.contains(type),
           onTap: () => setState(() {
