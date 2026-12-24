@@ -1,4 +1,5 @@
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,6 +49,39 @@ void main() {
     await show(tester, '지금은 AI 비서를 쓸 수 없어요', '지금은 AI 비서를 쓸 수 없어요.');
 
     expect(findTextContaining('AI 비서를 쓸 수 없어요'), findsOneWidget);
+  });
+
+  testWidgets('its buttons can be pressed by voice, but not while busy', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    Future<void> show({required bool busy}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              CardButton(label: '다시 시도', busy: busy, onPressed: () {}),
+              MemoryChip(onTap: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    await show(busy: false);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('다시 시도')),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('기억한 내용 보기')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await show(busy: true);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('다시 시도')),
+      isSemantics(isButton: true, isEnabled: false, hasTapAction: false),
+    );
+    semantics.dispose();
   });
 
   test('a message that only starts like the title is kept whole', () {

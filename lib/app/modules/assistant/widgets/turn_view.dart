@@ -773,6 +773,7 @@ class MemoryChip extends StatelessWidget {
     return Semantics(
       button: true,
       label: '기억한 내용 보기',
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: colors.accentSurface,

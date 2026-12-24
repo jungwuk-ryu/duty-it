@@ -1749,21 +1749,23 @@ class WidgetButton extends StatelessWidget {
         ),
       ],
     );
+    final onTap = enabled
+        ? () {
+            HapticFeedback.lightImpact();
+            onPressed!();
+          }
+        : null;
     return Semantics(
       button: true,
       enabled: enabled,
       label: done ? doneText : label,
+      onTap: onTap,
       excludeSemantics: true,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
         opacity: onPressed == null && !done ? .45 : 1,
         child: Pressable(
-          onTap: enabled
-              ? () {
-                  HapticFeedback.lightImpact();
-                  onPressed!();
-                }
-              : null,
+          onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             curve: AssistantMotion.press,

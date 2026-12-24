@@ -181,6 +181,7 @@ class _Chips extends StatelessWidget {
                 selected: on,
                 checked: multiple ? on : null,
                 label: label,
+                onTap: () => onPick(value),
                 excludeSemantics: true,
                 child: Pressable(
                   onTap: () => onPick(value),
@@ -297,6 +298,7 @@ class _Segments extends StatelessWidget {
                         button: true,
                         selected: index == selected,
                         label: label,
+                        onTap: () => onPick(value),
                         excludeSemantics: true,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -363,6 +365,7 @@ class _RadioList extends StatelessWidget {
                 checked: multiple ? on : null,
                 inMutuallyExclusiveGroup: multiple ? null : true,
                 label: label,
+                onTap: () => onPick(value),
                 excludeSemantics: true,
                 child: Pressable(
                   scale: .985,

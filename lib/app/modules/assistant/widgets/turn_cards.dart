@@ -67,10 +67,17 @@ class CardButton extends StatelessWidget {
       CardButtonTone.strong => (colors.strong, colors.onStrong),
     };
     final enabled = onPressed != null && !busy;
+    final onTap = enabled
+        ? () {
+            HapticFeedback.lightImpact();
+            onPressed!();
+          }
+        : null;
     return Semantics(
       button: true,
       enabled: enabled,
       label: label,
+      onTap: onTap,
       excludeSemantics: true,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
@@ -79,12 +86,7 @@ class CardButton extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
-            onTap: enabled
-                ? () {
-                    HapticFeedback.lightImpact();
-                    onPressed!();
-                  }
-                : null,
+            onTap: onTap,
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
               height: height,

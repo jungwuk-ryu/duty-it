@@ -932,6 +932,60 @@ void main() {
       });
     });
 
+    testWidgets('choices, answers and buttons can be pressed by voice', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Map<String, dynamic> choice(String bind, String style, String label) => {
+        'type': 'choice',
+        'bind': bind,
+        'style': style,
+        'options': [
+          {'label': label, 'value': 1},
+          {'label': '$label 아님', 'value': 2},
+        ],
+      };
+      await pump(tester, {
+        'v': 1,
+        'state': {'shift': 2, 'ward': 2, 'years': 2, 'count': 0},
+        'root': {
+          'type': 'column',
+          'children': [
+            choice('shift', 'chips', '나이트'),
+            choice('ward', 'buttons', '중환자실'),
+            choice('years', 'radio', '신규'),
+            {
+              'type': 'quiz',
+              'questions': [
+                {
+                  'prompt': '정상 체온은?',
+                  'choices': [
+                    {'label': '36.5도', 'value': 1},
+                    {'label': '40도', 'value': 2},
+                  ],
+                  'answer': 1,
+                },
+              ],
+            },
+            {
+              'type': 'button',
+              'label': '더하기',
+              'action': {'type': 'set', 'key': 'count', 'expr': 'count + 1'},
+            },
+            {'type': 'text', 'value': '{{shift}}{{ward}}{{years}}{{count}}'},
+          ],
+        },
+      });
+      expect(findText('2220'), findsOneWidget);
+      for (final label in ['나이트', '중환자실', '신규', '36.5도', '더하기']) {
+        tester.semantics.tap(find.semantics.byLabel(label));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(findText('1111'), findsOneWidget);
+      expect(find.bySemanticsLabel('36.5도, 정답'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('a switch is one of its own that a screen reader can use', (
       tester,
     ) async {

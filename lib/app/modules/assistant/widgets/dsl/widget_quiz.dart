@@ -337,14 +337,16 @@ class _WidgetQuizState extends State<WidgetQuiz> {
               color: ink,
             )
           : null;
+      final onTap = picked ? null : () => _answer(question, choice.value);
       return Semantics(
         button: true,
         selected: chosen,
         label:
             '${choice.label}${picked && correct ? ', 정답' : ''}${chosen && !correct ? ', 고른 답, 오답' : ''}',
+        onTap: onTap,
         excludeSemantics: true,
         child: Pressable(
-          onTap: picked ? null : () => _answer(question, choice.value),
+          onTap: onTap,
           child: AnimatedContainer(
             duration: reduced
                 ? Duration.zero
