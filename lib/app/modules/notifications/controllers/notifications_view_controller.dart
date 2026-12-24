@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
@@ -229,7 +230,11 @@ class NotificationsViewController extends GetxController {
     RequestResult rst = await _apiClient.deleteNotification(id);
     bool success =
         !(rst is RequestFail || (rst is RequestSuccess && rst.data == false));
-    if (!success || isClosed) return false;
+    if (isClosed) return false;
+    if (!success) {
+      AppUtils.showSnackBar('알림을 삭제하지 못했어요. 다시 시도해 주세요.');
+      return false;
+    }
 
     final currentPages = pagingState.pages ?? <List<AppNotification>>[];
     final currentKeys = pagingState.keys ?? <int>[];

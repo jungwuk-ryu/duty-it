@@ -23,6 +23,7 @@ class _Api extends ApiClient {
   final List<List<AppNotification>> older;
   final pages = <int>[];
   final deleted = <int>[];
+  bool refusesDeletion = false;
 
   @override
   void onInit() {}
@@ -48,7 +49,7 @@ class _Api extends ApiClient {
   @override
   Future<RequestResult<bool>> deleteNotification(int alarmId) async {
     deleted.add(alarmId);
-    return RequestSuccess(true);
+    return refusesDeletion ? RequestFail(null) : RequestSuccess(true);
   }
 }
 
@@ -89,7 +90,14 @@ void main() {
     final api = _Api(alarms, older);
     Get.put<ApiClient>(api);
     Get.put(NotificationsViewController());
-    await tester.pumpWidget(const GetMaterialApp(home: NotificationsView()));
+    await tester.pumpWidget(
+      GetMaterialApp(
+        // Messages show above every page, as in the app.
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        home: const NotificationsView(),
+      ),
+    );
     await tester.pumpAndSettle();
     return api;
   }
@@ -247,6 +255,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(_title('무료 진료소 간호 봉사'), findsNothing);
     expect(_title('행사 1'), findsOneWidget);
+  });
+
+  testWidgets('an alarm that could not be deleted stays, and it is said', (
+    tester,
+  ) async {
+    final api = await open(tester, [
+      _alarm(2, '2026-12-05T14:32:00'),
+      _alarm(1, '2026-12-05T09:00:00'),
+    ]);
+    api.refusesDeletion = true;
+
+    await tester.drag(_title('행사 2'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(api.deleted, [2]);
+    expect(_title('행사 2'), findsOneWidget);
+    expect(find.text('알림을 삭제하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    api.refusesDeletion = false;
+    await tester.drag(_title('행사 2'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(_title('행사 2'), findsNothing);
+    expect(_title('행사 1'), findsOneWidget);
+    expect(find.textContaining('삭제하지 못했어요'), findsNothing);
   });
 
   testWidgets('screen readers hear an unread alarm and can delete it', (
