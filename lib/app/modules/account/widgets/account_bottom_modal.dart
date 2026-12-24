@@ -148,6 +148,10 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
     final AccountViewController controller = Get.find<AccountViewController>();
 
     var newName = editingController.text.trim();
+    if (newName == controller.nickname) {
+      _close();
+      return;
+    }
     if (newName.length < _minLen || newName.length > _maxLen) {
       AppUtils.showSnackBar('닉네임은 $_minLen~$_maxLen자여야 합니다.');
       return;
@@ -158,26 +162,21 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
     }
 
     _isSending = true;
-    var available = await controller.isNicknameAvailable(newName);
-    if (!available) {
+    final String? problem;
+    try {
+      problem = await controller.changeNickname(newName);
+    } finally {
       _isSending = false;
-      AppUtils.showSnackBar('이 닉네임은 사용할 수 없어요');
-      return;
     }
+    if (problem == null) _close();
+    AppUtils.showSnackBar(problem ?? '닉네임이 변경되었어요');
+  }
 
-    bool result = await controller.setUserName(newName);
-    _isSending = false;
-    if (result) {
-      // The sheet may have been closed in the meantime, with a page below
-      // that is not to go with it.
-      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
-        AppUtils.back();
-      }
-      AppUtils.showSnackBar('닉네임이 변경되었어요');
-    } else {
-      AppUtils.showSnackBar('닉네임을 변경하지 못했어요');
+  /// Closes the sheet, unless it has been closed in the meantime: the page
+  /// below is not to go in its place.
+  void _close() {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      AppUtils.back();
     }
-
-    controller.fetchUser();
   }
 }

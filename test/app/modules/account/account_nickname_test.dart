@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -61,6 +62,17 @@ class _Api extends ApiClient {
   Future<RequestResult<AppUser>> getCurrentUser() async =>
       RequestSuccess(_profile);
 }
+
+RequestFail _refusal(String message) => RequestFail(
+  Response(
+    statusCode: 0,
+    bodyString: jsonEncode({
+      'code': 'REFUSED',
+      'message': message,
+      'timestamp': '2026-12-24T09:00:00',
+    }),
+  ),
+);
 
 void main() {
   late _Api api;
@@ -203,5 +215,36 @@ void main() {
     api.line!.complete();
     await settle(tester);
     expect(find.byType(AccountView), findsOneWidget);
+  });
+
+  testWidgets('the name it already has only closes the sheet', (tester) async {
+    await open(tester);
+    api.availability = _refusal('이미 사용 중인 닉네임입니다.');
+    await done(tester);
+    await settle(tester);
+    expect(api.checked, isEmpty);
+    expect(sheet, findsNothing);
+    expect(find.byType(AccountView), findsOneWidget);
+  });
+
+  testWidgets('a name that cannot be checked is told why', (tester) async {
+    await open(tester);
+    api.availability = _refusal('네트워크 연결을 확인해 주세요.');
+    await tester.enterText(find.byType(TextField), '듀잇이');
+    await done(tester);
+    await tester.pump();
+    expect(find.text('네트워크 연결을 확인해 주세요.'), findsOneWidget);
+    await settle(tester);
+    expect(api.changed, isEmpty);
+    expect(sheet, findsOneWidget);
+
+    // It can be sent again.
+    api.availability = RequestSuccess(true);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await done(tester);
+    await settle(tester);
+    expect(api.changed, ['듀잇이']);
+    expect(sheet, findsNothing);
   });
 }

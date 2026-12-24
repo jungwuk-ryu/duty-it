@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -48,16 +50,21 @@ class AccountViewController extends GetxController {
     );
   }
 
-  Future<bool> setUserName(String newName) async {
-    var result = await Get.find<ApiClient>().updateCurrentUserNickname(
-      newName.trim(),
-    );
-    return result is RequestSuccess;
-  }
-
-  Future<bool> isNicknameAvailable(String nickname) async {
-    return await Get.find<ApiClient>().isNicknameAvailable(nickname)
-        is RequestSuccess;
+  /// Changes the nickname to [newName]. Returns why it could not, or null once
+  /// it is done.
+  Future<String?> changeNickname(String newName) async {
+    final api = Get.find<ApiClient>();
+    final checked = await api.isNicknameAvailable(newName);
+    if (checked is RequestFail) {
+      return checked.serverFail?.message ?? '이 닉네임은 사용할 수 없어요';
+    }
+    final changed = await api.updateCurrentUserNickname(newName);
+    // One that failed may have gone through without its answer.
+    unawaited(fetchUser());
+    if (changed is RequestFail) {
+      return changed.serverFail?.message ?? '닉네임을 변경하지 못했어요';
+    }
+    return null;
   }
 
   Future<void> logout() async {
