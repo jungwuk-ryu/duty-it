@@ -37,7 +37,8 @@ void main() {
     expect(service.filter.careerFilters, {JobCareerFilter.entry});
     expect(service.filter.workRegions, {WorkRegion.seoul});
     expect(service.filter.employmentTypes, {JobEmploymentType.fullTime});
-    expect(service.filter.showClosed, isFalse);
+    // No list has closed postings any more, so it is no condition to keep.
+    expect(service.filter.showClosed, isTrue);
   });
 
   test('takes over a filter saved before students had their own', () async {

@@ -78,11 +78,9 @@ class _SearchRow extends StatelessWidget {
       }),
       Obx(() {
         // The headline and the list's own switches show the others.
-        final filter = controller.filter;
-        final isOn = filter.employmentTypes.isNotEmpty || !filter.showClosed;
         return _HeaderButton(
           label: '필터',
-          isOn: isOn,
+          isOn: controller.filter.employmentTypes.isNotEmpty,
           onTap: controller.openJobFilterPage,
           child: Builder(
             builder: (context) => AppAssetIcon(

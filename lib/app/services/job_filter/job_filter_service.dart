@@ -44,8 +44,7 @@ class JobFilterService extends GetxService {
         filter.workRegions.isNotEmpty ||
         filter.employmentTypes.isNotEmpty ||
         filter.facilityTypes.isNotEmpty ||
-        filter.shifts.isNotEmpty ||
-        !filter.showClosed;
+        filter.shifts.isNotEmpty;
   }
 
   void resetFilter() {
@@ -70,6 +69,8 @@ class JobFilterService extends GetxService {
       employmentTypes: filter.employmentTypes
           .where(supportedJobFilterEmploymentTypes.contains)
           .toSet(),
+      // Closed postings no longer come, so leaving them out is no condition.
+      showClosed: true,
     );
   }
 }
