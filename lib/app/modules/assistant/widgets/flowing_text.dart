@@ -358,10 +358,12 @@ class _MarkdownRenderer {
       while (cursor < text.length) {
         final fromEnd = remaining - cursor;
         final opacity = fade.opacityAt(fromEnd - 1);
-        // Characters that share an opacity step go together.
+        // Characters that share an opacity step go together, and an emoji
+        // is never cut in two: its halves are not text on their own.
         var next = cursor + 1;
         while (next < text.length &&
-            fade.opacityAt(remaining - next - 1) == opacity) {
+            (fade.opacityAt(remaining - next - 1) == opacity ||
+                CharacterRange.at(text, next).isNotEmpty)) {
           next++;
         }
         spans.add(
@@ -632,15 +634,12 @@ class _FlowingTextState extends State<FlowingText>
     if (backlog > 0) widget.onRevealed?.call();
   }
 
-  /// The text shown so far, not splitting a character in two.
+  /// The text shown so far, not splitting a character in two, not even an
+  /// emoji put together from several.
   String get _visible {
     final text = widget.text;
-    var end = _shown.floor().clamp(0, text.length);
-    if (end > 0 && end < text.length) {
-      final unit = text.codeUnitAt(end - 1);
-      if (unit >= 0xD800 && unit <= 0xDBFF) end++;
-    }
-    return text.substring(0, end);
+    final end = _shown.floor().clamp(0, text.length);
+    return CharacterRange.at(text, 0, end).current;
   }
 
   @override
