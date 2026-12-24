@@ -99,6 +99,26 @@ void main() {
       expect((blocks.last as MdList).start, 2);
     });
 
+    test('a date at the start of a line is no list', () {
+      const dates = [
+        '2026. 12. 24.(목) 접수\n2026. 12. 31.(목) 마감',
+        '12. 24.(목) 접수\n12. 31.(목) 마감',
+        '12. 24(목) 접수\n12. 31 (목) 마감',
+      ];
+      for (final text in dates) {
+        final block = parser.parse(text).single as MdParagraph;
+        expect(_describe(block.runs), text);
+      }
+      final bullets = parser.parse('- 2026. 12. 24. 접수').single as MdList;
+      expect(
+        _describe((bullets.items.single.single as MdParagraph).runs),
+        '2026. 12. 24. 접수',
+      );
+      // What starts with another number is still a list.
+      final numbers = parser.parse('1. 3.5mL 투여\n2. 24시간 관찰').single;
+      expect((numbers as MdList).items, hasLength(2));
+    });
+
     test('reads a table', () {
       final blocks = parser.parse(
         '| 병원 | 연봉 |\n|---|---:|\n| A | 4,800 |\n| B | 4,500 |',

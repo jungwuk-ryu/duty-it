@@ -150,7 +150,13 @@ class MarkdownParser {
   static final _quote = RegExp(r'^ {0,3}>[ \t]?');
   static final _bullet = RegExp(r'^([ \t]*)([-*+•])[ \t]+(.*)$');
   static final _bulletEmpty = RegExp(r'^([ \t]*)([-*+•])[ \t]*$');
-  static final _number = RegExp(r'^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)$');
+
+  /// Not a date, as `2026. 12. 24.` or `12. 24.(목)` is written: as a list,
+  /// its first number would count up from line to line.
+  static final _number = RegExp(
+    r'^([ \t]*)(\d{1,3})'
+    r'(\)|\.(?![ \t]+\d{1,2}(?:\.(?!\d)| ?\([월화수목금토일]\))))[ \t]+(.*)$',
+  );
   static final _tableSeparator = RegExp(
     r'^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$',
   );
