@@ -350,9 +350,16 @@ struct DuitEvent: Hashable, Sendable {
     return DuitFormat.daysUntil(finishesAt, now: now) < 0
   }
 
+  /// Whether applications are over. A deadline at midnight, or the minute
+  /// before it, stands for its whole day, as it does on the widgets.
+  func isRecruitmentOver(now: Date) -> Bool {
+    guard let end = recruitmentEndAt else { return false }
+    return now >= DuitWidgetDate(kind: .closes, at: end).passesAt
+  }
+
   /// Whether applications are open now.
   func isRecruiting(now: Date = Date()) -> Bool {
-    guard let end = recruitmentEndAt, now < end else { return false }
+    guard recruitmentEndAt != nil, !isRecruitmentOver(now: now) else { return false }
     return recruitmentStartAt.map { $0 <= now } ?? true
   }
 
@@ -370,7 +377,7 @@ struct DuitEvent: Hashable, Sendable {
   /// What matters most about it now, in a few words.
   func statusText(now: Date = Date()) -> String {
     if isFinished(now: now) { return "종료된 행사" }
-    if let end = recruitmentEndAt, now < end {
+    if let end = recruitmentEndAt, !isRecruitmentOver(now: now) {
       if let open = recruitmentStartAt, now < open {
         return "\(DuitFormat.day(open, now: now)) 모집 시작"
       }

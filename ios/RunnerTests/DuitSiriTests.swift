@@ -86,6 +86,19 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(closedToday.statusText(now: now), "모집 마감")
   }
 
+  func testADeadlineThatNamesOnlyItsDayLastsThroughIt() throws {
+    let contest = try XCTUnwrap(DuitEvent(json: ["id": 8, "recruitmentEndAt": "2026-12-16"]))
+    XCTAssertEqual(contest.statusText(now: now), "내일 모집 마감")
+    let thatDay = seoul(2026, 12, 16, 10)
+    XCTAssertTrue(contest.isRecruiting(now: thatDay))
+    XCTAssertEqual(contest.statusText(now: thatDay), "오늘 모집 마감")
+    XCTAssertEqual(
+      DuitCardSnippet(event: contest, now: thatDay).facts.map(\.text), ["오늘 모집 마감"])
+    let nextDay = seoul(2026, 12, 17)
+    XCTAssertFalse(contest.isRecruiting(now: nextDay))
+    XCTAssertEqual(contest.statusText(now: nextDay), "종료된 행사")
+  }
+
   func testSpotlightTextStaysTrueForDays() throws {
     let event = try XCTUnwrap(
       DuitEvent(json: [
