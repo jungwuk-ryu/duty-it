@@ -115,6 +115,11 @@ void main() {
       await tester.tap(find.text('다시 시도'));
       expect(api.keys, [0, 1, 1]);
       api.requests.last.complete(RequestSuccess([_job]));
+      await tester.pump();
+      await tester.pump();
+      // One alarm does not fill the screen, so it goes on.
+      expect(api.keys, [0, 1, 1, 2]);
+      api.requests.last.complete(RequestSuccess([]));
       await tester.pumpAndSettle();
       expect(controller.filteredNotifications, [_job]);
       expect(find.text('다시 시도'), findsNothing);

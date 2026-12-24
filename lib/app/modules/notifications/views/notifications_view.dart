@@ -72,11 +72,19 @@ class NotificationsView extends GetView<NotificationsViewController> {
       // Keywords name the reason for a keyword alarm once they load.
       final subscriptions = controller.subscriptions.toList();
       final now = NotificationSummary.clock();
-      return NotificationListener<ScrollNotification>(
+      return NotificationListener<Notification>(
         onNotification: (notification) {
-          if (controller.hasNextPage &&
+          final metrics = switch (notification) {
+            ScrollNotification(:final metrics) => metrics,
+            // Alarms that do not fill the screen, as on a tab that few of
+            // them belong to, leave nothing to scroll.
+            ScrollMetricsNotification(:final metrics) => metrics,
+            _ => null,
+          };
+          if (metrics != null &&
+              controller.hasNextPage &&
               items.isNotEmpty &&
-              notification.metrics.extentAfter < 240) {
+              metrics.extentAfter < 240) {
             controller.fetchNotificationList();
           }
           return false;

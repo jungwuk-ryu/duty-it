@@ -15,9 +15,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 class _Api extends ApiClient {
-  _Api(this.alarms);
+  _Api(this.alarms, [this.older = const []]);
 
   final List<AppNotification> alarms;
+
+  /// The pages after [alarms].
+  final List<List<AppNotification>> older;
+  final pages = <int>[];
   final deleted = <int>[];
 
   @override
@@ -27,7 +31,10 @@ class _Api extends ApiClient {
   Future<RequestResult<List<AppNotification>>> getNotificationList(
     int page, {
     int size = 10,
-  }) async => RequestSuccess(page == 0 ? alarms : const []);
+  }) async {
+    pages.add(page);
+    return RequestSuccess([alarms, ...older].elementAtOrNull(page) ?? const []);
+  }
 
   @override
   Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
@@ -74,8 +81,12 @@ void main() {
     Get.reset();
   });
 
-  Future<_Api> open(WidgetTester tester, List<AppNotification> alarms) async {
-    final api = _Api(alarms);
+  Future<_Api> open(
+    WidgetTester tester,
+    List<AppNotification> alarms, [
+    List<List<AppNotification>> older = const [],
+  ]) async {
+    final api = _Api(alarms, older);
     Get.put<ApiClient>(api);
     Get.put(NotificationsViewController());
     await tester.pumpWidget(const GetMaterialApp(home: NotificationsView()));
@@ -102,6 +113,42 @@ void main() {
         tester.getTopLeft(row).dy,
     ];
     expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('a tab goes on to older alarms until they fill the screen', (
+    tester,
+  ) async {
+    AppNotification job(int id) => AppNotification.fromJson({
+      'id': id,
+      'type': 'JOB_SUBSCRIPTION_KEYWORD',
+      'isRead': true,
+      'createdAt': '2026-12-01T09:00:00',
+      'target': {
+        'targetType': 'JOB_POSTING',
+        'jobPosting': {'id': id, 'title': '공고 $id'},
+      },
+    });
+    final api = await open(
+      tester,
+      [
+        job(100),
+        for (var id = 99; id > 80; id--) _alarm(id, '2026-12-01T09:00:00'),
+      ],
+      [
+        for (final last in [80, 60, 40, 20])
+          [for (var id = last; id > last - 20; id--) job(id)],
+      ],
+    );
+    // One screen of all the alarms is enough to begin with.
+    expect(api.pages, [0]);
+
+    await tester.tap(find.text('채용'));
+    await tester.pumpAndSettle();
+
+    expect(_title('공고 100'), findsOneWidget);
+    expect(_title('공고 80'), findsOneWidget);
+    // And no further than that.
+    expect(api.pages, [0, 1]);
   });
 
   testWidgets('an event alarm leads with its poster, a posting with the jobs '
