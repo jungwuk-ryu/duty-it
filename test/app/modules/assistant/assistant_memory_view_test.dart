@@ -6,9 +6,12 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/views/assistant_memory_view.dart';
+import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/gen/assets.gen.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -182,6 +185,26 @@ void main() {
 
     expect(findText('아직 기억한 게 없어요'), findsOneWidget);
     expect(findText('기억 모두 지우기'), findsNothing);
+  });
+
+  testWidgets('that nothing is remembered is said on a card as wide as the '
+      "page's others", (tester) async {
+    // The font for tests is so wide that the words alone fill the page.
+    await (FontLoader(
+      FontFamily.pretendard,
+    )..addFont(rootBundle.load(Assets.fonts.pretendardRegular))).load();
+    server.reads.add(_page([]));
+    await open(tester, theme: AppTheme.light);
+
+    double cardOf(String text) => tester
+        .getSize(
+          find.ancestor(
+            of: findText(text),
+            matching: find.byType(SettingsCard),
+          ),
+        )
+        .width;
+    expect(cardOf('아직 기억한 게 없어요'), cardOf('기억 사용'));
   });
 
   testWidgets('memories that did not load can load again', (tester) async {

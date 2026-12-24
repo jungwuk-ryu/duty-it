@@ -610,6 +610,11 @@ class _MemoryList extends StatelessWidget {
             duration: AssistantMotion.reduced(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 300),
+            // As wide as the page's other cards.
+            layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.passthrough,
+              children: [...previous, ?current],
+            ),
             child: Padding(
               key: state.key,
               padding: EdgeInsets.only(top: state is SizedBox ? 0 : 24),
