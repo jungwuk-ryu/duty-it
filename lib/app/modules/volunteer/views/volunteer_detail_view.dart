@@ -825,7 +825,11 @@ class _PostingTextState extends State<_PostingText> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
+          text: TextSpan(
+            text: widget.text,
+            // Measure with the font the text is shown in.
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
           maxLines: _foldedLines,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
