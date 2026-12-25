@@ -2,19 +2,28 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/job/widgets/job_sorting_bottom_modal.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/job_listing.dart';
+import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/location/nearby_location_service.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -25,10 +34,35 @@ import 'package:synchronized/synchronized.dart';
 
 enum JobTab { job, bookmark }
 
+/// A filter and sorting the list was opened with.
+typedef JobListConditions = ({JobFilter filter, JobSortingType sort});
+
+/// What the job list asks of the person on its way to their place: the
+/// screens live with the views, so tests stand in for them.
+abstract interface class NearbyPrompts {
+  /// Asks to use their location under the location-based service terms.
+  Future<bool> askConsent();
+
+  /// Says why the place could not be used, and how to fix it if they can.
+  /// True when the person went to the phone's settings to fix it.
+  Future<bool> explain(NearbyLocateFailure reason);
+}
+
 class JobViewController extends GetxController {
+  JobViewController({FirebaseAuth? auth, NearbyPrompts? nearbyPrompts})
+    : _firebaseAuth = auth,
+      _givenNearbyPrompts = nearbyPrompts;
+
+  /// How far nearby postings can reach, in km.
+  static const List<int> nearbyRadii = [3, 5, 10, 20, 50];
+
   static const double _pullToRefreshTriggerFraction = 0.25;
   static const int _pageSize = 10;
   static const int _localFilterPageSize = 100;
+
+  final FirebaseAuth? _firebaseAuth;
+  FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
+  StreamSubscription<User?>? _authSubscription;
 
   FirebaseAnalytics get analytics => FirebaseAnalytics.instance;
   final ScrollController scrollController = ScrollController();
@@ -37,6 +71,10 @@ class JobViewController extends GetxController {
 
   AppSettingsService get _settingsService => Get.find<AppSettingsService>();
   JobFilterService get _filterService => Get.find<JobFilterService>();
+  NearbyLocationService get _nearbyService => Get.find<NearbyLocationService>();
+  final NearbyPrompts? _givenNearbyPrompts;
+  NearbyPrompts get nearbyPrompts =>
+      _givenNearbyPrompts ?? Get.find<NearbyPrompts>();
 
   final Rx<PagingState<String?, Rx<JobPosting>>> _pagingState =
       PagingState<String?, Rx<JobPosting>>(isLoading: true).obs;
@@ -54,15 +92,79 @@ class JobViewController extends GetxController {
     _selectedTab.value = tab;
   }
 
+  /// What a home-screen widget opened the list with. It stands in for the
+  /// person's own filter and sorting, which stay as they saved them, until
+  /// they go back to those.
+  final Rxn<JobListConditions> _openedConditions = Rxn();
+  JobListConditions? get openedConditions => _openedConditions.value;
+
+  JobFilter get filter => openedConditions?.filter ?? _filterService.filter;
+
+  bool get hasFilterChanges =>
+      openedConditions != null || _filterService.hasFilterChanges();
+
   final Rx<JobSortingType> _sortingType = Rx(JobSortingType.latest);
-  JobSortingType get sortingType => _sortingType.value;
-  set sortingType(JobSortingType type) {
-    _sortingType.value = type;
-    _settingsService.jobSortingType.value = type.name;
+  JobSortingType get sortingType {
+    if (openedConditions case (:final sort, filter: _)) return sort;
+    final sort = _sortingType.value;
+    return sort.needsLocation && !isNearby ? _savedSorting : sort;
   }
 
+  set sortingType(JobSortingType type) {
+    if (openedConditions case (:final filter, sort: _)) {
+      if (type.needsLocation) return;
+      _openedConditions.value = (filter: filter, sort: type);
+      return;
+    }
+    if (type.needsLocation && !isNearby) {
+      // Sorting by distance starts with finding where the person is.
+      turnOnNearby();
+      return;
+    }
+    _sortingType.value = type;
+    // Distance only means something while the place is known, so the list
+    // opens next time in the order chosen before.
+    if (!type.needsLocation) _settingsService.jobSortingType.value = type.name;
+  }
+
+  /// The order kept for the list without the phone's place.
+  JobSortingType get _savedSorting {
+    final saved = JobSortingType.fromName(
+      _settingsService.jobSortingType.value,
+    );
+    return saved.needsLocation ? JobSortingType.latest : saved;
+  }
+
+  /// Where the list measures distance from, while the person has nearby on.
+  /// It lives only here, in memory, and goes when they turn nearby off.
+  final Rxn<NearbyOrigin> _nearbyOrigin = Rxn();
+  NearbyOrigin? get nearbyOrigin => _nearbyOrigin.value;
+  bool get isNearby => nearbyOrigin != null;
+
+  /// Postings on screen are measured from the phone's place.
+  bool get showsNearby =>
+      isNearby && openedConditions == null && selectedTab == JobTab.job;
+
+  final RxBool _locating = false.obs;
+
+  /// The phone is being asked where it is.
+  bool get isLocating => _locating.value;
+
+  final RxInt _nearbyRadiusKm = 0.obs;
+
+  /// How far nearby postings reach, or null for any distance.
+  int? get nearbyRadiusKm =>
+      _nearbyRadiusKm.value == 0 ? null : _nearbyRadiusKm.value;
+
   final RxString searchQuery = ''.obs;
+
+  /// The search the list was last loaded for. A search cleared on the way to
+  /// another list, which loads at once, needs no loading of its own.
+  String _loadedQuery = '';
   final Lock _pageFetchLock = Lock();
+  int _pageRequestRevision = 0;
+  final Set<int> _bookmarkRequests = {};
+  final _bookmarkChanges = BookmarkChanges();
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
   final Rx<RefreshIndicatorStatus?> _refreshIndicatorStatus =
@@ -93,15 +195,22 @@ class JobViewController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _sortingType.value = JobSortingType.fromName(
-      _settingsService.jobSortingType.value,
-    );
+    _sortingType.value = _savedSorting;
+    final radius = _settingsService.jobNearbyRadiusKm.value;
+    _nearbyRadiusKm.value = nearbyRadii.contains(radius) ? radius : 0;
+    // Withdrawing consent in the settings ends the use of the place at once.
+    ever(_settingsService.locationConsent.rxValue, (_) {
+      if (!_nearbyService.hasConsent) turnOffNearby();
+    });
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (_) async {
+      if (searchQuery.value == _loadedQuery) return;
+      _loadedQuery = searchQuery.value;
       analytics.logSearch(searchTerm: searchQuery.value);
       await fetchNextPage(clearPage: true);
     }, time: const Duration(milliseconds: 500));
@@ -111,20 +220,227 @@ class JobViewController extends GetxController {
       await fetchNextPage(clearPage: true);
     });
 
-    ever(_filterService.filterRx, (_) => fetchNextPage(clearPage: true));
+    ever(_filterService.filterRx, (_) {
+      // A filter just applied takes over from the widget's.
+      if (openedConditions != null) {
+        returnToOwnFilter();
+      } else {
+        fetchNextPage(clearPage: true);
+      }
+    });
     ever(_sortingType, (_) => fetchNextPage(clearPage: true));
+    ever(_openedConditions, (_) => fetchNextPage(clearPage: true));
+
+    // Postings carry the account's bookmarks, so a login or logout under
+    // this screen reloads them.
+    var lastUid = _auth.currentUser?.uid;
+    _authSubscription = _auth.authStateChanges().listen((user) {
+      if (isClosed || lastUid == user?.uid) return;
+      lastUid = user?.uid;
+      _hasNewNotification.value = false;
+      if (selectedTab == JobTab.bookmark) {
+        selectedTab = JobTab.job;
+      } else {
+        fetchNextPage(clearPage: true);
+      }
+      checkNewNotification();
+    });
 
     checkNewNotification();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      fetchNextPage(clearPage: true);
+      // A widget that opened the app has asked for its own list already.
+      if (_pageRequestRevision == 0) fetchNextPage(clearPage: true);
     });
   }
 
   @override
   void onClose() {
+    _authSubscription?.cancel();
+    _backFromSettings?.dispose();
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
+  }
+
+  /// Shows the whole list under [conditions] for now.
+  void openWith(JobListConditions conditions) {
+    _loaded = null;
+    searchTextEditingController.clear();
+    if (selectedTab != JobTab.job) selectedTab = JobTab.job;
+    if (openedConditions == conditions) {
+      fetchNextPage(clearPage: true);
+    } else {
+      _openedConditions.value = conditions;
+    }
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+  }
+
+  void returnToOwnFilter() {
+    if (openedConditions != null) _openedConditions.value = null;
+  }
+
+  /// Nobody has said yet whom the list is for.
+  bool get asksCareer =>
+      !_settingsService.jobCareerAnswered.value &&
+      filter.careerFilters.isEmpty &&
+      openedConditions == null &&
+      selectedTab == JobTab.job &&
+      searchQuery.isEmpty;
+
+  /// Shows the postings for nurses with [careers], or all of them if empty.
+  /// An answer in a list a widget opened is for that list alone.
+  void answerCareer(Set<JobCareerFilter> careers) {
+    if (openedConditions == null) {
+      _settingsService.jobCareerAnswered.value = true;
+    }
+    if (!setEquals(careers, filter.careerFilters)) {
+      applyFilter(filter.copyWith(careerFilters: careers));
+    }
+  }
+
+  /// Hospitals recruiting new nurses are worth a look above the whole list,
+  /// not above what someone has searched for or a list for the experienced.
+  bool get showsRecruitments =>
+      selectedTab == JobTab.job &&
+      openedConditions == null &&
+      !isNearby &&
+      searchQuery.isEmpty &&
+      (filter.careerFilters.isEmpty ||
+          filter.careerFilters.any((career) => !career.isExperienced));
+
+  /// Changes the list's conditions from the page itself. In a list a widget
+  /// opened that is for now, like the rest of its conditions.
+  void applyFilter(JobFilter next) {
+    if (openedConditions case (:final sort, filter: _)) {
+      _openedConditions.value = (filter: next, sort: sort);
+    } else {
+      _filterService.updateFilter(next);
+    }
+  }
+
+  /// Shows postings nearest to where the phone is: asks the person to agree
+  /// to the use of their location the first time, then the phone for its
+  /// place. Turned on already, it finds the place again and keeps the order.
+  Future<void> turnOnNearby() async {
+    if (_locating.value || isClosed) return;
+    final service = _nearbyService;
+    if (!service.hasConsent) {
+      if (!await nearbyPrompts.askConsent() || isClosed) return;
+      service.giveConsent();
+    }
+    _locating.value = true;
+    final NearbyLocateResult result;
+    try {
+      result = await service.locate();
+    } finally {
+      if (!isClosed) _locating.value = false;
+    }
+    if (isClosed) return;
+    switch (result) {
+      case NearbyLocated(:final origin):
+        HapticFeedback.selectionClick();
+        _showNearby(
+          origin,
+          sort: isNearby ? _sortingType.value : JobSortingType.nearest,
+        );
+      case NearbyNotLocated(:final reason):
+        if (await nearbyPrompts.explain(reason) && !isClosed) {
+          _turnOnWhenBackFromSettings();
+        }
+    }
+  }
+
+  /// Waits for the person to come back from the phone's settings, and shows
+  /// nearby postings at once if they let the app use location there.
+  void _turnOnWhenBackFromSettings() {
+    _backFromSettings?.dispose();
+    // Opening the settings may already have sent the app away.
+    final now = WidgetsBinding.instance.lifecycleState;
+    var left = now != null && now != AppLifecycleState.resumed;
+    late final AppLifecycleListener listener;
+    listener = AppLifecycleListener(
+      onHide: () => left = true,
+      onResume: () {
+        if (!left) return;
+        _backFromSettings = null;
+        scheduleMicrotask(listener.dispose);
+        _turnOnIfAllowedNow();
+      },
+    );
+    _backFromSettings = listener;
+  }
+
+  AppLifecycleListener? _backFromSettings;
+
+  Future<void> _turnOnIfAllowedNow() async {
+    if (isClosed || isNearby || !_nearbyService.hasConsent) return;
+    if (await _nearbyService.canLocateWithoutAsking() && !isClosed) {
+      await turnOnNearby();
+    }
+  }
+
+  /// Every posting: no filter, and no distance. In a list a widget opened
+  /// that is for now, and leaves the person's own filter alone.
+  void showEverything() {
+    if (openedConditions == null) turnOffNearby();
+    applyFilter(const JobFilter());
+  }
+
+  /// Back to the whole list in the order it had before.
+  void turnOffNearby() {
+    if (!isNearby) return;
+    _showNearby(
+      null,
+      sort: _sortingType.value.needsLocation
+          ? _savedSorting
+          : _sortingType.value,
+    );
+  }
+
+  /// Keeps nearby postings within [km], or at any distance when null.
+  void setNearbyRadius(int? km) {
+    final value = km ?? 0;
+    if (_nearbyRadiusKm.value == value) return;
+    _nearbyRadiusKm.value = value;
+    _settingsService.jobNearbyRadiusKm.value = value;
+    if (!isNearby) return;
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+    fetchNextPage(clearPage: true);
+  }
+
+  /// The next distance out, for a radius that found nothing.
+  int? get widerNearbyRadius {
+    final radius = nearbyRadiusKm;
+    if (radius == null) return null;
+    for (final km in nearbyRadii) {
+      if (km > radius) return km;
+    }
+    return null;
+  }
+
+  void _showNearby(NearbyOrigin? origin, {required JobSortingType sort}) {
+    _nearbyOrigin.value = origin;
+    if (scrollController.hasClients) scrollController.jumpTo(0);
+    if (_sortingType.value == sort) {
+      fetchNextPage(clearPage: true);
+    } else {
+      // The sorting's own listener reloads the list.
+      _sortingType.value = sort;
+    }
+  }
+
+  /// Asks the phone again quietly, keeping the place it had if it cannot.
+  Future<void> _refreshNearby() async {
+    if (!isNearby || _locating.value || !_nearbyService.hasConsent) return;
+    _locating.value = true;
+    try {
+      final result = await _nearbyService.locate();
+      if (result case NearbyLocated(:final origin) when isNearby) {
+        _nearbyOrigin.value = origin;
+      }
+    } finally {
+      if (!isClosed) _locating.value = false;
+    }
   }
 
   void updateRefreshIndicatorStatus(RefreshIndicatorStatus? status) {
@@ -148,6 +464,7 @@ class JobViewController extends GetxController {
     _isPullToRefreshing.value = true;
     _pullToRefreshProgress.value = 1.0;
     try {
+      if (showsNearby) await _refreshNearby();
       await fetchNextPage(clearPage: true);
       await checkNewNotification();
     } finally {
@@ -238,15 +555,38 @@ class JobViewController extends GetxController {
   }
 
   Future<void> fetchNextPage({bool clearPage = false}) async {
-    if (!clearPage && pagingState.isLoading) return;
-    await _pageFetchLock.synchronized(
-      () async => _fetchNextPage(clearPage: clearPage),
-    );
+    if (isClosed || (!clearPage && pagingState.isLoading)) return;
+    final uid = _auth.currentUser?.uid;
+    final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
+    await _pageFetchLock.synchronized(() async {
+      if (!_isCurrentRequest(uid, revision)) return;
+      // A refresh may have shown meanwhile that the list ends here.
+      if (!clearPage && !pagingState.hasNextPage) return;
+      await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
+    });
   }
 
-  Future<void> _fetchNextPage({bool clearPage = false}) async {
+  // A page asked for before a sign-in or sign-out, a newer reload, or the
+  // app resetting on logout no longer belongs on screen: it is dropped
+  // rather than shown or reported as a failure.
+  bool _isCurrentRequest(String? uid, int revision) =>
+      !isClosed &&
+      revision == _pageRequestRevision &&
+      _auth.currentUser?.uid == uid;
+
+  Future<void> _fetchNextPage({
+    required bool clearPage,
+    required int revision,
+    required String? uid,
+  }) async {
+    if (clearPage) {
+      _loaded = null;
+      _loadedQuery = searchQuery.value;
+    }
+    _bookmarkChanges.restart();
     final previousPagingState = pagingState;
-    final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
+    final preserveVisibleItems =
+        clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     if (preserveVisibleItems) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);
@@ -259,7 +599,10 @@ class JobViewController extends GetxController {
       );
     }
 
-    final filter = _filterService.filter;
+    final filter = this.filter;
+    final origin = showsNearby ? nearbyOrigin : null;
+    final sort = sortingType;
+    final askedAt = DateTime.now();
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -290,11 +633,16 @@ class JobViewController extends GetxController {
           bookmarked: selectedTab == JobTab.bookmark,
           cursor: requestCursor,
           size: requestSize,
-          field: sortingType.field,
+          field: sort.needsLocation && origin == null
+              ? JobSortingType.latest.field
+              : sort.field,
           searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
           workRegions: filter.workRegions.toList(growable: false),
           employmentTypes: filter.employmentTypes.toList(growable: false),
+          origin: origin,
+          radiusKm: origin == null ? null : nearbyRadiusKm,
         );
+        if (!_isCurrentRequest(uid, revision)) return;
 
         if (reqResult is! RequestSuccess<JobPostingsResponse>) {
           throw _JobPostingRequestFailure(reqResult as RequestFail);
@@ -302,11 +650,13 @@ class JobViewController extends GetxController {
 
         final response = reqResult.data;
         final pageInfo = response.pageInfo;
-        jobs.addAll(
-          response.jobs.where(
-            (job) => JobFilterMatcher.matches(job, localFilter),
-          ),
-        );
+        for (final (index, job) in response.jobs.indexed) {
+          if (index > 0 && index % JobListing.perFrame == 0) {
+            await Future<void>.delayed(Duration.zero);
+            if (!_isCurrentRequest(uid, revision)) return;
+          }
+          if (JobFilterMatcher.matches(job, localFilter)) jobs.add(job);
+        }
         nextCursor = pageInfo.nextCursor;
         hasNext = pageInfo.hasNext && nextCursor != previousCursor;
         requestCursor = nextCursor;
@@ -317,10 +667,19 @@ class JobViewController extends GetxController {
           keys: [...currentKeys, nextCursor],
           pages: [
             ...currentPages,
-            List<Rx<JobPosting>>.generate(jobs.length, (i) => Rx(jobs[i])),
+            [for (final job in jobs) Rx(_bookmarkChanges.job(job))],
           ],
           hasNextPage: hasNext,
         );
+        if (clearPage) {
+          // Nearby leaves out postings far off or not yet placed.
+          if (searchQuery.isEmpty &&
+              selectedTab == JobTab.job &&
+              origin == null) {
+            _loaded = (at: askedAt, filter: filter);
+          }
+          reportSeen();
+        }
       }
     } catch (e, s) {
       hasError = true;
@@ -334,61 +693,83 @@ class JobViewController extends GetxController {
       }
       FirebaseCrashlytics.instance.recordError(e, s);
     } finally {
-      if (hasError) {
-        if (preserveVisibleItems) {
-          pagingState = previousPagingState.copyWith(
-            error: previousPagingState.error,
-          );
-        } else {
-          pagingState = pagingState.copyWith(
-            keys: clearPage ? [] : const Omit(),
-            pages: clearPage ? [] : const Omit(),
-            error: true,
-          );
+      if (_isCurrentRequest(uid, revision)) {
+        if (hasError) {
+          if (preserveVisibleItems) {
+            pagingState = previousPagingState.copyWith(
+              error: previousPagingState.error,
+            );
+          } else {
+            pagingState = pagingState.copyWith(
+              keys: clearPage ? [] : const Omit(),
+              pages: clearPage ? [] : const Omit(),
+              error: true,
+            );
+          }
         }
-      }
 
-      pagingState = pagingState.copyWith(isLoading: false);
+        pagingState = pagingState.copyWith(isLoading: false);
+      }
     }
   }
 
-  void showSortingBottomModal() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet(
-      context: Get.context!,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => const JobSortingBottomModal(),
-    );
+  /// When the list on screen was asked for and under what filter, unless a
+  /// search leaves some of it out.
+  ({DateTime at, JobFilter filter})? _loaded;
+
+  /// The postings on screen are no longer new to the home-screen widgets.
+  void reportSeen() {
+    final loaded = _loaded;
+    if (loaded == null ||
+        !Get.isRegistered<MainViewController>() ||
+        Get.find<MainViewController>().pageIndex.value != 1) {
+      return;
+    }
+    HomeWidgetService.current?.jobsSeen(loaded.filter, at: loaded.at);
   }
 
   Future<void> onBookmarkButtonClick(Rx<JobPosting> jobRx) async {
-    if (!Get.find<AuthService>().isLoggined()) {
-      Get.toNamed(Routes.LOGIN);
-      return;
-    }
-
-    final initialUser = await _ensureAppUserLoaded();
-    if (initialUser == null) return;
-
-    final job = jobRx.value;
-    jobRx.value = job.copyWith(isBookmarked: !job.isBookmarked);
-
-    final result = await Get.find<ApiClient>().toggleJobBookmark(job.id);
-    if (result is RequestSuccess<bool>) {
-      jobRx.value = job.copyWith(isBookmarked: result.data);
-      if (selectedTab == JobTab.bookmark && !result.data) {
-        await fetchNextPage(clearPage: true);
+    final id = jobRx.value.id;
+    // The list, detail menu, and bottom bar can all toggle the same posting.
+    if (!_bookmarkRequests.add(id)) return;
+    try {
+      if (!Get.find<AuthService>().isLoggined()) {
+        Get.toNamed(Routes.LOGIN);
+        return;
       }
-      return;
-    }
 
-    jobRx.value = job;
-    AppUtils.showSnackBar(
-      (result as RequestFail).serverFail?.message ?? '북마크를 수정하지 못했습니다.',
-    );
+      final initialUser = await _ensureAppUserLoaded();
+      if (initialUser == null) return;
+
+      final job = jobRx.value;
+      jobRx.value = job.copyWith(isBookmarked: !job.isBookmarked);
+
+      final result = await Get.find<ApiClient>().toggleJobBookmark(job.id);
+      // The detail screen may have replaced the posting while this was pending.
+      if (result is RequestSuccess<bool>) {
+        jobRx.value = jobRx.value.copyWith(isBookmarked: result.data);
+        BookmarkSync.job(id, result.data);
+        if (selectedTab == JobTab.bookmark && !result.data) {
+          await fetchNextPage(clearPage: true);
+        }
+        return;
+      }
+
+      jobRx.value = jobRx.value.copyWith(isBookmarked: job.isBookmarked);
+      AppUtils.showSnackBar(
+        (result as RequestFail).serverFail?.message ?? '북마크를 수정하지 못했습니다.',
+      );
+    } finally {
+      _bookmarkRequests.remove(id);
+    }
+  }
+
+  void applyJobBookmark(int jobId, bool isBookmarked) {
+    _bookmarkChanges.add(jobId, isBookmarked);
+    for (final jobRx in pagingState.items ?? const <Rx<JobPosting>>[]) {
+      if (jobRx.value.id != jobId) continue;
+      jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
+    }
   }
 
   Future<AppUser?> _ensureAppUserLoaded() async {
@@ -408,8 +789,43 @@ class JobViewController extends GetxController {
     Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': jobRx});
   }
 
-  void openJobFilterPage() {
-    Get.toNamed(Routes.JOB_FILTER);
+  /// Starts from what the list shows. Applying it, changed or not, makes it
+  /// the person's own filter.
+  Future<void> openJobFilterPage() async {
+    final opened = openedConditions?.filter;
+    final applied = await Get.toNamed(
+      Routes.JOB_FILTER,
+      arguments: JobFilterScope(
+        opened: opened,
+        // A widget's list has no place to measure from, so only the list's
+        // own filter offers a distance.
+        distance: opened != null
+            ? null
+            : JobFilterDistance(
+                nearby: isNearby,
+                radiusKm: isNearby ? nearbyRadiusKm : null,
+              ),
+        origin: showsNearby ? nearbyOrigin : null,
+        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+        isBookmarks: selectedTab == JobTab.bookmark,
+      ),
+    );
+    if (isClosed) return;
+    if (applied == true) {
+      returnToOwnFilter();
+      // The page had no distance to show, so none may be left on.
+      turnOffNearby();
+    }
+    if (applied is JobFilterDistance) applyFilterDistance(applied);
+  }
+
+  /// Takes the distance picked on the filter page: a radius picked while
+  /// nearby is off turns it on, asking for the place as the chip does.
+  void applyFilterDistance(JobFilterDistance picked) {
+    final radius = picked.radiusKm;
+    if (radius == (isNearby ? nearbyRadiusKm : null)) return;
+    setNearbyRadius(radius);
+    if (!isNearby && radius != null) turnOnNearby();
   }
 
   bool _requiresLocalFiltering(JobFilter filter) {

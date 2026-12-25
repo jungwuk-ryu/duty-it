@@ -1,0 +1,22 @@
+/// Korean endings that change with the sound of the word before them.
+abstract final class KoreanParticle {
+  /// 을 after a final consonant, 를 after a vowel.
+  static String object(String noun) => _endsInVowel(noun) ? '를' : '을';
+
+  /// 이에요 after a final consonant, 예요 after a vowel.
+  static String isA(String noun) => _endsInVowel(noun) ? '예요' : '이에요';
+
+  /// 으로 after a final consonant, 로 after a vowel or ㄹ.
+  static String by(String noun) =>
+      _endsInVowel(noun) || _finalOf(noun) == 8 ? '로' : '으로';
+
+  static bool _endsInVowel(String noun) => _finalOf(noun) == 0;
+
+  /// Which final consonant [noun] ends in, 0 for none. Null when its last
+  /// character is not Korean.
+  static int? _finalOf(String noun) {
+    if (noun.isEmpty) return null;
+    final last = noun.codeUnitAt(noun.length - 1);
+    return last < 0xAC00 || last > 0xD7A3 ? null : (last - 0xAC00) % 28;
+  }
+}

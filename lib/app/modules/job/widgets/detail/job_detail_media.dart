@@ -7,25 +7,31 @@ class JobDetailMedia extends StatelessWidget {
 
   const JobDetailMedia({super.key, required this.imageUrl});
 
+  static const double _figmaWidth = 392;
+  static const double _figmaHeight = 483;
+  static const double _mediaAspectRatio = _figmaWidth / _figmaHeight;
+
   @override
   Widget build(BuildContext context) {
     final url = imageUrl;
-    if (url == null || !_looksLikeImageUrl(url)) {
-      return const SizedBox.shrink();
-    }
+    if (url == null || !isImage(url)) return const SizedBox.shrink();
 
-    return CachedNetworkImage(
-      imageUrl: url,
-      width: double.infinity,
-      height: 300,
-      fit: BoxFit.cover,
-      placeholder: (_, _) => const _JobDetailMediaPlaceholder(),
-      errorWidget: (_, _, _) => const _JobDetailMediaPlaceholder(),
+    return AspectRatio(
+      aspectRatio: _mediaAspectRatio,
+      child: CachedNetworkImage(
+        imageUrl: url,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        placeholder: (_, _) => const _JobDetailMediaPlaceholder(),
+        errorWidget: (_, _, _) => const _JobDetailMediaPlaceholder(),
+      ),
     );
   }
 
-  bool _looksLikeImageUrl(String url) {
-    final uri = Uri.tryParse(url);
+  /// Whether [url], a posting's attachment, is a picture to show.
+  static bool isImage(String? url) {
+    final uri = Uri.tryParse(url ?? '');
     if (uri == null || !uri.hasScheme) return false;
     final path = uri.path.toLowerCase();
     return path.endsWith('.png') ||
@@ -43,13 +49,12 @@ class _JobDetailMediaPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      height: 300,
-      color: AppColors.g03,
+      color: context.colors.border,
       alignment: Alignment.center,
-      child: const Text(
+      child: Text(
         'IMG',
         style: TextStyle(
-          color: AppColors.black,
+          color: context.colors.text,
           fontSize: 20,
           fontWeight: FontWeight.w600,
           height: 1.20,

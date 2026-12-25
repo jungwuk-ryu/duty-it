@@ -2,24 +2,30 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
-import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
+import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/services/volunteer_bookmarks.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -29,12 +35,16 @@ import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:synchronized/synchronized.dart';
 
-enum BookmarkContentTab { event, job }
+enum BookmarkContentTab { event, volunteer, job, company }
 
 class BookmarkViewController extends GetxController {
   static const int _eventPageSize = 5;
   static const int _jobPageSize = 10;
   static const int _localFilterJobPageSize = 100;
+  static const int _bookmarkPageIndex = 2;
+  static const int _volunteerPageSize = 50;
+  // Bookmarks load at once; this many pages is more than anyone keeps.
+  static const int _maxVolunteerPages = 20;
 
   final ScrollController scrollController = ScrollController();
   final TextEditingController searchTextEditingController =
@@ -88,8 +98,60 @@ class BookmarkViewController extends GetxController {
   bool get hasNewNotification => _hasNewNotification.value;
   bool _eventOnlyFinishedMode = false;
 
+  // Bookmarks let go while a page loads, whose answer may be older than that.
+  final _eventsLetGoWhileLoading = <int>{};
+  final _jobsLetGoWhileLoading = <int>{};
+
   bool get isEventTab => selectedTab == BookmarkContentTab.event;
+  bool get isVolunteerTab => selectedTab == BookmarkContentTab.volunteer;
   bool get isJobTab => selectedTab == BookmarkContentTab.job;
+  bool get isCompanyTab => selectedTab == BookmarkContentTab.company;
+
+  // Companies and volunteer programs load at once and are searched here.
+  bool get _searchesLoadedList => isCompanyTab || isVolunteerTab;
+
+  /// Bookmarked volunteer programs, the latest first. The server keeps them
+  /// apart from event bookmarks and searches none of them, so they load at
+  /// once and the search filters them here.
+  final RxList<Rx<VolunteerProgram>> volunteerPrograms =
+      <Rx<VolunteerProgram>>[].obs;
+  final RxBool isLoadingVolunteers = false.obs;
+  final RxBool hasVolunteerError = false.obs;
+  int _volunteerGeneration = 0;
+  final _volunteersLetGoWhileLoading = <int>{};
+
+  List<Rx<VolunteerProgram>> get visibleVolunteerPrograms {
+    final query = SubscriptionKeyword.normalize(searchQuery.value);
+    if (query.isEmpty) return volunteerPrograms;
+    return [
+      for (final programRx in volunteerPrograms)
+        if (SubscriptionKeyword.normalize(programRx.value.title)
+                .contains(query) ||
+            SubscriptionKeyword.normalize(programRx.value.organization.name)
+                .contains(query))
+          programRx,
+    ];
+  }
+
+  /// Bookmarked companies, the latest first. There are few, so they load at
+  /// once and the search filters them here.
+  final RxList<Company> companies = <Company>[].obs;
+  final RxBool isLoadingCompanies = false.obs;
+  final RxBool hasCompanyError = false.obs;
+  bool _companiesLoaded = false;
+  int _companyGeneration = 0;
+  final _changesWhileLoading = <CompanyBookmarkChange>[];
+  StreamSubscription<CompanyBookmarkChange>? _companyChanges;
+
+  List<Company> get visibleCompanies {
+    final query = SubscriptionKeyword.normalize(searchQuery.value);
+    if (query.isEmpty) return companies;
+    return [
+      for (final company in companies)
+        if (SubscriptionKeyword.normalize(company.name).contains(query))
+          company,
+    ];
+  }
 
   @override
   void onInit() {
@@ -98,18 +160,28 @@ class BookmarkViewController extends GetxController {
     _eventSortingType.value = EventSortingType.fromName(
       _settingsService.eventSortingType.value,
     );
-    _jobSortingType.value = JobSortingType.fromName(
+    final jobSort = JobSortingType.fromName(
       _settingsService.jobSortingType.value,
     );
+    // Saved postings are listed without the phone's place.
+    _jobSortingType.value = jobSort.needsLocation
+        ? JobSortingType.latest
+        : jobSort;
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (_) async {
       analytics.logSearch(searchTerm: searchQuery.value);
-      await refreshCurrent();
+      // Companies and volunteer programs are filtered as the user types.
+      if (!_searchesLoadedList) await refreshCurrent();
     }, time: const Duration(milliseconds: 500));
+
+    _companyChanges = CompanyService.ensureRegistered().changes.listen(
+      applyCompanyBookmark,
+    );
 
     ever(_selectedTab, (_) async {
       HapticFeedback.lightImpact();
@@ -134,6 +206,7 @@ class BookmarkViewController extends GetxController {
 
   @override
   void onClose() {
+    unawaited(_companyChanges?.cancel());
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
@@ -146,8 +219,128 @@ class BookmarkViewController extends GetxController {
       await fetchNextEventPage(clearPage: true);
       return;
     }
+    if (isVolunteerTab) {
+      await fetchVolunteerBookmarks();
+      return;
+    }
+    if (isCompanyTab) {
+      await fetchCompanies();
+      return;
+    }
     await fetchNextJobPage(clearPage: true);
   }
+
+  Future<void> fetchVolunteerBookmarks() async {
+    if (!Get.find<AuthService>().isLoggined()) return;
+    final generation = ++_volunteerGeneration;
+    if (!isLoadingVolunteers.value) _volunteersLetGoWhileLoading.clear();
+    isLoadingVolunteers.value = true;
+    hasVolunteerError.value = false;
+    try {
+      final api = Get.find<ApiClient>();
+      final loaded = <int, VolunteerProgram>{};
+      String? cursor;
+      for (var page = 0; page < _maxVolunteerPages; page++) {
+        final result = await api.getVolunteerBookmarks(
+          cursor: cursor,
+          size: _volunteerPageSize,
+        );
+        if (isClosed || generation != _volunteerGeneration) return;
+        if (result is! RequestSuccess<VolunteerProgramPage>) {
+          hasVolunteerError.value = true;
+          return;
+        }
+        for (final program in result.data.programs) {
+          loaded.putIfAbsent(program.id, () => program);
+        }
+        final next = result.data.pageInfo.nextCursor;
+        if (!result.data.pageInfo.hasNext || next == null || next == cursor) {
+          break;
+        }
+        cursor = next;
+      }
+      volunteerPrograms.assignAll([
+        for (final program in loaded.values)
+          // Programs let go while the list loaded are newer than the answer.
+          if (!_volunteersLetGoWhileLoading.contains(program.id))
+            program.copyWith(isBookmarked: true).obs,
+      ]);
+      _volunteersLetGoWhileLoading.clear();
+    } catch (e, st) {
+      if (!isClosed && generation == _volunteerGeneration) {
+        hasVolunteerError.value = true;
+      }
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+    } finally {
+      if (!isClosed && generation == _volunteerGeneration) {
+        isLoadingVolunteers.value = false;
+      }
+    }
+  }
+
+  Future<void> fetchCompanies() async {
+    if (!Get.find<AuthService>().isLoggined()) return;
+    final generation = ++_companyGeneration;
+    if (!isLoadingCompanies.value) _changesWhileLoading.clear();
+    isLoadingCompanies.value = true;
+    hasCompanyError.value = false;
+    final service = CompanyService.ensureRegistered();
+    final mark = service.mark;
+    try {
+      final result = await Get.find<ApiClient>().getBookmarkedCompanies();
+      if (isClosed || generation != _companyGeneration) return;
+      if (result is RequestSuccess<List<Company>>) {
+        // Bookmarked, whatever an older server says of each.
+        final loaded = [
+          for (final company in result.data)
+            company.copyWith(isBookmarked: true),
+        ];
+        service.remember(loaded, since: mark);
+        // So each company shows whether its alert is on.
+        unawaited(service.loadAlerts());
+        companies.assignAll(loaded);
+        _companiesLoaded = true;
+        // Bookmarks changed while the list loaded are newer than the answer.
+        final changes = List.of(_changesWhileLoading);
+        _changesWhileLoading.clear();
+        changes.forEach(_applyCompanyBookmark);
+      } else {
+        hasCompanyError.value = true;
+      }
+    } catch (e, st) {
+      if (!isClosed && generation == _companyGeneration) {
+        hasCompanyError.value = true;
+      }
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+    } finally {
+      if (!isClosed && generation == _companyGeneration) {
+        isLoadingCompanies.value = false;
+      }
+    }
+  }
+
+  /// A company bookmarked or let go anywhere in the app.
+  @visibleForTesting
+  void applyCompanyBookmark(CompanyBookmarkChange change) {
+    // The list on its way is older than this change: it is applied again.
+    if (isLoadingCompanies.value) _changesWhileLoading.add(change);
+    _applyCompanyBookmark(change);
+  }
+
+  void _applyCompanyBookmark(CompanyBookmarkChange change) {
+    final id = change.company.id;
+    if (!change.isBookmarked) {
+      companies.removeWhere((company) => company.id == id);
+      return;
+    }
+    if (!_companiesLoaded) return;
+    if (companies.any((company) => company.id == id)) return;
+    companies.insert(0, change.company.copyWith(isBookmarked: true));
+  }
+
+  void openCompanySearch() => Get.toNamed(Routes.COMPANIES);
+
+  void openCompany(Company company) => CompanyDetailView.open(company);
 
   Future<void> onPullToRefresh() async {
     await refreshCurrent();
@@ -165,6 +358,7 @@ class BookmarkViewController extends GetxController {
   }
 
   void resetCurrentFilter() {
+    if (_searchesLoadedList) return;
     if (isEventTab) {
       _eventFilterService.resetFilter(false);
       return;
@@ -173,7 +367,18 @@ class BookmarkViewController extends GetxController {
   }
 
   void openCurrentFilterPage() {
-    Get.toNamed(isEventTab ? Routes.SEARCH_FILTER : Routes.JOB_FILTER);
+    if (_searchesLoadedList) return;
+    if (isEventTab) {
+      Get.toNamed(Routes.SEARCH_FILTER);
+      return;
+    }
+    Get.toNamed(
+      Routes.JOB_FILTER,
+      arguments: JobFilterScope(
+        isBookmarks: true,
+        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+      ),
+    );
   }
 
   Future<void> checkNewNotification() async {
@@ -211,6 +416,7 @@ class BookmarkViewController extends GetxController {
 
   Future<void> _fetchNextEventPage({bool clearPage = false}) async {
     if (clearPage) _eventOnlyFinishedMode = false;
+    _eventsLetGoWhileLoading.clear();
 
     eventPagingState = eventPagingState.copyWith(
       isLoading: true,
@@ -223,58 +429,72 @@ class BookmarkViewController extends GetxController {
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(eventPagingState.keys ?? const <String?>[]);
-    final currentPages = clearPage
-        ? <List<Rx<Event>>>[]
-        : List<List<Rx<Event>>>.from(
-            eventPagingState.pages ?? const <List<Rx<Event>>>[],
-          );
-    final pageKey = currentKeys.isEmpty ? null : currentKeys.last;
+    var pageKey = currentKeys.isEmpty ? null : currentKeys.last;
+    var onlyFinished = _eventOnlyFinishedMode;
 
-    if (!_eventOnlyFinishedMode &&
+    if (!onlyFinished &&
         pageKey == null &&
-        filter.showEnded &&
+        filter.includeFinished &&
         currentKeys.isNotEmpty) {
-      _eventOnlyFinishedMode = true;
+      onlyFinished = true;
     }
 
-    final types = filter.categories
-        .map(EventType.getByDisplayName)
-        .toList(growable: false);
+    final types = _eventFilterService.typeQuery;
 
     var hasError = false;
     try {
-      final reqResult = await Get.find<ApiClient>().getEvents(
-        finished: _eventOnlyFinishedMode,
-        bookmarked: true,
-        cursor: pageKey,
-        size: _eventPageSize,
-        field: eventSortingType.field,
-        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-        hostId: filter.host?.id,
-        types: types,
-      );
+      while (true) {
+        final reqResult = await Get.find<ApiClient>().getEvents(
+          finished: onlyFinished,
+          bookmarked: true,
+          cursor: pageKey,
+          size: _eventPageSize,
+          field: eventSortingType.field,
+          searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+          hostId: filter.host?.id,
+          types: types,
+          recruitingOnly: filter.onlyRecruiting,
+          eventDateFrom: filter.eventDateFrom,
+          eventDateTo: filter.eventDateTo,
+          recruitmentDateFrom: filter.effectiveRecruitmentFrom,
+          recruitmentDateTo: filter.effectiveRecruitmentTo,
+        );
 
-      if (reqResult is! RequestSuccess<EventsResponse>) {
-        throw _BookmarkRequestFailure(reqResult as RequestFail);
+        if (reqResult is! RequestSuccess<EventsResponse>) {
+          throw _BookmarkRequestFailure(reqResult as RequestFail);
+        }
+
+        final pageInfo = reqResult.data.pageInfo;
+        final events = [
+          for (final event in reqResult.data.events)
+            if (!_eventsLetGoWhileLoading.contains(event.id)) event.obs,
+        ];
+
+        if (!onlyFinished &&
+            filter.includeFinished &&
+            events.isEmpty &&
+            !pageInfo.hasNext) {
+          // An empty active page cannot trigger the paged view's next request.
+          // Resolve the finished bookmarks before publishing an empty result.
+          onlyFinished = true;
+          pageKey = null;
+          continue;
+        }
+        final hasNext = filter.includeFinished
+            ? (onlyFinished ? pageInfo.hasNext : true)
+            : pageInfo.hasNext;
+
+        // Commit the phase and cursor together. If the finished request fails,
+        // a retry must not reuse an active-page cursor for the finished group.
+        _eventOnlyFinishedMode = onlyFinished;
+        eventPagingState = eventPagingState.copyWith(
+          keys: [...currentKeys, pageInfo.nextCursor],
+          // The pages as they are now, without what left them meanwhile.
+          pages: [...?eventPagingState.pages, events],
+          hasNextPage: hasNext,
+        );
+        break;
       }
-
-      final response = reqResult.data;
-      final pageInfo = response.pageInfo;
-      final hasNext = filter.showEnded
-          ? (_eventOnlyFinishedMode ? pageInfo.hasNext : true)
-          : pageInfo.hasNext;
-
-      eventPagingState = eventPagingState.copyWith(
-        keys: [...currentKeys, pageInfo.nextCursor],
-        pages: [
-          ...currentPages,
-          List<Rx<Event>>.generate(
-            response.events.length,
-            (i) => Rx(response.events[i]),
-          ),
-        ],
-        hasNextPage: hasNext,
-      );
     } catch (e, st) {
       hasError = true;
       if (kDebugMode && e is _BookmarkRequestFailure) {
@@ -305,6 +525,7 @@ class BookmarkViewController extends GetxController {
   }
 
   Future<void> _fetchNextJobPage({bool clearPage = false}) async {
+    _jobsLetGoWhileLoading.clear();
     jobPagingState = jobPagingState.copyWith(
       isLoading: true,
       error: null,
@@ -316,11 +537,6 @@ class BookmarkViewController extends GetxController {
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(jobPagingState.keys ?? const <String?>[]);
-    final currentPages = clearPage
-        ? <List<Rx<JobPosting>>>[]
-        : List<List<Rx<JobPosting>>>.from(
-            jobPagingState.pages ?? const <List<Rx<JobPosting>>>[],
-          );
     final pageKey = currentKeys.isEmpty ? null : currentKeys.last;
 
     var hasError = false;
@@ -365,9 +581,13 @@ class BookmarkViewController extends GetxController {
 
       jobPagingState = jobPagingState.copyWith(
         keys: [...currentKeys, nextCursor],
+        // The pages as they are now, without what left them meanwhile.
         pages: [
-          ...currentPages,
-          List<Rx<JobPosting>>.generate(jobs.length, (i) => Rx(jobs[i])),
+          ...?jobPagingState.pages,
+          [
+            for (final job in jobs)
+              if (!_jobsLetGoWhileLoading.contains(job.id)) job.obs,
+          ],
         ],
         hasNextPage: hasNext,
       );
@@ -391,49 +611,91 @@ class BookmarkViewController extends GetxController {
     }
   }
 
-  Future<void> unbookmarkEvent(Rx<Event> eventRx) async {
-    if (!Get.find<AuthService>().isLoggined()) {
-      Get.toNamed(Routes.LOGIN);
-      return;
-    }
+  // The shared toggles own the in-flight guard and publish the confirmed
+  // result back to this list, which then drops the unbookmarked item.
+  Future<void> unbookmarkEvent(Rx<Event> eventRx) =>
+      Get.find<HomeViewController>().onBookmarkButtonClick(eventRx);
 
-    final previous = eventRx.value;
-    await Get.find<HomeViewController>().onBookmarkButtonClick(eventRx);
+  Future<void> unbookmarkJob(Rx<JobPosting> jobRx) =>
+      Get.find<JobViewController>().onBookmarkButtonClick(jobRx);
 
-    if (!eventRx.value.isBookmarked) {
-      _removeEvent(previous.id);
-      _refreshHomeList();
+  Future<void> unbookmarkVolunteer(Rx<VolunteerProgram> programRx) =>
+      VolunteerBookmarks.toggle(programRx, analytics: analytics);
+
+  void openVolunteer(Rx<VolunteerProgram> programRx) =>
+      Get.toNamed(Routes.VOLUNTEER_DETAIL, arguments: {'programRx': programRx});
+
+  /// More programs are in the events tab's volunteer list.
+  void openVolunteerFeed() {
+    MainViewController.showTab(0);
+    if (Get.isRegistered<HomeViewController>()) {
+      Get.find<HomeViewController>().showVolunteerFeed();
     }
   }
 
-  Future<void> unbookmarkJob(Rx<JobPosting> jobRx) async {
-    if (!Get.find<AuthService>().isLoggined()) {
-      Get.toNamed(Routes.LOGIN);
-      return;
+  /// A program bookmarked or let go anywhere in the app.
+  void applyVolunteerBookmark(int programId, bool isBookmarked) {
+    if (!isBookmarked && isLoadingVolunteers.value) {
+      _volunteersLetGoWhileLoading.add(programId);
     }
-
-    final user = await _ensureAppUserLoaded();
-    if (user == null) return;
-
-    final previous = jobRx.value;
-    jobRx.value = previous.copyWith(isBookmarked: false);
-
-    final result = await Get.find<ApiClient>().toggleJobBookmark(previous.id);
-    if (result is RequestSuccess<bool>) {
-      if (result.data) {
-        jobRx.value = previous.copyWith(isBookmarked: true);
-        return;
-      }
-      _removeJob(previous.id);
-      _refreshJobList();
-      return;
+    final copies = [
+      for (final programRx in volunteerPrograms)
+        if (programRx.value.id == programId) programRx,
+    ];
+    for (final programRx in copies) {
+      programRx.value = programRx.value.copyWith(isBookmarked: isBookmarked);
     }
-
-    jobRx.value = previous;
-    AppUtils.showSnackBar(
-      (result as RequestFail).serverFail?.message ?? '북마크를 수정하지 못했습니다.',
-    );
+    if (!isBookmarked) {
+      volunteerPrograms.removeWhere(
+        (programRx) => programRx.value.id == programId,
+      );
+    } else if (copies.isEmpty && isVolunteerTab && _isShowing) {
+      unawaited(fetchVolunteerBookmarks());
+    }
   }
+
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    if (isBookmarked) {
+      _eventsLetGoWhileLoading.remove(eventId);
+    } else if (eventPagingState.isLoading) {
+      _eventsLetGoWhileLoading.add(eventId);
+    }
+    final events = eventPagingState.items;
+    if (events == null) return;
+    final copies = events.where((eventRx) => eventRx.value.id == eventId);
+    for (final eventRx in copies) {
+      eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
+    }
+    if (!isBookmarked) {
+      _removeEvent(eventId);
+    } else if (copies.isEmpty && isEventTab && _isShowing) {
+      unawaited(fetchNextEventPage(clearPage: true));
+    }
+  }
+
+  void applyJobBookmark(int jobId, bool isBookmarked) {
+    if (isBookmarked) {
+      _jobsLetGoWhileLoading.remove(jobId);
+    } else if (jobPagingState.isLoading) {
+      _jobsLetGoWhileLoading.add(jobId);
+    }
+    final jobs = jobPagingState.items;
+    if (jobs == null) return;
+    final copies = jobs.where((jobRx) => jobRx.value.id == jobId);
+    for (final jobRx in copies) {
+      jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
+    }
+    if (!isBookmarked) {
+      _removeJob(jobId);
+    } else if (copies.isEmpty && isJobTab && _isShowing) {
+      unawaited(fetchNextJobPage(clearPage: true));
+    }
+  }
+
+  // A detail screen opened from this tab can bookmark the posting again.
+  bool get _isShowing =>
+      Get.isRegistered<MainViewController>() &&
+      Get.find<MainViewController>().pageIndex.value == _bookmarkPageIndex;
 
   void openJobDetail(Rx<JobPosting> jobRx) {
     Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': jobRx});
@@ -464,26 +726,6 @@ class BookmarkViewController extends GetxController {
           )
           .toList(),
     );
-  }
-
-  void _refreshHomeList() {
-    if (!Get.isRegistered<HomeViewController>()) return;
-
-    unawaited(Get.find<HomeViewController>().fetchNextPage(clearPage: true));
-  }
-
-  void _refreshJobList() {
-    if (!Get.isRegistered<JobViewController>()) return;
-
-    unawaited(Get.find<JobViewController>().fetchNextPage(clearPage: true));
-  }
-
-  Future<AppUser?> _ensureAppUserLoaded() async {
-    final user = await Get.find<AuthService>().ensureAppUserLoaded();
-    if (user != null) return user;
-
-    AppUtils.showSnackBar('사용자 정보를 불러오지 못했어요. 다시 시도해 주세요.');
-    return null;
   }
 
   bool _requiresLocalFiltering(JobFilter filter) {

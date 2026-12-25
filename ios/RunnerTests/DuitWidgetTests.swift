@@ -1,0 +1,443 @@
+import XCTest
+
+@testable import Runner
+
+/// The home-screen widgets must read titles, dates and postings as the app
+/// does. `test/fixtures/home_widgets.json` holds Dart, Swift and Kotlin to
+/// the same answers.
+final class DuitWidgetTests: XCTestCase {
+  private var fixture: [String: Any] = [:]
+
+  override func setUpWithError() throws {
+    let url = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "home_widgets", withExtension: "json"))
+    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+    fixture = try XCTUnwrap(json as? [String: Any])
+  }
+
+  private func cases(_ name: String) throws -> [[String: Any]] {
+    let cases = try XCTUnwrap(fixture[name] as? [[String: Any]], name)
+    XCTAssertFalse(cases.isEmpty, name)
+    return cases
+  }
+
+  private func text(_ object: [String: Any], _ key: String) -> String {
+    object[key] as? String ?? ""
+  }
+
+  private func at(_ text: String) -> Date { DuitTime.parse(text)! }
+
+  /// `yyyy-MM-ddTHH:mm` in Korea.
+  private func wall(_ date: Date?) -> String? {
+    date.map { date in
+      let parts = DuitTime.calendar.dateComponents(
+        [.year, .month, .day, .hour, .minute], from: date)
+      return String(
+        format: "%04d-%02d-%02dT%02d:%02d", parts.year!, parts.month!, parts.day!, parts.hour!,
+        parts.minute!)
+    }
+  }
+
+  // MARK: The shared cases
+
+  func testFacilities() throws {
+    for item in try cases("facilities") {
+      XCTAssertEqual(
+        DuitFacility.of(
+          company: text(item, "company"), title: text(item, "title"),
+          industry: text(item, "industry")
+        ).rawValue, text(item, "expected"), text(item, "company"))
+    }
+  }
+
+  func testTitlesAndNames() throws {
+    for item in try cases("titles") {
+      XCTAssertEqual(
+        DuitWidgetText.cleanTitle(text(item, "title"), owner: text(item, "owner")),
+        text(item, "expected"))
+    }
+    for item in try cases("eventTitles") {
+      XCTAssertEqual(
+        DuitWidgetText.eventTitle(text(item, "title"), host: text(item, "host")),
+        text(item, "expected"))
+    }
+    for item in try cases("organizations") {
+      XCTAssertEqual(DuitWidgetText.organization(text(item, "name")), text(item, "expected"))
+    }
+  }
+
+  func testRegions() throws {
+    for item in try cases("regions") {
+      XCTAssertEqual(
+        DuitRegions.label(DuitRegions.parse(text(item, "codes"))), text(item, "expected"))
+    }
+    XCTAssertEqual(Set(DuitRegions.choices).count, DuitRegions.choices.count)
+    XCTAssertTrue(DuitRegions.choices.flatMap { $0 }.allSatisfy(DuitRegions.codes.contains))
+    XCTAssertEqual(DuitRegions.parse("SEOUL,MARS"), ["SEOUL"])
+  }
+
+  func testNextDates() throws {
+    for item in try cases("nextDates") {
+      let name = text(item, "name")
+      let now = at(text(item, "now"))
+      let bookmark = DuitScheduleItem(
+        isEvent: true, id: 1, title: "",
+        dates: DuitJSON.list(item["dates"]).compactMap { DuitWidgetDate(json: $0) })
+      let next = bookmark.next(now: now)
+      guard let expected = item["expected"] as? [String: Any] else {
+        XCTAssertNil(next, name)
+        continue
+      }
+      XCTAssertEqual(next?.date.kind.rawValue, text(expected, "kind"), name)
+      XCTAssertEqual(next?.daysLeft, expected["days"] as? Int, name)
+      XCTAssertEqual(next?.isOngoing, expected["ongoing"] as? Bool, name)
+      XCTAssertEqual(next?.dayText, text(expected, "day"), name)
+      XCTAssertEqual(next?.timeText, text(expected, "time"), name)
+    }
+  }
+
+  func testOrder() throws {
+    let order = try XCTUnwrap(fixture["order"] as? [String: Any])
+    let now = at(text(order, "now"))
+    let file = try XCTUnwrap(
+      DuitScheduleFile(json: [
+        "savedAt": text(order, "now"), "isSignedIn": true, "items": order["items"] as Any,
+      ]))
+    XCTAssertEqual(
+      file.dated(now: now).map(\.item.id) + file.undated.map(\.id), order["expected"] as? [Int])
+  }
+
+  func testPostings() throws {
+    let now = at("2026-12-16T10:00:00+09:00")
+    for item in try cases("postings") {
+      let expected = try XCTUnwrap(item["expected"] as? [String: Any])
+      let posting = try XCTUnwrap(DuitWidgetPosting(json: item["json"], now: now))
+      XCTAssertEqual(posting.id, expected["id"] as? Int)
+      XCTAssertEqual(posting.title, text(expected, "title"))
+      XCTAssertEqual(posting.organization, text(expected, "organization"))
+      XCTAssertEqual(posting.facility.rawValue, text(expected, "facility"))
+      XCTAssertEqual(posting.place, text(expected, "region"))
+      XCTAssertEqual(wall(posting.deadline), expected["deadline"] as? String)
+      XCTAssertEqual(posting.openEnd, expected["openEnd"] as? String)
+      XCTAssertEqual(wall(posting.postedAt), expected["postedAt"] as? String)
+      XCTAssertEqual(wall(posting.createdAt), expected["createdAt"] as? String)
+    }
+  }
+
+  func testNewPostings() throws {
+    let group = try XCTUnwrap(fixture["newPostings"] as? [String: Any])
+    let since = at(text(group, "since"))
+    let cases = try XCTUnwrap(group["cases"] as? [[String: Any]])
+    for (index, item) in cases.enumerated() {
+      let posting = try XCTUnwrap(
+        posting(
+          index + 1, created: text(item, "createdAt"), posted: item["postedAt"] as? String))
+      XCTAssertEqual(posting.isNew(since: since), item["expected"] as? Bool, "\(item)")
+    }
+  }
+
+  // MARK: The schedule
+
+  private func posting(
+    _ id: Int, company: String = "한빛병원", created: String, posted: String? = nil,
+    closes: String? = "20261231", now: String = "2026-12-16T10:00"
+  ) -> DuitWidgetPosting? {
+    var json: [String: Any] = [
+      "id": id, "isActive": true, "wantedTitle": "간호사 \(id)", "company": ["corpNm": company],
+      "workRegion": "서울특별시 종로구 1", "createdAt": created,
+    ]
+    json["postedAt"] = posted
+    json["receiptCloseDt"] = closes ?? "채용시까지"
+    return DuitWidgetPosting(json: json, now: at(now))
+  }
+
+  private func file(_ items: [[String: Any]], savedAt: String = "2026-12-16T10:00", past: Bool = false)
+    -> DuitScheduleFile
+  {
+    DuitScheduleFile(json: [
+      "savedAt": savedAt, "isSignedIn": true, "hasPast": past, "isCut": false, "items": items,
+    ])!
+  }
+
+  private let closesThursday: [String: Any] = [
+    "kind": "job", "id": 7, "title": "서울적십자병원 정규직 간호사",
+    "dates": [["kind": "closes", "at": "2026-12-17T00:00"]],
+  ]
+  private let undated: [String: Any] = [
+    "kind": "job", "id": 8, "title": "채용 시까지", "dates": [[String: Any]](),
+  ]
+
+  private func week(_ now: String) -> DuitWeekEvents {
+    let events: [(Int, String, String?)] = [
+      (21, "2026-12-18T16:30:00", nil), (22, "2026-12-19T09:30:00", "2026-12-15T23:59:00"),
+      (23, "2026-12-22T13:20:00", nil), (24, "2026-12-16T09:00:00", nil),
+    ]
+    return DuitWeekEvents(
+      loadedAt: at(now),
+      events: events.compactMap { id, start, closes in
+        DuitWeekEvent(json: [
+          "id": id, "title": "행사 \(id)", "startAt": start, "recruitmentEndAt": closes as Any,
+        ])
+      })
+  }
+
+  func testTheDaysLeftFollowTheClockWithoutTheApp() throws {
+    let file = file([closesThursday])
+    func row(_ now: String) -> DuitScheduleFace.Row? {
+      DuitScheduleFace.of(file, events: nil, hidesNames: false, now: at(now)).rows.first
+    }
+    XCTAssertEqual(row("2026-12-14T23:59")?.day, "D-3")
+    XCTAssertEqual(row("2026-12-15T00:00")?.day, "D-2")
+    XCTAssertEqual(row("2026-12-16T10:00")?.day, "내일")
+    XCTAssertEqual(row("2026-12-16T10:00")?.text, "채용 마감 · 12.17 목")
+    XCTAssertEqual(row("2026-12-17T23:59")?.isDueToday, true)
+    XCTAssertNil(row("2026-12-18T00:00"))
+
+    let moments = DuitWidgetDay.moments(
+      from: at("2026-12-16T10:00"), days: 3, changes: file.changes)
+    XCTAssertEqual(
+      moments.map { wall($0) },
+      ["2026-12-16T10:00", "2026-12-17T00:00", "2026-12-18T00:00", "2026-12-19T00:00"])
+  }
+
+  func testHiddenNamesSayNothingOfLookingForAJob() {
+    let face = DuitScheduleFace.of(
+      file([closesThursday]), events: nil, hidesNames: true, now: at("2026-12-16T10:00"))
+    XCTAssertEqual(face.rows.first?.title, "이름을 가린 마감")
+    XCTAssertEqual(face.rows.first?.text, "마감 · 12.17 목")
+  }
+
+  func testAnEventUnderWayNamesItsEnd() {
+    let running: [String: Any] = [
+      "kind": "event", "id": 9, "title": "특강",
+      "dates": [["kind": "starts", "at": "2026-12-10T09:00", "until": "2026-12-17T18:00"]],
+    ]
+    func row(_ now: String) -> DuitScheduleFace.Row? {
+      DuitScheduleFace.of(file([running]), events: nil, hidesNames: false, now: at(now)).rows.first
+    }
+    XCTAssertEqual(row("2026-12-16T10:00")?.day, "진행 중")
+    XCTAssertEqual(row("2026-12-16T10:00")?.text, "행사 · 12.17 목까지")
+    XCTAssertEqual(row("2026-12-17T10:00")?.text, "행사 · 오늘까지")
+    XCTAssertEqual(row("2026-12-17T10:00")?.isSoon, false)
+  }
+
+  func testCountsAndAge() {
+    func note(_ file: DuitScheduleFile, _ now: String = "2026-12-16T10:00") -> String {
+      DuitScheduleFace.of(file, events: nil, hidesNames: false, now: at(now)).note
+    }
+    XCTAssertEqual(note(file([closesThursday, undated])), "2건")
+    XCTAssertEqual(note(file([closesThursday], savedAt: "2026-12-14T10:00")), "1건")
+    XCTAssertEqual(note(file([closesThursday], savedAt: "2026-12-13T23:00")), "3일 전 기준")
+    var cut = file(
+      (1...30).map {
+        ["kind": "job", "id": $0, "title": "", "dates": [["kind": "closes", "at": "2026-12-20"]]]
+      })
+    XCTAssertEqual(note(cut), "30건")
+    cut.isCut = true
+    XCTAssertEqual(note(cut), "30+")
+  }
+
+  func testWithoutADateOfTheirOwnTheWeekShows() {
+    let now = "2026-12-16T10:00"
+    func face(_ file: DuitScheduleFile, _ now: String = now) -> DuitScheduleFace {
+      .of(file, events: week(now), hidesNames: true, now: at(now))
+    }
+    let none = face(file([]))
+    XCTAssertEqual(none.lead, .events)
+    XCTAssertEqual(none.header, "이번 주 간호 행사")
+    // Not the one that began, whose sign-up closed, or that is next week.
+    XCTAssertEqual(none.rows.map(\.id), [21])
+    XCTAssertEqual(none.rows.first?.title, "행사 21")
+
+    let friday = face(file([]), "2026-12-18T10:00")
+    XCTAssertEqual(friday.header, "다가오는 간호 행사")
+    XCTAssertEqual(friday.rows.map(\.id), [21, 23])
+
+    let onlyUndated = face(file([undated]))
+    XCTAssertEqual(
+      onlyUndated.lead, .notice(title: "마감일 없는 공고 1건", text: "아직 열려 있는지 확인하기"))
+    XCTAssertEqual(onlyUndated.rows.first?.text, "이번 주 행사 · 12.18 금 16:30")
+
+    let past = face(file([], past: true))
+    XCTAssertEqual(
+      past.lead, .notice(title: "지난 일정만 남았어요", text: "이번 주 행사에서 많이 본 것을 골라 봤어요"))
+    // The last date passes while the app stays closed.
+    XCTAssertEqual(face(file([closesThursday]), "2026-12-18T10:00").lead, {
+      .notice(title: "지난 일정만 남았어요", text: "다가오는 행사에서 많이 본 것을 골라 봤어요")
+    }())
+
+    let offline = DuitScheduleFace.of(
+      file([]), events: nil, hidesNames: false, now: at(now))
+    XCTAssertEqual(
+      offline.lead, .notice(title: "북마크한 일정이 여기에 보여요", text: "행사와 공고의 날짜를 세어 드려요"))
+  }
+
+  // MARK: New postings
+
+  private let seoul = DuitJobConditions(regions: ["SEOUL"], facilities: [.hospital])
+
+  private func result(_ latest: [DuitWidgetPosting?], closing: [DuitWidgetPosting?] = [])
+    -> DuitPostingsResult
+  {
+    DuitPostingsResult(
+      loadedAt: at("2026-12-16T09:00"), baseline: at("2026-12-13T09:00"),
+      latest: latest.compactMap { $0 }, closing: closing.compactMap { $0 })
+  }
+
+  private func face(_ result: DuitPostingsResult, seen: [DuitJobsSeen] = [], hidden: Bool = false)
+    -> DuitPostingsFace
+  {
+    .of(result, conditions: seoul, seen: seen, hidesNames: hidden, now: at("2026-12-16T10:00"))
+  }
+
+  func testCountsWhatCameAfterTheListWasSeen() {
+    let postings = result([
+      posting(1, created: "2026-12-16T03:00", closes: nil),
+      posting(2, company: "가온병원", created: "2026-12-15T18:01", closes: "20261220"),
+      posting(3, created: "2026-12-14T09:00"),
+      posting(4, created: "2026-12-13T08:00"),
+      posting(5, created: "2026-12-16T03:00", closes: "20261215"),
+    ])
+    let first = face(postings)
+    XCTAssertEqual(first.lead, .new(count: "3"))
+    XCTAssertEqual(first.header, "서울 병원·의원 새 공고")
+    XCTAssertEqual(first.note, "12.13부터")
+    XCTAssertEqual(first.nearest, "가온병원 외 2건")
+    XCTAssertEqual(first.rows.map(\.until), ["채용 시까지", "12.20까지", "12.31까지"])
+    XCTAssertEqual(first.rows.first?.place, "한빛병원 · 서울 종로구")
+
+    let seen = DuitJobsSeen(regions: ["SEOUL", "BUSAN"], facilities: [], at: at("2026-12-15T09:00"))
+    XCTAssertEqual(face(postings, seen: [seen]).lead, .new(count: "2"))
+    XCTAssertEqual(face(postings, seen: [seen]).note, "어제 본 뒤")
+
+    // A list of other places, or of other employers, showed none of these.
+    let elsewhere = [
+      DuitJobsSeen(regions: ["BUSAN"], facilities: [], at: at("2026-12-16T09:00")),
+      DuitJobsSeen(regions: [], facilities: [.careHospital], at: at("2026-12-16T09:00")),
+    ]
+    XCTAssertEqual(face(postings, seen: elsewhere).lead, .new(count: "3"))
+  }
+
+  /// What an older version kept does not say how an undated posting closes.
+  func testKeptPostingsWithoutAnOpenEndSayNothingOfIt() throws {
+    let kept = try JSONEncoder().encode(posting(1, created: "2026-12-16T03:00", closes: nil))
+    var json = try XCTUnwrap(JSONSerialization.jsonObject(with: kept) as? [String: Any])
+    XCTAssertEqual(json.removeValue(forKey: "openEnd") as? String, "채용 시까지")
+    let old = try JSONDecoder().decode(
+      DuitWidgetPosting.self, from: JSONSerialization.data(withJSONObject: json))
+    XCTAssertEqual(face(result([old])).rows.map(\.until), [""])
+  }
+
+  func testWithNothingNewTheNextToCloseShow() {
+    let seen = [DuitJobsSeen(regions: [], facilities: [], at: at("2026-12-16T09:30"))]
+    let shown = face(
+      result(
+        [posting(1, created: "2026-12-16T03:00")],
+        closing: [posting(2, created: "2026-12-01T03:00", closes: "20261217")]), seen: seen)
+    XCTAssertEqual(shown.lead, .closing)
+    XCTAssertEqual(shown.header, "마감이 가까운 서울 병원·의원")
+    XCTAssertEqual(shown.note, "새 공고 없음")
+    XCTAssertEqual(shown.rows.map(\.day), ["내일"])
+    XCTAssertEqual(
+      shown.link.absoluteString, "dutyit://jobs?region=SEOUL&facility=HOSPITAL&sort=closing")
+
+    XCTAssertEqual(
+      face(result([])).lead,
+      .notice(title: "이 조건에 열린 공고가 없어요", text: "위젯을 길게 눌러 지역을 바꿔 보세요"))
+  }
+
+  func testHiddenNamesLeaveThePlaceAndKind() {
+    let shown = face(result([posting(1, created: "2026-12-16T03:00")]), hidden: true)
+    XCTAssertEqual(shown.rows.first?.title, "서울 종로구 병원·의원")
+    XCTAssertEqual(shown.rows.first?.place, "")
+    XCTAssertEqual(shown.nearest, "서울 종로구 병원·의원")
+  }
+
+  func testPastThirtyIsThirtyPlus() {
+    let many = (1...31).map { posting($0, created: "2026-12-16T03:00") }
+    XCTAssertEqual(face(result(many)).lead, .new(count: "30+"))
+    XCTAssertEqual(face(result(many)).nearest, "한빛병원 등")
+    XCTAssertEqual(face(result(Array(many.prefix(30)))).lead, .new(count: "30"))
+    XCTAssertEqual(face(result(Array(many.prefix(30)))).nearest, "한빛병원 외 29건")
+  }
+
+  func testSinceWhen() {
+    let now = at("2026-12-16T10:00")
+    func text(_ since: String, wasSeen: Bool = true) -> String {
+      DuitPostingsFace.sinceText(at(since), wasSeen: wasSeen, now: now)
+    }
+    XCTAssertEqual(text("2026-12-16T00:00"), "오늘 본 뒤")
+    XCTAssertEqual(text("2026-12-15T23:00"), "어제 본 뒤")
+    XCTAssertEqual(text("2026-12-13T20:00"), "일요일에 본 뒤")
+    XCTAssertEqual(text("2026-12-10T20:00"), "목요일에 본 뒤")
+    XCTAssertEqual(text("2026-12-09T20:00"), "12.9 이후")
+    XCTAssertEqual(text("2026-12-13T09:00", wasSeen: false), "12.13부터")
+  }
+
+  func testLoadsFourTimesOnWeekdaysAndOnceOnWeekends() {
+    func next(_ now: String) -> String? { wall(DuitPostingSlots.next(after: at(now), offset: 0)) }
+    XCTAssertEqual(next("2026-12-16T00:00"), "2026-12-16T07:10")
+    XCTAssertEqual(next("2026-12-16T07:10"), "2026-12-16T12:05")
+    XCTAssertEqual(next("2026-12-16T15:00"), "2026-12-16T15:05")
+    XCTAssertEqual(next("2026-12-18T19:00"), "2026-12-19T08:00")
+    XCTAssertEqual(next("2026-12-19T09:00"), "2026-12-20T08:00")
+    XCTAssertEqual(
+      wall(DuitPostingSlots.last(before: at("2026-12-16T06:00"), offset: 0)), "2026-12-15T18:05")
+    for offset in [0, 600, 1199] {
+      let slot = DuitPostingSlots.next(after: at("2026-12-16T12:00"), offset: offset)
+      XCTAssertGreaterThan(slot, at("2026-12-16T12:00"))
+      XCTAssertLessThan(slot, at("2026-12-16T12:26"))
+    }
+  }
+
+  // MARK: Files
+
+  func testFilesStayOutOfBackupsAndKeepOneSightPerConditions() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = DuitWidgetStore(directory: directory)
+    guard case .missing = store.content(.schedule) else { return XCTFail("nothing yet") }
+
+    for _ in 1...2 {
+      try store.write(Data("{}".utf8), .schedule)
+      let url = directory.appendingPathComponent("schedule.json")
+      XCTAssertEqual(
+        try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+
+    var seen = DuitJobsSeen(regions: ["SEOUL"], facilities: [.hospital], at: at("2026-12-15"))
+    try store.noteSeen(seen)
+    seen.at = at("2026-12-16")
+    try store.noteSeen(seen)
+    seen.at = at("2026-12-14")  // A list that loaded earlier but reports later.
+    try store.noteSeen(seen)
+    XCTAssertEqual(store.seen.map(\.at), [at("2026-12-16")])
+    for day in 1...25 {
+      try store.noteSeen(
+        DuitJobsSeen(
+          regions: [], facilities: [],
+          at: at("2026-12-16").addingTimeInterval(TimeInterval(day))))
+      try store.noteSeen(
+        DuitJobsSeen(
+          regions: ["R\(day)"], facilities: [],
+          at: at("2026-12-01").addingTimeInterval(TimeInterval(day))))
+    }
+    XCTAssertEqual(store.seen.count, 20)
+  }
+
+  func testSettings() {
+    let settings = DuitWidgetSettings(json: [
+      "server": "https://api.example.com/", "hidesNames": true, "jobRegions": "SEOUL,GYEONGGI",
+    ])
+    XCTAssertEqual(settings.server, "https://api.example.com")
+    XCTAssertTrue(settings.hidesNames)
+    XCTAssertEqual(settings.jobRegions, ["SEOUL", "GYEONGGI"])
+    XCTAssertNil(DuitWidgetSettings(json: ["server": "file:///etc"]).server)
+  }
+
+  /// A changed kind takes the widget off every home screen that has it.
+  func testKindsStayAsTheyAre() {
+    XCTAssertEqual(DuitWidgetKind.schedule, "DuitScheduleWidget")
+    XCTAssertEqual(DuitWidgetKind.newJobs, "DuitNewJobsWidget")
+  }
+}

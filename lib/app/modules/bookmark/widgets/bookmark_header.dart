@@ -1,8 +1,12 @@
+import 'package:duty_it/app/core/enums/event_sorting_type.dart';
+import 'package:duty_it/app/core/enums/job_sorting_type.dart';
+import 'package:duty_it/app/widgets/sort_menu.dart';
+import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
-import 'package:duty_it/app/modules/bookmark/widgets/bookmark_sorting_bottom_modal.dart';
 import 'package:duty_it/app/modules/home/widgets/home_tab_button.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/event_filter_summary.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -16,7 +20,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppColors.white,
+      color: context.colors.canvas,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -24,42 +28,86 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
           Obx(
             () => HomeSearchBar(
               controller: controller.searchTextEditingController,
-              hintText: controller.isJobTab
-                  ? '원하는 채용공고를 찾아보세요!'
-                  : '찾으시는 행사가 있나요?',
+              hintText: switch (controller.selectedTab) {
+                BookmarkContentTab.job => '원하는 채용공고를 찾아보세요!',
+                BookmarkContentTab.company => '북마크한 회사를 찾아보세요',
+                BookmarkContentTab.event => '찾으시는 행사가 있나요?',
+                BookmarkContentTab.volunteer => '북마크한 봉사를 찾아보세요',
+              },
             ),
           ),
           const SizedBox(height: 18),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              Obx(
-                () => HomeTabButton(
-                  isSelected: controller.isEventTab,
-                  onTap: () =>
-                      controller.selectedTab = BookmarkContentTab.event,
-                  title: '행사',
+              Expanded(
+                child: Obx(
+                  () => HomeTabButton(
+                    isSelected: controller.isEventTab,
+                    onTap: () =>
+                        controller.selectedTab = BookmarkContentTab.event,
+                    title: '행사',
+                  ),
                 ),
               ),
-              Obx(
-                () => HomeTabButton(
-                  isSelected: controller.isJobTab,
-                  onTap: () => controller.selectedTab = BookmarkContentTab.job,
-                  title: '채용',
+              const SizedBox(width: 8),
+              Expanded(
+                child: Obx(
+                  () => HomeTabButton(
+                    isSelected: controller.isVolunteerTab,
+                    onTap: () =>
+                        controller.selectedTab = BookmarkContentTab.volunteer,
+                    title: '봉사',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Obx(
+                  () => HomeTabButton(
+                    isSelected: controller.isJobTab,
+                    onTap: () =>
+                        controller.selectedTab = BookmarkContentTab.job,
+                    title: '채용',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Obx(
+                  () => HomeTabButton(
+                    isSelected: controller.isCompanyTab,
+                    onTap: () =>
+                        controller.selectedTab = BookmarkContentTab.company,
+                    title: '회사',
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
           Obx(() {
+            // Companies and volunteer programs have no filters here; their
+            // tabs lead to finding more.
+            if (controller.isCompanyTab) {
+              final count = controller.companies.length;
+              return _FindMoreRow(
+                summary: count == 0 ? '관심 있는 회사를 모아보세요' : '북마크한 회사 $count곳',
+                action: '회사 찾기',
+                onTap: controller.openCompanySearch,
+              );
+            }
+            if (controller.isVolunteerTab) {
+              final count = controller.volunteerPrograms.length;
+              return _FindMoreRow(
+                summary: count == 0 ? '관심 있는 봉사를 모아보세요' : '북마크한 봉사 $count개',
+                action: '봉사 찾기',
+                onTap: controller.openVolunteerFeed,
+              );
+            }
             final filterApplied = controller.isEventTab
                 ? Get.find<SearchFilterService>().hasFilterChanges()
                 : Get.find<JobFilterService>().hasFilterChanges();
-            final sortingName = controller.isEventTab
-                ? controller.eventSortingType.shortName
-                : controller.jobSortingType.shortName;
-
-            return Row(
+            return AdaptiveFilterRow(
               children: [
                 CategoryTag(
                   name: '전체',
@@ -71,36 +119,69 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
                   name: '필터',
                   isSelected: filterApplied,
                   imageAsset: Assets.icons.filter.path,
-                  imageColor: filterApplied ? AppColors.white : null,
+
                   onTap: controller.openCurrentFilterPage,
                 ),
-                const Spacer(),
-                CategoryTag(
-                  name: sortingName,
-                  isSelected: false,
-                  imageAsset: Assets.icons.filterSort.path,
-                  backgroundColor: AppColors.transparent,
-                  textColor: AppColors.g05,
-                  onTap: () {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(16),
-                        ),
-                      ),
-                      builder: (_) => const BookmarkSortingBottomModal(),
-                    );
-                  },
-                ),
+                if (controller.isEventTab)
+                  SortMenu(
+                    selected: controller.eventSortingType,
+                    options: EventSortingType.values,
+                    onSelected: (type) => controller.eventSortingType = type,
+                  )
+                else
+                  SortMenu(
+                    selected: controller.jobSortingType,
+                    options: JobSortingType.withoutLocation,
+                    onSelected: (type) => controller.jobSortingType = type,
+                  ),
               ],
             );
           }),
+          Obx(
+            () => controller.isEventTab
+                ? const EventFilterSummary()
+                : const SizedBox.shrink(),
+          ),
           const SizedBox(height: 16),
         ],
       ),
+    );
+  }
+}
+
+/// How many are kept, and a way to find more.
+class _FindMoreRow extends StatelessWidget {
+  const _FindMoreRow({
+    required this.summary,
+    required this.action,
+    required this.onTap,
+  });
+
+  final String summary;
+  final String action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            summary,
+            style: TextStyle(
+              color: context.colors.secondaryText,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        CategoryTag(
+          name: action,
+          isSelected: false,
+          imageAsset: Assets.icons.search.path,
+          onTap: onTap,
+        ),
+      ],
     );
   }
 }

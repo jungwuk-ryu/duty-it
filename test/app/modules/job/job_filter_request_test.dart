@@ -9,8 +9,11 @@ import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+
+import '../../../helpers/fake_firebase_auth.dart';
 
 class RecordingJobApiClient extends ApiClient {
   final List<JobPostingsCall> calls = [];
@@ -27,6 +30,9 @@ class RecordingJobApiClient extends ApiClient {
     required List<WorkRegion> workRegions,
     required List<JobEmploymentType> employmentTypes,
     String? searchKeyword,
+    int? companyId,
+    NearbyOrigin? origin,
+    int? radiusKm,
   }) async {
     calls.add(
       JobPostingsCall(
@@ -110,7 +116,7 @@ void main() {
         ),
       );
 
-      final controller = JobViewController();
+      final controller = JobViewController(auth: FakeFirebaseAuth());
       addTearDown(controller.onClose);
 
       await controller.fetchNextPage(clearPage: true);
@@ -144,7 +150,7 @@ void main() {
         ),
       );
 
-      final controller = JobViewController();
+      final controller = JobViewController(auth: FakeFirebaseAuth());
       addTearDown(controller.onClose);
 
       await controller.fetchNextPage(clearPage: true);

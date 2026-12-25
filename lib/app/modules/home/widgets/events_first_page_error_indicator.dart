@@ -1,8 +1,8 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class EventsFirstPageErrorIndicator extends StatelessWidget {
   const EventsFirstPageErrorIndicator({super.key, required this.controller});
@@ -31,10 +31,8 @@ class EventsFirstPageErrorIndicator extends StatelessWidget {
           SizedBox(height: 10),
           AppNormalButton(
             text: '서비스 상태 확인',
-            color: AppColors.g05,
-            onTap: () {
-              launchUrlString("https://status.dutyit.net");
-            },
+            color: context.colors.muted,
+            onTap: () => WebPage.open('https://status.dutyit.net'),
           ),
         ],
       ),

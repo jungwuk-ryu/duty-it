@@ -15,33 +15,35 @@ class HomeTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Duration animationDuration = Duration(milliseconds: 100);
+    const animationDuration = Duration(milliseconds: 150);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: onTap,
-      child: SizedBox(
-        width: 148,
-        child: Column(
-          children: [
-            AnimatedDefaultTextStyle(
+    // Read out as a tab: a button that says whether it is the one shown.
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: animationDuration,
+          constraints: const BoxConstraints(minHeight: 38),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.main : context.colors.mutedSurface,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Center(
+            heightFactor: 1,
+            child: Text(
+              title,
               style: TextStyle(
-                color: isSelected ? AppColors.black : AppColors.g04,
-                fontSize: 15,
+                color: isSelected
+                    ? AppColors.white
+                    : context.colors.secondaryText,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
-                height: 1.20,
               ),
-              duration: animationDuration,
-              child: Text(title),
             ),
-            SizedBox(height: 8),
-            AnimatedContainer(
-              height: 4,
-              width: 148,
-              color: isSelected ? AppColors.main : Colors.transparent,
-              duration: animationDuration,
-            ),
-          ],
+          ),
         ),
       ),
     );

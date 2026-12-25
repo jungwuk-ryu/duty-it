@@ -24,6 +24,16 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   RxInt foregroundTime = RxInt(0);
 
   WidgetsBinding get binding => WidgetsBinding.instance;
+  DateTime? _askedAt;
+
+  /// The system's review dialog has come up in the last minute, so nothing
+  /// else should.
+  bool get hasJustAsked {
+    final askedAt = _askedAt;
+    return askedAt != null &&
+        DateTime.now().difference(askedAt) < const Duration(minutes: 1);
+  }
+
   bool get isForeground => binding.lifecycleState == AppLifecycleState.resumed;
 
   @override
@@ -31,6 +41,7 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
     super.onInit();
 
     await GetStorage.init('inAppReview');
+    if (isClosed) return;
     _box = GetStorage('inAppReview');
 
     binding.addObserver(this);
@@ -58,6 +69,13 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   }
 
   @override
+  void onClose() {
+    binding.removeObserver(this);
+    _stopTimer();
+    super.onClose();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
 
@@ -79,6 +97,7 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
     if (!canShow) return false;
 
     requestCount++;
+    _askedAt = DateTime.now();
     if (!kIsWeb) inAppReview.requestReview();
     return true;
   }
@@ -102,8 +121,10 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   }
 
   void _startTimer() {
-    if (bookmarkCount < 3 && requestCount < 2) {
-      return; // 북마크 3회 이상, 리뷰 요청 2회 미만일 경우에만 체류시간 측정
+    // 북마크 3회 이상, 리뷰 요청 2회 미만일 경우에만 체류시간 측정
+    if (bookmarkCount < 3 || requestCount >= 2) {
+      _stopTimer();
+      return;
     }
 
     timer?.cancel();

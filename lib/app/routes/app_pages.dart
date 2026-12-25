@@ -1,8 +1,13 @@
+import 'package:duty_it/app/widgets/fluid_route_transition.dart';
 import 'package:get/get.dart';
 
 import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_view.dart';
-import '../modules/job/bindings/job_detail_binding.dart';
+import '../modules/assistant/views/assistant_memory_view.dart';
+import '../modules/assistant/views/assistant_view.dart';
+import '../modules/company/bindings/company_search_binding.dart';
+import '../modules/company/views/company_search_view.dart';
+import '../modules/home_widget/views/home_widget_settings_view.dart';
 import '../modules/job/bindings/job_filter_binding.dart';
 import '../modules/job/views/job_detail_view.dart';
 import '../modules/job/views/job_filter_view.dart';
@@ -22,6 +27,10 @@ import '../modules/settings/views/notification_settings_view.dart';
 import '../modules/settings/views/settings_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
+import '../modules/volunteer/bindings/volunteer_filter_binding.dart';
+import '../modules/volunteer/views/volunteer_detail_view.dart';
+import '../modules/volunteer/views/volunteer_filter_view.dart';
+import '../modules/volunteer/views/volunteer_organization_view.dart';
 
 part 'app_routes.dart';
 
@@ -36,6 +45,14 @@ class AppPages {
       name: _Paths.LOGIN,
       page: () => const LoginView(),
       binding: LoginBinding(),
+      // Login grows out of the control that asked for it and flows back
+      // into it, so the screen below stays where it was.
+      customTransition: FluidRouteTransition(),
+      transitionDuration: FluidRouteTransition.duration,
+      showCupertinoParallax: false,
+      // Keeps the screen below laid out, so closing does not wait a frame on
+      // rebuilding it and lose the start of the motion.
+      opaque: false,
     ),
     GetPage(
       name: _Paths.SPLASH,
@@ -65,7 +82,19 @@ class AppPages {
         GetPage(
           name: _Paths.JOB_DETAIL,
           page: () => const JobDetailView(),
-          binding: JobDetailBinding(),
+        ),
+        GetPage(
+          name: _Paths.VOLUNTEER_FILTER,
+          page: () => const VolunteerFilterView(),
+          binding: VolunteerFilterBinding(),
+        ),
+        GetPage(
+          name: _Paths.VOLUNTEER_DETAIL,
+          page: () => const VolunteerDetailView(),
+        ),
+        GetPage(
+          name: _Paths.VOLUNTEER_ORGANIZATION,
+          page: () => const VolunteerOrganizationView(),
         ),
         GetPage(
           name: _Paths.SETTINGS,
@@ -82,12 +111,35 @@ class AppPages {
           page: () => const NotificationFilterView(),
           binding: NotificationFilterBinding(),
         ),
+        GetPage(
+          name: _Paths.HOME_WIDGETS,
+          page: () => const HomeWidgetSettingsView(),
+        ),
       ],
+    ),
+    GetPage(
+      name: _Paths.ASSISTANT,
+      page: () => const AssistantView(),
+      // The chat grows out of the button that opened it, over the blurred
+      // screen it was opened from, and flows back into it.
+      customTransition: FluidRouteTransition(),
+      transitionDuration: FluidRouteTransition.duration,
+      showCupertinoParallax: false,
+      opaque: false,
+    ),
+    GetPage(
+      name: _Paths.ASSISTANT_MEMORY,
+      page: () => const AssistantMemoryView(),
     ),
     GetPage(
       name: _Paths.NOTIFICATIONS,
       page: () => const NotificationsView(),
       binding: NotificationsBinding(),
+    ),
+    GetPage(
+      name: _Paths.COMPANIES,
+      page: () => const CompanySearchView(),
+      binding: CompanySearchBinding(),
     ),
   ];
 }

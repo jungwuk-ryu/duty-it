@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'job_filter.dart';
@@ -9,13 +9,15 @@ part of 'job_filter.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
 /// @nodoc
 mixin _$JobFilter {
 
- Set<JobCareerFilter> get careerFilters; Set<WorkRegion> get workRegions; Set<JobEmploymentType> get employmentTypes; bool get showClosed;
+ Set<JobCareerFilter> get careerFilters; Set<WorkRegion> get workRegions; Set<JobEmploymentType> get employmentTypes; Set<FacilityType> get facilityTypes;/// The shifts someone would work. Empty for any, told or not.
+ Set<ShiftTime> get shifts; bool get showClosed;
 /// Create a copy of JobFilter
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +30,21 @@ $JobFilterCopyWith<JobFilter> get copyWith => _$JobFilterCopyWithImpl<JobFilter>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is JobFilter&&const DeepCollectionEquality().equals(other.careerFilters, careerFilters)&&const DeepCollectionEquality().equals(other.workRegions, workRegions)&&const DeepCollectionEquality().equals(other.employmentTypes, employmentTypes)&&(identical(other.showClosed, showClosed) || other.showClosed == showClosed));
+  final _this = this as JobFilter;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JobFilter&&const DeepCollectionEquality().equals(other.careerFilters, _this.careerFilters)&&const DeepCollectionEquality().equals(other.workRegions, _this.workRegions)&&const DeepCollectionEquality().equals(other.employmentTypes, _this.employmentTypes)&&const DeepCollectionEquality().equals(other.facilityTypes, _this.facilityTypes)&&const DeepCollectionEquality().equals(other.shifts, _this.shifts)&&(identical(other.showClosed, _this.showClosed) || other.showClosed == _this.showClosed));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(careerFilters),const DeepCollectionEquality().hash(workRegions),const DeepCollectionEquality().hash(employmentTypes),showClosed);
+int get hashCode {
+  final _this = this as JobFilter;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.careerFilters),const DeepCollectionEquality().hash(_this.workRegions),const DeepCollectionEquality().hash(_this.employmentTypes),const DeepCollectionEquality().hash(_this.facilityTypes),const DeepCollectionEquality().hash(_this.shifts),_this.showClosed);
+}
 
 @override
 String toString() {
-  return 'JobFilter(careerFilters: $careerFilters, workRegions: $workRegions, employmentTypes: $employmentTypes, showClosed: $showClosed)';
+  final _this = this as JobFilter;
+  return 'JobFilter(careerFilters: ${_this.careerFilters}, workRegions: ${_this.workRegions}, employmentTypes: ${_this.employmentTypes}, facilityTypes: ${_this.facilityTypes}, shifts: ${_this.shifts}, showClosed: ${_this.showClosed})';
 }
 
 
@@ -48,7 +55,7 @@ abstract mixin class $JobFilterCopyWith<$Res>  {
   factory $JobFilterCopyWith(JobFilter value, $Res Function(JobFilter) _then) = _$JobFilterCopyWithImpl;
 @useResult
 $Res call({
- Set<JobCareerFilter> careerFilters, Set<WorkRegion> workRegions, Set<JobEmploymentType> employmentTypes, bool showClosed
+ Set<JobCareerFilter> careerFilters, Set<WorkRegion> workRegions, Set<JobEmploymentType> employmentTypes, Set<FacilityType> facilityTypes, Set<ShiftTime> shifts, bool showClosed
 });
 
 
@@ -65,12 +72,14 @@ class _$JobFilterCopyWithImpl<$Res>
 
 /// Create a copy of JobFilter
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? careerFilters = null,Object? workRegions = null,Object? employmentTypes = null,Object? showClosed = null,}) {
-  return _then(_self.copyWith(
+@pragma('vm:prefer-inline') @override $Res call({Object? careerFilters = null,Object? workRegions = null,Object? employmentTypes = null,Object? facilityTypes = null,Object? shifts = null,Object? showClosed = null,}) {
+  return _then(JobFilter(
 careerFilters: null == careerFilters ? _self.careerFilters : careerFilters // ignore: cast_nullable_to_non_nullable
 as Set<JobCareerFilter>,workRegions: null == workRegions ? _self.workRegions : workRegions // ignore: cast_nullable_to_non_nullable
 as Set<WorkRegion>,employmentTypes: null == employmentTypes ? _self.employmentTypes : employmentTypes // ignore: cast_nullable_to_non_nullable
-as Set<JobEmploymentType>,showClosed: null == showClosed ? _self.showClosed : showClosed // ignore: cast_nullable_to_non_nullable
+as Set<JobEmploymentType>,facilityTypes: null == facilityTypes ? _self.facilityTypes : facilityTypes // ignore: cast_nullable_to_non_nullable
+as Set<FacilityType>,shifts: null == shifts ? _self.shifts : shifts // ignore: cast_nullable_to_non_nullable
+as Set<ShiftTime>,showClosed: null == showClosed ? _self.showClosed : showClosed // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -156,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Set<JobCareerFilter> careerFilters,  Set<WorkRegion> workRegions,  Set<JobEmploymentType> employmentTypes,  bool showClosed)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Set<JobCareerFilter> careerFilters,  Set<WorkRegion> workRegions,  Set<JobEmploymentType> employmentTypes,  Set<FacilityType> facilityTypes,  Set<ShiftTime> shifts,  bool showClosed)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _JobFilter() when $default != null:
-return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_that.showClosed);case _:
+return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_that.facilityTypes,_that.shifts,_that.showClosed);case _:
   return orElse();
 
 }
@@ -177,10 +186,10 @@ return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Set<JobCareerFilter> careerFilters,  Set<WorkRegion> workRegions,  Set<JobEmploymentType> employmentTypes,  bool showClosed)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Set<JobCareerFilter> careerFilters,  Set<WorkRegion> workRegions,  Set<JobEmploymentType> employmentTypes,  Set<FacilityType> facilityTypes,  Set<ShiftTime> shifts,  bool showClosed)  $default,) {final _that = this;
 switch (_that) {
 case _JobFilter():
-return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_that.showClosed);case _:
+return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_that.facilityTypes,_that.shifts,_that.showClosed);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -197,10 +206,10 @@ return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Set<JobCareerFilter> careerFilters,  Set<WorkRegion> workRegions,  Set<JobEmploymentType> employmentTypes,  bool showClosed)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Set<JobCareerFilter> careerFilters,  Set<WorkRegion> workRegions,  Set<JobEmploymentType> employmentTypes,  Set<FacilityType> facilityTypes,  Set<ShiftTime> shifts,  bool showClosed)?  $default,) {final _that = this;
 switch (_that) {
 case _JobFilter() when $default != null:
-return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_that.showClosed);case _:
+return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_that.facilityTypes,_that.shifts,_that.showClosed);case _:
   return null;
 
 }
@@ -212,7 +221,7 @@ return $default(_that.careerFilters,_that.workRegions,_that.employmentTypes,_tha
 @JsonSerializable()
 
 class _JobFilter implements JobFilter {
-  const _JobFilter({final  Set<JobCareerFilter> careerFilters = const <JobCareerFilter>{}, final  Set<WorkRegion> workRegions = const <WorkRegion>{}, final  Set<JobEmploymentType> employmentTypes = const <JobEmploymentType>{}, this.showClosed = true}): _careerFilters = careerFilters,_workRegions = workRegions,_employmentTypes = employmentTypes;
+  const _JobFilter({ Set<JobCareerFilter> careerFilters = const <JobCareerFilter>{},  Set<WorkRegion> workRegions = const <WorkRegion>{},  Set<JobEmploymentType> employmentTypes = const <JobEmploymentType>{},  Set<FacilityType> facilityTypes = const <FacilityType>{},  Set<ShiftTime> shifts = const <ShiftTime>{}, this.showClosed = true}): _careerFilters = careerFilters,_workRegions = workRegions,_employmentTypes = employmentTypes,_facilityTypes = facilityTypes,_shifts = shifts;
   factory _JobFilter.fromJson(Map<String, dynamic> json) => _$JobFilterFromJson(json);
 
  final  Set<JobCareerFilter> _careerFilters;
@@ -236,6 +245,22 @@ class _JobFilter implements JobFilter {
   return EqualUnmodifiableSetView(_employmentTypes);
 }
 
+ final  Set<FacilityType> _facilityTypes;
+@override@JsonKey() Set<FacilityType> get facilityTypes {
+  if (_facilityTypes is EqualUnmodifiableSetView) return _facilityTypes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_facilityTypes);
+}
+
+/// The shifts someone would work. Empty for any, told or not.
+ final  Set<ShiftTime> _shifts;
+/// The shifts someone would work. Empty for any, told or not.
+@override@JsonKey() Set<ShiftTime> get shifts {
+  if (_shifts is EqualUnmodifiableSetView) return _shifts;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_shifts);
+}
+
 @override@JsonKey() final  bool showClosed;
 
 /// Create a copy of JobFilter
@@ -251,16 +276,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JobFilter&&const DeepCollectionEquality().equals(other._careerFilters, _careerFilters)&&const DeepCollectionEquality().equals(other._workRegions, _workRegions)&&const DeepCollectionEquality().equals(other._employmentTypes, _employmentTypes)&&(identical(other.showClosed, showClosed) || other.showClosed == showClosed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _JobFilter&&const DeepCollectionEquality().equals(other.careerFilters, _careerFilters)&&const DeepCollectionEquality().equals(other.workRegions, _workRegions)&&const DeepCollectionEquality().equals(other.employmentTypes, _employmentTypes)&&const DeepCollectionEquality().equals(other.facilityTypes, _facilityTypes)&&const DeepCollectionEquality().equals(other.shifts, _shifts)&&(identical(other.showClosed, showClosed) || other.showClosed == showClosed));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_careerFilters),const DeepCollectionEquality().hash(_workRegions),const DeepCollectionEquality().hash(_employmentTypes),showClosed);
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_careerFilters),const DeepCollectionEquality().hash(_workRegions),const DeepCollectionEquality().hash(_employmentTypes),const DeepCollectionEquality().hash(_facilityTypes),const DeepCollectionEquality().hash(_shifts),showClosed);
+}
 
 @override
 String toString() {
-  return 'JobFilter(careerFilters: $careerFilters, workRegions: $workRegions, employmentTypes: $employmentTypes, showClosed: $showClosed)';
+    return 'JobFilter(careerFilters: $careerFilters, workRegions: $workRegions, employmentTypes: $employmentTypes, facilityTypes: $facilityTypes, shifts: $shifts, showClosed: $showClosed)';
 }
 
 
@@ -271,7 +298,7 @@ abstract mixin class _$JobFilterCopyWith<$Res> implements $JobFilterCopyWith<$Re
   factory _$JobFilterCopyWith(_JobFilter value, $Res Function(_JobFilter) _then) = __$JobFilterCopyWithImpl;
 @override @useResult
 $Res call({
- Set<JobCareerFilter> careerFilters, Set<WorkRegion> workRegions, Set<JobEmploymentType> employmentTypes, bool showClosed
+ Set<JobCareerFilter> careerFilters, Set<WorkRegion> workRegions, Set<JobEmploymentType> employmentTypes, Set<FacilityType> facilityTypes, Set<ShiftTime> shifts, bool showClosed
 });
 
 
@@ -288,12 +315,14 @@ class __$JobFilterCopyWithImpl<$Res>
 
 /// Create a copy of JobFilter
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? careerFilters = null,Object? workRegions = null,Object? employmentTypes = null,Object? showClosed = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? careerFilters = null,Object? workRegions = null,Object? employmentTypes = null,Object? facilityTypes = null,Object? shifts = null,Object? showClosed = null,}) {
   return _then(_JobFilter(
 careerFilters: null == careerFilters ? _self._careerFilters : careerFilters // ignore: cast_nullable_to_non_nullable
 as Set<JobCareerFilter>,workRegions: null == workRegions ? _self._workRegions : workRegions // ignore: cast_nullable_to_non_nullable
 as Set<WorkRegion>,employmentTypes: null == employmentTypes ? _self._employmentTypes : employmentTypes // ignore: cast_nullable_to_non_nullable
-as Set<JobEmploymentType>,showClosed: null == showClosed ? _self.showClosed : showClosed // ignore: cast_nullable_to_non_nullable
+as Set<JobEmploymentType>,facilityTypes: null == facilityTypes ? _self._facilityTypes : facilityTypes // ignore: cast_nullable_to_non_nullable
+as Set<FacilityType>,shifts: null == shifts ? _self._shifts : shifts // ignore: cast_nullable_to_non_nullable
+as Set<ShiftTime>,showClosed: null == showClosed ? _self.showClosed : showClosed // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

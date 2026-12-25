@@ -14,8 +14,15 @@ abstract class Routes {
   static const SETTINGS = _Paths.SETTINGS;
   static const NOTIFICATION_SETTINGS = _Paths.NOTIFICATION_SETTINGS;
   static const NOTIFICATION_FILTER = _Paths.NOTIFICATION_FILTER;
+  static const HOME_WIDGETS = _Paths.HOME_WIDGETS;
   static const SPLASH = _Paths.SPLASH;
   static const NOTIFICATIONS = _Paths.NOTIFICATIONS;
+  static const COMPANIES = _Paths.COMPANIES;
+  static const VOLUNTEER_DETAIL = _Paths.VOLUNTEER_DETAIL;
+  static const VOLUNTEER_FILTER = _Paths.VOLUNTEER_FILTER;
+  static const VOLUNTEER_ORGANIZATION = _Paths.VOLUNTEER_ORGANIZATION;
+  static const ASSISTANT = _Paths.ASSISTANT;
+  static const ASSISTANT_MEMORY = _Paths.ASSISTANT_MEMORY;
 }
 
 abstract class _Paths {
@@ -29,6 +36,13 @@ abstract class _Paths {
   static const SETTINGS = '/settings';
   static const NOTIFICATION_SETTINGS = '/notification-settings';
   static const NOTIFICATION_FILTER = '/notification-filter';
+  static const HOME_WIDGETS = '/home-widgets';
   static const SPLASH = '/splash';
   static const NOTIFICATIONS = '/notifications';
+  static const COMPANIES = '/companies';
+  static const VOLUNTEER_DETAIL = '/volunteer-detail';
+  static const VOLUNTEER_FILTER = '/volunteer-filter';
+  static const VOLUNTEER_ORGANIZATION = '/volunteer-organization';
+  static const ASSISTANT = '/assistant';
+  static const ASSISTANT_MEMORY = '/assistant/memory';
 }

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="24dp"
+            android:paddingBottom="16dp">
+
+            <TextView
+                style="@style/WidgetSettings.Text"
+                android:accessibilityHeading="true"
+                android:text="@string/widget_new_jobs"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/WidgetSettings.Text"
+                android:layout_marginTop="4dp"
+                android:text="@string/widget_new_jobs_about"
+                android:textColor="@color/widget_muted"
+                android:textSize="14sp" />
+
+            <TextView
+                style="@style/WidgetSettings.Section"
+                android:text="@string/widget_settings_facility" />
+
+            <CheckBox
+                android:id="@+id/hospitals"
+                style="@style/WidgetSettings.Choice" />
+
+            <CheckBox
+                android:id="@+id/care_hospitals"
+                style="@style/WidgetSettings.Choice" />
+
+            <CheckBox
+                android:id="@+id/care_facilities"
+                style="@style/WidgetSettings.Choice" />
+
+            <TextView
+                style="@style/WidgetSettings.Section"
+                android:text="@string/widget_settings_region" />
+
+            <RadioGroup
+                android:id="@+id/regions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/save"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginVertical="12dp"
+        android:background="@drawable/widget_settings_save"
+        android:stateListAnimator="@null"
+        android:text="@string/widget_settings_save"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+</LinearLayout>

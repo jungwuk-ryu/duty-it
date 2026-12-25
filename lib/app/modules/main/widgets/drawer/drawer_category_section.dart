@@ -1,11 +1,11 @@
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:flutter/material.dart';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class DrawerCategorySection extends StatelessWidget {
   const DrawerCategorySection({super.key});
@@ -14,36 +14,36 @@ class DrawerCategorySection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
       children: [
-        Text(
-          "설정",
-          style: TextStyle(
-            color: AppColors.g05,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            height: 1.60,
-          ),
-        ),
-        if (Get.find<AuthService>().isLoggined())
-          _PageItemButton(
-            title: "앱 설정",
-            onTap: () {
-              Get.toNamed(Routes.SETTINGS);
-              Get.find<MainViewController>().closeEndDrawer();
-            },
-          ),
         _PageItemButton(
-          title: "행사 제보하기",
-          onTap: () async {
-            launchUrlString('https://www.dutyit.net/submit-event');
+          icon: Icons.apartment_rounded,
+          title: "회사 찾기",
+          onTap: () {
+            Get.toNamed(Routes.COMPANIES);
             Get.find<MainViewController>().closeEndDrawer();
           },
         ),
         _PageItemButton(
+          icon: Icons.settings_outlined,
+          title: "앱 설정",
+          onTap: () {
+            Get.toNamed(Routes.SETTINGS);
+            Get.find<MainViewController>().closeEndDrawer();
+          },
+        ),
+        _PageItemButton(
+          icon: Icons.campaign_outlined,
+          title: "행사 제보하기",
+          onTap: () {
+            WebPage.open('https://www.dutyit.net/submit-event');
+            Get.find<MainViewController>().closeEndDrawer();
+          },
+        ),
+        _PageItemButton(
+          icon: Icons.chat_bubble_outline,
           title: "피드백 남기기",
-          onTap: () async {
-            launchUrlString('https://forms.gle/YEUFTzspFMu6xoNW8');
+          onTap: () {
+            WebPage.open('https://forms.gle/YEUFTzspFMu6xoNW8');
             Get.find<MainViewController>().closeEndDrawer();
           },
         ),
@@ -53,23 +53,44 @@ class DrawerCategorySection extends StatelessWidget {
 }
 
 class _PageItemButton extends StatelessWidget {
+  final IconData icon;
   final String title;
   final VoidCallback onTap;
 
-  const _PageItemButton({required this.title, required this.onTap});
+  const _PageItemButton({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: onTap,
-      child: Text(
-        title,
-        style: TextStyle(
-          color: AppColors.black,
-          fontSize: 15,
-          fontWeight: FontWeight.w400,
-          height: 1.60,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: TapScale(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: context.colors.text),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: context.colors.text,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

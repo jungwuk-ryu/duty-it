@@ -1,8 +1,6 @@
-import 'dart:async';
-
-import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/views/bookmark_view.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
@@ -10,8 +8,12 @@ import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
+import 'package:duty_it/app/services/siri_bridge_service.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,7 +24,7 @@ class MainViewController extends GetxController {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   get scaffoldKey => _scaffoldKey;
-  StreamSubscription? _authListener;
+  final sidebarKey = GlobalKey<DuitSidebarState>();
 
   MainViewController() {
     pages = [
@@ -34,33 +36,27 @@ class MainViewController extends GetxController {
   }
 
   @override
-  void onInit() {
-    super.onInit();
-
-    var api = Get.find<ApiClient>();
-
-    var authService = Get.find<AuthService>();
-    if (authService.isLoggined()) {
-      api.registerDevice().catchError((e, st) {
-        FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
-
-        return RequestFail(null);
-      });
-    }
+  void onReady() {
+    super.onReady();
+    EventDeepLinkService.ensureRegistered().markNavigationReady();
+    PushNavigationService.ensureRegistered().markNavigationReady();
+    SiriBridgeService.ensureRegistered().markNavigationReady();
+    HomeWidgetService.ensureRegistered().markNavigationReady();
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-    _authListener?.cancel();
+  /// Brings a tab forward, from under any page opened over the tabs.
+  static void showTab(int index) {
+    if (!Get.isRegistered<MainViewController>()) return;
+    Get.until((route) => route.isFirst);
+    Get.find<MainViewController>().changeTab(index);
   }
 
   void openEndDrawer() {
-    _scaffoldKey.currentState!.openEndDrawer();
+    sidebarKey.currentState?.open();
   }
 
   void closeEndDrawer() {
-    _scaffoldKey.currentState!.closeEndDrawer();
+    sidebarKey.currentState?.close();
   }
 
   void changeTab(int index) {
@@ -107,7 +103,14 @@ class MainViewController extends GetxController {
       Get.find<BookmarkViewController>().refreshCurrent();
     }
 
+    if (pageIndex.value == 3 && Get.isRegistered<CalendarViewController>()) {
+      Get.find<CalendarViewController>().returnToOwnScope();
+    }
+
     pageIndex.value = index;
+    if (index == 1 && Get.isRegistered<JobViewController>()) {
+      Get.find<JobViewController>().reportSeen();
+    }
 
     FirebaseAnalytics.instance.logScreenView(screenName: pageNames[index]);
   }

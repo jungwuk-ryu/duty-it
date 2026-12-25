@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WidgetSettings" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/widget_accent</item>
+        <item name="android:navigationBarColor">@color/widget_surface</item>
+        <item name="android:statusBarColor">@color/widget_surface</item>
+        <item name="android:windowBackground">@color/widget_surface</item>
+    </style>
+</resources>

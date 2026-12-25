@@ -4,9 +4,12 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/company_service.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:synchronized/synchronized.dart';
@@ -25,7 +28,9 @@ class NotificationSettingsController extends GetxController {
 
   bool get pushNoti => hasPermission.value ? (settings?.push ?? false) : false;
 
-  bool get eventBookmarkNoti => settings?.bookmark ?? false;
+  /// Alarms for bookmarked events and volunteer programs, which the server
+  /// sends under one switch.
+  bool get bookmarkNoti => settings?.bookmark ?? false;
 
   bool get calendarNoti => settings?.calendar ?? false;
 
@@ -37,16 +42,33 @@ class NotificationSettingsController extends GetxController {
   bool get jobCustomNoti =>
       subscriptions.any((subscription) => subscription.type.isJob);
 
+  bool get volunteerCustomNoti =>
+      subscriptions.any((subscription) => subscription.type.isVolunteer);
+
   int get eventCustomCount =>
       subscriptions.where((subscription) => subscription.type.isEvent).length;
 
   int get jobCustomCount =>
       subscriptions.where((subscription) => subscription.type.isJob).length;
 
+  int get volunteerCustomCount => subscriptions
+      .where((subscription) => subscription.type.isVolunteer)
+      .length;
+
+  /// Alarms may be allowed or turned off in the phone's settings meanwhile.
+  AppLifecycleListener? _backToApp;
+
   @override
   void onInit() {
     super.onInit();
+    _backToApp = AppLifecycleListener(onResume: _updatePermissionStatus);
     refreshSettings();
+  }
+
+  @override
+  void onClose() {
+    _backToApp?.dispose();
+    super.onClose();
   }
 
   Future<void> refreshSettings() async {
@@ -88,7 +110,7 @@ class NotificationSettingsController extends GetxController {
     );
   }
 
-  Future<void> toggleEventBookmarkNoti() async {
+  Future<void> toggleBookmarkNoti() async {
     HapticFeedback.mediumImpact();
 
     await _updateAlarmSettings(
@@ -127,21 +149,32 @@ class NotificationSettingsController extends GetxController {
   Future<void> toggleJobCustomNoti() async {
     if (jobCustomNoti) {
       await _deleteSubscriptions((subscription) => subscription.type.isJob);
+      // Company alerts went with them.
+      CompanyService.alertsChanged();
       return;
     }
 
     await openCustomFilter(NotificationFilterMode.job);
   }
 
-  Future<void> openCustomFilter(NotificationFilterMode mode) async {
-    final result = await Get.toNamed(
-      Routes.NOTIFICATION_FILTER,
-      arguments: mode,
-    );
-
-    if (result == true) {
-      await refreshSettings();
+  Future<void> toggleVolunteerCustomNoti() async {
+    if (volunteerCustomNoti) {
+      await _deleteSubscriptions(
+        (subscription) => subscription.type.isVolunteer,
+      );
+      // Organization alerts went with them.
+      VolunteerOrganizationController.alertsChanged();
+      return;
     }
+
+    await openCustomFilter(NotificationFilterMode.volunteer);
+  }
+
+  Future<void> openCustomFilter(NotificationFilterMode mode) async {
+    await Get.toNamed(Routes.NOTIFICATION_FILTER, arguments: mode);
+    // Whatever the page says of it: a save that failed halfway, or was left,
+    // has saved some of the conditions.
+    await refreshSettings();
   }
 
   Future<void> _deleteSubscriptions(
@@ -185,10 +218,7 @@ class NotificationSettingsController extends GetxController {
       final user = await _ensureAppUserLoaded();
       if (user == null) return;
 
-      final result = await api.updateUserSettings(
-        user.autoAddBookmarkToCalendar,
-        update(user),
-      );
+      final result = await api.updateUserSettings(update(user));
 
       if (result is RequestFail) {
         AppUtils.showSnackBar(

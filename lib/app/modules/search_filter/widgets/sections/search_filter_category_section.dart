@@ -22,34 +22,30 @@ class SearchFilterCategorySection extends SearchFilterSection {
             SearchFilterSectionSubtitle('중복 선택 가능'),
           ],
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Obx(
-              () => IntrinsicWidth(
+        // One Obx: the server's list can gain or lose types while it is open.
+        Obx(
+          () => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              IntrinsicWidth(
                 child: CategoryTag(
                   name: '전체',
-                  isSelected: !controller.hasSelectedCategories(),
-                  onTap: () => controller.clearSelectedCategories(),
+                  isSelected: !controller.hasSelectedTypes(),
+                  onTap: controller.clearSelectedTypes,
                 ),
               ),
-            ),
-
-            ...List.generate(
-              controller.getCategories().length,
-              (i) => Obx(() {
-                String category = controller.getCategories()[i];
-                return IntrinsicWidth(
+              for (final type in controller.eventTypes)
+                IntrinsicWidth(
+                  key: ValueKey(type.code),
                   child: CategoryTag(
-                    name: category,
-                    isSelected: controller.isCategorySelected(category),
-                    onTap: () => controller.toggleCategorySelection(category),
+                    name: type.name,
+                    isSelected: controller.isTypeSelected(type.code),
+                    onTap: () => controller.toggleType(type.code),
                   ),
-                );
-              }),
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
       ],
     );

@@ -1,0 +1,133 @@
+import Foundation
+
+/// The kinds of widget. Changing a name takes the widget off every home
+/// screen that has it.
+enum DuitWidgetKind {
+  static let schedule = "DuitScheduleWidget"
+  static let newJobs = "DuitNewJobsWidget"
+}
+
+/// When someone last saw the job list, and under what conditions; no
+/// region or kind of employer stands for all of them.
+struct DuitJobsSeen: Codable, Hashable, Sendable {
+  var regions: Set<String>
+  var facilities: Set<DuitFacility>
+  var at: Date
+
+  /// Whether the list showed every posting [conditions] ask for.
+  func covers(_ conditions: DuitJobConditions) -> Bool {
+    (regions.isEmpty || (!conditions.regions.isEmpty && regions.isSuperset(of: conditions.regions)))
+      && (facilities.isEmpty || facilities.isSuperset(of: conditions.facilities))
+  }
+}
+
+/// What the app sets for its widgets.
+struct DuitWidgetSettings: Sendable {
+  var server: String?
+  var hidesNames = false
+  /// The regions of the app's job filter, which a new widget starts with.
+  var jobRegions: Set<String> = []
+
+  init() {}
+
+  init(json: Any?) {
+    guard let object = DuitJSON.object(json) else { return }
+    server = DuitJSON.httpURL(object["server"]).map { url in
+      var base = url.absoluteString
+      while base.hasSuffix("/") { base.removeLast() }
+      return base
+    }
+    hidesNames = DuitJSON.bool(object["hidesNames"]) ?? false
+    jobRegions = DuitRegions.parse(DuitJSON.string(object["jobRegions"]) ?? "")
+  }
+}
+
+/// The files the app and its widgets share. None holds a login, or anything
+/// that leads to one.
+struct DuitWidgetStore: Sendable {
+  static let appGroup = "group.com.dutyit.app"
+
+  enum File: String {
+    /// Written by the app: the bookmarks to count down to.
+    case schedule
+    /// Written by the app: the server and what to hide.
+    case settings
+    /// Written by the app: when the job list was last seen.
+    case seen
+    /// Written by the widgets: this week's events.
+    case events
+    /// Written by the widgets: what each set of conditions last found.
+    case postings
+  }
+
+  enum Content {
+    case found(Data)
+    case missing
+    /// There, but sealed until the phone is unlocked after it started.
+    case sealed
+  }
+
+  let directory: URL?
+
+  static let shared = DuitWidgetStore(
+    directory: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+      .appendingPathComponent("HomeWidgets", isDirectory: true))
+
+  private func url(_ file: File) -> URL? {
+    directory?.appendingPathComponent("\(file.rawValue).json")
+  }
+
+  func content(_ file: File) -> Content {
+    guard let url = url(file), FileManager.default.fileExists(atPath: url.path) else {
+      return .missing
+    }
+    guard let data = try? Data(contentsOf: url) else { return .sealed }
+    return .found(data)
+  }
+
+  func json(_ file: File) -> Any? {
+    guard case .found(let data) = content(file) else { return nil }
+    return try? JSONSerialization.jsonObject(with: data)
+  }
+
+  func read<Value: Decodable>(_ type: Value.Type, _ file: File) -> Value? {
+    guard case .found(let data) = content(file) else { return nil }
+    return try? JSONDecoder().decode(type, from: data)
+  }
+
+  /// Replaces [file] in one step, kept out of backups and sealed until the
+  /// phone is first unlocked.
+  func write(_ data: Data, _ file: File) throws {
+    guard let directory, var url = url(file) else { throw CocoaError(.fileNoSuchFile) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try data.write(
+      to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    // Writing in one step makes a new file each time.
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try url.setResourceValues(values)
+  }
+
+  func write<Value: Encodable>(_ value: Value, _ file: File) throws {
+    try write(JSONEncoder().encode(value), file)
+  }
+
+  var settings: DuitWidgetSettings { DuitWidgetSettings(json: json(.settings)) }
+
+  var seen: [DuitJobsSeen] { read([DuitJobsSeen].self, .seen) ?? [] }
+
+  private static let maxSeen = 20
+
+  /// Keeps the latest sight of each set of conditions.
+  func noteSeen(_ new: DuitJobsSeen) throws {
+    var records = seen
+    if let last = records.first(where: {
+      $0.regions == new.regions && $0.facilities == new.facilities
+    }), last.at >= new.at {
+      return
+    }
+    records.removeAll { $0.regions == new.regions && $0.facilities == new.facilities }
+    records.append(new)
+    try write(Array(records.sorted { $0.at > $1.at }.prefix(Self.maxSeen)), .seen)
+  }
+}

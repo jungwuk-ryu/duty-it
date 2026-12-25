@@ -3,25 +3,26 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
-import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
+import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
-import 'package:duty_it/app/modules/home/widgets/modal/bookmark_bottom_modal.dart';
-import 'package:duty_it/app/modules/home/widgets/modal/sorting_bottom_modal.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
+import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
-import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event/events/event_bookmark_event.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
-import 'package:duty_it/app/widgets/app_normal_button.dart';
-import 'package:duty_it/app/widgets/no_calendar_permission_modal.dart';
+import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -32,12 +33,35 @@ import 'package:synchronized/synchronized.dart';
 
 enum HomeTab { event, bookmark }
 
+/// The lists the events tab switches between.
+enum HomeFeed {
+  event('행사'),
+  volunteer('봉사');
+
+  const HomeFeed(this.title);
+
+  final String title;
+
+  static HomeFeed fromName(String? name) =>
+      values.firstWhere((feed) => feed.name == name, orElse: () => event);
+}
+
 class HomeViewController extends GetxController {
   static const double _pullToRefreshTriggerFraction = 0.25;
 
   final HomeViewCache _cache = HomeViewCache();
-  final FirebaseAnalytics analytics = FirebaseAnalytics.instance;
+  final FirebaseAnalytics analytics;
+
+  HomeViewController({FirebaseAnalytics? analytics, FirebaseAuth? auth})
+    : analytics = analytics ?? FirebaseAnalytics.instance,
+      _firebaseAuth = auth;
+
+  final FirebaseAuth? _firebaseAuth;
+  FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
+  StreamSubscription<User?>? _authSubscription;
   final ScrollController scrollController = ScrollController();
+  final Set<int> _bookmarkRequests = {};
+  final _bookmarkChanges = BookmarkChanges();
 
   bool loadEventListFromCache = true;
 
@@ -60,6 +84,45 @@ class HomeViewController extends GetxController {
 
   HomeTab get selectedTab => _selectedTab.value;
 
+  final Rx<HomeFeed> _feed = HomeFeed.event.obs;
+
+  /// The list the tab shows. It stays as the person left it.
+  HomeFeed get feed => _feed.value;
+  set feed(HomeFeed value) => _showFeed(value, picked: true);
+
+  // Picked in the tabs, or opened from elsewhere in the app.
+  void _showFeed(HomeFeed value, {required bool picked}) {
+    if (_feed.value == value) return;
+    _feed.value = value;
+    _settingsService.homeFeed.value = value.name;
+    if (picked) {
+      HapticFeedback.selectionClick();
+      analytics.logEvent(
+        name: 'home_feed_selected',
+        parameters: {'feed': value.name},
+      );
+    }
+    _startShownFeed();
+  }
+
+  /// Opens the volunteer list from a bookmark, an alert or a push.
+  void showVolunteerFeed() {
+    _selectedTab.value = HomeTab.event;
+    _showFeed(HomeFeed.volunteer, picked: false);
+    _startShownFeed();
+    scrollUpEventList();
+  }
+
+  VolunteerFeedController? get _volunteerFeed =>
+      Get.isRegistered<VolunteerFeedController>()
+      ? Get.find<VolunteerFeedController>()
+      : null;
+
+  // The volunteer list loads when it is first shown, not with the app.
+  void _startShownFeed() {
+    if (feed == HomeFeed.volunteer) _volunteerFeed?.ensureStarted();
+  }
+
   final Rx<EventSortingType> _sortingType = Rx(EventSortingType.latest);
   EventSortingType get sortingType => _sortingType.value;
   set sortingType(EventSortingType type) {
@@ -71,7 +134,13 @@ class HomeViewController extends GetxController {
       TextEditingController();
   final RxString searchQuery = RxString('');
 
+  /// The search the list was last loaded for. A search cleared on the way to
+  /// a host's events, which load at once, needs no loading of its own.
+  String _loadedQuery = '';
+
   final Lock _pageFetchLock = Lock();
+  int _pageRequestRevision = 0;
+  bool _updatingHostFilter = false;
   bool onlyFinishedMode = false;
 
   final RxBool _hasNewNotification = RxBool(false);
@@ -107,40 +176,60 @@ class HomeViewController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    FirebaseAnalytics analytics = FirebaseAnalytics.instance;
     _sortingType.value = EventSortingType.fromName(
       _settingsService.eventSortingType.value,
     );
+    _feed.value = HomeFeed.fromName(_settingsService.homeFeed.value);
 
-    searchTextEditingController.addListener(
-      () => searchQuery.value = searchTextEditingController.text.trim(),
-    );
+    searchTextEditingController.addListener(() {
+      final query = searchTextEditingController.text.trim();
+      if (query != searchQuery.value) searchQuery.value = query;
+    });
 
     debounce(searchQuery, (v) async {
+      if (searchQuery.value == _loadedQuery) return;
+      _loadedQuery = searchQuery.value;
       analytics.logSearch(searchTerm: searchQuery.value);
       await fetchNextPage(clearPage: true);
     }, time: Duration(milliseconds: 500));
 
     ever(_selectedTab, (_) async {
+      if (_updatingHostFilter) return;
       HapticFeedback.lightImpact();
       await fetchNextPage(clearPage: true);
     });
 
-    ever(
-      Get.find<SearchFilterService>().filterRx,
-      (v) => fetchNextPage(clearPage: true),
-    );
+    ever(Get.find<SearchFilterService>().filterRx, (v) {
+      if (!_updatingHostFilter) fetchNextPage(clearPage: true);
+    });
 
     ever(_sortingType, (v) => fetchNextPage(clearPage: true));
+
+    var lastUid = _auth.currentUser?.uid;
+    _authSubscription = _auth.authStateChanges().listen((user) {
+      if (isClosed || lastUid == user?.uid) return;
+      lastUid = user?.uid;
+      loadEventListFromCache = true;
+      pagingState = PagingState<String?, EventCard>(isLoading: true);
+      _hasNewNotification.value = false;
+      if (selectedTab == HomeTab.bookmark) {
+        selectedTab = HomeTab.event;
+      } else {
+        fetchNextPage(clearPage: true);
+      }
+      checkNewNotification();
+    });
 
     checkNewNotification();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchNextPage(clearPage: true);
+      _startShownFeed();
     });
   }
 
   @override
   void onClose() {
+    _authSubscription?.cancel();
     searchTextEditingController.dispose();
     scrollController.dispose();
     super.onClose();
@@ -167,7 +256,12 @@ class HomeViewController extends GetxController {
     _isPullToRefreshing.value = true;
     _pullToRefreshProgress.value = 1.0;
     try {
-      await fetchNextPage(clearPage: true);
+      final volunteerFeed = _volunteerFeed;
+      if (feed == HomeFeed.volunteer && volunteerFeed != null) {
+        await volunteerFeed.refreshFeed();
+      } else {
+        await fetchNextPage(clearPage: true);
+      }
       await checkNewNotification();
     } finally {
       _isPullToRefreshing.value = false;
@@ -230,7 +324,8 @@ class HomeViewController extends GetxController {
   }
 
   Future<void> checkNewNotification() async {
-    if (!Get.find<AuthService>().isLoggined()) {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
       _hasNewNotification.value = false;
       return;
     }
@@ -240,7 +335,9 @@ class HomeViewController extends GetxController {
       0,
       size: 1,
     );
-    if (result is RequestFail) return;
+    if (isClosed || _auth.currentUser?.uid != uid || result is RequestFail) {
+      return;
+    }
 
     List<AppNotification> notiList = (result as RequestSuccess).data;
     if (notiList.isEmpty) {
@@ -253,6 +350,7 @@ class HomeViewController extends GetxController {
   }
 
   void scrollUpEventList() {
+    if (!scrollController.hasClients) return;
     scrollController.animateTo(
       0,
       duration: Duration(milliseconds: 300),
@@ -260,23 +358,58 @@ class HomeViewController extends GetxController {
     );
   }
 
-  Future<void> fetchNextPage({bool clearPage = false}) async {
-    if (!clearPage && pagingState.isLoading) return;
-    await _pageFetchLock.synchronized(
-      () async => await _fetchNextPage(clearPage: clearPage),
-    );
+  void showHostEvents(Host host) {
+    if (host.id <= 0) return;
+
+    _updatingHostFilter = true;
+    try {
+      loadEventListFromCache = false;
+      searchTextEditingController.clear();
+      searchQuery.value = '';
+      _selectedTab.value = HomeTab.event;
+      _showFeed(HomeFeed.event, picked: false);
+      Get.find<SearchFilterService>().updateFilter(SearchFilter(host: host));
+      pagingState = PagingState<String?, EventCard>(isLoading: true);
+    } finally {
+      _updatingHostFilter = false;
+    }
+    scrollUpEventList();
+    unawaited(fetchNextPage(clearPage: true));
   }
 
-  Future<void> _fetchNextPage({bool clearPage = false}) async {
-    final loadCache = loadEventListFromCache;
-    loadEventListFromCache = false;
+  Future<void> fetchNextPage({bool clearPage = false}) async {
+    if (isClosed || (!clearPage && pagingState.isLoading)) return;
+    final uid = _auth.currentUser?.uid;
+    final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
+    await _pageFetchLock.synchronized(() async {
+      if (!_isCurrentRequest(uid, revision)) return;
+      // A refresh may have shown meanwhile that the list ends here.
+      if (!clearPage && !pagingState.hasNextPage) return;
+      await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
+    });
+  }
 
-    SearchFilterService sfService = Get.find<SearchFilterService>();
+  bool _isCurrentRequest(String? uid, int revision) =>
+      !isClosed &&
+      revision == _pageRequestRevision &&
+      _auth.currentUser?.uid == uid;
+
+  Future<void> _fetchNextPage({
+    required bool clearPage,
+    required int revision,
+    required String? uid,
+  }) async {
+    final sfService = Get.find<SearchFilterService>();
+    final loadCache = loadEventListFromCache && !sfService.hasFilterChanges();
+    loadEventListFromCache = false;
+    if (clearPage) _loadedQuery = searchQuery.value;
+    _bookmarkChanges.restart();
+
     final previousPagingState = pagingState;
-    final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
+    final preserveVisibleItems =
+        clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     // Update paging state
-    if (clearPage) onlyFinishedMode = false;
     if (preserveVisibleItems) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);
     } else {
@@ -291,8 +424,8 @@ class HomeViewController extends GetxController {
     // set params
     const int size = 5;
     var filter = sfService.filter;
-    List<String> categories = filter.categories.toList();
-    List<EventType> types = [];
+    // Volunteering is listed beside events, so events leave it out.
+    final types = sfService.feedTypeQuery;
     final List<String?> currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -304,21 +437,18 @@ class HomeViewController extends GetxController {
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     int? hostId = sfService.filter.host?.id;
 
-    for (var category in categories) {
-      types.add(EventType.getByDisplayName(category));
-    }
-
-    if (!onlyFinishedMode) {
-      if (pageKey == null &&
-          sfService.filter.showEnded &&
-          currentKeys.isNotEmpty) {
-        onlyFinishedMode = true;
+    // The phase changes only along with the cursor: a refresh that fails
+    // leaves both as they were.
+    var onlyFinished = !clearPage && onlyFinishedMode;
+    if (!onlyFinished) {
+      if (pageKey == null && filter.includeFinished && currentKeys.isNotEmpty) {
+        onlyFinished = true;
       }
     }
 
     if (loadCache) {
       try {
-        var cachedResponse = _cache.getEvents();
+        var cachedResponse = _cache.getEvents(uid);
         if (cachedResponse != null) {
           pagingState = pagingState.copyWith(
             keys: [
@@ -326,10 +456,12 @@ class HomeViewController extends GetxController {
               cachedResponse.pageInfo.nextCursor,
             ],
             pages: [
-              List<EventCard>.generate(
-                cachedResponse.events.length,
-                (i) => EventCard(eventRx: Rx(cachedResponse.events[i])),
-              ),
+              // A page saved before volunteering moved out of events.
+              [
+                for (final event in cachedResponse.events)
+                  if (event.eventTypeCode != EventType.VOLUNTEER.name)
+                    EventCard(eventRx: Rx(event)),
+              ],
             ],
             hasNextPage: false,
             isLoading: true,
@@ -341,32 +473,54 @@ class HomeViewController extends GetxController {
     }
 
     // request
-    FirebaseAnalytics.instance.logEvent(
+    analytics.logEvent(
       name: 'fetch_events_page',
       parameters: {'clear_page': "$clearPage"},
     );
     bool hasError = false;
     try {
       var apiClient = Get.find<ApiClient>();
-      var reqResult = await apiClient.getEvents(
-        finished: onlyFinishedMode,
-        bookmarked: selectedTab == HomeTab.bookmark,
-        cursor: pageKey,
-        size: size,
-        field: sortingType.field,
-        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-        hostId: hostId,
-        types: types,
-      );
+      Future<RequestResult<EventsResponse>> requestPage() =>
+          apiClient.getEvents(
+            finished: onlyFinished,
+            bookmarked: selectedTab == HomeTab.bookmark,
+            cursor: pageKey,
+            size: size,
+            field: sortingType.field,
+            searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+            hostId: hostId,
+            types: types,
+            recruitingOnly: filter.onlyRecruiting,
+            eventDateFrom: filter.eventDateFrom,
+            eventDateTo: filter.eventDateTo,
+            recruitmentDateFrom: filter.effectiveRecruitmentFrom,
+            recruitmentDateTo: filter.effectiveRecruitmentTo,
+          );
+      var reqResult = await requestPage();
+      if (!_isCurrentRequest(uid, revision)) return;
+      if (!onlyFinished &&
+          filter.includeFinished &&
+          reqResult is RequestSuccess<EventsResponse> &&
+          reqResult.data.events.isEmpty &&
+          !reqResult.data.pageInfo.hasNext) {
+        // Resolve finished matches before the paged view declares no results.
+        onlyFinished = true;
+        pageKey = null;
+        reqResult = await requestPage();
+      }
+      // A host/filter change can happen while the previous request is pending.
+      if (!_isCurrentRequest(uid, revision)) return;
       if (reqResult is RequestSuccess) {
         EventsResponse response =
             (reqResult as RequestSuccess<EventsResponse>).data;
         var pageInfo = response.pageInfo;
-        var events = response.events;
+        final events = [
+          for (final event in response.events) _bookmarkChanges.event(event),
+        ];
 
         bool hasNext;
-        if (sfService.filter.showEnded) {
-          if (onlyFinishedMode) {
+        if (filter.includeFinished) {
+          if (onlyFinished) {
             hasNext = pageInfo.hasNext;
           } else {
             hasNext = true;
@@ -375,6 +529,7 @@ class HomeViewController extends GetxController {
           hasNext = pageInfo.hasNext;
         }
 
+        onlyFinishedMode = onlyFinished;
         pagingState = pagingState.copyWith(
           keys: [...(!loadCache ? currentKeys : []), pageInfo.nextCursor],
           pages: [
@@ -389,8 +544,13 @@ class HomeViewController extends GetxController {
 
         if (clearPage &&
             searchQuery.isEmpty &&
+            !sfService.hasFilterChanges() &&
             _selectedTab.value == HomeTab.event) {
-          _cache.saveEvents(response);
+          try {
+            await _cache.saveEvents(uid, response.copyWith(events: events));
+          } catch (e, st) {
+            FirebaseCrashlytics.instance.recordError(e, st);
+          }
         }
       } else {
         hasError = true;
@@ -407,33 +567,23 @@ class HomeViewController extends GetxController {
       }
       FirebaseCrashlytics.instance.recordError(ex, st);
     } finally {
-      if (hasError) {
-        if (preserveVisibleItems) {
-          pagingState = previousPagingState.copyWith(
-            error: previousPagingState.error,
-          );
-        } else {
-          pagingState = pagingState.copyWith(
-            keys: clearPage ? [] : Omit(),
-            pages: clearPage ? [] : Omit(),
-            error: true,
-          );
+      if (_isCurrentRequest(uid, revision)) {
+        if (hasError) {
+          if (preserveVisibleItems) {
+            pagingState = previousPagingState.copyWith(
+              error: previousPagingState.error,
+            );
+          } else {
+            pagingState = pagingState.copyWith(
+              keys: clearPage ? [] : Omit(),
+              pages: clearPage ? [] : Omit(),
+              error: true,
+            );
+          }
         }
+        pagingState = pagingState.copyWith(isLoading: false);
       }
-      pagingState = pagingState.copyWith(isLoading: false);
     }
-  }
-
-  void showSortingBottomModal() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet(
-      context: Get.context!,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => SortingBottomModal(),
-    );
   }
 
   Future<void> onBookmarkButtonClick(Rx<Event> eventRx) async {
@@ -443,84 +593,39 @@ class HomeViewController extends GetxController {
       return;
     }
 
-    var event = eventRx.value;
-    final initialUser = await _ensureAppUserLoaded();
-    if (initialUser == null) return;
+    final event = eventRx.value;
+    if (!_bookmarkRequests.add(event.id)) return;
 
-    analytics.logEvent(
-      name: 'event_bookmark_button_click',
-      parameters: {
-        'event_id': event.id.toString(),
-        'currentState': event.isBookmarked.toString(),
-      },
-    );
-
-    if (!event.isBookmarked) {
-      await showModalBottomSheet(
-        context: Get.context!,
-        isScrollControlled: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-        builder: (_) => BookmarkBottomModal(eventRx: eventRx),
+    try {
+      analytics.logEvent(
+        name: 'event_bookmark_button_click',
+        parameters: {
+          'event_id': event.id.toString(),
+          'currentState': event.isBookmarked.toString(),
+        },
       );
-    } else {
       eventRx.value = event.copyWith(isBookmarked: !event.isBookmarked);
-
-      eventRx.value = event.copyWith(isBookmarked: await toggleBookmark(event));
+      final saved = await toggleBookmark(event);
+      eventRx.value = eventRx.value.copyWith(isBookmarked: saved);
+      BookmarkSync.event(event.id, saved);
+    } catch (_) {
+      eventRx.value = eventRx.value.copyWith(isBookmarked: event.isBookmarked);
+      AppUtils.showSnackBar('북마크를 수정하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      _bookmarkRequests.remove(event.id);
     }
+  }
 
-    var user = await _ensureAppUserLoaded();
-    if (user == null) return;
-    var calendarService = Get.find<CalendarService>();
-    if (eventRx.value.isBookmarked && user.autoAddBookmarkToCalendar) {
-      var result = await calendarService.requestPermission();
-      if (!result) {
-        AppUtils.showSnackBar(
-          "권한이 없어서 캘린더에 추가하지 못했어요.",
-          mainButton: Row(
-            spacing: 15,
-            children: [
-              AppNormalButton(
-                text: '설정하기',
-                width: 100,
-                onTap: () async {
-                  Get.back();
-                  showModalBottomSheet(
-                    context: Get.context!,
-                    isDismissible: true,
-                    useSafeArea: true,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(16),
-                      ),
-                    ),
-                    builder: (_) => NoCalendarPermissionModal(),
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-        return;
-      }
-
-      DateTime now = DateTime.now();
-      DateTime start = event.startAt ?? now;
-      DateTime end = event.endAt ?? start;
-
-      await Get.find<CalendarService>().addEvent(
-        title: event.title,
-        startDate: start,
-        endDate: end,
-        id: event.id.toString(),
-        description: "${event.host.name}\n${event.uri}",
-      );
-    } else if (!eventRx.value.isBookmarked) {
-      if (await calendarService.checkPermission()) {
-        await calendarService.removeEvent(event.id.toString());
-      }
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    _bookmarkChanges.add(eventId, isBookmarked);
+    for (final card in pagingState.items ?? const <EventCard>[]) {
+      final eventRx = card.eventRx;
+      if (eventRx.value.id != eventId) continue;
+      eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
     }
+    unawaited(
+      _cache.applyBookmark(_auth.currentUser?.uid, eventId, isBookmarked),
+    );
   }
 
   Future<bool> toggleBookmark(Event event) async {
@@ -554,14 +659,6 @@ class HomeViewController extends GetxController {
     }
 
     return isBookmarked;
-  }
-
-  Future<AppUser?> _ensureAppUserLoaded() async {
-    final user = await Get.find<AuthService>().ensureAppUserLoaded();
-    if (user != null) return user;
-
-    AppUtils.showSnackBar('사용자 정보를 불러오지 못했어요. 다시 시도해 주세요.');
-    return null;
   }
 
   Future<void> openNotificationsPage() async {

@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/job_salary_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'job_posting.freezed.dart';
@@ -36,9 +37,12 @@ abstract class JobPosting with _$JobPosting {
     @JsonKey(readValue: _readCompanyBusiness)
     @Default('')
     String companyBusiness,
+    @JsonKey(readValue: _readCompanyIndustry)
+    @Default('')
+    String companyIndustry,
     @JsonKey(readValue: _readJobCategory) @Default('') String jobCategory,
     @Default('') String relJobsNm,
-    @Default('') String jobCont,
+    @JsonKey(readValue: _readDecoded) @Default('') String jobCont,
     @Default('') String receiptCloseDt,
     @JsonKey(readValue: _readEmploymentName) @Default('') String employmentName,
     @JsonKey(readValue: _readLocation) @Default('') String location,
@@ -87,8 +91,25 @@ abstract class JobPosting with _$JobPosting {
     @Default(JobCloseType.unknown)
     JobCloseType closeType,
     @Default(false) bool isBookmarked,
+
+    /// The company that posted it, which has a page of its own.
+    @JsonKey(readValue: _readCompanyId) int? companyId,
+
+    /// Whether the user bookmarked that company. Only the detail knows.
+    @JsonKey(readValue: _readCompanyBookmarked)
+    @Default(false)
+    bool isCompanyBookmarked,
+
+    /// How many people work there, when the company told Work24.
+    @JsonKey(readValue: _readCompanyEmployeeCount) int? companyEmployeeCount,
     DateTime? createdAt,
     DateTime? updatedAt,
+
+    /// How far the workplace is from where the phone was, in km rounded
+    /// down to 0.1, when the list was asked for near it. With the posting's
+    /// address it narrows down where the person was, so it is never written
+    /// out with the posting.
+    @JsonKey(includeToJson: false) double? distanceKm,
   }) = _JobPosting;
 
   factory JobPosting.fromJson(Map<String, dynamic> json) =>
@@ -100,12 +121,33 @@ Object? _readSourceType(Map json, String key) {
 }
 
 Object? _readTitle(Map json, String key) {
-  return _decodeHtmlEntities(_firstJsonValue(json, [key, 'wantedTitle']));
+  return _cleanJsonString(
+    _decodeHtmlEntities(_firstJsonValue(json, [key, 'wantedTitle'])),
+  );
 }
 
+Object? _readDecoded(Map json, String key) => _decodeHtmlEntities(json[key]);
+
 Object? _readCompanyName(Map json, String key) {
-  return _firstJsonValue(json, [key]) ??
-      _nestedJsonValue(json, 'company', 'corpNm');
+  // The calendar's posting names its company at the top level.
+  return _cleanJsonString(
+    _firstJsonValue(json, [key, 'corpNm']) ??
+        _nestedJsonValue(json, 'company', 'corpNm'),
+  );
+}
+
+Object? _readCompanyId(Map json, String key) {
+  return json[key] ?? _nestedJsonValue(json, 'company', 'id');
+}
+
+Object? _readCompanyBookmarked(Map json, String key) {
+  return json[key] ?? _nestedJsonValue(json, 'company', 'isBookmarked');
+}
+
+Object? _readCompanyEmployeeCount(Map json, String key) {
+  return companyEmployees(
+    json[key] ?? _nestedJsonValue(json, 'company', 'totPsncnt'),
+  );
 }
 
 Object? _readCompanyAddress(Map json, String key) {
@@ -116,6 +158,11 @@ Object? _readCompanyAddress(Map json, String key) {
 Object? _readCompanyBusiness(Map json, String key) {
   return _firstJsonValue(json, [key]) ??
       _nestedJsonValue(json, 'company', 'busiCont');
+}
+
+Object? _readCompanyIndustry(Map json, String key) {
+  return _firstJsonValue(json, [key]) ??
+      _nestedJsonValue(json, 'company', 'indTpCdNm');
 }
 
 Object? _readJobCategory(Map json, String key) {
@@ -217,6 +264,11 @@ const Map<String, String> _htmlEntityNames = {
 final RegExp _htmlEntityPattern = RegExp(
   r'&(#(?:[xX][0-9a-fA-F]+|[0-9]+)|[a-zA-Z][a-zA-Z0-9]+);',
 );
+
+Object? _cleanJsonString(Object? value) {
+  if (value is String) return value.trim();
+  return value;
+}
 
 const Set<String> _workRegionCodes = {
   'SEOUL',

@@ -2,7 +2,9 @@ import 'package:duty_it/app/modules/search_filter/widgets/search_filter_app_bar.
 import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_category_section.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_ended_event_section.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_host_section.dart';
-import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_dates_section.dart';
+import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
+import 'package:duty_it/app/widgets/filter_page_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import 'package:get/get.dart';
@@ -13,35 +15,19 @@ class SearchFilterView extends GetView<SearchFilterViewController> {
   const SearchFilterView({super.key});
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SearchFilterAppBar(),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  spacing: 24,
-                  children: [
-                    SearchFilterCategorySection(),
-                    SearchFilterHostSection(),
-                    SearchFilterEndedEventSection(),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-              child: AppNormalButton(
-                text: '필터 적용',
-                onTap: controller.onApplyButtonClicked,
-              ),
-            ),
-          ],
-        ),
+    return Obx(
+      () => FilterPageScaffold(
+        header: const SearchFilterAppBar(),
+        sections: [
+          const SearchFilterRecruitmentSection(),
+          const SearchFilterEventDatesSection(),
+          const SearchFilterCategorySection(),
+          const SearchFilterHostSection(),
+          if (controller.recruitment != RecruitmentFilter.open)
+            const SearchFilterEndedEventSection(),
+        ],
+        onApply: controller.onApplyButtonClicked,
+        canApply: controller.canApply,
       ),
     );
   }

@@ -1,0 +1,173 @@
+{
+  "about": "Cases the Dart, Swift and Kotlin sides of the home-screen widgets must all agree on. Times without an offset are Korean wall time.",
+  "facilities": [
+    {"company": "맨스톤비뇨의학과의원", "title": "간호사 및 간호조무사 선생님을 모십니다.", "industry": "의원", "expected": "HOSPITAL"},
+    {"company": "경북대학교병원", "title": "2026년 12월 3차 임시직원 채용공고", "industry": "", "expected": "HOSPITAL"},
+    {"company": "대한적십자사", "title": "혈액원 간호사 채용", "industry": "", "expected": "HOSPITAL"},
+    {"company": "의료법인 성심의료재단", "title": "간호사모집", "industry": "종합 병원", "expected": "HOSPITAL"},
+    {"company": "온요양병원", "title": "N전담 간호사", "industry": "요양 병원", "expected": "CARE_HOSPITAL"},
+    {"company": "의료법인 효진의료재단", "title": "요양병원에서 병동 간호사 채용 합니다", "industry": "", "expected": "CARE_HOSPITAL"},
+    {"company": "보령시립노인전문병원", "title": "간호사(나이트 전담)", "industry": "", "expected": "CARE_HOSPITAL"},
+    {"company": "의료법인 유성의료재단", "title": "간호사 구인", "industry": "요양 병원", "expected": "CARE_HOSPITAL"},
+    {"company": "고래요양원", "title": "간호사선생님을 모십니다.", "industry": "노인 요양 복지시설 운영업", "expected": "CARE_FACILITY"},
+    {"company": "더이음재가복지센터", "title": "재활 방문간호사 구인", "industry": "의료업", "expected": "CARE_FACILITY"},
+    {"company": "정훈실버빌", "title": "간호사", "industry": "", "expected": "CARE_FACILITY"},
+    {"company": "한마음", "title": "간호사 모집", "industry": "노인 복지시설 운영업", "expected": "CARE_FACILITY"},
+    {"company": "주식회사 경남골든타임응급환자이송단", "title": "병원 이송 간호사", "industry": "", "expected": "OTHER"},
+    {"company": "석계아이엔디(주)", "title": "산후조리원 간호사 모집", "industry": "인력 공급업", "expected": "OTHER"},
+    {"company": "듀잇산후조리원", "title": "신생아실 간호사 모집", "industry": "그 외 기타 보건업", "expected": "OTHER"},
+    {"company": "듀잇요양보호사교육원", "title": "강의할 간호사 찾습니다.", "industry": "그 외 기타 보건업", "expected": "OTHER"},
+    {"company": "듀잇동물병원", "title": "수의간호 팀원 모집", "industry": "수의업", "expected": "OTHER"},
+    {"company": "듀잇 요양 병원", "title": "간호사 채용", "industry": "그 외 기타 보건업", "expected": "CARE_HOSPITAL"}
+  ],
+  "titles": [
+    {"title": "서울적십자병원 정규직 간호사(보험심사실) 신규채용 공고", "owner": "대한적십자사", "expected": "서울적십자병원 정규직 간호사(보험심사실) 신규채용 공고"},
+    {"title": "[공고]  경기서부해바라기센터\n간호사 채용공고", "owner": "", "expected": "경기서부해바라기센터 간호사 채용공고"},
+    {"title": "[온세움의료재단 온재병원] 간호사 채용", "owner": "의료법인 온세움의료재단 온재병원", "expected": "간호사 채용"},
+    {"title": "[수술실,내시경센터] 신규 & 경력 간호사 모집합니다.", "owner": "의료법인문병욱의료재단(진주고려병원)", "expected": "수술실,내시경센터 신규 & 경력 간호사 모집합니다."},
+    {"title": "★간호사 선생님 모집합니다!", "owner": "가현산재활요양원", "expected": "간호사 선생님 모집합니다!"},
+    {"title": "【긴급】[채용공고] ☆ 병동 간호사", "owner": "", "expected": "병동 간호사"},
+    {"title": "[채용]", "owner": "", "expected": "[채용]"}
+  ],
+  "eventTitles": [
+    {"title": "[한국지역사회간호학회] 2026년 한국지역사회간호학회 제2차 교수연수", "host": "한국지역사회간호학회", "expected": "2026년 한국지역사회간호학회 제2차 교수연수"},
+    {"title": "대한보건의료평가원 간호 주사술기 교육 - 부산", "host": "대한보건의료평가원", "expected": "간호 주사술기 교육 - 부산"},
+    {"title": "대한간호협회 - 2026 간호정책 선포식", "host": "대한간호협회", "expected": "2026 간호정책 선포식"},
+    {"title": "대한간호협회 정기총회", "host": "대한간호협회", "expected": "대한간호협회 정기총회"},
+    {"title": "2026년 제2차 간호정책 포럼", "host": "", "expected": "2026년 제2차 간호정책 포럼"}
+  ],
+  "organizations": [
+    {"name": "의료법인 가평의료재단 첨단선병원", "expected": "첨단선병원"},
+    {"name": "의료법인목화의료재단목화요양병원", "expected": "목화요양병원"},
+    {"name": "의료법인 서현의료재단(바른요양병원)", "expected": "바른요양병원"},
+    {"name": "한빛의료소비자생활협동조합（마음편한요양병원）", "expected": "마음편한요양병원"},
+    {"name": "의료법인 예향의료재단 (예향 요양 병원)", "expected": "예향 요양 병원"},
+    {"name": "사회복지법인동남복지재단부산은빛요양병원", "expected": "부산은빛요양병원"},
+    {"name": "의료법인태성의료재단", "expected": "태성의료재단"},
+    {"name": "석계아이엔디(주)", "expected": "석계아이엔디"},
+    {"name": "（주）엠에스오코리아", "expected": "엠에스오코리아"},
+    {"name": "포항디앤에이(DNA)재활의학병원", "expected": "포항디앤에이(DNA)재활의학병원"},
+    {"name": "주식회사", "expected": "주식회사"},
+    {"name": "", "expected": ""}
+  ],
+  "regions": [
+    {"codes": "", "expected": "전국"},
+    {"codes": "SEOUL", "expected": "서울"},
+    {"codes": "SEOUL,GYEONGGI,INCHEON", "expected": "수도권"},
+    {"codes": "BUSAN,ULSAN,GYEONGNAM", "expected": "부울경"},
+    {"codes": "DAEGU,GYEONGBUK", "expected": "대구·경북"},
+    {"codes": "GWANGJU,JEONNAM", "expected": "광주·전남"},
+    {"codes": "DAEJEON,SEJONG,CHUNGNAM,CHUNGBUK", "expected": "충청권"},
+    {"codes": "SEOUL,GYEONGGI", "expected": "서울 외 1곳"},
+    {"codes": "GANGWON,JEJU,BUSAN", "expected": "부산 외 2곳"}
+  ],
+  "events": [
+    {
+      "name": "opens, closes, then runs",
+      "json": {"id": 11, "title": "[학회] 겨울 학술대회", "host": {"id": 5, "name": "한국간호학회"}, "startAt": "2026-12-19T14:00:00", "endAt": "2026-12-19T18:00:00", "recruitmentStartAt": "2026-12-17T09:00:00", "recruitmentEndAt": "2026-12-18T23:59:00"},
+      "expected": {"id": 11, "title": "겨울 학술대회", "dates": [
+        {"kind": "opens", "at": "2026-12-17T09:00"},
+        {"kind": "closes", "at": "2026-12-18T23:59"},
+        {"kind": "starts", "at": "2026-12-19T14:00", "until": "2026-12-19T18:00"}]}
+    },
+    {
+      "name": "recruits only, with an offset",
+      "json": {"id": 12, "title": "간호 서포터즈 3기 모집", "host": {"id": 6, "name": "?"}, "startAt": null, "endAt": null, "recruitmentEndAt": "2026-12-31T14:59:00Z"},
+      "expected": {"id": 12, "title": "간호 서포터즈 3기 모집", "dates": [
+        {"kind": "closes", "at": "2026-12-31T23:59"}]}
+    }
+  ],
+  "nextDates": [
+    {"name": "the nearest date to come", "now": "2026-12-16T10:00:00+09:00",
+     "dates": [{"kind": "opens", "at": "2026-12-15T09:00"}, {"kind": "closes", "at": "2026-12-18T23:59"}, {"kind": "starts", "at": "2026-12-19T14:00", "until": "2026-12-19T18:00"}],
+     "expected": {"kind": "closes", "days": 2, "ongoing": false, "day": "12.18 금", "time": ""}},
+    {"name": "a date without a time lasts all day", "now": "2026-12-17T23:59:59+09:00",
+     "dates": [{"kind": "closes", "at": "2026-12-17T00:00"}],
+     "expected": {"kind": "closes", "days": 0, "ongoing": false, "day": "12.17 목", "time": ""}},
+    {"name": "and is over at midnight", "now": "2026-12-18T00:00:00+09:00",
+     "dates": [{"kind": "closes", "at": "2026-12-17T00:00"}],
+     "expected": null},
+    {"name": "a deadline with a time passes at that time", "now": "2026-12-17T18:00:00+09:00",
+     "dates": [{"kind": "closes", "at": "2026-12-17T18:00"}, {"kind": "starts", "at": "2026-12-20T09:30"}],
+     "expected": {"kind": "starts", "days": 3, "ongoing": false, "day": "12.20 일", "time": "09:30"}},
+    {"name": "an event under way", "now": "2026-12-19T15:00:00+09:00",
+     "dates": [{"kind": "starts", "at": "2026-12-19T14:00", "until": "2026-12-19T18:00"}],
+     "expected": {"kind": "starts", "days": 0, "ongoing": true, "day": "12.19 토", "time": "18:00"}},
+    {"name": "an event over weeks", "now": "2026-12-19T15:00:00+09:00",
+     "dates": [{"kind": "starts", "at": "2026-11-08T19:00", "until": "2027-02-28T23:59"}],
+     "expected": {"kind": "starts", "days": -41, "ongoing": true, "day": "2.28 일", "time": ""}},
+    {"name": "an event that names no end runs to the end of its day", "now": "2026-12-19T22:00:00+09:00",
+     "dates": [{"kind": "starts", "at": "2026-12-19T14:00"}],
+     "expected": {"kind": "starts", "days": 0, "ongoing": true, "day": "12.19 토", "time": ""}},
+    {"name": "an end before the start is no end", "now": "2026-12-19T22:00:00+09:00",
+     "dates": [{"kind": "starts", "at": "2026-12-19T14:00", "until": "2026-12-01T10:00"}],
+     "expected": {"kind": "starts", "days": 0, "ongoing": true, "day": "12.19 토", "time": ""}},
+    {"name": "an event that is over", "now": "2026-12-19T18:00:00+09:00",
+     "dates": [{"kind": "opens", "at": "2026-12-01T00:00"}, {"kind": "starts", "at": "2026-12-19T14:00", "until": "2026-12-19T18:00"}],
+     "expected": null},
+    {"name": "across the new year", "now": "2026-12-31T23:30:00+09:00",
+     "dates": [{"kind": "closes", "at": "2027-01-01T00:00"}],
+     "expected": {"kind": "closes", "days": 1, "ongoing": false, "day": "1.1 금", "time": ""}},
+    {"name": "Korea's day, seen from New York", "now": "2026-12-30T10:30:00-05:00",
+     "dates": [{"kind": "closes", "at": "2026-12-31T00:00"}],
+     "expected": {"kind": "closes", "days": 0, "ongoing": false, "day": "12.31 목", "time": ""}},
+    {"name": "no dates", "now": "2026-12-16T10:00:00+09:00", "dates": [], "expected": null}
+  ],
+  "order": {
+    "now": "2026-12-16T10:00:00+09:00",
+    "items": [
+      {"kind": "job", "id": 1, "title": "마감일 없음", "dates": []},
+      {"kind": "event", "id": 2, "title": "진행 중", "dates": [{"kind": "starts", "at": "2026-12-01T09:00", "until": "2026-12-28T18:00"}]},
+      {"kind": "job", "id": 3, "title": "모레 마감", "dates": [{"kind": "closes", "at": "2026-12-18T00:00"}]},
+      {"kind": "event", "id": 4, "title": "지난 행사", "dates": [{"kind": "starts", "at": "2026-12-10T09:00", "until": "2026-12-10T18:00"}]},
+      {"kind": "event", "id": 5, "title": "모레 낮 행사", "dates": [{"kind": "starts", "at": "2026-12-18T13:00", "until": "2026-12-18T18:00"}]},
+      {"kind": "event", "id": 6, "title": "내일 행사", "dates": [{"kind": "starts", "at": "2026-12-17T13:00", "until": "2026-12-17T18:00"}]},
+      {"kind": "event", "id": 7, "title": "곧 끝남", "dates": [{"kind": "starts", "at": "2026-12-01T09:00", "until": "2026-12-20T18:00"}]}
+    ],
+    "expected": [6, 5, 3, 7, 2, 1]
+  },
+  "postings": [
+    {
+      "name": "a posting as the job list sends it",
+      "json": {"id": 8136, "isActive": true, "wantedTitle": "[공고] 서울적십자병원 정규직 간호사 &amp; 신규채용", "company": {"corpNm": "의료법인 가평의료재단 첨단선병원", "indTpCdNm": "종합 병원"}, "receiptCloseDt": "20261231", "workRegion": "(50246)  경상남도 김해시 김해대로2596번길 4-8", "empTpNm": "정규직", "postedAt": "2026-12-15T00:00:00", "expiresAt": "2026-12-31T00:00:00", "createdAt": "2026-12-15T18:01:07.648849"},
+      "expected": {"id": 8136, "title": "서울적십자병원 정규직 간호사 & 신규채용", "organization": "첨단선병원", "facility": "HOSPITAL", "region": "경남 김해시", "deadline": "2026-12-31T00:00", "openEnd": null, "postedAt": "2026-12-15T00:00", "createdAt": "2026-12-15T18:01"}
+    },
+    {
+      "name": "until it hires, in many regions",
+      "json": {"id": 8313, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "온요양병원"}, "receiptCloseDt": "채용시까지", "workRegion": "서울,부산,대구,인천", "postedAt": "2026-12-14T00:00:00", "expiresAt": null, "createdAt": "2026-12-14T12:01:00"},
+      "expected": {"id": 8313, "title": "간호사 모집", "organization": "온요양병원", "facility": "CARE_HOSPITAL", "region": "서울 외 3곳", "deadline": null, "openEnd": "채용 시까지", "postedAt": "2026-12-14T00:00", "createdAt": "2026-12-14T12:01"}
+    },
+    {
+      "name": "in the region that took in two",
+      "json": {"id": 8374, "isActive": true, "wantedTitle": "2024년 신규 및 경력직 간호사 채용공고", "company": {"corpNm": "세안종합병원"}, "receiptCloseDt": null, "workRegion": "(58642)  전남광주통합특별시 목포시 영산로 519", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8374, "title": "2024년 신규 및 경력직 간호사 채용공고", "organization": "세안종합병원", "facility": "HOSPITAL", "region": "전남광주 목포시", "deadline": null, "openEnd": "마감일 미등록", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "all year",
+      "json": {"id": 8401, "isActive": true, "wantedTitle": "간호사 상시 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "상시채용", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8401, "title": "간호사 상시 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "상시 채용", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "in words of its own",
+      "json": {"id": 8402, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "충원 시까지", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8402, "title": "간호사 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "충원 시까지", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    },
+    {
+      "name": "until a day that does not exist",
+      "json": {"id": 8403, "isActive": true, "wantedTitle": "간호사 모집", "company": {"corpNm": "듀잇병원"}, "receiptCloseDt": "20270231", "workRegion": "서울특별시 종로구 1", "postedAt": "2026-12-16T00:00:00", "expiresAt": null, "createdAt": "2026-12-16T03:20:00"},
+      "expected": {"id": 8403, "title": "간호사 모집", "organization": "듀잇병원", "facility": "HOSPITAL", "region": "서울 종로구", "deadline": null, "openEnd": "20270231", "postedAt": "2026-12-16T00:00", "createdAt": "2026-12-16T03:20"}
+    }
+  ],
+  "newPostings": {
+    "about": "Postings that are new to someone who last saw the list at [since]: added after it, and posted at most seven days before they were added, so that a source's backlog does not count.",
+    "since": "2026-12-13T20:00",
+    "cases": [
+      {"createdAt": "2026-12-15T18:01", "postedAt": "2026-12-15T00:00", "expected": true},
+      {"createdAt": "2026-12-13T18:01", "postedAt": "2026-12-13T00:00", "expected": false},
+      {"createdAt": "2026-12-14T09:01", "postedAt": "2026-12-08T00:00", "expected": true},
+      {"createdAt": "2026-12-14T09:01", "postedAt": "2026-12-07T00:00", "expected": true},
+      {"createdAt": "2026-12-14T09:01", "postedAt": "2026-12-06T00:00", "expected": false},
+      {"createdAt": "2026-12-14T09:01", "postedAt": null, "expected": true}
+    ]
+  }
+}

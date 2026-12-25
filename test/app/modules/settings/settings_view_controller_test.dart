@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -10,12 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
-class FakeApiClient extends ApiClient {
-  FakeApiClient({
-    required this.onUpdateUserSettings,
-  });
+import '../../../helpers/fake_firebase_auth.dart';
 
-  final Future<RequestResult<AppUser>> Function(bool, AlarmSettings)
+class FakeApiClient extends ApiClient {
+  FakeApiClient({required this.onUpdateUserSettings});
+
+  final Future<RequestResult<AppUser>> Function(AlarmSettings)
   onUpdateUserSettings;
 
   @override
@@ -23,34 +22,26 @@ class FakeApiClient extends ApiClient {
 
   @override
   Future<RequestResult<AppUser>> updateUserSettings(
-    bool autoAddBookmarkToCalendar,
     AlarmSettings alarmSettings,
   ) {
-    return onUpdateUserSettings(autoAddBookmarkToCalendar, alarmSettings);
+    return onUpdateUserSettings(alarmSettings);
   }
 }
 
 void main() {
+  // Parallel test runs share the system temp root; a shared box file there
+  // fails GetStorage's non-blocking lock in whichever run flushes second.
   TestWidgetsFlutterBinding.ensureInitialized();
-  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const authBoxName = 'settingsAuthServiceTestBox';
 
   setUpAll(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, (methodCall) async {
-      if (methodCall.method == 'getApplicationDocumentsDirectory') {
-        return Directory.systemTemp.path;
-      }
-      return null;
-    });
-
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (methodCall) async {
-      if (methodCall.method == 'HapticFeedback.vibrate') {
-        return null;
-      }
-      return null;
-    });
+          if (methodCall.method == 'HapticFeedback.vibrate') {
+            return null;
+          }
+          return null;
+        });
 
     await GetStorage.init(authBoxName);
   });
@@ -64,90 +55,43 @@ void main() {
 
   tearDownAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  test('toggleAutoAdd hydrates missing user before updating settings', () async {
-    bool? capturedAutoAdd;
-    AlarmSettings? capturedAlarmSettings;
+  test(
+    'toggleBookmarkNoti hydrates missing user before updating settings',
+    () async {
+      AlarmSettings? capturedAlarmSettings;
+      final auth = FakeFirebaseAuth()..signInAs('A');
+      addTearDown(auth.changes.close);
 
-    Get.put(
-      AuthService(
-        loggedInChecker: () => true,
-        currentUserLoader: () async => RequestSuccess(
-          const AppUser(
-            id: 1,
-            autoAddBookmarkToCalendar: false,
-            alarmSettings: AlarmSettings(bookmark: true),
-          ),
-        ),
-        storageFactory: (_) => GetStorage(authBoxName),
-      ),
-    );
-    Get.put<ApiClient>(
-      FakeApiClient(
-        onUpdateUserSettings: (autoAdd, alarmSettings) async {
-          capturedAutoAdd = autoAdd;
-          capturedAlarmSettings = alarmSettings;
-          return RequestSuccess(
-            AppUser(
-              id: 1,
-              autoAddBookmarkToCalendar: autoAdd,
-              alarmSettings: alarmSettings,
-            ),
-          );
-        },
-      ),
-    );
-
-    final controller = SettingsViewController();
-
-    await controller.toggleAutoAdd();
-
-    expect(capturedAutoAdd, isTrue);
-    expect(capturedAlarmSettings?.bookmark, isTrue);
-  });
-
-  test('toggleBookmarkNoti hydrates missing user before updating settings', () async {
-    bool? capturedAutoAdd;
-    AlarmSettings? capturedAlarmSettings;
-
-    Get.put(
-      AuthService(
-        loggedInChecker: () => true,
-        currentUserLoader: () async => RequestSuccess(
-          const AppUser(
-            id: 3,
-            autoAddBookmarkToCalendar: true,
-            alarmSettings: AlarmSettings(bookmark: false),
-          ),
-        ),
-        storageFactory: (_) => GetStorage(authBoxName),
-      ),
-    );
-    Get.put<ApiClient>(
-      FakeApiClient(
-        onUpdateUserSettings: (autoAdd, alarmSettings) async {
-          capturedAutoAdd = autoAdd;
-          capturedAlarmSettings = alarmSettings;
-          return RequestSuccess(
-            AppUser(
+      Get.put(
+        AuthService(
+          firebaseAuth: auth,
+          currentUserLoader: () async => RequestSuccess(
+            const AppUser(
               id: 3,
-              autoAddBookmarkToCalendar: autoAdd,
-              alarmSettings: alarmSettings,
+              autoAddBookmarkToCalendar: true,
+              alarmSettings: AlarmSettings(bookmark: false),
             ),
-          );
-        },
-      ),
-    );
+          ),
+          storageFactory: (_) => GetStorage(authBoxName),
+        ),
+      );
+      Get.put<ApiClient>(
+        FakeApiClient(
+          onUpdateUserSettings: (alarmSettings) async {
+            capturedAlarmSettings = alarmSettings;
+            return RequestSuccess(AppUser(id: 3, alarmSettings: alarmSettings));
+          },
+        ),
+      );
 
-    final controller = SettingsViewController();
+      final controller = SettingsViewController();
 
-    await controller.toggleBookmarkNoti();
+      await controller.toggleBookmarkNoti();
 
-    expect(capturedAutoAdd, isTrue);
-    expect(capturedAlarmSettings?.bookmark, isTrue);
-  });
+      expect(capturedAlarmSettings?.bookmark, isTrue);
+    },
+  );
 }

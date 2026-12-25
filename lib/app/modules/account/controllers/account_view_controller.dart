@@ -1,14 +1,27 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/account/widgets/account_bottom_modal.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class AccountViewController extends GetxController {
   final AuthService _authService = Get.find<AuthService>();
-  String get providerName => _authService.getLastUsedProvider().displayName;
+
+  /// The service the member signs in with.
+  SocialProvider get provider => _authService.getLastUsedProvider();
+
+  /// The profile kept on screen while its account logs out or withdraws:
+  /// the app restarts once that is done, and the screen goes with it as it
+  /// was, rather than showing the profile gone just before.
+  final Rxn<AppUser> _leavingUser = Rxn();
+
+  AppUser? get _user => _leavingUser.value ?? _authService.appUser;
 
   @override
   void onInit() {
@@ -21,14 +34,15 @@ class AccountViewController extends GetxController {
     await Get.find<ApiClient>().getCurrentUser();
   }
 
-  String getUserName() {
-    return _authService.appUser?.nickname ?? '불러오지 못했어요 :(';
-  }
+  /// Null until the profile loads.
+  String? get nickname => _user?.nickname;
+
+  /// The address of the signed-in account; null until the profile loads.
+  String? get email => _user?.email;
 
   void onUserNameEditButtonClicked() {
-    showModalBottomSheet(
+    showDuitBottomSheet(
       context: Get.context!,
-      isScrollControlled: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -36,47 +50,67 @@ class AccountViewController extends GetxController {
     );
   }
 
-  Future<bool> setUserName(String newName) async {
-    var result = await Get.find<ApiClient>().updateCurrentUserNickname(
-      newName.trim(),
-    );
-    return result is RequestSuccess;
-  }
-
-  Future<bool> isNicknameAvailable(String nickname) async {
-    return await Get.find<ApiClient>().isNicknameAvailable(nickname)
-        is RequestSuccess;
-  }
-
-  String getAccountId() {
-    return _authService.appUser?.email ?? '불러오지 못했어요 :(';
+  /// Changes the nickname to [newName]. Returns why it could not, or null once
+  /// it is done.
+  Future<String?> changeNickname(String newName) async {
+    final api = Get.find<ApiClient>();
+    final checked = await api.isNicknameAvailable(newName);
+    if (checked is RequestFail) {
+      return checked.serverFail?.message ?? '이 닉네임은 사용할 수 없어요';
+    }
+    final changed = await api.updateCurrentUserNickname(newName);
+    // One that failed may have gone through without its answer.
+    unawaited(fetchUser());
+    if (changed is RequestFail) {
+      return changed.serverFail?.message ?? '닉네임을 변경하지 못했어요';
+    }
+    return null;
   }
 
   Future<void> logout() async {
-    Get.dialog(
-      AccountDialog(
-        title: '로그아웃',
-        content: '로그아웃 하시겠습니까?',
+    showDialog<void>(
+      context: Get.context!,
+      barrierColor: Colors.black.withValues(alpha: .32),
+      builder: (_) => AccountDialog(
+        title: '로그아웃할까요?',
+        content: '로그아웃하면 이 기기로 알림이 오지 않아요.',
         actionText: '로그아웃',
-        action: () async {
+        action: () => _leave(() async {
           await _authService.logout();
           AppUtils.resetApp();
-        },
+          return true;
+        }),
       ),
     );
   }
 
   Future<void> withdraw() async {
-    Get.dialog(
-      AccountDialog(
-        title: '회원 탈퇴',
-        content: '탈퇴 하시겠습니까?\n이 작업은 복구할 수 없습니다.',
-        actionText: '탈퇴',
-        action: () async {
-          bool success = await _authService.withdraw();
+    showDialog<void>(
+      context: Get.context!,
+      barrierColor: Colors.black.withValues(alpha: .32),
+      builder: (_) => AccountDialog(
+        title: '정말 탈퇴할까요?',
+        content: '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요.',
+        actionText: '탈퇴하기',
+        action: () => _leave(() async {
+          final success = await _authService.withdraw();
           if (success) AppUtils.resetApp();
-        },
+          return success;
+        }),
       ),
     );
+  }
+
+  /// Runs [change], which logs the account out of the app, with its profile
+  /// kept on screen. One that does not go through lets the profile follow the
+  /// account again.
+  Future<bool> _leave(Future<bool> Function() change) async {
+    _leavingUser.value = _authService.appUser;
+    var done = false;
+    try {
+      return done = await change();
+    } finally {
+      if (!done) _leavingUser.value = null;
+    }
   }
 }

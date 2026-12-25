@@ -32,8 +32,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-
-        manifestPlaceholders["NATIVE_APP_KEY"] = "5b75899fba79dc8e1651fa8c98ba12f8"
     }
 
     signingConfigs {
@@ -64,6 +62,10 @@ android {
     }
 }
 
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android's own is a stub in unit tests.
+}
 
 flutter {
     source = "../.."

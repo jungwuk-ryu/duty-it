@@ -1,10 +1,14 @@
 import 'dart:math';
 
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/widgets/app_asset_icon.dart';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/calendar/controllers/date_selection_modal_controller.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
 import 'package:get/get.dart';
@@ -36,7 +40,10 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
 
   @override
   Widget build(BuildContext context) {
-    final double itemExtent = 50;
+    final itemExtent = max(
+      50.0,
+      MediaQuery.textScalerOf(context).scale(16) * 1.6 + 4,
+    );
     final int startYear = 2000;
 
     return Padding(
@@ -55,7 +62,7 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.black,
+                    color: context.colors.text,
                   ),
                 ),
               ),
@@ -63,10 +70,10 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                 alignment: Alignment.centerRight,
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
-                  onTap: () => Get.back(),
-                  child: Image.asset(
-                    Assets.icons.close.path,
-                    color: AppColors.g05,
+                  onTap: () => AppUtils.back(),
+                  child: AppAssetIcon(
+                    asset: Assets.icons.close.path,
+                    color: context.colors.muted,
                     width: 40,
                     height: 40,
                   ),
@@ -108,17 +115,21 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                                       controller.selectedYear == year;
                                   return AnimatedDefaultTextStyle(
                                     style: TextStyle(
+                                      // Replaces the theme's style, font and
+                                      // all.
+                                      fontFamily: FontFamily.pretendard,
                                       color: selected
-                                          ? AppColors.black
-                                          : AppColors.g05,
+                                          ? context.colors.text
+                                          : context.colors.muted,
                                       fontSize: selected ? 16 : 14,
                                       fontWeight: FontWeight.w600,
                                       height: 1.60,
                                     ),
                                     duration: Duration(milliseconds: 100),
-                                    child: Text(
-                                      '$year년',
-                                      textAlign: TextAlign.center,
+                                    // On one line, however large.
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('$year년'),
                                     ),
                                   );
                                 }),
@@ -150,17 +161,18 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                                       controller.selectedMonth == i + 1;
                                   return AnimatedDefaultTextStyle(
                                     style: TextStyle(
+                                      fontFamily: FontFamily.pretendard,
                                       color: selected
-                                          ? AppColors.black
-                                          : AppColors.g05,
+                                          ? context.colors.text
+                                          : context.colors.muted,
                                       fontSize: selected ? 16 : 14,
                                       fontWeight: FontWeight.w600,
                                       height: 1.60,
                                     ),
                                     duration: Duration(milliseconds: 100),
-                                    child: Text(
-                                      '${i + 1}월',
-                                      textAlign: TextAlign.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('${i + 1}월'),
                                     ),
                                   );
                                 }),
@@ -178,7 +190,7 @@ class _DateSelectionBottomModalState extends State<DateSelectionBottomModal> {
                   child: IgnorePointer(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: AppColors.g07.withAlpha(37),
+                        color: context.colors.secondaryText.withAlpha(37),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       width: double.infinity,
