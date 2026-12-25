@@ -19,6 +19,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/duit_scroll_edge_blur.dart';
 import 'package:duty_it/app/widgets/fluid_route_transition.dart';
+import 'package:duty_it/app/widgets/size_reporter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -541,7 +542,7 @@ class _AssistantViewState extends State<AssistantView> {
               top: 0,
               child: FluidEntrance(
                 order: 0,
-                child: _SizeReporter(
+                child: SizeReporter(
                   onHeight: (height) {
                     final extent = height - media.padding.top;
                     if ((extent - _headerHeight).abs() < .5) return;
@@ -618,7 +619,7 @@ class _AssistantViewState extends State<AssistantView> {
                                 ),
                               ),
                             ),
-                          _SizeReporter(
+                          SizeReporter(
                             onHeight: (height) {
                               if ((height - _composerHeight).abs() < .5) return;
                               setState(() => _composerHeight = height);
@@ -1187,42 +1188,5 @@ class _PresenceState extends State<_Presence>
       },
       child: widget.child,
     );
-  }
-}
-
-/// Tells its height once laid out, when it changes.
-class _SizeReporter extends SingleChildRenderObjectWidget {
-  const _SizeReporter({required this.onHeight, required super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSizeReporter(onHeight);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderSizeReporter renderObject,
-  ) {
-    renderObject.onHeight = onHeight;
-  }
-}
-
-class _RenderSizeReporter extends RenderProxyBox {
-  _RenderSizeReporter(this.onHeight);
-
-  ValueChanged<double> onHeight;
-  double? _reported;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (_reported == height) return;
-    _reported = height;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (attached) onHeight(height);
-    });
   }
 }
