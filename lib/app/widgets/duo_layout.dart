@@ -17,6 +17,7 @@ class DuoLayoutData {
     this.reduceTransparency = false,
     this.contentBounds = Rect.zero,
     this.layoutMargins = EdgeInsets.zero,
+    this.bottomInset,
   });
 
   final bool isDuo;
@@ -27,6 +28,9 @@ class DuoLayoutData {
   final Rect contentBounds;
   final EdgeInsets layoutMargins;
 
+  /// The window's own safe area at the bottom, if the host tells it.
+  final double? bottomInset;
+
   DuoLayoutData withContentBounds(Rect bounds) => DuoLayoutData(
     isDuo: isDuo,
     verticalBarEdge: verticalBarEdge,
@@ -35,7 +39,21 @@ class DuoLayoutData {
     reduceTransparency: reduceTransparency,
     contentBounds: bounds,
     layoutMargins: layoutMargins,
+    bottomInset: bottomInset,
   );
+
+  /// UIKit counts our bottom bar as safe area too, so that videos in picture
+  /// in picture stay off it. Pages keep to the window's own.
+  MediaQueryData withoutBottomBar(MediaQueryData media) {
+    final own = bottomInset;
+    if (own == null || media.viewPadding.bottom <= own) return media;
+    return media.copyWith(
+      padding: media.padding.copyWith(
+        bottom: math.max(0.0, own - media.viewInsets.bottom),
+      ),
+      viewPadding: media.viewPadding.copyWith(bottom: own),
+    );
+  }
 
   /// UIKit margins include safe areas and can differ on either side of Duo.
   /// Existing pages already inset content by 16pt and top controls by 8pt;
@@ -190,6 +208,7 @@ class _DuoLayoutState extends State<DuoLayout> with WidgetsBindingObserver {
                     margin('right'),
                     margin('bottom'),
                   ),
+                  bottomInset: (event['bottomInset'] as num?)?.toDouble(),
                 );
               });
             },
@@ -241,8 +260,8 @@ class _DuoLayoutState extends State<DuoLayout> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final androidFolds = media.displayFeatures.where(
+    final window = MediaQuery.of(context);
+    final androidFolds = window.displayFeatures.where(
       (feature) =>
           feature.type == ui.DisplayFeatureType.hinge ||
           (feature.type == ui.DisplayFeatureType.fold &&
@@ -255,6 +274,7 @@ class _DuoLayoutState extends State<DuoLayout> with WidgetsBindingObserver {
                 .map((f) => f.bounds)
                 .toList(growable: false),
           );
+    final media = data.withoutBottomBar(window);
     return MediaQuery(
       // Keep hardware viewPadding and the full-bleed canvas unchanged. Only
       // foreground SafeArea consumers receive the additional layout spacing.

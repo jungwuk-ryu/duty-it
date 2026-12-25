@@ -1,4 +1,5 @@
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,6 +133,39 @@ void main() {
     expect(find.byType(BottomBarSafeArea), findsOneWidget);
     expect(told, [bar, const Rect.fromLTRB(0, 720, 390, 810)]);
   });
+
+  testWidgets('the bar stays put while iOS counts it as safe area', (
+    tester,
+  ) async {
+    const layout = MethodChannel('com.dutyit.app/layout');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          ..setMockMethodCallHandler(layout, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(layout, null));
+    phone(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => DuoLayout(child: child!),
+        home: page(),
+      ),
+    );
+    tester.binding.channelBuffers.push(
+      layout.name,
+      const StandardMethodCodec().encodeSuccessEnvelope({'bottomInset': 34.0}),
+      (_) {},
+    );
+    await tester.pump();
+    final area = tester.getRect(find.byType(BottomBarSafeArea));
+    expect(area, const Rect.fromLTRB(0, 740, 390, 844));
+
+    const insets = FakeViewPadding(top: 47, bottom: 34 + 70);
+    tester.view
+      ..viewPadding = insets
+      ..padding = insets;
+    await tester.pump();
+    expect(tester.getRect(find.byType(BottomBarSafeArea)), area);
+    expect(told, [bar]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('works as a plain SafeArea where the system takes no requests', (
     tester,

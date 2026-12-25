@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
@@ -91,6 +92,57 @@ void main() {
       expect(padding.top, 62);
       expect(padding.bottom, 0);
     },
+  );
+
+  testWidgets(
+    'pages keep to the window inset when UIKit counts the bottom bar in',
+    (tester) async {
+      const channel = MethodChannel('com.dutyit.app/layout');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      addTearDown(tester.view.reset);
+      Future<(double, double)> insets({
+        required double safeArea,
+        double keyboard = 0,
+      }) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..viewPadding = FakeViewPadding(top: 47, bottom: safeArea)
+          ..viewInsets = FakeViewPadding(bottom: keyboard)
+          ..padding = FakeViewPadding(
+            top: 47,
+            bottom: math.max(0, safeArea - keyboard),
+          );
+        await tester.pump();
+        final media = MediaQuery.of(tester.element(find.byType(Placeholder)));
+        expect(media.padding.top, 47);
+        expect(media.viewPadding.top, 47);
+        expect(media.viewInsets.bottom, keyboard);
+        return (media.padding.bottom, media.viewPadding.bottom);
+      }
+
+      await tester.pumpWidget(
+        const MaterialApp(home: DuoLayout(child: Placeholder())),
+      );
+      expect(await insets(safeArea: 34), (34, 34));
+
+      tester.binding.channelBuffers.push(
+        channel.name,
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'isDuo': false,
+          'bottomInset': 34.0,
+        }),
+        (_) {},
+      );
+      await tester.pump();
+      expect(await insets(safeArea: 34), (34, 34));
+      expect(await insets(safeArea: 34 + 70), (34, 34));
+      expect(await insets(safeArea: 34 + 70, keyboard: 336), (0, 34));
+      expect(await insets(safeArea: 34 + 70, keyboard: 10), (24, 34));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
   test('side toolbar geometry ignores obstructions on the opposite edge', () {
