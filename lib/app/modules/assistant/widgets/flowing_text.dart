@@ -54,13 +54,15 @@ List<String> markdownChunks(String text) {
   final chunks = <String>[];
   final lines = text.split('\n');
   final buffer = <String>[];
-  var fenced = false;
+  String? fence;
   for (final line in lines) {
     final trimmed = line.trimLeft();
-    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
-      fenced = !fenced;
+    if (fence == null) {
+      fence = MarkdownParser.fence(trimmed);
+    } else if (trimmed.startsWith(fence)) {
+      fence = null;
     }
-    if (!fenced && line.trim().isEmpty) {
+    if (fence == null && line.trim().isEmpty) {
       if (buffer.isNotEmpty) {
         chunks.add(buffer.join('\n'));
         buffer.clear();
@@ -143,15 +145,13 @@ class _MarkdownRenderer {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
+                    _ListMark(
+                      ordered ? '${start + index}.' : '•',
                       width: ordered ? 12.0 + digits * 9 : 18,
-                      child: Text(
-                        ordered ? '${start + index}.' : '•',
-                        style: style.body.copyWith(
-                          color: ordered ? colors.secondary : colors.muted,
-                          fontWeight: ordered ? FontWeight.w600 : null,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                      style: style.body.copyWith(
+                        color: ordered ? colors.secondary : colors.muted,
+                        fontWeight: ordered ? FontWeight.w600 : null,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Expanded(
@@ -358,10 +358,12 @@ class _MarkdownRenderer {
       while (cursor < text.length) {
         final fromEnd = remaining - cursor;
         final opacity = fade.opacityAt(fromEnd - 1);
-        // Characters that share an opacity step go together.
+        // Characters that share an opacity step go together, and an emoji
+        // is never cut in two: its halves are not text on their own.
         var next = cursor + 1;
         while (next < text.length &&
-            fade.opacityAt(remaining - next - 1) == opacity) {
+            (fade.opacityAt(remaining - next - 1) == opacity ||
+                CharacterRange.at(text, next).isNotEmpty)) {
           next++;
         }
         spans.add(
@@ -429,6 +431,27 @@ class _Fade {
     final step = (fromEnd * steps ~/ count) + 1;
     final base = step / (steps + 1);
     return (base + (1 - base) * settled).clamp(0.0, 1.0);
+  }
+}
+
+/// The number or dot before a list's item. Its room grows with the text, so
+/// that a number stays on one line.
+class _ListMark extends StatelessWidget {
+  const _ListMark(this.mark, {required this.width, required this.style});
+
+  final String mark;
+
+  /// The room in text of the usual size.
+  final double width;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = style.fontSize ?? 15;
+    return SizedBox(
+      width: width * MediaQuery.textScalerOf(context).scale(size) / size,
+      child: Text(mark, style: style),
+    );
   }
 }
 
@@ -632,15 +655,12 @@ class _FlowingTextState extends State<FlowingText>
     if (backlog > 0) widget.onRevealed?.call();
   }
 
-  /// The text shown so far, not splitting a character in two.
+  /// The text shown so far, not splitting a character in two, not even an
+  /// emoji put together from several.
   String get _visible {
     final text = widget.text;
-    var end = _shown.floor().clamp(0, text.length);
-    if (end > 0 && end < text.length) {
-      final unit = text.codeUnitAt(end - 1);
-      if (unit >= 0xD800 && unit <= 0xDBFF) end++;
-    }
-    return text.substring(0, end);
+    final end = _shown.floor().clamp(0, text.length);
+    return CharacterRange.at(text, 0, end).current;
   }
 
   @override

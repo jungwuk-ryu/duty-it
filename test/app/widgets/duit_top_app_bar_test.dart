@@ -4,6 +4,8 @@ import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/shown_text.dart';
+
 void main() {
   group('a tab app bar', () {
     const statusBar = 47.0;
@@ -92,5 +94,31 @@ void main() {
       await pull.up();
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets("the bar's name stays whole in larger text", (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              DuitTopAppBarSliver(
+                child: DuitTopAppBar(
+                  showNotifications: true,
+                  hasNewNotification: false,
+                  onNotificationsTap: () {},
+                  onMenuTap: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(drawnWhole(tester, find.text('듀잇')), isTrue);
   });
 }

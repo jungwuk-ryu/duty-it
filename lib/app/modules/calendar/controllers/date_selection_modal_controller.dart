@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -17,21 +18,14 @@ class DateSelectionModalController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    baseDate = DateUtils.dateOnly(
-      _calViewController.currentDate,
-    ).copyWith(day: 1);
+    baseDate = DateUtils.dateOnly(_calViewController.currentDate)
+        .copyWith(day: 1);
     selectedMonth = baseDate.month;
     selectedYear = baseDate.year;
   }
 
   void closeAndApply() {
-    Get.back();
-    var pagingController = _calViewController.pageController;
-
-    var currentPage = pagingController.page?.round() ?? CalendarViewController.initPage;
-    var newDateTime = DateTime(selectedYear, selectedMonth);
-    var monthDiff = DateUtils.monthDelta(newDateTime, baseDate);
-
-    pagingController.jumpToPage(currentPage - monthDiff);
+    AppUtils.back();
+    _calViewController.showMonth(DateTime(selectedYear, selectedMonth));
   }
 }

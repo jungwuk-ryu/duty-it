@@ -2,6 +2,7 @@ import 'package:device_calendar_plus/device_calendar_plus.dart' as device;
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/event_actions.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +48,7 @@ abstract final class DeviceCalendarSave {
   }) async {
     bool away() => !(stillThere?.call() ?? true);
     const declined = DeviceCalendarSaveResult(DeviceCalendarOutcome.declined);
-    final object = '$noun${_objectParticle(noun)}';
+    final object = '$noun${KoreanParticle.object(noun)}';
     try {
       final service = Get.find<CalendarService>();
       if (!await service.requestPermission()) {
@@ -138,14 +139,6 @@ abstract final class DeviceCalendarSave {
   /// Opens an entry [save] made, in the phone's calendar.
   static Future<void> show(String eventId) =>
       Get.find<CalendarService>().showEventModal(eventId);
-
-  /// 을 after a final consonant, 를 after a vowel.
-  static String _objectParticle(String noun) {
-    if (noun.isEmpty) return '을';
-    final last = noun.codeUnitAt(noun.length - 1);
-    if (last < 0xAC00 || last > 0xD7A3) return '을';
-    return (last - 0xAC00) % 28 == 0 ? '를' : '을';
-  }
 }
 
 class _CalendarPicker extends StatefulWidget {
@@ -187,52 +180,52 @@ class _CalendarPickerState extends State<_CalendarPicker> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '캘린더에 추가',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              widget.draft.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${_date(widget.draft.start)} – ${_date(widget.draft.end)} (KST)',
-              style: TextStyle(fontSize: 12, color: context.colors.muted),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              '저장할 캘린더',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
             Flexible(
+              // What it says of the event scrolls too: in large text that
+              // alone can fill the sheet, with no room for the calendars.
               child: ListView(
                 shrinkWrap: true,
-                children: widget.calendars
-                    .map(
-                      (calendar) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        selected: _selected == calendar.id,
-                        selectedColor: context.colors.accent,
-                        leading: const Icon(Icons.calendar_month_outlined),
-                        title: Text(calendar.name),
-                        subtitle: _accountLabel(calendar) == null
-                            ? null
-                            : Text(_accountLabel(calendar)!),
-                        trailing: Icon(
-                          _selected == calendar.id
-                              ? Icons.check_circle_rounded
-                              : Icons.circle_outlined,
-                        ),
-                        onTap: () => setState(() => _selected = calendar.id),
+                children: [
+                  const Text(
+                    '캘린더에 추가',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.draft.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${_date(widget.draft.start)} – ${_date(widget.draft.end)} (KST)',
+                    style: TextStyle(fontSize: 12, color: context.colors.muted),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    '저장할 캘린더',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final calendar in widget.calendars)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      selected: _selected == calendar.id,
+                      selectedColor: context.colors.accent,
+                      leading: const Icon(Icons.calendar_month_outlined),
+                      title: Text(calendar.name),
+                      subtitle: _accountLabel(calendar) == null
+                          ? null
+                          : Text(_accountLabel(calendar)!),
+                      trailing: Icon(
+                        _selected == calendar.id
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
                       ),
-                    )
-                    .toList(),
+                      onTap: () => setState(() => _selected = calendar.id),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 12),

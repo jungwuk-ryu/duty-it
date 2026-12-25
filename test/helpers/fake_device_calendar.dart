@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:device_calendar_plus/device_calendar_plus.dart';
 
 class FakeDeviceCalendar implements DeviceCalendar {
@@ -51,6 +53,23 @@ class FakeDeviceCalendar implements DeviceCalendar {
       isRecurring: false,
     );
     return id;
+  }
+
+  /// The events shown, by their IDs. Each stays up until [closeEvent].
+  final shown = <String>[];
+  Completer<void>? _open;
+  void closeEvent() => _open?.complete();
+
+  @override
+  Future<void> showEventModal(String id) async {
+    if (!events.containsKey(InstanceIdParser.parse(id).eventId)) {
+      throw const DeviceCalendarException(
+        errorCode: DeviceCalendarError.notFound,
+        message: 'no such event',
+      );
+    }
+    shown.add(id);
+    await (_open = Completer<void>()).future;
   }
 
   @override

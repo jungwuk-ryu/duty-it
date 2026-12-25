@@ -4,6 +4,7 @@ import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
 /// The top of the chat: a way out, the assistant's name with what is left
@@ -294,6 +295,8 @@ class _ToastPill extends StatelessWidget {
                     minimumSize: const Size(44, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     textStyle: const TextStyle(
+                      // A button's own style replaces the theme's font.
+                      fontFamily: FontFamily.pretendard,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -347,6 +350,7 @@ class ScrollDownButton extends StatelessWidget {
               child: Semantics(
                 button: true,
                 label: writing ? '맨 아래로, 답을 쓰는 중' : '맨 아래로',
+                onTap: onPressed,
                 child: ExcludeSemantics(
                   child: GestureDetector(
                     onTap: onPressed,

@@ -211,6 +211,13 @@ class AssistantChatController extends GetxController
   DateTime? _pausedAt;
   final _ratings = <ChatTurn, int>{};
 
+  /// The answers whose rating is on its way to the server.
+  final _rating = <ChatTurn>{};
+
+  /// The answers rated since the page of the history coming now was asked
+  /// for, or being rated then: the page may not have those ratings.
+  final _justRated = <ChatTurn>{};
+
   static final _random = Random.secure();
   static const _alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -320,6 +327,7 @@ class AssistantChatController extends GetxController
 
   Future<void> _loadLatest() async {
     if (isEmpty) historyState.value = HistoryState.loading;
+    _justRated.retainAll(_rating);
     final result = await _guard(() => backend.history(size: pageSize));
     if (isClosed) return;
     switch (result) {
@@ -380,7 +388,8 @@ class AssistantChatController extends GetxController
           } else {
             existing.absorb(item);
           }
-        } else if (existing.feedback != item.feedback) {
+        } else if (existing.feedback != item.feedback &&
+            !_justRated.contains(existing)) {
           existing.setFeedback(item.feedback);
         }
       }
@@ -663,16 +672,18 @@ class AssistantChatController extends GetxController
   }
 
   /// Takes back a question the server would not take, and puts it back
-  /// where it was typed.
+  /// where it was typed, before what has been typed there since.
   void _withdraw(ChatTurn turn) {
     recent.remove(turn);
     if (pinned.value == turn) pinned.value = null;
-    if (composer.text.trim().isEmpty) {
-      composer.value = TextEditingValue(
-        text: turn.userText,
-        selection: TextSelection.collapsed(offset: turn.userText.length),
-      );
-    }
+    final since = composer.text;
+    final text = since.trim().isEmpty
+        ? turn.userText
+        : '${turn.userText}\n$since';
+    composer.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 
   /// Follows the answer the server is busy with, asked elsewhere.
@@ -825,11 +836,14 @@ class AssistantChatController extends GetxController
     final previous = turn.feedback;
     final attempt = (_ratings[turn] ?? 0) + 1;
     _ratings[turn] = attempt;
+    _rating.add(turn);
+    _justRated.add(turn);
     turn.setFeedback(feedback);
     final result = await _guard(
       () => backend.rate(turnId, feedback: feedback, reason: reason),
     );
     if (isClosed || _ratings[turn] != attempt) return;
+    _rating.remove(turn);
     if (result is RequestFail) {
       turn.setFeedback(previous);
       _toast('평가를 보내지 못했어요. 잠시 후 다시 눌러 주세요.');

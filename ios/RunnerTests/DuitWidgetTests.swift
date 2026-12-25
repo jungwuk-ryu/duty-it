@@ -118,6 +118,7 @@ final class DuitWidgetTests: XCTestCase {
       XCTAssertEqual(posting.facility.rawValue, text(expected, "facility"))
       XCTAssertEqual(posting.place, text(expected, "region"))
       XCTAssertEqual(wall(posting.deadline), expected["deadline"] as? String)
+      XCTAssertEqual(posting.openEnd, expected["openEnd"] as? String)
       XCTAssertEqual(wall(posting.postedAt), expected["postedAt"] as? String)
       XCTAssertEqual(wall(posting.createdAt), expected["createdAt"] as? String)
     }
@@ -315,6 +316,16 @@ final class DuitWidgetTests: XCTestCase {
       DuitJobsSeen(regions: [], facilities: [.careHospital], at: at("2026-12-16T09:00")),
     ]
     XCTAssertEqual(face(postings, seen: elsewhere).lead, .new(count: "3"))
+  }
+
+  /// What an older version kept does not say how an undated posting closes.
+  func testKeptPostingsWithoutAnOpenEndSayNothingOfIt() throws {
+    let kept = try JSONEncoder().encode(posting(1, created: "2026-12-16T03:00", closes: nil))
+    var json = try XCTUnwrap(JSONSerialization.jsonObject(with: kept) as? [String: Any])
+    XCTAssertEqual(json.removeValue(forKey: "openEnd") as? String, "채용 시까지")
+    let old = try JSONDecoder().decode(
+      DuitWidgetPosting.self, from: JSONSerialization.data(withJSONObject: json))
+    XCTAssertEqual(face(result([old])).rows.map(\.until), [""])
   }
 
   func testWithNothingNewTheNextToCloseShow() {

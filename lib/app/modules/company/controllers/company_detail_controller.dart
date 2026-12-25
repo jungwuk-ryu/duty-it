@@ -6,10 +6,11 @@ import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
+import 'package:duty_it/app/core/utils/map_search.dart';
 import 'package:duty_it/app/services/company_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,8 +45,11 @@ class CompanyDetailController extends GetxController {
   PagingState<String?, Rx<JobPosting>> get jobs => _jobs.value;
 
   int _jobsGeneration = 0;
+  final _jobBookmarkChanges = BookmarkChanges();
 
   CompanyService get service => _service();
+
+  StreamSubscription<CompanyBookmarkChange>? _bookmarkChanges;
 
   /// The company pages open now. Each keeps its own copies of postings.
   static final _open = <CompanyDetailController>{};
@@ -62,6 +66,11 @@ class CompanyDetailController extends GetxController {
   void onInit() {
     super.onInit();
     _open.add(this);
+    // Also undone from the message a removal leaves, or changed on another
+    // page.
+    _bookmarkChanges = service.changes.listen((change) {
+      if (change.company.id == id) _showBookmark(change.isBookmarked);
+    });
     unawaited(
       FirebaseAnalytics.instance
           .logSelectContent(contentType: 'company', itemId: '$id')
@@ -78,6 +87,7 @@ class CompanyDetailController extends GetxController {
   @override
   void onClose() {
     _open.remove(this);
+    unawaited(_bookmarkChanges?.cancel());
     super.onClose();
   }
 
@@ -149,6 +159,7 @@ class CompanyDetailController extends GetxController {
 
   Future<void> _fetchJobs(int generation) async {
     final cursor = jobs.keys?.lastOrNull;
+    _jobBookmarkChanges.restart();
     _jobs.value = jobs.copyWith(isLoading: true, error: null);
     RequestResult<JobPostingsResponse> result;
     try {
@@ -185,7 +196,7 @@ class CompanyDetailController extends GetxController {
         ...?jobs.pages,
         [
           for (final job in own)
-            if (shown.add(job.id)) job.obs,
+            if (shown.add(job.id)) _jobBookmarkChanges.job(job).obs,
         ],
       ],
       keys: [...?jobs.keys, response.pageInfo.nextCursor],
@@ -198,6 +209,7 @@ class CompanyDetailController extends GetxController {
 
   /// A posting bookmarked elsewhere, so this list shows it too.
   void applyJobBookmark(int jobId, bool isBookmarked) {
+    _jobBookmarkChanges.add(jobId, isBookmarked);
     for (final jobRx in jobs.items ?? const <Rx<JobPosting>>[]) {
       if (jobRx.value.id == jobId) {
         jobRx.value = jobRx.value.copyWith(isBookmarked: isBookmarked);
@@ -206,15 +218,19 @@ class CompanyDetailController extends GetxController {
   }
 
   Future<void> toggleBookmark() async {
-    final before = service.isBookmarked(company.value);
     final now = await service.toggleBookmark(company.value, offerAlert: false);
-    if (now == null || isClosed) return;
-    final count = company.value.bookmarkCount;
-    company.value = company.value.copyWith(
+    if (now != null && !isClosed) _showBookmark(now);
+  }
+
+  /// The count came with whether the user is in it, so it changes only when
+  /// that does.
+  void _showBookmark(bool now) {
+    final shown = company.value;
+    if (now == shown.isBookmarked) return;
+    final count = shown.bookmarkCount;
+    company.value = shown.copyWith(
       isBookmarked: now,
-      bookmarkCount: count == null || now == before
-          ? count
-          : math.max(0, count + (now ? 1 : -1)),
+      bookmarkCount: count == null ? null : math.max(0, count + (now ? 1 : -1)),
     );
   }
 
@@ -230,25 +246,7 @@ class CompanyDetailController extends GetxController {
   Future<void> openMap() async {
     final address = CompanyText.address(company.value);
     if (address.isEmpty) return;
-    final naver = Uri.https('map.naver.com', '/p/search/$address');
-    final native = kIsWeb
-        ? naver
-        : switch (defaultTargetPlatform) {
-            TargetPlatform.android => Uri(
-              scheme: 'geo',
-              path: '0,0',
-              query: 'q=${Uri.encodeComponent(address)}',
-            ),
-            TargetPlatform.iOS || TargetPlatform.macOS => Uri.https(
-              'maps.apple.com',
-              '/',
-              {'q': address},
-            ),
-            _ => naver,
-          };
-    if (await _launch(native, LaunchMode.externalApplication)) return;
-    if (await _launch(naver, LaunchMode.inAppBrowserView)) return;
-    AppUtils.showSnackBar('지도에서 주소를 열지 못했어요.');
+    await MapSearch.open(address);
   }
 
   static Future<bool> _launch(Uri uri, LaunchMode mode) async {

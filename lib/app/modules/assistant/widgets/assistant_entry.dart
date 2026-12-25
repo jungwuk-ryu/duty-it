@@ -133,19 +133,22 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
     });
   }
 
+  void _press() {
+    _wake(const Duration(seconds: 4));
+    widget.onPressed();
+  }
+
   @override
   Widget build(BuildContext context) {
     const extent = AssistantEntryButton.extent;
     return Semantics(
       button: true,
       label: '듀잇 AI 열기',
+      onTap: _press,
       child: ExcludeSemantics(
         child: Pressable(
           scale: .9,
-          onTap: () {
-            _wake(const Duration(seconds: 4));
-            widget.onPressed();
-          },
+          onTap: _press,
           child: FadeTransition(
             opacity: _opacity,
             child: ScaleTransition(

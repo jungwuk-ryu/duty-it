@@ -7,12 +7,12 @@ import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:duty_it/app/services/volunteer_bookmarks.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -118,7 +118,7 @@ class VolunteerDetailController extends GetxController {
     final organization = program.organization;
     if (organization.id <= 0) return;
     if (organizationContext == organization.id) {
-      Get.back();
+      AppUtils.back();
       return;
     }
     Get.toNamed(
@@ -313,24 +313,7 @@ class VolunteerDetailController extends GetxController {
   }
 
   /// Calls the organization's own number.
-  Future<void> call(String phone) async {
-    final number = dialableNumber(phone);
-    if (number == null) {
-      AppUtils.showSnackBar('전화를 걸 수 없는 번호예요.');
-      return;
-    }
-    await _launch(Uri(scheme: 'tel', path: number), LaunchMode.platformDefault);
-  }
-
-  /// The digits of [phone] a dialer takes, or null when it is no number.
-  @visibleForTesting
-  static String? dialableNumber(String phone) {
-    final number = phone.replaceAll(RegExp(r'[^0-9+]'), '');
-    final digits = number.replaceAll('+', '');
-    if (digits.length < 7 || digits.length > 15) return null;
-    if (number.lastIndexOf('+') > 0) return null;
-    return number;
-  }
+  Future<void> call(String phone) => PhoneCall.to(phone);
 
   Future<void> _launch(Uri uri, LaunchMode mode) async {
     try {

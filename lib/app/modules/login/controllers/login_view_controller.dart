@@ -90,6 +90,9 @@ class LoginViewController extends GetxController {
               name: "login_fail",
               parameters: {'provider': provider.displayName},
             );
+            // Firebase has the account signed in by now. Left at that, the app
+            // would show it as logged in, with no way to log in again.
+            await service.logout();
           }
         case SocialLoginFail r:
           AppUtils.showSnackBar(r.reason);

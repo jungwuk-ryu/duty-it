@@ -18,8 +18,9 @@ class _Settings extends SettingsViewController {
   final name = RxnString();
   final include = true.obs;
   final theme = ThemeMode.light.obs;
+  final signedIn = false.obs;
   @override
-  bool get isSignedIn => false;
+  bool get isSignedIn => signedIn.value;
   @override
   String? get accountName => name.value;
   @override

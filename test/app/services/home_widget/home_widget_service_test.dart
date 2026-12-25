@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
@@ -28,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
+import '../../../helpers/app_directories.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 
 const _channel = MethodChannel('test/widgets');
@@ -332,6 +334,7 @@ void main() {
       const JobFilter(careerFilters: {JobCareerFilter.entry}),
       at: now,
     );
+    service.jobsSeen(const JobFilter(shifts: {ShiftTime.day}), at: now);
     final seen = sent.where((call) => call.method == 'jobsSeen');
     expect(seen.single.arguments, {
       'at': '2026-12-16T01:00:00.000Z',
@@ -485,6 +488,19 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 1600));
     expect(offers.single.kind, HomeWidgetKind.newJobs);
     expect(offers.single.regions, {WorkRegion.busan});
+    // Which the widget follows without a kind of employer of its own.
+    expect(offers.single.facilities, {FacilityType.hospital});
+  });
+
+  test('offers it for the kinds of employers the filter names', () async {
+    final service = start()..markNavigationReady();
+    await settle();
+    service.onJobFilterApplied(
+      const JobFilter(facilityTypes: {FacilityType.careHospital}),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    expect(offers.single.regions, isEmpty);
+    expect(offers.single.facilities, {FacilityType.careHospital});
   });
 
   test('reports widgets added and removed, by kind and size alone', () async {
@@ -528,6 +544,33 @@ void main() {
       'regions': 'SEOUL',
       'facilities': 'HOSPITAL',
     });
+  });
+
+  test('a phone that cannot open its box can still sign out', () async {
+    // The box the other tests share is done writing.
+    await settle();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async {
+            mockAppDirectories();
+            throw PlatformException(code: 'storage');
+          },
+        );
+    final service = Get.put(
+      HomeWidgetService(
+        platform: HomeWidgetPlatform(
+          channel: _channel,
+          platform: TargetPlatform.iOS,
+        ),
+        auth: auth,
+      ),
+      permanent: true,
+    );
+
+    await service.clear().timeout(const Duration(seconds: 2));
+
+    expect(saved('schedule').last['isSignedIn'], isFalse);
   });
 
   test('does nothing on other systems', () async {

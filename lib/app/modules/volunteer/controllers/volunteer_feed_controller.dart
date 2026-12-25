@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/volunteer_sorting_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
@@ -60,6 +62,7 @@ class VolunteerFeedController extends GetxController {
 
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
+  final _bookmarkChanges = BookmarkChanges();
   bool _started = false;
 
   /// The search the server is asked for: two characters at least.
@@ -134,9 +137,11 @@ class VolunteerFeedController extends GetxController {
     final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
     await _pageFetchLock.synchronized(() async {
       if (!_isCurrentRequest(uid, revision)) return;
+      // A refresh may have shown meanwhile that the list ends here.
+      if (!clearPage && !pagingState.hasNextPage) return;
       await _fetchNextPage(
         clearPage: clearPage,
-        keepVisible: keepVisible,
+        keepVisible: keepVisible && pagingState.hasFirstPage,
         revision: revision,
         uid: uid,
       );
@@ -156,6 +161,7 @@ class VolunteerFeedController extends GetxController {
     required int revision,
     required String? uid,
   }) async {
+    _bookmarkChanges.restart();
     final previous = pagingState;
     if (keepVisible) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);
@@ -207,7 +213,10 @@ class VolunteerFeedController extends GetxController {
         keys: [...keys, nextCursor],
         pages: [
           ...pages,
-          [for (final program in page.programs) program.obs],
+          [
+            for (final program in page.programs)
+              _bookmarkChanges.volunteer(program).obs,
+          ],
         ],
         // A cursor that does not move would ask for the same page forever.
         hasNextPage:
@@ -237,6 +246,7 @@ class VolunteerFeedController extends GetxController {
       VolunteerBookmarks.toggle(programRx, analytics: analytics);
 
   void applyVolunteerBookmark(int programId, bool isBookmarked) {
+    _bookmarkChanges.add(programId, isBookmarked);
     for (final programRx
         in pagingState.items ?? const <Rx<VolunteerProgram>>[]) {
       if (programRx.value.id != programId) continue;

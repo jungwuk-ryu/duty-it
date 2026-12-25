@@ -5,16 +5,13 @@ import 'package:duty_it/app/widgets/adaptive_layout.dart';
 class ListPageIntro extends StatelessWidget {
   final String title;
 
-  /// A way onward that sits at the end of the title's line.
-  final Widget? trailing;
-
   /// Lists the page switches between, named as tabs in place of [title].
   /// The one shown is underlined; the others are dimmed.
   final List<String>? tabs;
   final int selectedTab;
   final ValueChanged<int>? onTabSelected;
 
-  const ListPageIntro({super.key, required this.title, this.trailing})
+  const ListPageIntro({super.key, required this.title})
     : tabs = null,
       selectedTab = 0,
       onTabSelected = null;
@@ -24,7 +21,6 @@ class ListPageIntro extends StatelessWidget {
     required List<String> this.tabs,
     required this.selectedTab,
     required ValueChanged<int> this.onTabSelected,
-    this.trailing,
   }) : title = '';
 
   static const double _titleSize = 24;
@@ -49,23 +45,16 @@ class ListPageIntro extends StatelessWidget {
           padding: tabs == null
               ? EdgeInsets.only(top: top, bottom: 2)
               : EdgeInsets.only(top: top - _TitleTabs.inset),
-          child: Row(
-            children: [
-              Expanded(
-                child: tabs == null
-                    ? Text(
-                        title,
-                        style: _titleStyle.copyWith(color: context.colors.text),
-                      )
-                    : _TitleTabs(
-                        titles: tabs,
-                        selected: selectedTab,
-                        onSelected: onTabSelected!,
-                      ),
-              ),
-              ?trailing,
-            ],
-          ),
+          child: tabs == null
+              ? Text(
+                  title,
+                  style: _titleStyle.copyWith(color: context.colors.text),
+                )
+              : _TitleTabs(
+                  titles: tabs,
+                  selected: selectedTab,
+                  onSelected: onTabSelected!,
+                ),
         );
       },
     );
@@ -82,8 +71,6 @@ class _TitleTabs extends StatefulWidget {
   /// How far a tab reaches above and below its text; the underline sits at
   /// the bottom of that reach.
   static const double inset = 6;
-  static const double _height =
-      ListPageIntro._titleSize * ListPageIntro._titleLineHeight + inset * 2;
 
   final List<String> titles;
   final int selected;
@@ -122,6 +109,10 @@ class _TitleTabsState extends State<_TitleTabs>
     final dimmed = Theme.of(context).brightness == Brightness.dark
         ? colors.disabled
         : colors.muted;
+    final height =
+        MediaQuery.textScalerOf(context).scale(ListPageIntro._titleSize) *
+            ListPageIntro._titleLineHeight +
+        _TitleTabs.inset * 2;
     return TabBar(
       controller: _tabs,
       isScrollable: true,
@@ -143,8 +134,7 @@ class _TitleTabsState extends State<_TitleTabs>
       splashFactory: NoSplash.splashFactory,
       onTap: widget.onSelected,
       tabs: [
-        for (final title in widget.titles)
-          Tab(height: _TitleTabs._height, text: title),
+        for (final title in widget.titles) Tab(height: height, text: title),
       ],
     );
   }

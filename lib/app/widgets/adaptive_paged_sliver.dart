@@ -13,12 +13,19 @@ class AdaptivePagedSliver<PageKey, Item> extends StatefulWidget {
     required this.fetchNextPage,
     required this.builderDelegate,
     this.eventTiles = false,
+    this.groupHeaderBuilder,
   });
 
   final bool eventTiles;
   final PagingState<PageKey, Item> state;
   final NextPageCallback fetchNextPage;
   final PagedChildBuilderDelegate<Item> builderDelegate;
+
+  /// What goes above an item that starts a group, told by the item before
+  /// it. Only a single column has one: side by side, a group can start in
+  /// the middle of a row.
+  final Widget? Function(BuildContext context, Item? previous, Item item)?
+  groupHeaderBuilder;
 
   @override
   State<AdaptivePagedSliver<PageKey, Item>> createState() =>
@@ -238,6 +245,27 @@ class _AdaptivePagedSliverState<PageKey, Item>
     });
   }
 
+  Widget _withGroupHeader(
+    BuildContext context,
+    int index,
+    int columns,
+    Widget child,
+  ) {
+    final items = widget.state.items;
+    if (columns > 1 || items == null || index >= items.length) return child;
+    final header = widget.groupHeaderBuilder?.call(
+      context,
+      index == 0 ? null : items[index - 1],
+      items[index],
+    );
+    if (header == null) return child;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [header, child],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SliverLayoutBuilder(
     builder: (context, constraints) {
@@ -299,7 +327,12 @@ class _AdaptivePagedSliverState<PageKey, Item>
               builderDelegate: PagedChildBuilderDelegate<Item>(
                 itemBuilder: (context, item, index) => KeyedSubtree(
                   key: _itemKeys.putIfAbsent(index, GlobalKey.new),
-                  child: delegate.itemBuilder(context, item, index),
+                  child: _withGroupHeader(
+                    context,
+                    index,
+                    grid.columns,
+                    delegate.itemBuilder(context, item, index),
+                  ),
                 ),
                 firstPageErrorIndicatorBuilder:
                     delegate.firstPageErrorIndicatorBuilder,

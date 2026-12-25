@@ -78,7 +78,7 @@ class SearchFilterViewController extends GetxController {
         recruitmentDateTo: _filter.effectiveRecruitmentTo,
       ),
     );
-    Get.back();
+    AppUtils.back();
   }
 
   bool isTypeSelected(String code) => _filter.typeCodes.contains(code);

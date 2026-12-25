@@ -17,7 +17,7 @@ class EventHostCard extends StatelessWidget {
 
     return Semantics(
       button: onTap != null,
-      label: '${host.name}의 행사 목록 보기',
+      label: onTap == null ? host.name : '${host.name}의 행사 목록 보기',
       onTap: onTap,
       excludeSemantics: true,
       child: Material(

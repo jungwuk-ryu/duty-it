@@ -39,9 +39,12 @@ internal object SeoulTime {
     fun compactDate(text: String): Long? {
         val digits = text.filter { it in '0'..'9' }
         if (digits.length != 8) return null
-        return utc(
-            digits.take(4).toInt(), digits.substring(4, 6).toInt(), digits.substring(6).toInt(),
-        ) - OFFSET
+        val month = digits.substring(4, 6).toInt()
+        val day = digits.substring(6).toInt()
+        // November 31 does not exist, and must not read as December 1.
+        return (utc(digits.take(4).toInt(), month, day) - OFFSET).takeIf {
+            field(it, Calendar.MONTH) == month - 1 && field(it, Calendar.DAY_OF_MONTH) == day
+        }
     }
 
     private fun utc(year: Int, month: Int, day: Int): Long =

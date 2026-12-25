@@ -11,15 +11,18 @@ import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/fake_app_settings.dart';
+import '../../../helpers/fake_crashlytics.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 
 class _Calendar extends CalendarService {
   bool granted = false;
+  bool readable = true;
   final queries = <(DateTime, DateTime)>[];
   final registered = <String, String>{};
 
@@ -29,6 +32,12 @@ class _Calendar extends CalendarService {
   @override
   Future<List<dcp.Event>> retrieveEvents(DateTime start, DateTime end) async {
     queries.add((start, end));
+    if (!readable) {
+      throw const dcp.DeviceCalendarException(
+        errorCode: dcp.DeviceCalendarError.operationFailed,
+        message: 'no provider',
+      );
+    }
     return [];
   }
 
@@ -45,6 +54,7 @@ class _Api extends ApiClient {
   final requests = <(String, int, int, bool)>[];
   Future<List<Event>> Function() events = () async => [];
   Future<List<JobPosting>> Function() jobs = () async => [];
+  bool answersJobs = true;
 
   Iterable<(String, int, int, bool)> get eventRequests =>
       requests.where((request) => request.$1 == 'events');
@@ -66,6 +76,7 @@ class _Api extends ApiClient {
     bool bookmarked = false,
   }) async {
     requests.add(('jobs', year, month, bookmarked));
+    if (!answersJobs) return RequestFail(null);
     return RequestSuccess(await jobs());
   }
 }
@@ -113,8 +124,10 @@ void main() {
   late FakeAppSettings settings;
   late _Calendar device;
   late _Api api;
+  late FakeCrashlytics crashlytics;
 
   setUpAll(() async {
+    crashlytics = await FakeCrashlytics.install();
     for (final name in [
       CalendarService.registeredEventsBoxName,
       'calendarCache',
@@ -177,6 +190,47 @@ void main() {
 
     expect(api.eventRequests.single, ('events', month.year, month.month, true));
     expect(page.selectedDay, DateTime.utc(month.year, month.month));
+  });
+
+  test(
+    "Duit's events show when the device's calendar cannot be read",
+    () async {
+      Get.put(CalendarViewController(auth: auth));
+      device
+        ..granted = true
+        ..readable = false;
+      api.events = () async => [aOnly];
+
+      final page = await open(month);
+
+      expect(page.entriesOn(DateTime(2026, 11, 9)), hasLength(1));
+      expect(crashlytics.reports, [contains('no provider')]);
+    },
+  );
+
+  testWidgets('a month whose postings did not come has failed, not nothing', (
+    tester,
+  ) async {
+    // Debug builds also say so in a snackbar, on an overlay above the
+    // navigator as in main.dart.
+    await tester.pumpWidget(
+      GetMaterialApp(
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        home: const SizedBox(),
+      ),
+    );
+    api.answersJobs = false;
+    await tester.runAsync(() async {
+      Get.put(CalendarViewController(auth: auth));
+      expect((await open(month)).data.value!.failed, isTrue);
+
+      // Postings that are turned off are not missed.
+      settings.calendarJobs.value = false;
+      expect((await open(month)).data.value!.failed, isFalse);
+    });
+    Get.closeAllSnackbars();
+    await tester.pumpAndSettle();
   });
 
   test('events near midnight appear on their Seoul calendar day', () async {

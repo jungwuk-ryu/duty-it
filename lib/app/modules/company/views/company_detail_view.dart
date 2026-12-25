@@ -7,16 +7,19 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/company/widgets/company_avatar.dart';
+import 'package:duty_it/app/modules/company/widgets/company_wash.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/expandable_text.dart';
+import 'package:duty_it/app/widgets/fact_chip.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
+import 'package:duty_it/app/widgets/skeleton_box.dart';
 import 'package:duty_it/app/widgets/toggle_action_button.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -96,7 +99,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
         ),
         child: Obx(() => Text(controller.company.value.name)),
       ),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       body: DisplayFeatureSubScreen(
         child: SafeArea(
@@ -159,7 +162,9 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20 - JobPostingTile.inset,
+            ),
             sliver: PagedSliverList<String?, Rx<JobPosting>>(
               state: controller.jobs,
               fetchNextPage: controller.fetchNextJobs,
@@ -170,7 +175,8 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
                   jobRx: jobRx,
                   companyId: company.id,
                 ),
-                firstPageProgressIndicatorBuilder: (_) => const _JobsLoading(),
+                firstPageProgressIndicatorBuilder: (_) =>
+                    const JobPostingTilesLoading(count: 2),
                 newPageProgressIndicatorBuilder: (_) => const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(
@@ -231,7 +237,6 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = CompanyAvatar.colorsOf(company.name, dark: dark).background;
     final region = CompanyText.region(company);
     final employees = CompanyText.employees(company);
     final chips = [
@@ -241,21 +246,7 @@ class _Hero extends StatelessWidget {
     ];
     return Stack(
       children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: top + 110,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [tint, tint.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        ),
+        CompanyWash(name: company.name, height: top + 110),
         Padding(
           padding: EdgeInsets.fromLTRB(20, top + 28, 20, 0),
           child: Column(
@@ -308,7 +299,7 @@ class _Hero extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     for (final (icon, text) in chips)
-                      _FactChip(icon: icon, text: text),
+                      FactChip(icon: icon, text: text),
                   ],
                 ),
               ],
@@ -320,40 +311,9 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _FactChip extends StatelessWidget {
-  const _FactChip({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
-      decoration: BoxDecoration(
-        color: colors.mutedSurface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: colors.icon),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              color: colors.secondaryText,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// Whether the text is too large for two things side by side.
+bool _isLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 13;
 
 /// The bookmark and the new-posting alert, which are separate: a company can
 /// be saved without alerts, or followed without being saved.
@@ -372,37 +332,39 @@ class _Actions extends StatelessWidget {
         final company = controller.company.value;
         final saved = service.isBookmarked(company);
         final alert = service.hasAlert(company.id);
+        final buttons = [
+          ToggleActionButton(
+            on: saved,
+            busy: false,
+            icon: Icons.bookmark_border_rounded,
+            onIcon: Icons.bookmark_rounded,
+            label: '북마크',
+            onLabel: '북마크함',
+            onTap: () => unawaited(controller.toggleBookmark()),
+          ),
+          ToggleActionButton(
+            on: alert,
+            busy: service.isAlertBusy(company.id),
+            icon: Icons.notifications_none_rounded,
+            onIcon: Icons.notifications_active_rounded,
+            label: '새 공고 알림',
+            onLabel: '알림 받는 중',
+            strong: true,
+            onTap: () => unawaited(controller.toggleAlert()),
+          ),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: ToggleActionButton(
-                    on: saved,
-                    busy: false,
-                    icon: Icons.bookmark_border_rounded,
-                    onIcon: Icons.bookmark_rounded,
-                    label: '북마크',
-                    onLabel: '북마크함',
-                    onTap: () => unawaited(controller.toggleBookmark()),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ToggleActionButton(
-                    on: alert,
-                    busy: service.isAlertBusy(company.id),
-                    icon: Icons.notifications_none_rounded,
-                    onIcon: Icons.notifications_active_rounded,
-                    label: '새 공고 알림',
-                    onLabel: '알림 받는 중',
-                    strong: true,
-                    onTap: () => unawaited(controller.toggleAlert()),
-                  ),
-                ),
-              ],
-            ),
+            if (_isLargeText(context))
+              Column(spacing: 10, children: buttons)
+            else
+              Row(
+                spacing: 10,
+                children: [
+                  for (final button in buttons) Expanded(child: button),
+                ],
+              ),
             const SizedBox(height: 10),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -455,6 +417,7 @@ class _Stats extends StatelessWidget {
         ),
         child: IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (index, (label, value, unit)) in stats.indexed) ...[
                 if (index > 0)
@@ -494,31 +457,40 @@ class _Stat extends StatelessWidget {
       label: value == null ? '$label 정보 없음' : '$label $value$unit',
       excludeSemantics: true,
       child: Column(
+        // Keeps the labels in line where a number had to shrink.
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Text.rich(
-            TextSpan(
-              children: [
+          // A number cut short would read as another number.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
                 TextSpan(
-                  text: value ?? '–',
-                  style: TextStyle(
-                    color: colors.text,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                if (value != null)
-                  TextSpan(
-                    text: unit,
-                    style: TextStyle(
-                      color: colors.secondaryText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                  children: [
+                    TextSpan(
+                      text: value ?? '–',
+                      style: TextStyle(
+                        color: colors.text,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-              ],
+                    if (value != null)
+                      TextSpan(
+                        text: unit,
+                        style: TextStyle(
+                          color: colors.secondaryText,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+              ),
             ),
-            maxLines: 1,
           ),
           const SizedBox(height: 2),
           Text(
@@ -546,14 +518,16 @@ class _SectionTitle extends StatelessWidget {
         header: true,
         child: Row(
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.3,
-                height: 1.35,
+            Flexible(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: colors.text,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                  height: 1.35,
+                ),
               ),
             ),
             if (trailing case final count? when count > 0) ...[
@@ -642,7 +616,7 @@ class _About extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (company.business.isNotEmpty) ...[
-                        _ExpandableText(company.business),
+                        ExpandableText(company.business),
                         if (rows.isNotEmpty) const SizedBox(height: 14),
                       ],
                       ...rows,
@@ -675,30 +649,35 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final large = _isLargeText(context);
+    final name = Text(
+      label,
+      style: TextStyle(color: colors.muted, fontSize: 14, height: 1.5),
+    );
+    final text = Text(
+      value,
+      style: TextStyle(
+        color: link ? colors.link : colors.text,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        height: 1.5,
+        decoration: link ? TextDecoration.underline : null,
+        decorationColor: colors.link.withValues(alpha: .5),
+      ),
+    );
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: TextStyle(color: colors.muted, fontSize: 14, height: 1.5),
-            ),
-          ),
+          if (!large) SizedBox(width: 76, child: name),
           Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                color: link ? colors.link : colors.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-                decoration: link ? TextDecoration.underline : null,
-                decorationColor: colors.link.withValues(alpha: .5),
-              ),
-            ),
+            child: large
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [name, text],
+                  )
+                : text,
           ),
           if (action != null) ...[
             const SizedBox(width: 8),
@@ -728,68 +707,6 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// A long description, three lines until asked for the rest.
-class _ExpandableText extends StatefulWidget {
-  const _ExpandableText(this.text);
-
-  final String text;
-
-  @override
-  State<_ExpandableText> createState() => _ExpandableTextState();
-}
-
-class _ExpandableTextState extends State<_ExpandableText> {
-  bool _expanded = false;
-
-  static const _lines = 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final style = TextStyle(color: colors.text, fontSize: 15, height: 1.65);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
-          maxLines: _lines,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        painter.dispose();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.text,
-              style: style,
-              maxLines: _expanded ? null : _lines,
-              overflow: _expanded ? null : TextOverflow.ellipsis,
-            ),
-            if (overflows)
-              TextButton(
-                onPressed: () => setState(() => _expanded = !_expanded),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: colors.secondaryText,
-                  textStyle: const TextStyle(
-                    // A button's own style replaces the theme's font.
-                    fontFamily: FontFamily.pretendard,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: Text(_expanded ? '접기' : '더 보기'),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _JobTile extends StatelessWidget {
   const _JobTile({super.key, required this.jobRx, required this.companyId});
 
@@ -800,6 +717,7 @@ class _JobTile extends StatelessWidget {
   Widget build(BuildContext context) => Obx(
     () => JobPostingTile(
       job: jobRx.value,
+      showsEmployer: false,
       // The posting's page leads back here rather than to a second copy.
       onTap: () => Get.toNamed(
         Routes.JOB_DETAIL,
@@ -815,24 +733,6 @@ class _JobTile extends StatelessWidget {
   );
 }
 
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.height, this.width, this.radius = 8});
-
-  final double height;
-  final double? width;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    width: width,
-    decoration: BoxDecoration(
-      color: context.colors.mutedSurface,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-  );
-}
-
 class _AboutLoading extends StatelessWidget {
   const _AboutLoading();
 
@@ -840,24 +740,11 @@ class _AboutLoading extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _Skeleton(height: 14),
+      SkeletonBox(height: 14),
       SizedBox(height: 10),
-      _Skeleton(height: 14),
+      SkeletonBox(height: 14),
       SizedBox(height: 10),
-      _Skeleton(height: 14, width: 180),
-    ],
-  );
-}
-
-class _JobsLoading extends StatelessWidget {
-  const _JobsLoading();
-
-  @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      _Skeleton(height: 128, radius: 11),
-      SizedBox(height: 12),
-      _Skeleton(height: 128, radius: 11),
+      SkeletonBox(height: 14, width: 180),
     ],
   );
 }

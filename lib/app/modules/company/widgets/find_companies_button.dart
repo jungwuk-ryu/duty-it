@@ -10,16 +10,18 @@ class FindCompaniesButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    void open() => Get.toNamed(Routes.COMPANIES);
     return Semantics(
       button: true,
       label: '회사 찾기',
+      onTap: open,
       excludeSemantics: true,
       child: Material(
         color: colors.mutedSurface,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Get.toNamed(Routes.COMPANIES),
+          onTap: open,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 36),
             child: Padding(

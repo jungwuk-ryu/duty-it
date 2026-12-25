@@ -3,6 +3,8 @@ import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/shown_text.dart';
+
 void main() {
   Future<void> pump(WidgetTester tester, ListPageIntro intro) async {
     tester.view.physicalSize = const Size(402, 874);
@@ -20,17 +22,6 @@ void main() {
     await pump(tester, const ListPageIntro(title: '내 북마크'));
     expect(find.text('내 북마크'), findsOneWidget);
     expect(find.byType(Text), findsOneWidget);
-  });
-
-  testWidgets('a way onward sits at the end of the title line', (tester) async {
-    await pump(
-      tester,
-      const ListPageIntro(title: '간호 채용 공고', trailing: Text('회사 찾기')),
-    );
-    final title = tester.getRect(find.text('간호 채용 공고'));
-    final action = tester.getRect(find.text('회사 찾기'));
-    expect(action.left, greaterThanOrEqualTo(title.right));
-    expect(action.center.dy, closeTo(title.center.dy, 1));
   });
 
   group('tabs', () {
@@ -63,6 +54,21 @@ void main() {
       expect(selected, 1);
       expect(tabs(tester).index, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('grow with larger text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(
+        tester,
+        ListPageIntro.tabs(
+          tabs: const ['행사', '봉사'],
+          selectedTab: 0,
+          onTabSelected: (_) {},
+        ),
+      );
+
+      expect(drawnWhole(tester, find.text('행사')), isTrue);
     });
 
     testWidgets('follow a list switched from elsewhere', (tester) async {

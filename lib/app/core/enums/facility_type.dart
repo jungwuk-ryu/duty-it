@@ -29,9 +29,13 @@ enum FacilityType {
     return null;
   }
 
-  static final _transport = RegExp('이송단|구급차|응급환자이송');
-  static final _elderlyHospital = RegExp('요양병원|노인병원|노인전문병원');
+  /// No hospitals, though their postings may have the word.
+  static final _notHospital = RegExp('이송단|구급차|응급환자이송|동물 ?병원');
+  static final _elderlyHospital = RegExp('요양 ?병원|노인병원|노인전문병원');
   static final _hospital = RegExp('병원|의원|의료원|의학원|암센터|혈액원|보건소');
+
+  /// Neither, though the industry they give may be health or care.
+  static final _neither = RegExp('교육원|간호학원|산후조리원');
   static final _medicalIndustry = RegExp('병원|의원|의료업|보건업');
   static final _careFacility = RegExp(
     '요양원|요양센터|복지|재가|주간보호|주야간|데이케어|방문|실버|양로|케어|노인',
@@ -44,11 +48,12 @@ enum FacilityType {
     required String industry,
   }) {
     final text = '$company $title';
-    if (_transport.hasMatch(text)) return other;
+    if (_notHospital.hasMatch(text)) return other;
     if (_elderlyHospital.hasMatch(text) || industry.contains('요양 병원')) {
       return careHospital;
     }
     if (_hospital.hasMatch(text)) return hospital;
+    if (_neither.hasMatch(text)) return other;
     final looksLikeCare = _careFacility.hasMatch(text);
     if (_medicalIndustry.hasMatch(industry) && !looksLikeCare) return hospital;
     if (looksLikeCare || _careIndustry.hasMatch(industry)) return careFacility;

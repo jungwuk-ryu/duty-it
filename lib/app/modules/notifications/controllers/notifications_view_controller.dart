@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
@@ -26,6 +27,10 @@ class NotificationsViewController extends GetxController {
   final Rx<NotificationTab> selectedTab = NotificationTab.all.obs;
   final RxList<NotificationSubscription> subscriptions =
       <NotificationSubscription>[].obs;
+
+  /// Whether [subscriptions] have been read: until then, an empty list does
+  /// not mean that there are none.
+  final RxBool _knowsSubscriptions = false.obs;
 
   final Rx<PagingState<int, AppNotification>> _pagingState =
       PagingState<int, AppNotification>().obs;
@@ -77,6 +82,7 @@ class NotificationsViewController extends GetxController {
       subscriptions.any((subscription) => subscription.type.isVolunteer);
 
   String? get conditionMessage {
+    if (!_knowsSubscriptions.value) return null;
     return switch (selectedTab.value) {
       NotificationTab.event when !hasEventCondition => '행사공고 맞춤 알림 조건이 없어요',
       NotificationTab.volunteer when !hasVolunteerCondition =>
@@ -118,6 +124,8 @@ class NotificationsViewController extends GetxController {
     if (refresh) {
       _lastServerPage = -1;
       _deletedSinceFetch = 0;
+      // It may bring alarms that came since.
+      _didMarkAllAsRead = false;
     }
     pagingState = refresh
         ? PagingState<int, AppNotification>(isLoading: true)
@@ -184,6 +192,7 @@ class NotificationsViewController extends GetxController {
         generation == _subscriptionsGeneration &&
         result is RequestSuccess<List<NotificationSubscription>>) {
       subscriptions.assignAll(result.data);
+      _knowsSubscriptions.value = true;
     }
   }
 
@@ -205,13 +214,10 @@ class NotificationsViewController extends GetxController {
       return;
     }
 
-    final result = await Get.toNamed(
-      Routes.NOTIFICATION_FILTER,
-      arguments: mode,
-    );
-    if (result == true) {
-      await fetchSubscriptions();
-    }
+    await Get.toNamed(Routes.NOTIFICATION_FILTER, arguments: mode);
+    // Whatever the page says of it: a save that failed halfway, or was left,
+    // has saved some of the conditions.
+    await fetchSubscriptions();
   }
 
   Future<void> _markAllAsReadOnce() async {
@@ -229,7 +235,11 @@ class NotificationsViewController extends GetxController {
     RequestResult rst = await _apiClient.deleteNotification(id);
     bool success =
         !(rst is RequestFail || (rst is RequestSuccess && rst.data == false));
-    if (!success || isClosed) return false;
+    if (isClosed) return false;
+    if (!success) {
+      AppUtils.showSnackBar('알림을 삭제하지 못했어요. 다시 시도해 주세요.');
+      return false;
+    }
 
     final currentPages = pagingState.pages ?? <List<AppNotification>>[];
     final currentKeys = pagingState.keys ?? <int>[];

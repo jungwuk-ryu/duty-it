@@ -30,6 +30,32 @@ class HomeViewCache {
     return data is Map<String, dynamic> ? EventsResponse.fromJson(data) : null;
   }
 
+  /// A bookmark changed since the page was saved.
+  Future<void> applyBookmark(
+    String? uid,
+    int eventId,
+    bool isBookmarked,
+  ) async {
+    final snapshot = _snapshot(uid);
+    final response = snapshot?['response'];
+    if (snapshot == null || response is! Map<String, dynamic>) return;
+    final events = response['content'];
+    if (events is! List) return;
+    await _box.write(_snapshotKey, {
+      ...snapshot,
+      'response': {
+        ...response,
+        'content': [
+          for (final event in events)
+            if (event is Map<String, dynamic> && event['id'] == eventId)
+              {...event, 'isBookmarked': isBookmarked}
+            else
+              event,
+        ],
+      },
+    });
+  }
+
   // GetConnect prepends the configured API base URL. Replay only the event
   // query, never a cached absolute host or another endpoint.
   String? getEventsPath(String? uid) {

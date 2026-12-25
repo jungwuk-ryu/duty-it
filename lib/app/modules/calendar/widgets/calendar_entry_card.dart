@@ -73,7 +73,15 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
     } else if (job != null) {
       Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job});
     } else if (widget.entry.deviceEventId case final id?) {
-      Get.find<CalendarService>().showEventModal(id);
+      _openInDeviceCalendar(id);
+    }
+  }
+
+  Future<void> _openInDeviceCalendar(String id) async {
+    try {
+      await Get.find<CalendarService>().showEventModal(id);
+    } catch (_) {
+      AppUtils.showSnackBar('일정을 열지 못했어요. 기기 캘린더 앱에서 확인해 주세요.');
     }
   }
 

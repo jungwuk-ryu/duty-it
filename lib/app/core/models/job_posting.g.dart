@@ -26,7 +26,7 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
       _readCompanyIndustry(json, 'companyIndustry') as String? ?? '',
   jobCategory: _readJobCategory(json, 'jobCategory') as String? ?? '',
   relJobsNm: json['relJobsNm'] as String? ?? '',
-  jobCont: json['jobCont'] as String? ?? '',
+  jobCont: _readDecoded(json, 'jobCont') as String? ?? '',
   receiptCloseDt: json['receiptCloseDt'] as String? ?? '',
   employmentName: _readEmploymentName(json, 'employmentName') as String? ?? '',
   location: _readLocation(json, 'location') as String? ?? '',
@@ -106,6 +106,10 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
   companyId: (_readCompanyId(json, 'companyId') as num?)?.toInt(),
   isCompanyBookmarked:
       _readCompanyBookmarked(json, 'isCompanyBookmarked') as bool? ?? false,
+  companyEmployeeCount: (_readCompanyEmployeeCount(
+    json,
+    'companyEmployeeCount',
+  ) as num?)?.toInt(),
   createdAt: json['createdAt'] == null
       ? null
       : DateTime.parse(json['createdAt'] as String),
@@ -171,6 +175,7 @@ Map<String, dynamic> _$JobPostingToJson(_JobPosting instance) =>
       'isBookmarked': instance.isBookmarked,
       'companyId': instance.companyId,
       'isCompanyBookmarked': instance.isCompanyBookmarked,
+      'companyEmployeeCount': instance.companyEmployeeCount,
       'createdAt': instance.createdAt?.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
     };
@@ -179,6 +184,7 @@ const _$JobSourceTypeEnumMap = {
   JobSourceType.saramin: 'SARAMIN',
   JobSourceType.work24: 'WORK24',
   JobSourceType.alio: 'ALIO',
+  JobSourceType.hospital: 'HOSPITAL',
   JobSourceType.unknown: 'unknown',
 };
 

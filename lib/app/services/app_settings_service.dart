@@ -31,6 +31,9 @@ class AppSettingsService extends GetxService {
   /// choice is kept, never the place it was measured from.
   late final AppSetting<int> jobNearbyRadiusKm;
 
+  /// Whether the job list has been told whom it is for, or not to ask.
+  late final AppSetting<bool> jobCareerAnswered;
+
   @override
   void onInit() async {
     super.onInit();
@@ -84,6 +87,11 @@ class AppSettingsService extends GetxService {
       key: 'job_nearby_radius_km',
       box: _box,
       defaultValue: 0,
+    );
+    jobCareerAnswered = AppSetting(
+      key: 'job_career_answered',
+      box: _box,
+      defaultValue: false,
     );
   }
 }

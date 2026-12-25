@@ -58,7 +58,7 @@ abstract final class AssistantEntities {
     size: asText(item.data['size']) ?? '',
     address: asText(item.data['address']) ?? '',
     homepage: asText(item.data['homepage']) ?? '',
-    employeeCount: asInt(item.data['employees']),
+    employeeCount: companyEmployees(asInt(item.data['employees'])),
     activeJobPostingCount: asInt(item.data['activeJobPostingCount']),
     isBookmarked: item.bookmarkedThen,
   );

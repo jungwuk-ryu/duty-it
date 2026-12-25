@@ -42,7 +42,7 @@ class ToggleActionButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        height: 50,
+        constraints: const BoxConstraints(minHeight: 50),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(14),
@@ -57,46 +57,50 @@ class ToggleActionButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: busy ? null : onTap,
             child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: busy
-                    ? SizedBox.square(
-                        key: const ValueKey('busy'),
-                        dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: foreground,
-                        ),
-                      )
-                    : Row(
-                        key: ValueKey(on),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconPop(
-                            on: on,
-                            child: Icon(
-                              on ? onIcon : icon,
-                              key: ValueKey(on),
-                              size: 20,
-                              color: foreground,
-                            ),
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: busy
+                      ? SizedBox.square(
+                          key: const ValueKey('busy'),
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: foreground,
                           ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              on ? onLabel : label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                        )
+                      : Row(
+                          key: ValueKey(on),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconPop(
+                              on: on,
+                              child: Icon(
+                                on ? onIcon : icon,
+                                key: ValueKey(on),
+                                size: 20,
                                 color: foreground,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                on ? onLabel : label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: foreground,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),

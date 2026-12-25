@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/job_text.dart';
 import 'package:flutter/material.dart';
 
 /// AI's notes on a posting, written in a little markdown: headings, bullet
@@ -10,7 +13,9 @@ class VolunteerAiDetails extends StatelessWidget {
 
   static final _heading = RegExp(r'^#{1,6}\s+(.*)$');
   static final _bullet = RegExp(r'^[-*•]\s+(.*)$');
-  static final _numbered = RegExp(r'^(\d+[.)])\s+(.*)$');
+  static final _numbered = RegExp(
+    '^(\\d{1,2}(?:\\)|\\.(?!${JobText.dayOfMonth})))\\s+(.*)\$',
+  );
   static final _bold = RegExp(r'\*\*(.+?)\*\*');
 
   @override
@@ -20,9 +25,15 @@ class VolunteerAiDetails extends StatelessWidget {
       fontSize: 14,
       height: 1.7,
     );
+    final lines = [for (final line in markdown.split('\n')) line.trim()];
+    // The room a character takes before an item, as large as the text.
+    final room = 9 * MediaQuery.textScalerOf(context).scale(14) / 14;
+    // The longest number sets the room of all, so that their texts line up.
+    final longest = lines
+        .map((line) => _numbered.firstMatch(line)?.group(1)!.length ?? 0)
+        .fold(2, math.max);
     final children = <Widget>[];
-    for (final raw in markdown.split('\n')) {
-      final line = raw.trim();
+    for (final line in lines) {
       if (line.isEmpty) {
         if (children.isNotEmpty) children.add(const SizedBox(height: 6));
         continue;
@@ -36,9 +47,11 @@ class VolunteerAiDetails extends StatelessWidget {
           ),
         );
       } else if (_bullet.firstMatch(line) case final match?) {
-        children.add(_item('•', match.group(1)!, body));
+        children.add(_item('•', match.group(1)!, body, width: room * 2));
       } else if (_numbered.firstMatch(line) case final match?) {
-        children.add(_item(match.group(1)!, match.group(2)!, body));
+        children.add(
+          _item(match.group(1)!, match.group(2)!, body, width: room * longest),
+        );
       } else {
         children.add(Text.rich(_spans(line, body)));
       }
@@ -51,10 +64,18 @@ class VolunteerAiDetails extends StatelessWidget {
     );
   }
 
-  Widget _item(String marker, String text, TextStyle style) => Row(
+  Widget _item(
+    String marker,
+    String text,
+    TextStyle style, {
+    required double width,
+  }) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(width: 18, child: Text(marker, style: style)),
+      SizedBox(
+        width: width,
+        child: Text(marker, style: style),
+      ),
       Expanded(child: Text.rich(_spans(text, style))),
     ],
   );

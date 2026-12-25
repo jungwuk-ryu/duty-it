@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/assistant/widgets/utf16_limit.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -35,7 +36,6 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     onSeen: _service.markMemoriesSeen,
   );
   final _toastKey = GlobalKey<ChatToastHostState>();
-  late final String? _account = _service.account.value;
   StreamSubscription<MemoryNotice>? _notices;
   Worker? _accountWorker;
 
@@ -47,9 +47,15 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     unawaited(_memory.reload());
     // What is left of today's questions, if it was read a while ago.
     unawaited(_service.refreshStatus());
-    // Another account's memories are not this one's.
-    _accountWorker = ever<String?>(_service.account, (account) {
-      if (account != _account && mounted) Navigator.of(context).maybePop();
+    // Another account's memories are not this one's: the page closes, with
+    // what it asks above it.
+    final account = _service.account.value;
+    _accountWorker = ever<String?>(_service.account, (now) {
+      if (now == account || !mounted) return;
+      final page = ModalRoute.of(context);
+      Navigator.of(context)
+        ..popUntil((route) => route == page || route.isFirst)
+        ..maybePop();
     });
   }
 
@@ -604,6 +610,11 @@ class _MemoryList extends StatelessWidget {
             duration: AssistantMotion.reduced(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 300),
+            // As wide as the page's other cards.
+            layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.passthrough,
+              children: [...previous, ?current],
+            ),
             child: Padding(
               key: state.key,
               padding: EdgeInsets.only(top: state is SizedBox ? 0 : 24),
@@ -1054,6 +1065,8 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                       minimumSize: const Size(44, 40),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       textStyle: const TextStyle(
+                        // A button's own style replaces the theme's font.
+                        fontFamily: FontFamily.pretendard,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1077,6 +1090,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         textStyle: const TextStyle(
+                          fontFamily: FontFamily.pretendard,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1123,9 +1137,10 @@ class _ClearAllButton extends StatelessWidget {
         button: true,
         child: SettingsInkWell(
           onTap: onPressed,
-          child: SizedBox(
-            height: 52,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
             child: Center(
+              heightFactor: 1,
               child: Text(
                 '기억 모두 지우기',
                 style: TextStyle(

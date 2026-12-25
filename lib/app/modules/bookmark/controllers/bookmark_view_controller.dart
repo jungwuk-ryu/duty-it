@@ -12,6 +12,7 @@ import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -96,6 +97,10 @@ class BookmarkViewController extends GetxController {
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
   bool _eventOnlyFinishedMode = false;
+
+  // Bookmarks let go while a page loads, whose answer may be older than that.
+  final _eventsLetGoWhileLoading = <int>{};
+  final _jobsLetGoWhileLoading = <int>{};
 
   bool get isEventTab => selectedTab == BookmarkContentTab.event;
   bool get isVolunteerTab => selectedTab == BookmarkContentTab.volunteer;
@@ -363,7 +368,17 @@ class BookmarkViewController extends GetxController {
 
   void openCurrentFilterPage() {
     if (_searchesLoadedList) return;
-    Get.toNamed(isEventTab ? Routes.SEARCH_FILTER : Routes.JOB_FILTER);
+    if (isEventTab) {
+      Get.toNamed(Routes.SEARCH_FILTER);
+      return;
+    }
+    Get.toNamed(
+      Routes.JOB_FILTER,
+      arguments: JobFilterScope(
+        isBookmarks: true,
+        searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+      ),
+    );
   }
 
   Future<void> checkNewNotification() async {
@@ -401,6 +416,7 @@ class BookmarkViewController extends GetxController {
 
   Future<void> _fetchNextEventPage({bool clearPage = false}) async {
     if (clearPage) _eventOnlyFinishedMode = false;
+    _eventsLetGoWhileLoading.clear();
 
     eventPagingState = eventPagingState.copyWith(
       isLoading: true,
@@ -413,11 +429,6 @@ class BookmarkViewController extends GetxController {
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(eventPagingState.keys ?? const <String?>[]);
-    final currentPages = clearPage
-        ? <List<Rx<Event>>>[]
-        : List<List<Rx<Event>>>.from(
-            eventPagingState.pages ?? const <List<Rx<Event>>>[],
-          );
     var pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     var onlyFinished = _eventOnlyFinishedMode;
 
@@ -453,12 +464,15 @@ class BookmarkViewController extends GetxController {
           throw _BookmarkRequestFailure(reqResult as RequestFail);
         }
 
-        final response = reqResult.data;
-        final pageInfo = response.pageInfo;
+        final pageInfo = reqResult.data.pageInfo;
+        final events = [
+          for (final event in reqResult.data.events)
+            if (!_eventsLetGoWhileLoading.contains(event.id)) event.obs,
+        ];
 
         if (!onlyFinished &&
             filter.includeFinished &&
-            response.events.isEmpty &&
+            events.isEmpty &&
             !pageInfo.hasNext) {
           // An empty active page cannot trigger the paged view's next request.
           // Resolve the finished bookmarks before publishing an empty result.
@@ -475,13 +489,8 @@ class BookmarkViewController extends GetxController {
         _eventOnlyFinishedMode = onlyFinished;
         eventPagingState = eventPagingState.copyWith(
           keys: [...currentKeys, pageInfo.nextCursor],
-          pages: [
-            ...currentPages,
-            List<Rx<Event>>.generate(
-              response.events.length,
-              (i) => Rx(response.events[i]),
-            ),
-          ],
+          // The pages as they are now, without what left them meanwhile.
+          pages: [...?eventPagingState.pages, events],
           hasNextPage: hasNext,
         );
         break;
@@ -516,6 +525,7 @@ class BookmarkViewController extends GetxController {
   }
 
   Future<void> _fetchNextJobPage({bool clearPage = false}) async {
+    _jobsLetGoWhileLoading.clear();
     jobPagingState = jobPagingState.copyWith(
       isLoading: true,
       error: null,
@@ -527,11 +537,6 @@ class BookmarkViewController extends GetxController {
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(jobPagingState.keys ?? const <String?>[]);
-    final currentPages = clearPage
-        ? <List<Rx<JobPosting>>>[]
-        : List<List<Rx<JobPosting>>>.from(
-            jobPagingState.pages ?? const <List<Rx<JobPosting>>>[],
-          );
     final pageKey = currentKeys.isEmpty ? null : currentKeys.last;
 
     var hasError = false;
@@ -576,9 +581,13 @@ class BookmarkViewController extends GetxController {
 
       jobPagingState = jobPagingState.copyWith(
         keys: [...currentKeys, nextCursor],
+        // The pages as they are now, without what left them meanwhile.
         pages: [
-          ...currentPages,
-          List<Rx<JobPosting>>.generate(jobs.length, (i) => Rx(jobs[i])),
+          ...?jobPagingState.pages,
+          [
+            for (final job in jobs)
+              if (!_jobsLetGoWhileLoading.contains(job.id)) job.obs,
+          ],
         ],
         hasNextPage: hasNext,
       );
@@ -646,6 +655,11 @@ class BookmarkViewController extends GetxController {
   }
 
   void applyEventBookmark(int eventId, bool isBookmarked) {
+    if (isBookmarked) {
+      _eventsLetGoWhileLoading.remove(eventId);
+    } else if (eventPagingState.isLoading) {
+      _eventsLetGoWhileLoading.add(eventId);
+    }
     final events = eventPagingState.items;
     if (events == null) return;
     final copies = events.where((eventRx) => eventRx.value.id == eventId);
@@ -660,6 +674,11 @@ class BookmarkViewController extends GetxController {
   }
 
   void applyJobBookmark(int jobId, bool isBookmarked) {
+    if (isBookmarked) {
+      _jobsLetGoWhileLoading.remove(jobId);
+    } else if (jobPagingState.isLoading) {
+      _jobsLetGoWhileLoading.add(jobId);
+    }
     final jobs = jobPagingState.items;
     if (jobs == null) return;
     final copies = jobs.where((jobRx) => jobRx.value.id == jobId);

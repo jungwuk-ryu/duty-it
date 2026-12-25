@@ -23,6 +23,7 @@ import 'package:duty_it/app/widgets/event_poster_image.dart';
 import 'package:duty_it/app/widgets/event_poster_viewer.dart';
 import 'package:duty_it/app/widgets/info_chip_wrap.dart';
 import 'package:duty_it/app/widgets/link_actions_menu.dart';
+import 'package:duty_it/app/widgets/phone_row.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,7 +60,7 @@ class _VolunteerDetailViewState extends State<VolunteerDetailView>
     if (controller == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AppUtils.showSnackBar('봉사 정보를 불러오지 못했어요.');
-        Get.back();
+        AppUtils.back();
       });
       return;
     }
@@ -141,7 +142,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
               )
             : const SizedBox.shrink(),
       ),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       extendBodyBehindAppBar: true,
       // Read the top padding the scaffold reserves for its app bar.
       body: Builder(
@@ -200,7 +201,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
         title: '봉사를 찾을 수 없어요',
         message: '모집이 끝나 내려간 봉사일 수 있어요.',
         actionLabel: '돌아가기',
-        onAction: Get.back,
+        onAction: AppUtils.back,
       );
     } else if (controller.loadFailed.value) {
       child = EmptyStateMessage(
@@ -224,7 +225,9 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
       return MaterialBanner(
         content: const Text('더 이상 모집 정보를 볼 수 없는 봉사예요.'),
         backgroundColor: context.colors.subtleSurface,
-        actions: [TextButton(onPressed: Get.back, child: const Text('돌아가기'))],
+        actions: [
+          TextButton(onPressed: AppUtils.back, child: const Text('돌아가기')),
+        ],
       );
     }
     if (!controller.loadFailed.value) return null;
@@ -628,7 +631,11 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
         ),
         if (phone != null) ...[
           const SizedBox(height: 10),
-          _PhoneRow(phone: phone, onCall: () => controller.call(phone)),
+          PhoneRow(
+            label: '기관 대표 번호',
+            phone: phone,
+            onCall: () => controller.call(phone),
+          ),
         ],
       ],
     );
@@ -818,7 +825,11 @@ class _PostingTextState extends State<_PostingText> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
+          text: TextSpan(
+            text: widget.text,
+            // Measure with the font the text is shown in.
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
           maxLines: _foldedLines,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -947,56 +958,6 @@ class _OrganizationCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PhoneRow extends StatelessWidget {
-  const _PhoneRow({required this.phone, required this.onCall});
-
-  final String phone;
-  final VoidCallback onCall;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Row(
-      children: [
-        Icon(Icons.call_outlined, size: 21, color: colors.muted),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '기관 대표 번호',
-                style: TextStyle(color: colors.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 4),
-              SelectableText(
-                phone,
-                style: TextStyle(
-                  color: colors.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        OutlinedButton(
-          onPressed: onCall,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: colors.text,
-            side: BorderSide(color: colors.border),
-            minimumSize: const Size(0, 40),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Text('전화하기'),
-        ),
-      ],
     );
   }
 }

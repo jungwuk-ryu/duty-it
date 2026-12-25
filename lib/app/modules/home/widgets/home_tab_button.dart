@@ -26,20 +26,22 @@ class HomeTabButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: AnimatedContainer(
           duration: animationDuration,
-          height: 38,
-          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 38),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.main : context.colors.mutedSurface,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Text(
-            title,
-            style: TextStyle(
-              color: isSelected
-                  ? AppColors.white
-                  : context.colors.secondaryText,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+          child: Center(
+            heightFactor: 1,
+            child: Text(
+              title,
+              style: TextStyle(
+                color: isSelected
+                    ? AppColors.white
+                    : context.colors.secondaryText,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),

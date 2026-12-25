@@ -15,10 +15,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 class _Api extends ApiClient {
-  _Api(this.alarms);
+  _Api(this.alarms, [this.older = const []]);
 
   final List<AppNotification> alarms;
+
+  /// The pages after [alarms].
+  final List<List<AppNotification>> older;
+  final pages = <int>[];
   final deleted = <int>[];
+  bool refusesDeletion = false;
+
+  /// What the server answers for the alert conditions; none are saved.
+  RequestResult<List<NotificationSubscription>> conditions = RequestSuccess([]);
 
   @override
   void onInit() {}
@@ -27,12 +35,15 @@ class _Api extends ApiClient {
   Future<RequestResult<List<AppNotification>>> getNotificationList(
     int page, {
     int size = 10,
-  }) async => RequestSuccess(page == 0 ? alarms : const []);
+  }) async {
+    pages.add(page);
+    return RequestSuccess([alarms, ...older].elementAtOrNull(page) ?? const []);
+  }
 
   @override
   Future<RequestResult<List<NotificationSubscription>>> getSubscriptions({
     NotificationSubscriptionType? type,
-  }) async => RequestSuccess([]);
+  }) async => conditions;
 
   @override
   Future<RequestResult<bool>> readAllNotification() async =>
@@ -41,7 +52,7 @@ class _Api extends ApiClient {
   @override
   Future<RequestResult<bool>> deleteNotification(int alarmId) async {
     deleted.add(alarmId);
-    return RequestSuccess(true);
+    return refusesDeletion ? RequestFail(null) : RequestSuccess(true);
   }
 }
 
@@ -74,11 +85,22 @@ void main() {
     Get.reset();
   });
 
-  Future<_Api> open(WidgetTester tester, List<AppNotification> alarms) async {
-    final api = _Api(alarms);
+  Future<_Api> open(
+    WidgetTester tester,
+    List<AppNotification> alarms, [
+    List<List<AppNotification>> older = const [],
+  ]) async {
+    final api = _Api(alarms, older);
     Get.put<ApiClient>(api);
     Get.put(NotificationsViewController());
-    await tester.pumpWidget(const GetMaterialApp(home: NotificationsView()));
+    await tester.pumpWidget(
+      GetMaterialApp(
+        // Messages show above every page, as in the app.
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        home: const NotificationsView(),
+      ),
+    );
     await tester.pumpAndSettle();
     return api;
   }
@@ -102,6 +124,42 @@ void main() {
         tester.getTopLeft(row).dy,
     ];
     expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('a tab goes on to older alarms until they fill the screen', (
+    tester,
+  ) async {
+    AppNotification job(int id) => AppNotification.fromJson({
+      'id': id,
+      'type': 'JOB_SUBSCRIPTION_KEYWORD',
+      'isRead': true,
+      'createdAt': '2026-12-01T09:00:00',
+      'target': {
+        'targetType': 'JOB_POSTING',
+        'jobPosting': {'id': id, 'title': '공고 $id'},
+      },
+    });
+    final api = await open(
+      tester,
+      [
+        job(100),
+        for (var id = 99; id > 80; id--) _alarm(id, '2026-12-01T09:00:00'),
+      ],
+      [
+        for (final last in [80, 60, 40, 20])
+          [for (var id = last; id > last - 20; id--) job(id)],
+      ],
+    );
+    // One screen of all the alarms is enough to begin with.
+    expect(api.pages, [0]);
+
+    await tester.tap(find.text('채용'));
+    await tester.pumpAndSettle();
+
+    expect(_title('공고 100'), findsOneWidget);
+    expect(_title('공고 80'), findsOneWidget);
+    // And no further than that.
+    expect(api.pages, [0, 1]);
   });
 
   testWidgets('an event alarm leads with its poster, a posting with the jobs '
@@ -200,6 +258,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(_title('무료 진료소 간호 봉사'), findsNothing);
     expect(_title('행사 1'), findsOneWidget);
+  });
+
+  testWidgets('the tabs wrap where larger text does not fit', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 780)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, []);
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text('채용')).right, lessThan(360));
+  });
+
+  testWidgets('conditions that did not load are not said to be missing', (
+    tester,
+  ) async {
+    final api = await open(tester, [_alarm(1, '2026-12-05T08:00:00')]);
+    final missing = _title('행사공고 맞춤 알림 조건이 없어요');
+    await tester.tap(find.text('행사'));
+    await tester.pumpAndSettle();
+    expect(missing, findsOneWidget);
+
+    Get.delete<NotificationsViewController>(force: true);
+    api.conditions = RequestFail(null);
+    final controller = Get.put(NotificationsViewController());
+    await tester.pumpWidget(
+      GetMaterialApp(key: UniqueKey(), home: const NotificationsView()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('행사'));
+    await tester.pumpAndSettle();
+    expect(missing, findsNothing);
+
+    api.conditions = RequestSuccess([]);
+    await controller.fetchSubscriptions();
+    await tester.pumpAndSettle();
+    expect(missing, findsOneWidget);
+  });
+
+  testWidgets('an alarm that could not be deleted stays, and it is said', (
+    tester,
+  ) async {
+    final api = await open(tester, [
+      _alarm(2, '2026-12-05T14:32:00'),
+      _alarm(1, '2026-12-05T09:00:00'),
+    ]);
+    api.refusesDeletion = true;
+
+    await tester.drag(_title('행사 2'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(api.deleted, [2]);
+    expect(_title('행사 2'), findsOneWidget);
+    expect(find.text('알림을 삭제하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    api.refusesDeletion = false;
+    await tester.drag(_title('행사 2'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(_title('행사 2'), findsNothing);
+    expect(_title('행사 1'), findsOneWidget);
+    expect(find.textContaining('삭제하지 못했어요'), findsNothing);
   });
 
   testWidgets('screen readers hear an unread alarm and can delete it', (

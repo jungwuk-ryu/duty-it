@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
@@ -57,6 +59,8 @@ class _Api extends ApiClient {
   // ignore: must_call_super
   void onInit() {}
 
+  List<VolunteerProgram> programs = const [];
+
   RequestResult<VolunteerOrganizationDetail> _page() => RequestSuccess(
     VolunteerOrganizationDetail(
       organization: const VolunteerOrganization(
@@ -67,7 +71,7 @@ class _Api extends ApiClient {
         openProgramCount: 2,
         programCount: 5,
       ),
-      programs: const [],
+      programs: programs,
       subscriptionId: alert,
     ),
   );
@@ -147,6 +151,26 @@ void main() {
     await pumpEventQueue();
     return page;
   }
+
+  test('a page asked for before a bookmark was set still has it', () async {
+    api
+      ..programs = const [
+        VolunteerProgram(
+          id: 35,
+          title: '무료 진료소 간호 봉사',
+          organization: VolunteerOrganizationRef(id: 3, name: '서울 무료진료소'),
+          category: VolunteerCategory.nursing,
+          status: VolunteerStatus.open,
+        ),
+      ]
+      ..holdPages = true;
+    final page = await open();
+    // On the program's own page, opened from elsewhere.
+    VolunteerOrganizationController.applyBookmarkEverywhere(35, true);
+    api.pages.single.complete(api._page());
+    await pumpEventQueue();
+    expect(page.programs.single.value.isBookmarked, isTrue);
+  });
 
   group('the alert for new programs', () {
     test('is for whom the other volunteer alerts are for', () async {

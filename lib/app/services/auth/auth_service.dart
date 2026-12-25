@@ -27,7 +27,7 @@ enum SocialProvider {
 
   const SocialProvider(this.displayName);
 
-  static SocialProvider? getByName(String name) {
+  static SocialProvider? getByName(String? name) {
     for (var provider in SocialProvider.values) {
       if (provider.name == name) return provider;
     }
@@ -181,15 +181,14 @@ class AuthService extends GetxService {
   }
 
   SocialProvider getLastUsedProvider() {
-    SocialProvider? prov;
-    try {
-      prov = SocialProvider.getByName(_box.read(_lastUsedProviderKey));
-    } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
-    }
-
-    prov ??= SocialProvider.google;
-    return prov;
+    final stored = SocialProvider.getByName(_box.read(_lastUsedProviderKey));
+    if (stored != null) return stored;
+    // An iPhone keeps Firebase's account when the app is deleted, but not what
+    // the app stored.
+    final providers = _auth.currentUser?.providerData ?? const [];
+    return providers.any((provider) => provider.providerId == 'apple.com')
+        ? SocialProvider.apple
+        : SocialProvider.google;
   }
 
   Future<SocialLoginResult> socialLogin(SocialProvider provider) async {

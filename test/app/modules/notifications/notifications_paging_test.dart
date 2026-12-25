@@ -115,6 +115,11 @@ void main() {
       await tester.tap(find.text('다시 시도'));
       expect(api.keys, [0, 1, 1]);
       api.requests.last.complete(RequestSuccess([_job]));
+      await tester.pump();
+      await tester.pump();
+      // One alarm does not fill the screen, so it goes on.
+      expect(api.keys, [0, 1, 1, 2]);
+      api.requests.last.complete(RequestSuccess([]));
       await tester.pumpAndSettle();
       expect(controller.filteredNotifications, [_job]);
       expect(find.text('다시 시도'), findsNothing);
@@ -170,6 +175,30 @@ void main() {
       expect(api.markAsReadCount, 0);
     },
   );
+
+  test('alarms a refresh brings are marked read too', () async {
+    final controller = Get.put(NotificationsViewController());
+    api.requests.single.complete(RequestSuccess([_event]));
+    await pumpEventQueue();
+    expect(api.markAsReadCount, 1);
+
+    // Once is enough for the pages of one list.
+    final more = controller.fetchNotificationList();
+    api.requests.last.complete(RequestSuccess([_job]));
+    await more;
+    expect(api.markAsReadCount, 1);
+
+    final refresh = controller.refreshNotificationList();
+    api.requests.last.complete(
+      RequestSuccess([
+        const AppNotification(id: 3, type: 'EVENT_START', isRead: false),
+        _event,
+      ]),
+    );
+    await refresh;
+    await pumpEventQueue();
+    expect(api.markAsReadCount, 2);
+  });
 
   group('offset pages after the list changes', () {
     Future<NotificationsViewController> loadTwoPages(_OffsetApi server) async {

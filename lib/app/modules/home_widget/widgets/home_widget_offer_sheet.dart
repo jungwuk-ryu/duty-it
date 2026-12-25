@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
@@ -151,13 +152,17 @@ class HomeWidgetPreviewStage extends StatelessWidget {
 
   final HomeWidgetOffer offer;
 
-  /// Postings the job list has loaded under the offered conditions.
-  static List<JobPosting> _loadedJobs() => [
+  /// Postings the job list has loaded that the widget would list too: open
+  /// ones, from the offered kinds of employers.
+  List<JobPosting> _loadedJobs() => [
     if (Get.isRegistered<JobViewController>())
-      for (final job
+      for (final Rx(value: job)
           in Get.find<JobViewController>().pagingState.items ??
               const <Rx<JobPosting>>[])
-        job.value,
+        if (!job.isClosed &&
+            (offer.facilities.isEmpty ||
+                offer.facilities.contains(job.facilityType)))
+          job,
   ];
 
   @override

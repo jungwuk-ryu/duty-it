@@ -6,12 +6,20 @@ import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
+import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+
+class _Jobs extends JobViewController {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+}
 
 class _Widgets extends HomeWidgetService {
   _Widgets()
@@ -216,12 +224,44 @@ void main() {
             location: '경상남도 김해시 김해대로',
             receiptCloseDt: '20261231',
           ),
+          const JobPosting(
+            id: 2,
+            title: '외래 간호사 모집',
+            companyName: '듀잇병원',
+            location: '서울특별시 종로구',
+          ),
         ],
       ),
     );
     expect(find.text('서울 병원·의원 새 공고'), findsOneWidget);
     expect(find.text('병동 간호사 모집'), findsOneWidget);
     expect(find.text('첨단선병원 · 경남 김해시 · 12.31까지'), findsOneWidget);
+    expect(find.text('듀잇병원 · 서울 종로구 · 마감일 미등록'), findsOneWidget);
+  });
+
+  testWidgets('a preview leaves out what its widget would', (tester) async {
+    JobPosting job(int id, String company, {bool isActive = true}) =>
+        JobPosting(
+          id: id,
+          title: '간호사 모집 $id',
+          companyName: company,
+          isActive: isActive,
+        );
+    Get.put<JobViewController>(_Jobs()).pagingState = PagingState(
+      pages: [
+        [
+          job(1, '햇살요양원').obs,
+          job(2, '무지개병원', isActive: false).obs,
+          job(3, '고래병원').obs,
+          job(4, '구름요양병원').obs,
+        ],
+      ],
+      keys: const [null],
+    );
+    await pump(tester, const HomeWidgetSettingsView());
+    expect(find.text('전국 병원·의원 새 공고'), findsOneWidget);
+    expect(find.textContaining('간호사 모집 '), findsOneWidget);
+    expect(find.text('간호사 모집 3'), findsOneWidget);
   });
 
   for (final (size, dark, scale) in [

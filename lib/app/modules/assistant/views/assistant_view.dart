@@ -1034,6 +1034,17 @@ class _HistoryNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
+    final message = Text(
+      '지난 대화를 불러오지 못했어요',
+      style: TextStyle(fontSize: 13, color: colors.secondary),
+    );
+    final button = PillButton(
+      label: '다시 불러오기',
+      onPressed: onRetry,
+      dense: true,
+    );
+    // Large text leaves no room for the message beside its button.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
@@ -1046,13 +1057,14 @@ class _HistoryNotice extends StatelessWidget {
           Icon(Icons.info_outline_rounded, size: 16, color: colors.secondary),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(
-              '지난 대화를 불러오지 못했어요',
-              style: TextStyle(fontSize: 13, color: colors.secondary),
-            ),
+            child: stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [message, const SizedBox(height: 8), button],
+                  )
+                : message,
           ),
-          const SizedBox(width: 6),
-          PillButton(label: '다시 불러오기', onPressed: onRetry, dense: true),
+          if (!stacked) ...[const SizedBox(width: 6), button],
         ],
       ),
     );
@@ -1071,12 +1083,13 @@ class _SignInButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: '로그인하고 물어보기',
+      onTap: onPressed,
       child: ExcludeSemantics(
         child: Pressable(
           onTap: onPressed,
           child: Container(
-            height: ChatComposer.height,
-            alignment: Alignment.center,
+            constraints: const BoxConstraints(minHeight: ChatComposer.height),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: colors.accent,
               borderRadius: BorderRadius.circular(27),
@@ -1088,12 +1101,16 @@ class _SignInButton extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Text(
-              '로그인하고 물어보기',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+            child: const Center(
+              heightFactor: 1,
+              child: Text(
+                '로그인하고 물어보기',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),

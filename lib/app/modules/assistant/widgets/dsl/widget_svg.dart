@@ -261,6 +261,7 @@ class _WidgetSvgState extends State<WidgetSvg> {
     if (kept != null) {
       _drawing = kept;
       _failed = false;
+      _next = null;
     } else {
       _read(widget.svg);
     }
@@ -276,6 +277,12 @@ class _WidgetSvgState extends State<WidgetSvg> {
     unawaited(
       _SvgReader.read(xml).then((drawing) {
         if (!mounted) return;
+        _reading = null;
+        final next = _next;
+        _next = null;
+        // Neither the latest nor on the way to it: the values went back to
+        // ones drawn before, and that drawing shows already.
+        if (next == null && xml != widget.svg) return;
         setState(() {
           if (drawing != null) {
             _drawing = drawing;
@@ -284,9 +291,6 @@ class _WidgetSvgState extends State<WidgetSvg> {
             _failed = true;
           }
         });
-        _reading = null;
-        final next = _next;
-        _next = null;
         if (next != null && next != xml) _read(next);
       }),
     );

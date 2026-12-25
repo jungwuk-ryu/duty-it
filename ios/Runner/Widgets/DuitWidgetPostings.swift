@@ -43,8 +43,10 @@ struct DuitWidgetPosting: Codable, Hashable, Sendable {
   let organization: String
   let place: String
   let facility: DuitFacility
-  /// Nil for a posting open until it hires.
+  /// Nil for a posting that names no last day.
   let deadline: Date?
+  /// What it says instead, as "채용 시까지". Older versions did not keep it.
+  let openEnd: String?
   let postedAt: Date?
   let createdAt: Date?
 
@@ -67,6 +69,12 @@ struct DuitWidgetPosting: Codable, Hashable, Sendable {
         expiry.map { DuitTime.calendar.isDate($0, inSameDayAs: day) } == true ? expiry : day
     } else {
       deadline = nil
+    }
+    switch posting.deadline(now: now) {
+    case .onHire: openEnd = "채용 시까지"
+    case .ongoing: openEnd = "상시 채용"
+    case .text(let text): openEnd = text
+    case .on, .closed: openEnd = nil
     }
     postedAt = posting.postedAt
     createdAt = DuitTime.parse(object["createdAt"])
@@ -161,7 +169,7 @@ struct DuitPostingsFace: Hashable, Sendable {
     /// Where, for the small size: the workplace's name.
     let name: String
     let place: String
-    /// "12.31까지", or "채용 시까지".
+    /// "12.31까지", or "채용 시까지" for one without a last day.
     let until: String
     let daysLeft: Int?
     let date: String
@@ -270,7 +278,7 @@ struct DuitPostingsFace: Hashable, Sendable {
       name: hidesName ? plain : name,
       place: hidesName
         ? "" : [posting.organization, posting.place].filter { !$0.isEmpty }.joined(separator: " · "),
-      until: posting.deadline.map { "\(DuitWidgetDay.short($0))까지" } ?? "채용 시까지",
+      until: posting.deadline.map { "\(DuitWidgetDay.short($0))까지" } ?? posting.openEnd ?? "",
       daysLeft: posting.deadline.map { DuitFormat.daysUntil($0, now: now) },
       date: posting.deadline.map(DuitWidgetDay.day) ?? "")
   }

@@ -236,10 +236,10 @@ struct EventDetailsIntent: AppIntent {
       facts.append("모집 마감은 \(DuitFormat.dayAndTime(end, now: now))")
     }
     if !record.hostName.isEmpty { facts.append("주최는 \(record.hostName)") }
-    let spoken =
+    let answer =
       facts.isEmpty
-      ? "\(quoted(record.title)) 행사는 \(record.statusText(now: now))이에요."
-      : "\(quoted(record.title)) 행사의 \(facts.joined(separator: ", "))이에요."
+      ? "행사는 \(record.statusText(now: now))" : "행사의 \(facts.joined(separator: ", "))"
+    let spoken = "\(quoted(record.title)) \(answer)\(KoreanParticle.copula(answer))."
     let value = EventEntity(record)
     let dialog = IntentDialog(full: "\(spoken)", supporting: "\(record.statusText(now: now))")
     if #available(iOS 26.0, *) {

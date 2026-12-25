@@ -4,12 +4,15 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 import '../../../helpers/fake_firebase_auth.dart';
 
@@ -36,6 +39,15 @@ class _PendingJobs extends ApiClient {
     requests.add(request);
     return request.future;
   }
+}
+
+class _Guest extends AuthService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  bool isLoggined() => false;
 }
 
 class _Filters extends JobFilterService {
@@ -109,5 +121,81 @@ void main() {
     await guestPage;
     expect(controller.pagingState.isLoading, isFalse);
     expect(controller.pagingState.error, isNull);
+  });
+
+  test('a list that a refresh shows to have ended takes no more', () async {
+    Get.put<AuthService>(_Guest());
+    final controller = JobViewController(auth: auth);
+    addTearDown(() => controller.onDelete());
+    void answer(List<int> ids, {String? next}) => api.requests.last.complete(
+      RequestSuccess(
+        JobPostingsResponse(
+          jobs: [for (final id in ids) JobPosting(id: id)],
+          pageInfo: CursorPageInfo(
+            hasNext: next != null,
+            nextCursor: next,
+            pageSize: 2,
+          ),
+        ),
+      ),
+    );
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    answer([1, 2], next: 'next');
+    await first;
+
+    // Scrolled to the end while the list, still shown, is fetched again.
+    final refresh = controller.onPullToRefresh();
+    final more = controller.fetchNextPage();
+    await pumpEventQueue();
+    answer([1]);
+    await refresh;
+    await pumpEventQueue();
+    expect(api.requests, hasLength(2));
+    await more;
+    expect(controller.pagingState.items?.map((job) => job.value.id), [1]);
+  });
+
+  test('a page asked for before a bookmark was set still has it', () async {
+    final controller = JobViewController(auth: auth);
+    addTearDown(() => controller.onDelete());
+    // As the server had them when the page was asked for.
+    Future<void> answer({required bool hasNext}) async {
+      await Future<void>.delayed(Duration.zero);
+      api.requests.last.complete(
+        RequestSuccess(
+          JobPostingsResponse(
+            jobs: [
+              JobPosting(id: hasNext ? 1 : 2),
+              JobPosting(id: hasNext ? 3 : 4),
+            ],
+            pageInfo: CursorPageInfo(
+              hasNext: hasNext,
+              nextCursor: hasNext ? 'next' : null,
+              pageSize: 2,
+            ),
+          ),
+        ),
+      );
+    }
+
+    List<int> bookmarked() => [
+      for (final job in controller.pagingState.items ?? const [])
+        if (job.value.isBookmarked) job.value.id,
+    ];
+
+    final first = controller.fetchNextPage(clearPage: true);
+    await answer(hasNext: true);
+    await first;
+
+    final second = controller.fetchNextPage();
+    await Future<void>.delayed(Duration.zero);
+    // On a page of their own, such as a posting's details.
+    controller
+      ..applyJobBookmark(1, true)
+      ..applyJobBookmark(4, true);
+    await answer(hasNext: false);
+    await second;
+    expect(bookmarked(), [1, 4]);
   });
 }

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -264,11 +265,13 @@ class _WidgetChartState extends State<WidgetChart>
                         ),
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        name,
-                        style: label.copyWith(
-                          fontSize: 12,
-                          color: colors.secondary,
+                      Flexible(
+                        child: Text(
+                          name,
+                          style: label.copyWith(
+                            fontSize: 12,
+                            color: colors.secondary,
+                          ),
                         ),
                       ),
                     ],
@@ -365,9 +368,13 @@ class _ChartPainter extends CustomPainter {
   final AssistantColors colors;
   final TextStyle label;
 
+  /// Painted text takes no font from the app around it, unlike [Text].
   static TextPainter _text(String text, TextStyle style, {double? maxWidth}) =>
       TextPainter(
-        text: TextSpan(text: text, style: style),
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(fontFamily: FontFamily.pretendard),
+        ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
         ellipsis: '…',
@@ -598,31 +605,31 @@ class _ChartPainter extends CustomPainter {
   ) {
     for (final (index, series) in data.series.indexed) {
       final color = palette[index % palette.length];
-      final path = Path();
-      final points = <Offset>[];
-      var open = false;
+      // The line breaks where a value is missing.
+      final parts = <List<Offset>>[[]];
       for (var i = 0; i < series.values.length; i++) {
         final value = series.values[i];
         if (value == null) {
-          open = false;
-          continue;
-        }
-        final point = Offset(plot.left + slot * (i + .5), y(value));
-        points.add(point);
-        if (open) {
-          path.lineTo(point.dx, point.dy);
+          parts.add([]);
         } else {
-          path.moveTo(point.dx, point.dy);
-          open = true;
+          parts.last.add(Offset(plot.left + slot * (i + .5), y(value)));
         }
       }
+      parts.removeWhere((points) => points.isEmpty);
+      final path = Path();
+      for (final points in parts) {
+        path.addPolygon(points, false);
+      }
       // A single line gets a soft fill under it.
-      if (data.series.length == 1 && points.length > 1) {
-        final area = Path()..addPath(path, Offset.zero);
-        area
-          ..lineTo(points.last.dx, plot.bottom)
-          ..lineTo(points.first.dx, plot.bottom)
-          ..close();
+      if (data.series.length == 1) {
+        final area = Path();
+        for (final points in parts) {
+          area.addPolygon([
+            ...points,
+            Offset(points.last.dx, plot.bottom),
+            Offset(points.first.dx, plot.bottom),
+          ], true);
+        }
         canvas.save();
         canvas.clipRect(
           Rect.fromLTRB(

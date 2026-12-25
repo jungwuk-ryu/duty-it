@@ -1,26 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
-import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_footer.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_media.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_summary_card.dart';
-import 'package:duty_it/app/modules/job/widgets/detail/job_detail_tab_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('tab header reserves a 48dp touch target', () {
-    final delegate = JobDetailTabHeaderDelegate(
-      selectedIndex: 0,
-      onTap: (_) {},
-      materialOpacity: 0,
-    );
-
-    expect(delegate.minExtent, 48);
-    expect(delegate.maxExtent, 48);
-  });
-
   testWidgets('media image fills the detail page width on a 392px viewport', (
     tester,
   ) async {
@@ -63,32 +49,12 @@ void main() {
     expect(tester.getSize(mediaImage).height, closeTo(443.57, 0.01));
   });
 
-  testWidgets('tab bar fills the detail page width', (tester) async {
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: Center(
-          child: SizedBox(
-            width: 392,
-            child: JobDetailTabBar(selectedIndex: 0, onTap: (_) {}),
-          ),
-        ),
-      ),
-    );
-
-    final tabs = find.descendant(
-      of: find.byType(JobDetailTabBar),
-      matching: find.byType(GestureDetector),
-    );
-
-    final bar = tester.getRect(find.byType(JobDetailTabBar));
-    expect(bar.width, 392);
-    expect(tabs, findsNWidgets(4));
-    expect(tester.getRect(tabs.first).left, bar.left);
-    expect(tester.getRect(tabs.last).right, bar.right);
-    for (final tab in tabs.evaluate()) {
-      expect(tester.getSize(find.byWidget(tab.widget)).width, 392 / 4);
-    }
+  test('only pictures among attachments are shown as one', () {
+    expect(JobDetailMedia.isImage('https://example.com/poster.JPG'), isTrue);
+    expect(JobDetailMedia.isImage('https://example.com/a.webp?v=2'), isTrue);
+    expect(JobDetailMedia.isImage('https://example.com/form.hwp'), isFalse);
+    expect(JobDetailMedia.isImage('poster.png'), isFalse);
+    expect(JobDetailMedia.isImage(null), isFalse);
   });
 
   testWidgets('footer background fills the detail page width', (tester) async {
@@ -109,6 +75,35 @@ void main() {
     );
 
     expect(tester.getSize(footerBackground).width, 392);
+    // It keeps to its own height where the page leaves it more room.
+    expect(tester.getSize(footerBackground).height, lessThan(120));
+  });
+
+  testWidgets('the footer stacks up where large text leaves no room', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(3)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: 320,
+                child: JobDetailFooter(sourceType: JobSourceType.hospital),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final source = tester.getRect(find.text('병원 채용 페이지'));
+    final notice = tester.getRect(find.textContaining('병원 채용 페이지에 올라온'));
+    expect(notice.top, greaterThan(source.bottom));
+    expect(notice.width, greaterThan(200));
   });
 
   group('footer source credit', () {
@@ -156,6 +151,16 @@ void main() {
       );
     });
 
+    testWidgets('sends readers of a hospital\'s own posting back to it', (
+      tester,
+    ) async {
+      final text = await pumpFooter(tester, JobSourceType.hospital);
+
+      expect(find.byType(Image), findsNothing);
+      expect(text, contains('병원 채용 페이지에 올라온 공고예요. 지원하기 전에 원문을 확인해 주세요.'));
+      expect(text, isNot(contains('고용24')));
+    });
+
     testWidgets('does not turn a missing source into a provider name', (
       tester,
     ) async {
@@ -165,40 +170,4 @@ void main() {
       expect(text, isNot(contains('미제공에서')));
     });
   });
-
-  testWidgets(
-    'summary card keeps short label spacing without long label wrap',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 328,
-              child: JobDetailSummaryCard(
-                job: JobPosting(
-                  id: 1,
-                  careerDescription: '신입',
-                  educationName: '학력무관',
-                  salaryDescription: '월급 230만원',
-                  location: '서울특별시 강남구',
-                  employmentName: '기간의 정함이 없는 근로계약',
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final shortLabelLeft = tester.getTopLeft(find.text('경력')).dx;
-      final shortValueLeft = tester.getTopLeft(find.text('신입')).dx;
-      expect(shortValueLeft - shortLabelLeft, 42);
-
-      final employmentLabels = find.text('고용형태');
-      expect(employmentLabels, findsNWidgets(2));
-      expect(
-        tester.getSize(employmentLabels.last).height,
-        lessThanOrEqualTo(23),
-      );
-    },
-  );
 }

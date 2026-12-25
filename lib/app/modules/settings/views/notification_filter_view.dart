@@ -23,7 +23,7 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
     final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
     return DuitDetailScaffold(
       title: Text(controller.mode.title),
-      onBack: Get.back,
+      onBack: AppUtils.back,
       actions: Obx(
         () => IconButton(
           tooltip: '알림 조건 초기화',

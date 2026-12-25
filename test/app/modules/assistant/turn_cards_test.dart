@@ -1,4 +1,5 @@
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +51,39 @@ void main() {
     expect(findTextContaining('AI 비서를 쓸 수 없어요'), findsOneWidget);
   });
 
+  testWidgets('its buttons can be pressed by voice, but not while busy', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    Future<void> show({required bool busy}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              CardButton(label: '다시 시도', busy: busy, onPressed: () {}),
+              MemoryChip(onTap: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    await show(busy: false);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('다시 시도')),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('기억한 내용 보기')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await show(busy: true);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('다시 시도')),
+      isSemantics(isButton: true, isEnabled: false, hasTapAction: false),
+    );
+    semantics.dispose();
+  });
+
   test('a message that only starts like the title is kept whole', () {
     expect(
       SnoozeCard.bodyOf('답을 다 받지 못했어요', '답을 다 받지 못했어요만 남았어요'),
@@ -59,5 +93,24 @@ void main() {
       SnoozeCard.bodyOf('연결이 불안정해요', '연결이 불안정해 질문을 보내지 못했어요.'),
       '연결이 불안정해 질문을 보내지 못했어요.',
     );
+  });
+
+  testWidgets('its buttons grow with larger text', (tester) async {
+    Future<void> show() => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [CardButton(label: '다시 시도', onPressed: () {})],
+          ),
+        ),
+      ),
+    );
+    await show();
+    expect(tester.getSize(find.byType(CardButton)).height, 48);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show();
+    expect(drawnWhole(tester, find.text('다시 시도')), isTrue);
   });
 }

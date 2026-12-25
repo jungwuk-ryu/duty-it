@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -59,6 +61,7 @@ class HomeViewController extends GetxController {
   StreamSubscription<User?>? _authSubscription;
   final ScrollController scrollController = ScrollController();
   final Set<int> _bookmarkRequests = {};
+  final _bookmarkChanges = BookmarkChanges();
 
   bool loadEventListFromCache = true;
 
@@ -131,6 +134,10 @@ class HomeViewController extends GetxController {
       TextEditingController();
   final RxString searchQuery = RxString('');
 
+  /// The search the list was last loaded for. A search cleared on the way to
+  /// a host's events, which load at once, needs no loading of its own.
+  String _loadedQuery = '';
+
   final Lock _pageFetchLock = Lock();
   int _pageRequestRevision = 0;
   bool _updatingHostFilter = false;
@@ -180,6 +187,8 @@ class HomeViewController extends GetxController {
     });
 
     debounce(searchQuery, (v) async {
+      if (searchQuery.value == _loadedQuery) return;
+      _loadedQuery = searchQuery.value;
       analytics.logSearch(searchTerm: searchQuery.value);
       await fetchNextPage(clearPage: true);
     }, time: Duration(milliseconds: 500));
@@ -374,6 +383,8 @@ class HomeViewController extends GetxController {
     final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
     await _pageFetchLock.synchronized(() async {
       if (!_isCurrentRequest(uid, revision)) return;
+      // A refresh may have shown meanwhile that the list ends here.
+      if (!clearPage && !pagingState.hasNextPage) return;
       await _fetchNextPage(clearPage: clearPage, revision: revision, uid: uid);
     });
   }
@@ -391,12 +402,14 @@ class HomeViewController extends GetxController {
     final sfService = Get.find<SearchFilterService>();
     final loadCache = loadEventListFromCache && !sfService.hasFilterChanges();
     loadEventListFromCache = false;
+    if (clearPage) _loadedQuery = searchQuery.value;
+    _bookmarkChanges.restart();
 
     final previousPagingState = pagingState;
-    final preserveVisibleItems = clearPage && _isPullToRefreshing.value;
+    final preserveVisibleItems =
+        clearPage && _isPullToRefreshing.value && pagingState.hasFirstPage;
 
     // Update paging state
-    if (clearPage) onlyFinishedMode = false;
     if (preserveVisibleItems) {
       pagingState = pagingState.copyWith(error: null, isLoading: false);
     } else {
@@ -424,7 +437,9 @@ class HomeViewController extends GetxController {
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
     int? hostId = sfService.filter.host?.id;
 
-    var onlyFinished = onlyFinishedMode;
+    // The phase changes only along with the cursor: a refresh that fails
+    // leaves both as they were.
+    var onlyFinished = !clearPage && onlyFinishedMode;
     if (!onlyFinished) {
       if (pageKey == null && filter.includeFinished && currentKeys.isNotEmpty) {
         onlyFinished = true;
@@ -499,7 +514,9 @@ class HomeViewController extends GetxController {
         EventsResponse response =
             (reqResult as RequestSuccess<EventsResponse>).data;
         var pageInfo = response.pageInfo;
-        var events = response.events;
+        final events = [
+          for (final event in response.events) _bookmarkChanges.event(event),
+        ];
 
         bool hasNext;
         if (filter.includeFinished) {
@@ -530,7 +547,7 @@ class HomeViewController extends GetxController {
             !sfService.hasFilterChanges() &&
             _selectedTab.value == HomeTab.event) {
           try {
-            await _cache.saveEvents(uid, response);
+            await _cache.saveEvents(uid, response.copyWith(events: events));
           } catch (e, st) {
             FirebaseCrashlytics.instance.recordError(e, st);
           }
@@ -600,11 +617,15 @@ class HomeViewController extends GetxController {
   }
 
   void applyEventBookmark(int eventId, bool isBookmarked) {
+    _bookmarkChanges.add(eventId, isBookmarked);
     for (final card in pagingState.items ?? const <EventCard>[]) {
       final eventRx = card.eventRx;
       if (eventRx.value.id != eventId) continue;
       eventRx.value = eventRx.value.copyWith(isBookmarked: isBookmarked);
     }
+    unawaited(
+      _cache.applyBookmark(_auth.currentUser?.uid, eventId, isBookmarked),
+    );
   }
 
   Future<bool> toggleBookmark(Event event) async {

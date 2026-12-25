@@ -74,6 +74,35 @@ void main() {
     expect(service.revision.value, 0);
   });
 
+  test('an event is read again once it closes, or was gone already', () async {
+    final plugin = FakeDeviceCalendar();
+    final service = CalendarService(plugin: plugin);
+    final saved = await service.addEvent(
+      calendarId: 'personal',
+      title: '행사',
+      id: '42',
+      startDate: DateTime.utc(2026, 10, 1),
+      endDate: DateTime.utc(2026, 10, 1, 1),
+    );
+    final before = service.revision.value;
+
+    final shown = service.showEventModal(saved.eventId);
+    await pumpEventQueue();
+    expect(plugin.shown, [saved.eventId]);
+    expect(service.revision.value, before);
+    // The user may have moved or removed it there.
+    plugin.closeEvent();
+    await shown;
+    expect(service.revision.value, before + 1);
+
+    plugin.events.clear();
+    await expectLater(
+      service.showEventModal(saved.eventId),
+      throwsA(isA<DeviceCalendarException>()),
+    );
+    expect(service.revision.value, before + 2);
+  });
+
   test('calendar picker excludes read-only and hidden calendars', () async {
     final plugin = FakeDeviceCalendar()
       ..calendars = const [

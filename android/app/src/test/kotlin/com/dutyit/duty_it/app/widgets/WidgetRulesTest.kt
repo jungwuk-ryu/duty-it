@@ -94,6 +94,7 @@ class WidgetRulesTest {
             assertEquals(expected.string("facility"), read.facility.code)
             assertEquals(expected.string("region"), read.place)
             assertEquals(expected.text("deadline"), wall(read.deadline))
+            assertEquals(expected.text("openEnd"), read.openEnd)
             assertEquals(expected.text("postedAt"), wall(read.postedAt))
             assertEquals(expected.text("createdAt"), wall(read.createdAt))
         }
@@ -262,6 +263,13 @@ class WidgetRulesTest {
             JobsSeen(emptySet(), setOf(Facility.CARE_HOSPITAL), at("2026-12-16T09:00")),
         )
         assertEquals(PostingsFace.Lead.New("3"), face(postings, elsewhere).lead)
+    }
+
+    /** What an older version kept does not say how an undated posting closes. */
+    @Test fun keptPostingsWithoutAnOpenEndSayNothingOfIt() {
+        val kept = posting(1, closes = null)!!.toJson()
+        assertEquals("채용 시까지", kept.remove("openEnd"))
+        assertEquals(listOf(""), face(result(listOf(Posting.of(kept)))).rows.map { it.until })
     }
 
     @Test fun withNothingNewTheNextToCloseShow() {

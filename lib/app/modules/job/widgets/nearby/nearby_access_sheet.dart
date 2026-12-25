@@ -236,9 +236,14 @@ class _SettingsDemoState extends State<_SettingsDemo>
               const SizedBox(height: 6),
             ] else
               const SizedBox(height: 12),
-            AnimatedBuilder(
-              animation: _loop,
-              builder: (context, _) => _screen(_Moment.at(_loop.value, _still)),
+            // As large as the rows have room for.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 2,
+              child: AnimatedBuilder(
+                animation: _loop,
+                builder: (context, _) =>
+                    _screen(_Moment.at(_loop.value, _still)),
+              ),
             ),
           ],
         ),

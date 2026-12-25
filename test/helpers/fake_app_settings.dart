@@ -42,6 +42,8 @@ class FakeAppSettings extends GetxService implements AppSettingsService {
   final locationConsent = FakeSetting('');
   @override
   final jobNearbyRadiusKm = FakeSetting(0);
+  @override
+  final jobCareerAnswered = FakeSetting(false);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

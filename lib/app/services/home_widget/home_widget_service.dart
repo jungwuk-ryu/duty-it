@@ -127,7 +127,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   }
 
   Future<void> _start() async {
-    if (_givenBox == null) await GetStorage.init(storageBoxName);
+    try {
+      if (_givenBox == null) await GetStorage.init(storageBoxName);
+    } catch (error, stack) {
+      // As on a phone without room for it. It still keeps what it is given
+      // until the app closes, and signing out waits for this to be ready.
+      developer.log(
+        'Failed to open the box of the widgets',
+        error: error,
+        stackTrace: stack,
+      );
+    }
     _box = _givenBox ?? GetStorage(storageBoxName);
     _store = WidgetScheduleStore(platform: platform, box: _box, now: _now);
     _offers = HomeWidgetOffers(box: _box, now: _now);
@@ -287,9 +297,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   /// The job list showed the postings under [filter] as of [at].
   void jobsSeen(JobFilter filter, {required DateTime at}) {
-    // One that leaves out some employment types or careers has not shown all
-    // that a widget counts.
-    if (filter.careerFilters.isNotEmpty || filter.employmentTypes.isNotEmpty) {
+    // One that leaves out some employment types, careers or shifts has not
+    // shown all that a widget counts.
+    if (filter.careerFilters.isNotEmpty ||
+        filter.employmentTypes.isNotEmpty ||
+        filter.shifts.isNotEmpty) {
       return;
     }
     unawaited(
@@ -430,7 +442,9 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         HomeWidgetOffer(
           HomeWidgetKind.newJobs,
           regions: filter.workRegions,
-          facilities: filter.facilityTypes,
+          facilities: filter.facilityTypes.isEmpty
+              ? const {defaultFacility}
+              : filter.facilityTypes,
         ),
       );
     });

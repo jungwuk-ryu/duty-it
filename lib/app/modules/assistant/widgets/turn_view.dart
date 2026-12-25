@@ -426,6 +426,15 @@ class NoticeView extends StatelessWidget {
       ),
       _ => (colors.subtleFill, colors.secondary, Icons.info_outline_rounded),
     };
+    final message = Text(
+      notice.text.isEmpty ? '답을 끝까지 만들지 못했어요.' : notice.text,
+      style: TextStyle(fontSize: 13, height: 1.5, color: ink),
+    );
+    final button = label != null && text != null && text.isNotEmpty
+        ? PillButton(label: label, onPressed: () => onAsk(text), dense: true)
+        : null;
+    // Large text leaves no room for the message beside its button.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
@@ -437,15 +446,14 @@ class NoticeView extends StatelessWidget {
           Icon(icon, size: 16, color: ink),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              notice.text.isEmpty ? '답을 끝까지 만들지 못했어요.' : notice.text,
-              style: TextStyle(fontSize: 13, height: 1.5, color: ink),
-            ),
+            child: button != null && stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [message, const SizedBox(height: 8), button],
+                  )
+                : message,
           ),
-          if (label != null && text != null && text.isNotEmpty) ...[
-            const SizedBox(width: 6),
-            PillButton(label: label, onPressed: () => onAsk(text), dense: true),
-          ],
+          if (button != null && !stacked) ...[const SizedBox(width: 6), button],
         ],
       ),
     );
@@ -773,6 +781,7 @@ class MemoryChip extends StatelessWidget {
     return Semantics(
       button: true,
       label: '기억한 내용 보기',
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: colors.accentSurface,
@@ -786,7 +795,7 @@ class MemoryChip extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 36),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
+              padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -796,12 +805,14 @@ class MemoryChip extends StatelessWidget {
                     color: colors.accentInk,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    '기억했어요 · 기억과 설정에서 볼 수 있어요',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: colors.accentInk,
+                  Flexible(
+                    child: Text(
+                      '기억했어요 · 기억과 설정에서 볼 수 있어요',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.accentInk,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -856,7 +867,10 @@ class PillButton extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: height, minWidth: height),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: dense ? 12 : 16,
+              vertical: 6,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -864,12 +878,14 @@ class PillButton extends StatelessWidget {
                   Icon(icon, size: 15, color: colors.text),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? colors.accentInk : colors.text,
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? colors.accentInk : colors.text,
+                    ),
                   ),
                 ),
               ],
@@ -927,21 +943,27 @@ class TimeDivider extends StatelessWidget {
     final line = Expanded(child: Container(height: 1, color: colors.rule));
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          line,
-          const SizedBox(width: 10),
-          Text(
-            label(time, now),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: colors.icon,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            line,
+            Container(
+              // Wide text wraps, with some of the line left on either side.
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth - 32),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                label(time, now),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.icon,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          line,
-        ],
+            line,
+          ],
+        ),
       ),
     );
   }
