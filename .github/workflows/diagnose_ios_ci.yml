@@ -18,6 +18,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select the newest installed Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
       - name: Run ci_post_clone.sh with placeholder configuration
         run: |
           export GOOGLESERVICE_INFO_PLIST_B64=$(printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict/></plist>' | base64)
