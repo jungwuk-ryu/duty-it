@@ -1,11 +1,16 @@
 package com.dutyit.app
 
 import android.content.Intent
+import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
+import android.view.View
 import com.dutyit.app.widgets.WidgetBridge
 import com.dutyit.app.widgets.Widgets
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +22,33 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        WidgetBridge(applicationContext).attach(flutterEngine.dartExecutor.binaryMessenger)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        WidgetBridge(applicationContext).attach(messenger)
+        MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "keepClear" -> {
+                    keepClear(call.arguments())
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /**
+     * Asks the system to keep videos that other apps play in picture in picture off [bar], which
+     * Flutter draws at the bottom. Android takes such requests from 13 on, but since 16 QPR2 its
+     * rewritten picture in picture heeds them only on TVs.
+     */
+    private fun keepClear(bar: Map<String, Double>?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val view = findViewById<View>(FLUTTER_VIEW_ID) ?: return
+        view.preferKeepClearRects = if (bar == null) emptyList() else {
+            val density = resources.displayMetrics.density
+            val (x, y, width, height) = listOf("x", "y", "width", "height")
+                .map { (bar.getValue(it) * density).roundToInt() }
+            listOf(Rect(x, y, x + width, y + height))
+        }
     }
 
     override fun onStop() {

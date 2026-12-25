@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
+import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
@@ -117,8 +118,7 @@ class MainView extends GetView<MainViewController> {
         bottomNavigationBar: hasSideBar
             ? null
             : Obx(
-                () => SafeArea(
-                  top: false,
+                () => BottomBarSafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                     child: Row(
