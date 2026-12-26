@@ -54,35 +54,44 @@ class ListGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        ListingTile.inset,
-        20,
-        ListingTile.inset,
-        2,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: colors.secondaryText,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                height: 1.4,
+    // On its own, or it is read out as a part of the line below it.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          ListingTile.inset,
+          20,
+          ListingTile.inset,
+          2,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: colors.secondaryText,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.4,
+                ),
               ),
             ),
-          ),
-          if (note case final note?)
-            Text(
-              AppUtils.keepWords(note),
-              semanticsLabel: note,
-              style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
-            ),
-        ],
+            if (note case final note?)
+              Text(
+                AppUtils.keepWords(note),
+                semanticsLabel: note,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

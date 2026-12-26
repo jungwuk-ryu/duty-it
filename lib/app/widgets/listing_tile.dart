@@ -44,6 +44,8 @@ class ListingTile extends StatelessWidget {
     return Stack(
       children: [
         Semantics(
+          // Not one with a header above it, which would be read after it.
+          container: true,
           button: true,
           label: spoken,
           excludeSemantics: true,
