@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
@@ -43,14 +45,16 @@ class _Auth extends AuthService {
 
 class _Calendar extends GetxService implements CalendarService {
   int permissionRequests = 0;
+  Future<bool> Function()? check;
+  Completer<bool>? request;
 
   @override
-  Future<bool> checkPermission() async => true;
+  Future<bool> checkPermission() async => check?.call() ?? true;
 
   @override
   Future<bool> requestPermission() async {
     permissionRequests++;
-    return true;
+    return request?.future ?? true;
   }
 
   @override
@@ -140,6 +144,42 @@ void main() {
       ),
     ],
   );
+
+  test('permission loss does not overwrite a saved calendar choice', () async {
+    settings.includeDeviceEvents.value = true;
+    calendar.check = () async => false;
+    final controller = Get.put(SettingsViewController());
+    await pumpEventQueue();
+    expect(controller.includeDeviceEvents, isFalse);
+    expect(settings.includeDeviceEvents.value, isTrue);
+    final box = LocalBox(AppSettingsService.storageBoxName);
+    expect(box.read('include_device_events'), isTrue);
+
+    await controller.toggleIncludeDeviceEvents();
+    expect(controller.includeDeviceEvents, isTrue);
+    expect(calendar.permissionRequests, 1);
+  });
+
+  test('a failed calendar plugin leaves the stored setting intact', () async {
+    settings.includeDeviceEvents.value = true;
+    calendar.check = () async => throw MissingPluginException();
+    Get.put(SettingsViewController());
+    await pumpEventQueue();
+    expect(settings.includeDeviceEvents.value, isTrue);
+  });
+
+  test('a late permission result cannot change a retired screen', () async {
+    settings.includeDeviceEvents.value = false;
+    final controller = Get.put(SettingsViewController());
+    calendar.request = Completer<bool>();
+    final pending = controller.toggleIncludeDeviceEvents();
+    await controller.toggleIncludeDeviceEvents();
+    expect(calendar.permissionRequests, 1);
+    await Get.delete<SettingsViewController>();
+    calendar.request!.complete(true);
+    await pending;
+    expect(settings.includeDeviceEvents.value, isFalse);
+  });
 
   testWidgets(
     'guests can open app settings and change local calendar settings',
