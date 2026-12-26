@@ -199,6 +199,42 @@ void main() {
     expect(api.sentTags, [null]);
   });
 
+  test('a timestamp outside DateTime range cannot stop startup', () async {
+    await box.write('catalog', {
+      'listed': true,
+      'types': [_internship.toJson()],
+      'etag': 'W/"kept"',
+      'readAt': 1797738845000000000,
+    });
+    api.answer(EventTypesListed(_serverTypes));
+    final service = start();
+    expect(service.catalog, EventTypeCatalog.builtIn);
+    await pumpEventQueue();
+    expect(api.sentTags, [null]);
+    expect(service.catalog, EventTypeCatalog.listed(_serverTypes));
+  });
+
+  test('a partially unreadable list is replaced without its tag', () async {
+    await box.write('catalog', {
+      'listed': true,
+      'types': [_internship.toJson(), {'code': 'ETC'}],
+      'etag': 'W/"kept"',
+      'readAt': now.millisecondsSinceEpoch,
+    });
+    final service = start();
+    await pumpEventQueue();
+    expect(service.catalog, EventTypeCatalog.builtIn);
+    expect(api.sentTags, [null]);
+  });
+
+  test('a malformed cached tag does not block refreshing valid types', () async {
+    await keep(_serverTypes, age: const Duration(hours: 1), etag: 'a\nb');
+    final service = start();
+    await pumpEventQueue();
+    expect(service.catalog, EventTypeCatalog.listed(_serverTypes));
+    expect(api.sentTags, [null]);
+  });
+
   test('a clock set back does not make the kept list look fresh', () async {
     await keep(_serverTypes, age: const Duration(hours: -1));
     start();

@@ -5,6 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('EventTypeCatalog', () {
+    test('an out-of-range order cannot break loading the list', () {
+      final answer = EventTypeListAnswer.fromBody(
+        '[{"code":"ETC","name":"기타","displayOrder":1e309},'
+        '{"code":"SEMINAR","name":"세미나","displayOrder":-1}]',
+      ) as EventTypesListed;
+      expect(answer.types.first.displayOrder, 0);
+      final catalog = EventTypeCatalog.listed(answer.types);
+      expect(catalog.types.map((e) => e.code), ['SEMINAR', 'ETC']);
+    });
+
     test(
       'the server list keeps its order, then the first of a repeated code',
       () {

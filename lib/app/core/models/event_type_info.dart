@@ -39,7 +39,7 @@ class EventTypeInfo {
       description: description is String && description.trim().isNotEmpty
           ? description.trim()
           : null,
-      displayOrder: order is num ? order.toInt() : 0,
+      displayOrder: order is num && order.isFinite ? order.toInt() : 0,
     );
   }
 
@@ -88,7 +88,10 @@ class EventTypeCatalog {
         if (seen.add(type.code)) type,
     ];
     // A stable sort, so equal places keep the server's order.
-    mergeSort(unique, compare: (a, b) => a.displayOrder - b.displayOrder);
+    mergeSort(
+      unique,
+      compare: (a, b) => a.displayOrder.compareTo(b.displayOrder),
+    );
     return EventTypeCatalog._(List.unmodifiable(unique), listed: true);
   }
 

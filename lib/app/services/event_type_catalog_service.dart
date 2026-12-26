@@ -136,7 +136,7 @@ class EventTypeCatalogService extends GetxService with WidgetsBindingObserver {
   }
 
   void _accept(EventTypeCatalog next, {String? etag, required DateTime at}) {
-    _etag = etag;
+    _etag = _usableTag(etag);
     _readAt = at;
     _failedAt = null;
     if (next != catalog) catalogRx.value = next;
@@ -145,11 +145,17 @@ class EventTypeCatalogService extends GetxService with WidgetsBindingObserver {
         'listed': next.listed,
         if (next.listed)
           'types': [for (final type in next.types) type.toJson()],
-        'etag': ?etag,
+        'etag': ?_etag,
         'readAt': at.millisecondsSinceEpoch,
       }),
     );
   }
+
+  // A damaged header value can prevent every subsequent refresh.
+  static String? _usableTag(Object? tag) =>
+      tag is String && tag.isNotEmpty && !tag.contains(RegExp(r'[^ -~]'))
+      ? tag
+      : null;
 
   void _restore() {
     final Object? saved;
@@ -162,19 +168,26 @@ class EventTypeCatalogService extends GetxService with WidgetsBindingObserver {
     final readAt = saved['readAt'];
     final listed = saved['listed'];
     if (readAt is! int || listed is! bool) return;
+    final DateTime at;
+    try {
+      at = DateTime.fromMillisecondsSinceEpoch(readAt);
+    } on ArgumentError {
+      // A timestamp in a different unit can exceed DateTime's range.
+      return;
+    }
     final EventTypeCatalog restored;
     if (listed) {
       final types = saved['types'];
       if (types is! List) return;
       final parsed = [for (final item in types) ?EventTypeInfo.tryParse(item)];
-      if (parsed.isEmpty) return;
+      // Sending the old ETag could otherwise confirm a truncated list.
+      if (parsed.isEmpty || parsed.length != types.length) return;
       restored = EventTypeCatalog.listed(parsed);
     } else {
       restored = EventTypeCatalog.builtIn;
     }
-    final etag = saved['etag'];
-    _etag = etag is String && etag.isNotEmpty ? etag : null;
-    _readAt = DateTime.fromMillisecondsSinceEpoch(readAt);
+    _etag = _usableTag(saved['etag']);
+    _readAt = at;
     if (restored != catalog) catalogRx.value = restored;
   }
 }
