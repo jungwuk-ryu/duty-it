@@ -276,6 +276,12 @@ final class DuitSiriTests: XCTestCase {
     DuitCalendarRegistrations.forget(["2": "c"])
     XCTAssertEqual(DuitCalendarRegistrations.pending(), [:])
     XCTAssertNil(UserDefaults.standard.object(forKey: key))
+
+    UserDefaults.standard.set(["3": 123, "4": "d"], forKey: key)
+    DuitCalendarRegistrations.add(eventID: 5, calendarEventID: "e")
+    XCTAssertEqual(DuitCalendarRegistrations.pending(), ["4": "d", "5": "e"])
+    DuitCalendarRegistrations.forget(["4": "d", "5": "e"])
+    XCTAssertEqual(UserDefaults.standard.dictionary(forKey: key)?["3"] as? Int, 123)
   }
 
   func testAccountChangesAreCounted() {
@@ -289,6 +295,32 @@ final class DuitSiriTests: XCTestCase {
     XCTAssertEqual(
       DuitCalendar.notes(for: event),
       "주최: ?\n행사 상세: https://www.dutyit.net/visitEvent/7?openIn=app")
+  }
+
+  func testCalendarFindsVersion16RegistrationsWithoutShareLinks() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let primary = folder.appendingPathComponent("calendarServiceRegisteredEvents.gs")
+    let backup = folder.appendingPathComponent("calendarServiceRegisteredEvents.bak")
+    func saved(_ id: Int) throws -> String? {
+      try DuitCalendar.appCalendarEventID(for: id, in: folder)
+    }
+
+    XCTAssertNil(try saved(42))
+    // The release's GetStorage box uses decimal event IDs as keys.
+    try Data(#"{"42":"calendar-A","420":"calendar-B"}"#.utf8).write(to: primary)
+    try Data(#"{"42":"older","4":"removed"}"#.utf8).write(to: backup)
+    XCTAssertEqual(try saved(42), "calendar-A")
+    XCTAssertEqual(try saved(420), "calendar-B")
+    XCTAssertNil(try saved(4))
+
+    try Data(#"{"42":"#.utf8).write(to: primary)
+    XCTAssertEqual(try saved(42), "older")
+    try Data().write(to: backup)
+    XCTAssertThrowsError(try saved(42))
+    try Data(#"{"42":{"newId":"calendar-C"}}"#.utf8).write(to: primary)
+    XCTAssertThrowsError(try saved(42))
   }
 
   @available(iOS 26.0, *)
