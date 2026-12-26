@@ -4,16 +4,32 @@ import 'package:duty_it/app/widgets/size_reporter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// The [SafeArea] of a bar across the bottom of the screen, which also keeps
-/// videos that other apps play in picture in picture off the bar.
-///
-/// The system moves those clear of its own bars, but knows of one that Flutter
-/// draws only when it is told.
+/// Login and chat keep the page underneath ticking for their transitions.
+/// Remember which page is on top even while the bar is replaced by a rail.
+/// A sheet or dialog leaves that page unchanged.
+class _PageObserver extends NavigatorObserver with ChangeNotifier {
+  PageRoute<dynamic>? _page;
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    if (topRoute is! PageRoute || topRoute == _page) return;
+    _page = topRoute;
+    notifyListeners();
+  }
+
+  bool covers(ModalRoute<dynamic>? route) =>
+      _page?.isActive == true &&
+      route?.navigator == navigator &&
+      route != _page;
+}
+
+/// Asks the system to keep other apps' picture-in-picture windows off the bar.
 class BottomBarSafeArea extends StatefulWidget {
   const BottomBarSafeArea({super.key, required this.child});
 
   static const channelName = 'com.dutyit.app/pip';
-  static final pageObserver = RouteObserver<PageRoute<dynamic>>();
+  static final _pages = _PageObserver();
+  static NavigatorObserver get pageObserver => _pages;
 
   final Widget child;
 
@@ -21,7 +37,7 @@ class BottomBarSafeArea extends StatefulWidget {
   State<BottomBarSafeArea> createState() => _BottomBarSafeAreaState();
 }
 
-class _BottomBarSafeAreaState extends State<BottomBarSafeArea> with RouteAware {
+class _BottomBarSafeAreaState extends State<BottomBarSafeArea> {
   static const _channel = OptionalMethodChannel(BottomBarSafeArea.channelName);
 
   /// Where the system was told a bar is, and whose it is: a page that replaces
@@ -31,49 +47,36 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> with RouteAware {
   static _BottomBarSafeAreaState? _owner;
 
   double _height = 0;
-  PageRoute<dynamic>? _page;
-  bool _covered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    BottomBarSafeArea._pages.addListener(_update);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route is PageRoute && route != _page) {
-      BottomBarSafeArea.pageObserver.unsubscribe(this);
-      _page = route;
-      BottomBarSafeArea.pageObserver.subscribe(this, route);
-    }
-    if (route?.isCurrent == true) _covered = false;
-    _update();
-  }
-
-  // Login and chat keep the page underneath ticking for their transitions.
-  // Only another page covers the bar, never a dialog or a bottom sheet.
-  @override
-  void didPushNext() {
-    if (_page?.isActive != true) return;
-    _covered = true;
-    _keepClear(null);
-  }
-
-  @override
-  void didPopNext() {
-    _covered = false;
     _update();
   }
 
   @override
   void dispose() {
-    BottomBarSafeArea.pageObserver.unsubscribe(this);
+    BottomBarSafeArea._pages.removeListener(_update);
     _keepClear(null);
     super.dispose();
   }
 
   void _update() {
+    final route = ModalRoute.of(context);
+    // A replacement can measure its bar before this one is disposed.
+    if (route?.isActive == false) return;
     final size = MediaQuery.sizeOf(context);
     final bottom = size.height - MediaQuery.viewPaddingOf(context).bottom;
     final showing =
-        _height > 0 && !_covered && TickerMode.valuesOf(context).enabled;
+        _height > 0 &&
+        !BottomBarSafeArea._pages.covers(route) &&
+        TickerMode.valuesOf(context).enabled;
     _keepClear(
       showing ? Rect.fromLTRB(0, bottom - _height, size.width, bottom) : null,
     );

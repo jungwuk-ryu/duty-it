@@ -125,6 +125,33 @@ void main() {
     expect(told, [bar, null, bar]);
   });
 
+  testWidgets('a bar mounted under login waits for the page to return', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        navigatorObservers: [BottomBarSafeArea.pageObserver],
+        home: Builder(
+          builder: (context) => MediaQuery.sizeOf(context).width > 600
+              ? const Scaffold()
+              : page(),
+        ),
+      ),
+    );
+    Get.to<void>(() => const Scaffold(), opaque: false);
+    await tester.pumpAndSettle();
+    // Unfolding switches to the navigation rail, folding remounts the bar.
+    tester.view.physicalSize = const Size(850, 844);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(told, [bar, null]);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(told, [bar, null, bar]);
+  });
+
   testWidgets('videos stay where they are when a sheet or a dialog opens', (
     tester,
   ) async {
