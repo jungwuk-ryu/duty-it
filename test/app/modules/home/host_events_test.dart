@@ -52,6 +52,27 @@ class _Auth extends AuthService {
   bool isLoggined() => true;
 }
 
+class _BookmarkReceiver extends HomeViewController {
+  _BookmarkReceiver() : super(analytics: _Analytics());
+  final updates = <bool>[];
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    updates.add(isBookmarked);
+  }
+}
+
+class _SlowCache extends Fake implements HomeViewCache {
+  final flush = Completer<void>();
+
+  @override
+  Future<void> saveEvents(String? uid, EventsResponse response) => flush.future;
+}
+
 class _Api extends ApiClient {
   final requests =
       <
@@ -67,6 +88,10 @@ class _Api extends ApiClient {
         })
       >[];
   final responses = <Completer<RequestResult<EventsResponse>>>[];
+  final bookmark = Completer<RequestResult<bool>>();
+
+  @override
+  Future<RequestResult<bool>> toggleBookmark(int eventId) => bookmark.future;
 
   @override
   // ignore: must_call_super
@@ -261,6 +286,149 @@ void main() {
     await more;
     expect(controller.pagingState.pages!.single.single.eventRx.value.id, 1);
   });
+
+  test('a stalled disk flush does not block the next page', () async {
+    final cache = _SlowCache();
+    final home = HomeViewController(
+      auth: firebaseAuth,
+      analytics: _Analytics(),
+      cache: cache,
+    )..loadEventListFromCache = false;
+    try {
+      final first = home.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)], next: 'next');
+      await pumpEventQueue();
+      expect(home.pagingState.isLoading, isFalse);
+      final next = home.fetchNextPage();
+      await pumpEventQueue();
+      expect(api.requests.last.cursor, 'next');
+      api.complete(1, [const Event(id: 2)]);
+      await Future.wait([first, next]);
+    } finally {
+      cache.flush.complete();
+      home.onClose();
+    }
+  });
+
+  test('a cyclic cursor fails without appending duplicate pages', () async {
+    Future<void> fetch(int id, String cursor) async {
+      final load = controller.fetchNextPage(clearPage: api.requests.isEmpty);
+      await pumpEventQueue();
+      api.complete(api.responses.length - 1, [Event(id: id)], next: cursor);
+      await load;
+    }
+
+    await fetch(1, 'a');
+    await fetch(2, 'b');
+    await fetch(1, 'a');
+    expect(controller.pagingState.keys, ['a', 'b']);
+    expect(controller.pagingState.error, isNotNull);
+    expect(controller.pagingState.isLoading, isFalse);
+
+    await fetch(3, 'c');
+    expect(api.requests.last.cursor, 'b');
+    expect(controller.pagingState.keys, ['a', 'b', 'c']);
+    expect(controller.pagingState.error, isNull);
+  });
+
+  test('a missing next cursor leaves the last good page intact', () async {
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [const Event(id: 1)]);
+    await first;
+
+    final refresh = controller.onPullToRefresh();
+    await pumpEventQueue();
+    api.responses.last.complete(
+      RequestSuccess(
+        const EventsResponse(
+          events: [Event(id: 2)],
+          pageInfo: EventsPageInfo(
+            hasNext: true,
+            nextCursor: null,
+            pageSize: 5,
+          ),
+        ),
+      ),
+    );
+    await refresh;
+    expect(controller.pagingState.pages!.single.single.event.id, 1);
+    expect(HomeViewCache().getEvents(null)!.events.single.id, 1);
+  });
+
+  test('a public fallback never clears a signed-in bookmark', () async {
+    firebaseAuth.currentUser = _FirebaseUser('A');
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [const Event(id: 1, isBookmarked: true)]);
+    await first;
+
+    final refresh = controller.onPullToRefresh();
+    await pumpEventQueue();
+    api.responses.last.complete(
+      RequestSuccess(
+        const EventsResponse(
+          events: [Event(id: 1), Event(id: 2)],
+          pageInfo: EventsPageInfo(
+            hasNext: false,
+            nextCursor: null,
+            pageSize: 5,
+          ),
+        ),
+        guestFallback: true,
+      ),
+    );
+    await refresh;
+    final cards = controller.pagingState.pages!.single;
+    expect(cards.first.event.isBookmarked, isTrue);
+    expect(cards.last.event.id, 2);
+    expect(cards.every((card) => card.guestFallback), isTrue);
+    expect(HomeViewCache().getEvents('A')!.events.single.isBookmarked, isTrue);
+  });
+
+  for (final switchAccount in [false, true]) {
+    test(
+      'does not publish a ${switchAccount ? "stale" : "failed"} toggle',
+      () async {
+        final receiver = _BookmarkReceiver();
+        Get.put<HomeViewController>(receiver);
+        firebaseAuth.currentUser = _FirebaseUser('A');
+        final event = const Event(id: 1, isBookmarked: true).obs;
+        final pending = controller.onBookmarkButtonClick(event);
+        expect(event.value.isBookmarked, isFalse);
+        if (switchAccount) {
+          firebaseAuth.currentUser = _FirebaseUser('B');
+          api.bookmark.complete(RequestSuccess(false));
+        } else {
+          api.bookmark.complete(RequestFail(null));
+        }
+        await pending;
+        expect(event.value.isBookmarked, isTrue);
+        expect(receiver.updates, isEmpty);
+      },
+    );
+  }
+
+  test(
+    'clearing a pending search never promotes it to the home cache',
+    () async {
+      final first = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)]);
+      await first;
+
+      controller.searchQuery.value = 'query';
+      controller.loadEventListFromCache = true;
+      final search = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      expect(controller.pagingState.pages, isNull);
+      controller.searchQuery.value = '';
+      api.complete(1, [const Event(id: 2)]);
+      await search;
+      expect(HomeViewCache().getEvents(null)!.events.single.id, 1);
+    },
+  );
 
   test(
     'a refresh that fails leaves the ended events where they were',
