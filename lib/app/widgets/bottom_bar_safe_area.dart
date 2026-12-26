@@ -27,6 +27,7 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> with RouteAware {
   /// Where the system was told a bar is, and whose it is: a page that replaces
   /// another shows its bar before the other one's is gone.
   static Rect? _clear;
+  static bool _retry = false;
   static _BottomBarSafeAreaState? _owner;
 
   double _height = 0;
@@ -79,12 +80,17 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> with RouteAware {
   }
 
   void _keepClear(Rect? bar) {
-    if (bar == null && _owner != this) return;
+    if (bar == null && _owner != null && _owner != this) return;
     _owner = bar == null ? null : this;
-    if (bar == _clear) return;
+    if (bar == _clear && !_retry) return;
     _clear = bar;
-    unawaited(
-      _channel.invokeMethod<void>(
+    _retry = false;
+    unawaited(_send(bar));
+  }
+
+  static Future<void> _send(Rect? bar) async {
+    try {
+      await _channel.invokeMethod<void>(
         'keepClear',
         bar == null
             ? null
@@ -94,8 +100,12 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> with RouteAware {
                 'width': bar.width,
                 'height': bar.height,
               },
-      ),
-    );
+      );
+    } on PlatformException {
+      // PiP placement is optional. Retry on the next layout update unless
+      // another request has already superseded this one.
+      if (identical(_clear, bar)) _retry = true;
+    }
   }
 
   @override

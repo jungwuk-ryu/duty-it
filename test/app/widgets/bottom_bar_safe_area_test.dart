@@ -191,6 +191,49 @@ void main() {
     expect(told, [bar]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  testWidgets('a failed request can be retried at the same position', (
+    tester,
+  ) async {
+    phone(tester);
+    var attempts = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (++attempts == 1) throw PlatformException(code: 'unavailable');
+          return null;
+        });
+    await tester.pumpWidget(MaterialApp(home: page()));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(attempts, 1);
+    // A change to a different edge leaves the requested rectangle unchanged.
+    tester.view.viewPadding = const FakeViewPadding(top: 50, bottom: 34);
+    await tester.pump();
+    expect(attempts, 2);
+    tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
+    await tester.pump();
+    expect(attempts, 2);
+  });
+
+  testWidgets('a failed clear is retried while the bar is still hidden', (
+    tester,
+  ) async {
+    phone(tester);
+    var clears = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.arguments == null && ++clears == 1) {
+            throw PlatformException(code: 'unavailable');
+          }
+          return null;
+        });
+    await tester.pumpWidget(app());
+    Get.to<void>(() => const Scaffold(), opaque: false);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(380, 800);
+    await tester.pump();
+    expect(clears, 2);
+  });
+
   testWidgets('works as a plain SafeArea where the system takes no requests', (
     tester,
   ) async {
