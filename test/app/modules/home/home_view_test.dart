@@ -30,6 +30,7 @@ import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -361,13 +362,18 @@ void main() {
         // Debug builds tell of the failure in a snackbar.
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
-        expect(find.byType(AppNormalButton), findsWidgets);
+        final nothing = find.byWidgetPredicate(
+          (widget) =>
+              widget is AppNormalButton ||
+              widget is NoSearchItemIndicator ||
+              widget is EmptyStateMessage,
+        );
+        expect(nothing, findsWidgets);
 
         api.isDown = false;
         final answer = api.held = Completer<void>();
         await pull(tester);
-        expect(find.byType(AppNormalButton), findsNothing);
-        expect(find.byType(NoSearchItemIndicator), findsNothing);
+        expect(nothing, findsNothing);
 
         answer.complete();
         await tester.pumpAndSettle();

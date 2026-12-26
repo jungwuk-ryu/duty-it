@@ -9,14 +9,17 @@ import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
 import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
+import 'package:duty_it/app/core/models/volunteer_free_time.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/volunteer_listing.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
@@ -68,6 +71,8 @@ typedef _Request = ({
   Iterable<VolunteerCategory> categories,
   VolunteerEligibility eligibility,
   Iterable<WorkRegion> regions,
+  Iterable<DateTime> dates,
+  Iterable<Weekday> weekdays,
   bool includeUpcoming,
   String? keyword,
 });
@@ -105,6 +110,8 @@ class _Api extends ApiClient {
       categories: categories,
       eligibility: eligibility,
       regions: regions,
+      dates: dates,
+      weekdays: weekdays,
       includeUpcoming: includeUpcoming,
       keyword: ApiClient.volunteerSearchKeyword(keyword),
     ));
@@ -134,6 +141,9 @@ class _Api extends ApiClient {
     return response.future;
   }
 }
+
+/// As many as show at once: with fewer, the list asks for more first.
+final _tenIds = [for (var id = 1; id <= 10; id++) id];
 
 VolunteerProgram _program(int id) => VolunteerProgram(
   id: id,
@@ -171,7 +181,11 @@ void main() {
     );
   });
 
-  tearDown(Get.reset);
+  tearDown(() {
+    // A reset alone leaves it listening for the app to come back.
+    Get.delete<VolunteerFeedController>();
+    Get.reset();
+  });
 
   List<int> shownIds() => [
     for (final program in feed.pagingState.items ?? const []) program.value.id,
@@ -191,32 +205,28 @@ void main() {
   test('pages follow the server cursor and stop where it stalls', () async {
     feed.ensureStarted();
     await pumpEventQueue();
-    api.respond(0, [1, 2], next: 'c1');
+    api.respond(0, _tenIds, next: 'c1');
     await pumpEventQueue();
-    expect(shownIds(), [1, 2]);
+    expect(shownIds(), _tenIds);
     expect(feed.pagingState.hasNextPage, isTrue);
 
     final second = feed.fetchNextPage();
     await pumpEventQueue();
     expect(api.requests.last.cursor, 'c1');
-    api.respond(1, [3], next: 'c2');
-    await second;
-    expect(shownIds(), [1, 2, 3]);
-
-    final third = feed.fetchNextPage();
+    api.respond(1, [11], next: 'c2');
     await pumpEventQueue();
     expect(api.requests.last.cursor, 'c2');
     // A cursor that does not move would ask for the same page forever.
-    api.respond(2, [4], next: 'c2', hasNext: true);
-    await third;
-    expect(shownIds(), [1, 2, 3, 4]);
+    api.respond(2, [12], next: 'c2', hasNext: true);
+    await second;
+    expect(shownIds(), [..._tenIds, 11, 12]);
     expect(feed.pagingState.hasNextPage, isFalse);
   });
 
   test('a list that a refresh shows to have ended takes no more', () async {
     feed.ensureStarted();
     await pumpEventQueue();
-    api.respond(0, [1, 2], next: 'c1');
+    api.respond(0, _tenIds, next: 'c1');
     await pumpEventQueue();
 
     // Scrolled to the end while the list, still shown, is fetched again.
@@ -287,6 +297,97 @@ void main() {
     expect(shownIds(), [3]);
   });
 
+  test('what the conditions before had found is gone at once', () async {
+    feed.ensureStarted();
+    await pumpEventQueue();
+    api.respond(0, _tenIds, next: 'c1');
+    await pumpEventQueue();
+    // More of it is on its way, which the next request waits for.
+    final more = feed.fetchNextPage();
+    await pumpEventQueue();
+
+    feed.applyFilter(const VolunteerFilter(regions: {WorkRegion.seoul}));
+    await pumpEventQueue();
+    expect(api.requests, hasLength(2));
+    expect(shownIds(), isEmpty);
+    expect(feed.pagingState.isLoading, isTrue);
+
+    api.respond(1, [11]);
+    await more;
+    await pumpEventQueue();
+    expect(shownIds(), isEmpty);
+    api.respond(2, [21]);
+    await pumpEventQueue();
+    expect(shownIds(), [21]);
+  });
+
+  group('with a day the person is free', () {
+    // Noon in Korea, on a Sunday.
+    setUp(() => VolunteerListing.clock = () => DateTime.utc(2026, 12, 27, 3));
+    tearDown(() => VolunteerListing.clock = DateTime.now);
+    final tomorrow = DateTime.utc(2026, 12, 28);
+    final filter = VolunteerFilter(
+      freeTime: VolunteerFreeTime(days: {tomorrow}),
+    );
+
+    test('the list goes on to the programs nobody can tell it of', () async {
+      feed.applyFilter(filter);
+      feed.ensureStarted();
+      await pumpEventQueue();
+      expect(api.requests.single.dates, {tomorrow});
+      expect(api.requests.single.weekdays, {Weekday.monday});
+      api.respond(0, []);
+      await pumpEventQueue();
+      expect(api.requests.last.dates, {tomorrow});
+      expect(api.requests.last.weekdays, isEmpty);
+      // The state has no key for "nothing yet": the list still loads.
+      expect(feed.pagingState.isLoading, isTrue);
+      api.respond(1, [1, 2]);
+      await pumpEventQueue();
+      expect(shownIds(), [1, 2]);
+      expect(feed.pagingState.hasNextPage, isFalse);
+    });
+
+    testWidgets('it moves on with the calendar once back in the app', (
+      tester,
+    ) async {
+      feed.applyFilter(filter);
+      feed.ensureStarted();
+      await tester.pump();
+      api.respond(0, []);
+      await tester.pump();
+      api.respond(1, _tenIds);
+      await tester.pump();
+      expect(feed.today, DateTime.utc(2026, 12, 27));
+
+      void leaveAndReturn() {
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+      }
+
+      final asked = api.requests.length;
+      leaveAndReturn();
+      await tester.pump();
+      expect(api.requests, hasLength(asked), reason: 'the same day');
+
+      VolunteerListing.clock = () => DateTime.utc(2026, 12, 28, 16);
+      leaveAndReturn();
+      await tester.pump();
+      expect(feed.today, DateTime.utc(2026, 12, 29));
+      expect(feed.filter, const VolunteerFilter(), reason: 'its day is over');
+      expect(api.requests, hasLength(asked + 1));
+      expect(api.requests.last.dates, isEmpty);
+    });
+  });
+
   test('another account reloads the list with its bookmarks', () async {
     feed.ensureStarted();
     await pumpEventQueue();
@@ -325,7 +426,7 @@ void main() {
   test('a page asked for before a bookmark was set still has it', () async {
     feed.ensureStarted();
     await pumpEventQueue();
-    api.respond(0, [1], next: 'c1');
+    api.respond(0, _tenIds, next: 'c1');
     await pumpEventQueue();
 
     final more = feed.fetchNextPage();
@@ -333,15 +434,15 @@ void main() {
     // On a page of their own, such as the program's details.
     feed
       ..applyVolunteerBookmark(1, true)
-      ..applyVolunteerBookmark(3, true);
-    api.respond(1, [2, 3]);
+      ..applyVolunteerBookmark(12, true);
+    api.respond(1, [11, 12]);
     await more;
     expect(
       [
         for (final program in feed.pagingState.items!)
           if (program.value.isBookmarked) program.value.id,
       ],
-      [1, 3],
+      [1, 12],
     );
   });
 

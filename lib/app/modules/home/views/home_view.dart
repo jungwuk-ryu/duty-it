@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.da
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
@@ -25,10 +26,14 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 class HomeView extends GetView<HomeViewController> {
   const HomeView({super.key});
 
-  static const double _listTopSpacing = 16;
+  static const double _margin = 16;
   static const double _refreshIndicatorAreaHeight = 48;
   static const double _iosRefreshTriggerPullDistance = 64;
   static const double _iosRefreshIndicatorExtent = 44;
+
+  /// The volunteer list's groups come with room above them.
+  static double _listTopSpacing(HomeFeed feed) =>
+      feed == HomeFeed.volunteer ? 0 : 16;
 
   @override
   Widget build(BuildContext context) {
@@ -75,12 +80,13 @@ class HomeView extends GetView<HomeViewController> {
           SliverToBoxAdapter(
             key: ValueKey((#header, feed)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: _margin),
               child: FoldSafeHeader(
                 child: switch (feed) {
                   HomeFeed.event => HomeHeader(controller: controller),
                   HomeFeed.volunteer => VolunteerHeader(
                     controller: Get.find<VolunteerFeedController>(),
+                    margin: _margin,
                   ),
                 },
               ),
@@ -88,7 +94,7 @@ class HomeView extends GetView<HomeViewController> {
           ),
 
           if (useCupertinoRefreshControl)
-            const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing))
+            SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing(feed)))
           else
             Obx(() {
               final showIndicator = controller.shouldShowRefreshIndicator;
@@ -100,7 +106,7 @@ class HomeView extends GetView<HomeViewController> {
                   duration: Duration(milliseconds: 120),
                   height: showIndicator
                       ? _refreshIndicatorAreaHeight
-                      : _listTopSpacing,
+                      : _listTopSpacing(feed),
                   alignment: Alignment.topCenter,
                   child: showIndicator
                       ? Padding(
@@ -123,7 +129,11 @@ class HomeView extends GetView<HomeViewController> {
 
           SliverPadding(
             key: ValueKey((#list, feed)),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: feed == HomeFeed.volunteer
+                  ? _margin - ListingTile.inset
+                  : _margin,
+            ),
             sliver: feed == HomeFeed.volunteer
                 ? Obx(
                     () => VolunteerFeedSliver(
