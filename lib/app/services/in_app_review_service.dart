@@ -40,32 +40,28 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   void onInit() async {
     super.onInit();
 
-    await LocalBox.init('inAppReview');
-    if (isClosed) return;
+    if (!await LocalBox.init('inAppReview') || isClosed) return;
     _box = LocalBox('inAppReview');
 
     binding.addObserver(this);
 
-    requestCount.value = _box.read<int>(_requestCountKey) ?? 0;
-    bookmarkCount.value = _box.read<int>(_bookmarkCountKey) ?? 0;
-    foregroundTime.value = _box.read<int>(_foregroundTimeKey) ?? 0;
+    requestCount.value = _counter(_requestCountKey);
+    bookmarkCount.value = _counter(_bookmarkCountKey);
+    foregroundTime.value = _counter(_foregroundTimeKey);
 
-    debounce(requestCount, (v) {
-      _box.write(_requestCountKey, v);
-    }, time: Duration(milliseconds: 500));
-
-    debounce(bookmarkCount, (v) {
-      _box.write(_bookmarkCountKey, v);
-    }, time: Duration(milliseconds: 500));
-
-    ever(foregroundTime, (v) {
-      _box.write(_foregroundTimeKey, v);
-    });
+    requestCount.listen((v) => _box.write(_requestCountKey, v));
+    bookmarkCount.listen((v) => _box.write(_bookmarkCountKey, v));
+    foregroundTime.listen((v) => _box.write(_foregroundTimeKey, v));
 
     var eventService = Get.find<AppEventService>();
     eventService.addListener(EventBookmarkEvent, _handleEventBookmarkEvent);
 
     _startTimer();
+  }
+
+  int _counter(String key) {
+    final value = _box.read<Object?>(key);
+    return value is int && value >= 0 ? value : 0;
   }
 
   @override
@@ -86,30 +82,35 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  void _handleEventBookmarkEvent(AppEvent e) async {
+  void _handleEventBookmarkEvent(AppEvent e) {
+    if (isClosed) return;
     bookmarkCount += 1;
-    showPopup();
+    unawaited(showPopup());
     _startTimer();
   }
 
   Future<bool> showPopup() async {
-    bool canShow = await _shouldShow();
-    if (!canShow) return false;
-
-    requestCount++;
-    _askedAt = DateTime.now();
-    if (!kIsWeb) inAppReview.requestReview();
-    return true;
+    if (isClosed || !_shouldShow()) return false;
+    try {
+      if (!kIsWeb && !await inAppReview.isAvailable()) return false;
+      if (isClosed) return false;
+      requestCount++;
+      _askedAt = DateTime.now();
+      if (!kIsWeb) await inAppReview.requestReview();
+      return true;
+    } catch (_) {
+      // A store or plugin failure must not escape the bookmark listener.
+      return false;
+    }
   }
 
-  Future<bool> _shouldShow() async {
+  bool _shouldShow() {
     if (kDebugMode) {
       print(
         "${bookmarkCount.value} 북마크, ${requestCount.value}회 요청, ${Duration(seconds: foregroundTime.value).inMinutes}분 사용",
       );
     }
 
-    if (!kIsWeb && !await inAppReview.isAvailable()) return false;
     if (bookmarkCount.value == 3) return true;
     if (requestCount.value == 1 &&
         Duration(seconds: foregroundTime.value).inMinutes > 30 &&
