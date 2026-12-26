@@ -198,4 +198,40 @@ void main() {
     await second;
     expect(bookmarked(), [1, 4]);
   });
+
+  test(
+    'missing and cyclic job cursors never restart the same search',
+    () async {
+      final controller = JobViewController(auth: auth);
+      addTearDown(() => controller.onDelete());
+      Future<void> fetch(int id, String? next) async {
+        final page = controller.fetchNextPage(clearPage: id == 1);
+        await pumpEventQueue();
+        api.requests.last.complete(
+          RequestSuccess(
+            JobPostingsResponse(
+              jobs: [JobPosting(id: id)],
+              pageInfo: CursorPageInfo(
+                hasNext: true,
+                nextCursor: next,
+                pageSize: 1,
+              ),
+            ),
+          ),
+        );
+        await page;
+      }
+
+      await fetch(1, 'a');
+      await fetch(2, 'b');
+      for (final broken in ['a', 'b', '', null]) {
+        await fetch(3, broken);
+        expect(controller.pagingState.keys, ['a', 'b']);
+        expect(controller.pagingState.error, isNotNull);
+      }
+      await fetch(3, 'c');
+      expect(controller.pagingState.keys, ['a', 'b', 'c']);
+      expect(controller.pagingState.error, isNull);
+    },
+  );
 }
