@@ -7,9 +7,9 @@ import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/bookmark_changes.dart';
-import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
+import 'package:duty_it/app/core/utils/listing_label.dart';
 import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -169,7 +169,7 @@ class NewNurseJobsController extends GetxController {
   /// Those without a day come after the rest, each kind of them together.
   static int _daysToGo(JobPosting job) {
     const undated = 1 << 20;
-    if (JobListing.of(job).deadline.$2 == JobLabelTone.unsure) return undated;
+    if (JobListing.of(job).deadline.$2 == ListingTone.unsure) return undated;
     return job.daysLeft ??
         switch (job.closing) {
           JobCloseType.onHire => undated + 1,

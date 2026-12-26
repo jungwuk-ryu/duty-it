@@ -1,20 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/enums/work_region.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/joined_cells.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
+import 'package:duty_it/app/widgets/joined_cells.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The regions to pick from, each where it is on the map, and the groups of
 /// them people look in together.
-class JobRegionMap extends StatelessWidget {
-  const JobRegionMap({
-    super.key,
-    required this.picked,
-    required this.onChanged,
-  });
+class RegionMap extends StatelessWidget {
+  const RegionMap({super.key, required this.picked, required this.onChanged});
 
   /// Empty for the whole country.
   final Set<WorkRegion> picked;

@@ -4,8 +4,7 @@ import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_headline.dart';
 import 'package:duty_it/app/modules/job/widgets/nearby/nearby_sheet.dart';
-import 'package:duty_it/app/widgets/app_asset_icon.dart';
-import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/app/widgets/search_row_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -54,7 +53,7 @@ class _SearchRow extends StatelessWidget {
         if (controller.openedConditions != null) return const SizedBox.shrink();
         final isOn = controller.isNearby;
         final isLocating = controller.isLocating;
-        return _HeaderButton(
+        return SearchRowButton(
           label: isLocating ? '위치 찾는 중' : '내 주변',
           isOn: isOn,
           onTap: isLocating
@@ -76,62 +75,15 @@ class _SearchRow extends StatelessWidget {
                 ),
         );
       }),
-      Obx(() {
-        // The headline and the list's own switches show the others.
-        return _HeaderButton(
-          label: '필터',
+      Obx(
+        () => SearchRowButton.filter(
+          // The headline and the list's own switches show the others.
           isOn: controller.filter.employmentTypes.isNotEmpty,
           onTap: controller.openJobFilterPage,
-          child: Builder(
-            builder: (context) => AppAssetIcon(
-              asset: Assets.icons.filter.path,
-              width: 19,
-              height: 19,
-              color: IconTheme.of(context).color,
-            ),
-          ),
-        );
-      }),
+        ),
+      ),
     ],
   );
-}
-
-/// A square beside the search, as tall and rounded as it is.
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({
-    required this.label,
-    required this.isOn,
-    required this.onTap,
-    required this.child,
-  });
-
-  final String label;
-  final bool isOn;
-  final VoidCallback? onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Semantics(
-      selected: isOn,
-      child: IconButton(
-        tooltip: label,
-        onPressed: onTap,
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(48),
-          backgroundColor: isOn ? colors.accentSurface : colors.surface,
-          foregroundColor: isOn ? colors.accent : colors.icon,
-          side: BorderSide(color: isOn ? colors.accent : colors.border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-          ),
-          padding: EdgeInsets.zero,
-        ),
-        icon: child,
-      ),
-    );
-  }
 }
 
 /// Why the list is not under the person's own conditions, and the way back

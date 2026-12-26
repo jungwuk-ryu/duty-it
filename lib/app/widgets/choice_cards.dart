@@ -1,0 +1,155 @@
+import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// One of [ChoiceCards].
+class Choice<T> {
+  const Choice({required this.value, required this.title, required this.note});
+
+  final T value;
+  final String title;
+
+  /// What people know it by.
+  final String note;
+}
+
+/// Kinds to pick any number of, each with the names people know, two to a
+/// row where there is room.
+class ChoiceCards<T> extends StatelessWidget {
+  const ChoiceCards({
+    super.key,
+    required this.choices,
+    required this.picked,
+    required this.onTap,
+  });
+
+  final List<Choice<T>> choices;
+  final Set<T> picked;
+  final ValueChanged<T> onTap;
+
+  static const double _gap = 8;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final cards = [
+        for (final choice in choices)
+          _Card(
+            title: choice.title,
+            note: choice.note,
+            isPicked: picked.contains(choice.value),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap(choice.value);
+            },
+          ),
+      ];
+      final fitsTwo =
+          constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(280);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: _gap,
+        children: fitsTwo
+            ? [
+                for (var i = 0; i < cards.length; i += 2)
+                  if (i + 1 == cards.length)
+                    cards[i]
+                  else
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: _gap,
+                        children: [
+                          Expanded(child: cards[i]),
+                          Expanded(child: cards[i + 1]),
+                        ],
+                      ),
+                    ),
+              ]
+            : cards,
+      );
+    },
+  );
+}
+
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.title,
+    required this.note,
+    required this.isPicked,
+    required this.onTap,
+  });
+
+  final String title;
+  final String note;
+  final bool isPicked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final radius = BorderRadius.circular(14);
+    return Semantics(
+      label: '$title, $note',
+      button: true,
+      selected: isPicked,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: DuoMotion.durationOf(context) == Duration.zero
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: isPicked ? colors.accentSurface : colors.mutedSurface,
+          borderRadius: radius,
+          border: Border.all(
+            color: isPicked ? colors.accent : colors.mutedSurface,
+            width: 1.5,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: colors.text.withValues(alpha: .05),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: isPicked ? colors.accent : colors.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.3,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    AppUtils.keepWords(note),
+                    style: TextStyle(
+                      color: colors.secondaryText,
+                      fontSize: 12.5,
+                      letterSpacing: -.2,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

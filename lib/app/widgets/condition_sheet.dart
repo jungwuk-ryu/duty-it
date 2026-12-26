@@ -1,0 +1,162 @@
+import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/duit_modal.dart';
+import 'package:duty_it/app/widgets/radio_semantics.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// The frame of a sheet that changes one of a list's conditions. Its button
+/// stays in reach while the choices scroll.
+class ConditionSheet extends StatelessWidget {
+  const ConditionSheet({
+    super.key,
+    required this.title,
+    required this.children,
+    this.onApply,
+  });
+
+  static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
+      showDuitBottomSheet<T>(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: builder,
+      );
+
+  final String title;
+  final List<Widget> children;
+
+  /// Null while a choice applies itself.
+  final VoidCallback? onApply;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppBottomSheetHandle(),
+        Flexible(
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: context.colors.text,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.3,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...children,
+              ],
+            ),
+          ),
+        ),
+        if (onApply case final onApply?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: AppNormalButton(text: '적용하기', onTap: onApply),
+          ),
+      ],
+    ),
+  );
+}
+
+/// A choice in words, with a line on what it brings.
+class ConditionOption extends StatelessWidget {
+  const ConditionOption({
+    super.key,
+    required this.title,
+    required this.note,
+    required this.isSelected,
+    required this.onTap,
+    this.isExclusive = true,
+    this.icon,
+  });
+
+  final String title;
+  final String note;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  /// Whether choosing it takes the place of another.
+  final bool isExclusive;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final option = InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 20, color: colors.accent),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: isSelected ? colors.accent : colors.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
+                  ),
+                  Text(
+                    note,
+                    style: TextStyle(
+                      color: colors.muted,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Icon(
+              Icons.check_rounded,
+              size: 22,
+              color: isSelected ? colors.accent : Colors.transparent,
+            ),
+          ],
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: isExclusive
+          ? RadioSemantics(isChosen: isSelected, child: option)
+          : Semantics(
+              button: true,
+              checked: isSelected,
+              // Without it iOS reads a switch that cannot be used.
+              enabled: true,
+              child: option,
+            ),
+    );
+  }
+}

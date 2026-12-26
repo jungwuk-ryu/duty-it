@@ -1,5 +1,5 @@
 /// How a short answer about a posting is meant.
-enum JobLabelTone {
+enum ListingTone {
   /// Good news for someone looking for a first job.
   open,
 
@@ -15,4 +15,4 @@ enum JobLabelTone {
 }
 
 /// An answer in the few words a list has room for.
-typedef JobLabel = (String text, JobLabelTone tone);
+typedef ListingLabel = (String text, ListingTone tone);

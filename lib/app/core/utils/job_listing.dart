@@ -3,10 +3,10 @@ import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/job_closing.dart';
-import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
 import 'package:duty_it/app/core/utils/job_pay.dart';
 import 'package:duty_it/app/core/utils/job_roster.dart';
+import 'package:duty_it/app/core/utils/listing_label.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 
 /// What a list tells of a posting before it is opened: its shifts, its pay,
@@ -76,28 +76,28 @@ class JobListing {
   }
 
   /// Until when one can apply: `오늘 마감`, `3일 뒤 마감`, `채용 시 마감`.
-  JobLabel get deadline {
-    if (job.isClosed) return ('마감된 공고', JobLabelTone.missing);
+  ListingLabel get deadline {
+    if (job.isClosed) return ('마감된 공고', ListingTone.missing);
     if (JobClosing.otherEnd(job) != null) {
-      return ('마감일 확인 필요', JobLabelTone.unsure);
+      return ('마감일 확인 필요', ListingTone.unsure);
     }
     if (job.deadline?.seoulWallTime case final day?) {
       return switch (job.daysLeft!) {
-        0 => ('오늘 마감', JobLabelTone.urgent),
-        1 => ('내일 마감', JobLabelTone.urgent),
-        final days && <= 3 => ('$days일 뒤 마감', JobLabelTone.urgent),
-        final days && < 10 => ('$days일 뒤 마감', JobLabelTone.plain),
-        _ => ('${day.month}월 ${day.day}일 마감', JobLabelTone.plain),
+        0 => ('오늘 마감', ListingTone.urgent),
+        1 => ('내일 마감', ListingTone.urgent),
+        final days && <= 3 => ('$days일 뒤 마감', ListingTone.urgent),
+        final days && < 10 => ('$days일 뒤 마감', ListingTone.plain),
+        _ => ('${day.month}월 ${day.day}일 마감', ListingTone.plain),
       };
     }
     if (JobClosing.mayBeOver(job) || newcomers.isPast) {
-      return ('오래된 공고일 수 있어요', JobLabelTone.unsure);
+      return ('오래된 공고일 수 있어요', ListingTone.unsure);
     }
     return switch (job.closing) {
-      JobCloseType.onHire => ('채용 시 마감', JobLabelTone.plain),
-      JobCloseType.ongoing => ('상시 채용', JobLabelTone.plain),
+      JobCloseType.onHire => ('채용 시 마감', ListingTone.plain),
+      JobCloseType.ongoing => ('상시 채용', ListingTone.plain),
       JobCloseType.fixed ||
-      JobCloseType.unknown => ('마감일 미등록', JobLabelTone.missing),
+      JobCloseType.unknown => ('마감일 미등록', ListingTone.missing),
     };
   }
 }

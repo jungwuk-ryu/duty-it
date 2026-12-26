@@ -6,8 +6,8 @@ import 'package:flutter/widgets.dart';
 /// One of the filter's conditions: its name, the choices, and what they bring
 /// where that is not plain to see. The note comes last, so that the choices
 /// stay under the finger as it changes.
-class JobFilterSection extends StatelessWidget {
-  const JobFilterSection({
+class FilterSection extends StatelessWidget {
+  const FilterSection({
     super.key,
     required this.title,
     required this.child,

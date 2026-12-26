@@ -1,8 +1,8 @@
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/job_filter_section.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/joined_cells.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/widgets/filter_section.dart';
+import 'package:duty_it/app/widgets/joined_cells.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -33,7 +33,7 @@ class JobFilterCareerSection extends GetView<JobFilterViewController> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final careers = controller.filter.careerFilters;
-    return JobFilterSection(
+    return FilterSection(
       title: '경력',
       note: _noteOf(careers),
       child: LayoutBuilder(

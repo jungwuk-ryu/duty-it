@@ -1,11 +1,11 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/job_region_map.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/joined_cells.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
+import 'package:duty_it/app/widgets/joined_cells.dart';
+import 'package:duty_it/app/widgets/region_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,7 +33,7 @@ void main() {
               child: SizedBox(
                 width: width,
                 child: StatefulBuilder(
-                  builder: (context, setState) => JobRegionMap(
+                  builder: (context, setState) => RegionMap(
                     picked: picked,
                     onChanged: (regions) => setState(() => picked = regions),
                   ),

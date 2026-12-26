@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
+import 'package:duty_it/app/core/utils/listing_label.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,7 +64,7 @@ void main() {
   });
 
   group('deadline', () {
-    JobLabel closes(
+    ListingLabel closes(
       String day, {
       String title = '병동 간호사',
       String duties = '',
@@ -79,29 +79,29 @@ void main() {
     ).deadline;
 
     test('counts the days while they are few', () {
-      expect(closes('20261222'), ('오늘 마감', JobLabelTone.urgent));
-      expect(closes('20261223'), ('내일 마감', JobLabelTone.urgent));
-      expect(closes('20261225'), ('3일 뒤 마감', JobLabelTone.urgent));
-      expect(closes('20261231'), ('9일 뒤 마감', JobLabelTone.plain));
-      expect(closes('20270131'), ('1월 31일 마감', JobLabelTone.plain));
-      expect(closes('20261221'), ('마감된 공고', JobLabelTone.missing));
+      expect(closes('20261222'), ('오늘 마감', ListingTone.urgent));
+      expect(closes('20261223'), ('내일 마감', ListingTone.urgent));
+      expect(closes('20261225'), ('3일 뒤 마감', ListingTone.urgent));
+      expect(closes('20261231'), ('9일 뒤 마감', ListingTone.plain));
+      expect(closes('20270131'), ('1월 31일 마감', ListingTone.plain));
+      expect(closes('20261221'), ('마감된 공고', ListingTone.missing));
     });
 
     test('says how a posting without one ends', () {
-      expect(closes('채용시까지'), ('채용 시 마감', JobLabelTone.plain));
-      expect(closes('상시채용'), ('상시 채용', JobLabelTone.plain));
-      expect(closes(''), ('마감일 미등록', JobLabelTone.missing));
+      expect(closes('채용시까지'), ('채용 시 마감', ListingTone.plain));
+      expect(closes('상시채용'), ('상시 채용', ListingTone.plain));
+      expect(closes(''), ('마감일 미등록', ListingTone.missing));
     });
 
     test('is asked about where the posting names another', () {
       expect(closes('20261231', duties: '접수기간 : 12.1(화) ~ 12.26(토)까지'), (
         '마감일 확인 필요',
-        JobLabelTone.unsure,
+        ListingTone.unsure,
       ));
     });
 
     test('warns of a posting left up for years', () {
-      const old = ('오래된 공고일 수 있어요', JobLabelTone.unsure);
+      const old = ('오래된 공고일 수 있어요', ListingTone.unsure);
       expect(closes('', title: '2024년 신규간호사 모집'), old);
       expect(closes('상시채용', title: '2022년 간호사 상시채용공고'), old);
       // Last spring's graduates, asked for in this year's words.

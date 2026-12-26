@@ -15,6 +15,8 @@ import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
+import 'package:duty_it/app/widgets/list_headings.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -71,7 +73,7 @@ class JobView extends GetView<JobViewController> {
         ),
         SliverPadding(
           padding: const EdgeInsets.symmetric(
-            horizontal: 16 - JobPostingTile.inset,
+            horizontal: 16 - ListingTile.inset,
           ),
           sliver: Obx(() {
             final sort = controller.sortingType;
@@ -84,7 +86,7 @@ class JobView extends GetView<JobViewController> {
                 final isSame =
                     previous != null &&
                     JobListGroups.of(previous.value, sort) == group;
-                return group == null || isSame ? null : _GroupHeader(group);
+                return group == null || isSame ? null : ListGroupHeader(group);
               },
               builderDelegate: PagedChildBuilderDelegate<Rx<JobPosting>>(
                 animateTransitions: true,
@@ -179,35 +181,6 @@ class _PullIndicator extends StatelessWidget {
   });
 }
 
-/// The days the postings below came in, or how soon they close.
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        JobPostingTile.inset,
-        20,
-        JobPostingTile.inset,
-        2,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: context.colors.secondaryText,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          height: 1.4,
-        ),
-      ),
-    ),
-  );
-}
-
 /// Why the list is empty, and the way out.
 class _Nothing extends StatelessWidget {
   const _Nothing(this.controller);
@@ -274,9 +247,9 @@ class _EndNote extends StatelessWidget {
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.fromLTRB(
-              JobPostingTile.inset,
+              ListingTile.inset,
               20,
-              JobPostingTile.inset,
+              ListingTile.inset,
               8,
             ),
             child: Text(

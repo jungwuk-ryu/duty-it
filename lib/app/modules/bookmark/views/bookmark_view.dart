@@ -1,9 +1,6 @@
-import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
-import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
+import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
@@ -11,7 +8,6 @@ import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_event_card.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_header.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_job_card.dart';
-import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
@@ -19,9 +15,13 @@ import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart'
 import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
-import 'package:duty_it/app/widgets/job_posting_tile.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,7 +64,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
         Obx(
           () => SliverPadding(
             padding: EdgeInsets.symmetric(
-              horizontal: controller.isJobTab ? 16 - JobPostingTile.inset : 16,
+              horizontal: controller.isJobTab ? 16 - ListingTile.inset : 16,
             ),
             sliver: _list(),
           ),

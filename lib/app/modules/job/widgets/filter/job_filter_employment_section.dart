@@ -1,8 +1,8 @@
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/job_filter_section.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
+import 'package:duty_it/app/widgets/filter_section.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -14,7 +14,7 @@ class JobFilterEmploymentSection extends GetView<JobFilterViewController> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final types = controller.filter.employmentTypes;
-    return JobFilterSection(
+    return FilterSection(
       title: '고용 형태',
       note: types.length > 1
           ? null

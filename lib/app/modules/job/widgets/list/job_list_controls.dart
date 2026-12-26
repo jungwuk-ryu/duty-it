@@ -1,12 +1,12 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
-import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/job_roster_cell.dart';
+import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/sort_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +21,6 @@ class JobListControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final colors = context.colors;
     final filter = controller.filter;
     final (title, note) = _titleOf(filter);
     return Padding(
@@ -29,26 +28,7 @@ class JobListControls extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              AppUtils.keepWords(title),
-              semanticsLabel: title,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.4,
-                height: 1.4,
-              ),
-            ),
-          ),
-          if (note != null)
-            Text(
-              AppUtils.keepWords(note),
-              semanticsLabel: note,
-              style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
-            ),
+          ListHeading(title: title, note: note),
           const SizedBox(height: 4),
           AdaptiveFilterRow(
             children: [
