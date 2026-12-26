@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:device_calendar_plus/device_calendar_plus.dart' as device;
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -21,6 +23,7 @@ void main() {
   /// What the app sent to the iOS side, which answers [replies].
   late List<MethodCall> sent;
   late Map<String, Object?> replies;
+  late Completer<void> registrationsReceived;
 
   setUpAll(() async {
     await LocalBox.init(CalendarService.registeredEventsBoxName);
@@ -31,9 +34,13 @@ void main() {
     await LocalBox(CalendarService.registeredEventsBoxName).erase();
     sent = [];
     replies = {};
+    registrationsReceived = Completer<void>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
           sent.add(call);
+          if (call.method == 'forgetCalendarRegistrations') {
+            registrationsReceived.complete();
+          }
           return replies[call.method];
         });
   });
@@ -213,7 +220,8 @@ void main() {
     expect(sentMethods(), isEmpty);
 
     service.markNavigationReady();
-    await pumpEventQueue();
+    // The acknowledgment waits for I/O, not just a few event-loop turns.
+    await registrationsReceived.future.timeout(const Duration(seconds: 5));
 
     expect(sentMethods(), [
       'calendarRegistrations',

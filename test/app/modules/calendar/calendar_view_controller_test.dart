@@ -22,12 +22,13 @@ import '../../../helpers/fake_firebase_auth.dart';
 
 class _Calendar extends CalendarService {
   bool granted = false;
+  Completer<bool>? permission;
   bool readable = true;
   final queries = <(DateTime, DateTime)>[];
   final registered = <String, String>{};
 
   @override
-  Future<bool> checkPermission() async => granted;
+  Future<bool> checkPermission() async => permission?.future ?? granted;
 
   @override
   Future<List<dcp.Event>> retrieveEvents(DateTime start, DateTime end) async {
@@ -137,6 +138,7 @@ void main() {
   });
 
   setUp(() async {
+    crashlytics.reports.clear();
     await LocalBox('calendarCache').erase();
     auth = FakeFirebaseAuth()..signInAs('A');
     settings = FakeAppSettings();
@@ -207,6 +209,20 @@ void main() {
       expect(crashlytics.reports, [contains('no provider')]);
     },
   );
+
+  testWidgets('an unresponsive device plugin cannot stall the month', (
+    tester,
+  ) async {
+    auth.signInAs(null);
+    device.permission = Completer<bool>();
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [aOnly];
+    final loading = calendar.loadMonth(month).last;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    expect((await loading).events.single.id, aOnly.id);
+    expect(crashlytics.reports, [contains('TimeoutException')]);
+  });
 
   testWidgets('a month whose postings did not come has failed, not nothing', (
     tester,
@@ -368,6 +384,65 @@ void main() {
       expect(next.single.events, isEmpty);
     },
   );
+
+  test(
+    'the disk limit applies to old and newly loaded months together',
+    () async {
+      final box = LocalBox('calendarCache');
+      for (var i = 0; i < 60; i++) {
+        box.writeInMemory('v2:uid:B:events:${2000 + i}-1', [aOnly.toJson()]);
+      }
+      box.writeInMemory('v2:uid:A:jobs:2026-10', [
+        {'id': 7, 'title': '한' * 50000},
+      ]);
+      box.writeInMemory('v2:uid:A:jobs:2026-9', [
+        {'id': 7.1},
+      ]);
+      final calendar = Get.put(CalendarViewController(auth: auth));
+      await calendar.loadMonth(month).drain<void>();
+      expect(box.keys, hasLength(48));
+      expect(box.hasData('v2:uid:A:jobs:2026-10'), isFalse);
+      expect(box.hasData('v2:uid:A:jobs:2026-9'), isFalse);
+      expect(box.hasData('v2:uid:B:events:2000-1'), isFalse);
+      expect(box.hasData('v2:uid:B:events:2059-1'), isTrue);
+
+      await Future.wait([
+        calendar.loadMonth(DateTime(2026, 12)).drain<void>(),
+        calendar.loadMonth(DateTime(2027, 1)).drain<void>(),
+      ]);
+      expect(box.keys, hasLength(48));
+      expect(box.hasData('v2:uid:A:events:2027-1'), isTrue);
+      expect(box.hasData('v2:uid:A:jobs:2026-12'), isTrue);
+    },
+  );
+
+  test('a broken job layer does not hide the saved event layer', () async {
+    final box = LocalBox('calendarCache');
+    box.writeInMemory('v2:uid:A:events:2026-11', [aOnly.toJson()]);
+    box.writeInMemory('v2:uid:A:jobs:2026-11', [
+      {'id': 7, 'postedAt': 'new format'},
+    ]);
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    final cached = await calendar.loadMonth(month).first;
+    expect(cached.settled, isFalse);
+    expect(cached.events.single.id, aOnly.id);
+    expect(cached.jobs, isEmpty);
+  });
+
+  test('an oversized response leaves its last good preview in place', () async {
+    final box = LocalBox('calendarCache');
+    const key = 'v2:uid:A:events:2026-11';
+    box.writeInMemory(key, [aOnly.toJson()]);
+    final oversized = aOnly.copyWith(title: '한' * 50000);
+    api.events = () async => [oversized];
+    api.jobs = () async => [job];
+    final calendar = Get.put(CalendarViewController(auth: auth));
+
+    final loaded = await calendar.loadMonth(month).last;
+    expect(loaded.events.single.title, oversized.title);
+    expect(box.read<List>(key), [aOnly.toJson()]);
+    expect(box.read<List>('v2:uid:A:jobs:2026-11'), [job.toJson()]);
+  });
 
   test(
     'a request from before logout cannot repopulate a cleared calendar',

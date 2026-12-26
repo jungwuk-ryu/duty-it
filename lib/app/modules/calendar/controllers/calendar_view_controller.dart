@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
@@ -6,6 +7,7 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/widgets/date_selection_bottom_modal.dart';
@@ -14,7 +16,6 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -24,6 +25,13 @@ class CalendarViewController extends GetxController {
 
   /// Stored months carry this prefix; anything else is from an older version.
   static const String _cachePrefix = 'v2:';
+
+  // The whole box is rewritten on each save. Bound it across all accounts
+  // to two years of event and job lists, at most 6 MiB of JSON in total.
+  static const _maxStoredLayers = 48;
+  static const _maxLayerBytes = 128 * 1024;
+  static const _maxLayerItems = 1024;
+  static const _deviceReadTimeout = Duration(seconds: 5);
 
   /// Months kept in memory, enough to swipe back and forth through a year in
   /// each scope without reloading.
@@ -50,7 +58,7 @@ class CalendarViewController extends GetxController {
   /// The month pages, while the calendar is up.
   PageController? _pages;
 
-  late Future<LocalBox> _cacheStorageFuture;
+  late Future<LocalBox?> _cacheStorageFuture;
   // Kept in the order used, so that the least recent leaves first.
   final _memory = <String, _CachedMonth>{};
   final _deviceMemory = <String, List<dcp.Event>>{};
@@ -240,7 +248,9 @@ class CalendarViewController extends GetxController {
       cached = await _readStoredMonth(uid, month);
       if (!isCurrentSession()) return;
     }
-    var deviceEvents = _deviceMemory[_monthKey(month)] ?? const <dcp.Event>[];
+    var deviceEvents = _settings.includeDeviceEvents.value
+        ? _deviceMemory[_monthKey(month)] ?? const <dcp.Event>[]
+        : const <dcp.Event>[];
     CalendarMonthData shown({bool settled = false, bool failed = false}) =>
         CalendarMonthData(
           events: cached?.events ?? const [],
@@ -253,7 +263,7 @@ class CalendarViewController extends GetxController {
 
     deviceEvents = await _readDeviceEvents(month);
     if (!isCurrentSession()) return;
-    _deviceMemory[_monthKey(month)] = deviceEvents;
+    _remember(_deviceMemory, _monthKey(month), deviceEvents);
     if (cached != null) yield shown();
 
     final api = Get.find<ApiClient>();
@@ -287,9 +297,10 @@ class CalendarViewController extends GetxController {
         events: events ?? cached?.events ?? const [],
         jobs: jobs ?? cached?.jobs,
       );
-      _remember(memoryKey, cached);
+      _remember(_memory, memoryKey, cached);
       if (bookmarks) {
-        await _storeMonth(uid, month, cached, isCurrentSession);
+        // Only replace layers the server actually returned.
+        await _storeMonth(uid, month, events, jobs, isCurrentSession);
         if (!isCurrentSession()) return;
       }
     }
@@ -330,8 +341,8 @@ class CalendarViewController extends GetxController {
     _sessionRevision.value++;
     _memory.clear();
     _deviceMemory.clear();
-    var box = await _cacheStorageFuture;
-    await box.erase();
+    final box = await _cacheStorageFuture;
+    await box?.erase();
   }
 
   /// The calendar shows the bookmarked events, so a bookmark changed on any
@@ -364,11 +375,11 @@ class CalendarViewController extends GetxController {
     _sessionRevision.value++;
   }
 
-  void _remember(String key, _CachedMonth month) {
-    _memory.remove(key);
-    _memory[key] = month;
-    while (_memory.length > _memoryMonths) {
-      _memory.remove(_memory.keys.first);
+  void _remember<T>(Map<String, T> memory, String key, T value) {
+    memory.remove(key);
+    memory[key] = value;
+    while (memory.length > _memoryMonths) {
+      memory.remove(memory.keys.first);
     }
   }
 
@@ -377,14 +388,18 @@ class CalendarViewController extends GetxController {
   Future<List<dcp.Event>> _readDeviceEvents(DateTime month) async {
     final deviceCalendar = Get.find<CalendarService>();
     try {
-      if (!await deviceCalendar.checkPermission()) return const [];
       if (!_settings.includeDeviceEvents.value) return const [];
-      return await deviceCalendar.retrieveEvents(
-        AppUtils.startOfMonth(month),
-        DateUtils.addMonthsToMonthDate(month, 1),
-      );
+      if (!await deviceCalendar.checkPermission().timeout(_deviceReadTimeout)) {
+        return const [];
+      }
+      return await deviceCalendar
+          .retrieveEvents(
+            AppUtils.startOfMonth(month),
+            DateUtils.addMonthsToMonthDate(month, 1),
+          )
+          .timeout(_deviceReadTimeout);
     } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      unawaited(reportError(e, st));
       return const [];
     }
   }
@@ -395,50 +410,87 @@ class CalendarViewController extends GetxController {
       '${_cachePrefix}uid:${Uri.encodeComponent(uid)}:$kind:${_monthKey(month)}';
 
   Future<_CachedMonth?> _readStoredMonth(String uid, DateTime month) async {
+    final storage = await _cacheStorageFuture;
+    if (storage == null) return null;
+    final events = _readLayer(
+      storage,
+      _storageKey(uid, 'events', month),
+      Event.fromJson,
+    );
+    final jobs = _readLayer(
+      storage,
+      _storageKey(uid, 'jobs', month),
+      JobPosting.fromJson,
+    );
+    if (events == null && jobs == null) return null;
+    return _CachedMonth(
+      bookmarks: true,
+      events: events ?? const [],
+      jobs: jobs,
+    );
+  }
+
+  List<T>? _readLayer<T>(
+    LocalBox storage,
+    String key,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
     try {
-      final storage = await _cacheStorageFuture;
-      final events = storage.read<List>(_storageKey(uid, 'events', month));
-      if (events == null) return null;
-      final jobs = storage.read<List>(_storageKey(uid, 'jobs', month));
-      return _CachedMonth(
-        bookmarks: true,
-        events: [
-          for (final json in events)
-            Event.fromJson(Map<String, dynamic>.from(json as Map)),
-        ],
-        jobs: jobs == null
-            ? null
-            : [
-                for (final json in jobs)
-                  JobPosting.fromJson(Map<String, dynamic>.from(json as Map)),
-              ],
+      final value = storage.read<Object>(key);
+      if (value is! List) return null;
+      return [for (final item in value) fromJson(item as Map<String, dynamic>)];
+    } catch (_, st) {
+      // A changed posting format should not discard a readable event list.
+      unawaited(
+        reportError(const FormatException('Invalid calendar layer'), st),
       );
-    } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
       return null;
     }
   }
 
+  bool _fits(String key, Object? value) =>
+      key.startsWith(_cachePrefix) &&
+      value is List &&
+      value.length <= _maxLayerItems &&
+      value.every(
+        (item) => item is Map && item['id'] is int && item['id'] > 0,
+      ) &&
+      JsonUtf8Encoder().convert({key: value}).length <= _maxLayerBytes;
+
   Future<void> _storeMonth(
     String uid,
     DateTime month,
-    _CachedMonth cached,
+    List<Event>? events,
+    List<JobPosting>? jobs,
     bool Function() isCurrentSession,
   ) async {
     try {
       final storage = await _cacheStorageFuture;
-      if (!isCurrentSession()) return;
-      await storage.write(_storageKey(uid, 'events', month), [
-        for (final event in cached.events) event.toJson(),
+      if (storage == null || !isCurrentSession()) return;
+      final updates = {
+        if (events != null && events.length <= _maxLayerItems)
+          _storageKey(uid, 'events', month): [
+            for (final event in events) event.toJson(),
+          ],
+        if (jobs != null && jobs.length <= _maxLayerItems)
+          _storageKey(uid, 'jobs', month): [
+            for (final job in jobs) job.toJson(),
+          ],
+      }..removeWhere((key, value) => !_fits(key, value));
+      if (updates.isEmpty) return;
+      final older = storage.keys
+          .where((key) => !updates.containsKey(key))
+          .toList();
+      final excess = older.length + updates.length - _maxStoredLayers;
+      // Enqueue evictions and both updates together, before a logout can
+      // clear the cache or a parallel month can change the size again.
+      await Future.wait([
+        for (var i = 0; i < excess; i++) storage.remove(older[i]),
+        for (final update in updates.entries)
+          storage.write(update.key, update.value),
       ]);
-      final jobs = cached.jobs;
-      if (jobs != null) {
-        await storage.write(_storageKey(uid, 'jobs', month), [
-          for (final job in jobs) job.toJson(),
-        ]);
-      }
     } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      unawaited(reportError(e, st));
     }
   }
 
@@ -484,18 +536,34 @@ class CalendarViewController extends GetxController {
     );
   }
 
-  Future<LocalBox> _initStorage() async {
-    await LocalBox.init(_cacheStorageName);
-    final storage = LocalBox(_cacheStorageName);
-    // Entries from previous versions have no trustworthy owner or shape.
-    final legacyKeys = storage
-        .keys
-        .where((key) => !key.startsWith(_cachePrefix))
-        .toList();
-    for (final key in legacyKeys) {
-      await storage.remove(key);
+  Future<LocalBox?> _initStorage() async {
+    try {
+      if (!await LocalBox.init(_cacheStorageName)) return null;
+      final storage = LocalBox(_cacheStorageName);
+      // Old installations can have years of previews. Check the newest
+      // first and avoid serializing all those too old to be kept.
+      final keys = storage.keys.toList();
+      var kept = 0;
+      final discard = <String>[];
+      for (final key in keys.reversed) {
+        if (kept < _maxStoredLayers && _fits(key, storage.read<Object>(key))) {
+          kept++;
+        } else {
+          discard.add(key);
+        }
+      }
+      try {
+        await Future.wait(discard.map(storage.remove));
+      } catch (error, stack) {
+        // Keep valid previews available and let the next refresh retry.
+        unawaited(reportError(error, stack));
+      }
+      return storage;
+    } catch (e, st) {
+      // This future starts before any month is opened, including for guests.
+      unawaited(reportError(e, st));
+      return null;
     }
-    return storage;
   }
 }
 

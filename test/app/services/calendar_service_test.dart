@@ -1,10 +1,36 @@
-import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'dart:async';
+import 'dart:io';
 
+import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+
 import '../../helpers/fake_device_calendar.dart';
+
+class _SlowCalendar extends FakeDeviceCalendar {
+  final started = Completer<void>();
+  final removed = Completer<Event?>();
+
+  @override
+  Future<Event?> getEvent(String id) async {
+    if (started.isCompleted) return super.getEvent(id);
+    started.complete();
+    return removed.future;
+  }
+}
+
+class _UnavailableCalendar extends FakeDeviceCalendar {
+  @override
+  Future<Event?> getEvent(String id) async {
+    throw const DeviceCalendarException(
+      errorCode: DeviceCalendarError.calendarUnavailable,
+      message: 'unavailable',
+    );
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,12 +46,136 @@ void main() {
 
   tearDown(Get.reset);
 
+  group('registration storage', () {
+    const name = CalendarService.registeredEventsBoxName;
+    late Directory folder;
+    LocalBox open() =>
+        LocalBox.open(BoxStorage(name, directory: () async => folder));
+
+    setUp(() async {
+      folder = await Directory.systemTemp.createTemp('duit-calendar-');
+    });
+    tearDown(() => folder.delete(recursive: true));
+
+    Future<CalendarSaveResult> save(CalendarService service) =>
+        service.addEvent(
+          calendarId: 'personal',
+          title: '행사',
+          id: '42',
+          startDate: DateTime.utc(2026, 10, 1),
+          endDate: DateTime.utc(2026, 10, 1, 1),
+        );
+
+    test('an unreadable box cannot cause a duplicate native save', () async {
+      final original = File('${folder.path}/$name.gs');
+      await original.writeAsString('{"42":');
+      final plugin = FakeDeviceCalendar();
+      final service = CalendarService(plugin: plugin, registrations: open());
+      await expectLater(save(service), throwsStateError);
+      await expectLater(
+        service.adoptRegistrations({'42': 'siri-42'}),
+        throwsStateError,
+      );
+      expect(plugin.createCalls, 0);
+      expect(await original.readAsString(), '{"42":');
+    });
+
+    test(
+      'a failed metadata write retries without a second device event',
+      () async {
+        final plugin = FakeDeviceCalendar();
+        final service = CalendarService(plugin: plugin, registrations: open());
+        final blocked = await Directory('${folder.path}/$name.tmp').create();
+        final result = await save(service);
+        expect(result.created, isTrue);
+        expect(service.getRegisteredEventId('42'), result.eventId);
+        expect((await save(service)).created, isFalse);
+        await blocked.delete();
+        expect((await save(service)).created, isFalse);
+        expect(plugin.createCalls, 1);
+
+        final restored = open();
+        expect(await restored.initStorage, isTrue);
+        expect(restored.read('42'), result.eventId);
+      },
+    );
+
+    test('Siri keeps retrying until the pending ID reaches disk', () async {
+      final service = CalendarService(registrations: open());
+      final blocked = await Directory('${folder.path}/$name.tmp').create();
+      Future<void> sync() => service.adoptRegistrations({'42': 'siri-42'});
+      await expectLater(sync(), throwsA(isA<FileSystemException>()));
+      expect(service.getRegisteredEventId('42'), 'siri-42');
+      await expectLater(sync(), throwsA(isA<FileSystemException>()));
+      await blocked.delete();
+      await sync();
+
+      final restored = open();
+      expect(await restored.initStorage, isTrue);
+      expect(restored.read('42'), 'siri-42');
+    });
+  });
+
   test('service methods can read storage immediately after registration', () {
     final service = Get.put(CalendarService());
 
     expect(() => service.isRegistered('event-1'), returnsNormally);
     expect(service.isRegistered('event-1'), isFalse);
     expect(service.getRegisteredEventId('event-1'), isNull);
+  });
+
+  test(
+    'unknown registration formats survive display and save attempts',
+    () async {
+      final box = LocalBox(CalendarService.registeredEventsBoxName);
+      final record = {'deviceId': 'newer-format'};
+      await box.write('42', record);
+      final plugin = FakeDeviceCalendar();
+      final service = CalendarService(plugin: plugin);
+
+      expect(service.getRegisteredEventId('42'), isNull);
+      await expectLater(
+        service.addEvent(
+          calendarId: 'personal',
+          title: '행사',
+          id: '42',
+          startDate: DateTime.utc(2026, 10, 1),
+          endDate: DateTime.utc(2026, 10, 1, 1),
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        service.adoptRegistrations({'42': 'from-siri'}),
+        throwsFormatException,
+      );
+      expect(plugin.createCalls, 0);
+      expect(box.read<Object>('42'), record);
+    },
+  );
+
+  test('a late lookup cannot remove a newly adopted Siri ID', () async {
+    final plugin = _SlowCalendar();
+    final service = CalendarService(plugin: plugin);
+    await service.adoptRegistrations({'42': 'old-id'});
+    final lookup = service.findRegisteredEventId('42');
+    await plugin.started.future;
+    final sync = service.adoptRegistrations({'42': 'from-siri'});
+    await pumpEventQueue();
+    plugin.removed.complete(null);
+    await lookup;
+    await sync;
+    expect(service.getRegisteredEventId('42'), 'from-siri');
+  });
+
+  test('a temporary plugin error leaves the Siri sync pending', () async {
+    final service = CalendarService(plugin: _UnavailableCalendar());
+    await service.adoptRegistrations({'42': 'old-id'});
+    await expectLater(
+      service.adoptRegistrations({'41': 'first', '42': 'from-siri'}),
+      throwsA(isA<DeviceCalendarException>()),
+    );
+    expect(service.getRegisteredEventId('42'), 'old-id');
+    expect(service.getRegisteredEventId('41'), isNull);
   });
 
   test(
