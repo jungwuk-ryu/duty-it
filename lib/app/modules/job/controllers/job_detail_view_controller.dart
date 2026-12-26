@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/map_search.dart';
 import 'package:duty_it/app/core/utils/phone_call.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/services.dart';
@@ -101,7 +102,8 @@ class JobDetailViewController extends GetxController {
         final detail = result.data.copyWith(
           distanceKm: result.data.distanceKm ?? job.distanceKm,
         );
-        jobRx.value = bookmarkTouched
+        if (!bookmarkTouched) jobRx.needsBookmarkRefresh = result.guestFallback;
+        jobRx.value = bookmarkTouched || result.guestFallback
             ? detail.copyWith(isBookmarked: job.isBookmarked)
             : detail;
       } else if (result is RequestFail && result.response?.statusCode == 404) {

@@ -12,6 +12,7 @@ import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/event/widgets/event_actions_menu.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
@@ -185,7 +186,10 @@ class _EventDetailViewState extends State<_EventDetailContent>
     if (!mounted) return;
     if (result is RequestSuccess<EventDetail>) {
       final detail = result.data;
-      widget.eventRx.value = _bookmarkTouched
+      if (!_bookmarkTouched) {
+        widget.eventRx.needsBookmarkRefresh = result.guestFallback;
+      }
+      widget.eventRx.value = _bookmarkTouched || result.guestFallback
           ? detail.event.copyWith(
               isBookmarked: widget.eventRx.value.isBookmarked,
             )
@@ -213,7 +217,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
   }
 
   Future<void> _toggleBookmark() async {
-    if (_bookmarkBusy) return;
+    if (_bookmarkBusy || !widget.eventRx.canToggleBookmark()) return;
     setState(() => _bookmarkBusy = true);
     try {
       _bookmarkTouched = true;

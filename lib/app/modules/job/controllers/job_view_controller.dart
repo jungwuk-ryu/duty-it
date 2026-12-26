@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -646,6 +647,7 @@ class JobViewController extends GetxController {
       final apiClient = Get.find<ApiClient>();
       final cursors = currentKeys.whereType<String>().toSet();
       var nextCursor = pageKey;
+      var guestFallback = false;
       final jobs = <JobPosting>[];
       final localFilter = JobFilterMatcher.localOnlyFilter(filter);
       final requiresLocalFiltering = _requiresLocalFiltering(localFilter);
@@ -674,6 +676,7 @@ class JobViewController extends GetxController {
         }
 
         final response = reqResult.data;
+        guestFallback = reqResult.guestFallback;
         final pageInfo = response.pageInfo;
         nextCursor = pageInfo.hasNext ? pageInfo.nextCursor : null;
         // Local filters can skip multiple pages in one call. A missing or
@@ -704,6 +707,11 @@ class JobViewController extends GetxController {
           ],
           hasNextPage: nextCursor != null,
         );
+        // GetX retains the original Rx objects when a pull-to-refresh
+        // returns identical postings. Update the copies actually on screen.
+        for (final job in pagingState.pages!.last) {
+          job.needsBookmarkRefresh = guestFallback;
+        }
         if (clearPage) {
           // Nearby leaves out postings far off or not yet placed.
           if (_loadedQuery.isEmpty &&
@@ -773,7 +781,7 @@ class JobViewController extends GetxController {
       }
 
       final initialUser = await _ensureAppUserLoaded();
-      if (initialUser == null) return;
+      if (initialUser == null || isClosed || !jobRx.canToggleBookmark()) return;
 
       final job = jobRx.value;
       jobRx.value = job.copyWith(isBookmarked: !job.isBookmarked);

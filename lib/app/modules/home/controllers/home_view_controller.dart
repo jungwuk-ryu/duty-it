@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -472,7 +473,9 @@ class HomeViewController extends GetxController {
               [
                 for (final event in cachedResponse.events)
                   if (event.eventTypeCode != EventType.VOLUNTEER.name)
-                    EventCard(eventRx: Rx(event)),
+                    EventCard(
+                      eventRx: Rx(event)..needsBookmarkRefresh = uid != null,
+                    ),
               ],
             ],
             hasNextPage: false,
@@ -573,8 +576,7 @@ class HomeViewController extends GetxController {
             List<EventCard>.generate(
               events.length,
               (i) => EventCard(
-                eventRx: Rx(events[i]),
-                guestFallback: guestFallback,
+                eventRx: Rx(events[i])..needsBookmarkRefresh = guestFallback,
               ),
             ),
           ],
@@ -631,6 +633,7 @@ class HomeViewController extends GetxController {
       return;
     }
 
+    if (!eventRx.canToggleBookmark()) return;
     final event = eventRx.value;
     if (!_bookmarkRequests.add(event.id)) return;
 

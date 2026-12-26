@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
@@ -89,9 +90,13 @@ class _Api extends ApiClient {
       >[];
   final responses = <Completer<RequestResult<EventsResponse>>>[];
   final bookmark = Completer<RequestResult<bool>>();
+  final toggled = <int>[];
 
   @override
-  Future<RequestResult<bool>> toggleBookmark(int eventId) => bookmark.future;
+  Future<RequestResult<bool>> toggleBookmark(int eventId) {
+    toggled.add(eventId);
+    return bookmark.future;
+  }
 
   @override
   // ignore: must_call_super
@@ -383,8 +388,40 @@ void main() {
     final cards = controller.pagingState.pages!.single;
     expect(cards.first.event.isBookmarked, isTrue);
     expect(cards.last.event.id, 2);
-    expect(cards.every((card) => card.guestFallback), isTrue);
+    expect(cards.every((card) => card.eventRx.needsBookmarkRefresh), isTrue);
     expect(HomeViewCache().getEvents('A')!.events.single.isBookmarked, isTrue);
+  });
+
+  test('the preview cannot toggle a save or mask a real page', () async {
+    firebaseAuth.currentUser = _FirebaseUser('A');
+    final cache = HomeViewCache();
+    await cache.saveEvents(
+      'A',
+      const EventsResponse(
+        events: [Event(id: 7, title: '업데이트 전')],
+        pageInfo: EventsPageInfo(hasNext: true, nextCursor: 'old', pageSize: 5),
+      ),
+    );
+    controller.loadEventListFromCache = true;
+    final fetch = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    final preview = controller.pagingState.pages!.single.single;
+    expect(preview.event.title, '업데이트 전');
+    api.bookmark.complete(RequestSuccess(false));
+    await controller.onBookmarkButtonClick(preview.eventRx);
+    expect(api.toggled, isEmpty);
+    expect(api.requests.single.cursor, isNull);
+    api.complete(0, [
+      const Event(id: 7, title: '새 행사', isBookmarked: true),
+    ], next: 'current');
+    await fetch;
+    final live = controller.pagingState.pages!.single.single;
+    expect(live.event.title, '새 행사');
+    expect(live.event.isBookmarked, isTrue);
+    expect(controller.pagingState.keys, ['current']);
+    await controller.onBookmarkButtonClick(live.eventRx);
+    expect(api.toggled, [7]);
+    expect(live.event.isBookmarked, isFalse);
   });
 
   for (final switchAccount in [false, true]) {
