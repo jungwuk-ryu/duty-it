@@ -21,12 +21,17 @@ class HomeWidgetOffers {
       // Declined before signing in: the same person, most likely.
       box.hasData(_offeredKey(kind, null));
 
+  // Keep the in-memory flag for this session even if there is no room to
+  // remember the introduction across launches.
+  Future<void> _remember(String key, Object value) =>
+      box.write(key, value).catchError((_) {});
+
   Future<void> markOffered(HomeWidgetKind kind, String? uid) =>
-      box.write(_offeredKey(kind, uid), true);
+      _remember(_offeredKey(kind, uid), true);
 
   /// Another introduction, such as the event alerts', was just shown.
   Future<void> markIntroduced() =>
-      box.write(_lastShownKey, _now().toIso8601String());
+      _remember(_lastShownKey, _now().toIso8601String());
 
   bool get introducedToday {
     final last = DateTime.tryParse(box.read<String>(_lastShownKey) ?? '');
@@ -41,7 +46,7 @@ class HomeWidgetOffers {
   /// told about them on the bookmark tab, rather than after their next one.
   Future<void> noteFirstBookmarks(String uid, {required bool any}) async {
     final key = _hadBookmarksKey(uid);
-    if (!box.hasData(key)) await box.write(key, any);
+    if (!box.hasData(key)) await _remember(key, any);
   }
 
   bool hadBookmarks(String uid) =>

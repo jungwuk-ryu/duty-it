@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.da
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +84,7 @@ class _Api extends ApiClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const widgets = MethodChannel(HomeWidgetPlatform.channelName);
   const analytics = MethodChannel('plugins.flutter.io/firebase_analytics');
   const logEventChannel =
       'dev.flutter.pigeon.firebase_analytics_platform_interface.FirebaseAnalyticsHostApi.logEvent';
@@ -96,6 +98,7 @@ void main() {
     await Firebase.initializeApp();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(widgets, (_) async => null);
     messenger.setMockMethodCallHandler(analytics, (_) async => null);
     messenger.setMockMessageHandler(
       logEventChannel,
@@ -108,13 +111,12 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    await Future.wait(
-      SplashViewController.storageBoxNames.map(LocalBox.init),
-    );
+    await Future.wait(SplashViewController.storageBoxNames.map(LocalBox.init));
   });
   tearDownAll(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(widgets, null);
     messenger.setMockMethodCallHandler(analytics, null);
     messenger.setMockMessageHandler(logEventChannel, null);
   });

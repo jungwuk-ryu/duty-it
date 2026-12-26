@@ -26,6 +26,7 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -41,6 +42,19 @@ WidgetScheduleItem _job(int id, {DateTime? closes}) => WidgetScheduleItem(
   dates: [if (closes != null) WidgetDate(WidgetDateKind.closes, closes)],
 );
 
+class _FullBox extends Fake implements LocalBox {
+  @override
+  T? read<T>(String key) => null;
+
+  @override
+  Future<void> write(String key, dynamic value) async =>
+      throw const FileSystemException('full');
+
+  @override
+  Future<void> remove(String key) async =>
+      throw const FileSystemException('full');
+}
+
 class _Api extends ApiClient {
   @override
   void onInit() {}
@@ -49,6 +63,8 @@ class _Api extends ApiClient {
   List<Event> finished = const [];
   List<JobPosting> jobs = const [];
   bool failsJobs = false;
+  bool failsFinished = false;
+  bool guestFallback = false;
   final requests = <String>[];
 
   @override
@@ -68,6 +84,7 @@ class _Api extends ApiClient {
     DateTime? recruitmentDateTo,
   }) async {
     requests.add('events ${finished ? 'finished' : 'active'} $bookmarked');
+    if (finished && failsFinished) return RequestFail(null);
     return RequestSuccess(
       EventsResponse(
         events: finished ? this.finished : active,
@@ -77,6 +94,7 @@ class _Api extends ApiClient {
           pageSize: 100,
         ),
       ),
+      guestFallback: guestFallback,
     );
   }
 
@@ -250,6 +268,50 @@ void main() {
       expect(saved('schedule').single['isSignedIn'], isFalse);
     });
 
+    test('an interrupted ownership change is cleared even offline', () async {
+      await box.write('scheduleOwner', '');
+      await box.write('scheduleSavedAt', now.toIso8601String());
+      load = () async => null;
+      start().markNavigationReady();
+      await settle();
+      expect(saved('schedule').single['isSignedIn'], isFalse);
+      expect(box.hasData('scheduleOwner'), isFalse);
+    });
+
+    test('does not publish without durable ownership but can clear', () async {
+      final store = WidgetScheduleStore(
+        platform: HomeWidgetPlatform(
+          channel: _channel,
+          platform: TargetPlatform.iOS,
+        ),
+        box: _FullBox(),
+      );
+      expect(await store.save((await load())!, owner: 'A'), isFalse);
+      expect(saved('schedule'), isEmpty);
+      await store.clear();
+      expect(saved('schedule').single['isSignedIn'], isFalse);
+    });
+
+    test(
+      'takes back a schedule if the user leaves during publication',
+      () async {
+        final save = Completer<void>();
+        replies['save'] = save.future;
+        final service = start();
+        final refresh = service.refreshSchedule();
+        await settle();
+        expect(saved('schedule').single['isSignedIn'], isTrue);
+        expect(box.read('scheduleOwner'), '');
+        auth.signInAs(null);
+        save.complete();
+        expect(await refresh, isFalse);
+        await settle();
+        expect(saved('schedule').last['isSignedIn'], isFalse);
+        expect(service.schedule.value, isNull);
+        expect(box.hasData('scheduleOwner'), isFalse);
+      },
+    );
+
     test('that could not be taken back is, at the next start', () async {
       start().markNavigationReady();
       await settle();
@@ -303,10 +365,13 @@ void main() {
   });
 
   test('settings carry the server and the last region, and no login', () async {
+    dotenv.testLoad(fileInput: 'server=https://example.test');
+    addTearDown(dotenv.clean);
     final service = start();
     await service.setHidesNames(true);
     expect(service.hidesNames.value, isTrue);
     expect(box.read<bool>('hideNames'), isTrue);
+    expect(saved('settings').single['hidesNames'], isTrue);
     for (final settings in saved('settings')) {
       expect(settings.keys.toSet(), {
         'version',
@@ -315,6 +380,49 @@ void main() {
         'jobRegions',
       });
     }
+  });
+
+  test(
+    'unreadable widget values do not expose names or block logout',
+    () async {
+      dotenv.testLoad(fileInput: 'server=https://example.test');
+      addTearDown(dotenv.clean);
+      await box.write('hideNames', 'future-value');
+      await box.write('scheduleOwner', <String>['unknown']);
+      await box.write('installed', 3);
+      await box.write('hadBookmarks:A', 'yes');
+      final service = start()..markNavigationReady();
+      await settle();
+      expect(service.hidesNames.value, isTrue);
+      expect(saved('settings').single['hidesNames'], isTrue);
+      expect(box.read('hideNames'), 'future-value');
+      expect(saved('schedule').first['isSignedIn'], isFalse);
+      await service.clear().timeout(const Duration(seconds: 2));
+      expect(saved('schedule').last['isSignedIn'], isFalse);
+    },
+  );
+
+  test('a failed native settings write keeps the previous switch', () async {
+    dotenv.testLoad(fileInput: 'server=https://example.test');
+    addTearDown(dotenv.clean);
+    await box.write('hideNames', true);
+    final service = start();
+    failsToSave = true;
+    await service.setHidesNames(false);
+    expect(service.hidesNames.value, isTrue);
+    expect(box.read('hideNames'), isTrue);
+  });
+
+  test('incompatible native replies leave widget state alone', () async {
+    final service = start();
+    replies.addAll({'installed': true, 'canPin': 'yes'});
+    await service.refreshInstalled();
+    expect(service.installed.value, isNull);
+    expect(
+      await service.add(const HomeWidgetOffer(HomeWidgetKind.schedule)),
+      isFalse,
+    );
+    expect(sent.where((call) => call.method == 'pin'), isEmpty);
   });
 
   test('tells which postings have been seen, unless some were left out', () {
@@ -570,6 +678,7 @@ void main() {
 
     await service.clear().timeout(const Duration(seconds: 2));
 
+    expect(service.hidesNames.value, isTrue);
     expect(saved('schedule').last['isSignedIn'], isFalse);
   });
 
@@ -617,6 +726,28 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  test(
+    'Android leaves active writes alone and reclaims abandoned ones',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('duit-widgets-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final platform = HomeWidgetPlatform(
+        channel: _channel,
+        platform: TargetPlatform.android,
+        androidDirectory: () async => directory,
+      );
+      final pending = File('${directory.path}/schedule.json.tmp')
+        ..writeAsStringSync('pending');
+      expect(await platform.saveSchedule({'version': 1}), isFalse);
+      expect(pending.readAsStringSync(), 'pending');
+      pending.setLastModifiedSync(
+        DateTime.now().subtract(const Duration(hours: 1)),
+      );
+      expect(await platform.saveSchedule({'version': 2}), isTrue);
+      expect(pending.existsSync(), isFalse);
+    },
+  );
+
   group('loading the bookmarks', () {
     late _Api api;
     late WidgetScheduleStore store;
@@ -663,8 +794,22 @@ void main() {
       expect(schedule?.hasPast, isTrue);
     });
 
-    test('gives up if either fails', () async {
+    test('gives up on failed or guest bookmark responses', () async {
       api.failsJobs = true;
+      expect(await store.load(api), isNull);
+      api.failsJobs = false;
+      api.failsFinished = true;
+      expect(await store.load(api), isNull);
+      api.failsFinished = false;
+      api.guestFallback = true;
+      expect(await store.load(api), isNull);
+    });
+
+    test('refuses oversized pages or labels before caching', () async {
+      api.active = List.generate(101, (index) => Event(id: index + 1));
+      expect(await store.load(api), isNull);
+      api.active = [];
+      api.jobs = [JobPosting(id: 1, title: '가' * 1025)];
       expect(await store.load(api), isNull);
     });
   });
