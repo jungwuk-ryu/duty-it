@@ -27,7 +27,7 @@ class CompanySearchView extends GetView<CompanySearchController> {
     final layout = DuoLayoutData.of(context);
     final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
     return DuitDetailScaffold(
-      title: const Text('회사 찾기'),
+      title: const Text('병원 찾기'),
       onBack: AppUtils.back,
       body: _ReloadForAccount(
         onSignedIn: controller.reloadForAccount,
@@ -54,7 +54,7 @@ class CompanySearchView extends GetView<CompanySearchController> {
                       delegate: _SearchHeader(
                         search: HomeSearchBar(
                           controller: controller.searchController,
-                          hintText: '회사명으로 찾아보세요',
+                          hintText: '병원·시설 이름으로 찾아보세요',
                           filled: true,
                         ),
                         background: context.colors.canvas,
@@ -101,19 +101,19 @@ class CompanySearchView extends GetView<CompanySearchController> {
                                 controller.isBrowsing
                                 ? const EmptyStateMessage(
                                     icon: Icons.apartment_rounded,
-                                    title: '아직 채용 중인 회사가 없어요',
-                                    message: '회사명을 입력하면 공고가 없는 회사도 찾을 수 있어요.',
+                                    title: '아직 채용 중인 병원이 없어요',
+                                    message: '공고가 없는 곳도 이름으로 찾을 수 있어요.',
                                   )
                                 : EmptyStateMessage(
                                     icon: Icons.search_off_rounded,
                                     title:
-                                        '‘${controller.query.value}’ 회사를 찾지 못했어요',
-                                    message: '회사명의 일부만 입력하거나 다른 이름으로 찾아보세요.',
+                                        '‘${controller.query.value}’ 검색 결과가 없어요',
+                                    message: '이름의 일부만 입력하거나 다른 이름으로 찾아보세요.',
                                   ),
                             firstPageErrorIndicatorBuilder: (_) =>
                                 EmptyStateMessage(
                                   icon: Icons.wifi_off_rounded,
-                                  title: '회사 목록을 불러오지 못했어요',
+                                  title: '병원 목록을 불러오지 못했어요',
                                   message: '연결 상태를 확인하고 다시 시도해 주세요.',
                                   actionLabel: '다시 시도',
                                   onAction: controller.retry,
@@ -215,14 +215,14 @@ class _ListHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final title = browsing
-        ? '지금 채용이 활발한 회사'
+        ? '지금 채용이 활발한 병원'
         : total == null
         ? '검색 결과'
         : '검색 결과 ${CompanyText.count(total!)}곳';
     // One sentence a line, so neither wraps to a word on its own.
     final subtitle = browsing
         ? '진행 중인 공고가 많은 순서예요.\n북마크하면 새 공고를 놓치지 않아요.'
-        : '이름이 정확히 같은 회사부터 보여드려요.';
+        : '이름이 정확히 같은 곳부터 보여드려요.';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
       child: Column(

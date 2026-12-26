@@ -13,7 +13,7 @@ class FindCompaniesButton extends StatelessWidget {
     void open() => Get.toNamed(Routes.COMPANIES);
     return Semantics(
       button: true,
-      label: '회사 찾기',
+      label: '병원 찾기',
       onTap: open,
       excludeSemantics: true,
       child: Material(
@@ -32,7 +32,7 @@ class FindCompaniesButton extends StatelessWidget {
                   Icon(Icons.apartment_rounded, size: 17, color: colors.text),
                   const SizedBox(width: 5),
                   Text(
-                    '회사 찾기',
+                    '병원 찾기',
                     style: TextStyle(
                       color: colors.text,
                       fontSize: 13.5,

@@ -778,7 +778,9 @@ class NotificationFilterController extends GetxController {
   Future<void> _fetchCompanies() async {
     final result = await api.getBookmarkedCompanies();
     if (result is RequestFail) {
-      AppUtils.showSnackBar(result.serverFail?.message ?? '회사 목록을 불러오지 못했어요.');
+      AppUtils.showSnackBar(
+        result.serverFail?.message ?? '병원·시설 목록을 불러오지 못했어요.',
+      );
       return;
     }
 

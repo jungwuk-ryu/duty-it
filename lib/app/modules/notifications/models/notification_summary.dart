@@ -212,7 +212,7 @@ class NotificationSummary {
             ...?job?.keywordList,
           ]) ??
           '맞춤 키워드',
-    NotificationKind.jobCompany => _named(job?.companyName) ?? '구독한 회사',
+    NotificationKind.jobCompany => _named(job?.companyName) ?? '구독한 곳',
     NotificationKind.volunteerRecruitmentEnd ||
     NotificationKind.volunteerRecruitmentStart => '북마크한 봉사',
     NotificationKind.volunteerOrganization =>
