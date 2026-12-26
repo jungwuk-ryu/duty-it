@@ -206,11 +206,15 @@ class FilterSentence extends StatelessWidget {
   const FilterSentence({
     super.key,
     required this.who,
+    this.forWhom = '를 위한',
     required this.what,
     this.outcome,
   });
 
   final FilterPhrase who;
+
+  /// What ties [who] to [what], with the particle that [who] takes.
+  final String forWhom;
   final List<FilterPhrase> what;
 
   /// What to know of what it leaves, such as that it is nothing.
@@ -233,7 +237,7 @@ class FilterSentence extends StatelessWidget {
               children: [
                 for (final (words, isPicked) in [
                   who,
-                  ('를 위한\n', false),
+                  ('$forWhom\n', false),
                   for (final (index, (words, isPicked)) in what.indexed)
                     (index == 0 ? words : ' $words', isPicked),
                 ])
@@ -244,7 +248,7 @@ class FilterSentence extends StatelessWidget {
               ],
             ),
             semanticsLabel: [
-              '${who.$1}를 위한',
+              '${who.$1}$forWhom',
               for (final (words, _) in what) words,
             ].join(' '),
             style: TextStyle(

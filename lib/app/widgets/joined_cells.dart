@@ -13,6 +13,8 @@ class JoinedCell<T> {
     required this.label,
     required this.column,
     this.row = 0,
+    this.caption,
+    this.ink,
     this.spoken,
   });
 
@@ -20,6 +22,12 @@ class JoinedCell<T> {
   final String label;
   final int column;
   final int row;
+
+  /// A smaller line above [label], which either every cell has or none.
+  final String? caption;
+
+  /// The color of the words while the cell is not picked.
+  final Color? ink;
 
   /// What a screen reader says in place of [label].
   final String? spoken;
@@ -49,6 +57,7 @@ class JoinedCells<T> extends StatefulWidget {
   static const double _radius = 12;
   static const double _outline = 1.5;
   static const double _fontSize = 14.5;
+  static const double _captionSize = 11.5;
   static const double _labelInset = 3;
 
   /// The narrowest cell a finger still finds.
@@ -65,10 +74,14 @@ class JoinedCells<T> extends StatefulWidget {
         _gap * (columns - 1);
   }
 
-  static double _heightOf(BuildContext context) => math.max(
-    53,
-    MediaQuery.textScalerOf(context).scale(_fontSize) * 1.3 + 16,
-  );
+  static double _heightOf(BuildContext context, {required bool hasCaptions}) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final caption = hasCaptions ? scaler.scale(_captionSize) * 1.3 : 0.0;
+    return math.max(
+      hasCaptions ? 58 : 53,
+      scaler.scale(_fontSize) * 1.3 + caption + 16,
+    );
+  }
 
   @override
   State<JoinedCells<T>> createState() => _JoinedCellsState<T>();
@@ -130,7 +143,10 @@ class _JoinedCellsState<T> extends State<JoinedCells<T>>
       final grid = _Grid(
         places: [for (final cell in widget.cells) (cell.column, cell.row)],
         width: constraints.maxWidth,
-        cellHeight: JoinedCells._heightOf(context),
+        cellHeight: JoinedCells._heightOf(
+          context,
+          hasCaptions: widget.cells.any((cell) => cell.caption != null),
+        ),
         apartRows: widget.apartRows,
       );
       // On its own, so that it is read row by row whatever is beside it.
@@ -161,11 +177,11 @@ class _JoinedCellsState<T> extends State<JoinedCells<T>>
                     children: [
                       for (final (index, cell) in widget.cells.indexed)
                         Positioned.fromRect(
-                          rect: grid.cells[index],
+                          rect: grid.reachOf(index),
                           child: _CellLabel(
-                            label: cell.label,
-                            spoken: cell.spoken ?? cell.label,
+                            cell: cell,
                             isPicked: _picked.contains(cell.value),
+                            margin: grid.marginOf(index),
                             onTap: () => _tap(cell.value),
                           ),
                         ),
@@ -183,49 +199,79 @@ class _JoinedCellsState<T> extends State<JoinedCells<T>>
 
 class _CellLabel extends StatelessWidget {
   const _CellLabel({
-    required this.label,
-    required this.spoken,
+    required this.cell,
     required this.isPicked,
+    required this.margin,
     required this.onTap,
   });
 
-  final String label;
-  final String spoken;
+  final JoinedCell<Object?> cell;
   final bool isPicked;
+
+  /// How far a tap beside the cell still reaches it.
+  final EdgeInsets margin;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final ink = isPicked ? colors.accent : cell.ink ?? colors.text;
+    final label = Text(
+      cell.label,
+      maxLines: 1,
+      style: TextStyle(
+        color: ink,
+        fontSize: JoinedCells._fontSize,
+        fontWeight: isPicked ? FontWeight.w700 : FontWeight.w500,
+        letterSpacing: -.3,
+        height: 1.3,
+      ),
+    );
     return Semantics(
-      label: spoken,
+      label: cell.spoken ?? cell.label,
       button: true,
       selected: isPicked,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        customBorder: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(JoinedCells._radius),
-        ),
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: colors.text.withValues(alpha: .05),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: JoinedCells._labelInset,
+        child: Padding(
+          padding: margin,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(JoinedCells._radius),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: isPicked ? colors.accent : colors.text,
-                  fontSize: JoinedCells._fontSize,
-                  fontWeight: isPicked ? FontWeight.w700 : FontWeight.w500,
-                  letterSpacing: -.3,
-                  height: 1.3,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: colors.text.withValues(alpha: .05),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: JoinedCells._labelInset,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: switch (cell.caption) {
+                    null => label,
+                    final caption => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          caption,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: isPicked
+                                ? colors.accent
+                                : cell.ink ?? colors.secondaryText,
+                            fontSize: JoinedCells._captionSize,
+                            height: 1.3,
+                          ),
+                        ),
+                        label,
+                      ],
+                    ),
+                  },
                 ),
               ),
             ),
@@ -260,6 +306,7 @@ class _Grid {
       bottom = top + cellHeight;
     }
     height = bottom;
+    _bounds = Rect.fromLTWH(0, 0, width, height);
     cells = [
       for (final (column, row) in places)
         Rect.fromLTWH(
@@ -286,6 +333,23 @@ class _Grid {
 
   late final List<Rect> cells;
   late final double height;
+  late final Rect _bounds;
+
+  /// The cell with its half of the gaps around it, where a tap is for it too:
+  /// seven in a row are narrow on a small phone.
+  Rect reachOf(int index) =>
+      cells[index].inflate(JoinedCells._gap / 2).intersect(_bounds);
+
+  EdgeInsets marginOf(int index) {
+    final cell = cells[index];
+    final reach = reachOf(index);
+    return EdgeInsets.fromLTRB(
+      cell.left - reach.left,
+      cell.top - reach.top,
+      reach.right - cell.right,
+      reach.bottom - cell.bottom,
+    );
+  }
 
   /// Cells side by side or one above the other, the left or upper one first.
   final List<(int, int)> neighbors = [];
