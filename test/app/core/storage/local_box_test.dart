@@ -26,6 +26,34 @@ void main() {
     expect(await folder.list().toList(), isEmpty);
   });
 
+  for (final files in [
+    ['gs'],
+    ['bak'],
+    ['gs', 'bak'],
+  ]) {
+    test('empty GetStorage placeholders $files allow the first save', () async {
+      for (final suffix in files) {
+        await file(suffix).create();
+      }
+      final box = open();
+      expect(await box.initStorage, isTrue);
+      expect(box.keys, isEmpty);
+      await box.write('event_sorting_type', 'popular');
+      final relaunched = open();
+      expect(await relaunched.initStorage, isTrue);
+      expect(relaunched.read('event_sorting_type'), 'popular');
+    });
+  }
+
+  test('an empty backup cannot authorize replacing a truncated file', () async {
+    await file('gs').writeAsString('{"choice":');
+    await file('bak').create();
+    final box = open();
+    expect(await box.initStorage, isFalse);
+    await expectLater(box.write('setting', true), throwsStateError);
+    expect(await file('gs').readAsString(), '{"choice":');
+  });
+
   for (final corrupt in <List<int>?>[
     null,
     [],

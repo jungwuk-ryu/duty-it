@@ -28,7 +28,12 @@ class BoxStorage {
 
   Future<Map<String, dynamic>?> _read(File file) async {
     try {
-      if (await file.length() > _maxBytes) {
+      final length = await file.length();
+      // GetStorage created files before writing their first JSON document.
+      // An interrupted first launch can leave just empty placeholders. Still
+      // check the other copy, and never discard a nonempty damaged document.
+      if (length == 0) return null;
+      if (length > _maxBytes) {
         if (!_cache) throw StateError('Oversized box');
         throw const FormatException('Oversized box');
       }
