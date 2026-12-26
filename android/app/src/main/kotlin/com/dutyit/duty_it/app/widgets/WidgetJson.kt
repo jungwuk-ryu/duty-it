@@ -13,6 +13,9 @@ internal fun parseJson(text: String?): JSONObject? = try {
     null
 }
 
+/** The first previews were unversioned. Do not guess the layout of a newer app's files. */
+internal fun JSONObject.supportedWidgetFormat(): Boolean = !has("version") || opt("version") == 1
+
 /** A non-blank, trimmed string. */
 internal fun JSONObject.text(key: String): String? = when (val value = opt(key)) {
     is String -> value.trim().ifEmpty { null }

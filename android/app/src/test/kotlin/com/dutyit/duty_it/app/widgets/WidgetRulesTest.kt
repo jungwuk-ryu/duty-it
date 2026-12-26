@@ -445,6 +445,25 @@ class WidgetRulesTest {
         assertTrue(offset in 0 until PostingSlots.SPREAD)
     }
 
+    @Test fun onlyAnExplicitChoiceShowsNames() {
+        assertTrue(WidgetSettings.of(JSONObject())!!.hidesNames)
+        assertTrue(WidgetSettings.of(JSONObject().put("hidesNames", "false"))!!.hidesNames)
+        assertTrue(WidgetSettings.of(JSONObject().put("hidesNames", 0))!!.hidesNames)
+        assertNull(WidgetSettings.of(JSONObject().put("version", 2).put("hidesNames", false)))
+        assertFalse(WidgetSettings.of(JSONObject().put("version", 1).put("hidesNames", false))!!.hidesNames)
+    }
+
+    @Test fun rejectsStaleOrUnsupportedSchedules() {
+        val items = JSONArray().put(JSONObject(undated))
+        val schedule = JSONObject().put("savedAt", "2026-12-16T10:00").put("version", 1).put("items", items)
+        assertNull(Schedule.of(schedule))
+        assertNull(Schedule.of(schedule.put("isSignedIn", false)))
+        assertNotNull(Schedule.of(schedule.put("isSignedIn", true)))
+        assertNull(Schedule.of(schedule.put("version", 2)))
+        repeat(30) { items.put(JSONObject(undated)) }
+        assertNull(Schedule.of(schedule.put("version", 1)))
+    }
+
     @Test fun settings() {
         val settings = WidgetSettings.of(
             JSONObject("""{"server":"https://api.example.com/","hidesNames":true,"jobRegions":"SEOUL,GYEONGGI"}"""),

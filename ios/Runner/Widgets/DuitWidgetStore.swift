@@ -21,23 +21,39 @@ struct DuitJobsSeen: Codable, Hashable, Sendable {
   }
 }
 
+enum DuitWidgetFormat {
+  // The first previews were unversioned. Do not guess a newer layout.
+  static func supports(_ object: [String: Any]) -> Bool {
+    guard let version = object["version"] else { return true }
+    return version is NSNumber && DuitJSON.int(version) == 1
+  }
+
+  static func flag(_ value: Any?) -> Bool? {
+    guard let value = value as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() else {
+      return nil
+    }
+    return value.boolValue
+  }
+}
+
 /// What the app sets for its widgets.
 struct DuitWidgetSettings: Sendable {
   var server: String?
-  var hidesNames = false
+  // The settings may be unavailable while a schedule file is readable.
+  var hidesNames = true
   /// The regions of the app's job filter, which a new widget starts with.
   var jobRegions: Set<String> = []
 
   init() {}
 
   init(json: Any?) {
-    guard let object = DuitJSON.object(json) else { return }
+    guard let object = DuitJSON.object(json), DuitWidgetFormat.supports(object) else { return }
     server = DuitJSON.httpURL(object["server"]).map { url in
       var base = url.absoluteString
       while base.hasSuffix("/") { base.removeLast() }
       return base
     }
-    hidesNames = DuitJSON.bool(object["hidesNames"]) ?? false
+    hidesNames = DuitWidgetFormat.flag(object["hidesNames"]) ?? true
     jobRegions = DuitRegions.parse(DuitJSON.string(object["jobRegions"]) ?? "")
   }
 }

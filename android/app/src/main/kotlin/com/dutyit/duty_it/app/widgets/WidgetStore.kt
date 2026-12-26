@@ -16,10 +16,11 @@ internal data class WidgetSettings(
     val jobRegions: Set<String>,
 ) {
     companion object {
-        fun of(json: JSONObject?): WidgetSettings? = json?.let {
+        fun of(json: JSONObject?): WidgetSettings? = json?.takeIf { it.supportedWidgetFormat() }?.let {
             WidgetSettings(
                 server = it.text("server")?.trimEnd('/')?.takeIf(::isWeb),
-                hidesNames = it.flag("hidesNames") ?: false,
+                // Only an explicit choice to show names can make them visible.
+                hidesNames = it.opt("hidesNames") != false,
                 jobRegions = Regions.parse(it.text("jobRegions")),
             )
         }

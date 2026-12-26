@@ -56,7 +56,7 @@ internal class Widgets(private val context: Context) {
 
     fun scheduleFace(now: Long): ScheduleFace {
         val schedule = store.schedule ?: return ScheduleFace.unopened
-        return ScheduleFace.of(schedule, store.events, store.settings?.hidesNames ?: false, now)
+        return ScheduleFace.of(schedule, store.events, store.settings?.hidesNames ?: true, now)
     }
 
     fun newJobsFace(conditions: JobConditions, now: Long): PostingsFace {

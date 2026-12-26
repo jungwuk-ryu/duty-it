@@ -425,6 +425,30 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(store.seen.count, 20)
   }
 
+  func testOnlyAnExplicitChoiceShowsNames() {
+    XCTAssertTrue(DuitWidgetSettings(json: nil).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["hidesNames": "false"]).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["hidesNames": 0]).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["version": 2, "hidesNames": false]).hidesNames)
+    XCTAssertFalse(DuitWidgetSettings(json: ["version": 1, "hidesNames": false]).hidesNames)
+  }
+
+  func testRejectsStaleOrUnsupportedSchedules() {
+    var schedule: [String: Any] = [
+      "savedAt": "2026-12-16T10:00", "version": 1, "items": [undated],
+    ]
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["isSignedIn"] = false
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["isSignedIn"] = true
+    XCTAssertNotNil(DuitScheduleFile(json: schedule))
+    schedule["version"] = 2
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["version"] = 1
+    schedule["items"] = Array(repeating: undated, count: 31)
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+  }
+
   func testSettings() {
     let settings = DuitWidgetSettings(json: [
       "server": "https://api.example.com/", "hidesNames": true, "jobRegions": "SEOUL,GYEONGGI",
