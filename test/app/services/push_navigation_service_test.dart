@@ -279,7 +279,7 @@ void main() {
       final app = _App();
       final service = app.service()..markNavigationReady();
       service.receiveInForeground(
-        title: '구독한 회사의 새 채용공고 🔔',
+        title: '구독한 곳의 새 채용공고 🔔',
         body: '서울병원에서 새 채용공고를 올렸어요',
         data: {'jobPostingId': '42', 'alarmId': '7'},
       );
