@@ -1,12 +1,12 @@
-import Flutter
-import UIKit
 import XCTest
 
-class RunnerTests: XCTestCase {
+@testable import Runner
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
+final class RunnerTests: XCTestCase {
+  func testLaunchAfterFirebaseIsAlreadyConfigured() async {
+    await MainActor.run {
+      // The host app initialized Firebase already, as an App Intent can.
+      XCTAssertTrue(AppDelegate.prepareFirebase())
+    }
   }
-
 }

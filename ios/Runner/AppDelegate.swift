@@ -8,9 +8,19 @@ import Firebase
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    FirebaseApp.configure()
-    DuitSiri.start()
+    if Self.prepareFirebase() { DuitSiri.start() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  static func prepareFirebase() -> Bool {
+    // An App Intent may already have started Firebase. Configuring twice
+    // raises an NSException before Flutter can display its retry screen.
+    if FirebaseApp.app() != nil { return true }
+    // With no bundled plist, leave initialization to Flutter's explicit
+    // options. The native account watcher needs a configured app.
+    guard let options = FirebaseOptions.defaultOptions() else { return false }
+    FirebaseApp.configure(options: options)
+    return true
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
