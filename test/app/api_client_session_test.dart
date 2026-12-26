@@ -49,7 +49,7 @@ void main() {
         'marketing': null,
       },
     };
-    late Object loginProfile;
+    late FutureOr<Map<String, Object?>> loginProfile;
     late AuthService auth;
     late ApiClient api;
     late Future<void> Function(HttpRequest) answer;
@@ -67,7 +67,7 @@ void main() {
         request.response.headers.contentType = ContentType.json;
         if (request.uri.path == '/v1/auth/social') {
           request.response.write(
-            jsonEncode({'accessToken': 'access', 'user': loginProfile}),
+            jsonEncode({'accessToken': 'access', 'user': await loginProfile}),
           );
         } else {
           await answer(request);
@@ -92,6 +92,22 @@ void main() {
         await api.getCurrentUser();
         expect(await edit(), isA<RequestFail>());
         expect(auth.appUser, known);
+      },
+    );
+
+    test(
+      'an unknown calendar preference cannot turn off a saved one',
+      () async {
+        auth.appUser = known.copyWith(autoAddBookmarkToCalendar: true);
+        loginProfile = {...latest, 'autoAddBookmarkToCalendar': null};
+        expect(await api.loginAndRefreshToken(), isA<RequestSuccess>());
+        expect(auth.appUser?.autoAddBookmarkToCalendar, isTrue);
+        answer = (request) async {
+          expect(request.method, 'GET');
+          request.response.write(jsonEncode(await loginProfile));
+        };
+        final settings = auth.appUser!.alarmSettings.copyWith(bookmark: true);
+        expect(await api.updateUserSettings(settings), isA<RequestFail>());
       },
     );
 
@@ -143,6 +159,31 @@ void main() {
         request.response.write(jsonEncode(latest));
       };
       expect(await edit(), isA<RequestFail>());
+    });
+
+    test('a late login cannot undo a confirmed notification edit', () async {
+      final saving = Completer<void>();
+      final confirm = Completer<void>();
+      final stale = Completer<Map<String, Object?>>();
+      answer = (request) async {
+        if (request.method == 'GET') {
+          request.response.write(jsonEncode(latest));
+          return;
+        }
+        final sent = jsonDecode(await utf8.decoder.bind(request).join());
+        saving.complete();
+        await confirm.future;
+        request.response.write(jsonEncode({'id': 1, ...sent as Map}));
+      };
+      final updated = edit();
+      await saving.future;
+      loginProfile = stale.future;
+      final refresh = api.loginAndRefreshToken();
+      confirm.complete();
+      expect(await updated, isA<RequestSuccess>());
+      stale.complete(latest);
+      expect(await refresh, isA<RequestSuccess>());
+      expect(auth.appUser?.alarmSettings.bookmark, isTrue);
     });
 
     test(

@@ -457,6 +457,7 @@ class ApiClient extends GetConnect {
       _loginUid = null;
       return RequestFail(null);
     }
+    final revision = _settingsRevision;
     final result = await _send<LoginResult>(
       () => post('/v1/auth/social', fbToken),
       map: (rp) {
@@ -478,6 +479,14 @@ class ApiClient extends GetConnect {
       _tokenUid = user.uid;
       _token = result.data.accessToken;
       final auth = Get.find<AuthService>();
+      // A settings PATCH can finish while this token is being refreshed.
+      // Keep its newer profile when both responses name the same member.
+      final saved = auth.appUser;
+      if (revision != _settingsRevision &&
+          saved != null &&
+          saved.id == result.data.user.id) {
+        return RequestSuccess(result.data.copyWith(user: saved));
+      }
       auth.appUser = result.data.user;
       await auth.syncAnalyticsUserId();
     } else if (!_turnsAccountDown(result)) {
@@ -520,6 +529,8 @@ class ApiClient extends GetConnect {
       return {
         ...known.toJson(),
         ...profile,
+        if (profile['autoAddBookmarkToCalendar'] == null)
+          'autoAddBookmarkToCalendar': known.autoAddBookmarkToCalendar,
         if (!complete) 'alarmSettings': known.alarmSettings.toJson(),
       };
     }
