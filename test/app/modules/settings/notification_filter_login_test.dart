@@ -1,5 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -29,13 +31,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Auth extends GetxService implements AuthService {
-  _Auth(this.signedIn, this.signIn, this.signOut);
-  final bool Function() signedIn;
+  _Auth(this.currentUid, this.signIn, this.signOut);
+  final String? Function() currentUid;
   final void Function() signIn;
   final void Function() signOut;
 
   @override
-  bool isLoggined() => signedIn();
+  bool isLoggined() => profileUid != null;
+  @override
+  String? get profileUid => currentUid();
   @override
   Future<SocialLoginResult> socialLogin(SocialProvider provider) async {
     signIn();
@@ -53,6 +57,7 @@ class _Api extends ApiClient {
   _Api(this.read, this.loginSucceeds);
   final void Function() read;
   final bool Function() loginSucceeds;
+  Completer<RequestResult<LoginResult>>? pending;
   @override
   void onInit() {}
 
@@ -75,11 +80,12 @@ class _Api extends ApiClient {
 
   @override
   Future<RequestResult<LoginResult>> loginAndRefreshToken() async =>
-      loginSucceeds()
-      ? RequestSuccess(
-          const LoginResult(accessToken: 'fixture', user: AppUser(id: 1)),
-        )
-      : RequestFail(null);
+      pending?.future ??
+      (loginSucceeds()
+          ? RequestSuccess(
+              const LoginResult(accessToken: 'fixture', user: AppUser(id: 1)),
+            )
+          : RequestFail(null));
 }
 
 void main() {
@@ -133,7 +139,7 @@ void main() {
   void bindServices() {
     if (!Get.isRegistered<AuthService>()) {
       Get.put<AuthService>(
-        _Auth(() => uid != null, () => uid = 'A', () => uid = null),
+        _Auth(() => uid, () => uid = 'A', () => uid = null),
         permanent: true,
       );
     }
@@ -317,6 +323,56 @@ void main() {
     expect(Get.find<MainViewController>(), same(main));
     expect(reads, 0);
     expect(permissions, 0);
+    await finish(tester);
+  });
+
+  testWidgets('a restored session survives an already-open login screen', (
+    tester,
+  ) async {
+    await mount(tester, NotificationFilterMode.event);
+    await tester.tap(find.text('일반 로그인'));
+    await tester.pumpAndSettle();
+    uid = 'restored';
+    await tester.tap(find.text('Google로 계속하기'));
+    await finishLogin(tester);
+    expect(uid, 'restored');
+    expect(Get.currentRoute, Routes.MAIN);
+    await finish(tester);
+  });
+
+  testWidgets('a delayed failed login cannot sign out a newer account', (
+    tester,
+  ) async {
+    await mount(tester, NotificationFilterMode.event);
+    final api = Get.find<ApiClient>() as _Api;
+    final pending = api.pending = Completer<RequestResult<LoginResult>>();
+    await tester.tap(find.text('일반 로그인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google로 계속하기'));
+    await tester.pump();
+    expect(uid, 'A');
+    uid = 'B';
+    pending.complete(RequestFail(null));
+    await tester.pumpAndSettle();
+    expect(uid, 'B');
+    expect(reads, 0);
+    await finish(tester);
+  });
+
+  testWidgets('an account switch during the check does not open settings', (
+    tester,
+  ) async {
+    await mount(tester, NotificationFilterMode.event);
+    await tester.tap(find.text('알림 설정 열기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google로 계속하기'));
+    await tester.pump();
+    expect(Get.find<LoginViewController>().succeeded, isTrue);
+    uid = 'B';
+    await finishLogin(tester);
+    expect(Get.currentRoute, Routes.LOGIN);
+    expect(reads, 0);
+    expect(Get.find<LoginViewController>().isLogining, isFalse);
     await finish(tester);
   });
 

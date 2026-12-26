@@ -220,9 +220,13 @@ class AuthService extends GetxService {
       return SocialLoginFail(reason: "지원하지 않는 소셜 로그인입니다.");
     }
 
-    await logout();
+    // A guest has no account to disconnect. A redundant native sign-out
+    // can block first sign-in or erase a session restored during startup.
+    if (isLoggined()) await logout();
     var result = await strategy.login();
     if (result is SocialLoginSuccess) {
+      // Native sign-in can finish before its auth event is delivered.
+      _selectProfile(_auth.currentUser?.uid);
       _currentStrategy = strategy;
       _box.write(_lastUsedProviderKey, provider.name);
     }
