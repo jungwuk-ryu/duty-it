@@ -308,6 +308,14 @@ final class DuitSiriTests: XCTestCase {
     }
 
     XCTAssertNil(try saved(42))
+    try Data().write(to: primary)
+    XCTAssertNil(try saved(42))
+    try Data().write(to: backup)
+    XCTAssertNil(try saved(42))
+    try Data(#"{"42":"#.utf8).write(to: backup)
+    XCTAssertThrowsError(try saved(42))
+    try Data(#"{"42":"from-backup"}"#.utf8).write(to: backup)
+    XCTAssertEqual(try saved(42), "from-backup")
     // The release's GetStorage box uses decimal event IDs as keys.
     try Data(#"{"42":"calendar-A","420":"calendar-B"}"#.utf8).write(to: primary)
     try Data(#"{"42":"older","4":"removed"}"#.utf8).write(to: backup)

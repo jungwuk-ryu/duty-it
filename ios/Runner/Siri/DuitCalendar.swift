@@ -85,6 +85,8 @@ enum DuitCalendar {
       } catch {
         throw DuitSiriError.calendarUnavailable
       }
+      // GetStorage created the file before the first registration was made.
+      if data.isEmpty { continue }
       guard data.count <= 16 * 1024 * 1024 else { throw DuitSiriError.calendarUnavailable }
       guard let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
       else {
