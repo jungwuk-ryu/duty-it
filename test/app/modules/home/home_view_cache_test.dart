@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
+import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +50,49 @@ void main() {
     await cache.saveEvents('A', page);
     row = box.values[key];
   });
+
+  test(
+    'a 1.6 home file never supplies a private page or its old request',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('home-upgrade-');
+      addTearDown(() => directory.delete(recursive: true));
+      final path = '${directory.path}/homeContainer';
+      final old = jsonEncode({
+        'event_list': {
+          'content': [
+            {'id': 15, 'title': '예전 행사', 'isBookmarked': true},
+          ],
+          'pageInfo': {'hasNext': false, 'nextCursor': null, 'pageSize': 5},
+        },
+        'last_update': DateTime.now().millisecondsSinceEpoch,
+        'request_url': 'https://api.example.test/v2/events?bookmarked=true',
+        'unrelated': 'keep',
+      });
+      await File('$path.gs').writeAsString(old);
+      await File('$path.bak').writeAsString(old);
+      Future<LocalBox> open() async {
+        final storage = LocalBox.open(
+          BoxStorage(HomeViewCache.boxName, directory: () async => directory),
+        );
+        expect(await storage.initStorage, isTrue);
+        return storage;
+      }
+
+      final upgraded = HomeViewCache(box: await open());
+      for (final uid in ['A', 'B', null]) {
+        expect(upgraded.getEvents(uid), isNull);
+        expect(upgraded.getEventsPath(uid), isNull);
+      }
+      await upgraded.saveEvents('A', page);
+      final storage = await open();
+      final reopened = HomeViewCache(box: storage);
+      expect(reopened.getEvents('A')?.events.single.id, 3);
+      expect(reopened.getEvents('B'), isNull);
+      expect(storage.read('unrelated'), 'keep');
+      expect(storage.keys, unorderedEquals([key, 'unrelated']));
+      expect(await File('$path.bak').exists(), isFalse);
+    },
+  );
 
   test('drops only bad or expired previews without replaying them', () async {
     box.values['unrelated'] = 23;
