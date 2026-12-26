@@ -140,6 +140,19 @@ void main() {
     expect(app.jobs, [42]);
   });
 
+  test('a malformed push cannot address another alarm or event', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    for (final value in ['0x10', '+16', '16.5', '9007199254740992', 1.5]) {
+      await service.open({'alarmId': value, 'eventId': value});
+    }
+    expect(app.read, isEmpty);
+    expect(app.events, isEmpty);
+    await service.open({'alarmId': '16', 'eventId': 24});
+    expect(app.read, [16]);
+    expect(app.events, [24]);
+  });
+
   test('a newer tap wins over a posting that is still loading', () async {
     final app = _App();
     final service = app.service()..markNavigationReady();

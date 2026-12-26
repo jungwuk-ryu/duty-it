@@ -7,6 +7,8 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
@@ -20,7 +22,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {
   @override
@@ -52,6 +53,27 @@ class _Auth extends AuthService {
   bool isLoggined() => true;
 }
 
+class _BookmarkReceiver extends HomeViewController {
+  _BookmarkReceiver() : super(analytics: _Analytics());
+  final updates = <bool>[];
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  void applyEventBookmark(int eventId, bool isBookmarked) {
+    updates.add(isBookmarked);
+  }
+}
+
+class _SlowCache extends Fake implements HomeViewCache {
+  final flush = Completer<void>();
+
+  @override
+  Future<void> saveEvents(String? uid, EventsResponse response) => flush.future;
+}
+
 class _Api extends ApiClient {
   final requests =
       <
@@ -67,6 +89,14 @@ class _Api extends ApiClient {
         })
       >[];
   final responses = <Completer<RequestResult<EventsResponse>>>[];
+  final bookmark = Completer<RequestResult<bool>>();
+  final toggled = <int>[];
+
+  @override
+  Future<RequestResult<bool>> toggleBookmark(int eventId) {
+    toggled.add(eventId);
+    return bookmark.future;
+  }
 
   @override
   // ignore: must_call_super
@@ -138,13 +168,13 @@ void main() {
   late SearchFilterService filters;
 
   setUpAll(() async {
-    await GetStorage.init(SearchFilterService.storageBoxName);
-    await GetStorage.init(HomeViewCache.boxName);
+    await LocalBox.init(SearchFilterService.storageBoxName);
+    await LocalBox.init(HomeViewCache.boxName);
   });
 
   setUp(() async {
-    await GetStorage(SearchFilterService.storageBoxName).erase();
-    await GetStorage(HomeViewCache.boxName).erase();
+    await LocalBox(SearchFilterService.storageBoxName).erase();
+    await LocalBox(HomeViewCache.boxName).erase();
     Get.put<AuthService>(_Auth());
     filters = Get.put(SearchFilterService());
     api = _Api();
@@ -261,6 +291,181 @@ void main() {
     await more;
     expect(controller.pagingState.pages!.single.single.eventRx.value.id, 1);
   });
+
+  test('a stalled disk flush does not block the next page', () async {
+    final cache = _SlowCache();
+    final home = HomeViewController(
+      auth: firebaseAuth,
+      analytics: _Analytics(),
+      cache: cache,
+    )..loadEventListFromCache = false;
+    try {
+      final first = home.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)], next: 'next');
+      await pumpEventQueue();
+      expect(home.pagingState.isLoading, isFalse);
+      final next = home.fetchNextPage();
+      await pumpEventQueue();
+      expect(api.requests.last.cursor, 'next');
+      api.complete(1, [const Event(id: 2)]);
+      await Future.wait([first, next]);
+    } finally {
+      cache.flush.complete();
+      home.onClose();
+    }
+  });
+
+  test('a cyclic cursor fails without appending duplicate pages', () async {
+    Future<void> fetch(int id, String cursor) async {
+      final load = controller.fetchNextPage(clearPage: api.requests.isEmpty);
+      await pumpEventQueue();
+      api.complete(api.responses.length - 1, [Event(id: id)], next: cursor);
+      await load;
+    }
+
+    await fetch(1, 'a');
+    await fetch(2, 'b');
+    await fetch(1, 'a');
+    expect(controller.pagingState.keys, ['a', 'b']);
+    expect(controller.pagingState.error, isNotNull);
+    expect(controller.pagingState.isLoading, isFalse);
+
+    await fetch(3, 'c');
+    expect(api.requests.last.cursor, 'b');
+    expect(controller.pagingState.keys, ['a', 'b', 'c']);
+    expect(controller.pagingState.error, isNull);
+  });
+
+  test('a missing next cursor leaves the last good page intact', () async {
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [const Event(id: 1)]);
+    await first;
+
+    final refresh = controller.onPullToRefresh();
+    await pumpEventQueue();
+    api.responses.last.complete(
+      RequestSuccess(
+        const EventsResponse(
+          events: [Event(id: 2)],
+          pageInfo: EventsPageInfo(
+            hasNext: true,
+            nextCursor: null,
+            pageSize: 5,
+          ),
+        ),
+      ),
+    );
+    await refresh;
+    expect(controller.pagingState.pages!.single.single.event.id, 1);
+    expect(HomeViewCache().getEvents(null)!.events.single.id, 1);
+  });
+
+  test('a public fallback never clears a signed-in bookmark', () async {
+    firebaseAuth.currentUser = _FirebaseUser('A');
+    final first = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    api.complete(0, [const Event(id: 1, isBookmarked: true)]);
+    await first;
+
+    final refresh = controller.onPullToRefresh();
+    await pumpEventQueue();
+    api.responses.last.complete(
+      RequestSuccess(
+        const EventsResponse(
+          events: [Event(id: 1), Event(id: 2)],
+          pageInfo: EventsPageInfo(
+            hasNext: false,
+            nextCursor: null,
+            pageSize: 5,
+          ),
+        ),
+        guestFallback: true,
+      ),
+    );
+    await refresh;
+    final cards = controller.pagingState.pages!.single;
+    expect(cards.first.event.isBookmarked, isTrue);
+    expect(cards.last.event.id, 2);
+    expect(cards.every((card) => card.eventRx.needsBookmarkRefresh), isTrue);
+    expect(HomeViewCache().getEvents('A')!.events.single.isBookmarked, isTrue);
+  });
+
+  test('the preview cannot toggle a save or mask a real page', () async {
+    firebaseAuth.currentUser = _FirebaseUser('A');
+    final cache = HomeViewCache();
+    await cache.saveEvents(
+      'A',
+      const EventsResponse(
+        events: [Event(id: 7, title: '업데이트 전')],
+        pageInfo: EventsPageInfo(hasNext: true, nextCursor: 'old', pageSize: 5),
+      ),
+    );
+    controller.loadEventListFromCache = true;
+    final fetch = controller.fetchNextPage(clearPage: true);
+    await pumpEventQueue();
+    final preview = controller.pagingState.pages!.single.single;
+    expect(preview.event.title, '업데이트 전');
+    api.bookmark.complete(RequestSuccess(false));
+    await controller.onBookmarkButtonClick(preview.eventRx);
+    expect(api.toggled, isEmpty);
+    expect(api.requests.single.cursor, isNull);
+    api.complete(0, [
+      const Event(id: 7, title: '새 행사', isBookmarked: true),
+    ], next: 'current');
+    await fetch;
+    final live = controller.pagingState.pages!.single.single;
+    expect(live.event.title, '새 행사');
+    expect(live.event.isBookmarked, isTrue);
+    expect(controller.pagingState.keys, ['current']);
+    await controller.onBookmarkButtonClick(live.eventRx);
+    expect(api.toggled, [7]);
+    expect(live.event.isBookmarked, isFalse);
+  });
+
+  for (final switchAccount in [false, true]) {
+    test(
+      'does not publish a ${switchAccount ? "stale" : "failed"} toggle',
+      () async {
+        final receiver = _BookmarkReceiver();
+        Get.put<HomeViewController>(receiver);
+        firebaseAuth.currentUser = _FirebaseUser('A');
+        final event = const Event(id: 1, isBookmarked: true).obs;
+        final pending = controller.onBookmarkButtonClick(event);
+        expect(event.value.isBookmarked, isFalse);
+        if (switchAccount) {
+          firebaseAuth.currentUser = _FirebaseUser('B');
+          api.bookmark.complete(RequestSuccess(false));
+        } else {
+          api.bookmark.complete(RequestFail(null));
+        }
+        await pending;
+        expect(event.value.isBookmarked, isTrue);
+        expect(receiver.updates, isEmpty);
+      },
+    );
+  }
+
+  test(
+    'clearing a pending search never promotes it to the home cache',
+    () async {
+      final first = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      api.complete(0, [const Event(id: 1)]);
+      await first;
+
+      controller.searchQuery.value = 'query';
+      controller.loadEventListFromCache = true;
+      final search = controller.fetchNextPage(clearPage: true);
+      await pumpEventQueue();
+      expect(controller.pagingState.pages, isNull);
+      controller.searchQuery.value = '';
+      api.complete(1, [const Event(id: 2)]);
+      await search;
+      expect(HomeViewCache().getEvents(null)!.events.single.id, 1);
+    },
+  );
 
   test(
     'a refresh that fails leaves the ended events where they were',
@@ -447,7 +652,7 @@ void main() {
   );
 
   test('background refresh replays only the current owner’s query and drops stale results', () async {
-    final storage = GetStorage(HomeViewCache.boxName);
+    final storage = LocalBox(HomeViewCache.boxName);
     final cache = HomeViewCache();
     const page = EventsResponse(
       events: [Event(id: 7, isBookmarked: true)],

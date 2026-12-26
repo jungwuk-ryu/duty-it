@@ -1,15 +1,17 @@
+import 'dart:async';
+
 import 'package:device_calendar_plus/device_calendar_plus.dart' as device;
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../helpers/fake_device_calendar.dart';
 
@@ -21,19 +23,24 @@ void main() {
   /// What the app sent to the iOS side, which answers [replies].
   late List<MethodCall> sent;
   late Map<String, Object?> replies;
+  late Completer<void> registrationsReceived;
 
   setUpAll(() async {
-    await GetStorage.init(CalendarService.registeredEventsBoxName);
+    await LocalBox.init(CalendarService.registeredEventsBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    await GetStorage(CalendarService.registeredEventsBoxName).erase();
+    await LocalBox(CalendarService.registeredEventsBoxName).erase();
     sent = [];
     replies = {};
+    registrationsReceived = Completer<void>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
           sent.add(call);
+          if (call.method == 'forgetCalendarRegistrations') {
+            registrationsReceived.complete();
+          }
           return replies[call.method];
         });
   });
@@ -213,7 +220,8 @@ void main() {
     expect(sentMethods(), isEmpty);
 
     service.markNavigationReady();
-    await pumpEventQueue();
+    // The acknowledgment waits for I/O, not just a few event-loop turns.
+    await registrationsReceived.future.timeout(const Duration(seconds: 5));
 
     expect(sentMethods(), [
       'calendarRegistrations',

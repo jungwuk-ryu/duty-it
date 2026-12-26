@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
@@ -198,4 +199,73 @@ void main() {
     await second;
     expect(bookmarked(), [1, 4]);
   });
+
+  test(
+    'only signed-in public fallback jobs need their bookmark refreshed',
+    () async {
+      Get.put<AuthService>(_Guest());
+      final controller = JobViewController(auth: auth);
+      addTearDown(() => controller.onDelete());
+      for (final fallback in [true, false, true]) {
+        final page = api.requests.isEmpty
+            ? controller.fetchNextPage(clearPage: true)
+            : controller.onPullToRefresh();
+        await pumpEventQueue();
+        api.requests.last.complete(
+          RequestSuccess(
+            const JobPostingsResponse(
+              jobs: [JobPosting(id: 3)],
+              pageInfo: CursorPageInfo(
+                hasNext: false,
+                nextCursor: null,
+                pageSize: 1,
+              ),
+            ),
+            guestFallback: fallback,
+          ),
+        );
+        await page;
+        expect(
+          controller.pagingState.items!.single.needsBookmarkRefresh,
+          fallback,
+        );
+      }
+    },
+  );
+
+  test(
+    'missing and cyclic job cursors never restart the same search',
+    () async {
+      final controller = JobViewController(auth: auth);
+      addTearDown(() => controller.onDelete());
+      Future<void> fetch(int id, String? next) async {
+        final page = controller.fetchNextPage(clearPage: id == 1);
+        await pumpEventQueue();
+        api.requests.last.complete(
+          RequestSuccess(
+            JobPostingsResponse(
+              jobs: [JobPosting(id: id)],
+              pageInfo: CursorPageInfo(
+                hasNext: true,
+                nextCursor: next,
+                pageSize: 1,
+              ),
+            ),
+          ),
+        );
+        await page;
+      }
+
+      await fetch(1, 'a');
+      await fetch(2, 'b');
+      for (final broken in ['a', 'b', '', null]) {
+        await fetch(3, broken);
+        expect(controller.pagingState.keys, ['a', 'b']);
+        expect(controller.pagingState.error, isNotNull);
+      }
+      await fetch(3, 'c');
+      expect(controller.pagingState.keys, ['a', 'b', 'c']);
+      expect(controller.pagingState.error, isNull);
+    },
+  );
 }

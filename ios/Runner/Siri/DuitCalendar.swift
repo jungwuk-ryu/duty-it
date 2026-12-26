@@ -30,12 +30,17 @@ enum DuitCalendar {
     let alreadyAdded: Bool
   }
 
+  private static let saveLock = NSLock()
+
   static func add(_ event: DuitEvent) throws -> Saved {
     guard let start = event.startAt else { throw DuitSiriError.eventHasNoSchedule }
+    // Shortcuts can invoke the same intent concurrently.
+    saveLock.lock()
+    defer { saveLock.unlock() }
     // As the app's draft: an end not after the start makes it an hour long.
     let end = event.endAt.flatMap { $0 > start ? $0 : nil } ?? start.addingTimeInterval(60 * 60)
     let store = EKEventStore()
-    if let existing = existingCopy(of: event, start: start, end: end, in: store) {
+    if let existing = try existingCopy(of: event, start: start, end: end, in: store) {
       return Saved(calendarTitle: existing.calendar?.title ?? "기기", alreadyAdded: true)
     }
 
@@ -65,21 +70,62 @@ enum DuitCalendar {
     return "주최: \(host)\n행사 상세: \(event.shareURL.absoluteString)"
   }
 
-  /// A copy saved before, by Siri or by the app, found by the event's link.
+  /// Version 1.6 saved the host and organizer URL in the notes. Only the
+  /// registration identifies that copy, especially after the user moves it.
+  /// Read the same files as Flutter without taking over ownership of them.
+  static func appCalendarEventID(for eventID: Int, in directory: URL) throws -> String? {
+    var invalid = false
+    for suffix in ["gs", "bak"] {
+      let url = directory.appendingPathComponent("calendarServiceRegisteredEvents.\(suffix)")
+      let data: Data
+      do {
+        data = try Data(contentsOf: url, options: .mappedIfSafe)
+      } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+        continue
+      } catch {
+        throw DuitSiriError.calendarUnavailable
+      }
+      // GetStorage created the file before the first registration was made.
+      if data.isEmpty { continue }
+      guard data.count <= 16 * 1024 * 1024 else { throw DuitSiriError.calendarUnavailable }
+      guard let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+      else {
+        invalid = true
+        continue
+      }
+      // A valid newer format or an unreadable registration is not evidence
+      // that the user needs another copy. A valid primary wins over backup.
+      guard let rows = object as? [String: Any] else { throw DuitSiriError.calendarUnavailable }
+      guard let value = rows[String(eventID)] else { return nil }
+      guard let id = value as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      else { throw DuitSiriError.calendarUnavailable }
+      return id
+    }
+    if invalid { throw DuitSiriError.calendarUnavailable }
+    return nil
+  }
+
   private static func existingCopy(
     of event: DuitEvent, start: Date, end: Date, in store: EKEventStore
-  ) -> EKEvent? {
+  ) throws -> EKEvent? {
     if let identifier = DuitCalendarRegistrations.calendarEventID(for: event.id),
       let saved = store.event(withIdentifier: identifier)
     {
       return saved
     }
-    let marker = "/visitEvent/\(event.id)?"
+    guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    else { throw DuitSiriError.calendarUnavailable }
+    if let identifier = try appCalendarEventID(for: event.id, in: documents),
+      let saved = store.event(withIdentifier: identifier)
+    {
+      return saved
+    }
+    let marker = event.shareURL.absoluteString
     let day: TimeInterval = 24 * 60 * 60
     let window = store.predicateForEvents(
       withStart: start.addingTimeInterval(-day), end: end.addingTimeInterval(day), calendars: nil)
     return store.events(matching: window).first { item in
-      item.notes?.contains(marker) == true || item.url?.absoluteString.contains(marker) == true
+      item.notes?.contains(marker) == true || item.url?.absoluteString == marker
     }
   }
 
@@ -127,14 +173,14 @@ enum DuitCalendarRegistrations {
   static func calendarEventID(for eventID: Int) -> String? {
     lock.lock()
     defer { lock.unlock() }
-    return stored()[String(eventID)]
+    return stored()[String(eventID)] as? String
   }
 
   /// The registrations the app has not taken in yet, keyed by event ID.
   static func pending() -> [String: String] {
     lock.lock()
     defer { lock.unlock() }
-    return stored()
+    return stored().compactMapValues { $0 as? String }
   }
 
   /// The app has taken these in. One saved again since stays.
@@ -142,7 +188,8 @@ enum DuitCalendarRegistrations {
     lock.lock()
     defer { lock.unlock() }
     var registrations = stored()
-    for (eventID, calendarEventID) in handed where registrations[eventID] == calendarEventID {
+    for (eventID, calendarEventID) in handed
+    where registrations[eventID] as? String == calendarEventID {
       registrations[eventID] = nil
     }
     if registrations.isEmpty {
@@ -152,7 +199,8 @@ enum DuitCalendarRegistrations {
     }
   }
 
-  private static func stored() -> [String: String] {
-    UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+  // One unrecognized record must not drop every other pending handover.
+  private static func stored() -> [String: Any] {
+    UserDefaults.standard.dictionary(forKey: key) ?? [:]
   }
 }

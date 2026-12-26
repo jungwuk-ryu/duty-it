@@ -1,4 +1,4 @@
-
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
@@ -11,7 +11,6 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../helpers/fake_firebase_auth.dart';
 
@@ -94,13 +93,13 @@ void main() {
   late _Analytics analytics;
 
   setUpAll(() async {
-    await GetStorage.init(AppSettingsService.storageBoxName);
+    await LocalBox.init(AppSettingsService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(AppSettingsService.storageBoxName).erase();
+    await LocalBox(AppSettingsService.storageBoxName).erase();
     Get.put(AppSettingsService());
     Get.put<AuthService>(_Auth());
     Get.put<SearchFilterService>(_EventFilters());

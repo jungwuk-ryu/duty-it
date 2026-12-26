@@ -135,4 +135,28 @@ void main() {
       expect(opened, isEmpty);
     },
   );
+
+  test(
+    'invalid IDs never replace a pending link or open a different event',
+    () async {
+      final opened = <int>[];
+      final fetched = <int>[];
+      final errors = <String>[];
+      final service = EventDeepLinkService(
+        fetchDetail: (id) async {
+          fetched.add(id);
+          return RequestSuccess(_detail(id + 1));
+        },
+        showDetail: (detail) => opened.add(detail.event.id),
+        showError: errors.add,
+      );
+      await service.openEvent(811);
+      await service.openEvent(0);
+      service.markNavigationReady();
+      await pumpEventQueue();
+      expect(fetched, [811]);
+      expect(errors, hasLength(1));
+      expect(opened, isEmpty);
+    },
+  );
 }

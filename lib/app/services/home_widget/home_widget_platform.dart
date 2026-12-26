@@ -42,6 +42,7 @@ class HomeWidgetPlatform {
        _androidDirectory = androidDirectory ?? _noBackupDirectory;
 
   static const channelName = 'com.dutyit.app/widgets';
+  static const _timeout = Duration(seconds: 5);
 
   final MethodChannel _channel;
   final TargetPlatform _platform;
@@ -67,22 +68,34 @@ class HomeWidgetPlatform {
     final text = jsonEncode(value);
     try {
       if (_platform == TargetPlatform.android) {
-        final directory = await _androidDirectory();
+        final directory = await _androidDirectory().timeout(_timeout);
         await directory.create(recursive: true);
         // A widget may be reading: the file changes in one step.
         final written = File('${directory.path}/$name.json.tmp');
-        await written.writeAsString(text, flush: true);
-        await written.rename('${directory.path}/$name.json');
+        // A headless refresh and the app can run in separate isolates.
+        // Never open the other writer's temp file with truncation.
+        if (await written.exists()) {
+          final age = DateTime.now().difference(await written.lastModified());
+          if (age.abs() < const Duration(minutes: 5)) return false;
+          await written.delete();
+        }
+        await written.create(exclusive: true);
+        try {
+          await written.writeAsString(text, flush: true);
+          await written.rename('${directory.path}/$name.json');
+        } on FileSystemException {
+          await written.delete();
+          return false;
+        }
         await _send<void>('reload', {'file': name});
       } else {
-        await _channel.invokeMethod<void>('save', {'file': name, 'text': text});
+        await _channel
+            .invokeMethod<void>('save', {'file': name, 'text': text})
+            .timeout(_timeout);
       }
       return true;
-    } on FileSystemException {
-      return false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
+    } on Exception {
+      // A directory may be unavailable, or the widget bridge unresponsive.
       return false;
     }
   }
@@ -136,10 +149,11 @@ class HomeWidgetPlatform {
   Future<T?> _send<T>(String method, [Object? arguments]) async {
     if (!isSupported) return null;
     try {
-      return await _channel.invokeMethod<T>(method, arguments);
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
+      final value = await _channel
+          .invokeMethod<Object?>(method, arguments)
+          .timeout(_timeout);
+      return value is T ? value : null;
+    } on Exception {
       return null;
     }
   }

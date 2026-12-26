@@ -1,9 +1,12 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/login/bindings/login_binding.dart';
 import 'package:duty_it/app/modules/login/controllers/login_view_controller.dart';
@@ -17,24 +20,26 @@ import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.da
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Auth extends GetxService implements AuthService {
-  _Auth(this.signedIn, this.signIn, this.signOut);
-  final bool Function() signedIn;
+  _Auth(this.currentUid, this.signIn, this.signOut);
+  final String? Function() currentUid;
   final void Function() signIn;
   final void Function() signOut;
 
   @override
-  bool isLoggined() => signedIn();
+  bool isLoggined() => profileUid != null;
+  @override
+  String? get profileUid => currentUid();
   @override
   Future<SocialLoginResult> socialLogin(SocialProvider provider) async {
     signIn();
@@ -52,6 +57,7 @@ class _Api extends ApiClient {
   _Api(this.read, this.loginSucceeds);
   final void Function() read;
   final bool Function() loginSucceeds;
+  Completer<RequestResult<LoginResult>>? pending;
   @override
   void onInit() {}
 
@@ -74,15 +80,17 @@ class _Api extends ApiClient {
 
   @override
   Future<RequestResult<LoginResult>> loginAndRefreshToken() async =>
-      loginSucceeds()
-      ? RequestSuccess(
-          const LoginResult(accessToken: 'fixture', user: AppUser(id: 1)),
-        )
-      : RequestFail(null);
+      pending?.future ??
+      (loginSucceeds()
+          ? RequestSuccess(
+              const LoginResult(accessToken: 'fixture', user: AppUser(id: 1)),
+            )
+          : RequestFail(null));
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const widgets = MethodChannel(HomeWidgetPlatform.channelName);
   const analytics = MethodChannel('plugins.flutter.io/firebase_analytics');
   const logEventChannel =
       'dev.flutter.pigeon.firebase_analytics_platform_interface.FirebaseAnalyticsHostApi.logEvent';
@@ -96,6 +104,7 @@ void main() {
     await Firebase.initializeApp();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(widgets, (_) async => null);
     messenger.setMockMethodCallHandler(analytics, (_) async => null);
     messenger.setMockMessageHandler(
       logEventChannel,
@@ -108,13 +117,12 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    await Future.wait(
-      SplashViewController.storageBoxNames.map(GetStorage.init),
-    );
+    await Future.wait(SplashViewController.storageBoxNames.map(LocalBox.init));
   });
   tearDownAll(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(widgets, null);
     messenger.setMockMethodCallHandler(analytics, null);
     messenger.setMockMessageHandler(logEventChannel, null);
   });
@@ -131,7 +139,7 @@ void main() {
   void bindServices() {
     if (!Get.isRegistered<AuthService>()) {
       Get.put<AuthService>(
-        _Auth(() => uid != null, () => uid = 'A', () => uid = null),
+        _Auth(() => uid, () => uid = 'A', () => uid = null),
         permanent: true,
       );
     }
@@ -315,6 +323,56 @@ void main() {
     expect(Get.find<MainViewController>(), same(main));
     expect(reads, 0);
     expect(permissions, 0);
+    await finish(tester);
+  });
+
+  testWidgets('a restored session survives an already-open login screen', (
+    tester,
+  ) async {
+    await mount(tester, NotificationFilterMode.event);
+    await tester.tap(find.text('일반 로그인'));
+    await tester.pumpAndSettle();
+    uid = 'restored';
+    await tester.tap(find.text('Google로 계속하기'));
+    await finishLogin(tester);
+    expect(uid, 'restored');
+    expect(Get.currentRoute, Routes.MAIN);
+    await finish(tester);
+  });
+
+  testWidgets('a delayed failed login cannot sign out a newer account', (
+    tester,
+  ) async {
+    await mount(tester, NotificationFilterMode.event);
+    final api = Get.find<ApiClient>() as _Api;
+    final pending = api.pending = Completer<RequestResult<LoginResult>>();
+    await tester.tap(find.text('일반 로그인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google로 계속하기'));
+    await tester.pump();
+    expect(uid, 'A');
+    uid = 'B';
+    pending.complete(RequestFail(null));
+    await tester.pumpAndSettle();
+    expect(uid, 'B');
+    expect(reads, 0);
+    await finish(tester);
+  });
+
+  testWidgets('an account switch during the check does not open settings', (
+    tester,
+  ) async {
+    await mount(tester, NotificationFilterMode.event);
+    await tester.tap(find.text('알림 설정 열기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google로 계속하기'));
+    await tester.pump();
+    expect(Get.find<LoginViewController>().succeeded, isTrue);
+    uid = 'B';
+    await finishLogin(tester);
+    expect(Get.currentRoute, Routes.LOGIN);
+    expect(reads, 0);
+    expect(Get.find<LoginViewController>().isLogining, isFalse);
     await finish(tester);
   });
 

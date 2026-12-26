@@ -23,7 +23,7 @@ class EventCard extends StatelessWidget {
         onTap: () => _onTap(context, posterHeroTag),
         onBookmarkTap: () async {
           HapticFeedback.mediumImpact();
-          await Get.find<HomeViewController>().onBookmarkButtonClick(eventRx);
+          await _toggleBookmark();
         },
       ),
     );
@@ -34,8 +34,11 @@ class EventCard extends StatelessWidget {
       context,
       eventRx: eventRx,
       posterHeroTag: posterHeroTag,
-      onBookmarkTap: () =>
-          Get.find<HomeViewController>().onBookmarkButtonClick(eventRx),
+      onBookmarkTap: _toggleBookmark,
     );
+  }
+
+  Future<void> _toggleBookmark() async {
+    await Get.find<HomeViewController>().onBookmarkButtonClick(eventRx);
   }
 }

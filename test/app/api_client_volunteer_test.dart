@@ -64,6 +64,15 @@ const _card =
     '"lastPostedAt":"2026-12-11T13:33:05.914416","isBookmarked":true}';
 
 void main() {
+  test('only the requested item can confirm a bookmark or detail', () async {
+    final api = _Api('{"id":2,"programId":2,"eventId":2,"isBookmarked":true}');
+    expect(await api.toggleVolunteerBookmark(1), isA<RequestFail>());
+    expect(await api.toggleBookmark(1), isA<RequestFail>());
+    expect(await api.getEventDetail(1), isA<RequestFail>());
+    expect(await api.getJobPostingDetail(1), isA<RequestFail>());
+    expect(await api.getCompanyDetail(1), isA<RequestFail>());
+  });
+
   test('the feed sends only the conditions picked', () async {
     final api = _Api(
       '{"content":[],"pageInfo":{"hasNext":false,"nextCursor":null,"pageSize":0}}',

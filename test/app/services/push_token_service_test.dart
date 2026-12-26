@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/services/push_token_service.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Device {
@@ -49,6 +50,29 @@ class _Device {
 }
 
 void main() {
+  testWidgets('resume finds a restored account even without an auth event', (
+    tester,
+  ) async {
+    final device = _Device()
+      ..uid = null
+      ..nativeToken = 'from-1.6';
+    device.service.onInit();
+    await tester.pump();
+    expect(device.requests, isEmpty);
+    device.uid = 'A';
+    device.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(device.requests, ['PATCH A from-1.6']);
+
+    device.auth.addError(StateError('auth stream interrupted'));
+    await tester.pump();
+    device.uid = 'B';
+    device.refresh('rotated');
+    await tester.pump();
+    expect(device.requests, ['PATCH A from-1.6', 'PATCH B rotated']);
+    device.close();
+  });
+
   testWidgets(
     'waits for a token, backs off after server failure and syncs rotation',
     (tester) async {

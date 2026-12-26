@@ -1,5 +1,6 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/login/models/login_result.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -7,8 +8,6 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
@@ -29,7 +28,10 @@ class LoginViewController extends GetxController {
   /// Whether the login finished and the screen is about to close.
   bool get succeeded => _succeeded.value;
 
-  final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
+  // Neither starting a provider nor completing sign-in depends on analytics.
+  void _track(Future<void> Function(FirebaseAnalytics) send) {
+    Future.sync(() => send(FirebaseAnalytics.instance)).ignore();
+  }
 
   @override
   void onInit() {
@@ -50,45 +52,60 @@ class LoginViewController extends GetxController {
       return;
     }
 
-    AssetLottie(Assets.lottie.loadingDots).load();
+    AssetLottie(Assets.lottie.loadingDots).load().ignore();
   }
 
   /// Leaves without signing in.
   void close() => _pop();
 
   Future<void> onLoginButtonTap(SocialProvider provider) async {
-    if (isLogining) return;
+    if (isClosed || isLogining) return;
+    final service = Get.find<AuthService>();
+    // Firebase may have restored an existing installation while the login
+    // page was open. Do not sign that account out to open a provider.
+    if (service.isLoggined()) {
+      _leave();
+      return;
+    }
     _loginStarted = true;
     _activeProvider.value = provider;
-    HapticFeedback.lightImpact();
+    HapticFeedback.lightImpact().ignore();
+    _track(
+      (analytics) => analytics.logLogin(loginMethod: provider.displayName),
+    );
 
-    _analytics.logLogin(loginMethod: provider.displayName);
-
-    var signedIn = false;
+    String? signedIn;
     try {
-      var service = Get.find<AuthService>();
-      var result = await service.socialLogin(provider);
+      final result = await service.socialLogin(provider);
 
       switch (result) {
         case SocialLoginSuccess():
-          var apiClient = Get.find<ApiClient>();
-          RequestResult<LoginResult> rp = await apiClient
+          final uid = service.profileUid;
+          if (service.isClosed || uid == null) return;
+          final RequestResult<LoginResult> rp = await Get.find<ApiClient>()
               .loginAndRefreshToken();
+          // A failed request for a previous login must not log out the
+          // replacement account, or open its protected settings.
+          if (service.isClosed || service.profileUid != uid) return;
 
           if (rp is RequestSuccess) {
-            signedIn = true;
-            _analytics.logEvent(
-              name: "login_success",
-              parameters: {'provider': provider.displayName},
+            signedIn = uid;
+            _track(
+              (analytics) => analytics.logEvent(
+                name: "login_success",
+                parameters: {'provider': provider.displayName},
+              ),
             );
           } else {
             var fail = rp as RequestFail;
             AppUtils.showSnackBar(
               fail.serverFail?.message ?? '로그인하지 못했어요. 다시 시도해 주세요.',
             );
-            _analytics.logEvent(
-              name: "login_fail",
-              parameters: {'provider': provider.displayName},
+            _track(
+              (analytics) => analytics.logEvent(
+                name: "login_fail",
+                parameters: {'provider': provider.displayName},
+              ),
             );
             // Firebase has the account signed in by now. Left at that, the app
             // would show it as logged in, with no way to log in again.
@@ -99,36 +116,35 @@ class LoginViewController extends GetxController {
       }
     } catch (e, s) {
       AppUtils.showSnackBar("로그인 중 오류가 발생하였습니다.");
-
-      if (kDebugMode) {
-        AppUtils.showSnackBar("$e");
-        AppUtils.showSnackBar("$s");
-      }
-
-      FirebaseCrashlytics.instance.recordError(
-        e,
-        s,
-        fatal: false,
-        information: ['provider: ${provider.name}'],
-      );
-
-      _analytics.logEvent(
-        name: "login_error",
-        parameters: {'provider': provider.displayName, 'error': e.toString()},
+      reportError('Login failed (${provider.name}, ${e.runtimeType})', s);
+      _track(
+        (analytics) => analytics.logEvent(
+          name: "login_error",
+          parameters: {
+            'provider': provider.displayName,
+            'error': '${e.runtimeType}',
+          },
+        ),
       );
     } finally {
-      if (!signedIn && !isClosed) _activeProvider.value = null;
+      if (signedIn == null && !isClosed) _activeProvider.value = null;
     }
 
-    if (signedIn) await _finish();
+    if (signedIn != null && !isClosed) await _finish(service, signedIn);
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish(AuthService service, String uid) async {
     _succeeded.value = true;
-    HapticFeedback.mediumImpact();
+    HapticFeedback.mediumImpact().ignore();
     // The check registers before the screen flows back.
     await Future<void>.delayed(successHold);
-    if (!isClosed) _leave();
+    if (isClosed) return;
+    if (service.isClosed || service.profileUid != uid) {
+      _succeeded.value = false;
+      _activeProvider.value = null;
+      return;
+    }
+    _leave();
   }
 
   // Resumes the notification settings that asked for login in its place, or

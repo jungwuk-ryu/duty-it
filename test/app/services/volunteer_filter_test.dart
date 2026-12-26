@@ -3,24 +3,24 @@ import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
 import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_filter_view_controller.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await GetStorage.init(VolunteerFilterService.storageBoxName);
+    await LocalBox.init(VolunteerFilterService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(VolunteerFilterService.storageBoxName).erase();
+    await LocalBox(VolunteerFilterService.storageBoxName).erase();
   });
 
   tearDown(Get.reset);
@@ -83,23 +83,32 @@ void main() {
   });
 
   group('the service', () {
-    test('keeps the filter across launches', () async {
+    test('keeps the filter across immediate service restarts', () {
       final service = Get.put(VolunteerFilterService());
       service.updateFilter(picked);
-      await Future<void>.delayed(const Duration(milliseconds: 350));
       Get.reset();
       expect(Get.put(VolunteerFilterService()).filter, picked);
     });
 
-    test('drops a stored filter it cannot read', () async {
-      await GetStorage(VolunteerFilterService.storageBoxName)
+    test('keeps an unreadable filter on disk', () async {
+      await LocalBox(VolunteerFilterService.storageBoxName)
           .write('filter', 'not a filter');
       final service = Get.put(VolunteerFilterService());
       expect(service.filter, const VolunteerFilter());
       expect(
-        GetStorage(VolunteerFilterService.storageBoxName).read('filter'),
-        isNull,
+        LocalBox(VolunteerFilterService.storageBoxName).read('filter'),
+        'not a filter',
       );
+    });
+
+    test('one changed field does not invalidate the entire filter', () async {
+      final box = LocalBox(VolunteerFilterService.storageBoxName);
+      final saved = {...picked.toJson(), 'online': 'unknown'};
+      await box.write('filter', saved);
+
+      final service = Get.put(VolunteerFilterService());
+      expect(service.filter, picked.copyWith(online: () => null));
+      expect(box.read('filter'), saved);
     });
 
     test('resets to the nursing-related default', () {

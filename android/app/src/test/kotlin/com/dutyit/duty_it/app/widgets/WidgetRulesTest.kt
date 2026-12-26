@@ -383,7 +383,33 @@ class WidgetRulesTest {
         // Nothing is new, and what closes next did not come: that is still to load.
         store.noteSeen(JobsSeen(emptySet(), emptySet(), later))
         assertFalse(loader { if ("EXPIRES_AT" in it) null else page(server(1)) }.loadPostings(seoul, later))
+        assertEquals(now, store.postings(seoul)?.loadedAt)
         assertTrue(failing.needsPostings(seoul, later))
+    }
+
+    @Test fun incompleteAndMalformedPagesCannotReplaceTheLastGoodResponse() {
+        save("settings", JSONObject().put("server", "https://api.example.com"))
+        val now = at("2026-12-16T10:00")
+        val later = at("2026-12-16T13:00")
+        assertTrue(loader { page(server(1)) }.loadPostings(seoul, now))
+        assertTrue(loader { page(JSONObject("""{"id":21,"startAt":"2026-12-18T16:30"}""")) }.loadEvents(now))
+        val broken = listOf(
+            """{"error":"bad request"}""", """{"content":[null]}""", page() + "invalid",
+            page(server(3).put("id", 1.5)), page(server(3).put("wantedTitle", "a".repeat(1025))),
+            page(*Array(101) { server(it + 1L) }),
+        )
+        for (response in broken) {
+            val failing = loader { response }
+            assertFalse(failing.loadPostings(seoul, later))
+            assertFalse(failing.loadEvents(later))
+        }
+        val partial = loader { if ("cursor=" in it) null else page(server(2, posted = "2026-12-16"), next = "next") }
+        assertFalse(partial.loadPostings(seoul, later))
+        assertEquals(listOf(1L), store.postings(seoul)?.latest?.map { it.id })
+        assertEquals(listOf(21L), store.events?.events?.map { it.id })
+        assertTrue(loader { page() }.loadEvents(later))
+        assertTrue(store.events!!.events.isEmpty())
+        assertNull(ByteArray(MAX_WIDGET_BYTES + 1).inputStream().widgetText())
     }
 
     @Test fun readsOnToTheNextPageWhileItCanHoldNews() {
@@ -431,6 +457,26 @@ class WidgetRulesTest {
         assertEquals(listOf(setOf("SEOUL"), setOf("BUSAN")), store.seen.map { it.regions })
     }
 
+    @Test fun unreadableOrNewerChoicesAreNotOverwrittenOnRefreshOrSave() {
+        val file = folder.root.resolve("widgets.json")
+        for (original in listOf("{", """{"chosen":[]}""", """{"version":2,"chosen":{"4":{"regions":"BUSAN"}}}""")) {
+            file.writeText(original)
+            assertEquals(0L, store.offset)
+            assertFalse(store.choose(3, seoul))
+            assertFalse(store.forget(intArrayOf(4)))
+            assertEquals(original, file.readText())
+        }
+    }
+
+    @Test fun defaultsAndFailedSavesKeepThePreviousChoice() {
+        val other = seoul.copy(regions = setOf("BUSAN"))
+        assertTrue(store.choose(3, seoul))
+        assertFalse(store.choose(3, other, onlyIfMissing = true))
+        assertTrue(folder.root.resolve("widgets.json.new").mkdir())
+        assertFalse(store.choose(3, other))
+        assertEquals(seoul, store.chosen(3))
+    }
+
     @Test fun eachWidgetKeepsWhatWasChosenForIt() {
         assertNull(store.chosen(3))
         store.choose(3, JobConditions(setOf("BUSAN", "ULSAN"), emptySet()))
@@ -443,6 +489,25 @@ class WidgetRulesTest {
         assertNotNull(store.chosen(4))
         assertEquals(offset, store.offset)
         assertTrue(offset in 0 until PostingSlots.SPREAD)
+    }
+
+    @Test fun onlyAnExplicitChoiceShowsNames() {
+        assertTrue(WidgetSettings.of(JSONObject())!!.hidesNames)
+        assertTrue(WidgetSettings.of(JSONObject().put("hidesNames", "false"))!!.hidesNames)
+        assertTrue(WidgetSettings.of(JSONObject().put("hidesNames", 0))!!.hidesNames)
+        assertNull(WidgetSettings.of(JSONObject().put("version", 2).put("hidesNames", false)))
+        assertFalse(WidgetSettings.of(JSONObject().put("version", 1).put("hidesNames", false))!!.hidesNames)
+    }
+
+    @Test fun rejectsStaleOrUnsupportedSchedules() {
+        val items = JSONArray().put(JSONObject(undated))
+        val schedule = JSONObject().put("savedAt", "2026-12-16T10:00").put("version", 1).put("items", items)
+        assertNull(Schedule.of(schedule))
+        assertNull(Schedule.of(schedule.put("isSignedIn", false)))
+        assertNotNull(Schedule.of(schedule.put("isSignedIn", true)))
+        assertNull(Schedule.of(schedule.put("version", 2)))
+        repeat(30) { items.put(JSONObject(undated)) }
+        assertNull(Schedule.of(schedule.put("version", 1)))
     }
 
     @Test fun settings() {

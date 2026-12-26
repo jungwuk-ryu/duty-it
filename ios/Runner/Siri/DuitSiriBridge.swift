@@ -1,6 +1,5 @@
 import AppIntents
 import FirebaseAuth
-import FirebaseCore
 import Flutter
 import UIKit
 
@@ -35,8 +34,7 @@ final class DuitAccountWatcher {
   private var uid: String?
 
   func start() {
-    guard handle == nil else { return }
-    if FirebaseApp.app() == nil { FirebaseApp.configure() }
+    guard handle == nil, AppDelegate.prepareFirebase() else { return }
     // Firebase calls this on the main thread: once now, then on each change.
     handle = Auth.auth().addStateDidChangeListener { _, user in
       let uid = user?.uid

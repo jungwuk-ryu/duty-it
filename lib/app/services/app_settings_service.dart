@@ -1,11 +1,12 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/models/app_setting.dart';
+import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class AppSettingsService extends GetxService {
   static const String storageBoxName = 'appSettings';
 
-  late final GetStorage _box = GetStorage(storageBoxName);
+  late final LocalBox _box = LocalBox(storageBoxName);
   late final AppSetting<bool> includeDeviceEvents;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;
@@ -35,12 +36,15 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> jobCareerAnswered;
 
   @override
-  void onInit() async {
+  void onInit() {
     super.onInit();
+    // A new installation can use the normal default. A failed read must
+    // not expose calendars the user may have chosen to hide.
+    const deviceEventsKey = 'include_device_events';
     includeDeviceEvents = AppSetting(
-      key: 'include_device_events',
+      key: deviceEventsKey,
       box: _box,
-      defaultValue: true,
+      defaultValue: _box.isAvailable && !_box.keys.contains(deviceEventsKey),
     );
     eventSortingType = AppSetting(
       key: 'event_sorting_type',
@@ -57,7 +61,18 @@ class AppSettingsService extends GetxService {
       box: _box,
       defaultValue: 'deadline',
     );
-    homeFeed = AppSetting(key: 'home_feed', box: _box, defaultValue: 'event');
+    // A 1.6 volunteer-only list moved to its own tab. Keep the original
+    // filter intact, and always honor a tab chosen after the upgrade.
+    final volunteerOnly =
+        _box.isAvailable &&
+        !_box.keys.contains('home_feed') &&
+        Get.isRegistered<SearchFilterService>() &&
+        Get.find<SearchFilterService>().hadOnlyVolunteering;
+    homeFeed = AppSetting(
+      key: 'home_feed',
+      box: _box,
+      defaultValue: volunteerOnly ? 'volunteer' : 'event',
+    );
     calendarBookmarkedOnly = AppSetting(
       key: 'calendar_bookmarked_only',
       box: _box,

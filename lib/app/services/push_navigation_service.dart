@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
@@ -93,12 +94,11 @@ final class NotificationsPushTarget extends PushTarget {
 }
 
 /// FCM sends every data value as a string.
+// FCM sends strings, widgets send integers. In particular, int.tryParse
+// accepts hex and can turn an invalid alarm ID into a real mark-read call.
 int? _id(Object? value) => switch (value) {
-  int id when id > 0 => id,
-  String text => switch (int.tryParse(text)) {
-    final id? when id > 0 => id,
-    _ => null,
-  },
+  int id => positiveLinkId(id.toString()),
+  String text => positiveLinkId(text),
   _ => null,
 };
 

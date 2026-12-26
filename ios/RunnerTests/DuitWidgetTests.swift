@@ -392,6 +392,22 @@ final class DuitWidgetTests: XCTestCase {
 
   // MARK: Files
 
+  func testOnlyCompletePagesCanReplaceTheLastGoodResponse() throws {
+    func page(_ rows: [Any]) throws -> [String: Any]? {
+      DuitWidgetFormat.page(try JSONSerialization.data(withJSONObject: ["content": rows]))
+    }
+    XCTAssertNotNil(try page([]))
+    XCTAssertNotNil(try page([["id": "1"]]))
+    XCTAssertNil(DuitWidgetFormat.page(Data(#"{"error":"bad request"}"#.utf8)))
+    XCTAssertNil(try page([NSNull()]))
+    XCTAssertNil(try page([["id": 1.5]]))
+    XCTAssertNil(try page([["id": 1, "title": String(repeating: "a", count: 1025)]]))
+    XCTAssertNil(try page(Array(repeating: ["id": 1], count: 101)))
+    var oversized = Data(#"{"content":[]}"#.utf8)
+    oversized.append(Data(repeating: 32, count: DuitWidgetFormat.maxBytes))
+    XCTAssertNil(DuitWidgetFormat.page(oversized))
+  }
+
   func testFilesStayOutOfBackupsAndKeepOneSightPerConditions() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -423,6 +439,30 @@ final class DuitWidgetTests: XCTestCase {
           at: at("2026-12-01").addingTimeInterval(TimeInterval(day))))
     }
     XCTAssertEqual(store.seen.count, 20)
+  }
+
+  func testOnlyAnExplicitChoiceShowsNames() {
+    XCTAssertTrue(DuitWidgetSettings(json: nil).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["hidesNames": "false"]).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["hidesNames": 0]).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["version": 2, "hidesNames": false]).hidesNames)
+    XCTAssertFalse(DuitWidgetSettings(json: ["version": 1, "hidesNames": false]).hidesNames)
+  }
+
+  func testRejectsStaleOrUnsupportedSchedules() {
+    var schedule: [String: Any] = [
+      "savedAt": "2026-12-16T10:00", "version": 1, "items": [undated],
+    ]
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["isSignedIn"] = false
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["isSignedIn"] = true
+    XCTAssertNotNil(DuitScheduleFile(json: schedule))
+    schedule["version"] = 2
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["version"] = 1
+    schedule["items"] = Array(repeating: undated, count: 31)
+    XCTAssertNil(DuitScheduleFile(json: schedule))
   }
 
   func testSettings() {

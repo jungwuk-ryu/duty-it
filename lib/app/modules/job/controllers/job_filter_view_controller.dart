@@ -67,6 +67,7 @@ class JobFilterViewController extends GetxController {
   JobFilter get filter => _filterRx.value;
 
   final RxnInt _radiusKm = RxnInt();
+  Worker? _nearbySubscription;
 
   @override
   void onInit() {
@@ -78,12 +79,18 @@ class JobFilterViewController extends GetxController {
     if (_scope.distance case JobFilterDistance(nearby: true, :final radiusKm)) {
       _radiusKm.value = radiusKm;
     }
+    if (_scope.origin != null && Get.isRegistered<JobViewController>()) {
+      _nearbySubscription = Get.find<JobViewController>().onNearbyDisabled(
+        _clearOrigin,
+      );
+    }
     everAll([_filterRx, _radiusKm], (_) => _recount());
     _recount();
   }
 
   @override
   void onClose() {
+    _nearbySubscription?.dispose();
     _outdated?.cancel();
     super.onClose();
   }
@@ -99,13 +106,34 @@ class JobFilterViewController extends GetxController {
       _scope.origin == null &&
       !_scope.isBookmarks;
 
-  late final _counter =
+  late JobFilterCounter _counter = _newCounter();
+
+  JobFilterCounter _newCounter() =>
       _givenCounter ??
       JobFilterCounter(
         searchKeyword: _scope.searchKeyword,
         isBookmarks: _scope.isBookmarks,
         origin: _scope.origin,
       );
+
+  void _clearOrigin() {
+    if (isClosed || _scope.origin == null) return;
+    _scope = JobFilterScope(
+      opened: _scope.opened,
+      distance: const JobFilterDistance(nearby: false),
+      searchKeyword: _scope.searchKeyword,
+      isBookmarks: _scope.isBookmarks,
+    );
+    // Counts and the counter's cached pages belong to the old location.
+    _counter = _newCounter();
+    _count.value = null;
+    if (radiusKm != null) {
+      _radiusKm.value = null;
+    } else {
+      _recount();
+    }
+  }
+
   final Rxn<JobFilterCount> _count = Rxn();
   int _countRevision = 0;
 

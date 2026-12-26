@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
@@ -23,7 +24,6 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Api extends ApiClient {
@@ -33,6 +33,7 @@ class _Api extends ApiClient {
   final operations = <String>[];
   final created = <NotificationSubscriptionDraft>[];
   List<NotificationSubscription> existing = [];
+  RequestResult<bool>? deletionFailure;
 
   /// Organizations found for a keyword, and for none.
   Map<String?, List<VolunteerOrganization>> organizations = {};
@@ -85,6 +86,7 @@ class _Api extends ApiClient {
   @override
   Future<RequestResult<bool>> deleteSubscription(int id) async {
     operations.add('delete:$id');
+    if (deletionFailure case final failure?) return failure;
     existing = [
       for (final subscription in existing)
         if (subscription.id != id) subscription,
@@ -111,10 +113,10 @@ void main() {
   late Future<PermissionStatus> Function() permission;
   var permissions = 0;
 
-  setUpAll(() => GetStorage.init(EventTypeCatalogService.storageBoxName));
+  setUpAll(() => LocalBox.init(EventTypeCatalogService.storageBoxName));
 
   setUp(() async {
-    await GetStorage(EventTypeCatalogService.storageBoxName).erase();
+    await LocalBox(EventTypeCatalogService.storageBoxName).erase();
     Get.reset();
     Get.testMode = true;
     uid = 'A';
@@ -573,6 +575,170 @@ void main() {
   );
 
   group('volunteer alerts', () {
+    const seoul = NotificationSubscription(
+      id: 41,
+      type: NotificationSubscriptionType.volunteerRegion,
+      region: WorkRegion.seoul,
+      eligibility: VolunteerEligibility.nursingStudent,
+    );
+    const busan = NotificationSubscription(
+      id: 42,
+      type: NotificationSubscriptionType.volunteerRegion,
+      region: WorkRegion.busan,
+      eligibility: VolunteerEligibility.all,
+    );
+
+    testWidgets('an unrelated edit leaves mixed eligibilities intact', (
+      tester,
+    ) async {
+      api.existing = const [seoul, busan];
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      controller.keywordController.text = '보건';
+      await controller.apply();
+      expect(api.operations, ['create:VOLUNTEER_KEYWORD:보건', 'permission']);
+      expect(api.existing, [seoul, busan]);
+      await finish(tester);
+    });
+
+    testWidgets('a failed addition leaves every previous condition in place', (
+      tester,
+    ) async {
+      api.existing = const [seoul, busan];
+      api.create = (_) async => RequestFail(null);
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      controller.selectEligibility(VolunteerEligibility.nurse);
+      controller.keywordController.text = '보건';
+      await controller.apply();
+      expect(api.operations, ['create:VOLUNTEER_KEYWORD:보건']);
+      expect(api.existing, [seoul, busan]);
+      await finish(tester);
+    });
+
+    testWidgets('a rejected delete cannot revive an externally removed alert', (
+      tester,
+    ) async {
+      api.existing = const [seoul, busan];
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      api.existing = const [busan];
+      api.deletionFailure = RequestFail(const Response(statusCode: 400));
+      controller.selectEligibility(VolunteerEligibility.nurse);
+      await controller.apply();
+      expect(api.operations, ['delete:41']);
+      await finish(tester);
+    });
+
+    testWidgets('a failed replacement restores its original and stops', (
+      tester,
+    ) async {
+      api.existing = const [seoul, busan];
+      var fail = true;
+      api.create = (draft) async {
+        if (fail) {
+          fail = false;
+          throw TimeoutException('replacement');
+        }
+        final saved = NotificationSubscription(
+          id: 100 + api.created.length,
+          type: draft.type,
+          region: draft.region,
+          eligibility: draft.eligibility,
+        );
+        api.existing.add(saved);
+        return RequestSuccess(saved);
+      };
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      controller.selectEligibility(VolunteerEligibility.nurse);
+      await controller.apply();
+      expect(api.operations, [
+        'delete:41',
+        'create:VOLUNTEER_REGION:seoul:',
+        'create:VOLUNTEER_REGION:seoul:',
+      ]);
+      expect(api.existing.first, busan);
+      expect(api.existing.last.eligibility, seoul.eligibility);
+      expect(controller.drafts, hasLength(2));
+      expect(controller.eligibility.value, VolunteerEligibility.nurse);
+
+      await controller.apply();
+      expect(api.operations.skip(3), [
+        'delete:102',
+        'create:VOLUNTEER_REGION:seoul:',
+        'delete:42',
+        'create:VOLUNTEER_REGION:busan:',
+        'permission',
+      ]);
+      expect(
+        api.existing.map((item) => item.eligibility),
+        everyElement(VolunteerEligibility.nurse),
+      );
+      await finish(tester);
+    });
+
+    testWidgets('an applied change with a lost reply is not rolled back', (
+      tester,
+    ) async {
+      api.existing = const [seoul];
+      api.create = (draft) async {
+        api.existing.add(
+          NotificationSubscription(
+            id: 101,
+            type: draft.type,
+            region: draft.region,
+            eligibility: draft.eligibility,
+          ),
+        );
+        return RequestFail(null);
+      };
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      controller.selectEligibility(VolunteerEligibility.nurse);
+      await controller.apply();
+      expect(api.operations, [
+        'delete:41',
+        'create:VOLUNTEER_REGION:seoul:',
+        'permission',
+      ]);
+      expect(api.existing.single.eligibility, VolunteerEligibility.nurse);
+      await finish(tester);
+    });
+
+    testWidgets('a replacement never restores a condition to a new account', (
+      tester,
+    ) async {
+      api.existing = const [seoul, busan];
+      api.create = (_) async {
+        uid = 'B';
+        return RequestFail(null);
+      };
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      controller.selectEligibility(VolunteerEligibility.nurse);
+      await controller.apply();
+      expect(api.operations, ['delete:41', 'create:VOLUNTEER_REGION:seoul:']);
+      expect(api.existing, [busan]);
+      await finish(tester);
+    });
+
+    testWidgets('a failed recovery keeps the draft for another save', (
+      tester,
+    ) async {
+      api.existing = const [seoul, busan];
+      api.create = (_) async => RequestFail(null);
+      await mount(tester, mode: NotificationFilterMode.volunteer);
+      controller.selectEligibility(VolunteerEligibility.nurse);
+      await controller.apply();
+      expect(api.existing, [busan]);
+      expect(permissions, 0);
+      expect(controller.drafts, hasLength(2));
+      api.create = null;
+      await controller.apply();
+      expect(api.operations.skip(3), [
+        'create:VOLUNTEER_REGION:seoul:',
+        'delete:42',
+        'create:VOLUNTEER_REGION:busan:',
+        'permission',
+      ]);
+      await finish(tester);
+    });
+
     testWidgets('start out for those the feed is filtered for', (tester) async {
       Get.put<VolunteerFilterService>(_Filter())
           .filterRx
@@ -641,8 +807,8 @@ void main() {
       // or region.
       expect(api.operations, [
         'delete:4',
-        'delete:6',
         'create:VOLUNTEER_KEYWORD:의료봉사',
+        'delete:6',
         'create:VOLUNTEER_REGION:seoul:종로구',
         'delete:5',
         'permission',

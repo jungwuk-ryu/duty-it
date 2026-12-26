@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
@@ -14,7 +15,6 @@ import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// Where the assistant was opened from: a screen, and the item on it.
 class AssistantVisit {
@@ -60,14 +60,14 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
 
   factory AssistantService.firebase(ApiClient api) {
     final auth = FirebaseAuth.instance;
-    Future<GetStorage>? box;
+    Future<LocalBox>? box;
     return AssistantService(
       currentUid: () => auth.currentUser?.uid,
       authChanges: auth.authStateChanges().map((user) => user?.uid),
       backend: ApiAssistantBackend.of(api),
       storage: () =>
-          box ??= GetStorage.init(storageBoxName)
-              .then((_) => GetStorage(storageBoxName)),
+          box ??= LocalBox.init(storageBoxName)
+              .then((_) => LocalBox(storageBoxName)),
     );
   }
 
@@ -90,7 +90,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
   final String? Function() currentUid;
   final Stream<String?> authChanges;
   final AssistantBackend backend;
-  final Future<GetStorage> Function()? _storage;
+  final Future<LocalBox> Function()? _storage;
   final void Function(AssistantEffect effect) _applyEffect;
   final Future<void> Function() _openLogin;
   final Future<void> Function(AssistantVisit? visit) _openChat;

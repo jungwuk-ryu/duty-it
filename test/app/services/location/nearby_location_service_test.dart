@@ -35,9 +35,14 @@ class _Phone implements NearbyLocationSource {
   bool approximate = false;
   int requests = 0;
   int fixes = 0;
+  int serviceChecks = 0;
+  Completer<Position?>? pendingLast;
 
   @override
-  Future<bool> isServiceEnabled() async => serviceOn;
+  Future<bool> isServiceEnabled() async {
+    serviceChecks++;
+    return serviceOn;
+  }
 
   @override
   Future<LocationPermission> checkPermission() async => permission;
@@ -49,7 +54,7 @@ class _Phone implements NearbyLocationSource {
   }
 
   @override
-  Future<Position?> lastKnownPosition() async => last;
+  Future<Position?> lastKnownPosition() async => pendingLast?.future ?? last;
 
   @override
   Future<Position> currentPosition({required Duration timeLimit}) async {
@@ -97,6 +102,47 @@ void main() {
     // Agreeing to older terms is not agreeing to these.
     consent.value = 'v0 ${_now.toIso8601String()}';
     expect(service.hasConsent, isFalse);
+  });
+
+  test('only complete consent for this version permits a lookup', () async {
+    for (final raw in [
+      '',
+      'v1 ',
+      'v1 broken',
+      'v1 2026-12-20',
+      'v1 2026-12-45T09:00:00.000',
+      'v2 2026-12-20T09:00:00.000',
+    ]) {
+      consent.value = raw;
+      expect(service.hasConsent, isFalse, reason: raw);
+      expect(await service.canLocateWithoutAsking(), isFalse);
+      expect(await service.locate(), isA<NearbyNotLocated>());
+      expect(consent.value, raw);
+    }
+    expect(phone.serviceChecks, 0);
+
+    consent.value = 'v1 2026-12-20T09:00:00.123456Z';
+    expect(service.consentedAt, DateTime.utc(2026, 12, 20, 9, 0, 0, 123, 456));
+  });
+
+  test(
+    'withdrawal invalidates a pending lookup even if consent returns',
+    () async {
+      phone.pendingLast = Completer<Position?>();
+      final result = service.locate();
+      await pumpEventQueue();
+      service.withdrawConsent();
+      service.giveConsent();
+      phone.pendingLast!.complete(null);
+      expect(await result, isA<NearbyNotLocated>());
+      expect(phone.fixes, 0);
+    },
+  );
+
+  test('a clock rollback cannot make an old position look fresh', () async {
+    phone.last = _at(35.1796, 129.0756, age: const Duration(hours: -1));
+    expect(await service.locate(), isA<NearbyNotLocated>());
+    expect(phone.fixes, 1);
   });
 
   test('the place goes to the server only to about 100 m', () async {

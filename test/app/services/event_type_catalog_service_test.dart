@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class _Api extends ApiClient {
   _Api() : super(currentFirebaseUser: () => null);
@@ -42,16 +42,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _Api api;
-  late GetStorage box;
+  late LocalBox box;
   late DateTime now;
 
   setUpAll(() async {
-    await GetStorage.init(EventTypeCatalogService.storageBoxName);
+    await LocalBox.init(EventTypeCatalogService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    box = GetStorage(EventTypeCatalogService.storageBoxName);
+    box = LocalBox(EventTypeCatalogService.storageBoxName);
     await box.erase();
     api = _Api();
     now = DateTime(2026, 12, 20, 9);
@@ -196,6 +196,42 @@ void main() {
     final service = start();
     expect(service.catalog, EventTypeCatalog.builtIn);
     await pumpEventQueue();
+    expect(api.sentTags, [null]);
+  });
+
+  test('a timestamp outside DateTime range cannot stop startup', () async {
+    await box.write('catalog', {
+      'listed': true,
+      'types': [_internship.toJson()],
+      'etag': 'W/"kept"',
+      'readAt': 1797738845000000000,
+    });
+    api.answer(EventTypesListed(_serverTypes));
+    final service = start();
+    expect(service.catalog, EventTypeCatalog.builtIn);
+    await pumpEventQueue();
+    expect(api.sentTags, [null]);
+    expect(service.catalog, EventTypeCatalog.listed(_serverTypes));
+  });
+
+  test('a partially unreadable list is replaced without its tag', () async {
+    await box.write('catalog', {
+      'listed': true,
+      'types': [_internship.toJson(), {'code': 'ETC'}],
+      'etag': 'W/"kept"',
+      'readAt': now.millisecondsSinceEpoch,
+    });
+    final service = start();
+    await pumpEventQueue();
+    expect(service.catalog, EventTypeCatalog.builtIn);
+    expect(api.sentTags, [null]);
+  });
+
+  test('a malformed cached tag does not block refreshing valid types', () async {
+    await keep(_serverTypes, age: const Duration(hours: 1), etag: 'a\nb');
+    final service = start();
+    await pumpEventQueue();
+    expect(service.catalog, EventTypeCatalog.listed(_serverTypes));
     expect(api.sentTags, [null]);
   });
 

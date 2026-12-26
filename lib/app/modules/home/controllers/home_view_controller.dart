@@ -9,6 +9,8 @@ import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -23,7 +25,6 @@ import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,12 +50,16 @@ enum HomeFeed {
 class HomeViewController extends GetxController {
   static const double _pullToRefreshTriggerFraction = 0.25;
 
-  final HomeViewCache _cache = HomeViewCache();
+  final HomeViewCache _cache;
   final FirebaseAnalytics analytics;
 
-  HomeViewController({FirebaseAnalytics? analytics, FirebaseAuth? auth})
-    : analytics = analytics ?? FirebaseAnalytics.instance,
-      _firebaseAuth = auth;
+  HomeViewController({
+    FirebaseAnalytics? analytics,
+    FirebaseAuth? auth,
+    HomeViewCache? cache,
+  }) : _cache = cache ?? HomeViewCache(),
+       analytics = analytics ?? FirebaseAnalytics.instance,
+       _firebaseAuth = auth;
 
   final FirebaseAuth? _firebaseAuth;
   FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
@@ -400,9 +405,17 @@ class HomeViewController extends GetxController {
     required String? uid,
   }) async {
     final sfService = Get.find<SearchFilterService>();
-    final loadCache = loadEventListFromCache && !sfService.hasFilterChanges();
+    final query = searchQuery.value;
+    // A search can be cleared before the debounced replacement request.
+    // Only a request that started on the default feed may replace its cache.
+    final defaultFeed =
+        clearPage &&
+        query.isEmpty &&
+        selectedTab == HomeTab.event &&
+        !sfService.hasFilterChanges();
+    final loadCache = loadEventListFromCache && defaultFeed;
     loadEventListFromCache = false;
-    if (clearPage) _loadedQuery = searchQuery.value;
+    if (clearPage) _loadedQuery = query;
     _bookmarkChanges.restart();
 
     final previousPagingState = pagingState;
@@ -460,7 +473,9 @@ class HomeViewController extends GetxController {
               [
                 for (final event in cachedResponse.events)
                   if (event.eventTypeCode != EventType.VOLUNTEER.name)
-                    EventCard(eventRx: Rx(event)),
+                    EventCard(
+                      eventRx: Rx(event)..needsBookmarkRefresh = uid != null,
+                    ),
               ],
             ],
             hasNextPage: false,
@@ -468,7 +483,9 @@ class HomeViewController extends GetxController {
           );
         }
       } catch (e, s) {
-        FirebaseCrashlytics.instance.recordError(e, s);
+        unawaited(
+          reportError('Home preview read failed (${e.runtimeType})', s),
+        );
       }
     }
 
@@ -487,7 +504,7 @@ class HomeViewController extends GetxController {
             cursor: pageKey,
             size: size,
             field: sortingType.field,
-            searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+            searchKeyword: query.isEmpty ? null : query,
             hostId: hostId,
             types: types,
             recruitingOnly: filter.onlyRecruiting,
@@ -510,12 +527,34 @@ class HomeViewController extends GetxController {
       }
       // A host/filter change can happen while the previous request is pending.
       if (!_isCurrentRequest(uid, revision)) return;
-      if (reqResult is RequestSuccess) {
-        EventsResponse response =
-            (reqResult as RequestSuccess<EventsResponse>).data;
-        var pageInfo = response.pageInfo;
+      if (reqResult is RequestSuccess<EventsResponse>) {
+        final response = reqResult.data;
+        final guestFallback = reqResult.guestFallback;
+        final pageInfo = response.pageInfo;
+        final nextCursor = pageInfo.hasNext ? pageInfo.nextCursor : null;
+        // The finished list can reuse active cursors. Within either list,
+        // stop a cycle before appending a duplicate page or requesting more.
+        final phaseKeys = currentKeys.skip(currentKeys.lastIndexOf(null) + 1);
+        if (!response.hasUsableCursor ||
+            (nextCursor != null && phaseKeys.contains(nextCursor))) {
+          hasError = true;
+          return;
+        }
+        // A temporary public response has no account-specific bookmarks.
+        // Keep confirmed flags for matching cards, scoped to this account.
+        final known = {
+          if (guestFallback)
+            for (final event
+                in _cache.getEvents(uid)?.events ?? const <Event>[])
+              event.id: event.isBookmarked,
+        };
         final events = [
-          for (final event in response.events) _bookmarkChanges.event(event),
+          for (final event in response.events)
+            _bookmarkChanges.event(
+              known.containsKey(event.id)
+                  ? event.copyWith(isBookmarked: known[event.id]!)
+                  : event,
+            ),
         ];
 
         bool hasNext;
@@ -531,26 +570,27 @@ class HomeViewController extends GetxController {
 
         onlyFinishedMode = onlyFinished;
         pagingState = pagingState.copyWith(
-          keys: [...(!loadCache ? currentKeys : []), pageInfo.nextCursor],
+          keys: [...currentKeys, nextCursor],
           pages: [
-            ...(!loadCache ? currentPages : []),
+            ...currentPages,
             List<EventCard>.generate(
               events.length,
-              (i) => EventCard(eventRx: Rx(events[i])),
+              (i) => EventCard(
+                eventRx: Rx(events[i])..needsBookmarkRefresh = guestFallback,
+              ),
             ),
           ],
           hasNextPage: hasNext,
         );
 
-        if (clearPage &&
+        if (!guestFallback &&
+            defaultFeed &&
             searchQuery.isEmpty &&
             !sfService.hasFilterChanges() &&
             _selectedTab.value == HomeTab.event) {
-          try {
-            await _cache.saveEvents(uid, response.copyWith(events: events));
-          } catch (e, st) {
-            FirebaseCrashlytics.instance.recordError(e, st);
-          }
+          // The in-memory copy changes immediately. Slow disk I/O must not
+          // keep the spinner up or block the next page behind the fetch lock.
+          unawaited(_cache.saveEvents(uid, response.copyWith(events: events)));
         }
       } else {
         hasError = true;
@@ -565,7 +605,7 @@ class HomeViewController extends GetxController {
       if (kDebugMode) {
         print(ex.toString() + st.toString());
       }
-      FirebaseCrashlytics.instance.recordError(ex, st);
+      unawaited(reportError('Event page failed (${ex.runtimeType})', st));
     } finally {
       if (_isCurrentRequest(uid, revision)) {
         if (hasError) {
@@ -593,6 +633,7 @@ class HomeViewController extends GetxController {
       return;
     }
 
+    if (!eventRx.canToggleBookmark()) return;
     final event = eventRx.value;
     if (!_bookmarkRequests.add(event.id)) return;
 
@@ -606,6 +647,12 @@ class HomeViewController extends GetxController {
       );
       eventRx.value = event.copyWith(isBookmarked: !event.isBookmarked);
       final saved = await toggleBookmark(event);
+      if (saved == null) {
+        eventRx.value = eventRx.value.copyWith(
+          isBookmarked: event.isBookmarked,
+        );
+        return;
+      }
       eventRx.value = eventRx.value.copyWith(isBookmarked: saved);
       BookmarkSync.event(event.id, saved);
     } catch (_) {
@@ -628,13 +675,15 @@ class HomeViewController extends GetxController {
     );
   }
 
-  Future<bool> toggleBookmark(Event event) async {
-    bool isBookmarked = event.isBookmarked;
-
-    var client = Get.find<ApiClient>();
-    var result = await client.toggleBookmark(event.id);
-    if (result is RequestSuccess) {
-      isBookmarked = (result as RequestSuccess<bool>).data;
+  /// Null means the account's new bookmark state could not be confirmed.
+  /// Rolling back the tapped icon must never publish an old value to other
+  /// lists, the home widget, or another account's cache.
+  Future<bool?> toggleBookmark(Event event) async {
+    final uid = _auth.currentUser?.uid;
+    final result = await Get.find<ApiClient>().toggleBookmark(event.id);
+    if (isClosed || _auth.currentUser?.uid != uid) return null;
+    if (result is RequestSuccess<bool> && !result.guestFallback) {
+      final isBookmarked = result.data;
       if (isBookmarked) {
         _eventService.fire(EventBookmarkEvent());
 
@@ -653,12 +702,11 @@ class HomeViewController extends GetxController {
           parameters: {'event_id': event.id.toString()},
         );
       }
-    } else {
-      var reqFail = result as RequestFail;
-      AppUtils.showSnackBar(reqFail.serverFail?.message ?? '북마크를 수정하지 못했습니다.');
+      return isBookmarked;
     }
-
-    return isBookmarked;
+    final message = result is RequestFail ? result.serverFail?.message : null;
+    AppUtils.showSnackBar(message ?? '북마크를 수정하지 못했습니다.');
+    return null;
   }
 
   Future<void> openNotificationsPage() async {

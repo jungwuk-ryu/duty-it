@@ -4,6 +4,8 @@ import 'dart:developer' as developer;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
@@ -24,7 +26,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
+import 'package:synchronized/synchronized.dart';
 
 /// The app's side of its home-screen widgets: keeps what they show up to
 /// date, opens what is tapped on them, and offers to add them.
@@ -32,7 +34,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   HomeWidgetService({
     HomeWidgetPlatform? platform,
     FirebaseAuth? auth,
-    GetStorage? box,
+    LocalBox? box,
     Future<WidgetSchedule?> Function(WidgetScheduleStore store)? loadSchedule,
     void Function(WidgetLink link)? open,
     Future<void> Function(HomeWidgetOffer offer)? presentOffer,
@@ -65,7 +67,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   final HomeWidgetPlatform platform;
   final FirebaseAuth? _firebaseAuth;
-  final GetStorage? _givenBox;
+  final LocalBox? _givenBox;
   final Future<WidgetSchedule?> Function(WidgetScheduleStore store)
   _loadSchedule;
   final void Function(WidgetLink link) _open;
@@ -76,10 +78,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
 
-  late final GetStorage _box;
+  late final LocalBox _box;
   late final WidgetScheduleStore _store;
   late final HomeWidgetOffers _offers;
   final _ready = Completer<void>();
+  final _settingsLock = Lock();
   StreamSubscription<User?>? _authSubscription;
   Worker? _jobFilterWorker;
   Timer? _refreshTimer;
@@ -127,32 +130,24 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   }
 
   Future<void> _start() async {
-    try {
-      if (_givenBox == null) await GetStorage.init(storageBoxName);
-    } catch (error, stack) {
-      // As on a phone without room for it. It still keeps what it is given
-      // until the app closes, and signing out waits for this to be ready.
-      developer.log(
-        'Failed to open the box of the widgets',
-        error: error,
-        stackTrace: stack,
-      );
-    }
-    _box = _givenBox ?? GetStorage(storageBoxName);
+    final opened = _givenBox != null || await LocalBox.init(storageBoxName);
+    _box = _givenBox ?? LocalBox(storageBoxName);
     _store = WidgetScheduleStore(platform: platform, box: _box, now: _now);
     _offers = HomeWidgetOffers(box: _box, now: _now);
-    hidesNames.value = _box.read<bool>(_hideNamesKey) ?? false;
+    // A broken or newer setting must never turn off name hiding.
+    final hides = _box.read<Object?>(_hideNamesKey);
+    hidesNames.value = !opened || (hides != null && hides != false);
     _uid = _auth.currentUser?.uid;
     _ready.complete();
     if (isClosed) return;
-    // The app closed before it could take back another account's bookmarks.
-    if (_store.owner != null && _store.owner != _uid) await _store.clear();
-    if (isClosed) return;
     _authSubscription = _auth.authStateChanges().listen((user) {
-      if (user?.uid == _uid) return;
+      if (user?.uid == _uid || user?.uid != _auth.currentUser?.uid) return;
       _uid = user?.uid;
       unawaited(_onAccountChanged());
     });
+    // Subscribe before awaiting the native side: the account can change
+    // while the widget is still taking down the last signed-in user's data.
+    if (!opened || _store.needsClear(_uid)) await _store.clear();
   }
 
   @override
@@ -207,6 +202,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     if (isClosed) return false;
     final uid = _auth.currentUser?.uid;
     if (olderThan != null &&
+        !_store.needsClear(uid) &&
         _store.owner == uid &&
         !_store.isOlderThan(olderThan)) {
       return false;
@@ -219,7 +215,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
           ? WidgetSchedule.signedOut(now: _now())
           : await _loadSchedule(_store);
       if (loaded == null ||
-          !await _store.save(loaded, owner: uid, isCurrent: isCurrent)) {
+          !await _store.save(loaded, owner: uid, isCurrent: isCurrent) ||
+          !isCurrent()) {
         return false;
       }
       schedule.value = loaded;
@@ -270,25 +267,46 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   // ---------- Settings ----------
 
-  Future<void> setHidesNames(bool hides) async {
+  Future<void> setHidesNames(bool hides) => _saveSettings(hides: hides);
+
+  Future<void> _saveSettings({bool? hides}) async {
+    if (!isSupported) return;
     await _ready.future;
-    hidesNames.value = hides;
-    await _box.write(_hideNamesKey, hides);
-    await _saveSettings();
+    await _settingsLock.synchronized(() async {
+      if (isClosed) return;
+      final previous = hidesNames.value;
+      if (hides == null) {
+        await _publishSettings(previous);
+        return;
+      }
+      final stored = _box.read<Object?>(_hideNamesKey);
+      try {
+        await _box.write(_hideNamesKey, hides);
+        if (await _publishSettings(hides)) {
+          hidesNames.value = hides;
+          return;
+        }
+      } catch (_) {
+        // Restore the switch and the stored setting together.
+      }
+      final restore = stored == null
+          ? _box.remove(_hideNamesKey)
+          : _box.write(_hideNamesKey, stored);
+      await restore.catchError((_) {});
+      if (!isClosed) AppUtils.showSnackBar('위젯 설정을 저장하지 못했어요. 다시 시도해 주세요.');
+    });
   }
 
-  Future<void> _saveSettings() async {
-    await _ready.future;
-    if (isClosed) return;
+  Future<bool> _publishSettings(bool hides) async {
     final server = dotenv.isInitialized ? dotenv.env['server'] : null;
-    if (server == null) return;
+    if (server == null) return false;
     final regions = Get.isRegistered<JobFilterService>()
         ? Get.find<JobFilterService>().filter.workRegions
         : const <WorkRegion>{};
-    await platform.saveSettings({
+    return platform.saveSettings({
       'version': WidgetSchedule.version,
       'server': server,
-      'hidesNames': hidesNames.value,
+      'hidesNames': hides,
       'jobRegions': WidgetRegions.codes(regions),
     });
   }
@@ -386,9 +404,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     for (final (:kind, :size) in widgets) {
       counts.update('${kind.code}_$size', (n) => n + 1, ifAbsent: () => 1);
     }
-    final before = Map<String, Object?>.from(
-      _box.read<Map<String, dynamic>>(_installedKey) ?? const {},
-    );
+    final before = _box.read<Map<String, dynamic>>(_installedKey) ?? const {};
     for (final name in {...before.keys, ...counts.keys}) {
       final last = before[name];
       final change = (counts[name] ?? 0) - (last is int ? last : 0);
@@ -397,7 +413,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         'widget': name,
       });
     }
-    await _box.write(_installedKey, counts);
+    // Losing analytics counters must not fail a startup or resume.
+    await _box.write(_installedKey, counts).catchError((_) {});
   }
 
   /// Another introduction came up today: the widgets wait for another day.

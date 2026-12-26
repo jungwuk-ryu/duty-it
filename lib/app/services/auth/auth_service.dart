@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
 import 'package:duty_it/app/services/auth/strategies/apple_login_strategy.dart';
@@ -16,7 +17,6 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 enum SocialProvider {
   kakao('카카오'),
@@ -40,30 +40,38 @@ class AuthService extends GetxService {
   static const String storageBoxName = "authService";
   static const String _appUserKey = 'app_user';
   static const String _lastUsedProviderKey = 'last_used_provider';
+  static const _logoutTimeout = Duration(seconds: 15);
 
   AuthService({
     this._currentUserLoader,
     this._firebaseAuth,
-    GetStorage Function(String boxName)? storageFactory,
+    LocalBox Function(String boxName)? storageFactory,
     Future<void> Function(String? userId)? analyticsUserIdSetter,
-  }) : _storageFactory = storageFactory ?? GetStorage.new,
+  }) : _storageFactory = storageFactory ?? LocalBox.new,
        _analyticsUserIdSetter = analyticsUserIdSetter ?? _setAnalyticsUserId;
 
   final Map<SocialProvider, SocialLoginStrategy> _strategies = {};
   final Rxn<AppUser> _appUser = Rxn();
-  late final GetStorage _box;
+  late final LocalBox _box = _storageFactory(storageBoxName);
   Future<AppUser?>? _appUserLoadFuture;
   final Future<RequestResult<AppUser>> Function()? _currentUserLoader;
   final FirebaseAuth? _firebaseAuth;
   FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
   StreamSubscription<User?>? _authSubscription;
   String? _profileUid;
-  final GetStorage Function(String boxName) _storageFactory;
+  final LocalBox Function(String boxName) _storageFactory;
   final Future<void> Function(String? userId) _analyticsUserIdSetter;
   Future<void> _analyticsUpdate = Future.value();
+  Future<void> _analyticsWait = Future.value();
   String? _analyticsUserId;
   bool _analyticsIdentityInitialized = false;
   int _userRevision = 0;
+
+  /// The account the screen belongs to, even while its profile loads.
+  String? get profileUid => _profileUid;
+
+  bool _isCurrent(String? uid) =>
+      !isClosed && _profileUid == uid && _auth.currentUser?.uid == uid;
 
   AppUser? get appUser {
     final profile = _appUser.value;
@@ -96,21 +104,28 @@ class AuthService extends GetxService {
     final uid = _auth.currentUser?.uid;
     final userId = appUser?.id.toString();
     if (_analyticsIdentityInitialized && userId == _analyticsUserId) {
-      return _analyticsUpdate;
+      return _analyticsWait;
     }
     _analyticsIdentityInitialized = true;
     _analyticsUserId = userId;
     // Serialize native SDK calls so a slow previous account cannot win later.
     _analyticsUpdate = _analyticsUpdate.then((_) async {
-      if (isClosed || (userId != null && _auth.currentUser?.uid != uid)) return;
       try {
+        if (isClosed || (userId != null && _auth.currentUser?.uid != uid)) {
+          return;
+        }
         await _analyticsUserIdSetter(userId);
       } catch (e, st) {
         if (_analyticsUserId == userId) _analyticsIdentityInitialized = false;
         log('Failed to update Analytics user ID', error: e, stackTrace: st);
       }
     });
-    return _analyticsUpdate;
+    // A missing plugin reply must not block startup, login or logout. Bound
+    // only the caller's wait so a late write cannot overtake the next one.
+    return _analyticsWait = _analyticsUpdate.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {},
+    );
   }
 
   SocialLoginStrategy? _currentStrategy;
@@ -120,14 +135,16 @@ class AuthService extends GetxService {
     super.onInit();
     _initStrategies();
 
-    _box = _storageFactory(storageBoxName);
+    // GetX retries onInit on this instance if the auth plugin threw before
+    // the listener was installed. The signed-in account may have changed.
+    _appUser.value = null;
     _profileUid = _auth.currentUser?.uid;
     _loadCachedAppUser(_profileUid);
     unawaited(syncAnalyticsUserId());
     _authSubscription = _auth.authStateChanges().listen((user) {
       // A delayed signal must not select a user who has already signed out.
       if (user?.uid == _auth.currentUser?.uid) _selectProfile(user?.uid);
-    });
+    }, onError: _report);
   }
 
   @override
@@ -167,7 +184,11 @@ class AuthService extends GetxService {
     }
 
     try {
-      _appUser.value = AppUser.fromJson(cached['profile']);
+      final profile = cached['profile'] as Map<String, dynamic>;
+      // The generated decoder truncates fractions to an unrelated member ID.
+      final id = profile['id'];
+      if (id is! int || id <= 0) return;
+      _appUser.value = AppUser.fromJson(profile);
     } catch (e, st) {
       if (kDebugMode) {
         log('Failed to load app user!', error: e, stackTrace: st);
@@ -181,7 +202,9 @@ class AuthService extends GetxService {
   }
 
   SocialProvider getLastUsedProvider() {
-    final stored = SocialProvider.getByName(_box.read(_lastUsedProviderKey));
+    final stored = SocialProvider.getByName(
+      _box.read<String>(_lastUsedProviderKey),
+    );
     if (stored != null) return stored;
     // An iPhone keeps Firebase's account when the app is deleted, but not what
     // the app stored.
@@ -192,58 +215,75 @@ class AuthService extends GetxService {
   }
 
   Future<SocialLoginResult> socialLogin(SocialProvider provider) async {
-    await logout();
-
     SocialLoginStrategy? strategy = _strategies[provider];
     if (strategy == null) {
       return SocialLoginFail(reason: "지원하지 않는 소셜 로그인입니다.");
     }
 
+    // A guest has no account to disconnect. A redundant native sign-out
+    // can block first sign-in or erase a session restored during startup.
+    if (isLoggined()) await logout();
     var result = await strategy.login();
-    if (result is SocialLoginSuccess) _currentStrategy = strategy;
-    _box.write(_lastUsedProviderKey, provider.name);
+    if (result is SocialLoginSuccess) {
+      // Native sign-in can finish before its auth event is delivered.
+      _selectProfile(_auth.currentUser?.uid);
+      _currentStrategy = strategy;
+      _box.write(_lastUsedProviderKey, provider.name);
+    }
 
     return result;
   }
 
   Future<void> logout() async {
+    final uid = _profileUid;
+    if (!_isCurrent(uid)) throw StateError('Account changed before logout');
     await _unregisterDeviceSafely();
+    if (!_isCurrent(uid)) throw StateError('Account changed during logout');
     if (Get.isRegistered<ApiClient>()) {
       Get.find<ApiClient>().invalidateSession();
     }
 
-    // Firebase
     try {
-      await _auth.signOut();
-      await _awaitFirebaseLogout();
+      await _signOut(uid);
     } catch (_) {
-      _resumePushSync();
+      if (_isCurrent(uid)) _resumePushSync();
       rethrow;
     }
 
-    // Social
-    try {
-      await _currentStrategy?.logout();
-    } finally {
-      await _doPostLogoutJob();
+    if (!await _finishLogout()) {
+      throw StateError('Account changed during logout');
     }
   }
 
   Future<bool> withdraw() async {
-    if (appUser == null) {
+    final user = _auth.currentUser;
+    final memberId = appUser?.id;
+    if (user == null || memberId == null) {
       AppUtils.showSnackBar('회원탈퇴 중 알 수 없는 오류가 발생했어요.');
+      return false;
+    }
+
+    // Removing a device can refresh the session. A Firebase UID can have
+    // a new member ID after the previous membership was deleted elsewhere.
+    bool stillConfirmed() {
+      if (!_isCurrent(user.uid)) return false;
+      if (appUser?.id == memberId) return true;
+      _resumePushSync();
+      AppUtils.showSnackBar('계정이 변경됐어요. 다시 확인해 주세요.');
       return false;
     }
 
     final api = Get.find<ApiClient>();
     await _unregisterDeviceSafely();
+    if (!stillConfirmed()) return false;
     final RequestResult<void> reqResult;
     try {
       reqResult = await api.withdrawUser();
     } catch (_) {
-      _resumePushSync();
+      if (_isCurrent(user.uid)) _resumePushSync();
       rethrow;
     }
+    if (!stillConfirmed()) return false;
     if (reqResult is RequestFail) {
       _resumePushSync();
       AppUtils.showSnackBar('회원탈퇴 중 오류가 발생했어요.');
@@ -254,16 +294,15 @@ class AuthService extends GetxService {
     }
 
     api.invalidateSession();
-    await _deleteFirebaseUserSafely();
-
-    // Social
-    try {
-      await _currentStrategy?.logout();
-    } finally {
-      await _doPostLogoutJob();
+    await _deleteFirebaseUserSafely(user, memberId);
+    if (stillConfirmed()) {
+      // The server already removed this account. Do not offer to delete
+      // the same cached profile again if the SDK also failed to sign out.
+      appUser = null;
+      AppUtils.showSnackBar('탈퇴했지만 기기에서 로그아웃하지 못했어요. 로그아웃을 다시 시도해 주세요.');
+      return false;
     }
-
-    return true;
+    return _finishLogout();
   }
 
   Future<AppUser?> ensureAppUserLoaded() {
@@ -291,7 +330,7 @@ class AuthService extends GetxService {
             }
             await syncAnalyticsUserId();
           } catch (e, st) {
-            FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+            _report(e, st);
           }
           return profileForCaller();
         })().whenComplete(() {
@@ -302,22 +341,29 @@ class AuthService extends GetxService {
     return future;
   }
 
-  Future<void> _doPostLogoutJob() async {
-    appUser = null;
+  Future<bool> _finishLogout() async {
+    bool signedOut() => !isClosed && _auth.currentUser == null;
+    if (!signedOut()) return false;
+    final strategy = _currentStrategy;
     _currentStrategy = null;
+    try {
+      await strategy?.logout().timeout(_logoutTimeout);
+    } catch (e, st) {
+      _report(e, st);
+    }
+    if (!signedOut()) return false;
+    appUser = null;
     _appUserLoadFuture = null;
     await syncAnalyticsUserId();
 
     // The home screen must not keep showing this account's bookmarks.
-    await HomeWidgetService.current?.clear().catchError((e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
-    });
+    if (!signedOut()) return false;
+    await HomeWidgetService.current?.clear().catchError(_report);
 
-    if (Get.isRegistered<CalendarViewController>()) {
-      await Get.find<CalendarViewController>().clearCache().catchError((e, st) {
-        FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
-      });
+    if (signedOut() && Get.isRegistered<CalendarViewController>()) {
+      await Get.find<CalendarViewController>().clearCache().catchError(_report);
     }
+    return signedOut();
   }
 
   void _resumePushSync() {
@@ -331,44 +377,47 @@ class AuthService extends GetxService {
 
     try {
       if (!await Get.find<PushTokenService>().unregisterForLogout()) {
-        FirebaseCrashlytics.instance.recordError(
-          'Failed to unregister device token',
-          null,
-          fatal: false,
-          reason: '디바이스 토큰 삭제 실패',
-        );
+        _report('Failed to unregister device token', StackTrace.current);
       }
     } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      _report(e, st);
     }
   }
 
-  Future<void> _awaitFirebaseLogout() async {
-    await _auth.authStateChanges().firstWhere((u) => u == null);
+  // Reporting must not interrupt recovery when the plugin is unavailable.
+  static void _report(Object error, StackTrace stack) {
+    Future.sync(() => FirebaseCrashlytics.instance.recordError(error, stack))
+        .ignore();
   }
 
-  Future<void> _deleteFirebaseUserSafely() async {
-    final User? currentUser = _auth.currentUser;
+  Future<void> _signOut(String? uid) async {
+    await _auth.signOut().timeout(_logoutTimeout);
+    await _awaitFirebaseLogout(uid);
+  }
 
-    if (currentUser == null) {
-      await _safeFirebaseSignOut();
-      return;
-    }
+  Future<void> _awaitFirebaseLogout(String? uid) async {
+    // Some plugin versions update currentUser before completing signOut and
+    // do not replay the matching event to a new listener.
+    if (uid == null || _auth.currentUser?.uid != uid) return;
+    await _auth
+        .authStateChanges()
+        .where((u) => u?.uid != uid)
+        .timeout(_logoutTimeout)
+        .first;
+  }
 
+  Future<void> _deleteFirebaseUserSafely(User user, int memberId) async {
     try {
-      await currentUser.delete();
-      await _awaitFirebaseLogout();
+      await user.delete().timeout(_logoutTimeout);
+      await _awaitFirebaseLogout(user.uid);
     } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
-      await _safeFirebaseSignOut();
-    }
-  }
-
-  Future<void> _safeFirebaseSignOut() async {
-    try {
-      await _auth.signOut();
-    } catch (e, st) {
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      _report(e, st);
+      if (!_isCurrent(user.uid) || appUser?.id != memberId) return;
+      try {
+        await _signOut(user.uid);
+      } catch (e, st) {
+        _report(e, st);
+      }
     }
   }
 

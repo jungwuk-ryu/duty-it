@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -92,7 +93,10 @@ class NewNurseJobsController extends GetxController {
     _bookmarkChanges.restart();
     _isLoading.value = true;
     try {
-      final found = await Future.wait(_searches.map(_search));
+      final unverified = <int>{};
+      final found = await Future.wait(
+        _searches.map((keyword) => _search(keyword, unverified)),
+      );
       if (isClosed || revision != _revision) return;
       _hasFailed.value = found.contains(null);
       if (_hasFailed.value) return;
@@ -106,7 +110,8 @@ class NewNurseJobsController extends GetxController {
       }
       _jobs.value = [
         for (final job in byId.values.toList()..sort(_byDeadline))
-          _bookmarkChanges.job(job).obs,
+          _bookmarkChanges.job(job).obs
+            ..needsBookmarkRefresh = unverified.contains(job.id),
       ];
     } finally {
       if (!isClosed && revision == _revision) _isLoading.value = false;
@@ -114,7 +119,7 @@ class NewNurseJobsController extends GetxController {
   }
 
   /// Null if the server cannot be reached.
-  Future<List<JobPosting>?> _search(String keyword) async {
+  Future<List<JobPosting>?> _search(String keyword, Set<int> unverified) async {
     final jobs = <JobPosting>[];
     String? cursor;
     for (var page = 0; page < _maxPages; page++) {
@@ -129,6 +134,9 @@ class NewNurseJobsController extends GetxController {
       );
       if (result is! RequestSuccess<JobPostingsResponse>) return null;
       jobs.addAll(result.data.jobs);
+      if (result.guestFallback) {
+        unverified.addAll(result.data.jobs.map((job) => job.id));
+      }
       cursor = result.data.pageInfo.nextCursor;
       if (!result.data.pageInfo.hasNext || cursor == null) break;
     }

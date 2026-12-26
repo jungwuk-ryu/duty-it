@@ -627,11 +627,9 @@ void main() {
     ) async {
       api.isDown = true;
       await show(tester);
-      // It reports the failure to Crashlytics, which has no app in a test.
-      await expectLater(
-        jobs.fetchNextPage(clearPage: true),
-        throwsA(isA<Exception>()),
-      );
+      // A missing Crashlytics plugin must not throw past the retry state.
+      await jobs.fetchNextPage(clearPage: true);
+      expect(jobs.pagingState.error, isNotNull);
       // Nor does the snackbar of debug builds stay.
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
@@ -686,10 +684,8 @@ void main() {
     ) async {
       await show(tester);
       api.isDown = true;
-      await expectLater(
-        jobs.fetchNextPage(clearPage: true),
-        throwsA(isA<Exception>()),
-      );
+      await jobs.fetchNextPage(clearPage: true);
+      expect(jobs.pagingState.error, isNotNull);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       expect(findText('공고를 불러오지 못했어요'), findsOneWidget);

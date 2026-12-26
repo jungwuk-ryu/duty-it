@@ -2,6 +2,25 @@ import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a bad initial link does not prevent opening older organizer links', () {
+    for (final value in [
+      'https://www.dutyit.net/visitEvent/%FF',
+      'https://www.dutyit.net/visitEvent/81?openIn=%FF',
+      'https://www.dutyit.net/visitEvent/81?openIn=app&openIn=web',
+      'dutyit://events/%FF',
+      'https://user@www.dutyit.net/visitEvent/81',
+      'https://www.dutyit.net:8080/visitEvent/81',
+    ]) {
+      expect(eventLink(Uri.parse(value)), isNull, reason: value);
+    }
+    for (final suffix in ['', '/', '?utm_source=app', '?openIn=web']) {
+      expect(
+        eventLink(Uri.parse('https://www.dutyit.net/visitEvent/81$suffix')),
+        (id: 81, inApp: false),
+      );
+    }
+  });
+
   test(
     'opens canonical links and Safari app-button links for the same event',
     () {

@@ -77,6 +77,7 @@ class _Api extends ApiClient {
 }
 
 class _Phone implements NearbyLocationSource {
+  Completer<Position?>? pending;
   Position? place = Position(
     latitude: 37.5665,
     longitude: 126.978,
@@ -98,7 +99,8 @@ class _Phone implements NearbyLocationSource {
   @override
   Future<LocationPermission> requestPermission() async => permission;
   @override
-  Future<Position?> lastKnownPosition() async => place;
+  Future<Position?> lastKnownPosition() async =>
+      pending == null ? place : await pending!.future;
   @override
   Future<Position> currentPosition({required Duration timeLimit}) async =>
       place ?? (throw TimeoutException('no fix'));
@@ -496,6 +498,51 @@ void main() {
     expect(jobs.isNearby, isFalse);
     expect(api.calls.last.origin, isNull);
     expect(api.calls.last.field, 'SALARY');
+  });
+
+  for (final withdraw in [true, false]) {
+    testWidgets(
+      'a delayed location is ignored after ${withdraw ? 'withdrawal' : 'show everything'}',
+      (tester) async {
+        await settle(tester);
+        nearby.giveConsent();
+        final pending = phone.pending = Completer<Position?>();
+        final accessing = jobs.turnOnNearby();
+        await tester.pump();
+        expect(jobs.isLocating, isTrue);
+        if (withdraw) {
+          nearby.withdrawConsent();
+        } else {
+          jobs.showEverything();
+        }
+        pending.complete(phone.place);
+        await accessing;
+        await tester.pumpAndSettle();
+        expect(jobs.isNearby, isFalse);
+        expect(prompts.explained, isEmpty);
+        expect(api.calls.every((call) => call.origin == null), isTrue);
+      },
+    );
+  }
+
+  testWidgets('the open filter stops counting nearby after withdrawal', (
+    tester,
+  ) async {
+    await settle(tester);
+    await jobs.turnOnNearby();
+    jobs.setNearbyRadius(5);
+    await tester.pumpAndSettle();
+    await openFilterPage(tester);
+    final before = api.calls.length;
+    nearby.withdrawConsent();
+    await tester.pump();
+    final filter = Get.find<JobFilterViewController>();
+    expect(filter.isNearby, isFalse);
+    filter.selectRegions({WorkRegion.seoul});
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(api.calls.skip(before).every((call) => call.origin == null), isTrue);
+    expect(prompts.asked, 1);
   });
 
   testWidgets('show everything clears the filter and the distance', (

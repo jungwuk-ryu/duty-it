@@ -16,10 +16,11 @@ internal data class WidgetSettings(
     val jobRegions: Set<String>,
 ) {
     companion object {
-        fun of(json: JSONObject?): WidgetSettings? = json?.let {
+        fun of(json: JSONObject?): WidgetSettings? = json?.takeIf { it.supportedWidgetFormat() }?.let {
             WidgetSettings(
                 server = it.text("server")?.trimEnd('/')?.takeIf(::isWeb),
-                hidesNames = it.flag("hidesNames") ?: false,
+                // Only an explicit choice to show names can make them visible.
+                hidesNames = it.opt("hidesNames") != false,
                 jobRegions = Regions.parse(it.text("jobRegions")),
             )
         }
@@ -61,7 +62,7 @@ internal class WidgetStore(private val directory: File) {
 
     private fun read(name: Name): JSONObject? = parseJson(
         try {
-            file(name).takeIf(File::exists)?.readText()
+            file(name).takeIf(File::isFile)?.inputStream()?.use { it.widgetText() }
         } catch (_: IOException) {
             null
         },
@@ -77,7 +78,7 @@ internal class WidgetStore(private val directory: File) {
         } catch (_: IOException) {
             // No room: the widgets keep what they have.
         }
-        written.delete()
+        if (written.isFile) written.delete()
         return false
     }
 
@@ -114,33 +115,49 @@ internal class WidgetStore(private val directory: File) {
 
     // The widgets on the home screen.
 
+    /** A failed read must not turn an update of one widget into a reset of every widget. */
+    private fun widgets(): JSONObject? {
+        if (!file(Name.WIDGETS).exists()) return JSONObject()
+        val widgets = read(Name.WIDGETS) ?: return null
+        if (!widgets.supportedWidgetFormat()) return null
+        if (widgets.has("chosen") && widgets.child("chosen") == null) return null
+        return widgets
+    }
+
     /** What was chosen for widget [id] to follow. */
-    fun chosen(id: Int): JobConditions? = read(Name.WIDGETS)?.child("chosen")?.child("$id")?.let {
+    fun chosen(id: Int): JobConditions? = widgets()?.child("chosen")?.child("$id")?.let {
         JobConditions(Regions.parse(it.text("regions")), Facility.parse(it.text("facilities")))
     }
 
-    fun choose(id: Int, conditions: JobConditions) = changeWidgets { chosen ->
+    fun choose(id: Int, conditions: JobConditions, onlyIfMissing: Boolean = false) = changeWidgets { chosen ->
+        if (onlyIfMissing && chosen.has("$id")) return@changeWidgets false
         chosen.put(
             "$id",
             JSONObject().put("regions", Regions.join(conditions.regions))
                 .put("facilities", Facility.join(conditions.followed)),
         )
+        true
     }
 
-    fun forget(ids: IntArray) = changeWidgets { chosen -> ids.forEach { chosen.remove("$it") } }
+    fun forget(ids: IntArray) = changeWidgets { chosen ->
+        ids.forEach { chosen.remove("$it") }
+        true
+    }
 
-    private fun changeWidgets(change: (JSONObject) -> Unit): Unit = synchronized(lock) {
-        val widgets = read(Name.WIDGETS) ?: JSONObject()
+    private fun changeWidgets(change: (JSONObject) -> Boolean): Boolean = synchronized(lock) {
+        val widgets = widgets() ?: return@synchronized false
         val chosen = widgets.child("chosen") ?: JSONObject()
-        change(chosen)
-        write(Name.WIDGETS, widgets.put("chosen", chosen))
+        change(chosen) && write(Name.WIDGETS, widgets.put("chosen", chosen))
     }
 
     /** How far after a round hour this phone asks the server, so that not all ask at once. */
     val offset: Long
         get() = synchronized(lock) {
-            val widgets = read(Name.WIDGETS) ?: JSONObject()
-            widgets.number("offset") ?: Random.nextLong(PostingSlots.SPREAD).also {
+            val widgets = widgets() ?: return@synchronized 0L
+            if (widgets.has("offset")) {
+                return@synchronized widgets.number("offset")?.takeIf { it in 0 until PostingSlots.SPREAD } ?: 0L
+            }
+            Random.nextLong(PostingSlots.SPREAD).also {
                 write(Name.WIDGETS, widgets.put("offset", it))
             }
         }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -20,9 +22,21 @@ class NotificationSettingsController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxList<NotificationSubscription> subscriptions =
       <NotificationSubscription>[].obs;
+  (String?, int?)? _subscriptionsOwner;
+  int _readRevision = 0;
+  int _permissionRevision = 0;
+  bool _removing = false;
 
   ApiClient get api => Get.find<ApiClient>();
   AuthService get authService => Get.find<AuthService>();
+
+  (String?, int?) get _account =>
+      (authService.profileUid, authService.appUser?.id);
+
+  bool _current((String?, int?) account) =>
+      !isClosed &&
+      authService.profileUid == account.$1 &&
+      (account.$2 == null || authService.appUser?.id == account.$2);
 
   AlarmSettings? get settings => authService.appUser?.alarmSettings;
 
@@ -72,20 +86,24 @@ class NotificationSettingsController extends GetxController {
   }
 
   Future<void> refreshSettings() async {
+    if (isClosed || _removing) return;
+    final account = _account;
+    if (_subscriptionsOwner != account) subscriptions.clear();
     isLoading.value = true;
     try {
-      await _updatePermissionStatus();
+      // A permission plugin upgrade must not hide the server's subscriptions.
+      unawaited(_updatePermissionStatus());
       if (!authService.isLoggined()) {
         subscriptions.clear();
         return;
       }
 
       final user = await _ensureAppUserLoaded();
-      if (user == null) return;
+      if (user == null || !_current(account)) return;
 
       await _fetchSubscriptions();
     } finally {
-      isLoading.value = false;
+      if (!isClosed) isLoading.value = false;
     }
   }
 
@@ -93,11 +111,19 @@ class NotificationSettingsController extends GetxController {
     HapticFeedback.mediumImpact();
 
     if (!hasPermission.value) {
-      final status = await Permission.notification.request();
-      await _updatePermissionStatus();
-
-      if (status.isPermanentlyDenied || status.isRestricted) {
-        await openAppSettings();
+      final account = _account;
+      try {
+        final status = await Permission.notification.request();
+        if (!_current(account)) return;
+        await _updatePermissionStatus();
+        if (!_current(account)) return;
+        if (status.isPermanentlyDenied || status.isRestricted) {
+          await openAppSettings();
+          return;
+        }
+      } catch (_) {
+        if (_current(account)) AppUtils.showSnackBar('기기의 알림 권한을 확인하지 못했어요.');
+        return;
       }
 
       if (settings?.push ?? true) return;
@@ -180,25 +206,45 @@ class NotificationSettingsController extends GetxController {
   Future<void> _deleteSubscriptions(
     bool Function(NotificationSubscription subscription) predicate,
   ) async {
+    if (isClosed || _removing) return;
+    final account = _subscriptionsOwner ?? _account;
+    if (!_current(account)) {
+      await refreshSettings();
+      return;
+    }
     HapticFeedback.mediumImpact();
 
     final targets = subscriptions.where(predicate).toList();
-    for (final subscription in targets) {
-      final result = await api.deleteSubscription(subscription.id);
-      if (result is RequestFail) {
-        AppUtils.showSnackBar(
-          result.serverFail?.message ?? '맞춤 알림 설정을 변경하지 못했어요.',
-        );
-        await _fetchSubscriptions();
-        return;
+    _removing = true;
+    _readRevision++;
+    try {
+      for (final subscription in targets) {
+        if (!_current(account)) return;
+        final result = await api.deleteSubscription(subscription.id);
+        if (!_current(account)) return;
+        if (result is! RequestSuccess<bool> || !result.data) {
+          AppUtils.showSnackBar(
+            (result is RequestFail ? result.serverFail?.message : null) ??
+                '맞춤 알림 설정을 변경하지 못했어요.',
+          );
+          break;
+        }
+        // A later removal or the follow-up read can fail. Keep the ids
+        // already removed out of the retry.
+        subscriptions.removeWhere((s) => s.id == subscription.id);
       }
+      if (_current(account)) await _fetchSubscriptions();
+    } finally {
+      _removing = false;
+      if (!isClosed && !_current(account)) subscriptions.clear();
     }
-
-    await _fetchSubscriptions();
   }
 
   Future<void> _fetchSubscriptions() async {
+    final revision = ++_readRevision;
+    final owner = _account;
     final result = await api.getSubscriptions();
+    if (revision != _readRevision || !_current(owner)) return;
     if (result is RequestFail) {
       AppUtils.showSnackBar(
         result.serverFail?.message ?? '맞춤 알림 설정을 불러오지 못했어요.',
@@ -206,6 +252,7 @@ class NotificationSettingsController extends GetxController {
       return;
     }
 
+    _subscriptionsOwner = owner;
     subscriptions.assignAll(
       (result as RequestSuccess<List<NotificationSubscription>>).data,
     );
@@ -214,13 +261,15 @@ class NotificationSettingsController extends GetxController {
   Future<void> _updateAlarmSettings(
     AlarmSettings Function(AppUser user) update,
   ) async {
+    final account = _account;
     await _settingUpdateLock.synchronized(() async {
+      if (!_current(account)) return;
       final user = await _ensureAppUserLoaded();
-      if (user == null) return;
+      if (user == null || !_current(account)) return;
 
       final result = await api.updateUserSettings(update(user));
 
-      if (result is RequestFail) {
+      if (_current(account) && result is RequestFail) {
         AppUtils.showSnackBar(
           result.serverFail?.message ?? '알림 설정을 변경하지 못했어요.',
         );
@@ -229,8 +278,18 @@ class NotificationSettingsController extends GetxController {
   }
 
   Future<void> _updatePermissionStatus() async {
-    final status = await Permission.notification.status;
-    hasPermission.value = status.isGranted || status.isProvisional;
+    final revision = ++_permissionRevision;
+    try {
+      final status = await Permission.notification.status.timeout(
+        const Duration(seconds: 3),
+      );
+      if (isClosed || revision != _permissionRevision) return;
+      hasPermission.value = status.isGranted || status.isProvisional;
+    } catch (_) {
+      if (!isClosed && revision == _permissionRevision) {
+        hasPermission.value = false;
+      }
+    }
   }
 
   Future<AppUser?> _ensureAppUserLoaded() async {
