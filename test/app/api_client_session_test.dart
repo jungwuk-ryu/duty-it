@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -33,7 +34,7 @@ class _Auth extends AuthService {
 }
 
 void main() {
-  group('profile updates', () {
+  group('signed-in requests', () {
     const known = AppUser(
       id: 1,
       nickname: 'old',
@@ -58,18 +59,21 @@ void main() {
     setUp(() async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
-      dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+      dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}/api');
       auth = Get.put<AuthService>(_Auth())..appUser = known;
       addTearDown(Get.reset);
       user = _User('A');
       loginProfile = {'id': 1};
       server.listen((request) async {
         request.response.headers.contentType = ContentType.json;
-        if (request.uri.path == '/v1/auth/social') {
+        if (request.uri.path == '/api/v1/auth/social') {
+          expect(request.headers.value('authorization'), isNull);
+          expect(await utf8.decoder.bind(request).join(), user.uid);
           request.response.write(
             jsonEncode({'accessToken': 'access', 'user': await loginProfile}),
           );
         } else {
+          expect(request.headers.value('authorization'), 'Bearer access');
           await answer(request);
         }
         await request.response.close();
@@ -80,6 +84,76 @@ void main() {
 
     Future<RequestResult<AppUser>> edit() =>
         api.updateUserSettings(known.alarmSettings.copyWith(bookmark: true));
+
+    Future<T> data<T>(Future<RequestResult<T>> request) async =>
+        (await request as RequestSuccess<T>).data;
+
+    test('legacy and new event types survive the HTTP round trip', () async {
+      const types = EventTypeQuery(['SEMINAR', 'INTERNSHIP'], exact: true);
+      answer = (request) async {
+        expect(request.uri.path, '/api/v2/events');
+        expect(request.uri.queryParameters['bookmarked'], 'true');
+        expect(request.uri.queryParametersAll['typeCodes'], types.codes);
+        expect(request.uri.queryParameters['searchKeyword'], '간호 & 실습');
+        request.response.write('''
+          {"content":[
+            {"id":1,"eventType":"SEMINAR","isBookmarked":true},
+            {"id":2,"eventType":"TRAINING","eventTypeCode":"INTERNSHIP",
+             "eventTypeName":"실습","startAt":null,"isBookmarked":true,
+             "host":{"id":9,"name":"의료원"},"hosts":[{"id":9,"name":"의료원"}]}
+          ],"pageInfo":{"hasNext":false,"pageSize":2,"nextCursor":null}}
+        ''');
+      };
+      final page = await data(
+        api.getEvents(bookmarked: true, types: types, searchKeyword: '간호 & 실습'),
+      );
+      expect(page.events.map((event) => event.eventTypeCode), types.codes);
+      expect(page.events.last.legacyEventType, 'TRAINING');
+      expect(page.events.every((event) => event.isBookmarked), isTrue);
+    });
+
+    test('old and nested alarm targets coexist with new fields', () async {
+      answer = (request) async {
+        expect(request.uri.path, '/api/v2/alarms');
+        expect(request.uri.queryParameters['includeVolunteer'], 'true');
+        request.response.write('''
+          {"content":[
+            {"id":3,"type":"EVENT_SUBSCRIPTION_HOST","isRead":true,"event":{"id":5}},
+            {"id":4,"type":"JOB_SUBSCRIPTION_COMPANY","isRead":false,
+             "subscriptionLabel":"의료원","target":{"targetType":"JOB_POSTING",
+             "jobPosting":{"id":6,"wantedTitle":"간호사","sourceType":"OTHER",
+             "company":{"id":9,"corpNm":"의료원"}}}}
+          ],"pageInfo":{"pageNumber":0,"totalPages":1,"totalElements":2}}
+        ''');
+      };
+      final alerts = await data(api.getNotificationList(0));
+      expect(alerts.first.event?.id, 5);
+      expect(alerts.last.jobPosting?.companyName, '의료원');
+      expect(alerts.last.subscriptionLabel, '의료원');
+    });
+
+    test(
+      'both bookmark response formats confirm the requested target',
+      () async {
+        answer = (request) async {
+          expect(request.method, 'POST');
+          request.response.write(switch (request.uri.path) {
+            '/api/v1/bookmarks/1' => '{"isBookmarked":true}',
+            '/api/v1/job-bookmarks/2' =>
+              '{"jobPostingId":2,"isBookmarked":false}',
+            '/api/v1/volunteer-bookmarks/3' =>
+              '{"programId":3,"isBookmarked":true}',
+            '/api/v1/company-bookmarks/4' =>
+              '{"companyId":4,"isBookmarked":false}',
+            _ => throw StateError('Unexpected bookmark path'),
+          });
+        };
+        expect(await data(api.toggleBookmark(1)), isTrue);
+        expect(await data(api.toggleJobBookmark(2)), isFalse);
+        expect(await data(api.toggleVolunteerBookmark(3)), isTrue);
+        expect(await data(api.toggleCompanyBookmark(4)), isFalse);
+      },
+    );
 
     test(
       'partial settings preserve the cache and cannot be sent back',
@@ -204,10 +278,33 @@ void main() {
       },
     );
 
+    test('a 401 for the same member still loads their subscriptions', () async {
+      var requests = 0;
+      answer = (request) async {
+        expect(request.uri.path, '/api/v1/subscriptions');
+        expect(request.uri.queryParameters['includeVolunteer'], 'true');
+        if (++requests == 1) {
+          request.response.statusCode = HttpStatus.unauthorized;
+        } else {
+          request.response.write('''
+            [{"id":1,"type":"EVENT_TYPE","eventType":"SEMINAR"},
+             {"id":2,"type":"EVENT_TYPE","eventType":"TRAINING",
+              "eventTypeCode":"INTERNSHIP","eventTypeName":"실습"},
+             {"id":3,"type":"SOMETHING_NEW"}]
+          ''');
+        }
+      };
+      final subscriptions = await data(api.getSubscriptions());
+      expect(requests, 2);
+      expect(subscriptions.map((item) => item.eventTypeCode), [
+        'SEMINAR',
+        'INTERNSHIP',
+      ]);
+    });
+
     test('a 401 refresh cannot toggle bookmarks for a new member', () async {
       var requests = 0;
       answer = (request) async {
-        expect(request.headers.value('authorization'), 'Bearer access');
         if (++requests == 1) {
           loginProfile = {'id': 2};
           request.response.statusCode = HttpStatus.unauthorized;
