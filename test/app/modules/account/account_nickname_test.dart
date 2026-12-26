@@ -18,7 +18,7 @@ const _profile = AppUser(id: 1, nickname: '듀잇', email: 'duit@example.test');
 class _Auth extends AuthService {
   _Auth(this.profile);
 
-  final AppUser? profile;
+  AppUser? profile;
 
   @override
   // The fixture never authenticates or loads a real account.
@@ -129,6 +129,31 @@ void main() {
     await open(tester);
     expect(typed(tester), '듀잇');
   });
+
+  for (final duringCheck in [false, true]) {
+    testWidgets(
+      'a nickname stays with the sheet owner (checking $duringCheck)',
+      (tester) async {
+        await open(tester);
+        final auth = Get.find<AuthService>() as _Auth;
+        await tester.enterText(find.byType(TextField), '새닉네임');
+        if (duringCheck) {
+          api.line = Completer();
+          await done(tester);
+          expect(api.checked, ['새닉네임']);
+        }
+        auth.profile = const AppUser(id: 2, nickname: '다른 회원');
+        if (duringCheck) {
+          api.line!.complete();
+        } else {
+          await done(tester);
+          expect(api.checked, isEmpty);
+        }
+        await settle(tester);
+        expect(api.changed, isEmpty);
+      },
+    );
+  }
 
   testWidgets('the sheet starts empty while the profile has not loaded', (
     tester,

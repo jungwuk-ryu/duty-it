@@ -26,6 +26,7 @@ class AccountViewController extends GetxController {
   // A member who rejoins can have the same Firebase UID and a new profile.
   (String?, int?) get _account =>
       (_authService.profileUid, _authService.appUser?.id);
+  (String?, int?)? _editingAccount;
 
   @override
   void onInit() {
@@ -45,6 +46,7 @@ class AccountViewController extends GetxController {
   String? get email => _user?.email;
 
   void onUserNameEditButtonClicked() {
+    _editingAccount = _account;
     showDuitBottomSheet(
       context: Get.context!,
       shape: RoundedRectangleBorder(
@@ -57,12 +59,19 @@ class AccountViewController extends GetxController {
   /// Changes the nickname to [newName]. Returns why it could not, or null once
   /// it is done.
   Future<String?> changeNickname(String newName) async {
+    final account = _editingAccount ?? _account;
+    bool current() =>
+        !isClosed && !_authService.isClosed && _account == account;
+    const switched = '계정 정보가 변경됐어요. 닉네임 수정을 다시 열어 주세요.';
+    if (!current()) return switched;
     final api = Get.find<ApiClient>();
     final checked = await api.isNicknameAvailable(newName);
+    if (!current()) return switched;
     if (checked is RequestFail) {
       return checked.serverFail?.message ?? '이 닉네임은 사용할 수 없어요';
     }
     final changed = await api.updateCurrentUserNickname(newName);
+    if (!current()) return switched;
     // One that failed may have gone through without its answer.
     unawaited(fetchUser());
     if (changed is RequestFail) {
