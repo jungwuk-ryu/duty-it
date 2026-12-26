@@ -64,17 +64,25 @@ void main() {
 
   test('what is gone already counts as deleted', () async {
     var status = HttpStatus.notFound;
+    var body = '';
     answer = (request) {
       request.response.statusCode = status;
+      request.response.write(body);
       return request.response.close();
     };
     final api = client(user: _User());
 
     for (final delete in [api.deleteNotification, api.deleteSubscription]) {
       status = HttpStatus.notFound;
+      body = '';
       final result = await delete(3);
       expect(result, isA<RequestSuccess<bool>>());
       expect((result as RequestSuccess<bool>).data, isTrue);
+
+      body = '<html>Unknown route</html>';
+      expect(await delete(3), isA<RequestFail>());
+      body = '{"code":"NOT_FOUND","timestamp":"2026-12-26"}';
+      expect(await delete(3), isA<RequestSuccess<bool>>());
 
       status = HttpStatus.internalServerError;
       expect(await delete(3), isA<RequestFail>());
@@ -96,6 +104,90 @@ void main() {
         .timeout(const Duration(seconds: 5));
 
     expect((result as RequestFail).response?.statusCode, 408);
+  });
+
+  test('a 2xx gateway page is not confirmation of a mutation', () async {
+    var status = HttpStatus.ok;
+    answer = (request) {
+      request.response.statusCode = status;
+      if (status != HttpStatus.noContent) {
+        request.response.write('<html>Log in again</html>');
+      }
+      return request.response.close();
+    };
+    final api = client();
+    for (final mutate in [
+      () => api.deleteSubscription(3),
+      () => api.deleteNotification(7),
+      api.deleteAllAssistantMemories,
+      api.readAllNotification,
+      () => api.setAssistantMemoryEnabled(false),
+    ]) {
+      for (status in [HttpStatus.ok, HttpStatus.accepted]) {
+        final result = await mutate();
+        expect((result as RequestFail).serverFail?.code, 'DECODE_ERROR');
+      }
+      status = HttpStatus.noContent;
+      final result = await mutate();
+      expect((result as RequestSuccess<bool>).data, isTrue);
+    }
+  });
+
+  test('malformed bodies neither throw nor reach crash reports', () async {
+    var status = HttpStatus.ok;
+    answer = (request) {
+      request.response.statusCode = status;
+      request.response.write('<html>private-response</html>');
+      return request.response.close();
+    };
+    final api = client();
+    final result = await api.toggleBookmark(2) as RequestFail;
+    expect(result.serverFail?.code, 'DECODE_ERROR');
+    status = HttpStatus.badGateway;
+    final gateway = await api.getSubscriptions() as RequestFail;
+    expect(gateway.response?.statusCode, status);
+    expect(gateway.serverFail, isNull);
+    expect(crashlytics.reports.join(), isNot(contains('private-response')));
+  });
+
+  test('a widget edit needs a revision for the right answer', () async {
+    var body = '';
+    answer = (request) {
+      request.response.write(body);
+      return request.response.close();
+    };
+    final api = client();
+    Future<RequestResult<int>> save() =>
+        api.saveAssistantWidgetInputs(7, 'quiz', inputs: {'answer': 42});
+    for (body in [
+      '{}',
+      '{"revision":0}',
+      '{"revision":2.2}',
+      '{"revision":3,"turnId":8}',
+      '{"revision":3,"widgetId":"other"}',
+    ]) {
+      expect(await save(), isA<RequestFail>());
+    }
+    body = '{"revision":3,"turnId":7,"widgetId":"quiz"}';
+    expect((await save() as RequestSuccess<int>).data, 3);
+  });
+
+  test('malformed history and memories cannot replace the last list', () async {
+    var body = '{}';
+    answer = (request) {
+      request.response.write(body);
+      return request.response.close();
+    };
+    final api = client();
+    expect(await api.getAssistantMemories(), isA<RequestFail>());
+    expect(await api.getAssistantHistory(), isA<RequestFail>());
+    body = '{"enabled":false,"items":[{"id":3}]}';
+    expect(await api.getAssistantMemories(), isA<RequestFail>());
+    body = '{"enabled":false,"items":[]}';
+    expect(await api.getAssistantMemories(), isA<RequestSuccess>());
+    body = '{"items":[{"turnId":4}],"hasMore":true,"nextBefore":4}';
+    expect(await api.getAssistantHistory(before: 4), isA<RequestFail>());
+    expect(await api.getAssistantHistory(before: 5), isA<RequestSuccess>());
   });
 
   test('a device is not registered without its account, for no reason to '

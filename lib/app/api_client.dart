@@ -29,10 +29,10 @@ import 'package:duty_it/app/modules/login/models/login_result.dart';
 import 'package:duty_it/app/core/models/server_fail.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
@@ -46,19 +46,27 @@ class ApiClient extends GetConnect {
   final bool _background;
   final _requestSessionKey = Object();
   int _generation = 0;
+  int _settingsRevision = 0;
   int _loginAttempt = 0;
   (String?, int) get _session => (_currentUser()?.uid, _generation);
   String? _loginUid;
   Future<RequestResult<LoginResult>>? _loginFuture;
   String? _tokenUid;
   String? _token;
+  static AppUser? get _knownProfile =>
+      Get.isRegistered<AuthService>() ? Get.find<AuthService>().appUser : null;
+
+  bool _isCurrent(_RequestSession request) =>
+      !request.finished &&
+      request.account == _session &&
+      (request.memberId == null || request.memberId == _knownProfile?.id);
 
   // GetConnect recreates the request on a 401. Keep both attempts bound to
   // the account that initiated the operation, including anonymous requests.
-  String? _requestUid() {
-    final session = Zone.current[_requestSessionKey] as (String?, int)?;
-    if (session != _session) throw _SessionChanged();
-    return session?.$1;
+  _RequestSession _requestSession() {
+    final request = Zone.current[_requestSessionKey] as _RequestSession?;
+    if (request == null || !_isCurrent(request)) throw _SessionChanged();
+    return request;
   }
 
   @override
@@ -73,11 +81,12 @@ class ApiClient extends GetConnect {
     httpClient.sendUserAgent = !kIsWeb;
 
     httpClient.addRequestModifier<void>((request) async {
+      final session = _requestSession();
       final path = request.url.path;
       final isAuthPath = path.contains('/v1/auth/');
       if (isAuthPath) return request;
 
-      final uid = _requestUid();
+      final uid = session.account.$1;
       final deviceRequest = path.contains('/v1/users/device/');
       // An account's first request, such as a list reloading the moment it
       // signs in, starts that account's login: sent anonymous, it would get
@@ -90,20 +99,32 @@ class ApiClient extends GetConnect {
       } else if (_loginUid == uid) {
         await _loginFuture;
       }
-      _requestUid();
-      if (deviceRequest &&
-          (uid == null || uid != _tokenUid || _token == null)) {
-        throw _SessionChanged();
-      }
+      _requestSession();
       request.headers.remove('Authorization');
+      session.guestFallback = false;
       if (uid != null && uid == _tokenUid && _token != null) {
         request.headers['Authorization'] = 'Bearer $_token';
+      } else {
+        // Public lists remain useful without a token. Never accept a guest's
+        // empty bookmarks or profile as the current account's, though.
+        if (deviceRequest ||
+            path.endsWith('/v1/users') ||
+            path.endsWith('/v1/users/me') ||
+            path.endsWith('/v1/users/settings') ||
+            path.endsWith('/v1/users/nickname') ||
+            path.endsWith('/v1/companies/bookmarked') ||
+            path.endsWith('/v1/volunteer-bookmarks') ||
+            request.url.queryParameters['bookmarked'] == 'true') {
+          throw _SessionChanged();
+        }
+        session.guestFallback = uid != null;
       }
       return request;
     });
 
     httpClient.addAuthenticator<void>((request) async {
-      if (!request.url.path.contains('/v1/auth/') && _requestUid() != null) {
+      if (!request.url.path.contains('/v1/auth/') &&
+          _requestSession().account.$1 != null) {
         await loginAndRefreshToken();
       }
       return request;
@@ -149,18 +170,18 @@ class ApiClient extends GetConnect {
     return m;
   }
 
-  RequestResult<T> _wrap<T>(Response rp, T Function(Response rp)? map) {
+  RequestResult<T> _wrap<T>(
+    Response rp,
+    T Function(Response rp)? map, {
+    required bool guestFallback,
+  }) {
     if (rp.isOk || rp.statusCode == 201 || rp.statusCode == 204) {
       try {
-        if (T == EmptyBody) {
-          return RequestSuccess<T>(EmptyBody() as T);
-        }
-
-        return RequestSuccess<T>(map!(rp));
+        final data = T == EmptyBody ? EmptyBody() as T : map!(rp);
+        return RequestSuccess<T>(data, guestFallback: guestFallback);
       } catch (e, s) {
-        if (kDebugMode) rethrow;
-
-        FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
+        // A parser's exception can include the response, even a login token.
+        unawaited(reportError('Invalid $T response (${e.runtimeType})', s));
 
         return RequestFail(
           Response(
@@ -183,25 +204,26 @@ class ApiClient extends GetConnect {
   Future<RequestResult<T>> _send<T>(
     Future<Response> Function() reqFn, {
     T Function(Response rp)? map,
+    int? memberId,
   }) async {
+    _RequestSession? session;
     try {
-      final session = _session;
+      session = _RequestSession(_session, memberId);
       // GetConnect's own limit ends where the answer begins, and would wait
       // without end for the rest of one that stalls.
       final rp = await runZoned(
         reqFn,
         zoneValues: {_requestSessionKey: session},
       ).timeout(httpClient.timeout * 4);
-      if (_session != session) return RequestFail(null);
+      if (!_isCurrent(session)) return RequestFail(null);
       if (rp.statusCode == null) return _unanswered(rp.statusText);
-      return _wrap<T>(rp, map);
+      return _wrap<T>(rp, map, guestFallback: session.guestFallback);
     } on _SessionChanged {
       return RequestFail(null);
     } on TimeoutException catch (e) {
       return _unanswered('$e');
     } catch (e, s) {
-      if (kDebugMode) rethrow;
-      FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
+      unawaited(reportError('API request failed (${e.runtimeType})', s));
       return RequestFail(
         Response(
           statusCode: -1,
@@ -215,20 +237,90 @@ class ApiClient extends GetConnect {
           ),
         ),
       );
+    } finally {
+      // Future.timeout stops waiting but GetConnect may still be waiting for
+      // login or a 401 retry. Do not send a mutation after reporting failure.
+      session?.finished = true;
     }
+  }
+
+  // These mutations are confirmed by 204. A gateway can return a login page
+  // with 200, and 202 only acknowledges receipt. Callers act on success,
+  // including deleting the Firebase account after withdrawal.
+  static bool _noContent(Response rp) {
+    if (rp.statusCode != HttpStatus.noContent) {
+      throw const FormatException('Expected 204');
+    }
+    return true;
+  }
+
+  static bool _emptyOk(Response rp) {
+    final text = rp.bodyString ?? rp.body?.toString() ?? '';
+    if (rp.statusCode != HttpStatus.ok || text.trim().isNotEmpty) {
+      throw const FormatException('Expected an empty 200');
+    }
+    return true;
+  }
+
+  // Generated decoders call num.toInt(). A fractional ID would silently
+  // address another row on the next bookmark, edit or deletion.
+  static int _id(Object? raw) {
+    if (raw is! int || raw <= 0) throw const FormatException('Invalid ID');
+    return raw;
+  }
+
+  static Map<String, dynamic> _record(Object? raw, {int? expectedId}) {
+    final record = raw as Map<String, dynamic>;
+    final id = _id(record['id']);
+    if (expectedId != null && id != expectedId) {
+      throw const FormatException('Unexpected ID');
+    }
+    return record;
+  }
+
+  // Fail an invalid list as a whole. Treating it as empty or filtering out
+  // broken rows replaces saved state with a misleading partial snapshot.
+  static List<Map<String, dynamic>> _records(Object? raw, {String key = 'id'}) {
+    final records = (raw as List).cast<Map<String, dynamic>>();
+    final ids = <int>{};
+    for (final item in records) {
+      if (!ids.add(_id(item[key]))) {
+        throw const FormatException('Duplicate ID');
+      }
+    }
+    return records;
+  }
+
+  static Map<String, dynamic> _page(Response rp) {
+    final page = _jsonBody(rp) as Map<String, dynamic>;
+    _records(page['content']);
+    return page;
+  }
+
+  static bool _bookmarkState(Response rp, String key, int expectedId) {
+    final body = _jsonBody(rp) as Map<String, dynamic>;
+    // Older responses carry only the bookmark state.
+    if (body.containsKey(key) && _id(body[key]) != expectedId) {
+      throw const FormatException('Unexpected bookmark target');
+    }
+    return body['isBookmarked'] as bool;
   }
 
   /// Deletes what [path] names. What is gone already counts as deleted: it
   /// went on another device, or the answer to an earlier try was lost.
   Future<RequestResult<bool>> _delete(String path) async {
-    final result = await _send(
-      () => delete(path),
-      map: (rp) => rp.statusCode == HttpStatus.noContent,
-    );
-    return result is RequestFail &&
-            result.response?.statusCode == HttpStatus.notFound
-        ? RequestSuccess(true)
-        : result;
+    final result = await _send(() => delete(path), map: _noContent);
+    if (result is RequestFail &&
+        result.response?.statusCode == HttpStatus.notFound) {
+      // A gateway's HTML error page does not say the item was deleted.
+      final body = result.response?.bodyString;
+      if (body == null ||
+          body.isEmpty ||
+          result.serverFail?.code == 'NOT_FOUND') {
+        return RequestSuccess(true);
+      }
+    }
+    return result;
   }
 
   /// A request the server gave no answer to. GetConnect catches what stopped
@@ -283,19 +375,9 @@ class ApiClient extends GetConnect {
           'includeVolunteer': 'true',
         },
       ),
-      map: (rp) {
-        List<AppNotification> list = [];
-
-        var body = rp.body;
-        if (body is! Map) return list;
-
-        var rawList = body['content'];
-        for (Map data in rawList) {
-          list.add(AppNotification.fromJson(Map<String, dynamic>.from(data)));
-        }
-
-        return list;
-      },
+      map: (rp) => [
+        for (final row in _page(rp)['content']) AppNotification.fromJson(row),
+      ],
     );
   }
 
@@ -303,7 +385,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<bool>> readNotification(int alarmId) async {
     return await _send(
       () async => await patch('/v1/alarms/$alarmId/read', null),
-      map: (rp) => rp.statusCode == HttpStatus.noContent,
+      map: _noContent,
     );
   }
 
@@ -311,10 +393,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<bool>> readAllNotification() async {
     return await _send(
       () async => await patch('/v1/alarms/read-all', null),
-      map: (rp) {
-        if (rp.statusCode == HttpStatus.noContent) return true;
-        return false;
-      },
+      map: _noContent,
     );
   }
 
@@ -328,11 +407,10 @@ class ApiClient extends GetConnect {
   Future<RequestResult<LoginResult>> loginAndRefreshToken() {
     final firebaseUser = _currentUser();
     final uid = firebaseUser?.uid;
-    if (_tokenUid != uid) {
-      _tokenUid = null;
-      _token = null;
-    }
     if (_loginUid == uid && _loginFuture != null) return _loginFuture!;
+    // A rejected or malformed refresh must not leave the old bearer usable.
+    _tokenUid = null;
+    _token = null;
     _loginUid = uid;
     final attempt = ++_loginAttempt;
     return _loginFuture = _login(firebaseUser, attempt).whenComplete(() {
@@ -346,19 +424,31 @@ class ApiClient extends GetConnect {
     try {
       fbToken = await user.getIdToken().timeout(const Duration(seconds: 15));
     } catch (ex, st) {
-      FirebaseCrashlytics.instance.recordError(ex, st);
+      unawaited(reportError('ID token unavailable (${ex.runtimeType})', st));
     }
 
     bool active() =>
         _currentUser()?.uid == user.uid && _loginAttempt == attempt;
     if (!active()) return RequestFail(null);
-    if (fbToken == null) {
+    if (fbToken == null || fbToken.trim().isEmpty) {
       _loginUid = null;
       return RequestFail(null);
     }
     final result = await _send<LoginResult>(
       () => post('/v1/auth/social', fbToken),
-      map: (rp) => LoginResult.fromJson(json.decode(rp.bodyString!)),
+      map: (rp) {
+        final body = _jsonBody(rp) as Map<String, dynamic>;
+        final result = LoginResult.fromJson({
+          ...body,
+          'user': _checkProfile(body['user'], user.uid),
+        });
+        if (result.accessToken.isEmpty ||
+            result.accessToken.contains(RegExp(r'\s')) ||
+            result.tokenType.toLowerCase() != 'bearer') {
+          throw const FormatException('Invalid bearer');
+        }
+        return result;
+      },
     );
     if (!active()) return RequestFail(null);
     if (result is RequestSuccess<LoginResult>) {
@@ -382,30 +472,107 @@ class ApiClient extends GetConnect {
 
   // ---------- User ----------
 
+  static Map<String, dynamic> _checkProfile(
+    Object? raw,
+    String? uid, {
+    int? expectedId,
+    bool forSettings = false,
+  }) {
+    final profile = _record(raw, expectedId: expectedId);
+    if (profile.containsKey('providerId') && profile['providerId'] != uid) {
+      throw const FormatException('Invalid account');
+    }
+    // A null switch explicitly means off for legacy accounts. A missing
+    // switch says nothing about its value and cannot be sent back as false.
+    final settings = profile['alarmSettings'];
+    final complete =
+        settings is Map &&
+        const AlarmSettings().toJson().keys.every(settings.containsKey);
+    if (forSettings &&
+        (!complete || profile['autoAddBookmarkToCalendar'] is! bool)) {
+      throw const FormatException('Incomplete user settings');
+    }
+    final known = _knownProfile;
+    if (known != null && known.id == profile['id']) {
+      return {
+        ...known.toJson(),
+        ...profile,
+        if (!complete) 'alarmSettings': known.alarmSettings.toJson(),
+      };
+    }
+    return profile;
+  }
+
   /// 현재 사용자 정보 조회 (/users/me) - GET
   Future<RequestResult<AppUser>> getCurrentUser() async {
-    final uid = _currentUser()?.uid;
+    final account = _session;
+    final revision = _settingsRevision;
+    final id = _knownProfile?.id;
     final result = await _send<AppUser>(
       () async => await get('/v1/users/me'),
-      map: (rp) => AppUser.fromJson(json.decode(rp.bodyString!)),
+      map: (rp) => AppUser.fromJson(
+        _checkProfile(_jsonBody(rp), account.$1, expectedId: id),
+      ),
     );
-    await _applyCurrentUser(result, uid);
+    if (_session != account || revision != _settingsRevision) {
+      return RequestFail(null);
+    }
+    await _applyCurrentUser(result, account.$1);
     return result;
   }
 
   Future<RequestResult<AppUser>> updateUserSettings(
     AlarmSettings alarmSettings,
   ) async {
-    final uid = _currentUser()?.uid;
-    final result = await _send<AppUser>(
-      () async => await patch('/v1/users/settings', {
-        // Kept for compatibility with the settings API; device saves are manual.
-        'autoAddBookmarkToCalendar': false,
-        'alarmSettings': alarmSettings.toJson(),
-      }),
-      map: (rp) => AppUser.fromJson(json.decode(rp.bodyString!)),
+    final account = _session;
+    final user = _knownProfile;
+    if (account.$1 == null || user == null) return RequestFail(null);
+
+    // Each caller changes one switch. The endpoint replaces all of them, so
+    // read a complete base without publishing it over the user's edit.
+    final previous = user.alarmSettings.toJson();
+    final changes = alarmSettings.toJson()
+      ..removeWhere((key, value) => previous[key] == value);
+    if (changes.length != 1) return RequestFail(null);
+    AppUser profile(Response rp) => AppUser.fromJson(
+      _checkProfile(
+        _jsonBody(rp),
+        account.$1,
+        expectedId: user.id,
+        forSettings: true,
+      ),
     );
-    await _applyCurrentUser(result, uid);
+    final current = await _send(() => get('/v1/users/me'), map: profile);
+    if (current is RequestFail) return current;
+    if (_session != account || _knownProfile?.id != user.id) {
+      return RequestFail(null);
+    }
+    final latest = (current as RequestSuccess<AppUser>).data;
+    final desired = AlarmSettings.fromJson({
+      ...latest.alarmSettings.toJson(),
+      ...changes,
+    });
+    final result = await _send<AppUser>(
+      () => patch('/v1/users/settings', {
+        'autoAddBookmarkToCalendar': latest.autoAddBookmarkToCalendar,
+        'alarmSettings': desired.toJson(),
+      }),
+      memberId: user.id,
+      map: (rp) {
+        final saved = profile(rp);
+        if (saved.alarmSettings != desired ||
+            saved.autoAddBookmarkToCalendar !=
+                latest.autoAddBookmarkToCalendar) {
+          throw const FormatException('Unconfirmed settings');
+        }
+        return saved;
+      },
+    );
+    if (_session != account || _knownProfile?.id != user.id) {
+      return RequestFail(null);
+    }
+    if (result is RequestSuccess) _settingsRevision++;
+    await _applyCurrentUser(result, account.$1);
     return result;
   }
 
@@ -426,31 +593,46 @@ class ApiClient extends GetConnect {
     return _send(
       () async =>
           await get('/v1/users/check-nickname', query: {'nickname': nickname}),
-      map: (_) => true,
+      map: _emptyOk,
     );
   }
 
   /// 현재 사용자 닉네임 수정 (/users/nickname) - PATCH
   Future<RequestResult<bool>> updateCurrentUserNickname(String nickname) async {
+    final uid = _currentUser()?.uid;
+    final id = _knownProfile?.id;
     return _send(
       () async => await patch(
         '/v1/users/nickname',
         jsonEncode({'nickname': nickname.trim()}),
       ),
-      map: (_) => true,
+      memberId: id,
+      map: (rp) {
+        final profile = _jsonBody(rp) as Map<String, dynamic>;
+        _checkProfile(profile, uid, expectedId: id);
+        if (rp.statusCode != HttpStatus.ok ||
+            profile['nickname'] != nickname.trim()) {
+          throw const FormatException('Unconfirmed nickname');
+        }
+        return true;
+      },
     );
   }
 
   /// 회원탈퇴 (/users) - DELETE
   Future<RequestResult<void>> withdrawUser() async {
-    return _send(() async => await delete('/v1/users'), map: (_) => true);
+    return _send(
+      () => delete('/v1/users'),
+      map: _noContent,
+      memberId: _knownProfile?.id,
+    );
   }
 
   /// 알림 - 사용자 기기 등록 (/users/device/{token}) - PATCH
   Future<RequestResult<void>> registerDevice(String token) {
     return _send(
       () => patch('/v1/users/device/${Uri.encodeComponent(token)}', {}),
-      map: (_) => true,
+      map: _emptyOk,
     );
   }
 
@@ -458,7 +640,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<void>> unregisterDevice(String token) {
     return _send(
       () => delete('/v1/users/device/${Uri.encodeComponent(token)}'),
-      map: (_) => true,
+      map: _noContent,
     );
   }
 
@@ -510,13 +692,9 @@ class ApiClient extends GetConnect {
   Future<RequestResult<EventsResponse>> getEventsByUrl(String url) async {
     return _send(
       () async => await get(url),
-      map: (rp) {
-        String bodyString = rp.bodyString!;
-        EventsResponse rep = EventsResponse.fromJson(json.decode(bodyString));
-        rep = rep.copyWith(reqUrl: rp.request?.url.toString());
-
-        return rep;
-      },
+      map: (rp) =>
+          EventsResponse.fromJson(_page(rp))
+              .copyWith(reqUrl: rp.request?.url.toString()),
     );
   }
 
@@ -547,9 +725,8 @@ class ApiClient extends GetConnect {
   Future<RequestResult<EventDetail>> getEventDetail(int eventId) async {
     return _send(
       () => get('/v2/events/$eventId'),
-      map: (rp) => EventDetail.fromJson(
-        json.decode(rp.bodyString!) as Map<String, dynamic>,
-      ),
+      map: (rp) =>
+          EventDetail.fromJson(_record(_jsonBody(rp), expectedId: eventId)),
     );
   }
 
@@ -571,14 +748,7 @@ class ApiClient extends GetConnect {
           'bookmarked': bookmarked,
         }),
       ),
-      map: (rp) {
-        List<Event> events = [];
-        for (Map ele in json.decode(rp.bodyString!)) {
-          events.add(Event.fromJson(ele as Map<String, dynamic>));
-        }
-
-        return events;
-      },
+      map: (rp) => _records(_jsonBody(rp)).map(Event.fromJson).toList(),
     );
   }
 
@@ -625,7 +795,7 @@ class ApiClient extends GetConnect {
 
     return _send(
       () async => await get('/v1/job-postings?$query'),
-      map: (rp) => JobPostingsResponse.fromJson(json.decode(rp.bodyString!)),
+      map: (rp) => JobPostingsResponse.fromJson(_page(rp)),
     );
   }
 
@@ -648,10 +818,7 @@ class ApiClient extends GetConnect {
           'bookmarked': bookmarked,
         }),
       ),
-      map: (rp) => [
-        for (final item in json.decode(rp.bodyString!) as List)
-          JobPosting.fromJson(item as Map<String, dynamic>),
-      ],
+      map: (rp) => _records(_jsonBody(rp)).map(JobPosting.fromJson).toList(),
     );
   }
 
@@ -660,14 +827,15 @@ class ApiClient extends GetConnect {
   ) async {
     return _send(
       () async => await get('/v1/job-postings/$jobPostingId'),
-      map: (rp) => JobPosting.fromJson(json.decode(rp.bodyString!)),
+      map: (rp) =>
+          JobPosting.fromJson(_record(_jsonBody(rp), expectedId: jobPostingId)),
     );
   }
 
   Future<RequestResult<bool>> toggleJobBookmark(int jobPostingId) async {
     return _send(
       () async => await post('/v1/job-bookmarks/$jobPostingId', null),
-      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
+      map: (rp) => _bookmarkState(rp, 'jobPostingId', jobPostingId),
     );
   }
 
@@ -716,9 +884,7 @@ class ApiClient extends GetConnect {
 
     return _send(
       () async => await get('/v1/volunteers?$query'),
-      map: (rp) => VolunteerProgramPage.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
-      ),
+      map: (rp) => VolunteerProgramPage.fromJson(_page(rp)),
     );
   }
 
@@ -728,9 +894,11 @@ class ApiClient extends GetConnect {
   ) {
     return _send(
       () async => await get('/v1/volunteers/$programId'),
-      map: (rp) => VolunteerProgramDetail.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
-      ),
+      map: (rp) {
+        final body = _jsonBody(rp) as Map<String, dynamic>;
+        _record(body['summary'], expectedId: programId);
+        return VolunteerProgramDetail.fromJson(body);
+      },
     );
   }
 
@@ -748,11 +916,8 @@ class ApiClient extends GetConnect {
           'size': size,
         }),
       ),
-      map: (rp) => [
-        for (final item in json.decode(rp.bodyString!) as List)
-          if (item is Map)
-            VolunteerOrganization.fromJson(Map<String, dynamic>.from(item)),
-      ],
+      map: (rp) =>
+          _records(_jsonBody(rp)).map(VolunteerOrganization.fromJson).toList(),
     );
   }
 
@@ -762,9 +927,13 @@ class ApiClient extends GetConnect {
   ) {
     return _send(
       () async => await get('/v1/volunteers/organizations/$organizationId'),
-      map: (rp) => VolunteerOrganizationDetail.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
-      ),
+      map: (rp) {
+        final body = _jsonBody(rp) as Map<String, dynamic>;
+        _record(body['organization'], expectedId: organizationId);
+        if (body['subscriptionId'] != null) _id(body['subscriptionId']);
+        _records(body['programs']);
+        return VolunteerOrganizationDetail.fromJson(body);
+      },
     );
   }
 
@@ -774,7 +943,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<bool>> toggleVolunteerBookmark(int programId) {
     return _send(
       () async => await post('/v1/volunteer-bookmarks/$programId', null),
-      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
+      map: (rp) => _bookmarkState(rp, 'programId', programId),
     );
   }
 
@@ -788,9 +957,7 @@ class ApiClient extends GetConnect {
         '/v1/volunteer-bookmarks',
         query: _cleanQuery({'cursor': cursor, 'size': size}),
       ),
-      map: (rp) => VolunteerProgramPage.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
-      ),
+      map: (rp) => VolunteerProgramPage.fromJson(_page(rp)),
     );
   }
 
@@ -811,6 +978,38 @@ class ApiClient extends GetConnect {
 
   // ---------- Subscription ----------
 
+  // The filter editor identifies conditions by their target. A missing target
+  // would merge distinct conditions into one key and later delete both.
+  static NotificationSubscription _subscription(Map<String, dynamic> row) {
+    final item = NotificationSubscription.fromJson(row);
+    switch (item.type) {
+      case NotificationSubscriptionType.eventKeyword:
+      case NotificationSubscriptionType.jobKeyword:
+      case NotificationSubscriptionType.volunteerKeyword:
+        if (row['keyword'] is! String || item.keyword!.trim().isEmpty) {
+          throw const FormatException('Missing keyword');
+        }
+      case NotificationSubscriptionType.eventHost:
+        _record(row['host']);
+      case NotificationSubscriptionType.eventType:
+        if (item.eventTypeCode == null) {
+          throw const FormatException('Missing event type');
+        }
+      case NotificationSubscriptionType.jobCompany:
+        _record(row['company']);
+      case NotificationSubscriptionType.volunteerOrganization:
+        _record(row['volunteerOrganization']);
+      case NotificationSubscriptionType.volunteerRegion:
+        if (item.region == null) throw const FormatException('Invalid region');
+    }
+    if (item.type.isVolunteer &&
+        row.containsKey('eligibility') &&
+        item.eligibility == null) {
+      throw const FormatException('Invalid eligibility');
+    }
+    return item;
+  }
+
   /// 맞춤 알림 조건 (/v1/subscriptions) - GET
   ///
   /// 봉사 조건도 함께 받는다. 서버가 나중에 새 종류를 더해도 그 조건만
@@ -828,23 +1027,17 @@ class ApiClient extends GetConnect {
         }),
       ),
       map: (rp) {
-        final body = rp.bodyString == null
-            ? rp.body
-            : json.decode(rp.bodyString!);
-        if (body is! List) return <NotificationSubscription>[];
-
         // The server also keeps kinds this app does not offer, made on the
         // web; they are left as they are rather than failing the list.
-        return [
-          for (final item in body.whereType<Map>())
-            if (NotificationSubscriptionType.fromServerValue(
-                  item['type']?.toString(),
-                ) !=
-                null)
-              NotificationSubscription.fromJson(
-                Map<String, dynamic>.from(item),
-              ),
-        ];
+        final rows = (_jsonBody(rp) as List).cast<Map<String, dynamic>>();
+        final known = rows.where(
+          (row) =>
+              NotificationSubscriptionType.fromServerValue(
+                row['type'] as String,
+              ) !=
+              null,
+        );
+        return _records(known.toList()).map(_subscription).toList();
       },
     );
   }
@@ -854,9 +1047,16 @@ class ApiClient extends GetConnect {
   ) async {
     return _send(
       () async => await post('/v1/subscriptions', draft.toCreateJson()),
-      map: (rp) => NotificationSubscription.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!)),
-      ),
+      map: (rp) {
+        final saved = _subscription(_record(_jsonBody(rp)));
+        if (saved.toDraft().key != draft.key ||
+            (draft.type.isVolunteer &&
+                (saved.eligibility ?? VolunteerEligibility.all) !=
+                    (draft.eligibility ?? VolunteerEligibility.all))) {
+          throw const FormatException('Unexpected subscription');
+        }
+        return saved;
+      },
     );
   }
 
@@ -884,9 +1084,7 @@ class ApiClient extends GetConnect {
           'size': size,
         }),
       ),
-      map: (rp) => CompanyPage.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
-      ),
+      map: (rp) => CompanyPage.fromJson(_page(rp)),
     );
   }
 
@@ -894,9 +1092,8 @@ class ApiClient extends GetConnect {
   Future<RequestResult<Company>> getCompanyDetail(int companyId) {
     return _send(
       () async => await get('/v1/companies/$companyId'),
-      map: (rp) => Company.fromJson(
-        Map<String, dynamic>.from(json.decode(rp.bodyString!) as Map),
-      ),
+      map: (rp) =>
+          Company.fromJson(_record(_jsonBody(rp), expectedId: companyId)),
     );
   }
 
@@ -904,17 +1101,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<List<Company>>> getBookmarkedCompanies() {
     return _send(
       () async => await get('/v1/companies/bookmarked'),
-      map: (rp) {
-        final body = rp.bodyString == null
-            ? rp.body
-            : json.decode(rp.bodyString!);
-        if (body is! List) return <Company>[];
-
-        return [
-          for (final item in body)
-            if (item is Map) Company.fromJson(Map<String, dynamic>.from(item)),
-        ];
-      },
+      map: (rp) => _records(_jsonBody(rp)).map(Company.fromJson).toList(),
     );
   }
 
@@ -922,7 +1109,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<bool>> toggleCompanyBookmark(int companyId) {
     return _send(
       () async => await post('/v1/company-bookmarks/$companyId', null),
-      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
+      map: (rp) => _bookmarkState(rp, 'companyId', companyId),
     );
   }
 
@@ -962,7 +1149,7 @@ class ApiClient extends GetConnect {
   Future<RequestResult<bool>> toggleBookmark(int eventId) async {
     return _send(
       () async => await post('/v1/bookmarks/$eventId', null),
-      map: (rp) => json.decode(rp.bodyString!)['isBookmarked'] as bool,
+      map: (rp) => _bookmarkState(rp, 'eventId', eventId),
     );
   }
 
@@ -1003,7 +1190,7 @@ class ApiClient extends GetConnect {
 
   static Object? _jsonBody(Response rp) {
     final text = rp.bodyString;
-    if (text == null || text.isEmpty) return null;
+    if (text == null || text.isEmpty) return rp.body;
     return json.decode(text);
   }
 
@@ -1028,7 +1215,17 @@ class ApiClient extends GetConnect {
       '/v1/assistant/messages',
       query: _cleanQuery({'before': before, 'size': size}),
     ),
-    map: (rp) => AssistantHistoryPage.fromJson(_jsonBody(rp)),
+    map: (rp) {
+      final body = _jsonBody(rp) as Map<String, dynamic>;
+      final items = _records(body['items'], key: 'turnId');
+      if (asBool(body['hasMore']) == true) {
+        final next = _id(body['nextBefore']);
+        if (items.isEmpty || (before != null && next >= before)) {
+          throw const FormatException('History did not advance');
+        }
+      }
+      return AssistantHistoryPage.fromJson(body);
+    },
   );
 
   /// AI 비서 답 멈추기 (/assistant/turns/{turnId}/cancel) - POST
@@ -1047,13 +1244,22 @@ class ApiClient extends GetConnect {
       'feedback': feedback,
       if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
     }),
-    map: (_) => true,
+    map: _noContent,
   );
 
   /// AI 비서 기억 목록 (/assistant/memories) - GET
   Future<RequestResult<AssistantMemories>> getAssistantMemories() => _send(
     () => get('/v1/assistant/memories'),
-    map: (rp) => AssistantMemories.fromJson(_jsonBody(rp)),
+    map: (rp) {
+      final body = _jsonBody(rp) as Map<String, dynamic>;
+      final items = _records(body['items']);
+      final memories = AssistantMemories.fromJson(body);
+      if (memories.items.length != items.length ||
+          asBool(body['enabled']) == null) {
+        throw const FormatException('Incomplete memories');
+      }
+      return memories;
+    },
   );
 
   /// AI 비서 기억 추가 (/assistant/memories) - POST (201)
@@ -1066,7 +1272,7 @@ class ApiClient extends GetConnect {
       'content': content,
     }),
     map: (rp) =>
-        AssistantMemory.fromJson(_jsonBody(rp)) ??
+        AssistantMemory.fromJson(_record(_jsonBody(rp))) ??
         (throw const FormatException('memory')),
   );
 
@@ -1081,22 +1287,24 @@ class ApiClient extends GetConnect {
       'content': ?content,
     }),
     map: (rp) =>
-        AssistantMemory.fromJson(_jsonBody(rp)) ??
+        AssistantMemory.fromJson(
+          _record(_jsonBody(rp), expectedId: memoryId),
+        ) ??
         (throw const FormatException('memory')),
   );
 
   /// AI 비서 기억 지우기 (/assistant/memories/{memoryId}) - DELETE (204)
   Future<RequestResult<bool>> deleteAssistantMemory(int memoryId) =>
-      _send(() => delete('/v1/assistant/memories/$memoryId'), map: (_) => true);
+      _send(() => delete('/v1/assistant/memories/$memoryId'), map: _noContent);
 
   /// AI 비서 기억 모두 지우기 (/assistant/memories) - DELETE (204)
   Future<RequestResult<bool>> deleteAllAssistantMemories() =>
-      _send(() => delete('/v1/assistant/memories'), map: (_) => true);
+      _send(() => delete('/v1/assistant/memories'), map: _noContent);
 
   /// AI 비서 기억 켜기·끄기 (/assistant/memories/settings) - PUT (204)
   Future<RequestResult<bool>> setAssistantMemoryEnabled(bool enabled) => _send(
     () => put('/v1/assistant/memories/settings', {'enabled': enabled}),
-    map: (_) => true,
+    map: _noContent,
   );
 
   static final _assistantWidgetId = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
@@ -1117,7 +1325,19 @@ class ApiClient extends GetConnect {
         'inputs': inputs,
         'deviceId': ?deviceId,
       }),
-      map: (rp) => asInt(asJsonMap(_jsonBody(rp))?['revision']) ?? 0,
+      map: (rp) {
+        // A synthetic revision of zero would drop the pending edit and
+        // let older input from another device overwrite it.
+        final body = _jsonBody(rp) as Map<String, dynamic>;
+        final revision = body['revision'];
+        if (revision is! int ||
+            revision <= 0 ||
+            (body.containsKey('turnId') && _id(body['turnId']) != turnId) ||
+            (body.containsKey('widgetId') && body['widgetId'] != widgetId)) {
+          throw const FormatException('Invalid widget save confirmation');
+        }
+        return revision;
+      },
     );
   }
 
@@ -1136,6 +1356,15 @@ class ApiClient extends GetConnect {
       map: (rp) => AssistantActionResult.fromJson(_jsonBody(rp), actionId),
     );
   }
+}
+
+class _RequestSession {
+  _RequestSession(this.account, this.memberId);
+
+  final (String?, int) account;
+  final int? memberId;
+  bool finished = false;
+  bool guestFallback = false;
 }
 
 /// Not an [Exception], which GetConnect would answer for as if the server
@@ -1160,7 +1389,11 @@ sealed class RequestResult<T> {}
 class RequestSuccess<T> extends RequestResult<T> {
   final T data;
 
-  RequestSuccess(this.data);
+  /// A signed-in user temporarily got a public answer. Its bookmark flags
+  /// must not overwrite the account's saved preview.
+  final bool guestFallback;
+
+  RequestSuccess(this.data, {this.guestFallback = false});
 }
 
 class RequestFail extends RequestResult<Never> {
@@ -1174,9 +1407,8 @@ class RequestFail extends RequestResult<Never> {
       try {
         serverFail = ServerFail.fromJson(json.decode(body));
       } catch (e, s) {
-        if (kDebugMode) print(e);
         serverFail = null;
-        FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
+        unawaited(reportError('Invalid API error (${e.runtimeType})', s));
       }
     } else {
       serverFail = null;

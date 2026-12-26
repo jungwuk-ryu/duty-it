@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -11,11 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 class _User extends Fake implements User {
-  _User(this.uid);
+  _User(this.uid, {this.token});
   @override
   final String uid;
+  final Future<String?>? token;
   @override
-  Future<String?> getIdToken([bool forceRefresh = false]) async => uid;
+  Future<String?> getIdToken([bool forceRefresh = false]) =>
+      token ?? Future.value(uid);
 }
 
 class _Auth extends AuthService {
@@ -30,6 +33,241 @@ class _Auth extends AuthService {
 }
 
 void main() {
+  group('profile updates', () {
+    const known = AppUser(
+      id: 1,
+      nickname: 'old',
+      alarmSettings: AlarmSettings(push: true),
+    );
+    const latest = {
+      'id': 1,
+      'autoAddBookmarkToCalendar': true,
+      'alarmSettings': {
+        'push': true,
+        'bookmark': null,
+        'calendar': true,
+        'marketing': null,
+      },
+    };
+    late Object loginProfile;
+    late AuthService auth;
+    late ApiClient api;
+    late Future<void> Function(HttpRequest) answer;
+    late User user;
+
+    setUp(() async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+      auth = Get.put<AuthService>(_Auth())..appUser = known;
+      addTearDown(Get.reset);
+      user = _User('A');
+      loginProfile = {'id': 1};
+      server.listen((request) async {
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/v1/auth/social') {
+          request.response.write(
+            jsonEncode({'accessToken': 'access', 'user': loginProfile}),
+          );
+        } else {
+          await answer(request);
+        }
+        await request.response.close();
+      });
+      api = ApiClient(currentFirebaseUser: () => user)..onInit();
+      expect(await api.loginAndRefreshToken(), isA<RequestSuccess>());
+    });
+
+    Future<RequestResult<AppUser>> edit() =>
+        api.updateUserSettings(known.alarmSettings.copyWith(bookmark: true));
+
+    test(
+      'partial settings preserve the cache and cannot be sent back',
+      () async {
+        expect(auth.appUser, known);
+        answer = (request) async {
+          expect(request.method, 'GET');
+          request.response.write('{"id":1,"alarmSettings":{"push":false}}');
+        };
+        await api.getCurrentUser();
+        expect(await edit(), isA<RequestFail>());
+        expect(auth.appUser, known);
+      },
+    );
+
+    test(
+      'only the edited switch changes and a stale read cannot revert it',
+      () async {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        const desired = AlarmSettings(
+          push: true,
+          bookmark: true,
+          calendar: true,
+        );
+        answer = (request) async {
+          if (request.method == 'GET') {
+            if (!started.isCompleted) {
+              started.complete();
+              await release.future;
+            }
+            request.response.write(jsonEncode(latest));
+            return;
+          }
+          expect(auth.appUser, known);
+          final sent = jsonDecode(await utf8.decoder.bind(request).join());
+          expect(sent, {
+            'autoAddBookmarkToCalendar': true,
+            'alarmSettings': desired.toJson(),
+          });
+          request.response.write(jsonEncode({'id': 1, ...sent as Map}));
+        };
+        final stale = api.getCurrentUser();
+        await started.future;
+        expect(await edit(), isA<RequestSuccess>());
+        release.complete();
+        expect(await stale, isA<RequestFail>());
+        expect(auth.appUser?.alarmSettings, desired);
+      },
+    );
+
+    test('a different account or member cannot receive the edit', () async {
+      answer = (request) async {
+        expect(request.method, 'GET');
+        request.response.write(jsonEncode({...latest, 'id': 2}));
+      };
+      expect(await edit(), isA<RequestFail>());
+      answer = (request) async {
+        expect(request.method, 'GET');
+        user = _User('B');
+        request.response.write(jsonEncode(latest));
+      };
+      expect(await edit(), isA<RequestFail>());
+    });
+
+    test(
+      'a 401 refresh cannot replay the edit for a different member',
+      () async {
+        var patches = 0;
+        answer = (request) async {
+          if (request.method == 'GET') {
+            request.response.write(jsonEncode(latest));
+          } else {
+            patches++;
+            loginProfile = {'id': 2};
+            request.response.statusCode = 401;
+          }
+        };
+        expect(await edit(), isA<RequestFail>());
+        expect(patches, 1);
+      },
+    );
+
+    test('a gateway page cannot confirm nickname and device changes', () async {
+      var body = '<html></html>';
+      answer = (request) async => request.response.write(body);
+      expect(await api.registerDevice('token'), isA<RequestFail>());
+      expect(await api.isNicknameAvailable('next'), isA<RequestFail>());
+      expect(await api.updateCurrentUserNickname('next'), isA<RequestFail>());
+      body = '';
+      expect(await api.registerDevice('token'), isA<RequestSuccess>());
+      expect(await api.isNicknameAvailable('next'), isA<RequestSuccess>());
+      body = '{"id":1,"nickname":"old"}';
+      expect(await api.updateCurrentUserNickname('next'), isA<RequestFail>());
+      body = '{"id":1,"nickname":"next"}';
+      expect(
+        await api.updateCurrentUserNickname('next'),
+        isA<RequestSuccess>(),
+      );
+    });
+  });
+
+  test('a token arriving after timeout cannot send the mutation', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+    Get.put<AuthService>(_Auth());
+    addTearDown(Get.reset);
+    final paths = <String>[];
+    server.listen((request) async {
+      paths.add(request.uri.path);
+      request.response.write(
+        request.uri.path == '/v1/auth/social'
+            ? '{"accessToken":"access","user":{"id":1}}'
+            : '{"isBookmarked":true}',
+      );
+      await request.response.close();
+    });
+    final token = Completer<String?>();
+    final user = _User('A', token: token.future);
+    final api = ApiClient(currentFirebaseUser: () => user)..onInit();
+    api.httpClient.timeout = const Duration(milliseconds: 30);
+    final delayed = await api.toggleBookmark(42) as RequestFail;
+    expect(delayed.response?.statusCode, HttpStatus.requestTimeout);
+    api.httpClient.timeout = const Duration(seconds: 15);
+    token.complete('id-token');
+    await api.loginAndRefreshToken();
+    final fresh = await api.toggleBookmark(1) as RequestSuccess<bool>;
+    expect(fresh.guestFallback, isFalse);
+    expect(paths, ['/v1/auth/social', '/v1/bookmarks/1']);
+  });
+
+  test(
+    'an invalid login cannot replace the profile or authorize deletion',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+      final auth = Get.put<AuthService>(_Auth())
+        ..appUser = const AppUser(id: 7);
+      addTearDown(Get.reset);
+      var body = '';
+      server.listen((request) async {
+        expect(request.uri.path, '/v1/auth/social');
+        request.response.write(body);
+        await request.response.close();
+      });
+      for (body in [
+        '{"accessToken":"access","user":{"id":1,"providerId":"B"}}',
+        '{"accessToken":"access","user":{"id":1.3}}',
+        '{"accessToken":" ","user":{"id":1}}',
+        '{"accessToken":"access","tokenType":"Other","user":{"id":1}}',
+      ]) {
+        final api = ApiClient(currentFirebaseUser: () => _User('A'))..onInit();
+        expect(await api.loginAndRefreshToken(), isA<RequestFail>());
+        expect(await api.withdrawUser(), isA<RequestFail>());
+        expect(auth.appUser?.id, 7);
+      }
+    },
+  );
+
+  test('withdrawal needs confirmation before Firebase deletion', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+    Get.put<AuthService>(_Auth());
+    addTearDown(Get.reset);
+    var status = HttpStatus.ok;
+    server.listen((request) async {
+      final response = request.response;
+      if (request.uri.path == '/v1/auth/social') {
+        response.write('{"accessToken":"access","user":{"id":1}}');
+      } else {
+        expect(request.headers.value('authorization'), 'Bearer access');
+        response.statusCode = status;
+        if (status != HttpStatus.noContent) response.write('<html></html>');
+      }
+      await response.close();
+    });
+    final api = ApiClient(currentFirebaseUser: () => _User('A'))..onInit();
+
+    for (status in [HttpStatus.ok, HttpStatus.accepted, HttpStatus.notFound]) {
+      expect(await api.withdrawUser(), isA<RequestFail>());
+    }
+    status = HttpStatus.noContent;
+    expect(await api.withdrawUser(), isA<RequestSuccess<void>>());
+  });
+
   group('a token for the assistant', () {
     late HttpServer server;
     late List<int> answers;
@@ -113,7 +351,11 @@ void main() {
           );
         } else {
           headers.add(request.headers.value(HttpHeaders.authorizationHeader));
-          response.write('{"isBookmarked":true}');
+          response.write(
+            request.uri.path == '/v2/events'
+                ? '{"content":[],"pageInfo":{"hasNext":false,"pageSize":0}}'
+                : '{"isBookmarked":true}',
+          );
         }
         await response.close();
       });
@@ -143,6 +385,24 @@ void main() {
       await api.toggleBookmark(7);
       expect(headers, [null]);
       expect(logins, [403]);
+    });
+
+    test('still allows public data but protects account state', () async {
+      await start(403);
+      expect(await api.withdrawUser(), isA<RequestFail>());
+      expect(await api.getEvents(bookmarked: true), isA<RequestFail>());
+      expect(
+        await api.getJobPostingsForCalendar(
+          year: 2026,
+          month: 12,
+          bookmarked: true,
+        ),
+        isA<RequestFail>(),
+      );
+      expect(headers, isEmpty);
+      final public = await api.getEvents() as RequestSuccess;
+      expect(public.guestFallback, isTrue);
+      expect(headers, [null]);
     });
   });
 
