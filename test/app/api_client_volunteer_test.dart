@@ -167,6 +167,15 @@ void main() {
     expect(card.copyWith(isBookmarked: false).isBookmarked, isFalse);
   });
 
+  test('a place leaves out the map button its posting has beside it', () {
+    expect(volunteerPlace('해솔요양원 지도보기'), '해솔요양원');
+    expect(volunteerPlace('본관 3층 지도 보기 '), '본관 3층');
+    expect(volunteerPlace('지도보기'), isNull);
+    expect(volunteerPlace('수요처 지도'), isNull);
+    expect(volunteerPlace('지도보기 체험관'), '지도보기 체험관');
+    expect(volunteerPlace(null), isNull);
+  });
+
   test('a detail reads its sessions, AI summary and DU-IT event', () async {
     final api = _Api(
       '{"summary":$_card,"address":"서울 종로구 대학로 101","phone":null,'
