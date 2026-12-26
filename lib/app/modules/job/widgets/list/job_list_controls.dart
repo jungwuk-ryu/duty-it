@@ -1,15 +1,13 @@
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
-import 'package:duty_it/app/widgets/category_tag.dart';
+import 'package:duty_it/app/widgets/filter_switch.dart';
 import 'package:duty_it/app/widgets/job_roster_cell.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/sort_menu.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// What the list below holds, its order, and the shifts it shows: the key to
@@ -33,13 +31,17 @@ class JobListControls extends StatelessWidget {
           AdaptiveFilterRow(
             children: [
               for (final shift in ShiftTime.values)
-                _ShiftSwitch(
-                  shift: shift,
+                FilterSwitch(
+                  label: shift.label,
+                  spoken: '${shift.label} 근무 공고',
                   isOn: filter.allowsShift(shift),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    controller.applyFilter(filter.togglingShift(shift));
-                  },
+                  leading: JobShiftBox(
+                    shift: shift,
+                    isFilled: filter.allowsShift(shift),
+                    size: 20,
+                  ),
+                  onTap: () =>
+                      controller.applyFilter(filter.togglingShift(shift)),
                 ),
               SortMenu(
                 selected: controller.sortingType,
@@ -77,41 +79,6 @@ class JobListControls extends StatelessWidget {
       careers.contains(JobCareerFilter.graduate)
           ? '대부분 간호사 면허가 나온 뒤에 지원할 수 있어요'
           : null,
-    );
-  }
-}
-
-class _ShiftSwitch extends StatelessWidget {
-  const _ShiftSwitch({
-    required this.shift,
-    required this.isOn,
-    required this.onTap,
-  });
-
-  final ShiftTime shift;
-  final bool isOn;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Semantics(
-      label: '${shift.label} 근무 공고',
-      toggled: isOn,
-      // Without it iOS reads a switch that cannot be used.
-      enabled: true,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: CategoryTag(
-        compact: true,
-        name: shift.label,
-        isSelected: isOn,
-        leading: JobShiftBox(shift: shift, isFilled: isOn, size: 20),
-        textColor: isOn ? colors.text : colors.muted,
-        backgroundColor: isOn ? colors.mutedSurface : colors.canvas,
-        borderColor: isOn ? colors.mutedSurface : colors.border,
-        onTap: onTap,
-      ),
     );
   }
 }
