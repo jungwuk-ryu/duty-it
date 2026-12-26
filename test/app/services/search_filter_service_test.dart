@@ -125,7 +125,7 @@ void main() {
   );
 
   test(
-    'falls back to default filter when cached payload shape is invalid',
+    'keeps valid conditions alongside an unreadable field',
     () async {
       final box = LocalBox(SearchFilterService.storageBoxName);
       await box.write('filter', {
@@ -138,7 +138,27 @@ void main() {
       final service = Get.find<SearchFilterService>();
       expect(service.filter.typeCodes, isEmpty);
       expect(service.filter.host, isNull);
-      expect(service.filter.showEnded, isTrue);
+      expect(service.filter.showEnded, isFalse);
+      expect(box.read<Map>('filter')?['typeCodes'], 'wrong-type');
     },
   );
+
+  test('invalid dates and hosts leave other filter choices intact', () async {
+    final box = LocalBox(SearchFilterService.storageBoxName);
+    final saved = {
+      'typeCodes': ['SEMINAR', 1],
+      'host': {'id': 'future'},
+      'eventDateFrom': 'unreadable',
+      'eventDateTo': '2026-12-01',
+      'recruitment': 'open',
+    };
+    await box.write('filter', saved);
+    final service = Get.put(SearchFilterService());
+    expect(service.filter.eventDateFrom, isNull);
+    expect(service.filter.eventDateTo, DateTime(2026, 12, 1));
+    expect(service.filter.host, isNull);
+    expect(service.filter.typeCodes, {'SEMINAR'});
+    expect(service.filter.recruitment, RecruitmentFilter.open);
+    expect(box.read('filter'), saved);
+  });
 }

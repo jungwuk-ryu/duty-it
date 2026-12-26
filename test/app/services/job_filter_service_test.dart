@@ -22,6 +22,41 @@ void main() {
 
   tearDown(Get.reset);
 
+  test('a retired service cannot overwrite newer choices', () async {
+    final old = Get.put(JobFilterService());
+    await Get.delete<JobFilterService>(force: true);
+    final active = Get.put(JobFilterService());
+    active.updateFilter(const JobFilter(shifts: {ShiftTime.day}));
+    old.resetFilter();
+
+    final box = LocalBox(JobFilterService.storageBoxName);
+    expect(box.read<Map>('filter')?['shifts'], ['day']);
+  });
+
+  test('unknown choices and fields survive unrelated changes', () async {
+    final box = LocalBox(JobFilterService.storageBoxName);
+    final saved = {
+      'careerFilters': ['entry', 'futureCareer'],
+      'workRegions': ['SEOUL', null, 'NEW_REGION'],
+      'employmentTypes': false,
+      'futureOption': 10,
+    };
+    await box.write('filter', saved);
+    final service = Get.put(JobFilterService());
+    expect(service.filter.careerFilters, {JobCareerFilter.entry});
+    expect(service.filter.workRegions, {WorkRegion.seoul});
+    expect(service.filter.employmentTypes, isEmpty);
+    expect(box.read('filter'), saved);
+
+    service.updateFilter(service.filter.copyWith(shifts: {ShiftTime.day}));
+    expect(box.read('filter'), {...saved, 'shifts': ['day']});
+    Get.reset();
+    final restored = Get.put(JobFilterService());
+    expect(restored.filter.shifts, {ShiftTime.day});
+    restored.resetFilter();
+    expect(box.hasData('filter'), isFalse);
+  });
+
   test('normalizes unsupported cached job filter values', () async {
     final box = LocalBox(JobFilterService.storageBoxName);
     await box.write('filter', {

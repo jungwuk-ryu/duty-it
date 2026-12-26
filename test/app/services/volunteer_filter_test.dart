@@ -83,23 +83,32 @@ void main() {
   });
 
   group('the service', () {
-    test('keeps the filter across launches', () async {
+    test('keeps the filter across immediate service restarts', () {
       final service = Get.put(VolunteerFilterService());
       service.updateFilter(picked);
-      await Future<void>.delayed(const Duration(milliseconds: 350));
       Get.reset();
       expect(Get.put(VolunteerFilterService()).filter, picked);
     });
 
-    test('drops a stored filter it cannot read', () async {
+    test('keeps an unreadable filter on disk', () async {
       await LocalBox(VolunteerFilterService.storageBoxName)
           .write('filter', 'not a filter');
       final service = Get.put(VolunteerFilterService());
       expect(service.filter, const VolunteerFilter());
       expect(
         LocalBox(VolunteerFilterService.storageBoxName).read('filter'),
-        isNull,
+        'not a filter',
       );
+    });
+
+    test('one changed field does not invalidate the entire filter', () async {
+      final box = LocalBox(VolunteerFilterService.storageBoxName);
+      final saved = {...picked.toJson(), 'online': 'unknown'};
+      await box.write('filter', saved);
+
+      final service = Get.put(VolunteerFilterService());
+      expect(service.filter, picked.copyWith(online: () => null));
+      expect(box.read('filter'), saved);
     });
 
     test('resets to the nursing-related default', () {

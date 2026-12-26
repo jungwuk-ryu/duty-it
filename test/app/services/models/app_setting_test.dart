@@ -1,5 +1,5 @@
-
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/models/app_setting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,7 +28,7 @@ void main() {
     expect(setting.value, 'popular');
   });
 
-  test('falls back to default when the persisted type does not match', () async {
+  test('keeps unrecognized data on disk when using a default', () async {
     final box = LocalBox(boxName);
     await box.write('include_device_events', 'true');
 
@@ -39,6 +39,27 @@ void main() {
     );
 
     expect(setting.value, isTrue);
-    expect(box.read('include_device_events'), isNull);
+    expect(box.read('include_device_events'), 'true');
+  });
+
+  test('an unknown calendar preference cannot expose device events', () async {
+    final box = LocalBox(AppSettingsService.storageBoxName);
+    await box.write('include_device_events', 'future');
+    final settings = AppSettingsService()..onInit();
+    expect(settings.includeDeviceEvents.value, isFalse);
+    expect(box.read('include_device_events'), 'future');
+  });
+
+  test('a service recreated immediately sees the latest setting', () {
+    AppSetting<String> consent() => AppSetting(
+      key: 'location_consent',
+      box: LocalBox(boxName),
+      defaultValue: '',
+    );
+
+    consent().value = 'v1 2026-12-21T08:30:00.000';
+    expect(consent().value, 'v1 2026-12-21T08:30:00.000');
+    consent().value = '';
+    expect(consent().value, isEmpty);
   });
 }

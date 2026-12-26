@@ -49,7 +49,7 @@ void main() {
     return Get.put(SearchFilterService());
   }
 
-  test('types removed from the server list leave the saved filter', () async {
+  test('types missing from the server list leave the active filter', () async {
     types.catalogRx.value = _list(['CONFERENCE', 'INTERNSHIP', 'ETC']);
     final service = await start({'SEMINAR', 'INTERNSHIP'});
     expect(service.filter.typeCodes, {'INTERNSHIP'});
@@ -77,6 +77,25 @@ void main() {
       service.typeQuery,
       const EventTypeQuery(['SEMINAR', 'INTERNSHIP'], exact: true),
     );
+  });
+
+  test('a temporary omission cannot erase the chosen type', () async {
+    types.catalogRx.value = _list(['SEMINAR', 'INTERNSHIP']);
+    final service = await start({'INTERNSHIP'});
+    types.catalogRx.value = _list(['SEMINAR']);
+    expect(service.filter.typeCodes, isEmpty);
+
+    service.updateFilter(service.filter.copyWith(showEnded: false));
+    final box = LocalBox(SearchFilterService.storageBoxName);
+    expect(box.read<Map>('filter')?['typeCodes'], ['INTERNSHIP']);
+    types.catalogRx.value = _list(['SEMINAR', 'INTERNSHIP']);
+    expect(service.filter.typeCodes, {'INTERNSHIP'});
+    expect(service.filter.showEnded, isFalse);
+
+    types.catalogRx.value = _list(['SEMINAR']);
+    service.resetFilter(false);
+    types.catalogRx.value = _list(['SEMINAR', 'INTERNSHIP']);
+    expect(service.filter.typeCodes, isEmpty);
   });
 
   test(

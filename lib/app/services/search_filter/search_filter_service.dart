@@ -1,12 +1,13 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
-import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/models/stored_filter.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:get/get.dart';
 
 class SearchFilterService extends GetxService {
   static final String storageBoxName = 'searchFilter';
+  StoredFilter? _stored;
 
   final Rx<SearchFilter> filterRx = SearchFilter().obs;
   SearchFilter get filter => filterRx.value;
@@ -20,37 +21,18 @@ class SearchFilterService extends GetxService {
   @override
   void onInit() {
     super.onInit();
+    _stored = StoredFilter(storageBoxName);
     final types = _types;
     if (types != null) {
       _typesWorker = ever(types.catalogRx, (_) => _followTypeList());
     }
-    var box = LocalBox(storageBoxName);
-    var json = box.read('filter');
-
-    if (json != null) {
-      try {
-        if (json is Map) {
-          filterRx.value = withoutVolunteering(
-            SearchFilter.fromJson(Map<String, dynamic>.from(json)),
-          );
-        } else {
-          box.remove('filter');
-        }
-      } catch (_) {
-        box.remove('filter');
-      }
-    }
-
-    filterRx.value = _withListedTypes(filter);
-
-    debounce(filterRx, (_) {
-      box.write('filter', filter.toJson());
-    }, time: Duration(milliseconds: 300));
+    filterRx.value = _restore();
   }
 
   @override
   void onClose() {
     _typesWorker?.dispose();
+    _stored = null;
     super.onClose();
   }
 
@@ -68,14 +50,18 @@ class SearchFilterService extends GetxService {
   }
 
   void updateFilter(SearchFilter filter) {
+    _stored?.save(this.filter.toJson(), filter.toJson());
     filterRx.value = _withListedTypes(filter);
   }
 
-  /// The server's type list changed: the chosen types it no longer has are
-  /// dropped, and chosen types make the lists read again, since what they
-  /// cover may have changed with it.
+  SearchFilter _restore() => _withListedTypes(
+    withoutVolunteering(_stored?.read(SearchFilter.fromJson) ?? filter),
+  );
+
+  /// A partial or older server list can hide a choice. Reapply it when
+  /// the type returns, without changing the saved filter on refresh.
   void _followTypeList() {
-    final next = _withListedTypes(filter);
+    final next = _restore();
     if (next != filter) {
       filterRx.value = next;
     } else if (filter.typeCodes.isNotEmpty) {
@@ -83,8 +69,7 @@ class SearchFilterService extends GetxService {
     }
   }
 
-  /// [filter] without the types the server's list no longer has: an
-  /// administrator removed them, and no event can have them. The built-in
+  /// [filter] without types missing from the server's list. The built-in
   /// list (before the first answer, or from a server without a list) never
   /// removes a choice.
   SearchFilter _withListedTypes(SearchFilter filter) {
@@ -121,8 +106,7 @@ class SearchFilterService extends GetxService {
   }
 
   void resetFilter(bool softReset) {
-    var newFilter = SearchFilter();
-
-    updateFilter(newFilter);
+    _stored?.reset();
+    filterRx.value = const SearchFilter();
   }
 }

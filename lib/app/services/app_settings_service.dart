@@ -35,12 +35,15 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> jobCareerAnswered;
 
   @override
-  void onInit() async {
+  void onInit() {
     super.onInit();
+    // A new installation can use the normal default. A failed read must
+    // not expose calendars the user may have chosen to hide.
+    const deviceEventsKey = 'include_device_events';
     includeDeviceEvents = AppSetting(
-      key: 'include_device_events',
+      key: deviceEventsKey,
       box: _box,
-      defaultValue: true,
+      defaultValue: _box.isAvailable && !_box.keys.contains(deviceEventsKey),
     );
     eventSortingType = AppSetting(
       key: 'event_sorting_type',

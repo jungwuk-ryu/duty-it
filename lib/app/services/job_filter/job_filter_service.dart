@@ -1,10 +1,11 @@
-import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/models/stored_filter.dart';
 import 'package:get/get.dart';
 
 class JobFilterService extends GetxService {
   static const String storageBoxName = 'jobFilter';
+  StoredFilter? _stored;
 
   final Rx<JobFilter> filterRx = const JobFilter().obs;
   JobFilter get filter => filterRx.value;
@@ -12,31 +13,20 @@ class JobFilterService extends GetxService {
   @override
   void onInit() {
     super.onInit();
-    final box = LocalBox(storageBoxName);
-    final json = box.read('filter');
+    final stored = _stored = StoredFilter(storageBoxName);
+    filterRx.value = _normalizeFilter(stored.read(JobFilter.fromJson));
+  }
 
-    if (json != null) {
-      try {
-        if (json is Map) {
-          filterRx.value = _normalizeFilter(
-            JobFilter.fromJson(Map<String, dynamic>.from(json)),
-          );
-          box.write('filter', filter.toJson());
-        } else {
-          box.remove('filter');
-        }
-      } catch (_) {
-        box.remove('filter');
-      }
-    }
-
-    debounce(filterRx, (_) {
-      box.write('filter', filter.toJson());
-    }, time: const Duration(milliseconds: 300));
+  @override
+  void onClose() {
+    _stored = null;
+    super.onClose();
   }
 
   void updateFilter(JobFilter filter) {
-    filterRx.value = _normalizeFilter(filter);
+    final next = _normalizeFilter(filter);
+    _stored?.save(this.filter.toJson(), next.toJson());
+    filterRx.value = next;
   }
 
   bool hasFilterChanges() {
@@ -48,7 +38,8 @@ class JobFilterService extends GetxService {
   }
 
   void resetFilter() {
-    updateFilter(const JobFilter());
+    _stored?.reset();
+    filterRx.value = const JobFilter();
   }
 
   JobFilter _normalizeFilter(JobFilter filter) {
