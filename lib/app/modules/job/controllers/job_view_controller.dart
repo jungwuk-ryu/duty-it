@@ -146,6 +146,13 @@ class JobViewController extends GetxController {
       isNearby && openedConditions == null && selectedTab == JobTab.job;
 
   final RxBool _locating = false.obs;
+  int _nearbyRevision = 0;
+
+  /// A filter opened with a copy of the current place must drop it too.
+  Worker onNearbyDisabled(VoidCallback callback) =>
+      ever(_nearbyOrigin, (place) {
+        if (place == null) callback();
+      });
 
   /// The phone is being asked where it is.
   bool get isLocating => _locating.value;
@@ -324,8 +331,10 @@ class JobViewController extends GetxController {
   Future<void> turnOnNearby() async {
     if (_locating.value || isClosed) return;
     final service = _nearbyService;
+    final revision = ++_nearbyRevision;
+    bool current() => !isClosed && revision == _nearbyRevision;
     if (!service.hasConsent) {
-      if (!await nearbyPrompts.askConsent() || isClosed) return;
+      if (!await nearbyPrompts.askConsent() || !current()) return;
       service.giveConsent();
     }
     _locating.value = true;
@@ -335,7 +344,7 @@ class JobViewController extends GetxController {
     } finally {
       if (!isClosed) _locating.value = false;
     }
-    if (isClosed) return;
+    if (!current() || !service.hasConsent) return;
     switch (result) {
       case NearbyLocated(:final origin):
         HapticFeedback.selectionClick();
@@ -344,7 +353,9 @@ class JobViewController extends GetxController {
           sort: isNearby ? _sortingType.value : JobSortingType.nearest,
         );
       case NearbyNotLocated(:final reason):
-        if (await nearbyPrompts.explain(reason) && !isClosed) {
+        if (await nearbyPrompts.explain(reason) &&
+            current() &&
+            service.hasConsent) {
           _turnOnWhenBackFromSettings();
         }
     }
@@ -374,7 +385,11 @@ class JobViewController extends GetxController {
 
   Future<void> _turnOnIfAllowedNow() async {
     if (isClosed || isNearby || !_nearbyService.hasConsent) return;
-    if (await _nearbyService.canLocateWithoutAsking() && !isClosed) {
+    final revision = _nearbyRevision;
+    if (await _nearbyService.canLocateWithoutAsking() &&
+        !isClosed &&
+        revision == _nearbyRevision &&
+        _nearbyService.hasConsent) {
       await turnOnNearby();
     }
   }
@@ -388,6 +403,10 @@ class JobViewController extends GetxController {
 
   /// Back to the whole list in the order it had before.
   void turnOffNearby() {
+    // This also cancels an initial fix that has not produced an origin yet.
+    _nearbyRevision++;
+    _backFromSettings?.dispose();
+    _backFromSettings = null;
     if (!isNearby) return;
     _showNearby(
       null,
@@ -432,9 +451,15 @@ class JobViewController extends GetxController {
   /// Asks the phone again quietly, keeping the place it had if it cannot.
   Future<void> _refreshNearby() async {
     if (!isNearby || _locating.value || !_nearbyService.hasConsent) return;
+    final revision = _nearbyRevision;
     _locating.value = true;
     try {
       final result = await _nearbyService.locate();
+      if (isClosed ||
+          revision != _nearbyRevision ||
+          !_nearbyService.hasConsent) {
+        return;
+      }
       if (result case NearbyLocated(:final origin) when isNearby) {
         _nearbyOrigin.value = origin;
       }
