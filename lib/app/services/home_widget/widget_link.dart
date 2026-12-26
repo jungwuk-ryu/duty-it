@@ -111,8 +111,14 @@ sealed class WidgetLink {
   /// Which widget, at which size, opened the app: `schedule_small`.
   static String? source(Uri uri) {
     if (uri.scheme != 'dutyit' || parse(uri) == null) return null;
-    final from = uri.queryParameters['from'];
-    return from != null && _source.hasMatch(from) ? from : null;
+    try {
+      final from = uri.queryParameters['from'];
+      return from != null && _source.hasMatch(from) ? from : null;
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
   }
 }
 

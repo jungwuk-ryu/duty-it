@@ -214,7 +214,6 @@ Future<void> _initDeepLinks() async {
     unawaited(reportError(error, stack));
   }
   final initialStr = initial?.toString();
-  if (initial != null) _handleUri(initial);
 
   final DateTime initTime = DateTime.now();
   bool skipped = false;
@@ -231,40 +230,25 @@ Future<void> _initDeepLinks() async {
       return;
     }
 
-    _handleUri(uri);
+    unawaited(_optional(() => _handleUri(uri)));
   }, onError: (Object error, StackTrace stack) => reportError(error, stack));
+  if (initial != null) await _handleUri(initial);
 }
 
-void _handleUri(Uri uri) {
+Future<void> _handleUri(Uri uri) async {
   if (HomeWidgetService.ensureRegistered().handleLink(uri)) return;
 
-  final eventId = eventIdFromDeepLink(uri);
-  if (eventId != null) {
-    unawaited(EventDeepLinkService.ensureRegistered().openEvent(eventId));
-    unawaited(
-      FirebaseAnalytics.instance.logEvent(
-        name: 'deep_link_event_detail',
-        parameters: {'id': eventId.toString()},
-      ),
-    );
-    return;
+  final link = eventLink(uri);
+  if (link == null) return;
+  if (link.inApp) {
+    unawaited(EventDeepLinkService.ensureRegistered().openEvent(link.id));
+  } else {
+    unawaited(WebPage.open(uri.toString()));
   }
-
-  // https://www.dutyit.net/visitEvent/123
-  if (uri.scheme == 'https' &&
-      uri.host.toLowerCase() == 'www.dutyit.net' &&
-      uri.pathSegments.isNotEmpty &&
-      uri.pathSegments.first == 'visitEvent') {
-    final id = uri.pathSegments.length > 1 ? uri.pathSegments[1] : null;
-    if (id != null && id.isNotEmpty) {
-      unawaited(WebPage.open(uri.toString()));
-      FirebaseAnalytics.instance.logEvent(
-        name: 'deep_link_visitEvent',
-        parameters: {'id': id},
-      );
-      return;
-    }
-  }
+  await FirebaseAnalytics.instance.logEvent(
+    name: link.inApp ? 'deep_link_event_detail' : 'deep_link_visitEvent',
+    parameters: {'id': link.id.toString()},
+  );
 }
 
 Future<void> _initFirebase() async {

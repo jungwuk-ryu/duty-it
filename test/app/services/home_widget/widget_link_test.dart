@@ -76,6 +76,8 @@ void main() {
     expect(source('dutyit://jobs/34?from=new_jobs_medium'), 'new_jobs_medium');
     expect(source('dutyit://events/12?from=schedule_lock'), 'schedule_lock');
     expect(source('dutyit://events/12?from=hq@example.com'), isNull);
+    expect(source('dutyit://events/12?from=%FF'), isNull);
+    expect(source('dutyit://jobs/34?from=%E0'), isNull);
     expect(source('dutyit://events/12'), isNull);
     expect(source('dutyit://settings?from=schedule_small'), isNull);
     expect(
