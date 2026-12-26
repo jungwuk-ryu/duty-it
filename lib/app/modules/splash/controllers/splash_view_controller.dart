@@ -9,10 +9,8 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:get/get.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 class SplashViewController extends GetxController {
-  static const String appInfoBoxName = "appInfo";
   static final List<String> storageBoxNames = List.unmodifiable([
     AppSettingsService.storageBoxName,
     AuthService.storageBoxName,
@@ -20,7 +18,6 @@ class SplashViewController extends GetxController {
     JobFilterService.storageBoxName,
     VolunteerFilterService.storageBoxName,
     HomeViewCache.boxName,
-    appInfoBoxName,
     CalendarService.registeredEventsBoxName,
     EventTypeCatalogService.storageBoxName,
   ]);
@@ -30,16 +27,11 @@ class SplashViewController extends GetxController {
     super.onReady();
     final arguments = Get.arguments;
 
-    var results = await Future.wait([
-      PackageInfo.fromPlatform(),
+    await Future.wait([
       ...storageBoxNames.map(LocalBox.init),
-      Future.delayed(Duration(seconds: 1)),
+      Future<void>.delayed(const Duration(seconds: 1)),
     ]);
     if (isClosed) return;
-    PackageInfo packageInfo = results[0];
-    LocalBox appInfoBox = LocalBox(appInfoBoxName);
-    //String? oldVersion = appInfoBox.read('old_version');
-    appInfoBox.write('old_version', packageInfo.version);
 
     Get.offAllNamed(Routes.MAIN, arguments: arguments);
   }

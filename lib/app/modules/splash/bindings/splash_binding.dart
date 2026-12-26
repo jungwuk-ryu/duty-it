@@ -1,4 +1,5 @@
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/push_token_service.dart';
@@ -15,7 +16,11 @@ class SplashBinding extends Bindings {
     }
     final api = Get.put(ApiClient(), permanent: true);
     if (!Get.isRegistered<PushTokenService>()) {
-      Get.put(PushTokenService.firebase(api), permanent: true);
+      try {
+        Get.put(PushTokenService.firebase(api), permanent: true);
+      } catch (error, stack) {
+        reportError(error, stack);
+      }
     }
     Get.put<SplashViewController>(SplashViewController());
   }
