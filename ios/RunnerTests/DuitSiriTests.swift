@@ -16,6 +16,36 @@ final class DuitSiriTests: XCTestCase {
   // 2026-12-15 is a Tuesday.
   private var now: Date { seoul(2026, 12, 15, 10) }
 
+  func testBookmarkTargetsUseExactIDsAndExplicitStates() {
+    XCTAssertEqual(DuitJSON.int(" 42 "), 42)
+    XCTAssertEqual(DuitJSON.int(42.0), 42)
+    XCTAssertNil(DuitJSON.int(42.5))
+    XCTAssertNil(DuitJSON.int(true))
+    XCTAssertNil(DuitJSON.int(NSNumber(value: UInt64.max)))
+    XCTAssertEqual(DuitJSON.bookmarkState(["id": 42, "isBookmarked": false], for: 42), false)
+    XCTAssertNil(DuitJSON.bookmarkState(["id": 42], for: 42))
+    XCTAssertNil(DuitJSON.bookmarkState(["isBookmarked": false], for: 42))
+    XCTAssertNil(DuitJSON.bookmarkState(["id": 43, "isBookmarked": true], for: 42))
+    XCTAssertNil(DuitJSON.bookmarkState(["id": 42.5, "isBookmarked": true], for: 42))
+    XCTAssertNil(DuitJSON.bookmarkState(["id": 42, "isBookmarked": "true"], for: 42))
+    XCTAssertNil(DuitJSON.bookmarkState(["id": 42, "isBookmarked": 1], for: 42))
+    for key in ["eventId", "jobPostingId"] {
+      XCTAssertEqual(
+        DuitJSON.bookmarkState(["isBookmarked": true], for: 42, toggleKey: key), true)
+      XCTAssertEqual(
+        DuitJSON.bookmarkState([key: "42", "isBookmarked": false], for: 42, toggleKey: key), false)
+      XCTAssertNil(DuitJSON.bookmarkState([key: 43, "isBookmarked": true], for: 42, toggleKey: key))
+    }
+  }
+
+  func testSpotlightDoesNotReplaceBookmarksFromPartialOrUnknownPages() {
+    XCTAssertEqual(DuitJSON.bookmarkPage(["content": [1, 2]], decode: DuitJSON.int), [1, 2])
+    XCTAssertEqual(DuitJSON.bookmarkPage([1, 2], decode: DuitJSON.int), [1, 2])
+    XCTAssertEqual(DuitJSON.bookmarkPage(["content": []], decode: DuitJSON.int), [])
+    XCTAssertNil(DuitJSON.bookmarkPage(["items": []], decode: DuitJSON.int))
+    XCTAssertNil(DuitJSON.bookmarkPage(["content": [1, 2.5]], decode: DuitJSON.int))
+  }
+
   func testTimesWithoutAnOffsetAreKoreanWallTime() {
     XCTAssertEqual(DuitTime.parse("2026-12-20T14:00:00"), seoul(2026, 12, 20, 14))
     XCTAssertEqual(DuitTime.parse("2026-12-20 14:00"), seoul(2026, 12, 20, 14))

@@ -214,6 +214,7 @@ actor DuitServer {
 
     var bearer: String?
     if let uid { bearer = try await token(for: uid, refresh: false, access: access) }
+    if uid != nil, generation != DuitAccount.generation { throw DuitSiriError.accountChanged }
 
     var (data, response) = try await load(
       makeRequest(method, base: base, path: path, query: query, body: body, bearer: bearer))
@@ -221,6 +222,7 @@ actor DuitServer {
       // The server token expired: sign in again once, as the app does.
       token = nil
       bearer = try await token(for: uid, refresh: true, access: access)
+      guard generation == DuitAccount.generation else { throw DuitSiriError.accountChanged }
       (data, response) = try await load(
         makeRequest(method, base: base, path: path, query: query, body: body, bearer: bearer))
     }
@@ -381,6 +383,11 @@ extension DuitServer {
     if let to = query.to { items.append(("eventDateTo", DuitFormat.isoDate(to))) }
     let body = try await json(
       "GET", "/v2/events", query: items, access: query.bookmarked ? .required : .optional)
+    if query.bookmarked {
+      guard let page = DuitJSON.bookmarkPage(body, decode: DuitEvent.init(json:))
+      else { throw DuitSiriError.unavailable }
+      return page
+    }
     return DuitJSON.list(body).compactMap(DuitEvent.init(json:))
   }
 
@@ -388,20 +395,21 @@ extension DuitServer {
   /// Ask with [access] `.required` when its bookmark must be the account's.
   func event(id: Int, access: Access = .optional) async throws -> DuitEvent? {
     do {
-      guard
-        let event = DuitEvent(json: try await json("GET", "/v2/events/\(id)", access: access)),
-        event.status != "PENDING"
-      else { return nil }
-      return event
+      let body = try await json("GET", "/v2/events/\(id)", access: access)
+      guard let event = DuitEvent(json: body), event.id == id,
+        access != .required || DuitJSON.bookmarkState(body, for: id) != nil
+      else { throw DuitSiriError.unavailable }
+      return event.status == "PENDING" ? nil : event
     } catch DuitSiriError.notFound {
       return nil
     }
   }
 
   /// `POST /v1/bookmarks/{id}` toggles; the answer is the state it left.
-  func toggleEventBookmark(id: Int) async throws -> Bool {
+  func toggleEventBookmark(id: Int, account: Int) async throws -> Bool {
+    guard account == DuitAccount.generation else { throw DuitSiriError.accountChanged }
     let body = try await json("POST", "/v1/bookmarks/\(id)", access: .required)
-    guard let state = DuitJSON.bool(DuitJSON.object(body)?["isBookmarked"]) else {
+    guard let state = DuitJSON.bookmarkState(body, for: id, toggleKey: "eventId") else {
       throw DuitSiriError.unavailable
     }
     return state
@@ -432,21 +440,30 @@ extension DuitServer {
     }
     let body = try await json(
       "GET", "/v1/job-postings", query: items, access: query.bookmarked ? .required : .optional)
+    if query.bookmarked {
+      guard let page = DuitJSON.bookmarkPage(body, decode: DuitJobPosting.init(json:))
+      else { throw DuitSiriError.unavailable }
+      return page
+    }
     return DuitJSON.list(body).compactMap(DuitJobPosting.init(json:))
   }
 
   func jobPosting(id: Int, access: Access = .optional) async throws -> DuitJobPosting? {
     do {
-      return DuitJobPosting(
-        json: try await json("GET", "/v1/job-postings/\(id)", access: access))
+      let body = try await json("GET", "/v1/job-postings/\(id)", access: access)
+      guard let posting = DuitJobPosting(json: body), posting.id == id,
+        access != .required || DuitJSON.bookmarkState(body, for: id) != nil
+      else { throw DuitSiriError.unavailable }
+      return posting
     } catch DuitSiriError.notFound {
       return nil
     }
   }
 
-  func toggleJobBookmark(id: Int) async throws -> Bool {
+  func toggleJobBookmark(id: Int, account: Int) async throws -> Bool {
+    guard account == DuitAccount.generation else { throw DuitSiriError.accountChanged }
     let body = try await json("POST", "/v1/job-bookmarks/\(id)", access: .required)
-    guard let state = DuitJSON.bool(DuitJSON.object(body)?["isBookmarked"]) else {
+    guard let state = DuitJSON.bookmarkState(body, for: id, toggleKey: "jobPostingId") else {
       throw DuitSiriError.unavailable
     }
     return state
