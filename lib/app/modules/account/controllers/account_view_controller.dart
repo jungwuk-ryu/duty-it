@@ -23,6 +23,10 @@ class AccountViewController extends GetxController {
 
   AppUser? get _user => _leavingUser.value ?? _authService.appUser;
 
+  // A member who rejoins can have the same Firebase UID and a new profile.
+  (String?, int?) get _account =>
+      (_authService.profileUid, _authService.appUser?.id);
+
   @override
   void onInit() {
     super.onInit();
@@ -68,6 +72,7 @@ class AccountViewController extends GetxController {
   }
 
   Future<void> logout() async {
+    final account = _account;
     showDialog<void>(
       context: Get.context!,
       barrierColor: Colors.black.withValues(alpha: .32),
@@ -75,7 +80,7 @@ class AccountViewController extends GetxController {
         title: '로그아웃할까요?',
         content: '로그아웃하면 이 기기로 알림이 오지 않아요.',
         actionText: '로그아웃',
-        action: () => _leave(() async {
+        action: () => _leave(account, () async {
           await _authService.logout();
           AppUtils.resetApp();
           return true;
@@ -85,6 +90,7 @@ class AccountViewController extends GetxController {
   }
 
   Future<void> withdraw() async {
+    final account = _account;
     showDialog<void>(
       context: Get.context!,
       barrierColor: Colors.black.withValues(alpha: .32),
@@ -92,7 +98,7 @@ class AccountViewController extends GetxController {
         title: '정말 탈퇴할까요?',
         content: '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요.',
         actionText: '탈퇴하기',
-        action: () => _leave(() async {
+        action: () => _leave(account, () async {
           final success = await _authService.withdraw();
           if (success) AppUtils.resetApp();
           return success;
@@ -104,11 +110,23 @@ class AccountViewController extends GetxController {
   /// Runs [change], which logs the account out of the app, with its profile
   /// kept on screen. One that does not go through lets the profile follow the
   /// account again.
-  Future<bool> _leave(Future<bool> Function() change) async {
+  Future<bool> _leave(
+    (String?, int?) account,
+    Future<bool> Function() change,
+  ) async {
+    if (isClosed || _authService.isClosed) return false;
+    if (account != _account) {
+      AppUtils.back();
+      AppUtils.showSnackBar('계정이 변경됐어요. 다시 확인해 주세요.');
+      return false;
+    }
     _leavingUser.value = _authService.appUser;
     var done = false;
     try {
       return done = await change();
+    } catch (_) {
+      AppUtils.showSnackBar('계정 변경을 완료하지 못했어요. 다시 시도해 주세요.');
+      return false;
     } finally {
       if (!done) _leavingUser.value = null;
     }

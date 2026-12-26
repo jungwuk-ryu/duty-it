@@ -4,15 +4,66 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/push_token_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../helpers/fake_firebase_auth.dart';
 
+class _Auth extends FakeFirebaseAuth {
+  final signOuts = <String?>[];
+  bool failSignOut = false;
+  bool failListen = false;
+
+  @override
+  Stream<User?> authStateChanges() {
+    if (failListen) throw StateError('auth plugin unavailable');
+    return super.authStateChanges();
+  }
+
+  @override
+  Future<void> signOut() async {
+    signOuts.add(currentUser?.uid);
+    if (failSignOut) throw StateError('sign-out unavailable');
+    signInAs(null);
+  }
+}
+
+class _User extends Fake implements User {
+  _User(this.uid, this.onDelete);
+
+  @override
+  final String uid;
+  final Future<void> Function() onDelete;
+
+  @override
+  Future<void> delete() => onDelete();
+}
+
+class _Api extends ApiClient {
+  final started = Completer<void>();
+  final answer = Completer<RequestResult<void>>();
+  bool invalidated = false;
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  Future<RequestResult<void>> withdrawUser() {
+    started.complete();
+    return answer.future;
+  }
+
+  @override
+  void invalidateSession() => invalidated = true;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const authBoxName = 'authServiceTestBox';
-  late FakeFirebaseAuth auth;
+  late _Auth auth;
 
   setUpAll(() async {
     await LocalBox.init(authBoxName);
@@ -20,13 +71,205 @@ void main() {
 
   setUp(() async {
     Get.reset();
-    auth = FakeFirebaseAuth()..signInAs('A');
+    auth = _Auth()..signInAs('A');
     await LocalBox(authBoxName).erase();
   });
 
   tearDown(() async {
     Get.reset();
     await auth.changes.close();
+  });
+
+  test('retry after a failed auth listener uses the current account', () async {
+    await LocalBox(
+      authBoxName,
+    ).write('app_user', {'uid': 'A', 'profile': const AppUser(id: 1).toJson()});
+    final service = AuthService(
+      firebaseAuth: auth,
+      storageFactory: (_) => LocalBox(authBoxName),
+      analyticsUserIdSetter: (_) async {},
+    );
+    auth.failListen = true;
+    expect(() => Get.put(service, permanent: true), throwsStateError);
+    auth
+      ..failListen = false
+      ..signInAs('B');
+    final active = Get.find<AuthService>();
+    expect(active.profileUid, 'B');
+    expect(active.appUser, isNull);
+    auth.signInAs('C');
+    expect(active.profileUid, 'C');
+  });
+
+  group('leaving an account', () {
+    late AuthService service;
+    late _Api api;
+    late List<String> deleted;
+
+    setUp(() {
+      deleted = [];
+      auth.currentUser = _User('A', () async {
+        deleted.add('A');
+        auth.signInAs(null);
+      });
+      Get.put<ApiClient>(api = _Api());
+      service = Get.put(
+        AuthService(
+          firebaseAuth: auth,
+          storageFactory: (_) => LocalBox(authBoxName),
+          analyticsUserIdSetter: (_) async {},
+        ),
+      )..appUser = const AppUser(id: 1);
+    });
+
+    void switchAccount() {
+      auth.currentUser = _User('B', () async => deleted.add('B'));
+      auth.changes.add(auth.currentUser);
+      service.appUser = const AppUser(id: 2);
+    }
+
+    test('a switch before the DELETE cancels withdrawal', () async {
+      final result = service.withdraw();
+      switchAccount();
+      expect(await result, isFalse);
+      expect(api.started.isCompleted, isFalse);
+      expect(service.appUser?.id, 2);
+    });
+
+    test(
+      'rejoining during device removal cancels DELETE and resumes push',
+      () async {
+        final registrations = <int?>[];
+        Get.put(
+          PushTokenService(
+            currentUid: () => auth.currentUser?.uid,
+            authChanges: const Stream.empty(),
+            tokenChanges: const Stream.empty(),
+            loadToken: () async => 'token',
+            register: (_) async {
+              registrations.add(service.appUser?.id);
+              return true;
+            },
+            unregister: (_) async {
+              service.appUser = const AppUser(id: 2);
+              return true;
+            },
+            deleteToken: () async {},
+          ),
+        );
+        await pumpEventQueue();
+        api.answer.complete(RequestSuccess<void>(null));
+        expect(await service.withdraw(), isFalse);
+        await pumpEventQueue();
+        expect(registrations, [1, 2]);
+        expect(api.started.isCompleted, isFalse);
+        expect(service.appUser?.id, 2);
+        expect(deleted, isEmpty);
+      },
+    );
+
+    test(
+      'a late DELETE never removes a new membership on the same UID',
+      () async {
+        final result = service.withdraw();
+        await api.started.future;
+        service.appUser = const AppUser(id: 2);
+        api.answer.complete(RequestSuccess<void>(null));
+        expect(await result, isFalse);
+        expect(api.invalidated, isFalse);
+        expect(deleted, isEmpty);
+        expect(service.appUser?.id, 2);
+      },
+    );
+
+    test(
+      'a failed native delete leaves a replacement membership alone',
+      () async {
+        auth.currentUser = _User('A', () async {
+          service.appUser = const AppUser(id: 2);
+          throw StateError('native delete failed');
+        });
+        api.answer.complete(RequestSuccess<void>(null));
+        expect(await service.withdraw(), isFalse);
+        expect(auth.signOuts, isEmpty);
+        expect(service.appUser?.id, 2);
+      },
+    );
+
+    test('a late success cannot delete or clear the next account', () async {
+      final result = service.withdraw();
+      await api.started.future;
+      switchAccount();
+      api.answer.complete(RequestSuccess<void>(null));
+      expect(await result, isFalse);
+      expect(api.invalidated, isFalse);
+      expect(deleted, isEmpty);
+      expect(auth.signOuts, isEmpty);
+      expect(service.appUser?.id, 2);
+    });
+
+    test('failure to delete cannot sign out a different user', () async {
+      auth.currentUser = _User('A', () async {
+        switchAccount();
+        throw StateError('native delete failed');
+      });
+      api.answer.complete(RequestSuccess<void>(null));
+      expect(await service.withdraw(), isFalse);
+      expect(auth.signOuts, isEmpty);
+      expect(service.appUser?.id, 2);
+    });
+
+    test('a failed Firebase delete signs out the original account', () async {
+      auth.currentUser = _User('A', () async => throw StateError('denied'));
+      api.answer.complete(RequestSuccess<void>(null));
+      expect(await service.withdraw(), isTrue);
+      expect(auth.signOuts, ['A']);
+      expect(service.appUser, isNull);
+    });
+
+    test(
+      'a failed sign-out after withdrawal retires the old profile',
+      () async {
+        auth.currentUser = _User('A', () async => throw StateError('denied'));
+        auth.failSignOut = true;
+        api.answer.complete(RequestSuccess<void>(null));
+        expect(await service.withdraw(), isFalse);
+        expect(auth.signOuts, ['A']);
+        expect(service.appUser, isNull);
+        expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
+        expect(await service.withdraw(), isFalse);
+      },
+    );
+
+    test('an unconfirmed withdrawal leaves the member signed in', () async {
+      api.answer.complete(RequestFail(null));
+      expect(await service.withdraw(), isFalse);
+      expect(api.invalidated, isFalse);
+      expect(deleted, isEmpty);
+      expect(service.appUser?.id, 1);
+    });
+
+    test('withdrawal completes without replaying a sign-out event', () async {
+      api.answer.complete(RequestSuccess<void>(null));
+      expect(await service.withdraw(), isTrue);
+      expect(api.invalidated, isTrue);
+      expect(deleted, ['A']);
+      expect(service.appUser, isNull);
+    });
+
+    test('a switch during logout leaves the next account signed in', () async {
+      final action = service.logout();
+      switchAccount();
+      await expectLater(action, throwsStateError);
+      expect(auth.signOuts, isEmpty);
+      expect(service.appUser?.id, 2);
+    });
+
+    test('logout completes without replaying a sign-out event', () async {
+      await service.logout();
+      expect(auth.signOuts, ['A']);
+      expect(service.appUser, isNull);
+    });
   });
 
   test('loads app user when login state is true and cache is empty', () async {
@@ -110,6 +353,31 @@ void main() {
     expect(service.getLastUsedProvider(), SocialProvider.google);
   });
 
+  test(
+    'a malformed cache cannot select a provider or truncate a member ID',
+    () async {
+      auth.signInAs('A', provider: 'apple.com');
+      final box = LocalBox(authBoxName);
+      await box.write('last_used_provider', 1);
+      await box.write('app_user', {
+        'uid': 'A',
+        'profile': {'id': 42.5},
+      });
+      final service = Get.put(
+        AuthService(
+          firebaseAuth: auth,
+          storageFactory: (_) => box,
+          analyticsUserIdSetter: (_) async {},
+          currentUserLoader: () async => RequestSuccess(const AppUser(id: 7)),
+        ),
+      );
+
+      expect(service.getLastUsedProvider(), SocialProvider.apple);
+      expect(service.appUser, isNull);
+      expect((await service.ensureAppUserLoaded())?.id, 7);
+    },
+  );
+
   test('restores the shared member ID from an authenticated cache', () async {
     await LocalBox(authBoxName).write('app_user', {
       'uid': 'A',
@@ -133,9 +401,8 @@ void main() {
   test(
     'clears a persisted Analytics ID for a guest with a stale cache',
     () async {
-      await LocalBox(
-        authBoxName,
-      ).write('app_user', const AppUser(id: 42).toJson());
+      await LocalBox(authBoxName)
+          .write('app_user', const AppUser(id: 42).toJson());
       final ids = <String?>[];
       final service = Get.put(
         AuthService(
@@ -181,42 +448,39 @@ void main() {
     },
   );
 
-  test(
-    'account switch starts a fresh profile load without waiting for the previous uid',
-    () async {
-      final pendingA = Completer<RequestResult<AppUser>>();
-      final pendingB = Completer<RequestResult<AppUser>>();
-      final ids = <String?>[];
-      var loads = 0;
-      final service = Get.put(
-        AuthService(
-          firebaseAuth: auth,
-          currentUserLoader: () =>
-              ++loads == 1 ? pendingA.future : pendingB.future,
-          storageFactory: (_) => LocalBox(authBoxName),
-          analyticsUserIdSetter: (id) async => ids.add(id),
-        ),
-      );
+  test('account switch starts a fresh profile load without waiting for the previous uid', () async {
+    final pendingA = Completer<RequestResult<AppUser>>();
+    final pendingB = Completer<RequestResult<AppUser>>();
+    final ids = <String?>[];
+    var loads = 0;
+    final service = Get.put(
+      AuthService(
+        firebaseAuth: auth,
+        currentUserLoader: () =>
+            ++loads == 1 ? pendingA.future : pendingB.future,
+        storageFactory: (_) => LocalBox(authBoxName),
+        analyticsUserIdSetter: (id) async => ids.add(id),
+      ),
+    );
 
-      final old = service.ensureAppUserLoaded();
-      auth.signInAs('B');
-      final current = service.ensureAppUserLoaded();
-      expect(loads, 2);
-      pendingA.complete(RequestSuccess(const AppUser(id: 42)));
-      expect(await old, isNull);
-      expect(service.appUser, isNull);
-      expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
-      pendingB.complete(RequestSuccess(const AppUser(id: 84)));
-      expect((await current)?.id, 84);
-      expect(ids, [null, '84']);
-      final saved = LocalBox(authBoxName).read('app_user');
-      expect(saved['uid'], 'B');
-      expect(saved['profile']['id'], 84);
-      auth.signInAs(null);
-      expect(service.appUser, isNull);
-      expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
-    },
-  );
+    final old = service.ensureAppUserLoaded();
+    auth.signInAs('B');
+    final current = service.ensureAppUserLoaded();
+    expect(loads, 2);
+    pendingA.complete(RequestSuccess(const AppUser(id: 42)));
+    expect(await old, isNull);
+    expect(service.appUser, isNull);
+    expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
+    pendingB.complete(RequestSuccess(const AppUser(id: 84)));
+    expect((await current)?.id, 84);
+    expect(ids, [null, '84']);
+    final saved = LocalBox(authBoxName).read('app_user');
+    expect(saved['uid'], 'B');
+    expect(saved['profile']['id'], 84);
+    auth.signInAs(null);
+    expect(service.appUser, isNull);
+    expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
+  });
 
   test(
     'cached profile reads recheck the account after a delayed analytics call',
@@ -318,6 +582,32 @@ void main() {
       service.appUser = null;
       await service.syncAnalyticsUserId();
       expect(ids.last, isNull);
+    },
+  );
+
+  test(
+    'a hung Analytics call releases startup and keeps native order',
+    () async {
+      final delay = Completer<void>();
+      final ids = <String?>[];
+      final service = Get.put(
+        AuthService(
+          firebaseAuth: auth,
+          storageFactory: (_) => LocalBox(authBoxName),
+          analyticsUserIdSetter: (id) async {
+            if (id == null) await delay.future;
+            ids.add(id);
+          },
+        ),
+      );
+      await service.syncAnalyticsUserId().timeout(const Duration(seconds: 5));
+
+      service.appUser = const AppUser(id: 42);
+      await Future<void>.delayed(Duration.zero);
+      expect(ids, isEmpty);
+      delay.complete();
+      await service.syncAnalyticsUserId();
+      expect(ids, [null, '42']);
     },
   );
 
