@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../helpers/fake_firebase_auth.dart';
 
@@ -15,13 +15,13 @@ void main() {
   late FakeFirebaseAuth auth;
 
   setUpAll(() async {
-    await GetStorage.init(authBoxName);
+    await LocalBox.init(authBoxName);
   });
 
   setUp(() async {
     Get.reset();
     auth = FakeFirebaseAuth()..signInAs('A');
-    await GetStorage(authBoxName).erase();
+    await LocalBox(authBoxName).erase();
   });
 
   tearDown(() async {
@@ -38,7 +38,7 @@ void main() {
           return RequestSuccess(AppUser(id: 1, nickname: '듀잇'));
         },
         firebaseAuth: auth,
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (_) async {},
       ),
     );
@@ -60,7 +60,7 @@ void main() {
           return RequestSuccess(const AppUser(id: 7));
         },
         firebaseAuth: auth,
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (_) async {},
       ),
     );
@@ -84,7 +84,7 @@ void main() {
           return RequestSuccess(const AppUser(id: 3));
         },
         firebaseAuth: auth..signInAs(null),
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (_) async {},
       ),
     );
@@ -100,18 +100,18 @@ void main() {
     final service = Get.put(
       AuthService(
         firebaseAuth: auth,
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (_) async {},
       ),
     );
     expect(service.getLastUsedProvider(), SocialProvider.apple);
 
-    await GetStorage(authBoxName).write('last_used_provider', 'google');
+    await LocalBox(authBoxName).write('last_used_provider', 'google');
     expect(service.getLastUsedProvider(), SocialProvider.google);
   });
 
   test('restores the shared member ID from an authenticated cache', () async {
-    await GetStorage(authBoxName).write('app_user', {
+    await LocalBox(authBoxName).write('app_user', {
       'uid': 'A',
       'profile': const AppUser(id: 42, email: 'private@example.test').toJson(),
     });
@@ -119,7 +119,7 @@ void main() {
     final service = Get.put(
       AuthService(
         firebaseAuth: auth,
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (id) async {
           ids.add(id);
         },
@@ -133,14 +133,14 @@ void main() {
   test(
     'clears a persisted Analytics ID for a guest with a stale cache',
     () async {
-      await GetStorage(
+      await LocalBox(
         authBoxName,
       ).write('app_user', const AppUser(id: 42).toJson());
       final ids = <String?>[];
       final service = Get.put(
         AuthService(
           firebaseAuth: auth..signInAs(null),
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
           analyticsUserIdSetter: (id) async {
             ids.add(id);
           },
@@ -156,7 +156,7 @@ void main() {
   test(
     'never restores a profile saved by another uid or one with no owner',
     () async {
-      final box = GetStorage(authBoxName);
+      final box = LocalBox(authBoxName);
       const privateProfile = AppUser(id: 42, email: 'private@example.test');
       for (final stale in [
         {'uid': 'A', 'profile': privateProfile.toJson()},
@@ -193,7 +193,7 @@ void main() {
           firebaseAuth: auth,
           currentUserLoader: () =>
               ++loads == 1 ? pendingA.future : pendingB.future,
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
           analyticsUserIdSetter: (id) async => ids.add(id),
         ),
       );
@@ -205,16 +205,16 @@ void main() {
       pendingA.complete(RequestSuccess(const AppUser(id: 42)));
       expect(await old, isNull);
       expect(service.appUser, isNull);
-      expect(GetStorage(authBoxName).hasData('app_user'), isFalse);
+      expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
       pendingB.complete(RequestSuccess(const AppUser(id: 84)));
       expect((await current)?.id, 84);
       expect(ids, [null, '84']);
-      final saved = GetStorage(authBoxName).read('app_user');
+      final saved = LocalBox(authBoxName).read('app_user');
       expect(saved['uid'], 'B');
       expect(saved['profile']['id'], 84);
       auth.signInAs(null);
       expect(service.appUser, isNull);
-      expect(GetStorage(authBoxName).hasData('app_user'), isFalse);
+      expect(LocalBox(authBoxName).hasData('app_user'), isFalse);
     },
   );
 
@@ -226,7 +226,7 @@ void main() {
       final service = Get.put(
         AuthService(
           firebaseAuth: auth,
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
           analyticsUserIdSetter: (id) async {
             if (id == '42') {
               writing.complete();
@@ -253,7 +253,7 @@ void main() {
       AuthService(
         currentUserLoader: () async => RequestSuccess(const AppUser(id: 42)),
         firebaseAuth: auth,
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (id) async {
           ids.add(id);
         },
@@ -275,7 +275,7 @@ void main() {
       final service = Get.put(
         AuthService(
           firebaseAuth: auth,
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
           analyticsUserIdSetter: (id) async {
             if (id == '42') {
               started.complete();
@@ -306,7 +306,7 @@ void main() {
         AuthService(
           currentUserLoader: () async => RequestSuccess(const AppUser(id: 42)),
           firebaseAuth: auth,
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
           analyticsUserIdSetter: (id) async {
             if (id == '42') throw StateError('Analytics unavailable');
             ids.add(id);
@@ -330,7 +330,7 @@ void main() {
         AuthService(
           currentUserLoader: () => pending.future,
           firebaseAuth: auth,
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
           analyticsUserIdSetter: (id) async {
             ids.add(id);
           },
@@ -354,7 +354,7 @@ void main() {
       AuthService(
         currentUserLoader: () => pending.future,
         firebaseAuth: auth,
-        storageFactory: (_) => GetStorage(authBoxName),
+        storageFactory: (_) => LocalBox(authBoxName),
         analyticsUserIdSetter: (id) async {
           ids.add(id);
         },

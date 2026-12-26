@@ -1,22 +1,22 @@
 
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/models/app_setting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const boxName = 'appSettingTestBox';
 
   setUpAll(() async {
-    await GetStorage.init(boxName);
+    await LocalBox.init(boxName);
   });
 
   setUp(() async {
-    await GetStorage(boxName).erase();
+    await LocalBox(boxName).erase();
   });
 
   test('restores a stored value when the persisted type matches', () async {
-    final box = GetStorage(boxName);
+    final box = LocalBox(boxName);
     await box.write('event_sorting_type', 'popular');
 
     final setting = AppSetting<String>(
@@ -29,7 +29,7 @@ void main() {
   });
 
   test('falls back to default when the persisted type does not match', () async {
-    final box = GetStorage(boxName);
+    final box = LocalBox(boxName);
     await box.write('include_device_events', 'true');
 
     final setting = AppSetting<bool>(

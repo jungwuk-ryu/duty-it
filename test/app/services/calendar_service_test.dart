@@ -1,21 +1,21 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart';
 
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import '../../helpers/fake_device_calendar.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await GetStorage.init(CalendarService.registeredEventsBoxName);
+    await LocalBox.init(CalendarService.registeredEventsBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    await GetStorage(CalendarService.registeredEventsBoxName).erase();
+    await LocalBox(CalendarService.registeredEventsBoxName).erase();
   });
 
   tearDown(Get.reset);

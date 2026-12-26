@@ -1,7 +1,7 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class JobFilterService extends GetxService {
   static const String storageBoxName = 'jobFilter';
@@ -12,7 +12,7 @@ class JobFilterService extends GetxService {
   @override
   void onInit() {
     super.onInit();
-    final box = GetStorage(storageBoxName);
+    final box = LocalBox(storageBoxName);
     final json = box.read('filter');
 
     if (json != null) {

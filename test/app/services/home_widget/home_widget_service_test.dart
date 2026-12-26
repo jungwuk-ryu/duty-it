@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -27,7 +28,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/app_directories.dart';
 import '../../../helpers/fake_firebase_auth.dart';
@@ -113,7 +113,7 @@ void main() {
 
   late List<MethodCall> sent;
   late Map<String, Object?> replies;
-  late GetStorage box;
+  late LocalBox box;
   late FakeFirebaseAuth auth;
   late DateTime now;
   late List<WidgetLink> opened;
@@ -125,11 +125,11 @@ void main() {
   late bool isScreenFree;
   late bool failsToSave;
 
-  setUpAll(() => GetStorage.init('homeWidgetTest'));
+  setUpAll(() => LocalBox.init('homeWidgetTest'));
 
   setUp(() async {
     Get.reset();
-    box = GetStorage('homeWidgetTest');
+    box = LocalBox('homeWidgetTest');
     await box.erase();
     sent = [];
     replies = {'installed': <Object?>[]};

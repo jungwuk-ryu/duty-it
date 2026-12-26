@@ -1,9 +1,9 @@
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// Claims a single introduction per account on this installation.
 /// An unavailable subscription list is never treated as an empty one.
@@ -19,10 +19,10 @@ class EventSubscriptionPromptService extends GetxService {
 
   factory EventSubscriptionPromptService.firebase(ApiClient api) {
     final auth = FirebaseAuth.instance;
-    Future<GetStorage>? storage;
-    Future<GetStorage> box() => storage ??= () async {
-      await GetStorage.init('eventSubscriptionIntro');
-      return GetStorage('eventSubscriptionIntro');
+    Future<LocalBox>? storage;
+    Future<LocalBox> box() => storage ??= () async {
+      await LocalBox.init('eventSubscriptionIntro');
+      return LocalBox('eventSubscriptionIntro');
     }();
     return EventSubscriptionPromptService(
       currentUid: () => auth.currentUser?.uid,

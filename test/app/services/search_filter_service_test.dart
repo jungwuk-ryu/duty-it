@@ -1,27 +1,27 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await GetStorage.init(SearchFilterService.storageBoxName);
+    await LocalBox.init(SearchFilterService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    await GetStorage(SearchFilterService.storageBoxName).erase();
+    await LocalBox(SearchFilterService.storageBoxName).erase();
   });
 
   tearDown(Get.reset);
 
   test('existing saved filters retain defaults for new date and recruitment options', () async {
-    await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+    await LocalBox(SearchFilterService.storageBoxName).write('filter', {
       'categories': ['세미나'],
       'showEnded': false,
     });
@@ -36,13 +36,13 @@ void main() {
   test(
     'a saved volunteering type is dropped: it has its own list now',
     () async {
-      await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+      await LocalBox(SearchFilterService.storageBoxName).write('filter', {
         'categories': ['봉사', '세미나'],
       });
       expect(Get.put(SearchFilterService()).filter.typeCodes, {'SEMINAR'});
 
       Get.reset();
-      await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+      await LocalBox(SearchFilterService.storageBoxName).write('filter', {
         'typeCodes': ['VOLUNTEER'],
       });
       final service = Get.put(SearchFilterService());
@@ -71,7 +71,7 @@ void main() {
   test(
     'types saved by name before the server list become their codes',
     () async {
-      await GetStorage(SearchFilterService.storageBoxName).write('filter', {
+      await LocalBox(SearchFilterService.storageBoxName).write('filter', {
         'categories': ['컨퍼런스/학술대회', '연수', '없어진 유형', 3],
       });
       final service = Get.put(SearchFilterService());
@@ -93,7 +93,7 @@ void main() {
         recruitment: RecruitmentFilter.dateRange,
         recruitmentDateTo: DateTime(2026, 10, 31),
       );
-      await GetStorage(SearchFilterService.storageBoxName)
+      await LocalBox(SearchFilterService.storageBoxName)
           .write('filter', filter.toJson());
       final service = Get.put(SearchFilterService());
       expect(service.filter, filter);
@@ -112,7 +112,7 @@ void main() {
   test(
     'falls back to default filter when cached payload is not a map',
     () async {
-      final box = GetStorage(SearchFilterService.storageBoxName);
+      final box = LocalBox(SearchFilterService.storageBoxName);
       await box.write('filter', 'broken');
 
       expect(() => Get.put(SearchFilterService()), returnsNormally);
@@ -127,7 +127,7 @@ void main() {
   test(
     'falls back to default filter when cached payload shape is invalid',
     () async {
-      final box = GetStorage(SearchFilterService.storageBoxName);
+      final box = LocalBox(SearchFilterService.storageBoxName);
       await box.write('filter', {
         'typeCodes': 'wrong-type',
         'showEnded': false,

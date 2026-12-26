@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_header.dart';
@@ -20,7 +21,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {
   @override
@@ -138,13 +138,13 @@ void main() {
   late SearchFilterService filters;
 
   setUpAll(() async {
-    await GetStorage.init(SearchFilterService.storageBoxName);
-    await GetStorage.init(HomeViewCache.boxName);
+    await LocalBox.init(SearchFilterService.storageBoxName);
+    await LocalBox.init(HomeViewCache.boxName);
   });
 
   setUp(() async {
-    await GetStorage(SearchFilterService.storageBoxName).erase();
-    await GetStorage(HomeViewCache.boxName).erase();
+    await LocalBox(SearchFilterService.storageBoxName).erase();
+    await LocalBox(HomeViewCache.boxName).erase();
     Get.put<AuthService>(_Auth());
     filters = Get.put(SearchFilterService());
     api = _Api();
@@ -447,7 +447,7 @@ void main() {
   );
 
   test('background refresh replays only the current owner’s query and drops stale results', () async {
-    final storage = GetStorage(HomeViewCache.boxName);
+    final storage = LocalBox(HomeViewCache.boxName);
     final cache = HomeViewCache();
     const page = EventsResponse(
       events: [Event(id: 7, isBookmarked: true)],

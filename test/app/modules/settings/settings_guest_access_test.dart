@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
@@ -15,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class _Auth extends AuthService {
@@ -87,19 +87,19 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    await GetStorage.init(AppSettingsService.storageBoxName);
+    await LocalBox.init(AppSettingsService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(AppSettingsService.storageBoxName).erase();
+    await LocalBox(AppSettingsService.storageBoxName).erase();
     auth = Get.put<AuthService>(_Auth()) as _Auth;
     calendar = Get.put<CalendarService>(_Calendar()) as _Calendar;
     main = Get.put<MainViewController>(_Main()) as _Main;
     settings = Get.put(AppSettingsService());
     themeMode = Get.put(
-      ThemeModeService(GetStorage(AppSettingsService.storageBoxName)),
+      ThemeModeService(LocalBox(AppSettingsService.storageBoxName)),
     );
     notificationPermissionCalls = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -257,7 +257,7 @@ void main() {
     semantics.dispose();
 
     // The choice outlives the app: the next launch reads it back.
-    final box = GetStorage(AppSettingsService.storageBoxName);
+    final box = LocalBox(AppSettingsService.storageBoxName);
     expect(box.read(ThemeModeService.storageKey), 'dark');
     expect(ThemeModeService(box).mode, ThemeMode.dark);
 

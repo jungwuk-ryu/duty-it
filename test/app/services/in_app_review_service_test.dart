@@ -1,17 +1,17 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await GetStorage.init('inAppReview');
+    await LocalBox.init('inAppReview');
     // From the third bookmark on, the time spent in the app is counted.
-    await GetStorage('inAppReview').write('bookmark_count', 3);
+    await LocalBox('inAppReview').write('bookmark_count', 3);
   });
 
   test('stops counting time once the app starts over', () async {

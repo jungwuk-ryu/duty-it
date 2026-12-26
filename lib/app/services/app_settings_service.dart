@@ -1,11 +1,11 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/models/app_setting.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class AppSettingsService extends GetxService {
   static const String storageBoxName = 'appSettings';
 
-  late final GetStorage _box = GetStorage(storageBoxName);
+  late final LocalBox _box = LocalBox(storageBoxName);
   late final AppSetting<bool> includeDeviceEvents;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;

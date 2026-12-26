@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
@@ -24,7 +25,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// The app's side of its home-screen widgets: keeps what they show up to
 /// date, opens what is tapped on them, and offers to add them.
@@ -32,7 +32,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   HomeWidgetService({
     HomeWidgetPlatform? platform,
     FirebaseAuth? auth,
-    GetStorage? box,
+    LocalBox? box,
     Future<WidgetSchedule?> Function(WidgetScheduleStore store)? loadSchedule,
     void Function(WidgetLink link)? open,
     Future<void> Function(HomeWidgetOffer offer)? presentOffer,
@@ -65,7 +65,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   final HomeWidgetPlatform platform;
   final FirebaseAuth? _firebaseAuth;
-  final GetStorage? _givenBox;
+  final LocalBox? _givenBox;
   final Future<WidgetSchedule?> Function(WidgetScheduleStore store)
   _loadSchedule;
   final void Function(WidgetLink link) _open;
@@ -76,7 +76,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
 
-  late final GetStorage _box;
+  late final LocalBox _box;
   late final WidgetScheduleStore _store;
   late final HomeWidgetOffers _offers;
   final _ready = Completer<void>();
@@ -128,7 +128,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   Future<void> _start() async {
     try {
-      if (_givenBox == null) await GetStorage.init(storageBoxName);
+      if (_givenBox == null) await LocalBox.init(storageBoxName);
     } catch (error, stack) {
       // As on a phone without room for it. It still keeps what it is given
       // until the app closes, and signing out waits for this to be ready.
@@ -138,7 +138,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         stackTrace: stack,
       );
     }
-    _box = _givenBox ?? GetStorage(storageBoxName);
+    _box = _givenBox ?? LocalBox(storageBoxName);
     _store = WidgetScheduleStore(platform: platform, box: _box, now: _now);
     _offers = HomeWidgetOffers(box: _box, now: _now);
     hidesNames.value = _box.read<bool>(_hideNamesKey) ?? false;

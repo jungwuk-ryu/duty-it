@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// DuIt's event types, as the server lists them.
 ///
@@ -23,7 +23,7 @@ class EventTypeCatalogService extends GetxService with WidgetsBindingObserver {
 
   EventTypeCatalogService({
     ApiClient? api,
-    GetStorage? box,
+    LocalBox? box,
     DateTime Function()? now,
   }) : _givenApi = api,
        _givenBox = box,
@@ -43,11 +43,11 @@ class EventTypeCatalogService extends GetxService with WidgetsBindingObserver {
           .nameOf(code);
 
   final ApiClient? _givenApi;
-  final GetStorage? _givenBox;
+  final LocalBox? _givenBox;
   final DateTime Function() _now;
 
   ApiClient get _api => _givenApi ?? Get.find<ApiClient>();
-  late final GetStorage _box = _givenBox ?? GetStorage(storageBoxName);
+  late final LocalBox _box = _givenBox ?? LocalBox(storageBoxName);
 
   /// The types to offer; an Obx reading it rebuilds when the list changes.
   final Rx<EventTypeCatalog> catalogRx = Rx(EventTypeCatalog.builtIn);

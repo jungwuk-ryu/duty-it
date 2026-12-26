@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
@@ -23,7 +24,6 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Api extends ApiClient {
@@ -111,10 +111,10 @@ void main() {
   late Future<PermissionStatus> Function() permission;
   var permissions = 0;
 
-  setUpAll(() => GetStorage.init(EventTypeCatalogService.storageBoxName));
+  setUpAll(() => LocalBox.init(EventTypeCatalogService.storageBoxName));
 
   setUp(() async {
-    await GetStorage(EventTypeCatalogService.storageBoxName).erase();
+    await LocalBox(EventTypeCatalogService.storageBoxName).erase();
     Get.reset();
     Get.testMode = true;
     uid = 'A';

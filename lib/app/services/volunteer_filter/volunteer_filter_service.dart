@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// Keeps the volunteer feed's filter across launches.
 class VolunteerFilterService extends GetxService {
@@ -21,7 +21,7 @@ class VolunteerFilterService extends GetxService {
   @override
   void onInit() {
     super.onInit();
-    final box = GetStorage(storageBoxName);
+    final box = LocalBox(storageBoxName);
     final json = box.read('filter');
     if (json is Map) {
       try {

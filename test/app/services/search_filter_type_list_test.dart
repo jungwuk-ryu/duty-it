@@ -1,11 +1,11 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class _Api extends ApiClient {
   _Api() : super(currentFirebaseUser: () => null);
@@ -26,14 +26,14 @@ void main() {
   late EventTypeCatalogService types;
 
   setUpAll(() async {
-    await GetStorage.init(SearchFilterService.storageBoxName);
-    await GetStorage.init(EventTypeCatalogService.storageBoxName);
+    await LocalBox.init(SearchFilterService.storageBoxName);
+    await LocalBox.init(EventTypeCatalogService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    await GetStorage(SearchFilterService.storageBoxName).erase();
-    await GetStorage(EventTypeCatalogService.storageBoxName).erase();
+    await LocalBox(SearchFilterService.storageBoxName).erase();
+    await LocalBox(EventTypeCatalogService.storageBoxName).erase();
     types = Get.put(EventTypeCatalogService(api: _Api()));
     await pumpEventQueue();
   });
@@ -44,7 +44,7 @@ void main() {
   });
 
   Future<SearchFilterService> start(Set<String> saved) async {
-    await GetStorage(SearchFilterService.storageBoxName)
+    await LocalBox(SearchFilterService.storageBoxName)
         .write('filter', SearchFilter(typeCodes: saved).toJson());
     return Get.put(SearchFilterService());
   }

@@ -3,9 +3,9 @@ import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Keeps the schedule widget's bookmarks: loads them, hands them over, and
@@ -23,7 +23,7 @@ class WidgetScheduleStore {
   static const _pageSize = 100;
 
   final HomeWidgetPlatform platform;
-  final GetStorage box;
+  final LocalBox box;
   final DateTime Function() _now;
   final _lock = Lock();
 

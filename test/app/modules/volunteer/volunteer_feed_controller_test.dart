@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
@@ -18,7 +19,6 @@ import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.d
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 import '../../../helpers/fake_app_settings.dart';
@@ -151,13 +151,13 @@ void main() {
   late VolunteerFeedController feed;
 
   setUpAll(() async {
-    await GetStorage.init(VolunteerFilterService.storageBoxName);
+    await LocalBox.init(VolunteerFilterService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(VolunteerFilterService.storageBoxName).erase();
+    await LocalBox(VolunteerFilterService.storageBoxName).erase();
     Get.put<AppSettingsService>(FakeAppSettings());
     Get.put(VolunteerFilterService());
     auth = Get.put<AuthService>(_Auth()) as _Auth;

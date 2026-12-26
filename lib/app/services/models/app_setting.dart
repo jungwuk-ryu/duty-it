@@ -1,10 +1,10 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:get/get_rx/src/rx_types/rx_types.dart';
 import 'package:get/get_rx/src/rx_workers/rx_workers.dart';
-import 'package:get_storage/get_storage.dart';
 
 class AppSetting<T> {
   final String key;
-  final GetStorage box;
+  final LocalBox box;
   final T defaultValue;
   late final Rx<T> rxValue;
 

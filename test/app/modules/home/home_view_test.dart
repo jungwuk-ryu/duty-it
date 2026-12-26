@@ -15,6 +15,7 @@ import 'package:duty_it/app/core/models/events_page_info.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
@@ -34,7 +35,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
@@ -155,17 +155,17 @@ void main() {
   late _Api api;
 
   setUpAll(() async {
-    await GetStorage.init(SearchFilterService.storageBoxName);
-    await GetStorage.init(HomeViewCache.boxName);
-    await GetStorage.init(VolunteerFilterService.storageBoxName);
+    await LocalBox.init(SearchFilterService.storageBoxName);
+    await LocalBox.init(HomeViewCache.boxName);
+    await LocalBox.init(VolunteerFilterService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(SearchFilterService.storageBoxName).erase();
-    await GetStorage(HomeViewCache.boxName).erase();
-    await GetStorage(VolunteerFilterService.storageBoxName).erase();
+    await LocalBox(SearchFilterService.storageBoxName).erase();
+    await LocalBox(HomeViewCache.boxName).erase();
+    await LocalBox(VolunteerFilterService.storageBoxName).erase();
     settings =
         Get.put<AppSettingsService>(FakeAppSettings()) as FakeAppSettings;
     Get.put<AuthService>(_Auth());

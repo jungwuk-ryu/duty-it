@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event/events/app_event.dart';
 import 'package:duty_it/app/services/event/events/event_bookmark_event.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:in_app_review/in_app_review.dart';
 
 class InAppReviewService extends GetxService with WidgetsBindingObserver {
@@ -17,7 +17,7 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
 
   final InAppReview inAppReview = InAppReview.instance;
   Timer? timer;
-  late final GetStorage _box;
+  late final LocalBox _box;
 
   RxInt requestCount = RxInt(0);
   RxInt bookmarkCount = RxInt(0);
@@ -40,9 +40,9 @@ class InAppReviewService extends GetxService with WidgetsBindingObserver {
   void onInit() async {
     super.onInit();
 
-    await GetStorage.init('inAppReview');
+    await LocalBox.init('inAppReview');
     if (isClosed) return;
-    _box = GetStorage('inAppReview');
+    _box = LocalBox('inAppReview');
 
     binding.addObserver(this);
 

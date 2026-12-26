@@ -1,9 +1,9 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class SearchFilterService extends GetxService {
   static final String storageBoxName = 'searchFilter';
@@ -24,7 +24,7 @@ class SearchFilterService extends GetxService {
     if (types != null) {
       _typesWorker = ever(types.catalogRx, (_) => _followTypeList());
     }
-    var box = GetStorage(storageBoxName);
+    var box = LocalBox(storageBoxName);
     var json = box.read('filter');
 
     if (json != null) {

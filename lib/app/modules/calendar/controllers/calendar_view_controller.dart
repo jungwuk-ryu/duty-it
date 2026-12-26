@@ -4,6 +4,7 @@ import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
@@ -17,7 +18,6 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class CalendarViewController extends GetxController {
   static const String _cacheStorageName = "calendarCache";
@@ -50,7 +50,7 @@ class CalendarViewController extends GetxController {
   /// The month pages, while the calendar is up.
   PageController? _pages;
 
-  late Future<GetStorage> _cacheStorageFuture;
+  late Future<LocalBox> _cacheStorageFuture;
   // Kept in the order used, so that the least recent leaves first.
   final _memory = <String, _CachedMonth>{};
   final _deviceMemory = <String, List<dcp.Event>>{};
@@ -484,12 +484,12 @@ class CalendarViewController extends GetxController {
     );
   }
 
-  Future<GetStorage> _initStorage() async {
-    await GetStorage.init(_cacheStorageName);
-    final storage = GetStorage(_cacheStorageName);
+  Future<LocalBox> _initStorage() async {
+    await LocalBox.init(_cacheStorageName);
+    final storage = LocalBox(_cacheStorageName);
     // Entries from previous versions have no trustworthy owner or shape.
     final legacyKeys = storage
-        .getKeys<Iterable<String>>()
+        .keys
         .where((key) => !key.startsWith(_cachePrefix))
         .toList();
     for (final key in legacyKeys) {

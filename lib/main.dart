@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:background_fetch/background_fetch.dart';
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/theme/app_system_ui.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
@@ -33,7 +34,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import 'app/routes/app_pages.dart';
 
@@ -52,9 +52,9 @@ void main() async {
   await Future.wait([dotenvFuture]);
 
   await Future.wait([
-    GetStorage.init(AuthService.storageBoxName),
+    LocalBox.init(AuthService.storageBoxName),
     // Holds the picked theme, which the first frame already needs.
-    GetStorage.init(AppSettingsService.storageBoxName),
+    LocalBox.init(AppSettingsService.storageBoxName),
   ]);
   final auth = Get.put(AuthService(), permanent: true);
   final themeMode = ThemeModeService.ensureRegistered();
@@ -271,9 +271,9 @@ Future<void> _backgroundJob() async {
 
   await Future.wait([
     dotenv.load(fileName: ".env"),
-    GetStorage.init(AuthService.storageBoxName),
-    GetStorage.init(HomeViewCache.boxName),
-    GetStorage.init(HomeWidgetService.storageBoxName),
+    LocalBox.init(AuthService.storageBoxName),
+    LocalBox.init(HomeViewCache.boxName),
+    LocalBox.init(HomeWidgetService.storageBoxName),
     _initFirebase(),
   ]);
 
@@ -321,7 +321,7 @@ Future<void> _refreshHomeWidget({
   try {
     final store = WidgetScheduleStore(
       platform: platform,
-      box: GetStorage(HomeWidgetService.storageBoxName),
+      box: LocalBox(HomeWidgetService.storageBoxName),
     );
     if (store.owner == uid &&
         !store.isOlderThan(HomeWidgetService.backgroundAge)) {

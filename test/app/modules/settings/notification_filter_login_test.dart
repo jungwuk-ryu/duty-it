@@ -4,6 +4,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/login/bindings/login_binding.dart';
 import 'package:duty_it/app/modules/login/controllers/login_view_controller.dart';
@@ -23,7 +24,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -109,7 +109,7 @@ void main() {
       buildSignature: '',
     );
     await Future.wait(
-      SplashViewController.storageBoxNames.map(GetStorage.init),
+      SplashViewController.storageBoxNames.map(LocalBox.init),
     );
   });
   tearDownAll(() {

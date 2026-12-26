@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
@@ -16,7 +17,6 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 enum SocialProvider {
   kakao('카카오'),
@@ -44,21 +44,21 @@ class AuthService extends GetxService {
   AuthService({
     this._currentUserLoader,
     this._firebaseAuth,
-    GetStorage Function(String boxName)? storageFactory,
+    LocalBox Function(String boxName)? storageFactory,
     Future<void> Function(String? userId)? analyticsUserIdSetter,
-  }) : _storageFactory = storageFactory ?? GetStorage.new,
+  }) : _storageFactory = storageFactory ?? LocalBox.new,
        _analyticsUserIdSetter = analyticsUserIdSetter ?? _setAnalyticsUserId;
 
   final Map<SocialProvider, SocialLoginStrategy> _strategies = {};
   final Rxn<AppUser> _appUser = Rxn();
-  late final GetStorage _box;
+  late final LocalBox _box;
   Future<AppUser?>? _appUserLoadFuture;
   final Future<RequestResult<AppUser>> Function()? _currentUserLoader;
   final FirebaseAuth? _firebaseAuth;
   FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
   StreamSubscription<User?>? _authSubscription;
   String? _profileUid;
-  final GetStorage Function(String boxName) _storageFactory;
+  final LocalBox Function(String boxName) _storageFactory;
   final Future<void> Function(String? userId) _analyticsUserIdSetter;
   Future<void> _analyticsUpdate = Future.value();
   String? _analyticsUserId;

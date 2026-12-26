@@ -4,6 +4,7 @@ import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
@@ -14,7 +15,6 @@ import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_crashlytics.dart';
@@ -132,12 +132,12 @@ void main() {
       CalendarService.registeredEventsBoxName,
       'calendarCache',
     ]) {
-      await GetStorage.init(name);
+      await LocalBox.init(name);
     }
   });
 
   setUp(() async {
-    await GetStorage('calendarCache').erase();
+    await LocalBox('calendarCache').erase();
     auth = FakeFirebaseAuth()..signInAs('A');
     settings = FakeAppSettings();
     Get.put<AppSettingsService>(settings);
@@ -347,7 +347,7 @@ void main() {
   test(
     'only the cache owner sees their bookmarks, even before logout cleanup',
     () async {
-      final box = GetStorage('calendarCache');
+      final box = LocalBox('calendarCache');
       await box.write('2026-11', [aOnly.toJson()]);
       var calendar = Get.put(CalendarViewController(auth: auth));
       api.events = () async => [aOnly];
@@ -386,7 +386,7 @@ void main() {
       auth.signInAs('A');
       reply.complete([aOnly]);
       expect(await loading, isEmpty);
-      expect(GetStorage('calendarCache').getKeys<Iterable<String>>(), isEmpty);
+      expect(LocalBox('calendarCache').keys, isEmpty);
     },
   );
 
@@ -414,7 +414,7 @@ void main() {
 
       expect(api.eventRequests.first, ('events', 2026, 11, false));
       expect(again.events.single.title, aOnly.title);
-      expect(GetStorage('calendarCache').getKeys<Iterable<String>>(), isEmpty);
+      expect(LocalBox('calendarCache').keys, isEmpty);
     },
   );
 

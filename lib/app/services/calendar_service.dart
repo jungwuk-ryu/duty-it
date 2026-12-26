@@ -1,7 +1,7 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:synchronized/synchronized.dart';
 
 class CalendarSaveResult {
@@ -14,7 +14,7 @@ class CalendarSaveResult {
 class CalendarService extends GetxService {
   static const String registeredEventsBoxName =
       'calendarServiceRegisteredEvents';
-  final GetStorage _box = GetStorage(registeredEventsBoxName);
+  final LocalBox _box = LocalBox(registeredEventsBoxName);
   final DeviceCalendar _plugin;
   final Lock _saveLock = Lock();
   final RxInt revision = 0.obs;

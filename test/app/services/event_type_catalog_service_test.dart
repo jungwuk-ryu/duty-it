@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 class _Api extends ApiClient {
   _Api() : super(currentFirebaseUser: () => null);
@@ -42,16 +42,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _Api api;
-  late GetStorage box;
+  late LocalBox box;
   late DateTime now;
 
   setUpAll(() async {
-    await GetStorage.init(EventTypeCatalogService.storageBoxName);
+    await LocalBox.init(EventTypeCatalogService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    box = GetStorage(EventTypeCatalogService.storageBoxName);
+    box = LocalBox(EventTypeCatalogService.storageBoxName);
     await box.erase();
     api = _Api();
     now = DateTime(2026, 12, 20, 9);

@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
@@ -8,7 +9,6 @@ import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class SplashViewController extends GetxController {
@@ -32,12 +32,12 @@ class SplashViewController extends GetxController {
 
     var results = await Future.wait([
       PackageInfo.fromPlatform(),
-      ...storageBoxNames.map(GetStorage.init),
+      ...storageBoxNames.map(LocalBox.init),
       Future.delayed(Duration(seconds: 1)),
     ]);
     if (isClosed) return;
     PackageInfo packageInfo = results[0];
-    GetStorage appInfoBox = GetStorage(appInfoBoxName);
+    LocalBox appInfoBox = LocalBox(appInfoBoxName);
     //String? oldVersion = appInfoBox.read('old_version');
     appInfoBox.write('old_version', packageInfo.version);
 

@@ -1,5 +1,5 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// Which widgets the app has offered to add, and to whom: each account is
 /// offered each widget once, and no one is offered two things in a day.
@@ -9,7 +9,7 @@ class HomeWidgetOffers {
   static const _lastShownKey = 'introducedAt';
   static const _guest = 'guest';
 
-  final GetStorage box;
+  final LocalBox box;
   final DateTime Function() _now;
 
   static String _offeredKey(HomeWidgetKind kind, String? uid) =>

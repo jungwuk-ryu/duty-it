@@ -3,24 +3,24 @@ import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
 import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_filter_view_controller.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await GetStorage.init(VolunteerFilterService.storageBoxName);
+    await LocalBox.init(VolunteerFilterService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(VolunteerFilterService.storageBoxName).erase();
+    await LocalBox(VolunteerFilterService.storageBoxName).erase();
   });
 
   tearDown(Get.reset);
@@ -92,12 +92,12 @@ void main() {
     });
 
     test('drops a stored filter it cannot read', () async {
-      await GetStorage(VolunteerFilterService.storageBoxName)
+      await LocalBox(VolunteerFilterService.storageBoxName)
           .write('filter', 'not a filter');
       final service = Get.put(VolunteerFilterService());
       expect(service.filter, const VolunteerFilter());
       expect(
-        GetStorage(VolunteerFilterService.storageBoxName).read('filter'),
+        LocalBox(VolunteerFilterService.storageBoxName).read('filter'),
         isNull,
       );
     });

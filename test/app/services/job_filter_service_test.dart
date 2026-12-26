@@ -1,29 +1,29 @@
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await GetStorage.init(JobFilterService.storageBoxName);
+    await LocalBox.init(JobFilterService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    await GetStorage(JobFilterService.storageBoxName).erase();
+    await LocalBox(JobFilterService.storageBoxName).erase();
   });
 
   tearDown(Get.reset);
 
   test('normalizes unsupported cached job filter values', () async {
-    final box = GetStorage(JobFilterService.storageBoxName);
+    final box = LocalBox(JobFilterService.storageBoxName);
     await box.write('filter', {
       'careerFilters': ['entry'],
       'workRegions': ['SEOUL', 'ETC'],
@@ -42,7 +42,7 @@ void main() {
   });
 
   test('takes over a filter saved before students had their own', () async {
-    final box = GetStorage(JobFilterService.storageBoxName);
+    final box = LocalBox(JobFilterService.storageBoxName);
     await box.write('filter', {
       'careerFilters': ['noPreference', 'oneToThree'],
     });
@@ -56,7 +56,7 @@ void main() {
   });
 
   test('keeps the shifts someone would work', () async {
-    final box = GetStorage(JobFilterService.storageBoxName);
+    final box = LocalBox(JobFilterService.storageBoxName);
     await box.write(
       'filter',
       const JobFilter(shifts: {ShiftTime.day}).toJson(),
@@ -73,7 +73,7 @@ void main() {
   });
 
   test('keeps the chosen facility types', () async {
-    final box = GetStorage(JobFilterService.storageBoxName);
+    final box = LocalBox(JobFilterService.storageBoxName);
     await box.write(
       'filter',
       const JobFilter(facilityTypes: {FacilityType.careFacility}).toJson(),

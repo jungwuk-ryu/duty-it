@@ -1,11 +1,11 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/models/events_response.dart';
-import 'package:get_storage/get_storage.dart';
 
 class HomeViewCache {
   static const String boxName = 'homeContainer';
   static const _snapshotKey = 'events_snapshot_v2';
   static const _maxAge = Duration(days: 7);
-  final GetStorage _box = GetStorage(boxName);
+  final LocalBox _box = LocalBox(boxName);
 
   Map<String, dynamic>? _snapshot(String? uid) {
     final row = _box.read(_snapshotKey);
