@@ -80,7 +80,7 @@ void main() {
 
   Future<void> search(WidgetTester tester, String text) async {
     await tester.enterText(
-      find.widgetWithText(TextField, '회사명으로 찾거나 북마크한 회사에서 골라 보세요.'),
+      find.widgetWithText(TextField, '이름으로 찾거나 북마크한 곳에서 골라 보세요.'),
       text,
     );
     await tester.pump(const Duration(milliseconds: 300));
@@ -92,7 +92,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   }
 
-  const failed = '회사를 찾지 못했어요.\n연결 상태를 확인하고 다시 시도해 주세요.';
+  const failed = '병원·시설을 찾지 못했어요.\n연결 상태를 확인하고 다시 시도해 주세요.';
 
   testWidgets('a failed search says so and searches again on retry', (
     tester,
@@ -103,7 +103,7 @@ void main() {
 
     expect(api.searches, ['세종']);
     expect(find.text(failed), findsOneWidget);
-    expect(find.text('찾는 회사가 없어요. 회사명의 일부만 입력해 보세요.'), findsNothing);
+    expect(find.text('찾는 병원·시설이 없어요. 이름의 일부만 입력해 보세요.'), findsNothing);
 
     api.answer = () => RequestSuccess(
       CompanyPage(
@@ -135,7 +135,7 @@ void main() {
     await search(tester, '없는병원');
 
     expect(find.text(failed), findsNothing);
-    expect(find.text('찾는 회사가 없어요. 회사명의 일부만 입력해 보세요.'), findsOneWidget);
+    expect(find.text('찾는 병원·시설이 없어요. 이름의 일부만 입력해 보세요.'), findsOneWidget);
     await finish(tester);
   });
 }

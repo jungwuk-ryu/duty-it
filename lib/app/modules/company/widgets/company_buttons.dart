@@ -25,7 +25,7 @@ class CompanyBookmarkIconButton extends StatelessWidget {
     return Obx(() {
       final saved = service.isBookmarked(company);
       return IconButton(
-        tooltip: saved ? '회사 북마크 해제' : '회사 북마크',
+        tooltip: saved ? '북마크 해제' : '북마크 저장',
         onPressed: () =>
             unawaited(service.toggleBookmark(company, offerAlert: offerAlert)),
         style: IconButton.styleFrom(

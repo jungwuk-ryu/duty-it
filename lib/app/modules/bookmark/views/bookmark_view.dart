@@ -212,7 +212,7 @@ class _CompanyList extends GetView<BookmarkViewController> {
         } else if (controller.hasCompanyError.value) {
           child = EmptyStateMessage(
             icon: Icons.wifi_off_rounded,
-            title: '북마크한 회사를 불러오지 못했어요',
+            title: '북마크한 병원을 불러오지 못했어요',
             message: '연결 상태를 확인하고 다시 시도해 주세요.',
             actionLabel: '다시 시도',
             onAction: controller.fetchCompanies,
@@ -220,17 +220,17 @@ class _CompanyList extends GetView<BookmarkViewController> {
         } else if (query.isNotEmpty) {
           child = EmptyStateMessage(
             icon: Icons.search_off_rounded,
-            title: '‘$query’ 회사가 북마크에 없어요',
-            message: '회사 찾기에서 모든 회사를 찾아볼 수 있어요.',
-            actionLabel: '회사 찾기',
+            title: '북마크에 ‘$query’ 검색 결과가 없어요',
+            message: '병원 찾기에서 더 많은 곳을 찾아볼 수 있어요.',
+            actionLabel: '병원 찾기',
             onAction: controller.openCompanySearch,
           );
         } else {
           child = EmptyStateMessage(
             icon: Icons.apartment_rounded,
-            title: '북마크한 회사가 없어요',
-            message: '관심 있는 병원이나 기관을 북마크하고 새 공고 알림을 받아 보세요.',
-            actionLabel: '회사 찾아보기',
+            title: '북마크한 병원이 없어요',
+            message: '관심 있는 병원·시설을 북마크하고 새 공고 알림을 받아 보세요.',
+            actionLabel: '병원 찾아보기',
             onAction: controller.openCompanySearch,
           );
         }

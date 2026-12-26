@@ -33,14 +33,14 @@ void main() {
     final overlay = await _pumpApp(tester);
     var opened = 0;
     InAppPushBanner.show(
-      _push('구독한 회사의 새 채용공고 🔔', onOpen: () => opened++),
+      _push('구독한 곳의 새 채용공고 🔔', onOpen: () => opened++),
       overlay: overlay,
     );
     await tester.pumpAndSettle();
-    expect(find.text('구독한 회사의 새 채용공고 🔔'), findsOneWidget);
+    expect(find.text('구독한 곳의 새 채용공고 🔔'), findsOneWidget);
     expect(find.textContaining('병동 간호사'), findsOneWidget);
 
-    await tester.tap(find.text('구독한 회사의 새 채용공고 🔔'));
+    await tester.tap(find.text('구독한 곳의 새 채용공고 🔔'));
     await tester.pumpAndSettle();
     expect(opened, 1);
     expect(find.byType(InAppPushBanner), findsNothing);

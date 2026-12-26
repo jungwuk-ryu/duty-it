@@ -107,7 +107,7 @@ class JobDetailApplication extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const JobDetailSubtitle('회사가 덧붙인 말'),
+            const JobDetailSubtitle('공고에 덧붙인 말'),
             SelectionArea(child: ExpandableText(note, lines: 4)),
           ],
         ),

@@ -127,7 +127,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
       return Center(
         child: EmptyStateMessage(
           icon: Icons.apartment_rounded,
-          title: '회사 정보를 불러오지 못했어요',
+          title: '정보를 불러오지 못했어요',
           message: '연결 상태를 확인하고 다시 시도해 주세요.',
           actionLabel: '다시 시도',
           onAction: () => unawaited(controller.load()),
@@ -270,7 +270,7 @@ class _Hero extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  company.name.isEmpty ? '회사명 없음' : company.name,
+                  company.name.isEmpty ? '이름 없음' : company.name,
                   style: TextStyle(
                     color: colors.text,
                     fontSize: 24,
@@ -372,7 +372,7 @@ class _Actions extends StatelessWidget {
                 AppUtils.keepWords(
                   alert
                       ? '새 공고가 올라오면 알려드려요. 밤 9시부터 아침 8시 사이 공고는 아침에 모아서 보내요.'
-                      : '알림을 켜면 이 회사에 새 공고가 올라올 때 바로 알려드려요.',
+                      : '알림을 켜면 이곳에 새 공고가 올라올 때 바로 알려드려요.',
                 ),
                 key: ValueKey(alert),
                 style: TextStyle(
@@ -598,7 +598,7 @@ class _About extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('회사 소개'),
+        const _SectionTitle('소개'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: AnimatedSize(
@@ -609,7 +609,7 @@ class _About extends StatelessWidget {
                 ? const _AboutLoading()
                 : empty
                 ? Text(
-                    '등록된 회사 정보가 아직 없어요.',
+                    '등록된 정보가 아직 없어요.',
                     style: TextStyle(color: colors.muted, fontSize: 14),
                   )
                 : Column(

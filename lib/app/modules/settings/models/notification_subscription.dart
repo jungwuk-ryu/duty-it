@@ -49,7 +49,7 @@ class NotificationCompany {
 
   factory NotificationCompany.of(Company company) => NotificationCompany(
     id: company.id,
-    name: company.name.isEmpty ? '회사명 없음' : company.name,
+    name: company.name.isEmpty ? '이름 없음' : company.name,
   );
 
   factory NotificationCompany.fromJson(Map<String, dynamic> json) {
@@ -60,7 +60,7 @@ class NotificationCompany {
       id: idValue is num ? idValue.toInt() : 0,
       name: nameValue?.toString().trim().isNotEmpty == true
           ? nameValue.toString()
-          : '회사명 없음',
+          : '이름 없음',
     );
   }
 }
@@ -238,7 +238,7 @@ class NotificationSubscriptionDraft {
       NotificationSubscriptionType.eventType =>
         eventTypeName ??
             EventTypeCatalogService.nameFor(eventTypeCode ?? 'ETC'),
-      NotificationSubscriptionType.jobCompany => company?.name ?? '회사 없음',
+      NotificationSubscriptionType.jobCompany => company?.name ?? '병원·시설 없음',
       NotificationSubscriptionType.volunteerOrganization =>
         switch (volunteerOrganization?.name.trim()) {
           final String name when name.isNotEmpty => name,

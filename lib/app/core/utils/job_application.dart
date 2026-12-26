@@ -272,7 +272,7 @@ class JobApplication {
     final (ticked, typed) = JobText.other(raw);
     final papers = <String>{
       for (final item in JobText.items(ticked))
-        item == '자사이력서양식' ? '회사 이력서 양식' : item,
+        item == '자사이력서양식' ? '지정 이력서 양식' : item,
     };
     var text = JobText.block(typed);
     if (text != null && _isPaperList(JobText.items(typed))) {
