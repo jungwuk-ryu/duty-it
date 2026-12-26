@@ -322,6 +322,56 @@ void main() {
     const second = Event(id: 2, isBookmarked: true);
     const third = Event(id: 3, isBookmarked: true);
 
+    test('an empty first page does not hide older saved items', () async {
+      final eventAnswer = eventPage();
+      eventPage().complete(_events([second]));
+      final jobAnswer = jobPage();
+      jobPage().complete(_postings([2]));
+      final loadingEvents = bookmarks.fetchNextEventPage(clearPage: true);
+      final loadingJobs = bookmarks.fetchNextJobPage(clearPage: true);
+      await Future<void>.delayed(Duration.zero);
+      BookmarkSync.event(1, false);
+      BookmarkSync.job(1, false);
+      eventAnswer.complete(_events([first], next: 'more'));
+      jobAnswer.complete(_postings([1], next: 'more'));
+      await Future.wait([loadingEvents, loadingJobs]);
+      expect(events(), [2]);
+      expect(postings(), [2]);
+    });
+
+    test('removing the last visible item loads older bookmarks', () async {
+      eventPage().complete(_events([first], next: 'more'));
+      eventPage().complete(_events([second]));
+      jobPage().complete(_postings([1], next: 'more'));
+      jobPage().complete(_postings([2]));
+      await bookmarks.fetchNextEventPage(clearPage: true);
+      await bookmarks.fetchNextJobPage(clearPage: true);
+      BookmarkSync.event(1, false);
+      BookmarkSync.job(1, false);
+      await pumpEventQueue();
+      expect(events(), [2]);
+      expect(postings(), [2]);
+    });
+
+    test('repeated cursors keep the previous pages for retry', () async {
+      for (final cursor in ['a', 'b', 'a']) {
+        eventPage().complete(_events([first], next: cursor));
+        jobPage().complete(_postings([1], next: cursor));
+        await bookmarks.fetchNextEventPage(clearPage: events() == null);
+        await bookmarks.fetchNextJobPage(clearPage: postings() == null);
+      }
+      expect(bookmarks.eventPagingState.keys, ['a', 'b']);
+      expect(bookmarks.jobPagingState.keys, ['a', 'b']);
+      expect(bookmarks.eventPagingState.error, isNotNull);
+      expect(bookmarks.jobPagingState.error, isNotNull);
+      eventPage().complete(_events([second]));
+      jobPage().complete(_postings([2]));
+      await bookmarks.fetchNextEventPage();
+      await bookmarks.fetchNextJobPage();
+      expect(events()?.last, 2);
+      expect(postings()?.last, 2);
+    });
+
     test('leaves the events for good', () async {
       eventPage().complete(_events([first, second], next: 'more'));
       await bookmarks.fetchNextEventPage(clearPage: true);

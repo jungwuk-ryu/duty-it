@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
@@ -27,7 +28,6 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_bookmarks.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,7 +43,7 @@ class BookmarkViewController extends GetxController {
   static const int _localFilterJobPageSize = 100;
   static const int _bookmarkPageIndex = 2;
   static const int _volunteerPageSize = 50;
-  // Bookmarks load at once; this many pages is more than anyone keeps.
+  // Bound the work for a single refresh even if the server never terminates.
   static const int _maxVolunteerPages = 20;
 
   final ScrollController scrollController = ScrollController();
@@ -97,6 +97,7 @@ class BookmarkViewController extends GetxController {
   final RxBool _hasNewNotification = false.obs;
   bool get hasNewNotification => _hasNewNotification.value;
   bool _eventOnlyFinishedMode = false;
+  Set<String> _eventCursors = {};
 
   // Bookmarks let go while a page loads, whose answer may be older than that.
   final _eventsLetGoWhileLoading = <int>{};
@@ -239,6 +240,7 @@ class BookmarkViewController extends GetxController {
     try {
       final api = Get.find<ApiClient>();
       final loaded = <int, VolunteerProgram>{};
+      final cursors = <String>{};
       String? cursor;
       for (var page = 0; page < _maxVolunteerPages; page++) {
         final result = await api.getVolunteerBookmarks(
@@ -253,8 +255,17 @@ class BookmarkViewController extends GetxController {
         for (final program in result.data.programs) {
           loaded.putIfAbsent(program.id, () => program);
         }
-        final next = result.data.pageInfo.nextCursor;
-        if (!result.data.pageInfo.hasNext || next == null || next == cursor) {
+        final info = result.data.pageInfo;
+        if (!info.hasNext) break;
+        final next = info.nextCursor;
+        if (next == null ||
+            next.trim().isEmpty ||
+            !cursors.add(next) ||
+            page + 1 == _maxVolunteerPages) {
+          // Show a partial list on first load, but never replace a previous
+          // list or report an empty search as conclusive.
+          hasVolunteerError.value = true;
+          if (volunteerPrograms.isNotEmpty) return;
           break;
         }
         cursor = next;
@@ -270,7 +281,9 @@ class BookmarkViewController extends GetxController {
       if (!isClosed && generation == _volunteerGeneration) {
         hasVolunteerError.value = true;
       }
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      unawaited(
+        reportError('Volunteer bookmarks failed (${e.runtimeType})', st),
+      );
     } finally {
       if (!isClosed && generation == _volunteerGeneration) {
         isLoadingVolunteers.value = false;
@@ -311,7 +324,7 @@ class BookmarkViewController extends GetxController {
       if (!isClosed && generation == _companyGeneration) {
         hasCompanyError.value = true;
       }
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      unawaited(reportError('Company bookmarks failed (${e.runtimeType})', st));
     } finally {
       if (!isClosed && generation == _companyGeneration) {
         isLoadingCompanies.value = false;
@@ -406,8 +419,11 @@ class BookmarkViewController extends GetxController {
   }
 
   Future<void> fetchNextEventPage({bool clearPage = false}) async {
-    if (!Get.find<AuthService>().isLoggined()) return;
-    if (!clearPage && eventPagingState.isLoading) return;
+    if (isClosed || !Get.find<AuthService>().isLoggined()) return;
+    if (!clearPage &&
+        (eventPagingState.isLoading || !eventPagingState.hasNextPage)) {
+      return;
+    }
 
     await _eventPageFetchLock.synchronized(
       () async => _fetchNextEventPage(clearPage: clearPage),
@@ -415,11 +431,15 @@ class BookmarkViewController extends GetxController {
   }
 
   Future<void> _fetchNextEventPage({bool clearPage = false}) async {
-    if (clearPage) _eventOnlyFinishedMode = false;
+    if (clearPage) {
+      _eventOnlyFinishedMode = false;
+      _eventCursors.clear();
+    }
     _eventsLetGoWhileLoading.clear();
 
     eventPagingState = eventPagingState.copyWith(
       isLoading: true,
+      hasNextPage: true,
       error: null,
       keys: clearPage ? null : const Omit(),
       pages: clearPage ? null : const Omit(),
@@ -440,6 +460,7 @@ class BookmarkViewController extends GetxController {
     }
 
     final types = _eventFilterService.typeQuery;
+    final cursors = pageKey == null ? <String>{} : {..._eventCursors};
 
     var hasError = false;
     try {
@@ -460,23 +481,33 @@ class BookmarkViewController extends GetxController {
           recruitmentDateTo: filter.effectiveRecruitmentTo,
         );
 
+        if (isClosed) return;
         if (reqResult is! RequestSuccess<EventsResponse>) {
           throw _BookmarkRequestFailure(reqResult as RequestFail);
         }
 
         final pageInfo = reqResult.data.pageInfo;
+        final next = _nextCursor(
+          pageInfo.hasNext,
+          pageInfo.nextCursor,
+          cursors,
+          empty: reqResult.data.events.isEmpty,
+        );
         final events = [
           for (final event in reqResult.data.events)
             if (!_eventsLetGoWhileLoading.contains(event.id)) event.obs,
         ];
 
-        if (!onlyFinished &&
-            filter.includeFinished &&
-            events.isEmpty &&
-            !pageInfo.hasNext) {
-          // An empty active page cannot trigger the paged view's next request.
-          // Resolve the finished bookmarks before publishing an empty result.
+        // All rows on this page may have been removed while it was in flight.
+        // An empty list cannot trigger the paged view's next request.
+        if (events.isEmpty && next != null) {
+          pageKey = next;
+          continue;
+        }
+
+        if (!onlyFinished && filter.includeFinished && events.isEmpty) {
           onlyFinished = true;
+          cursors.clear();
           pageKey = null;
           continue;
         }
@@ -487,8 +518,9 @@ class BookmarkViewController extends GetxController {
         // Commit the phase and cursor together. If the finished request fails,
         // a retry must not reuse an active-page cursor for the finished group.
         _eventOnlyFinishedMode = onlyFinished;
+        _eventCursors = cursors;
         eventPagingState = eventPagingState.copyWith(
-          keys: [...currentKeys, pageInfo.nextCursor],
+          keys: [...currentKeys, next],
           // The pages as they are now, without what left them meanwhile.
           pages: [...?eventPagingState.pages, events],
           hasNextPage: hasNext,
@@ -502,7 +534,7 @@ class BookmarkViewController extends GetxController {
           '북마크한 행사 목록을 불러오지 못했습니다: ${e.fail.serverFail?.message ?? ''}',
         );
       }
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      unawaited(reportError('Event bookmarks failed (${e.runtimeType})', st));
     } finally {
       if (hasError) {
         eventPagingState = eventPagingState.copyWith(
@@ -516,8 +548,11 @@ class BookmarkViewController extends GetxController {
   }
 
   Future<void> fetchNextJobPage({bool clearPage = false}) async {
-    if (!Get.find<AuthService>().isLoggined()) return;
-    if (!clearPage && jobPagingState.isLoading) return;
+    if (isClosed || !Get.find<AuthService>().isLoggined()) return;
+    if (!clearPage &&
+        (jobPagingState.isLoading || !jobPagingState.hasNextPage)) {
+      return;
+    }
 
     await _jobPageFetchLock.synchronized(
       () async => _fetchNextJobPage(clearPage: clearPage),
@@ -528,6 +563,7 @@ class BookmarkViewController extends GetxController {
     _jobsLetGoWhileLoading.clear();
     jobPagingState = jobPagingState.copyWith(
       isLoading: true,
+      hasNextPage: true,
       error: null,
       keys: clearPage ? null : const Omit(),
       pages: clearPage ? null : const Omit(),
@@ -541,9 +577,8 @@ class BookmarkViewController extends GetxController {
 
     var hasError = false;
     try {
-      var requestCursor = pageKey;
+      final cursors = currentKeys.whereType<String>().toSet();
       var nextCursor = pageKey;
-      var hasNext = false;
       final jobs = <JobPosting>[];
       final localFilter = JobFilterMatcher.localOnlyFilter(filter);
       final requiresLocalFiltering = _requiresLocalFiltering(localFilter);
@@ -552,10 +587,9 @@ class BookmarkViewController extends GetxController {
           : _jobPageSize;
 
       do {
-        final previousCursor = requestCursor;
         final reqResult = await Get.find<ApiClient>().getJobPostings(
           bookmarked: true,
-          cursor: requestCursor,
+          cursor: nextCursor,
           size: requestSize,
           field: jobSortingType.field,
           searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
@@ -563,6 +597,7 @@ class BookmarkViewController extends GetxController {
           employmentTypes: filter.employmentTypes.toList(growable: false),
         );
 
+        if (isClosed) return;
         if (reqResult is! RequestSuccess<JobPostingsResponse>) {
           throw _BookmarkRequestFailure(reqResult as RequestFail);
         }
@@ -571,25 +606,27 @@ class BookmarkViewController extends GetxController {
         final pageInfo = response.pageInfo;
         jobs.addAll(
           response.jobs.where(
-            (job) => JobFilterMatcher.matches(job, localFilter),
+            (job) =>
+                !_jobsLetGoWhileLoading.contains(job.id) &&
+                JobFilterMatcher.matches(job, localFilter),
           ),
         );
-        nextCursor = pageInfo.nextCursor;
-        hasNext = pageInfo.hasNext && nextCursor != previousCursor;
-        requestCursor = nextCursor;
-      } while (jobs.isEmpty && hasNext && requiresLocalFiltering);
+        nextCursor = _nextCursor(
+          pageInfo.hasNext,
+          pageInfo.nextCursor,
+          cursors,
+          empty: response.jobs.isEmpty,
+        );
+      } while (jobs.isEmpty && nextCursor != null);
 
       jobPagingState = jobPagingState.copyWith(
         keys: [...currentKeys, nextCursor],
         // The pages as they are now, without what left them meanwhile.
         pages: [
           ...?jobPagingState.pages,
-          [
-            for (final job in jobs)
-              if (!_jobsLetGoWhileLoading.contains(job.id)) job.obs,
-          ],
+          [for (final job in jobs) job.obs],
         ],
-        hasNextPage: hasNext,
+        hasNextPage: nextCursor != null,
       );
     } catch (e, st) {
       hasError = true;
@@ -598,7 +635,7 @@ class BookmarkViewController extends GetxController {
           '북마크한 채용공고를 불러오지 못했습니다: ${e.fail.serverFail?.message ?? ''}',
         );
       }
-      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+      unawaited(reportError('Job bookmarks failed (${e.runtimeType})', st));
     } finally {
       if (hasError) {
         jobPagingState = jobPagingState.copyWith(
@@ -635,7 +672,9 @@ class BookmarkViewController extends GetxController {
 
   /// A program bookmarked or let go anywhere in the app.
   void applyVolunteerBookmark(int programId, bool isBookmarked) {
-    if (!isBookmarked && isLoadingVolunteers.value) {
+    if (isBookmarked) {
+      _volunteersLetGoWhileLoading.remove(programId);
+    } else if (isLoadingVolunteers.value) {
       _volunteersLetGoWhileLoading.add(programId);
     }
     final copies = [
@@ -713,6 +752,10 @@ class BookmarkViewController extends GetxController {
           )
           .toList(),
     );
+    if (eventPagingState.items?.isEmpty == true &&
+        pages.any((page) => page.isNotEmpty)) {
+      unawaited(fetchNextEventPage());
+    }
   }
 
   void _removeJob(int jobId) {
@@ -726,6 +769,23 @@ class BookmarkViewController extends GetxController {
           )
           .toList(),
     );
+    if (jobPagingState.items?.isEmpty == true &&
+        pages.any((page) => page.isNotEmpty)) {
+      unawaited(fetchNextJobPage());
+    }
+  }
+
+  String? _nextCursor(
+    bool hasNext,
+    String? next,
+    Set<String> cursors, {
+    required bool empty,
+  }) {
+    if (!hasNext) return null;
+    if (empty || next == null || next.trim().isEmpty || !cursors.add(next)) {
+      throw const FormatException('Invalid bookmark cursor');
+    }
+    return next;
   }
 
   bool _requiresLocalFiltering(JobFilter filter) {

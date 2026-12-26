@@ -154,6 +154,36 @@ void main() {
     expect(ids(controller.volunteerPrograms), [1, 2]);
   });
 
+  test(
+    'a cycle must not replace an existing list with a partial one',
+    () async {
+      start();
+      api.responses.addAll([
+        _page([_clinic, _camp, _closed]),
+        _page([_clinic], next: 'a'),
+        _page([_camp], next: 'b'),
+        _page([_clinic], next: 'a'),
+      ]);
+      await controller.fetchVolunteerBookmarks();
+      await controller.fetchVolunteerBookmarks();
+      expect(api.cursors, [null, null, 'a', 'b']);
+      expect(controller.hasVolunteerError.value, isTrue);
+      expect(ids(controller.volunteerPrograms), [1, 2, 3]);
+    },
+  );
+
+  test('a program saved again during a refresh stays saved', () async {
+    start();
+    final pending = Completer<RequestResult<VolunteerProgramPage>>();
+    api.responses.add(pending.future);
+    final loading = controller.fetchVolunteerBookmarks();
+    controller.applyVolunteerBookmark(1, false);
+    controller.applyVolunteerBookmark(1, true);
+    pending.complete(_page([_clinic]));
+    await loading;
+    expect(ids(controller.volunteerPrograms), [1]);
+  });
+
   test('a failed load says so, and trying again loads the list', () async {
     start();
     api.responses.addAll([
