@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,44 @@ void main() {
   });
 
   tearDown(Get.reset);
+
+  test('a 1.6 volunteer-only filter opens the new volunteer tab', () async {
+    final settings = LocalBox(AppSettingsService.storageBoxName);
+    await settings.erase();
+    final events = LocalBox(SearchFilterService.storageBoxName);
+    const legacy = {'categories': ['봉사'], 'host': null, 'showEnded': true};
+    await events.write('filter', legacy);
+    Get.put(SearchFilterService());
+    final app = Get.put(AppSettingsService());
+    expect(app.homeFeed.value, 'volunteer');
+    expect(events.read('filter'), legacy);
+    expect(settings.hasData('home_feed'), isFalse);
+
+    app.homeFeed.value = 'event';
+    Get.reset();
+    Get.put(SearchFilterService());
+    expect(Get.put(AppSettingsService()).homeFeed.value, 'event');
+    expect(events.read('filter'), legacy);
+  });
+
+  test('a host or newer type selection keeps the events tab', () async {
+    final settings = LocalBox(AppSettingsService.storageBoxName);
+    await settings.erase();
+    final events = LocalBox(SearchFilterService.storageBoxName);
+    for (final extra in [
+      {'host': {'id': 7, 'name': '간호협회', 'thumbnail': ''}},
+      {'typeCodes': ['SEMINAR']},
+      {'categories': ['봉사', '다른 유형']},
+    ]) {
+      await events.write('filter', {
+        'categories': ['봉사'],
+        ...extra,
+      });
+      Get.put(SearchFilterService());
+      expect(Get.put(AppSettingsService()).homeFeed.value, 'event');
+      Get.reset();
+    }
+  });
 
   test('existing saved filters retain defaults for new date and recruitment options', () async {
     await LocalBox(SearchFilterService.storageBoxName).write('filter', {

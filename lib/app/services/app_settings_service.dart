@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/models/app_setting.dart';
+import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:get/get.dart';
 
 class AppSettingsService extends GetxService {
@@ -60,7 +61,18 @@ class AppSettingsService extends GetxService {
       box: _box,
       defaultValue: 'deadline',
     );
-    homeFeed = AppSetting(key: 'home_feed', box: _box, defaultValue: 'event');
+    // A 1.6 volunteer-only list moved to its own tab. Keep the original
+    // filter intact, and always honor a tab chosen after the upgrade.
+    final volunteerOnly =
+        _box.isAvailable &&
+        !_box.keys.contains('home_feed') &&
+        Get.isRegistered<SearchFilterService>() &&
+        Get.find<SearchFilterService>().hadOnlyVolunteering;
+    homeFeed = AppSetting(
+      key: 'home_feed',
+      box: _box,
+      defaultValue: volunteerOnly ? 'volunteer' : 'event',
+    );
     calendarBookmarkedOnly = AppSetting(
       key: 'calendar_bookmarked_only',
       box: _box,

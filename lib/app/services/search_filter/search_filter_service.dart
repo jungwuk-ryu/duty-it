@@ -12,6 +12,19 @@ class SearchFilterService extends GetxService {
   final Rx<SearchFilter> filterRx = SearchFilter().obs;
   SearchFilter get filter => filterRx.value;
 
+  /// In 1.6 someone could narrow the events tab to volunteering alone.
+  /// There is no matching host filter on the new volunteer feed.
+  bool get hadOnlyVolunteering =>
+      _stored?.read((fields) {
+        final names = fields['categories'];
+        return !fields.containsKey('typeCodes') &&
+            fields['host'] == null &&
+            names is List &&
+            names.length == 1 &&
+            names.single == EventType.VOLUNTEER.displayName;
+      }) ??
+      false;
+
   EventTypeCatalogService? get _types =>
       Get.isRegistered<EventTypeCatalogService>()
       ? Get.find<EventTypeCatalogService>()
