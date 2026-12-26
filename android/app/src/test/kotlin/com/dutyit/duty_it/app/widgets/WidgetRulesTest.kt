@@ -383,7 +383,33 @@ class WidgetRulesTest {
         // Nothing is new, and what closes next did not come: that is still to load.
         store.noteSeen(JobsSeen(emptySet(), emptySet(), later))
         assertFalse(loader { if ("EXPIRES_AT" in it) null else page(server(1)) }.loadPostings(seoul, later))
+        assertEquals(now, store.postings(seoul)?.loadedAt)
         assertTrue(failing.needsPostings(seoul, later))
+    }
+
+    @Test fun incompleteAndMalformedPagesCannotReplaceTheLastGoodResponse() {
+        save("settings", JSONObject().put("server", "https://api.example.com"))
+        val now = at("2026-12-16T10:00")
+        val later = at("2026-12-16T13:00")
+        assertTrue(loader { page(server(1)) }.loadPostings(seoul, now))
+        assertTrue(loader { page(JSONObject("""{"id":21,"startAt":"2026-12-18T16:30"}""")) }.loadEvents(now))
+        val broken = listOf(
+            """{"error":"bad request"}""", """{"content":[null]}""", page() + "invalid",
+            page(server(3).put("id", 1.5)), page(server(3).put("wantedTitle", "a".repeat(1025))),
+            page(*Array(101) { server(it + 1L) }),
+        )
+        for (response in broken) {
+            val failing = loader { response }
+            assertFalse(failing.loadPostings(seoul, later))
+            assertFalse(failing.loadEvents(later))
+        }
+        val partial = loader { if ("cursor=" in it) null else page(server(2, posted = "2026-12-16"), next = "next") }
+        assertFalse(partial.loadPostings(seoul, later))
+        assertEquals(listOf(1L), store.postings(seoul)?.latest?.map { it.id })
+        assertEquals(listOf(21L), store.events?.events?.map { it.id })
+        assertTrue(loader { page() }.loadEvents(later))
+        assertTrue(store.events!!.events.isEmpty())
+        assertNull(ByteArray(MAX_WIDGET_BYTES + 1).inputStream().widgetText())
     }
 
     @Test fun readsOnToTheNextPageWhileItCanHoldNews() {

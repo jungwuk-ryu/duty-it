@@ -22,6 +22,33 @@ struct DuitJobsSeen: Codable, Hashable, Sendable {
 }
 
 enum DuitWidgetFormat {
+  static let maxBytes = 4 * 1024 * 1024
+  static let pageSize = 100
+  private static let labels = [
+    "title", "wantedTitle", "companyName", "corpNm", "location", "workRegion", "workDistrict",
+    "receiptCloseDt",
+  ]
+
+  /// An HTTP 200 error object or an incompatible record is not an empty list.
+  static func page(_ data: Data) -> [String: Any]? {
+    guard data.count <= maxBytes,
+      let page = DuitJSON.object(try? JSONSerialization.jsonObject(with: data)),
+      let items = page["content"] as? [[String: Any]], items.count <= pageSize
+    else { return nil }
+    let info = DuitJSON.object(page["pageInfo"])
+    if DuitJSON.bool(info?["hasNext"]) == true && DuitJSON.string(info?["nextCursor"]) == nil {
+      return nil
+    }
+    func fits(_ value: Any?) -> Bool { (DuitJSON.string(value)?.utf16.count ?? 0) <= 1024 }
+    for item in items {
+      guard let id = DuitJSON.int(item["id"]), id > 0,
+        labels.allSatisfy({ fits(item[$0]) }), fits(DuitJSON.object(item["company"])?["corpNm"]),
+        fits(DuitJSON.object(item["host"])?["name"])
+      else { return nil }
+    }
+    return page
+  }
+
   // The first previews were unversioned. Do not guess a newer layout.
   static func supports(_ object: [String: Any]) -> Bool {
     guard let version = object["version"] else { return true }
@@ -97,6 +124,9 @@ struct DuitWidgetStore: Sendable {
     guard let url = url(file), FileManager.default.fileExists(atPath: url.path) else {
       return .missing
     }
+    if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+      size > DuitWidgetFormat.maxBytes
+    { return .missing }
     guard let data = try? Data(contentsOf: url) else { return .sealed }
     return .found(data)
   }

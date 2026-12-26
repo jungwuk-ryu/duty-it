@@ -62,7 +62,7 @@ internal class WidgetStore(private val directory: File) {
 
     private fun read(name: Name): JSONObject? = parseJson(
         try {
-            file(name).takeIf(File::exists)?.readText()
+            file(name).takeIf(File::isFile)?.inputStream()?.use { it.widgetText() }
         } catch (_: IOException) {
             null
         },

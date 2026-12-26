@@ -17,7 +17,21 @@ internal class WidgetLoader(
     private fun page(path: String, query: List<Pair<String, String>>): JSONObject? {
         val server = store.settings?.server ?: return null
         val text = query.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
-        return parseJson(get("$server$path?$text"))
+        val page = parseJson(get("$server$path?$text")) ?: return null
+        // An HTTP 200 error object or an incompatible record is not an empty list.
+        val items = page.optJSONArray("content") ?: return null
+        if (items.length() > PAGE_SIZE) return null
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: return null
+            if ((item.number("id") ?: 0L) <= 0L) return null
+            if (labels.any { (item.text(it)?.length ?: 0) > MAX_LABEL } ||
+                (item.child("company")?.text("corpNm")?.length ?: 0) > MAX_LABEL ||
+                (item.child("host")?.text("name")?.length ?: 0) > MAX_LABEL
+            ) return null
+        }
+        val info = page.child("pageInfo")
+        if (info?.flag("hasNext") == true && info.text("nextCursor") == null) return null
+        return page
     }
 
     // This week's events.
@@ -79,13 +93,12 @@ internal class WidgetLoader(
         }
         // With nothing new, the widget shows what closes next instead.
         if (!hasNew(result, conditions, now)) {
-            val page = page(POSTINGS, query(conditions, "EXPIRES_AT"))
+            val page = page(POSTINGS, query(conditions, "EXPIRES_AT")) ?: return false
             val closing = read(page, conditions, now)
                 .filter { it.deadline != null }.sortedWith(compareBy({ it.deadline }, { it.id }))
-            result = result.copy(closing = closing.take(MAX_KEPT).takeIf { page != null })
+            result = result.copy(closing = closing.take(MAX_KEPT))
         }
-        return store.savePostings(conditions, result) &&
-            (result.closing != null || hasNew(result, conditions, now))
+        return store.savePostings(conditions, result)
     }
 
     private fun latest(conditions: JobConditions, since: Long, now: Long): List<Posting>? {
@@ -93,7 +106,7 @@ internal class WidgetLoader(
         var cursor: String? = null
         for (index in 0 until MAX_PAGES) {
             val query = query(conditions, "CREATED_AT") + listOfNotNull(cursor?.let { "cursor" to it })
-            val page = page(POSTINGS, query) ?: if (index == 0) return null else break
+            val page = page(POSTINGS, query) ?: return null
             postings += read(page, conditions, now)
             // The list goes by the day a posting went up. One that went up more than a week
             // before [since] cannot be new.
@@ -117,13 +130,17 @@ internal class WidgetLoader(
         listOf("bookmarked" to "false", "size" to "$PAGE_SIZE", "field" to field) +
             Regions.inOrder(conditions.regions).map { "workRegions" to it }
 
-    private fun read(page: JSONObject?, conditions: JobConditions, now: Long): List<Posting> =
-        page?.children("content").orEmpty().mapNotNull { Posting.fromServer(it, now) }
+    private fun read(page: JSONObject, conditions: JobConditions, now: Long): List<Posting> =
+        page.children("content").mapNotNull { Posting.fromServer(it, now) }
             .filter { it.facility in conditions.followed }
 
     companion object {
         private const val POSTINGS = "/v1/job-postings"
         private const val PAGE_SIZE = 100
+        private const val MAX_LABEL = 1024
+        private val labels = listOf(
+            "title", "wantedTitle", "companyName", "corpNm", "location", "workRegion", "workDistrict", "receiptCloseDt",
+        )
         private const val MAX_PAGES = 2
         private const val MAX_KEPT = 10
         private const val EVENT_DAYS = 17
@@ -142,7 +159,7 @@ internal class WidgetLoader(
                 connection.setRequestProperty("User-Agent", "Duit-Widget/1.0 (android)")
                 connection.setRequestProperty("Accept", "application/json")
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) null
-                else connection.inputStream.bufferedReader().use { it.readText() }
+                else connection.inputStream.use { it.widgetText() }
             } catch (_: IOException) {
                 null
             } finally {

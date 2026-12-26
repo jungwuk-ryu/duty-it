@@ -392,6 +392,22 @@ final class DuitWidgetTests: XCTestCase {
 
   // MARK: Files
 
+  func testOnlyCompletePagesCanReplaceTheLastGoodResponse() throws {
+    func page(_ rows: [Any]) throws -> [String: Any]? {
+      DuitWidgetFormat.page(try JSONSerialization.data(withJSONObject: ["content": rows]))
+    }
+    XCTAssertNotNil(try page([]))
+    XCTAssertNotNil(try page([["id": "1"]]))
+    XCTAssertNil(DuitWidgetFormat.page(Data(#"{"error":"bad request"}"#.utf8)))
+    XCTAssertNil(try page([NSNull()]))
+    XCTAssertNil(try page([["id": 1.5]]))
+    XCTAssertNil(try page([["id": 1, "title": String(repeating: "a", count: 1025)]]))
+    XCTAssertNil(try page(Array(repeating: ["id": 1], count: 101)))
+    var oversized = Data(#"{"content":[]}"#.utf8)
+    oversized.append(Data(repeating: 32, count: DuitWidgetFormat.maxBytes))
+    XCTAssertNil(DuitWidgetFormat.page(oversized))
+  }
+
   func testFilesStayOutOfBackupsAndKeepOneSightPerConditions() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
