@@ -31,6 +31,7 @@ void main() {
       await tester.pump();
       expect(controller.text, isEmpty);
       expect(find.byTooltip('검색어 지우기'), findsNothing);
+      expect(tester.testTextInput.isVisible, isTrue);
       // External resets use the same update path as typed changes.
       controller.text = '외부 검색어';
       await tester.pump();
@@ -38,6 +39,36 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the whole search bar takes a tap', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 328,
+              child: HomeSearchBar(controller: controller),
+            ),
+          ),
+        ),
+      ),
+    );
+    final bar = tester.getRect(find.byType(HomeSearchBar));
+    // Beside the words, and above them.
+    for (final place in [
+      bar.centerLeft + const Offset(8, 0),
+      bar.topCenter + const Offset(0, 5),
+    ]) {
+      await tester.tapAt(place);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tapAt(bar.bottomCenter + const Offset(0, 40));
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+    }
+  });
 
   testWidgets('category controls have a 48dp target and selection semantics', (
     tester,
