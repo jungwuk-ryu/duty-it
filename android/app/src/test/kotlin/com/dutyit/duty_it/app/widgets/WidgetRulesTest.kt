@@ -431,6 +431,26 @@ class WidgetRulesTest {
         assertEquals(listOf(setOf("SEOUL"), setOf("BUSAN")), store.seen.map { it.regions })
     }
 
+    @Test fun unreadableOrNewerChoicesAreNotOverwrittenOnRefreshOrSave() {
+        val file = folder.root.resolve("widgets.json")
+        for (original in listOf("{", """{"chosen":[]}""", """{"version":2,"chosen":{"4":{"regions":"BUSAN"}}}""")) {
+            file.writeText(original)
+            assertEquals(0L, store.offset)
+            assertFalse(store.choose(3, seoul))
+            assertFalse(store.forget(intArrayOf(4)))
+            assertEquals(original, file.readText())
+        }
+    }
+
+    @Test fun defaultsAndFailedSavesKeepThePreviousChoice() {
+        val other = seoul.copy(regions = setOf("BUSAN"))
+        assertTrue(store.choose(3, seoul))
+        assertFalse(store.choose(3, other, onlyIfMissing = true))
+        assertTrue(folder.root.resolve("widgets.json.new").mkdir())
+        assertFalse(store.choose(3, other))
+        assertEquals(seoul, store.chosen(3))
+    }
+
     @Test fun eachWidgetKeepsWhatWasChosenForIt() {
         assertNull(store.chosen(3))
         store.choose(3, JobConditions(setOf("BUSAN", "ULSAN"), emptySet()))

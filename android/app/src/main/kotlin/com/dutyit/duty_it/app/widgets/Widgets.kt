@@ -31,7 +31,8 @@ internal class Widgets(private val context: Context) {
 
     /** A widget keeps the regions it was added with, whatever the app's filter becomes. */
     private fun keepConditions(id: Int) {
-        if (store.settings != null && store.chosen(id) == null) store.choose(id, conditions(id))
+        val settings = store.settings ?: return
+        store.choose(id, JobConditions(settings.jobRegions, setOf(Facility.HOSPITAL)), onlyIfMissing = true)
     }
 
     /** Draws them, and loads what they lack; without delay if the person is here to see it. */

@@ -7,4 +7,5 @@
     <string name="widget_settings_facility">기관 유형</string>
     <string name="widget_settings_region">지역</string>
     <string name="widget_settings_save">저장</string>
+    <string name="widget_settings_save_failed">위젯 설정을 저장하지 못했어요. 다시 시도해 주세요.</string>
 </resources>
