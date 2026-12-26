@@ -22,6 +22,7 @@ import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
+import 'package:duty_it/app/services/image_cache_maintenance.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -48,6 +49,7 @@ void main() {
   unawaited(_optional(AppOrientation.configureStartup));
   _watchLocalChanges();
   runApp(const AppStartup(prepare: _prepare, start: _start));
+  ImageCacheMaintenance.start();
 }
 
 void _watchLocalChanges() {

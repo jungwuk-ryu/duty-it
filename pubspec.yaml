@@ -54,6 +54,7 @@ dependencies:
   firebase_messaging: ^16.7.0
   permission_handler: ^12.0.1
   cached_network_image: ^3.4.1
+  flutter_cache_manager: ^3.4.1
   synchronized: ^3.4.0
   shared_preferences: ^2.5.3
   scroll_snap_list: ^0.9.1
@@ -72,7 +73,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   file: ^7.0.1
-  flutter_cache_manager: ^3.4.1
   freezed: ^4.0.3
   build_runner: ^2.16.2
   flutter_gen_runner:
