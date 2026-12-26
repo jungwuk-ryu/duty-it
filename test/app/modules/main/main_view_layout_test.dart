@@ -4,10 +4,12 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -99,6 +101,33 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('videos of other apps keep off the tab bar at the bottom', (
+    tester,
+  ) async {
+    const channel = MethodChannel(BottomBarSafeArea.channelName);
+    final told = <Map<Object?, Object?>?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          ..setMockMethodCallHandler(channel, (call) async {
+            told.add(call.arguments as Map?);
+            return null;
+          });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(392, 800);
+    addTearDown(tester.view.reset);
+    Get.put<MainViewController>(_Main());
+    await tester.pumpWidget(const MaterialApp(home: MainView()));
+    final bar = tester.getRect(find.byType(MainTabBar));
+    expect(told.single!['y'], lessThanOrEqualTo(bar.top));
+    expect(told.single!['y'], greaterThan(bar.top - 10));
+
+    // The rail beside the page on a wide screen needs no room at the bottom.
+    tester.view.physicalSize = const Size(1000, 700);
+    await tester.pumpAndSettle();
+    expect(told, [isNotNull, isNull]);
+  });
 
   for (final (edge, width) in <(String?, double)>[
     ('left', 1000),

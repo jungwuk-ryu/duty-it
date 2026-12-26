@@ -26,12 +26,21 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
   private var layoutSink: FlutterEventSink?
   private var lastLayout: NSDictionary?
   private var layoutProbe: DuitLayoutProbe?
+  private var pipChannel: FlutterMethodChannel?
 
   override func viewDidLoad() {
     super.viewDidLoad()
     layoutChannel = FlutterEventChannel(
       name: "com.dutyit.app/layout", binaryMessenger: binaryMessenger)
     layoutChannel?.setStreamHandler(self)
+    pipChannel = FlutterMethodChannel(
+      name: "com.dutyit.app/pip", binaryMessenger: binaryMessenger)
+    pipChannel?.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "keepClear" else { return result(FlutterMethodNotImplemented) }
+      let bar = call.arguments as? [String: Double]
+      self?.keepClear(barHeight: CGFloat(bar?["height"] ?? 0))
+      result(nil)
+    }
     DuitSiriBridge.shared.attach(to: self)
     NotificationCenter.default.addObserver(
       self, selector: #selector(accessibilityAppearanceChanged),
@@ -84,6 +93,12 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
       !view.reservedRegions(kind: .division, options: .includeInactive).isEmpty
   }
 
+  /// Keeps videos that other apps play in picture in picture off the bar at the bottom. The system
+  /// moves them clear of the safe area, which UIKit's own bars are part of and Flutter's are not.
+  private func keepClear(barHeight: CGFloat) {
+    additionalSafeAreaInsets.bottom = barHeight
+  }
+
   private func sendLayout() {
     guard let sink = layoutSink, isViewLoaded else { return }
     var payload: [String: Any] = [
@@ -91,10 +106,12 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
       "reduceTransparency": UIAccessibility.isReduceTransparencyEnabled
     ]
     let margins = view.layoutMargins
+    // Flutter lays its pages out by the safe area without its own bar in it.
     payload["layoutMargins"] = [
       "top": margins.top, "left": margins.left,
-      "bottom": margins.bottom, "right": margins.right
+      "bottom": margins.bottom - additionalSafeAreaInsets.bottom, "right": margins.right
     ]
+    payload["bottomInset"] = view.window?.safeAreaInsets.bottom
     if #available(iOS 27.1, *) {
       let geometryView = layoutProbe ?? view!
       payload["isDuo"] = traitCollection.verticalBarEdge != .unspecified ||
