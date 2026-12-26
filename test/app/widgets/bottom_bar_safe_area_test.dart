@@ -52,6 +52,11 @@ void main() {
 
   const bar = Rect.fromLTRB(0, 740, 390, 810);
 
+  Widget app() => GetMaterialApp(
+    home: page(),
+    navigatorObservers: [BottomBarSafeArea.pageObserver],
+  );
+
   testWidgets('videos keep off the bar wherever it is', (tester) async {
     phone(tester);
     await tester.pumpWidget(MaterialApp(home: page()));
@@ -92,8 +97,27 @@ void main() {
     tester,
   ) async {
     phone(tester);
-    await tester.pumpWidget(GetMaterialApp(home: page()));
+    await tester.pumpWidget(app());
     Get.to<void>(() => const Scaffold());
+    await tester.pumpAndSettle();
+    expect(told, [bar, null]);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(told, [bar, null, bar]);
+  });
+
+  testWidgets('login and chat cover the bar even with a transparent route', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(app());
+    Get.key.currentState!.push<void>(
+      GetPageRoute<void>(
+        page: () => const Scaffold(),
+        opaque: false,
+        showCupertinoParallax: false,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(told, [bar, null]);
     Get.back<void>();
@@ -105,7 +129,7 @@ void main() {
     tester,
   ) async {
     phone(tester);
-    await tester.pumpWidget(GetMaterialApp(home: page()));
+    await tester.pumpWidget(app());
     final context = tester.element(find.byType(Scaffold));
     showModalBottomSheet<void>(
       context: context,
@@ -127,7 +151,7 @@ void main() {
     tester,
   ) async {
     phone(tester);
-    await tester.pumpWidget(GetMaterialApp(home: page()));
+    await tester.pumpWidget(app());
     Get.offAll<void>(() => page(90));
     await tester.pumpAndSettle();
     expect(find.byType(BottomBarSafeArea), findsOneWidget);

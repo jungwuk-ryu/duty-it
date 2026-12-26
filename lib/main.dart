@@ -21,6 +21,7 @@ import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/firebase_options.dart';
+import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/touch_origin.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -100,6 +101,7 @@ void main() async {
         );
       },
       navigatorObservers: [
+        BottomBarSafeArea.pageObserver,
         FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
       ],
     ),

@@ -13,6 +13,7 @@ class BottomBarSafeArea extends StatefulWidget {
   const BottomBarSafeArea({super.key, required this.child});
 
   static const channelName = 'com.dutyit.app/pip';
+  static final pageObserver = RouteObserver<PageRoute<dynamic>>();
 
   final Widget child;
 
@@ -20,7 +21,7 @@ class BottomBarSafeArea extends StatefulWidget {
   State<BottomBarSafeArea> createState() => _BottomBarSafeAreaState();
 }
 
-class _BottomBarSafeAreaState extends State<BottomBarSafeArea> {
+class _BottomBarSafeAreaState extends State<BottomBarSafeArea> with RouteAware {
   static const _channel = OptionalMethodChannel(BottomBarSafeArea.channelName);
 
   /// Where the system was told a bar is, and whose it is: a page that replaces
@@ -29,15 +30,40 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> {
   static _BottomBarSafeAreaState? _owner;
 
   double _height = 0;
+  PageRoute<dynamic>? _page;
+  bool _covered = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute && route != _page) {
+      BottomBarSafeArea.pageObserver.unsubscribe(this);
+      _page = route;
+      BottomBarSafeArea.pageObserver.subscribe(this, route);
+    }
+    if (route?.isCurrent == true) _covered = false;
+    _update();
+  }
+
+  // Login and chat keep the page underneath ticking for their transitions.
+  // Only another page covers the bar, never a dialog or a bottom sheet.
+  @override
+  void didPushNext() {
+    if (_page?.isActive != true) return;
+    _covered = true;
+    _keepClear(null);
+  }
+
+  @override
+  void didPopNext() {
+    _covered = false;
     _update();
   }
 
   @override
   void dispose() {
+    BottomBarSafeArea.pageObserver.unsubscribe(this);
     _keepClear(null);
     super.dispose();
   }
@@ -45,9 +71,8 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> {
   void _update() {
     final size = MediaQuery.sizeOf(context);
     final bottom = size.height - MediaQuery.viewPaddingOf(context).bottom;
-    // Tickers stop on a page that another one covers. A sheet or a dialog
-    // leaves them on, and the video where it is.
-    final showing = _height > 0 && TickerMode.valuesOf(context).enabled;
+    final showing =
+        _height > 0 && !_covered && TickerMode.valuesOf(context).enabled;
     _keepClear(
       showing ? Rect.fromLTRB(0, bottom - _height, size.width, bottom) : null,
     );
