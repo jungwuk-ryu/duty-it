@@ -78,7 +78,8 @@ AssistantMemory _memory(
   String source = 'AGENT',
   String? content,
 }) {
-  final at = DateTime.now().subtract(const Duration(hours: 1));
+  // The view labels these memories as today, even during the first hour.
+  final at = DateTime.now();
   return AssistantMemory(
     id: id,
     category: category,
