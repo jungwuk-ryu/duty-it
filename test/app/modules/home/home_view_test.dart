@@ -117,6 +117,7 @@ class _Api extends ApiClient {
     Iterable<VolunteerCategory> categories = const [],
     VolunteerEligibility eligibility = VolunteerEligibility.all,
     Iterable<WorkRegion> regions = const [],
+    Iterable<DateTime> dates = const [],
     Iterable<Weekday> weekdays = const [],
     Iterable<VolunteerTimeSlot> timeSlots = const [],
     bool? online,

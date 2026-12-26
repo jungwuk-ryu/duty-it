@@ -879,6 +879,10 @@ class ApiClient extends GetConnect {
   ///
   /// [categories] 가 비면 서버가 간호·의료 현장·건강 캠페인만 준다. 검색어는
   /// 2~50자일 때만 보낸다. 청소년만 받는 봉사와 숨긴 카드는 오지 않는다.
+  ///
+  /// [dates] 는 31일까지, 그중 하루라도 활동하는 카드를 준다. 요일을 모르는
+  /// 카드도 활동 기간에 들면 오는데, [weekdays] 나 [timeSlots] 를 함께 보내면
+  /// 요일이나 시간대를 모르는 카드는 빠진다.
   Future<RequestResult<VolunteerProgramPage>> getVolunteers({
     String? cursor,
     int size = 20,
@@ -886,6 +890,7 @@ class ApiClient extends GetConnect {
     Iterable<VolunteerCategory> categories = const [],
     VolunteerEligibility eligibility = VolunteerEligibility.all,
     Iterable<WorkRegion> regions = const [],
+    Iterable<DateTime> dates = const [],
     Iterable<Weekday> weekdays = const [],
     Iterable<VolunteerTimeSlot> timeSlots = const [],
     bool? online,
@@ -905,6 +910,10 @@ class ApiClient extends GetConnect {
           'eligibility': eligibility.serverValue,
         if (regions.isNotEmpty)
           'regions': [for (final r in regions) r.name.toUpperCase()],
+        if (dates.isNotEmpty)
+          'dates': [
+            for (final date in dates) date.toIso8601String().substring(0, 10),
+          ],
         if (weekdays.isNotEmpty)
           'weekdays': [for (final d in weekdays) d.serverValue],
         if (timeSlots.isNotEmpty)
