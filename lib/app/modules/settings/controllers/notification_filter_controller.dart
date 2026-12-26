@@ -100,6 +100,7 @@ class NotificationFilterController extends GetxController {
   /// Who the volunteer programs told of must be open to. The server keeps
   /// it on each volunteer condition; the page sets it for all of them.
   final Rx<VolunteerEligibility> eligibility = VolunteerEligibility.all.obs;
+  bool _eligibilityEdited = false;
 
   /// The organizations with the most programs open, offered before a name
   /// is typed.
@@ -475,6 +476,7 @@ class NotificationFilterController extends GetxController {
 
   void selectEligibility(VolunteerEligibility value) {
     if (isSaving.value || eligibility.value == value) return;
+    _eligibilityEdited = true;
     eligibility.value = value;
     HapticFeedback.selectionClick();
   }
@@ -543,50 +545,37 @@ class NotificationFilterController extends GetxController {
 
     // Every condition saved under the key goes, or alerts would keep coming
     // for a word no longer on the list.
-    Future<bool> deleteSaved(String key) async {
+    Future<bool> deleteSaved(
+      String key, {
+      NotificationSubscription? keep,
+    }) async {
       final subscriptions = _existingSubscriptions[key];
       if (subscriptions == null) return true;
       for (final subscription in [...subscriptions]) {
+        if (subscription == keep) continue;
         if (!_sameOwner) return false;
         final result = await api.deleteSubscription(subscription.id);
         if (!_sameOwner) return false;
-        if (result is RequestFail) {
+        if (result is! RequestSuccess<bool> || !result.data) {
           AppUtils.showSnackBar(
-            result.serverFail?.message ?? '맞춤 알림 조건을 삭제하지 못했어요.',
+            (result is RequestFail ? result.serverFail?.message : null) ??
+                '맞춤 알림 조건을 삭제하지 못했어요.',
           );
           return false;
         }
         subscriptions.remove(subscription);
         changed = true;
       }
-      _existingSubscriptions.remove(key);
+      if (subscriptions.isEmpty) _existingSubscriptions.remove(key);
       return true;
     }
 
     try {
       final desiredKeys = drafts.keys.toSet();
 
-      // The server cannot change who a condition's programs are open to,
-      // and keeps one condition per keyword, region or organization: one
-      // saved for other people goes before it is saved again.
-      if (isVolunteerMode) {
-        final stale = [
-          for (final MapEntry(:key, value: saved)
-              in _existingSubscriptions.entries)
-            if (desiredKeys.contains(key) &&
-                saved.any(
-                  (subscription) =>
-                      subscription.eligibility != eligibility.value,
-                ))
-              key,
-        ];
-        for (final key in stale) {
-          if (!await deleteSaved(key)) return;
-        }
-      }
-
       final existingKeys = _existingSubscriptions.keys.toSet();
 
+      // A failed addition must not cost any of the existing conditions.
       for (final key in desiredKeys.difference(existingKeys)) {
         if (!_sameOwner) return;
         final draft = drafts[key];
@@ -609,10 +598,32 @@ class NotificationFilterController extends GetxController {
         changed = true;
       }
 
+      // The selector shows the most common eligibility. Leave mixed
+      // subscriptions alone until the member explicitly changes it.
+      if (isVolunteerMode && _eligibilityEdited) {
+        for (final key in desiredKeys.intersection(existingKeys)) {
+          if (!_sameOwner) return;
+          final saved = _existingSubscriptions[key]!;
+          bool matches(NotificationSubscription item) =>
+              (item.eligibility ?? VolunteerEligibility.all) ==
+              eligibility.value;
+          if (saved.every(matches)) continue;
+          // Keep one working copy while removing any legacy duplicates.
+          final keep = saved.firstWhere(matches, orElse: () => saved.first);
+          if (!await deleteSaved(key, keep: keep)) return;
+          if (matches(keep)) continue;
+          if (!_sameOwner) return;
+          changed = true;
+          if (!await _replaceEligibility(keep)) return;
+          _createdConditions = true;
+        }
+      }
+
       for (final key in existingKeys.difference(desiredKeys)) {
         if (!await deleteSaved(key)) return;
       }
 
+      if (!_sameOwner) return;
       PermissionStatus? permission;
       if (_createdConditions && drafts.isNotEmpty) {
         try {
@@ -644,6 +655,86 @@ class NotificationFilterController extends GetxController {
     }
   }
 
+  // The API has no update operation and rejects another subscription for
+  // the same target. Finish one DELETE/POST pair before touching the next.
+  // Even if the page closes, finish this pair only for the original account.
+  Future<bool> _replaceEligibility(NotificationSubscription old) async {
+    final client = api;
+    final owner = _ownerUid;
+    bool active() => !client.isClosed && owner == _currentUid();
+    final original = old.toDraft();
+    final desired = original.withEligibility(eligibility.value);
+    final key = original.key;
+
+    Future<bool> create(NotificationSubscriptionDraft draft) async {
+      if (!active()) return false;
+      try {
+        final result = await client.createSubscription(draft);
+        if (!active() || result is! RequestSuccess<NotificationSubscription>) {
+          return false;
+        }
+        _existingSubscriptions[key] = [result.data];
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    var deleted = false;
+    try {
+      final result = await client.deleteSubscription(old.id);
+      deleted = result is RequestSuccess<bool> && result.data;
+      final status = result is RequestFail ? result.response?.statusCode : null;
+      // A rejection can mean someone already removed this condition on
+      // another device. Do not recreate it on the strength of a stale form.
+      if (status != null && status >= 400 && status < 500) {
+        if (_sameOwner) AppUtils.showSnackBar('알림 조건을 다시 불러온 뒤 저장해 주세요.');
+        return false;
+      }
+    } catch (_) {
+      // The server may have applied a request whose reply was lost.
+    }
+    if (!active()) return false;
+    if (deleted) {
+      _existingSubscriptions.remove(key);
+      if (await create(desired)) return true;
+    }
+
+    // Check just this target without discarding other edits. Never remove
+    // a subscription created meanwhile, including a successful retry.
+    if (!active()) return false;
+    try {
+      final read = await client.getSubscriptions();
+      if (!active()) return false;
+      if (read is RequestSuccess<List<NotificationSubscription>>) {
+        final found = read.data.where((s) => s.toDraft().key == key).toList();
+        if (found.isEmpty) {
+          _existingSubscriptions.remove(key);
+        } else {
+          _existingSubscriptions[key] = found;
+          if (found.every(
+            (s) =>
+                (s.eligibility ?? VolunteerEligibility.all) ==
+                desired.eligibility,
+          )) {
+            return true;
+          }
+        }
+      }
+    } catch (_) {
+      // If deletion was confirmed, still try restoring the old condition.
+    }
+    if (!_existingSubscriptions.containsKey(key)) await create(original);
+    if (_sameOwner) {
+      AppUtils.showSnackBar(
+        _existingSubscriptions.containsKey(key)
+            ? '봉사 알림 대상을 변경하지 못했어요. 다시 시도해 주세요.'
+            : '봉사 알림 조건을 복구하지 못했어요. 이 화면에서 다시 저장해 주세요.',
+      );
+    }
+    return false;
+  }
+
   Future<bool> _fetchSubscriptions() async {
     final result = await api.getSubscriptions();
     if (!_sameOwner) return false;
@@ -671,6 +762,7 @@ class NotificationFilterController extends GetxController {
         key: saved.first.toDraft(),
     });
     if (isVolunteerMode) {
+      _eligibilityEdited = false;
       eligibility.value =
           filtered.volunteerEligibility ??
           VolunteerFilterService.chosenEligibility;
