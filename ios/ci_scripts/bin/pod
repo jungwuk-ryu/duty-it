@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+
+# Flutter does not expose a flag for CocoaPods deployment mode.
+if [[ "${1:-}" == install ]]; then
+  set -- "$@" --deployment
+fi
+exec "${CI_POD_BIN:?}" "$@"

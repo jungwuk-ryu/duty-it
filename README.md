@@ -92,6 +92,10 @@
 
 Android와 iOS는 [같은 Flutter 버전](.flutter-version)과 커밋된 의존성 잠금 파일로 빌드합니다. Android는 Google Play에 올리기 전, iOS는 Xcode Cloud 아카이브 전에 정적 분석과 전체 테스트를 실행합니다.
 
+Xcode Cloud의 [빌드 준비 스크립트](ios/ci_scripts/ci_post_clone.sh)는 Flutter와 CocoaPods를 동시에 준비한 뒤 분석, 전체 테스트, iOS 설정을 병렬로 진행합니다. Flutter가 iOS 설정 중 호출하는 `pod install`에는 [CI 전용 스크립트](ios/ci_scripts/bin/pod)가 `--deployment`를 붙입니다. 검증이 하나라도 실패하거나 잠금 파일이 바뀌면 아카이브를 중단합니다.
+
+iOS Release 빌드는 앱, 위젯, 호환되는 Pod에 Xcode 컴파일 캐시를 사용합니다. Xcode Cloud의 `Clean`을 켜면 이전 빌드의 캐시를 복원하지 않습니다. 빌드 시간을 비교할 때는 같은 워크플로와 Xcode 버전의 `Logs`에서 `Run ci_post_clone.sh script`와 `Run xcodebuild archive`를 따로 확인하세요. 준비 단계의 `[CI]` 로그는 실행 시간이 겹치므로 합산하지 않습니다.
+
 Android의 `beta`(내부 테스트)와 `release`(프로덕션)는 [같은 배포 대기열](.github/workflows/deploy_android.yml)을 사용합니다. 저장소 변수 `BUILD_NUMBER`는 마지막으로 예약한 Play 버전 코드입니다. 실패한 배포의 번호도 재사용하지 않습니다. 기존 워크플로에서 처음 전환할 때는 진행 중인 배포가 끝난 뒤 두 브랜치에 순차 반영하세요. 한쪽에 이전 워크플로가 남아 있는 동안에는 두 배포를 동시에 시작하지 마세요.
 
 스토어 배포 전에는 같은 후보를 TestFlight와 Play 내부 테스트에서 설치해 다음을 확인합니다.
