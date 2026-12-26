@@ -66,6 +66,43 @@ void main() {
           endDate: DateTime.utc(2026, 10, 1, 1),
         );
 
+    for (final damaged in [false, true]) {
+      test(
+        'a 1.6 bookmark registration survives upgrade (damaged: $damaged)',
+        () async {
+          // 1.6 used the decimal event ID directly, and kept the organizer's
+          // URL in the notes. There was no Duit share URL to recognize.
+          final plugin = FakeDeviceCalendar();
+          final legacyId = await plugin.createEvent(
+            calendarId: 'existing',
+            title: '행사',
+            startDate: DateTime.utc(2026, 10, 1),
+            endDate: DateTime.utc(2026, 10, 1, 1),
+            description: '주최 기관\nhttps://example.org/programs/123',
+          );
+          const legacy = '{"42":"saved-1","43":"other-device-event"}';
+          final path = '${folder.path}/calendarServiceRegisteredEvents';
+          await File('$path.gs').writeAsString(damaged ? '{"42":' : legacy);
+          await File('$path.bak').writeAsString(legacy);
+
+          final service = CalendarService(
+            plugin: plugin,
+            registrations: open(),
+          );
+          final result = await save(service);
+          expect(result.created, isFalse);
+          expect(result.eventId, legacyId);
+          expect(plugin.createCalls, 1);
+          await service.adoptRegistrations({'42': 'siri-42', '44': 'siri-44'});
+          final restored = open();
+          expect(await restored.initStorage, isTrue);
+          expect(restored.read('42'), legacyId);
+          expect(restored.read('43'), 'other-device-event');
+          expect(restored.read('44'), 'siri-44');
+        },
+      );
+    }
+
     test('an unreadable box cannot cause a duplicate native save', () async {
       final original = File('${folder.path}/$name.gs');
       await original.writeAsString('{"42":');

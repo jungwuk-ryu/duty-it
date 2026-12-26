@@ -24,6 +24,7 @@ class _Calendar extends CalendarService {
   bool granted = false;
   Completer<bool>? permission;
   bool readable = true;
+  List<dcp.Event> events = [];
   final queries = <(DateTime, DateTime)>[];
   final registered = <String, String>{};
 
@@ -39,7 +40,7 @@ class _Calendar extends CalendarService {
         message: 'no provider',
       );
     }
-    return [];
+    return events;
   }
 
   @override
@@ -330,6 +331,77 @@ void main() {
     settings.calendarJobs.value = false;
     expect(types(), [CalendarEntryType.device, CalendarEntryType.device]);
   });
+
+  test('a 1.6 device save is visible even without a matching event date', () {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    device.registered['42'] = 'device-42';
+    final saved = _deviceEvent('device-42', '세미나');
+    final event = Event(
+      id: 42,
+      title: '세미나',
+      recruitmentEndAt: DateTime.utc(2026, 11, 8, 1),
+    );
+    Iterable<String?> deviceIds(Event value) => calendar
+        .entriesFor(CalendarMonthData(events: [value], deviceEvents: [saved]))
+        .map((entry) => entry.deviceEventId)
+        .whereType<String>();
+
+    // 1.6 could create a device event at bookmark time for a contest with
+    // no period. It is also possible to edit a saved event on the device.
+    expect(deviceIds(event), ['device-42@0']);
+    final moved = event.copyWith(startAt: DateTime.utc(2026, 11, 10, 1));
+    expect(deviceIds(moved), ['device-42@0']);
+    final same = event.copyWith(startAt: DateTime.utc(2026, 11, 9, 1));
+    expect(deviceIds(same), isEmpty);
+    expect(deviceIds(same.copyWith(title: '다른 행사')), ['device-42@0']);
+  });
+
+  test(
+    '1.6 device events show before a fresh server month is available',
+    () async {
+      // The 1.6 calendar cache did not record an account. It must never be
+      // passed off as the signed-in account's current bookmarks.
+      final box = LocalBox('calendarCache');
+      await box.write('2026-11', [
+        {
+          'id': 42,
+          'title': '이전 계정 행사',
+          'startAt': '2026-11-09T10:00:00.000',
+          'endAt': null,
+          'recruitmentStartAt': null,
+          'recruitmentEndAt': null,
+          'uri': 'https://example.org/programs/123',
+          'thumbnail': '',
+          'eventType': 'SEMINAR',
+          'isBookmarked': true,
+          'host': {'id': 1, 'name': '주최 기관', 'thumbnail': ''},
+        },
+      ]);
+      final calendar = Get.put(CalendarViewController(auth: auth));
+      device
+        ..granted = true
+        ..events = [_deviceEvent('device-42', '내 일정')];
+      final reply = Completer<List<Event>>();
+      api.events = () => reply.future;
+      final first = Completer<CalendarMonthData>();
+      final loading = calendar.loadMonth(month).map((data) {
+        if (!first.isCompleted) first.complete(data);
+        return data;
+      }).last;
+      await _until(() => api.eventRequests.isNotEmpty);
+      expect(first.isCompleted, isTrue);
+      final preview = await first.future;
+      expect(preview.events, isEmpty);
+      expect(preview.deviceEvents.single.eventId, 'device-42');
+      expect(box.hasData('2026-11'), isFalse);
+      reply.complete([aOnly]);
+      expect((await loading).events.single.id, aOnly.id);
+
+      device.granted = false;
+      final afterRevocation = await calendar.loadMonth(month).toList();
+      expect(afterRevocation.expand((row) => row.deviceEvents), isEmpty);
+    },
+  );
 
   test(
     'contests without an event period are marked by their recruitment dates',

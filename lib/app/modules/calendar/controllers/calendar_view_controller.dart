@@ -61,7 +61,6 @@ class CalendarViewController extends GetxController {
   late Future<LocalBox?> _cacheStorageFuture;
   // Kept in the order used, so that the least recent leaves first.
   final _memory = <String, _CachedMonth>{};
-  final _deviceMemory = <String, List<dcp.Event>>{};
 
   /// The month on screen.
   DateTime get currentDate => _currentDate.value;
@@ -248,9 +247,9 @@ class CalendarViewController extends GetxController {
       cached = await _readStoredMonth(uid, month);
       if (!isCurrentSession()) return;
     }
-    var deviceEvents = _settings.includeDeviceEvents.value
-        ? _deviceMemory[_monthKey(month)] ?? const <dcp.Event>[]
-        : const <dcp.Event>[];
+    // Permission may have been revoked since this month was last visible.
+    // Never replay a device calendar before checking the current permission.
+    var deviceEvents = const <dcp.Event>[];
     CalendarMonthData shown({bool settled = false, bool failed = false}) =>
         CalendarMonthData(
           events: cached?.events ?? const [],
@@ -263,8 +262,9 @@ class CalendarViewController extends GetxController {
 
     deviceEvents = await _readDeviceEvents(month);
     if (!isCurrentSession()) return;
-    _remember(_deviceMemory, _monthKey(month), deviceEvents);
-    if (cached != null) yield shown();
+    // On first launch after 1.6 the old month has no trustworthy account.
+    // Even without a cache, show device events before waiting on the server.
+    if (deviceEvents.isNotEmpty) yield shown();
 
     final api = Get.find<ApiClient>();
     final eventsRequest = api.getEventsForCalendar(
@@ -297,7 +297,7 @@ class CalendarViewController extends GetxController {
         events: events ?? cached?.events ?? const [],
         jobs: jobs ?? cached?.jobs,
       );
-      _remember(_memory, memoryKey, cached);
+      _remember(memoryKey, cached);
       if (bookmarks) {
         // Only replace layers the server actually returned.
         await _storeMonth(uid, month, events, jobs, isCurrentSession);
@@ -315,32 +315,57 @@ class CalendarViewController extends GetxController {
   List<CalendarEntry> entriesFor(CalendarMonthData data) {
     final layers = this.layers;
     final deviceCalendar = Get.find<CalendarService>();
-    final copies = layers.eventDays
-        ? data.events
-              .map((e) => deviceCalendar.getRegisteredEventId(e.id.toString()))
-              .whereType<String>()
-              .toSet()
-        : const <String>{};
-    return [
+    final events = [
       for (final event in data.events)
         ...CalendarEntry.forEvent(
           event,
           eventDays: layers.eventDays,
           recruitment: layers.recruitment,
         ),
+    ];
+    // A registration from 1.6 may refer to a date added at bookmark time
+    // even when the event had no period. Only a visible event date can
+    // stand in for a device event, never a recruitment notice.
+    final copies = <String, CalendarEntry>{};
+    for (final entry in events) {
+      if (entry.type != CalendarEntryType.eventDays) continue;
+      final id = deviceCalendar.getRegisteredEventId(
+        entry.event!.id.toString(),
+      );
+      if (id != null) copies[id] = entry;
+    }
+    return [
+      ...events,
       if (layers.jobs)
         for (final job in data.jobs ?? const <JobPosting>[])
           ...CalendarEntry.forJob(job),
       for (final event in data.deviceEvents)
-        if (!copies.contains(event.eventId))
+        if (!_sameOccurrence(copies[event.eventId], event))
           CalendarEntry.forDeviceEvent(event),
     ];
+  }
+
+  /// A user can move or rename their copy, or make it repeat. Retain its
+  /// own agenda entry unless it still matches what the app is displaying.
+  bool _sameOccurrence(CalendarEntry? entry, dcp.Event device) {
+    if (entry == null || entry.title != device.title || device.isAllDay) {
+      return false;
+    }
+    bool sameMinute(DateTime a, DateTime b) =>
+        AppUtils.isSameDay(a, b) && a.hour == b.hour && a.minute == b.minute;
+    if (!sameMinute(entry.startDate, device.startDate)) return false;
+    if (sameMinute(entry.endDate, device.endDate)) return true;
+    // A missing end used the start itself in 1.6 and one hour later in 1.7.
+    return entry.startDate == entry.endDate &&
+        sameMinute(
+          entry.startDate.add(const Duration(hours: 1)),
+          device.endDate,
+        );
   }
 
   Future<void> clearCache() async {
     _sessionRevision.value++;
     _memory.clear();
-    _deviceMemory.clear();
     final box = await _cacheStorageFuture;
     await box?.erase();
   }
@@ -375,11 +400,11 @@ class CalendarViewController extends GetxController {
     _sessionRevision.value++;
   }
 
-  void _remember<T>(Map<String, T> memory, String key, T value) {
-    memory.remove(key);
-    memory[key] = value;
-    while (memory.length > _memoryMonths) {
-      memory.remove(memory.keys.first);
+  void _remember(String key, _CachedMonth month) {
+    _memory.remove(key);
+    _memory[key] = month;
+    while (_memory.length > _memoryMonths) {
+      _memory.remove(_memory.keys.first);
     }
   }
 
