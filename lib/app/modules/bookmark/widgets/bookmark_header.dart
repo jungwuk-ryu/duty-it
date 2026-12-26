@@ -30,7 +30,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
               controller: controller.searchTextEditingController,
               hintText: switch (controller.selectedTab) {
                 BookmarkContentTab.job => '원하는 채용공고를 찾아보세요!',
-                BookmarkContentTab.company => '북마크한 회사를 찾아보세요',
+                BookmarkContentTab.company => '북마크한 병원을 찾아보세요',
                 BookmarkContentTab.event => '찾으시는 행사가 있나요?',
                 BookmarkContentTab.volunteer => '북마크한 봉사를 찾아보세요',
               },
@@ -78,7 +78,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
                     isSelected: controller.isCompanyTab,
                     onTap: () =>
                         controller.selectedTab = BookmarkContentTab.company,
-                    title: '회사',
+                    title: '병원',
                   ),
                 ),
               ),
@@ -91,8 +91,8 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
             if (controller.isCompanyTab) {
               final count = controller.companies.length;
               return _FindMoreRow(
-                summary: count == 0 ? '관심 있는 회사를 모아보세요' : '북마크한 회사 $count곳',
-                action: '회사 찾기',
+                summary: count == 0 ? '관심 있는 병원을 모아보세요' : '북마크한 병원 $count곳',
+                action: '병원 찾기',
                 onTap: controller.openCompanySearch,
               );
             }

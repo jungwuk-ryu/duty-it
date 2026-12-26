@@ -238,7 +238,7 @@ class NotificationSubscriptionDraft {
       NotificationSubscriptionType.eventType =>
         eventTypeName ??
             EventTypeCatalogService.nameFor(eventTypeCode ?? 'ETC'),
-      NotificationSubscriptionType.jobCompany => company?.name ?? '회사 없음',
+      NotificationSubscriptionType.jobCompany => company?.name ?? '병원·시설 없음',
       NotificationSubscriptionType.volunteerOrganization =>
         switch (volunteerOrganization?.name.trim()) {
           final String name when name.isNotEmpty => name,
