@@ -163,6 +163,24 @@ void main() {
       },
     );
 
+    test('a 401 refresh cannot toggle bookmarks for a new member', () async {
+      var requests = 0;
+      answer = (request) async {
+        expect(request.headers.value('authorization'), 'Bearer access');
+        if (++requests == 1) {
+          loginProfile = {'id': 2};
+          request.response.statusCode = HttpStatus.unauthorized;
+        } else {
+          request.response.write('{"eventId":7,"isBookmarked":true}');
+        }
+      };
+      expect(await api.toggleBookmark(7), isA<RequestFail>());
+      expect(requests, 1);
+      expect(auth.appUser?.id, 2);
+      expect(await api.toggleBookmark(7), isA<RequestSuccess>());
+      expect(requests, 2);
+    });
+
     test('a gateway page cannot confirm nickname and device changes', () async {
       var body = '<html></html>';
       answer = (request) async => request.response.write(body);
@@ -325,6 +343,13 @@ void main() {
       answers = [401, 401];
       expect(await api.accessToken(refresh: true), isNull);
     });
+
+    test('keeps widget edits retryable on temporary login failure', () async {
+      answers = [503];
+      final api = ApiClient(currentFirebaseUser: () => _User('A'))..onInit();
+      final result = await api.saveAssistantWidgetInputs(1, 'quiz', inputs: {});
+      expect((result as RequestFail).response?.statusCode, 503);
+    });
   });
 
   group('a request after signing in failed', () {
@@ -351,11 +376,13 @@ void main() {
           );
         } else {
           headers.add(request.headers.value(HttpHeaders.authorizationHeader));
-          response.write(
-            request.uri.path == '/v2/events'
-                ? '{"content":[],"pageInfo":{"hasNext":false,"pageSize":0}}'
-                : '{"isBookmarked":true}',
-          );
+          response.write(switch (request.uri.path) {
+            '/v2/events' =>
+              '{"content":[],"pageInfo":{"hasNext":false,"pageSize":0}}',
+            '/v1/subscriptions' => '[]',
+            '/v1/users/check-nickname' || '/v1/views/7' => '',
+            _ => '{"isBookmarked":true}',
+          });
         }
         await response.close();
       });
@@ -380,17 +407,29 @@ void main() {
       },
     );
 
-    test('for good goes out as a guest\'s', () async {
+    test('for good still allows public browsing as a guest', () async {
       await start(403);
-      await api.toggleBookmark(7);
-      expect(headers, [null]);
+      expect(await api.isNicknameAvailable('next'), isA<RequestSuccess>());
+      await api.increaseViewCount(7);
+      final public = await api.getEvents() as RequestSuccess;
+      expect(public.guestFallback, isTrue);
+      expect(headers, [null, null, null]);
       expect(logins, [403]);
     });
 
-    test('still allows public data but protects account state', () async {
+    test('cannot send anonymous requests on behalf of a member', () async {
       await start(403);
       expect(await api.withdrawUser(), isA<RequestFail>());
       expect(await api.getEvents(bookmarked: true), isA<RequestFail>());
+      expect(await api.getSubscriptions(), isA<RequestFail>());
+      expect(await api.deleteSubscription(1), isA<RequestFail>());
+      expect(await api.getNotificationList(0), isA<RequestFail>());
+      expect(await api.readAllNotification(), isA<RequestFail>());
+      expect(await api.toggleBookmark(7), isA<RequestFail>());
+      expect(await api.toggleJobBookmark(7), isA<RequestFail>());
+      expect(await api.toggleVolunteerBookmark(7), isA<RequestFail>());
+      expect(await api.toggleCompanyBookmark(7), isA<RequestFail>());
+      expect(await api.getAssistantHistory(), isA<RequestFail>());
       expect(
         await api.getJobPostingsForCalendar(
           year: 2026,
@@ -400,9 +439,6 @@ void main() {
         isA<RequestFail>(),
       );
       expect(headers, isEmpty);
-      final public = await api.getEvents() as RequestSuccess;
-      expect(public.guestFallback, isTrue);
-      expect(headers, [null]);
     });
   });
 

@@ -69,6 +69,20 @@ class ApiClient extends GetConnect {
     return request;
   }
 
+  // Public browsing and view counts still work when login is unavailable.
+  // All other mutations, and the member's private lists, need a bearer.
+  static bool _requiresAccount(String method, Uri url) {
+    final path = url.path;
+    if (method.toLowerCase() != 'get') return !path.contains('/v1/views/');
+    return path.endsWith('/v1/users/me') ||
+        path.endsWith('/v1/companies/bookmarked') ||
+        path.endsWith('/v1/volunteer-bookmarks') ||
+        path.endsWith('/v1/subscriptions') ||
+        path.endsWith('/v2/alarms') ||
+        path.contains('/v1/assistant/') ||
+        url.queryParameters['bookmarked'] == 'true';
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -92,29 +106,36 @@ class ApiClient extends GetConnect {
       // signs in, starts that account's login: sent anonymous, it would get
       // a guest's answer, such as postings without their bookmarks. So does
       // the next one after a login that could not finish.
+      RequestResult<LoginResult>? login;
       if (uid != null &&
           uid != _tokenUid &&
           (deviceRequest || _loginUid != uid)) {
-        await loginAndRefreshToken();
+        login = await loginAndRefreshToken();
       } else if (_loginUid == uid) {
-        await _loginFuture;
+        login = await _loginFuture;
       }
       _requestSession();
       request.headers.remove('Authorization');
       session.guestFallback = false;
+      final requiresAccount = _requiresAccount(request.method, request.url);
       if (uid != null && uid == _tokenUid && _token != null) {
+        // A 401 can sign the same UID into a newly created membership. Do
+        // not replay a private request from the previous one on its behalf.
+        if (requiresAccount) session.memberId ??= _knownProfile?.id;
         request.headers['Authorization'] = 'Bearer $_token';
       } else {
-        // Public lists remain useful without a token. Never accept a guest's
-        // empty bookmarks or profile as the current account's, though.
-        if (deviceRequest ||
-            path.endsWith('/v1/users') ||
-            path.endsWith('/v1/users/me') ||
-            path.endsWith('/v1/users/settings') ||
-            path.endsWith('/v1/users/nickname') ||
-            path.endsWith('/v1/companies/bookmarked') ||
-            path.endsWith('/v1/volunteer-bookmarks') ||
-            request.url.queryParameters['bookmarked'] == 'true') {
+        if (requiresAccount) {
+          // Keep transient failures retryable for pending widget edits. A
+          // login 404 must never masquerade as an already-deleted item.
+          if (login is RequestFail) {
+            final status = login.response?.statusCode;
+            if (status == 0 ||
+                status == 408 ||
+                status == 429 ||
+                (status ?? 0) >= 500) {
+              throw _LoginUnavailable(login);
+            }
+          }
           throw _SessionChanged();
         }
         session.guestFallback = uid != null;
@@ -220,6 +241,8 @@ class ApiClient extends GetConnect {
       return _wrap<T>(rp, map, guestFallback: session.guestFallback);
     } on _SessionChanged {
       return RequestFail(null);
+    } on _LoginUnavailable catch (error) {
+      return error.failure;
     } on TimeoutException catch (e) {
       return _unanswered('$e');
     } catch (e, s) {
@@ -1362,7 +1385,7 @@ class _RequestSession {
   _RequestSession(this.account, this.memberId);
 
   final (String?, int) account;
-  final int? memberId;
+  int? memberId;
   bool finished = false;
   bool guestFallback = false;
 }
@@ -1370,6 +1393,11 @@ class _RequestSession {
 /// Not an [Exception], which GetConnect would answer for as if the server
 /// could not be reached.
 class _SessionChanged extends Error {}
+
+class _LoginUnavailable extends Error {
+  _LoginUnavailable(this.failure);
+  final RequestFail failure;
+}
 
 /// Signing in could not finish for now, as without a connection or while
 /// the server was down. Asking again may work; signing in again is not

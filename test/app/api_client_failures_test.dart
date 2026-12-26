@@ -2,23 +2,42 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import '../helpers/fake_crashlytics.dart';
 
 class _User extends Fake implements User {
+  _User({this.token = 'id-token'});
+  final String? token;
+
   @override
   String get uid => 'A';
 
   @override
-  Future<String?> getIdToken([bool forceRefresh = false]) async => null;
+  Future<String?> getIdToken([bool forceRefresh = false]) async => token;
+}
+
+class _Auth extends AuthService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  AppUser? appUser;
+
+  @override
+  Future<void> syncAnalyticsUserId() async {}
 }
 
 void main() {
   late FakeCrashlytics crashlytics;
   late HttpServer server;
+  late ApiClient api;
   late Future<void> Function(HttpRequest request) answer;
 
   setUpAll(() async {
@@ -31,16 +50,24 @@ void main() {
   setUp(() async {
     crashlytics.reports.clear();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((request) => answer(request));
+    server.listen((request) async {
+      if (request.uri.path == '/v1/auth/social') {
+        request.response.write('{"accessToken":"access","user":{"id":1}}');
+        await request.response.close();
+        return;
+      }
+      expect(request.headers.value('authorization'), 'Bearer access');
+      await answer(request);
+    });
     dotenv.testLoad(fileInput: 'server=http://127.0.0.1:${server.port}');
+    Get.put<AuthService>(_Auth());
+    addTearDown(Get.reset);
+    api = ApiClient(currentFirebaseUser: () => _User())..onInit();
+    expect(await api.loginAndRefreshToken(), isA<RequestSuccess>());
   });
   tearDown(() => server.close(force: true));
 
-  ApiClient client({User? user}) =>
-      ApiClient(currentFirebaseUser: () => user)..onInit();
-
   test('a server out of reach says to check the connection', () async {
-    final api = client();
     await server.close(force: true);
 
     final result = await api.toggleBookmark(1) as RequestFail;
@@ -54,7 +81,7 @@ void main() {
     final hold = Completer<void>();
     addTearDown(hold.complete);
     answer = (request) => hold.future;
-    final api = client()..httpClient.timeout = const Duration(milliseconds: 50);
+    api.httpClient.timeout = const Duration(milliseconds: 50);
 
     final result = await api.toggleBookmark(1) as RequestFail;
 
@@ -70,7 +97,6 @@ void main() {
       request.response.write(body);
       return request.response.close();
     };
-    final api = client(user: _User());
 
     for (final delete in [api.deleteNotification, api.deleteSubscription]) {
       status = HttpStatus.notFound;
@@ -97,7 +123,7 @@ void main() {
       await request.response.flush();
       await hold.future;
     };
-    final api = client()..httpClient.timeout = const Duration(milliseconds: 50);
+    api.httpClient.timeout = const Duration(milliseconds: 50);
 
     final result = await api
         .toggleBookmark(1)
@@ -115,7 +141,6 @@ void main() {
       }
       return request.response.close();
     };
-    final api = client();
     for (final mutate in [
       () => api.deleteSubscription(3),
       () => api.deleteNotification(7),
@@ -140,7 +165,6 @@ void main() {
       request.response.write('<html>private-response</html>');
       return request.response.close();
     };
-    final api = client();
     final result = await api.toggleBookmark(2) as RequestFail;
     expect(result.serverFail?.code, 'DECODE_ERROR');
     status = HttpStatus.badGateway;
@@ -156,7 +180,6 @@ void main() {
       request.response.write(body);
       return request.response.close();
     };
-    final api = client();
     Future<RequestResult<int>> save() =>
         api.saveAssistantWidgetInputs(7, 'quiz', inputs: {'answer': 42});
     for (body in [
@@ -178,7 +201,6 @@ void main() {
       request.response.write(body);
       return request.response.close();
     };
-    final api = client();
     expect(await api.getAssistantMemories(), isA<RequestFail>());
     expect(await api.getAssistantHistory(), isA<RequestFail>());
     body = '{"enabled":false,"items":[{"id":3}]}';
@@ -192,8 +214,9 @@ void main() {
 
   test('a device is not registered without its account, for no reason to '
       'show', () async {
-    final result =
-        await client(user: _User()).registerDevice('token') as RequestFail;
+    final signedOut = ApiClient(currentFirebaseUser: () => _User(token: null))
+      ..onInit();
+    final result = await signedOut.registerDevice('token') as RequestFail;
 
     expect(result.response, isNull);
     expect(result.serverFail, isNull);
@@ -206,7 +229,7 @@ void main() {
         return request.response.close();
       };
 
-      final result = await client().toggleBookmark(1) as RequestFail;
+      final result = await api.toggleBookmark(1) as RequestFail;
 
       expect(result.response?.statusCode, status);
       expect(result.serverFail, isNull);
@@ -221,8 +244,6 @@ void main() {
       request.response.write('{"isBookmarked":true}');
       return request.response.close();
     };
-    final api = client();
-
     expect(await api.toggleBookmark(1), isA<RequestSuccess<bool>>());
     expect(await agent.future, api.buildUserAgent());
   });
