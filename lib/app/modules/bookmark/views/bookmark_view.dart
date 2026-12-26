@@ -1,4 +1,3 @@
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -20,6 +19,7 @@ import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
+import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
@@ -64,7 +64,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
         Obx(
           () => SliverPadding(
             padding: EdgeInsets.symmetric(
-              horizontal: controller.isJobTab ? 16 - ListingTile.inset : 16,
+              horizontal: controller.isJobTab || controller.isVolunteerTab
+                  ? 16 - ListingTile.inset
+                  : 16,
             ),
             sliver: _list(),
           ),
@@ -305,20 +307,7 @@ class _VolunteerList extends GetView<BookmarkViewController> {
           if (open.isNotEmpty) _programs(open),
           if (closed.isNotEmpty) ...[
             SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: open.isEmpty ? 0 : 20, bottom: 8),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    '마감된 봉사 ${closed.length}개',
-                    style: TextStyle(
-                      color: context.colors.secondaryText,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
+              child: ListGroupHeader('마감된 봉사 ${closed.length}개'),
             ),
             _programs(closed),
           ],
@@ -342,6 +331,7 @@ class _VolunteerList extends GetView<BookmarkViewController> {
             () => VolunteerProgramTile(
               key: ValueKey(programRx.value.id),
               program: programRx.value,
+              leadsWithTitle: controller.searchQuery.isNotEmpty,
               onTap: () => controller.openVolunteer(programRx),
               onBookmarkTap: () {
                 HapticFeedback.mediumImpact();

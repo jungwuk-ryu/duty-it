@@ -10,6 +10,7 @@ import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/widgets/toggle_action_button.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
@@ -160,7 +161,7 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
 
   Widget _sectionTitle(String title, int count) => SliverToBoxAdapter(
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
       child: Semantics(
         header: true,
         child: Text.rich(
@@ -187,16 +188,16 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
     VolunteerOrganizationController controller,
     List<Rx<VolunteerProgram>> programs,
   ) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    sliver: SliverList.separated(
+    padding: const EdgeInsets.symmetric(horizontal: 20 - ListingTile.inset),
+    sliver: SliverList.builder(
       itemCount: programs.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, index) {
         final programRx = programs[index];
         return Obx(
           () => VolunteerProgramTile(
             key: ValueKey(programRx.value.id),
             program: programRx.value,
+            showsOrganization: false,
             onTap: () => controller.openProgram(programRx),
             onBookmarkTap: () {
               HapticFeedback.lightImpact();

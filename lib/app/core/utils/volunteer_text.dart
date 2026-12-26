@@ -1,4 +1,3 @@
-import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_source.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
@@ -45,10 +44,13 @@ abstract final class VolunteerText {
 
   /// Where applications stand, as a program's page says it at the top:
   /// `모집 중 · D-3`, `모집 예정`, `모집 마감`.
-  static String pageStatus(VolunteerProgram program, {DateTime? now}) {
-    switch (program.status) {
+  static String pageStatus(
+    VolunteerStatus status, {
+    DateTime? end,
+    DateTime? now,
+  }) {
+    switch (status) {
       case VolunteerStatus.open:
-        final end = program.recruitEndDate;
         if (end == null) return '모집 중';
         final days = kstDaysUntil(end, now: now);
         if (days < 0) return '모집 마감';
@@ -72,46 +74,99 @@ abstract final class VolunteerText {
     return area(program.region, program.sigungu) ?? program.place;
   }
 
-  /// `서울 종로구`, `서울`, or null when neither is known.
+  /// `서울 종로구`, `서울`, or null when neither is known. It is null too when
+  /// the two cannot both be right, as some postings have the district of
+  /// another region.
   static String? area(WorkRegion? region, String? sigungu) {
-    final parts = [
-      if (region != null && region != WorkRegion.etc) region.displayName,
-      ?sigungu,
-    ];
-    return parts.isEmpty ? null : parts.join(' ');
+    if (region == null ||
+        region == WorkRegion.etc ||
+        region == WorkRegion.unknown) {
+      return sigungu;
+    }
+    final name = region.displayName;
+    final district = _districtIn(name, sigungu);
+    if (district == null) return name;
+    return _canBeIn(region, district) ? '$name $district' : null;
+  }
+
+  /// What [sigungu] adds to its region's [name]: nothing for `서울시`, and
+  /// `남동구` for `인천남동구`.
+  static String? _districtIn(String name, String? sigungu) {
+    if (sigungu == null || _cityItself.hasMatch(sigungu)) return null;
+    // Jeju's own city, and a district of Busan that carries its name.
+    if (!sigungu.contains(name) || sigungu == '제주시' || sigungu == '부산진구') {
+      return sigungu;
+    }
+    final rest = sigungu.replaceFirst(name, '');
+    return sigungu.startsWith(name) && _district.hasMatch(rest) ? rest : null;
+  }
+
+  static final _cityItself = RegExp(
+    r'^(?:서울|부산|대구|인천|광주|대전|울산|세종)?(?:특별|광역|특별자치)시$|'
+    r'^(?:서울|부산|대구|인천|대전|울산|세종)시$',
+  );
+  static final _district = RegExp(r'^[가-힣]+[구군]$');
+  static final _town = RegExp(r'[읍면동]$');
+
+  /// The counties of the metropolitan cities, which hold no other cities.
+  static const _counties = <WorkRegion, Set<String>>{
+    WorkRegion.seoul: {},
+    WorkRegion.busan: {'기장군'},
+    WorkRegion.daegu: {'달성군', '군위군'},
+    WorkRegion.incheon: {'강화군', '옹진군'},
+    WorkRegion.gwangju: {},
+    WorkRegion.daejeon: {},
+    WorkRegion.ulsan: {'울주군'},
+  };
+
+  static bool _canBeIn(WorkRegion region, String district) {
+    if (region == WorkRegion.sejong) return _town.hasMatch(district);
+    if (region == WorkRegion.jeju) {
+      return district == '제주시' || district == '서귀포시';
+    }
+    final counties = _counties[region];
+    return counties == null ||
+        district.endsWith('구') ||
+        counties.contains(district);
   }
 
   /// `월·수 오전`, `평일 저녁`, `주말`.
   static String? schedule(
-    List<Weekday> weekdays,
-    List<VolunteerTimeSlot> timeSlots,
+    Iterable<Weekday> weekdays,
+    Iterable<VolunteerTimeSlot> timeSlots,
   ) {
-    final days = VolunteerText.days(weekdays);
-    final slots = timeSlots.length == VolunteerTimeSlot.values.length
-        ? null
-        : timeSlots.map((slot) => slot.displayName).join('·');
-    final parts = [?days, if (slots != null && slots.isNotEmpty) slots];
+    final parts = [?days(weekdays), ?times(timeSlots)];
     return parts.isEmpty ? null : parts.join(' ');
   }
 
-  /// `월·수`, `평일`, `주말`, `매일`.
+  /// `오전·오후`. Null when it is any part of the day, or nobody can tell.
+  static String? times(Iterable<VolunteerTimeSlot> timeSlots) {
+    final slots = [
+      for (final slot in VolunteerTimeSlot.values)
+        if (timeSlots.contains(slot)) slot.displayName,
+    ];
+    return slots.isEmpty || slots.length == VolunteerTimeSlot.values.length
+        ? null
+        : slots.join('·');
+  }
+
+  /// `월·수`, `월~목`, `평일`, `주말`, `매일`.
   static String? days(Iterable<Weekday> weekdays) {
-    final days = weekdays.toSet();
+    final days = weekdays.toSet().toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
     if (days.isEmpty) return null;
     if (days.length == Weekday.values.length) return '매일';
-    final weekend = {Weekday.saturday, Weekday.sunday};
-    final weekdaysOnly = Weekday.values.where((day) => !day.isWeekend);
-    if (days.length == 5 && days.containsAll(weekdaysOnly)) return '평일';
-    if (days.length == 2 && days.containsAll(weekend)) return '주말';
-    return [
-      for (final day in Weekday.values)
-        if (days.contains(day)) day.shortName,
-    ].join('·');
+    final isRun = days.last.index - days.first.index == days.length - 1;
+    if (isRun && days.length == 5 && !days.last.isWeekend) return '평일';
+    if (days.every((day) => day.isWeekend) && days.length == 2) return '주말';
+    return isRun && days.length > 2
+        ? '${days.first.shortName}~${days.last.shortName}'
+        : days.map((day) => day.shortName).join('·');
   }
 
   /// `12월 11일`, or `2027년 1월 6일` outside this year.
   static String date(DateTime day, {DateTime? now}) {
-    final thisYear = _today(now).year;
+    final thisYear = kstToday(now: now).year;
     final text = '${day.month}월 ${day.day}일';
     return day.year == thisYear ? text : '${day.year}년 $text';
   }
@@ -120,11 +175,12 @@ abstract final class VolunteerText {
   static String dateWithWeekday(DateTime day, {DateTime? now}) =>
       '${date(day, now: now)} (${AppUtils.weekDay2Text(day.weekday)})';
 
-  /// `12월 11일 ~ 12월 20일`, a single day as itself.
+  /// `12월 11일 ~ 12월 20일`, a single day as itself, `12월 11일부터`.
   static String? period(DateTime? start, DateTime? end, {DateTime? now}) {
     if (start == null && end == null) return null;
     if (start == null) return '${date(end!, now: now)}까지';
-    if (end == null || end == start) return date(start, now: now);
+    if (end == null) return '${date(start, now: now)}부터';
+    if (end == start) return date(start, now: now);
     final endText = end.year == start.year
         ? '${end.month}월 ${end.day}일'
         : date(end, now: now);
@@ -138,27 +194,6 @@ abstract final class VolunteerText {
     if (appliedCount == null || appliedCount <= 0) return '$recruitCount명 모집';
     return '$recruitCount명 모집에 $appliedCount명 신청';
   }
-
-  /// What the card lists under its title.
-  static List<String> facts(VolunteerProgram program, {DateTime? now}) => [
-    ?location(program),
-    ?period(program.activityStartDate, program.activityEndDate, now: now),
-    ?schedule(program.weekdays, program.timeSlots),
-    ?headcount(program.recruitCount, program.appliedCount),
-  ];
-
-  /// The card's chips: what it is about, who may join, and the portals that
-  /// record its hours.
-  static List<String> chips(VolunteerProgram program) => [
-    // `기타` says nothing about the program, so a card leaves it out.
-    if (program.category != VolunteerCategory.other)
-      program.category.displayName,
-    for (final tag in program.tags)
-      if (tag != VolunteerTag.online) tag.displayName,
-    for (final source in program.sources)
-      if (source.recordsHours) source.shortName,
-    if (program.openSessionCount > 1) '회차 ${program.openSessionCount}개',
-  ];
 
   /// Who of nursing students and nurses may join: `간호학생·간호사`, or
   /// null when it is neither.
@@ -195,7 +230,4 @@ abstract final class VolunteerText {
   /// The portals it was posted on, by their full names.
   static String sources(List<VolunteerSource> sources) =>
       sources.map((source) => source.displayName).join(', ');
-
-  static DateTime _today(DateTime? now) =>
-      (now ?? DateTime.now()).toUtc().seoulWallTime;
 }

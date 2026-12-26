@@ -38,6 +38,7 @@ import 'package:get/get.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/shown_text.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {
   @override
@@ -223,7 +224,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(settings.homeFeed.value, 'volunteer');
       expect(shownTab(tester), 1);
-      expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+      expect(findText('무료 진료소 간호 봉사'), findsOneWidget);
       expect(find.text('간호 리더십 세미나'), findsNothing);
 
       await tester.tap(tab('행사'));
@@ -321,7 +322,7 @@ void main() {
           await pumpHome(tester, platform: platform);
           await tester.tap(tab(feed.title));
           await tester.pumpAndSettle();
-          final item = find.text(title);
+          final item = findText(title);
           final itemTop = tester.getTopLeft(item).dy;
           expect(spinner, findsNothing);
 
@@ -371,7 +372,7 @@ void main() {
         answer.complete();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text(title), findsOneWidget);
+        expect(findText(title), findsOneWidget);
       });
 
       testWidgets('while the ${feed.name} list loads does not list it twice', (
@@ -388,7 +389,7 @@ void main() {
         unawaited(reload(feed));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        expect(find.text(title), findsNothing);
+        expect(findText(title), findsNothing);
 
         final second = api.held = Completer<void>();
         await pull(tester);
@@ -397,7 +398,7 @@ void main() {
         second.complete();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text(title), findsOneWidget);
+        expect(findText(title), findsOneWidget);
       });
     }
   });
@@ -412,6 +413,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(shownTab(tester), 1);
-    expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+    expect(findText('무료 진료소 간호 봉사'), findsOneWidget);
   });
 }

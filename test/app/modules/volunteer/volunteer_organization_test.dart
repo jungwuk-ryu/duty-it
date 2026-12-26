@@ -15,10 +15,14 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+import '../../../helpers/fake_volunteer_server.dart';
+import '../../../helpers/shown_text.dart';
 
 class _Auth extends AuthService {
   _Auth(this.signedIn);
@@ -257,6 +261,37 @@ void main() {
       await pumpEventQueue();
       expect(page.subscriptionId.value, 7);
     });
+  });
+
+  testWidgets('its programs do not repeat whose they are', (tester) async {
+    Get.put<AuthService>(_Auth(true));
+    api.programs = [
+      volunteerProgram(1, organization: '서울 무료진료소', title: '접수 안내'),
+    ];
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: TextButton(
+          onPressed: () => Get.to(
+            () => const VolunteerOrganizationView(),
+            arguments: {
+              'organization': const VolunteerOrganizationRef(
+                id: 3,
+                name: '서울 무료진료소',
+              ),
+            },
+          ),
+          child: const Text('기관 열기'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('기관 열기'));
+    await tester.pumpAndSettle();
+
+    final line = find.byType(VolunteerProgramTile);
+    Finder inLine(String text) =>
+        find.descendant(of: line, matching: findText(text));
+    expect(inLine('접수 안내'), findsOneWidget);
+    expect(inLine('서울 무료진료소'), findsNothing);
   });
 
   for (final dark in [false, true]) {

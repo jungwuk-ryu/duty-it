@@ -3,7 +3,7 @@ enum VolunteerTag {
   licenseRequired('LICENSE_REQUIRED', '면허 필요'),
   studentOnly('STUDENT_ONLY', '학생만'),
   nursePreferred('NURSE_PREFERRED', '간호사 우대'),
-  studentWelcome('STUDENT_WELCOME', '학생 가능'),
+  studentWelcome('STUDENT_WELCOME', '학생 환영'),
   patientContact('PATIENT_CONTACT', '환자 접촉'),
   online('ONLINE', '비대면');
 
