@@ -1,6 +1,5 @@
 import CryptoKit
 import FirebaseAuth
-import FirebaseCore
 import Flutter
 import Foundation
 
@@ -76,7 +75,7 @@ extension DuitEvent {
 enum DuitAccount {
   @MainActor
   static func currentUser() -> User? {
-    if FirebaseApp.app() == nil { FirebaseApp.configure() }
+    guard AppDelegate.prepareFirebase() else { return nil }
     return Auth.auth().currentUser
   }
 
