@@ -124,29 +124,52 @@ class NearbyLocationService extends GetxService {
   AppSetting<String> get _consent =>
       _givenConsent ?? Get.find<AppSettingsService>().locationConsent;
 
-  bool get hasConsent => _consent.value.startsWith('v$termsVersion ');
+  int _consentRevision = 0;
+
+  bool get hasConsent => consentedAt != null;
 
   /// When the person agreed to the current terms.
-  DateTime? get consentedAt => hasConsent
-      ? DateTime.tryParse(_consent.value.substring('v$termsVersion '.length))
-      : null;
+  DateTime? get consentedAt {
+    if (isClosed) return null;
+    const prefix = 'v$termsVersion ';
+    final saved = _consent.value;
+    if (!saved.startsWith(prefix)) return null;
+    final stamp = saved.substring(prefix.length);
+    final time = DateTime.tryParse(stamp);
+    // Accept only the format we wrote. tryParse alone normalizes invalid
+    // dates, and a truncated record must not grant permission.
+    return time?.toIso8601String() == stamp ? time : null;
+  }
 
-  void giveConsent() =>
-      _consent.value = 'v$termsVersion ${_now().toIso8601String()}';
+  void giveConsent() {
+    if (isClosed) return;
+    _consentRevision++;
+    _consent.value = 'v$termsVersion ${_now().toIso8601String()}';
+  }
 
-  void withdrawConsent() => _consent.value = '';
+  void withdrawConsent() {
+    if (isClosed) return;
+    _consentRevision++;
+    _consent.value = '';
+  }
 
   /// Asks the phone where it is, asking for access first if it has not been
   /// asked yet. Call only once the person has agreed.
   Future<NearbyLocateResult> locate() async {
-    assert(hasConsent, 'Ask for consent before the place.');
+    final revision = _consentRevision;
+    bool allowed() => revision == _consentRevision && hasConsent;
+    const unavailable = NearbyNotLocated(NearbyLocateFailure.unavailable);
     try {
-      if (!await _phone.isServiceEnabled()) {
+      if (!allowed()) return unavailable;
+      if (!await _phone.isServiceEnabled().timeout(_timeLimit)) {
         return const NearbyNotLocated(NearbyLocateFailure.serviceOff);
       }
-      var permission = await _phone.checkPermission();
+      if (!allowed()) return unavailable;
+      var permission = await _phone.checkPermission().timeout(_timeLimit);
+      if (!allowed()) return unavailable;
       final asked = permission == LocationPermission.denied;
       if (asked) permission = await _phone.requestPermission();
+      if (!allowed()) return unavailable;
       switch (permission) {
         case LocationPermission.denied:
           return const NearbyNotLocated(NearbyLocateFailure.denied);
@@ -163,25 +186,25 @@ class NearbyLocationService extends GetxService {
           break;
       }
 
-      final position = await _position();
-      if (position == null) {
-        return const NearbyNotLocated(NearbyLocateFailure.unavailable);
-      }
+      final position = await _position(allowed);
+      if (position == null || !allowed()) return unavailable;
       if (!NearbyOrigin.isInKorea(position.latitude, position.longitude)) {
         return const NearbyNotLocated(NearbyLocateFailure.outsideKorea);
       }
+      final approximate = await _isApproximate();
+      if (!allowed()) return unavailable;
       return NearbyLocated(
         NearbyOrigin(
           latitude: position.latitude,
           longitude: position.longitude,
-          approximate: await _isApproximate(),
+          approximate: approximate,
           foundAt: _now(),
         ),
       );
     } catch (e) {
       // The place itself never goes into a report.
       if (kDebugMode) debugPrint('Nearby location failed: ${e.runtimeType}');
-      return const NearbyNotLocated(NearbyLocateFailure.unavailable);
+      return unavailable;
     }
   }
 
@@ -189,39 +212,50 @@ class NearbyLocationService extends GetxService {
   /// location is on, and the app may use it.
   Future<bool> canLocateWithoutAsking() async {
     try {
-      if (!await _phone.isServiceEnabled()) return false;
-      return switch (await _phone.checkPermission()) {
-        LocationPermission.whileInUse || LocationPermission.always => true,
-        _ => false,
-      };
+      if (!hasConsent || !await _phone.isServiceEnabled().timeout(_timeLimit)) {
+        return false;
+      }
+      if (!hasConsent) return false;
+      final permission = await _phone.checkPermission().timeout(_timeLimit);
+      return hasConsent &&
+          switch (permission) {
+            LocationPermission.whileInUse || LocationPermission.always => true,
+            _ => false,
+          };
     } catch (_) {
       return false;
     }
   }
 
-  Future<Position?> _position() async {
+  Future<Position?> _position(bool Function() allowed) async {
     final last = await _lastKnown();
-    if (last != null && _age(last) <= freshFor) return last;
+    if (!allowed()) return null;
+    if (last != null && _recent(last, freshFor)) return last;
     try {
-      return await _phone.currentPosition(timeLimit: _timeLimit);
+      return await _phone
+          .currentPosition(timeLimit: _timeLimit)
+          .timeout(_timeLimit);
     } on TimeoutException {
-      return last != null && _age(last) <= usableFor ? last : null;
+      return last != null && _recent(last, usableFor) ? last : null;
     }
   }
 
   Future<Position?> _lastKnown() async {
     try {
-      return await _phone.lastKnownPosition();
+      return await _phone.lastKnownPosition().timeout(_timeLimit);
     } catch (_) {
       return null;
     }
   }
 
-  Duration _age(Position position) => _now().difference(position.timestamp);
+  bool _recent(Position position, Duration limit) {
+    final age = _now().difference(position.timestamp);
+    return !age.isNegative && age <= limit;
+  }
 
   Future<bool> _isApproximate() async {
     try {
-      return await _phone.isApproximate();
+      return await _phone.isApproximate().timeout(_timeLimit);
     } catch (_) {
       return false;
     }
