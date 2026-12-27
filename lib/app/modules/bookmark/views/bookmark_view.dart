@@ -11,7 +11,7 @@ import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart';
-import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_list_end_note.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
@@ -125,6 +125,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
             const _NewPageProgressIndicator(),
         noItemsFoundIndicatorBuilder: (_) =>
             _NoBookmarkItems(tab: controller.selectedTab),
+        noMoreItemsIndicatorBuilder: (_) => Obx(
+          () => JobListEndNote(filter: Get.find<JobFilterService>().filter),
+        ),
         firstPageErrorIndicatorBuilder: (_) => _RetryButton(
           onTap: () => controller.fetchNextJobPage(clearPage: true),
         ),
@@ -177,21 +180,25 @@ class _NoBookmarkItems extends GetView<BookmarkViewController> {
     final hasSearchQuery = controller.searchQuery.value.isNotEmpty;
     if (hasSearchQuery) return const NoSearchItemIndicator();
 
-    if (tab == BookmarkContentTab.event) {
-      if (Get.find<SearchFilterService>().hasFilterChanges()) {
-        return const NoSearchItemIndicator(text: '필터에 부합하는 행사가 없습니다.');
-      }
-
-      return const NoBookmarkedItemIndicator();
+    final isEvents = tab == BookmarkContentTab.event;
+    final isNarrowed = isEvents
+        ? Get.find<SearchFilterService>().hasFilterChanges()
+        : Get.find<JobFilterService>().hasFilterChanges();
+    if (isNarrowed) {
+      return EmptyStateMessage(
+        icon: Icons.search_off_rounded,
+        title: '조건에 맞는 북마크가 없어요',
+        message: '조건을 지우면 북마크한 ${isEvents ? '행사' : '채용공고'}를 모두 볼 수 있어요.',
+        actionLabel: '조건 모두 지우기',
+        onAction: controller.resetCurrentFilter,
+      );
     }
 
-    if (Get.find<JobFilterService>().hasFilterChanges()) {
-      return const JobFilterEmptyIndicator();
-    }
-
-    return const NoBookmarkedItemIndicator(
-      text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
-    );
+    return isEvents
+        ? const NoBookmarkedItemIndicator()
+        : const NoBookmarkedItemIndicator(
+            text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
+          );
   }
 }
 

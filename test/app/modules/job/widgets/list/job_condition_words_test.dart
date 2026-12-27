@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
+import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -53,6 +54,37 @@ void main() {
         FacilityType.hospital,
       }),
       '병원·요양원',
+    );
+  });
+
+  test('has a chip for each condition but the shifts', () {
+    List<String> labelsOf(JobFilter filter) => [
+      for (final condition in JobConditionWords.conditions(filter))
+        condition.label,
+    ];
+
+    final filter = const JobFilter(
+      careerFilters: {JobCareerFilter.graduate},
+      workRegions: {WorkRegion.seoul},
+      facilityTypes: {FacilityType.hospital},
+      employmentTypes: {JobEmploymentType.fullTime},
+    ).togglingShift(ShiftTime.night);
+    final labels = labelsOf(filter);
+    expect(labels, ['예비 간호사', '서울', '병원·의원', '정규직']);
+    // Each of which is let go of by itself.
+    for (final condition in JobConditionWords.conditions(filter)) {
+      expect(labelsOf(condition.without), [
+        for (final label in labels)
+          if (label != condition.label) label,
+      ]);
+      expect(condition.without.shifts, filter.shifts);
+    }
+
+    expect(labelsOf(const JobFilter()), isEmpty);
+    // All kinds are as good as none picked.
+    expect(
+      labelsOf(JobFilter(facilityTypes: FacilityType.values.toSet())),
+      isEmpty,
     );
   });
 }

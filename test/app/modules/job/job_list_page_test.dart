@@ -112,12 +112,6 @@ class _Auth extends AuthService {
   bool isLoggined() => false;
 }
 
-class _Settings extends FakeAppSettings {
-  @override
-  // ignore: overridden_fields
-  final jobSortingType = FakeSetting('latest');
-}
-
 class _Main extends GetxController implements MainViewController {
   @override
   final RxInt pageIndex = 1.obs;
@@ -191,7 +185,7 @@ final _others = [
 void main() {
   late _Api api;
   late _Filters filters;
-  late _Settings settings;
+  late FakeAppSettings settings;
   late FakeFirebaseAuth auth;
   late JobViewController jobs;
 
@@ -202,7 +196,7 @@ void main() {
     Get.testMode = true;
     api = _Api()..postings = [..._others, ..._recruitments];
     filters = _Filters();
-    settings = _Settings();
+    settings = FakeAppSettings();
     auth = FakeFirebaseAuth();
     Get.put<ApiClient>(api);
     Get.put<AuthService>(_Auth());
