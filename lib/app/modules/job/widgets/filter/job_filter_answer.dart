@@ -41,7 +41,7 @@ class JobFilterSentence extends GetView<JobFilterViewController> {
       outcome: count?.postings != 0
           ? null
           : FilterLeavesNothing(
-              '지금은 맞는 공고가 없어요',
+              '${controller.isBookmarks ? '북마크 중에는' : '지금은'} 맞는 공고가 없어요',
               wayOut: switch (count?.wayOut) {
                 (:final part, :final postings) => (
                   label:
@@ -65,13 +65,15 @@ class JobFilterApplyButton extends GetView<JobFilterViewController> {
   const JobFilterApplyButton({super.key});
 
   String get _label {
+    final what = controller.isBookmarks ? '북마크한 공고' : '공고';
     if (!controller.isAnySet) {
-      return controller.opensFromEverything ? '전체 공고 보기' : '공고 보기';
+      return controller.opensFromEverything ? '전체 공고 보기' : '$what 보기';
     }
     return switch (controller.count) {
       null || JobFilterCount(postings: 0) => '이 조건으로 보기',
-      JobFilterCount(:final postings, isAtLeast: true) => '공고 $postings개 이상 보기',
-      JobFilterCount(:final postings) => '공고 $postings개 보기',
+      JobFilterCount(:final postings, isAtLeast: true) =>
+        '$what $postings개 이상 보기',
+      JobFilterCount(:final postings) => '$what $postings개 보기',
     };
   }
 

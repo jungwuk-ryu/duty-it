@@ -99,11 +99,11 @@ class JobFilterViewController extends GetxController {
       radiusKm != null ||
       filter.copyWith(showClosed: true) != const JobFilter();
 
+  bool get isBookmarks => _scope.isBookmarks;
+
   /// Whether the list holds every posting until a condition is set.
   bool get opensFromEverything =>
-      _scope.searchKeyword == null &&
-      _scope.origin == null &&
-      !_scope.isBookmarks;
+      _scope.searchKeyword == null && _scope.origin == null && !isBookmarks;
 
   late JobFilterCounter _counter = _newCounter();
 

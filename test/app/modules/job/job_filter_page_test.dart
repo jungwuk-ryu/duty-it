@@ -179,12 +179,12 @@ void main() {
   });
 
   testWidgets('a search and bookmarks are not every posting', (tester) async {
-    for (final scope in const [
-      JobFilterScope(searchKeyword: '수술실'),
-      JobFilterScope(isBookmarks: true),
+    for (final (scope, label) in const [
+      (JobFilterScope(searchKeyword: '수술실'), '공고 보기'),
+      (JobFilterScope(isBookmarks: true), '북마크한 공고 보기'),
     ]) {
       await open(tester, scope: scope);
-      expect(findText('공고 보기'), findsOneWidget);
+      expect(findText(label), findsOneWidget);
       await apply(tester);
       Get.delete<JobFilterViewController>();
     }
@@ -346,6 +346,20 @@ void main() {
     expect(controller.filter, const JobFilter(shifts: {ShiftTime.day}));
     expect(findText('지금은 맞는 공고가 없어요'), findsNothing);
     expect(findText('공고 2개 보기'), findsOneWidget);
+  });
+
+  testWidgets('among bookmarks, it counts and speaks of them alone', (
+    tester,
+  ) async {
+    api.pages = [
+      [_posting('무지개병원', hours: '3교대')],
+    ];
+    await open(tester, scope: const JobFilterScope(isBookmarks: true));
+    await tap(tester, '병원·의원');
+    expect(findText('북마크한 공고 1개 보기'), findsOneWidget);
+    await tap(tester, '병원·의원');
+    await tap(tester, '요양병원');
+    expect(findText('북마크 중에는 맞는 공고가 없어요'), findsOneWidget);
   });
 
   testWidgets('reset lifts every condition, and applies on the button', (
