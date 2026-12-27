@@ -27,6 +27,7 @@ import 'package:duty_it/app/services/image_cache_maintenance.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/services/silent_push.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
@@ -185,9 +186,10 @@ Future<void> _configureNotificationPresentation() =>
 Future<void> _initPushNavigation() async {
   FirebaseMessaging.onMessageOpenedApp.listen(_openPush);
   FirebaseMessaging.onMessage.listen((message) {
+    if (SilentPush.receive(message.data)) return;
     PushNavigationService.ensureRegistered().receiveInForeground(
-      title: message.notification?.title,
-      body: message.notification?.body,
+      title: message.notification?.title ?? message.data['title'] as String?,
+      body: message.notification?.body ?? message.data['body'] as String?,
       data: message.data,
     );
   });
@@ -195,12 +197,14 @@ Future<void> _initPushNavigation() async {
   if (initial != null) _openPush(initial);
 }
 
-void _openPush(RemoteMessage message) {
-  unawaited(PushNavigationService.ensureRegistered().open(message.data));
+void _openPush(RemoteMessage message) => _openPushData(message.data);
+
+void _openPushData(Map<String, dynamic> data) {
+  unawaited(PushNavigationService.ensureRegistered().open(data));
   unawaited(
     FirebaseAnalytics.instance.logEvent(
       name: 'push_open',
-      parameters: {'type': message.data['type']?.toString() ?? 'unknown'},
+      parameters: {'type': data['type']?.toString() ?? 'unknown'},
     ),
   );
 }
@@ -240,6 +244,13 @@ Future<void> _initDeepLinks() async {
 
 Future<void> _handleUri(Uri uri) async {
   if (HomeWidgetService.ensureRegistered().handleLink(uri)) return;
+  // From a push that Android left to us: see DataPushReceiver.
+  if (!kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      uri.scheme == 'dutyit' &&
+      uri.host == 'push') {
+    return _openPushData(uri.queryParameters);
+  }
 
   final link = eventLink(uri);
   if (link == null) return;

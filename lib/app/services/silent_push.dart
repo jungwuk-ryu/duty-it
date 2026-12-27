@@ -1,0 +1,28 @@
+import 'dart:async';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:get/get.dart';
+
+/// A push that shows nothing. It has the app look now at what it would find by
+/// itself the next time it opens.
+abstract final class SilentPush {
+  /// Returns whether [data] came with one.
+  static bool receive(Map<String, dynamic> data) {
+    switch (data['type']) {
+      case 'sync':
+        unawaited(DutySyncService.current?.sync());
+      case 'device_signed_out':
+        // The answer to signing in again ends the sign-in, if that is so.
+        if (Get.isRegistered<ApiClient>()) {
+          unawaited(Get.find<ApiClient>().loginAndRefreshToken());
+        }
+      // For what this app does not do.
+      case 'diary_locked' || 'awake':
+        break;
+      default:
+        return false;
+    }
+    return true;
+  }
+}
