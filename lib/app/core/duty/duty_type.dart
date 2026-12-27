@@ -223,6 +223,10 @@ class DutyType {
     return minutes;
   }
 
+  /// The same duty in the lists again, or out of them.
+  DutyType archive({required bool archived}) =>
+      DutyType.fromValue(id, {...toValue(), 'archived': archived});
+
   Map<String, dynamic> toValue() => {
     'letter': letter,
     'name': name,
