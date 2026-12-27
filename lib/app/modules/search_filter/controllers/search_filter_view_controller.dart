@@ -74,8 +74,8 @@ class SearchFilterViewController extends GetxController {
     if (!canApply) return;
     service.updateFilter(
       _filter.copyWith(
-        recruitmentDateFrom: _filter.effectiveRecruitmentFrom,
-        recruitmentDateTo: _filter.effectiveRecruitmentTo,
+        recruitmentDateFrom: _filter.recruitmentPeriod.from,
+        recruitmentDateTo: _filter.recruitmentPeriod.to,
       ),
     );
     AppUtils.back();

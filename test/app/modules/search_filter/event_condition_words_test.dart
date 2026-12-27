@@ -13,13 +13,17 @@ class _Filters extends SearchFilterService {
 
 void main() {
   final service = _Filters();
+  final today = DateTime.utc(2026, 10, 20);
   final from = DateTime(2026, 11);
   final to = DateTime(2026, 11, 10);
 
   List<String> labelsOf(SearchFilter filter) {
     service.updateFilter(filter);
     return [
-      for (final condition in EventConditionWords.conditions(service))
+      for (final condition in EventConditionWords.conditions(
+        service,
+        today: today,
+      ))
         condition.label,
     ];
   }
@@ -34,23 +38,39 @@ void main() {
         ['세미나 외 2개'],
       ),
       (const SearchFilter(showEnded: false), ['종료된 행사 안 보기']),
-      (SearchFilter(eventDateFrom: from), ['행사 2026.11.01부터']),
-      (SearchFilter(eventDateTo: to), ['행사 2026.11.10까지']),
-      (SearchFilter(eventDateFrom: to, eventDateTo: to), ['행사 2026.11.10']),
+      (SearchFilter(eventDateFrom: from), ['행사 11월 1일 이후']),
+      (SearchFilter(eventDateTo: to), ['행사 11월 10일까지']),
+      (SearchFilter(eventDateFrom: to, eventDateTo: to), ['행사 11월 10일']),
       (
         SearchFilter(eventDateFrom: from, eventDateTo: to),
-        ['행사 2026.11.01–11.10'],
+        ['행사 11월 1일~10일'],
       ),
       (
-        SearchFilter(eventDateFrom: from, eventDateTo: DateTime(2027, 1, 5)),
-        ['행사 2026.11.01–2027.01.05'],
+        SearchFilter(eventDateFrom: from, eventDateTo: DateTime(2027, 1, 31)),
+        ['행사 11월~1월'],
       ),
       (
         SearchFilter(
           recruitment: RecruitmentFilter.dateRange,
           recruitmentDateFrom: from,
+          recruitmentDateTo: to,
         ),
-        ['모집 2026.11.01부터'],
+        ['모집 11월 1일~10일'],
+      ),
+      // The one end is the last day to close on, not to open on.
+      (
+        SearchFilter(
+          recruitment: RecruitmentFilter.dateRange,
+          recruitmentDateFrom: from,
+        ),
+        ['모집 마감 11월 1일 이후'],
+      ),
+      (
+        SearchFilter(
+          recruitment: RecruitmentFilter.dateRange,
+          recruitmentDateTo: to,
+        ),
+        ['모집 시작 11월 10일까지'],
       ),
       // Then none that ended are left to leave out, nor is a period asked for.
       (
@@ -80,7 +100,10 @@ void main() {
       ),
     );
     expect(labels, hasLength(5));
-    for (final condition in EventConditionWords.conditions(service)) {
+    for (final condition in EventConditionWords.conditions(
+      service,
+      today: today,
+    )) {
       expect(labelsOf(condition.without), [
         for (final label in labels)
           if (label != condition.label) label,

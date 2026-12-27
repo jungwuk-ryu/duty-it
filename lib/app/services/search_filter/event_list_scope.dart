@@ -48,7 +48,7 @@ class EventListScope {
     withoutClosed: filter.withoutClosed,
     eventDateFrom: filter.eventDateFrom,
     eventDateTo: filter.eventDateTo,
-    recruitmentDateFrom: filter.effectiveRecruitmentFrom,
-    recruitmentDateTo: filter.effectiveRecruitmentTo,
+    recruitmentDateFrom: filter.recruitmentPeriod.from,
+    recruitmentDateTo: filter.recruitmentPeriod.to,
   );
 }

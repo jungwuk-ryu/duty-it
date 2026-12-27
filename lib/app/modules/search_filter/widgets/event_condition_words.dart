@@ -1,4 +1,5 @@
-import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/models/day_span.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -10,15 +11,12 @@ abstract final class EventConditionWords {
   /// What the events lists are kept to now, but for leaving out those that
   /// closed: a switch above them holds that.
   static List<FilterCondition<SearchFilter>> conditions(
-    SearchFilterService service,
-  ) {
+    SearchFilterService service, {
+    DateTime? today,
+  }) {
     final filter = service.filter;
     final types = service.typeQuery.codes;
-    final eventDates = _period(filter.eventDateFrom, filter.eventDateTo);
-    final recruitmentDates = _period(
-      filter.effectiveRecruitmentFrom,
-      filter.effectiveRecruitmentTo,
-    );
+    today ??= kstToday();
     return [
       if (filter.host case final host?)
         FilterCondition(
@@ -33,16 +31,21 @@ abstract final class EventConditionWords {
           label: _types(types),
           without: filter.copyWith(typeCodes: const {}),
         ),
-      if (eventDates != null)
+      if (filter.eventPeriod.words(today: today) case final days?)
         FilterCondition(
           name: '행사 기간',
-          label: '행사 $eventDates',
+          label: '행사 $days',
           without: filter.copyWith(eventDateFrom: null, eventDateTo: null),
         ),
-      if (recruitmentDates != null)
+      if (filter.recruitmentPeriod.words(today: today) case final days?)
         FilterCondition(
           name: '모집 기간',
-          label: '모집 $recruitmentDates',
+          // One end alone is about when they close, or when they open.
+          label: switch (filter.recruitmentPeriod) {
+            (from: _, to: null) => '모집 마감 $days',
+            (from: null, to: _) => '모집 시작 $days',
+            _ => '모집 $days',
+          },
           without: filter.copyWith(
             recruitment: RecruitmentFilter.all,
             recruitmentDateFrom: null,
@@ -68,20 +71,5 @@ abstract final class EventConditionWords {
     return names.length <= 2
         ? names.join('·')
         : '${names.first} 외 ${names.length - 1}개';
-  }
-
-  /// `2026.11.01`, `2026.11.01부터`, `2026.11.01–11.10`.
-  static String? _period(DateTime? from, DateTime? to) {
-    String date(DateTime value) =>
-        AppUtils.formatIsoDate(value).replaceAll('-', '.');
-    return switch ((from, to)) {
-      (null, null) => null,
-      (null, final to?) => '${date(to)}까지',
-      (final from?, null) => '${date(from)}부터',
-      (final from?, final to?) when AppUtils.isSameDay(from, to) => date(from),
-      (final from?, final to?) when from.year == to.year =>
-        '${date(from)}–${date(to).substring('2026.'.length)}',
-      (final from?, final to?) => '${date(from)}–${date(to)}',
-    };
   }
 }

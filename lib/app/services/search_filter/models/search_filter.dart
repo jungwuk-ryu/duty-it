@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/models/day_span.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -43,10 +44,14 @@ abstract class SearchFilter with _$SearchFilter {
 
   /// An event that has ended has closed as well.
   bool get includeFinished => showEnded && !withoutClosed;
-  DateTime? get effectiveRecruitmentFrom =>
-      recruitment == RecruitmentFilter.dateRange ? recruitmentDateFrom : null;
-  DateTime? get effectiveRecruitmentTo =>
-      recruitment == RecruitmentFilter.dateRange ? recruitmentDateTo : null;
+
+  /// When events are to be held.
+  DaySpan get eventPeriod => (from: eventDateFrom, to: eventDateTo);
+
+  /// When they are to take applications, while that is what is asked for.
+  DaySpan get recruitmentPeriod => recruitment == RecruitmentFilter.dateRange
+      ? (from: recruitmentDateFrom, to: recruitmentDateTo)
+      : DaySpanWords.anyDay;
 
   /// Without the events that take no more applications, or with them again. A
   /// period picked for applications gives way, since only one of the two can be

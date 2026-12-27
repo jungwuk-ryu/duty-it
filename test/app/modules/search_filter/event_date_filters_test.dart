@@ -248,7 +248,7 @@ void main() {
   testWidgets('removing a visible date condition preserves other filters', (
     tester,
   ) async {
-    final eventFrom = DateTime(2026, 11, 1);
+    final eventFrom = DateTime(2099, 11, 1);
     service.updateFilter(
       SearchFilter(
         host: const Host(id: 7, name: '주최'),
@@ -286,10 +286,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('모집 2026.11.01부터'), findsOneWidget);
+    expect(find.text('모집 마감 2099년 11월 1일 이후'), findsOneWidget);
     await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
-    expect(find.text('모집 2026.11.01부터'), findsNothing);
+    expect(find.text('모집 마감 2099년 11월 1일 이후'), findsNothing);
     expect(service.filter.recruitment, RecruitmentFilter.withoutClosed);
     expect(service.filter.recruitmentDateFrom, isNull);
     expect(service.filter.host?.id, 7);
