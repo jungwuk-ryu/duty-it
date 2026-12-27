@@ -7,6 +7,8 @@ import '../modules/assistant/views/assistant_memory_view.dart';
 import '../modules/assistant/views/assistant_view.dart';
 import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
+import '../modules/duty/bindings/duty_import_binding.dart';
+import '../modules/duty/views/duty_import_view.dart';
 import '../modules/home_widget/views/home_widget_settings_view.dart';
 import '../modules/job/bindings/job_filter_binding.dart';
 import '../modules/job/views/job_detail_view.dart';
@@ -79,9 +81,11 @@ class AppPages {
           page: () => const JobFilterView(),
           binding: JobFilterBinding(),
         ),
+        GetPage(name: _Paths.JOB_DETAIL, page: () => const JobDetailView()),
         GetPage(
-          name: _Paths.JOB_DETAIL,
-          page: () => const JobDetailView(),
+          name: _Paths.DUTY_IMPORT,
+          page: () => const DutyImportView(),
+          binding: DutyImportBinding(),
         ),
         GetPage(
           name: _Paths.VOLUNTEER_FILTER,
