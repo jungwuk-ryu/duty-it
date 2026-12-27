@@ -1,3 +1,5 @@
+import 'package:duty_it/app/core/duty/duty_day.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,5 +60,92 @@ void main() {
     expect(near('2026-12-09 23:00'), '내일 밤');
     expect(near('2026-12-10 23:00'), '모레');
     expect(near('2026-12-12 07:00'), '12월 12일');
+  });
+
+  test('sums a duty up in a line', () {
+    String about(String id) => DutyWords.about(DutyType.builtInById[id]!);
+    expect(about('D'), '07:00–15:00 · 8시간');
+    expect(about('N'), '23:00–07:00 · 8시간');
+    expect(about('V'), '연차 1일 사용');
+    expect(about('hf'), '연차 0.5일 사용');
+    expect(about('sk'), '연차에서 안 빠져요');
+    expect(about('em'), '당일에 쉬라고 한 날');
+    expect(about('O'), '쉬는 날');
+    expect(
+      DutyWords.about(
+        const DutyType(
+          id: 's1',
+          letter: '수',
+          name: '수면 오프',
+          kind: DutyKind.leave,
+          sleepLeaveNights: 7,
+        ),
+      ),
+      '한 달 나이트 7개를 넘으면 1일',
+    );
+    expect(
+      DutyWords.about(
+        const DutyType(id: 'x', letter: 'X', name: 'X', kind: DutyKind.unknown),
+      ),
+      contains('몰라요'),
+    );
+  });
+
+  test('counts down in two units at most', () {
+    expect(DutyWords.countdown(400), [(6, '시간'), (40, '분')]);
+    expect(DutyWords.countdown(360), [(6, '시간')]);
+    expect(DutyWords.countdown(5), [(5, '분')]);
+    expect(DutyWords.countdown(0), [(0, '분')]);
+    expect(DutyWords.countdown(47 * 60 + 59), [(47, '시간'), (59, '분')]);
+    expect(DutyWords.countdown(48 * 60), [(2, '일')]);
+    expect(DutyWords.countdown(76 * 60 + 30), [(3, '일'), (4, '시간')]);
+  });
+
+  test('rounds estimates of money', () {
+    expect(DutyWords.aboutWon(459330), '46만 원');
+    expect(DutyWords.aboutWon(10000), '1만 원');
+    expect(DutyWords.aboutWon(8400), '8,400원');
+    expect(DutyWords.aboutWon(12345678), '1,235만 원');
+  });
+
+  test('tells a rest that is too short', () {
+    RestGap gap(String first, String ids) =>
+        dutyRoster(first, ids).shortRests.values.single;
+    final evening = gap('2026-12-27', 'E D');
+    expect(
+      DutyWords.handover(evening.before, evening.after),
+      '12월 27일 23:00 이브닝 퇴근 → 다음 날 07:00 출근.',
+    );
+    expect(DutyWords.shortfall(evening), '권장 11시간보다 3시간 짧아요.');
+
+    final nights = gap('2026-12-24', 'N N O D');
+    expect(
+      DutyWords.handover(nights.before, nights.after),
+      '12월 26일 07:00 나이트 퇴근 → 다음 날 07:00 출근.',
+    );
+    expect(DutyWords.shortfall(nights), contains('나이트 2번 뒤'));
+  });
+
+  test('tells a rest after coming back from standby', () {
+    const standby = DutyType(
+      id: 'c1',
+      letter: '콜',
+      name: '콜 대기',
+      kind: DutyKind.call,
+      startMinute: 18 * 60,
+      endMinute: 8 * 60,
+    );
+    final gap = dutyRoster(
+      '2026-12-27',
+      'c1 D',
+      types: const [standby],
+      written: const {
+        '2026-12-27': DutyDay(callOuts: [(start: 26 * 60, end: 28 * 60)]),
+      },
+    ).shortRests.values.single;
+    expect(
+      DutyWords.handover(gap.before, gap.after),
+      '12월 28일 04:00 돌아와서 → 07:00 출근.',
+    );
   });
 }
