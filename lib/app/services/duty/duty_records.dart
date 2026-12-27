@@ -1,0 +1,321 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:flutter/foundation.dart';
+
+/// The kinds of records the duty space is made of, named as the server names
+/// them, with the fields each has.
+enum DutyCollection {
+  days('dutyDays', [
+    'typeId',
+    'overtimeMinutes',
+    'mealSkipped',
+    'wishedOff',
+    'callOuts',
+  ]),
+  types(
+    'dutyTypes',
+    [
+      'letter',
+      'name',
+      'kind',
+      'startMinute',
+      'endMinute',
+      'leaveQuarters',
+      'sleepLeaveNights',
+      'emergencyOff',
+      'countsWholeStandby',
+      'archived',
+      'sortOrder',
+    ],
+    setTogether: ['startMinute', 'endMinute'],
+  ),
+  months('dutyMonths', ['wishDeadline']),
+  settings('dutySpaceSettings', ['role', 'opensFirst']),
+  alarms('wakeAlarmSettings', [
+    'prepareMinutes',
+    'commuteMinutes',
+    'earlyMinutes',
+    'afterNightMinutes',
+  ]);
+
+  const DutyCollection(this.code, this.fields, {this.setTogether = const []});
+
+  final String code;
+  final List<String> fields;
+
+  /// Fields that only make sense together, and so travel together.
+  final List<String> setTogether;
+
+  static DutyCollection? fromCode(String code) =>
+      values.where((collection) => collection.code == code).firstOrNull;
+}
+
+/// One record as this phone has it.
+@immutable
+class DutyRecord {
+  const DutyRecord({
+    required this.value,
+    required this.changedAt,
+    this.unsent = const {},
+  });
+
+  /// Null once it is deleted. The record itself stays, so that the deletion
+  /// still reaches the account.
+  final Map<String, dynamic>? value;
+
+  /// When a person last changed it, in milliseconds since 1970 by this phone's
+  /// clock.
+  final int changedAt;
+
+  /// The fields changed here that the account has not been told of.
+  final Set<String> unsent;
+
+  static DutyRecord? _fromSaved(Object? saved) => switch (saved) {
+    {'t': final int changedAt, 'v': final Map<String, dynamic>? value} =>
+      DutyRecord(
+        value: value,
+        changedAt: changedAt,
+        unsent: {
+          if (saved['u'] case final List fields) ...fields.whereType<String>(),
+        },
+      ),
+    _ => null,
+  };
+
+  Map<String, dynamic> _toSaved() => {
+    'v': value,
+    't': changedAt,
+    if (unsent.isNotEmpty) 'u': [...unsent],
+  };
+}
+
+typedef DutyRecordKey = ({DutyCollection collection, String key});
+
+/// Everything the duty space keeps on this phone, and which parts of it the
+/// account still has to hear about. An edit is here first and on the screen at
+/// once; the server only passes it on, so the roster opens and changes just the
+/// same without it.
+///
+/// What the server and this phone each do with a record is laid down in the
+/// server's rules for the duty space; [receive] and the marks follow them.
+class DutyRecords {
+  DutyRecords(this._box, {this._now = DateTime.now}) {
+    for (final collection in DutyCollection.values) {
+      _records[collection] = {};
+    }
+    for (final saved in _box.keys) {
+      final slash = saved.indexOf('/');
+      if (slash < 0) continue;
+      final collection = DutyCollection.fromCode(saved.substring(0, slash));
+      final record = DutyRecord._fromSaved(_box.read<Object>(saved));
+      if (collection == null || record == null) continue;
+      _records[collection]![saved.substring(slash + 1)] = record;
+    }
+  }
+
+  static const boxName = 'dutySpace';
+  static const _cursorKey = 'cursor';
+
+  final LocalBox _box;
+  final DateTime Function() _now;
+  final _records = <DutyCollection, Map<String, DutyRecord>>{};
+
+  /// Fields edited since [startSending], to be sent again after it.
+  Map<DutyRecordKey, Set<String>>? _editedWhileSending;
+
+  /// Records the server turned down, left alone until they change or the app
+  /// starts again: it may only not know of them yet.
+  final _rejected = <DutyRecordKey>{};
+
+  Map<String, DutyRecord> of(DutyCollection collection) =>
+      Map.unmodifiable(_records[collection]!);
+
+  DutyRecord? find(DutyCollection collection, String key) =>
+      _records[collection]![key];
+
+  /// How far this phone has heard from the account. Goes to disk together with
+  /// the records it stands for.
+  String? get cursor => _box.read<String>(_cursorKey);
+  set cursor(String? value) => _box.writeInMemory(_cursorKey, value);
+
+  void _put(DutyRecordKey at, DutyRecord record) {
+    _records[at.collection]![at.key] = record;
+    _box.writeInMemory('${at.collection.code}/${at.key}', record._toSaved());
+  }
+
+  /// Sets [fields] of a record, starting from [initial] when there is none.
+  /// Returns whether that changed anything.
+  bool edit(
+    DutyCollection collection,
+    String key,
+    Map<String, dynamic> fields, {
+    required Map<String, dynamic> initial,
+  }) {
+    final before = find(collection, key);
+    final value = before?.value ?? initial;
+    final changed = {
+      for (final MapEntry(:key, value: next) in fields.entries)
+        if (!_same(value[key], next)) key,
+    };
+    if (changed.isEmpty) return false;
+    if (changed.any(collection.setTogether.contains)) {
+      changed.addAll(collection.setTogether);
+    }
+    _mark(
+      (collection: collection, key: key),
+      before,
+      {...value, ...fields},
+      changed,
+    );
+    return true;
+  }
+
+  /// Makes a record with all of [value], or replaces one with it.
+  void create(
+    DutyCollection collection,
+    String key,
+    Map<String, dynamic> value,
+  ) => _mark(
+    (collection: collection, key: key),
+    find(collection, key),
+    value,
+    {...collection.fields, ...value.keys},
+  );
+
+  void delete(DutyCollection collection, String key) {
+    final before = find(collection, key);
+    if (before?.value == null) return;
+    _mark((collection: collection, key: key), before, null, collection.fields);
+  }
+
+  void _mark(
+    DutyRecordKey at,
+    DutyRecord? before,
+    Map<String, dynamic>? value,
+    Iterable<String> fields,
+  ) {
+    final now = _now().millisecondsSinceEpoch;
+    final last = before?.changedAt ?? 0;
+    _put(
+      at,
+      DutyRecord(
+        value: value,
+        // Even with the clock turned back, a later edit counts as later.
+        changedAt: now > last ? now : last + 1,
+        unsent: {...?before?.unsent, ...fields},
+      ),
+    );
+    (_editedWhileSending?[at] ??= {})?.addAll(fields);
+    _rejected.remove(at);
+  }
+
+  static bool _same(Object? a, Object? b) => switch ((a, b)) {
+    (final List a, final List b) =>
+      a.length == b.length &&
+          Iterable.generate(a.length).every((i) => _same(a[i], b[i])),
+    (final Map a, final Map b) =>
+      a.length == b.length && a.keys.every((key) => _same(a[key], b[key])),
+    _ => a == b,
+  };
+
+  Future<void> save() => _box.save();
+
+  /// Whether the account has something to hear about.
+  bool get hasUnsent => _unsent.isNotEmpty;
+
+  /// How many records the account has not heard about, those it turned down
+  /// left out.
+  int get unsentCount => _unsent.length;
+
+  Iterable<(DutyRecordKey, DutyRecord)> get _unsent => [
+    for (final MapEntry(key: collection, value: records) in _records.entries)
+      for (final MapEntry(:key, value: record) in records.entries)
+        if (record.unsent.isNotEmpty &&
+            !_rejected.contains((collection: collection, key: key)))
+          ((collection: collection, key: key), record),
+  ];
+
+  /// Takes up to [limit] unsent records to send. Deletions come first, to make
+  /// room for what is new. Follow with [finishSending] once the server has
+  /// them; without it they stay unsent.
+  Map<DutyRecordKey, DutyRecord> startSending({int limit = 1000}) {
+    _editedWhileSending = {};
+    final unsent = _unsent.toList();
+    final deleted = unsent.where((item) => item.$2.value == null);
+    final kept = unsent.where((item) => item.$2.value != null);
+    return {
+      for (final (key, record) in deleted.followedBy(kept).take(limit))
+        key: record,
+    };
+  }
+
+  /// The server has [sent]. What was edited in the meantime stays unsent, and
+  /// so do the records it turned down.
+  void finishSending(
+    Map<DutyRecordKey, DutyRecord> sent, {
+    Set<DutyRecordKey> rejected = const {},
+  }) {
+    final edited = _editedWhileSending ?? const {};
+    _editedWhileSending = null;
+    for (final at in sent.keys) {
+      if (rejected.contains(at)) {
+        if (!edited.containsKey(at)) _rejected.add(at);
+        continue;
+      }
+      final record = find(at.collection, at.key)!;
+      _put(
+        at,
+        DutyRecord(
+          value: record.value,
+          changedAt: record.changedAt,
+          unsent: edited[at] ?? const {},
+        ),
+      );
+    }
+  }
+
+  /// Takes a record as the account has it, all but the fields changed here
+  /// that it does not know of yet.
+  void receive(
+    DutyCollection collection,
+    String key, {
+    required int changedAt,
+    required Map<String, dynamic>? value,
+  }) {
+    final at = (collection: collection, key: key);
+    final mine = find(collection, key);
+    if (mine == null || mine.unsent.isEmpty) {
+      _put(at, DutyRecord(value: value, changedAt: changedAt));
+      return;
+    }
+    // Deleted on one side and edited on the other, this phone's stays until
+    // the server has weighed the two.
+    final my = mine.value;
+    if (my == null || value == null) return;
+    _put(
+      at,
+      DutyRecord(
+        value: {...value, for (final field in mine.unsent) field: my[field]},
+        changedAt: mine.changedAt,
+        unsent: mine.unsent,
+      ),
+    );
+  }
+
+  /// Everything here is to be sent again, as for an account that has none of
+  /// it.
+  void markAllUnsent() {
+    _rejected.clear();
+    for (final MapEntry(key: collection, value: records) in _records.entries) {
+      for (final MapEntry(:key, value: record) in records.entries.toList()) {
+        _put(
+          (collection: collection, key: key),
+          DutyRecord(
+            value: record.value,
+            changedAt: record.changedAt,
+            unsent: {...collection.fields, ...?record.value?.keys},
+          ),
+        );
+      }
+    }
+  }
+}

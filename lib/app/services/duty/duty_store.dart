@@ -1,0 +1,277 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:duty_it/app/core/duty/duty_day.dart';
+import 'package:duty_it/app/core/duty/duty_pay.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/duty/duty_timing.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:get/get.dart';
+
+/// The duty roster on this phone. Every screen reads it here, and every edit
+/// goes through here: it is saved and shown at once, with or without an
+/// account.
+class DutyStore extends GetxService {
+  DutyStore({LocalBox? box, this._now = DateTime.now})
+    : _box = box ?? LocalBox(DutyRecords.boxName);
+
+  final LocalBox _box;
+  final DateTime Function() _now;
+
+  /// What the account hears about, and how far it has.
+  late final records = DutyRecords(_box, now: _now);
+
+  final roster = DutyRoster.empty.obs;
+  final settings = const DutySpaceSettings().obs;
+  final timing = const DutyTiming().obs;
+
+  /// The day to ask for days off by, by the first of its month.
+  final wishDeadlines = <DateTime, DateTime>{}.obs;
+
+  /// Stays on this phone, as does everything about pay.
+  final wage = const DutyWage().obs;
+
+  /// How many days off the hospital gives each month; null for as many as
+  /// there are Saturdays, Sundays and holidays.
+  final monthlyOffDays = Rxn<int>();
+
+  /// The day of the month the pay period starts on.
+  final payPeriodStart = 1.obs;
+
+  /// The card on top of the roster takes one line. It never unfolds by itself.
+  final cardFolded = true.obs;
+
+  static const _wageKey = 'local/wage';
+  static const _monthlyOffDaysKey = 'local/monthlyOffDays';
+  static const _payPeriodStartKey = 'local/payPeriodStart';
+  static const _cardFoldedKey = 'local/cardFolded';
+
+  @override
+  void onInit() {
+    super.onInit();
+    refreshFromRecords();
+    if (_box.read<Map<String, dynamic>>(_wageKey) case final saved?) {
+      wage.value = DutyWage.fromValue(saved);
+    }
+    monthlyOffDays.value = _box.read<int>(_monthlyOffDaysKey);
+    payPeriodStart.value = _box.read<int>(_payPeriodStartKey) ?? 1;
+    cardFolded.value = _box.read<bool>(_cardFoldedKey) ?? true;
+  }
+
+  /// Shows what the records hold, after an edit or news from the account.
+  void refreshFromRecords() {
+    final types = <String, DutyType>{};
+    for (final MapEntry(key: id, value: record)
+        in records.of(DutyCollection.types).entries) {
+      if (record.value case final value?) {
+        types[id] = DutyType.fromValue(id, value);
+      }
+    }
+    final days = <DateTime, DutyDay>{};
+    for (final MapEntry(:key, value: record)
+        in records.of(DutyCollection.days).entries) {
+      if (record.value case final value?) {
+        final day = DutyDay.fromValue(value);
+        if (!day.isEmpty) days[_date(key)] = day;
+      }
+    }
+    roster.value = DutyRoster(types: types, days: days);
+    settings.value = DutySpaceSettings.fromValue(
+      _only(DutyCollection.settings) ?? const {},
+    );
+    timing.value = DutyTiming.fromValue(
+      _only(DutyCollection.alarms) ?? const {},
+    );
+    wishDeadlines.value = {
+      for (final MapEntry(key: month, value: record)
+          in records.of(DutyCollection.months).entries)
+        if (record.value?['wishDeadline'] case final String deadline)
+          _date('$month-01'): _date(deadline),
+    };
+  }
+
+  static const _main = 'main';
+  Map<String, dynamic>? _only(DutyCollection collection) =>
+      records.find(collection, _main)?.value;
+
+  static DateTime _date(String iso) => DateTime.parse('${iso}T00:00:00Z');
+  static String _key(DateTime day) => AppUtils.formatIsoDate(day);
+
+  /// The records changed: show them and put them on disk.
+  void _changed() {
+    refreshFromRecords();
+    unawaited(records.save().catchError((_) {}));
+    onEdit?.call();
+  }
+
+  /// Hears of every edit made here, to pass it on to the account.
+  void Function()? onEdit;
+
+  /// Puts a duty on each day, or takes it away where its id is null, as one
+  /// change. Returns what the days had before, to put back with the same call.
+  Map<DateTime, String?> setDuties(Map<DateTime, String?> duties) {
+    final before = <DateTime, String?>{};
+    for (final MapEntry(key: day, value: id) in duties.entries) {
+      final was = roster.value.dayOf(day).typeId;
+      if (_editDay(day, {'typeId': id})) before[day] = was;
+    }
+    if (before.isNotEmpty) _changed();
+    return before;
+  }
+
+  bool _editDay(DateTime day, Map<String, dynamic> fields) => records.edit(
+    DutyCollection.days,
+    _key(day),
+    fields,
+    initial: DutyDay.empty.toValue(),
+  );
+
+  void _setDay(DateTime day, Map<String, dynamic> fields) {
+    if (_editDay(day, fields)) _changed();
+  }
+
+  /// Null takes back what was written down; 0 is having left on time.
+  void setOvertime(DateTime day, int? minutes) =>
+      _setDay(day, {'overtimeMinutes': minutes?.clamp(0, 24 * 60)});
+
+  void setMealSkipped(DateTime day, bool skipped) =>
+      _setDay(day, {'mealSkipped': skipped});
+
+  void setWishedOff(DateTime day, bool wished) =>
+      _setDay(day, {'wishedOff': wished});
+
+  void setCallOuts(DateTime day, List<CallOut> callOuts) => _setDay(day, {
+    'callOuts': DutyDay.callOutsValue(
+      [...callOuts]..sort((a, b) => a.start.compareTo(b.start)),
+    ),
+  });
+
+  void setWishDeadline(DateTime month, DateTime? deadline) {
+    final key = _key(month).substring(0, 7);
+    if (records.edit(
+      DutyCollection.months,
+      key,
+      {'wishDeadline': deadline == null ? null : _key(deadline)},
+      initial: const {'wishDeadline': null},
+    )) {
+      _changed();
+    }
+  }
+
+  static const _idCharacters =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+  /// An id for a duty of one's own. The letter would not do: two phones could
+  /// each make a different duty with the same one.
+  String newTypeId() {
+    final random = Random.secure();
+    String next() => String.fromCharCodes(
+      Iterable.generate(
+        8,
+        (_) => _idCharacters.codeUnitAt(random.nextInt(_idCharacters.length)),
+      ),
+    );
+    var id = next();
+    while (roster.value.types.containsKey(id)) {
+      id = next();
+    }
+    return id;
+  }
+
+  /// Adds a duty, or changes the one with its id. Every day that has it goes
+  /// along.
+  void saveType(DutyType type) {
+    final before = roster.value.types[type.id];
+    if (before == null) {
+      final last = roster.value.types.values.fold(
+        0,
+        (highest, type) => max(highest, type.sortOrder),
+      );
+      records.create(DutyCollection.types, type.id, {
+        ...type.toValue(),
+        'sortOrder': last + 1,
+      });
+    } else if (!records.edit(
+      DutyCollection.types,
+      type.id,
+      type.toValue(),
+      initial: before.toValue(),
+    )) {
+      return;
+    }
+    _changed();
+  }
+
+  /// Takes a duty off the list for good. Only for one no day ever had: days
+  /// would be left with a letter nobody knows.
+  void deleteType(String id) {
+    if (roster.value.countOf(id) > 0 || DutyType.builtInById.containsKey(id)) {
+      return;
+    }
+    records.delete(DutyCollection.types, id);
+    _changed();
+  }
+
+  void saveSettings(DutySpaceSettings next) {
+    if (records.edit(
+      DutyCollection.settings,
+      _main,
+      next.toValue(),
+      initial: const DutySpaceSettings().toValue(),
+    )) {
+      _changed();
+    }
+  }
+
+  /// The way to work and the time to get ready. All of it is kept even where
+  /// it is what we suggested: the person has looked at it.
+  void saveTiming({
+    required int commuteMinutes,
+    required int prepareMinutes,
+    required int earlyMinutes,
+  }) {
+    final value = {
+      'commuteMinutes': commuteMinutes,
+      'prepareMinutes': prepareMinutes,
+      'earlyMinutes': earlyMinutes,
+    };
+    if (_only(DutyCollection.alarms) == null) {
+      records.create(DutyCollection.alarms, _main, value);
+    } else if (!records.edit(
+      DutyCollection.alarms,
+      _main,
+      value,
+      initial: const {},
+    )) {
+      return;
+    }
+    _changed();
+  }
+
+  void saveWage(DutyWage next) {
+    wage.value = next;
+    _keep(_wageKey, next.toValue());
+  }
+
+  void saveMonthlyOffDays(int? days) {
+    monthlyOffDays.value = days;
+    _keep(_monthlyOffDaysKey, days);
+  }
+
+  void savePayPeriodStart(int day) {
+    payPeriodStart.value = day;
+    _keep(_payPeriodStartKey, day);
+  }
+
+  void saveCardFolded(bool folded) {
+    cardFolded.value = folded;
+    _keep(_cardFoldedKey, folded);
+  }
+
+  void _keep(String key, Object? value) =>
+      unawaited(_box.write(key, value).catchError((_) {}));
+}
