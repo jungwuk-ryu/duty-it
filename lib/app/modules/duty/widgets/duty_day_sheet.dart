@@ -16,6 +16,7 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/call_out_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -119,12 +120,12 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StepButton(
+          StepButton(
             icon: Icons.chevron_left_rounded,
             label: '전날',
             onTap: () => _go(-1),
           ),
-          _StepButton(
+          StepButton(
             icon: Icons.chevron_right_rounded,
             label: '다음 날',
             onTap: () => _go(1),
@@ -265,27 +266,6 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
       onTap: () => _store.setMealSkipped(_day, !record.mealSkipped),
     );
   }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onTap,
-    icon: Icon(icon, size: 26, color: context.colors.text),
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-  );
 }
 
 class _DutyLine extends StatelessWidget {

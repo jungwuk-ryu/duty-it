@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_now.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/modules/duty/widgets/bar_pill.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:flutter/material.dart';
 
@@ -17,18 +18,8 @@ class NextDutyChip extends StatelessWidget {
   final DutyNow state;
   final VoidCallback onTap;
 
-  /// Narrower than this there would be nothing to read on it.
-  static const _leastWidth = 84.0;
-
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => constraints.maxWidth < _leastWidth
-        ? const SizedBox.shrink()
-        : _chip(context),
-  );
-
-  Widget _chip(BuildContext context) {
-    final colors = context.colors;
+  Widget build(BuildContext context) {
     final minutes = state.minutesLeft(now);
     final type = state.current?.type ?? state.next?.type;
     final left = minutes == null
@@ -44,58 +35,22 @@ class NextDutyChip extends StatelessWidget {
             final label => label?.replaceFirst('까지', ''),
           };
     final spoken = left == null ? '근무표 넣기' : '${state.countdownLabel} $left';
-    return Semantics(
-      button: true,
+    return BarPill(
       label: '${type == null ? '' : '${type.name}, '}$spoken, 맨 위로',
-      excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 34,
-          padding: EdgeInsets.fromLTRB(type == null ? 12 : 5, 0, 11, 0),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: colors.border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              if (type != null) DutyTile(type, size: 24, radius: 12),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        if (about != null)
-                          TextSpan(
-                            text: '$about ',
-                            style: TextStyle(
-                              color: colors.secondaryText,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        TextSpan(text: left ?? spoken),
-                      ],
-                    ),
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: colors.text,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      height: 1.3,
-                    ),
-                  ),
-                ),
+      leading: type == null ? null : DutyTile(type, size: 24, radius: 12),
+      text: TextSpan(
+        children: [
+          if (about != null)
+            TextSpan(
+              text: '$about ',
+              style: TextStyle(
+                color: context.colors.secondaryText,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
-        ),
+            ),
+          TextSpan(text: left ?? spoken),
+        ],
       ),
     );
   }
