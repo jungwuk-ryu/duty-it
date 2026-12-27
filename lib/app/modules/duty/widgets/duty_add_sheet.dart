@@ -1,0 +1,96 @@
+import 'dart:async';
+
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
+import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/widgets/condition_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+/// Everything there is to put in from the duty space.
+class DutyAddSheet extends StatelessWidget {
+  const DutyAddSheet({super.key, required this.visit});
+
+  static Future<void> show(
+    BuildContext context, {
+    required AssistantVisit visit,
+  }) async {
+    final next = await ConditionSheet.show<void Function()>(
+      context,
+      (_) => DutyAddSheet(visit: visit),
+    );
+    next?.call();
+  }
+
+  /// Where the assistant opens from.
+  final AssistantVisit visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final space = Get.find<DutySpaceController>();
+    final assistant = AssistantService.current;
+    final page = Navigator.of(context).context;
+    final now = space.readNow();
+    final next = DateTime.utc(now.year, now.month + 1);
+
+    /// Closes this sheet, then does [action].
+    Widget row(IconData icon, String title, String note, VoidCallback action) =>
+        SettingsTile(
+          icon: icon,
+          title: title,
+          subtitle: note,
+          onTap: () => Navigator.of(context).pop(action),
+        );
+
+    return Obx(() {
+      final commute = Get.find<DutyStore>().timing.value.knowsCommute;
+      return ConditionSheet(
+        title: '무엇을 할까요?',
+        children: [
+          SettingsCard(
+            child: Column(
+              children: [
+                if (assistant != null && assistant.available.value)
+                  row(
+                    Icons.auto_awesome_rounded,
+                    '듀잇 AI에게 물어보기',
+                    '행사, 채용, 간호 업무 무엇이든',
+                    () => unawaited(assistant.open(visit: visit)),
+                  ),
+                row(
+                  Icons.brush_rounded,
+                  '근무표 칠하기',
+                  '근무를 고르고 칸을 쓸어서 한 번에',
+                  space.startPainting,
+                ),
+                row(
+                  Icons.favorite_border_rounded,
+                  '${next.month}월 희망 오프 고르기',
+                  '쉬고 싶은 날을 표시해 둬요',
+                  () => unawaited(WishSheet.show(page, next)),
+                ),
+                row(
+                  Icons.sell_outlined,
+                  '근무 종류',
+                  '병동 근무표의 글자와 시간',
+                  () => unawaited(DutyTypesSheet.show(page)),
+                ),
+                row(
+                  Icons.directions_walk_rounded,
+                  '출발 시각 맞추기',
+                  commute ? '출퇴근과 준비 시간을 바꿔요' : '언제 일어나고 나설지 알려드려요',
+                  () => unawaited(DutyTimingSheet.show(page)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      );
+    });
+  }
+}

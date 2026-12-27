@@ -1,0 +1,136 @@
+import 'dart:math' as math;
+
+import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
+
+/// A name written under the duties of a week: one entry over its days.
+typedef DutyWeekMark = ({
+  CalendarChip chip,
+
+  /// The columns it covers, from Sunday at 0.
+  int first,
+  int last,
+
+  /// Whether it goes on from the week before, or into the one after.
+  bool fromBefore,
+  bool goesOn,
+});
+
+/// The names a week has room for under its duties, and how many it leaves out.
+class DutyWeekMarks {
+  const DutyWeekMarks._(this.rows, this.hidden);
+
+  /// Lays the [chips] of the week from [weekStart] into [rows] lines, the
+  /// longest first so that they stay on one line. Whatever finds no room is
+  /// counted on its day: the name that fits stays readable, with the count
+  /// after it.
+  factory DutyWeekMarks.of(
+    Iterable<CalendarChip> chips, {
+    required DateTime weekStart,
+    required int rows,
+    int firstColumn = 0,
+    int lastColumn = 6,
+  }) {
+    int columnOf(DateTime day) => day.difference(weekStart).inDays;
+    final grid = List.generate(
+      rows,
+      (_) => List<CalendarChip?>.filled(7, null),
+    );
+    final hidden = List.filled(7, 0);
+    final ordered = [
+      for (final chip in chips)
+        if (columnOf(chip.lastDay) >= firstColumn &&
+            columnOf(chip.firstDay) <= lastColumn)
+          chip,
+    ]..sort(_byWeight);
+    for (final chip in ordered) {
+      final first = math.max(firstColumn, columnOf(chip.firstDay));
+      final last = math.min(lastColumn, columnOf(chip.lastDay));
+      if (first > last) continue;
+      final row = grid.indexWhere(
+        (cells) => cells.sublist(first, last + 1).every((cell) => cell == null),
+      );
+      for (var column = first; column <= last; column++) {
+        if (row < 0) {
+          hidden[column] += chip.count;
+        } else {
+          grid[row][column] = chip;
+        }
+      }
+    }
+    return DutyWeekMarks._([
+      for (final cells in grid)
+        [
+          for (var column = 0; column < 7; column++)
+            if (cells[column] case final chip?
+                when column == 0 || !identical(cells[column - 1], chip))
+              (
+                chip: chip,
+                first: column,
+                last: _lastOf(cells, column),
+                fromBefore: columnOf(chip.firstDay) < column,
+                goesOn: columnOf(chip.lastDay) > _lastOf(cells, column),
+              ),
+        ],
+    ], hidden);
+  }
+
+  static int _lastOf(List<CalendarChip?> cells, int column) {
+    var last = column;
+    while (last < 6 && identical(cells[last + 1], cells[column])) {
+      last++;
+    }
+    return last;
+  }
+
+  static int _byWeight(CalendarChip a, CalendarChip b) {
+    final byLength = b.dayCount.compareTo(a.dayCount);
+    if (byLength != 0) return byLength;
+    final byType = a.type.index.compareTo(b.type.index);
+    return byType != 0 ? byType : a.time.compareTo(b.time);
+  }
+
+  /// The names of each line, from left to right.
+  final List<List<DutyWeekMark>> rows;
+
+  /// How many entries of each day found no room.
+  final List<int> hidden;
+}
+
+/// Makes [text] fit where [fits] says how much does. The word that matters
+/// comes last in Korean, so words leave from the front (대학 동기 송년회 →
+/// 송년회), once what ends many titles without saying anything is gone (3기
+/// 신입회원 모집 → 신입회원). A word on its own that is too long loses its end.
+String shortenToFit(String text, bool Function(String text) fits) {
+  final whole = text.trim();
+  if (fits(whole)) return whole;
+  // Brackets and what follows a dash say where or when.
+  final name = whole
+      .replaceAll(_brackets, ' ')
+      .split(_dash)
+      .firstWhere((part) => part.trim().isNotEmpty, orElse: () => whole)
+      .trim();
+  final words = name.split(RegExp(r'\s+'));
+  while (words.length > 1 && _filler.hasMatch(words.last)) {
+    words.removeLast();
+  }
+  bool works(String rest) => rest.runes.length > 1 && fits(rest);
+  for (var i = 0; i < words.length; i++) {
+    final rest = words.sublist(i).join(' ');
+    if (works(rest)) return rest;
+  }
+  for (var i = words.length - 1; i > 0; i--) {
+    final rest = words.sublist(0, i).join(' ');
+    if (works(rest) && !_filler.hasMatch(rest)) return rest;
+  }
+  final letters = words.last.runes.toList();
+  while (letters.length > 1 && !fits(String.fromCharCodes(letters))) {
+    letters.removeLast();
+  }
+  return String.fromCharCodes(letters);
+}
+
+final _brackets = RegExp(r'[\[(<【][^\])>】]*[\])>】]');
+final _dash = RegExp(r'\s[-–—|/:]\s');
+
+/// Says nothing on its own: 모집공고, 참가 신청, 2026, 제3회.
+final _filler = RegExp(r'^(제?\d+\S{0,2}|(모집|참가|신청|접수|개최|채용|공고|안내|알림)+)$');

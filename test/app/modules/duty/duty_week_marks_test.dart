@@ -1,0 +1,108 @@
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
+import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// December 2026 has a week from Sunday the 6th.
+CalendarChip _chip(
+  String label,
+  int first, [
+  int? last,
+  CalendarEntryType type = CalendarEntryType.eventDays,
+  int count = 1,
+]) => CalendarChip(
+  type: type,
+  label: label,
+  firstDay: DateTime.utc(2026, 12, first),
+  lastDay: DateTime.utc(2026, 12, last ?? first),
+  time: DateTime.utc(2026, 12, first, 9),
+  count: count,
+);
+
+DutyWeekMarks _marks(
+  List<CalendarChip> chips, {
+  int rows = 1,
+  int first = 0,
+  int last = 6,
+}) => DutyWeekMarks.of(
+  chips,
+  weekStart: DateTime.utc(2026, 12, 6),
+  rows: rows,
+  firstColumn: first,
+  lastColumn: last,
+);
+
+void main() {
+  test('writes a name over its days and says where it goes on', () {
+    final mark = _marks([_chip('학회', 11, 14)]).rows.single.single;
+    expect((mark.first, mark.last), (5, 6));
+    expect((mark.fromBefore, mark.goesOn), (false, true));
+    final next = DutyWeekMarks.of(
+      [_chip('학회', 11, 14)],
+      weekStart: DateTime.utc(2026, 12, 13),
+      rows: 1,
+    ).rows.single.single;
+    expect((next.first, next.last), (0, 1));
+    expect((next.fromBefore, next.goesOn), (true, false));
+  });
+
+  test('counts what finds no room on its own day', () {
+    final marks = _marks([
+      _chip('긴 행사', 7, 9),
+      _chip('특강', 8),
+      _chip('공고', 8, 8, CalendarEntryType.jobDeadline, 12),
+      _chip('모임', 10),
+    ]);
+    expect(
+      [for (final mark in marks.rows.single) mark.chip.label],
+      ['긴 행사', '모임'],
+    );
+    expect(marks.hidden, [0, 0, 13, 0, 0, 0, 0]);
+  });
+
+  test('uses the lines it has', () {
+    final marks = _marks([
+      _chip('긴 행사', 7, 9),
+      _chip('특강', 8),
+      _chip('모임', 8),
+    ], rows: 2);
+    expect(marks.rows.first.single.chip.label, '긴 행사');
+    expect(marks.rows.last.single.chip.label, '특강');
+    expect(marks.hidden[2], 1);
+  });
+
+  test('leaves out the days of other months', () {
+    final marks = _marks(
+      [_chip('앞 달 끝', 6, 8), _chip('뒤', 11)],
+      first: 2,
+      last: 4,
+    );
+    final mark = marks.rows.single.single;
+    expect((mark.first, mark.last, mark.fromBefore), (2, 2, true));
+  });
+
+  group('a name too long for its place', () {
+    String shorten(String text, int letters) =>
+        shortenToFit(text, (text) => text.runes.length <= letters);
+
+    test('keeps the word that says what it is', () {
+      expect(shorten('대학 동기 송년회', 20), '대학 동기 송년회');
+      expect(shorten('대학 동기 송년회', 6), '동기 송년회');
+      expect(shorten('대학 동기 송년회', 3), '송년회');
+    });
+
+    test('drops what says nothing first', () {
+      expect(shorten('3기 신입회원 모집', 5), '신입회원');
+      expect(shorten('[서울] 중환자 간호 특강 - 참가 신청 안내', 9), '중환자 간호 특강');
+    });
+
+    test('goes back to the front when the end is too long', () {
+      expect(shorten('간호 컨퍼런스워크숍', 3), '간호');
+    });
+
+    test('loses its end when it is one word', () {
+      expect(shorten('국제간호학술대회', 4), '국제간호');
+      expect(shorten('가', 0), '가');
+    });
+  });
+}
