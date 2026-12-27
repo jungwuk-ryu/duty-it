@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
@@ -11,10 +14,13 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/server_outage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import 'duty_account.dart';
 import 'duty_rosters.dart';
 import 'fake_app_settings.dart';
 import 'fake_firebase_auth.dart';
@@ -40,6 +46,9 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
 /// The tabs, remembering which were asked for.
 class FakeTabs extends GetxController implements MainViewController {
   final opened = <int>[];
+
+  @override
+  bool isInDutySpace = true;
 
   @override
   void changeTab(int index) => opened.add(index);
@@ -97,12 +106,20 @@ class DutySpaceFixture {
   final tabs = FakeTabs();
   final settings = FakeAppSettings();
 
+  /// There for a fixture opened with an account.
+  late final DutySyncService sync;
+
+  /// Why the server is silent, for whoever looks.
+  ServerOutage outage = const ServerOutage.offline();
+
   /// Opens the space at [now] for the roster [ids] stand for from [first] on.
+  /// With [account] the phone is signed in there.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
     String ids = '',
     List<DutyType> types = const [],
+    FakeDutyApi Function(DateTime Function() now)? account,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -121,6 +138,22 @@ class DutySpaceFixture {
     fixture.store = Get.put(DutyStore(box: box, now: clock));
     types.forEach(fixture.store.saveType);
     fixture.fill(first, ids);
+    if (account != null) {
+      final api = account(clock);
+      Get.put<ApiClient>(api);
+      fixture.sync = Get.put(
+        DutySyncService(
+          store: fixture.store,
+          api: api,
+          isOffered: () => true,
+          currentUid: () => api.uid,
+          authChanges: const Stream.empty(),
+          findOutage: () async => fixture.outage,
+          now: clock,
+          random: Random(1),
+        ),
+      );
+    }
     fixture.space = Get.put(DutySpaceController(clock: clock));
     return fixture;
   }

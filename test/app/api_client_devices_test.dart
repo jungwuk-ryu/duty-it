@@ -231,6 +231,36 @@ void main() {
     expect(api.isSignedInAsDevice, isTrue);
   });
 
+  test('takes only a whole answer to a sync', () async {
+    await open();
+    const whole = {
+      'cursor': '1.2',
+      'reset': false,
+      'more': false,
+      'changes': <String, dynamic>{},
+      'conflicts': <dynamic>[],
+      'rejected': <dynamic>[],
+    };
+    answers['POST /api/v1/sync'] = [
+      (200, whole),
+      (200, {...whole}..remove('changes')),
+      failed(409, 'CONFLICT'),
+    ];
+    final request = {
+      'cursor': null,
+      'changes': {
+        'dutyDays': [
+          {'key': '2026-12-28', 'value': null},
+        ],
+      },
+    };
+    expect(await api.syncDuty(request), isA<RequestSuccess>());
+    expect(asked.last.$3, 'Bearer access');
+    expect(asked.last.$2, request);
+    expect(await api.syncDuty(request), isA<RequestFail>());
+    expect(await api.syncDuty(request), isA<RequestFail>());
+  });
+
   test('lists the signed-in devices', () async {
     await open();
     answers['GET /api/v1/devices'] = [

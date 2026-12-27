@@ -595,6 +595,29 @@ class ApiClient extends GetConnect {
   Future<RequestResult<bool>> signOutThisDevice() =>
       _delete('/v1/devices/current');
 
+  // ---------- Duty roster ----------
+
+  /// Sends what changed on this phone and takes what changed elsewhere
+  /// (/sync) - POST
+  Future<RequestResult<Map<String, dynamic>>> syncDuty(
+    Map<String, dynamic> request,
+  ) => _send(
+    () => post('/v1/sync', request),
+    map: (rp) {
+      final answer = _jsonBody(rp) as Map<String, dynamic>;
+      // Taken for an empty answer, anything else would have the phone believe
+      // the account has what was sent.
+      if (answer['changes'] is! Map ||
+          answer['conflicts'] is! List ||
+          answer['rejected'] is! List ||
+          answer['more'] is! bool ||
+          answer['reset'] is! bool) {
+        throw const FormatException('Invalid sync answer');
+      }
+      return answer;
+    },
+  );
+
   // ---------- User ----------
 
   static Map<String, dynamic> _checkProfile(
