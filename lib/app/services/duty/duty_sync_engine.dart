@@ -1,0 +1,160 @@
+import 'package:duty_it/app/services/duty/duty_records.dart';
+
+/// Why an exchange with the account did not go through.
+enum DutySyncFailure {
+  /// No answer, or one that says the server is in trouble. Everything stays
+  /// unsent and goes again later.
+  unreachable,
+
+  /// The server has no such address yet, or this phone is signed in the way
+  /// it was before phones had a name of their own.
+  notOffered,
+
+  /// The sign-in is over.
+  signedOut,
+}
+
+/// Sends one request and gives back the server's answer.
+typedef DutySyncSend =
+    Future<({Map<String, dynamic>? answer, DutySyncFailure? failure})> Function(
+      Map<String, dynamic> request,
+    );
+
+/// An edit made here that gave way to a later one from another phone. The other
+/// way round there is nothing to tell: what is on this screen stayed.
+class DutyOverruled {
+  const DutyOverruled({
+    required this.collection,
+    required this.key,
+    required this.mine,
+    required this.deviceName,
+  });
+
+  final DutyCollection collection;
+  final String key;
+
+  /// The record as it was here, to put back; null for a deletion.
+  final Map<String, dynamic>? mine;
+  final String? deviceName;
+}
+
+/// Brings this phone's records and the account's together, by the rules the
+/// server lays down for its clients.
+class DutySyncEngine {
+  DutySyncEngine(
+    this._records, {
+    required this._send,
+    this._now = DateTime.now,
+    this._batchSize = 1000,
+  });
+
+  final DutyRecords _records;
+  final DutySyncSend _send;
+  final DateTime Function() _now;
+  final int _batchSize;
+
+  /// Sends what is unsent and takes what is new until both sides are even.
+  /// [opened] is true for the first exchange after a person opened the app.
+  /// Returns null when it went through.
+  Future<DutySyncFailure?> run({
+    bool opened = false,
+    void Function(DutyOverruled overruled)? onOverruled,
+  }) async {
+    // Two sides that keep changing are caught up with by the next run.
+    for (var round = 0; round < 50; round++) {
+      final asked = _records.cursor;
+      final waiting = _records.unsentCount;
+      final sending = _records.startSending(limit: _batchSize);
+      final more = waiting > sending.length;
+      final (:answer, :failure) = await _send({
+        'cursor': asked,
+        'sentAt': _now().millisecondsSinceEpoch,
+        'opened': opened && round == 0,
+        'more': more,
+        'changes': _changes(sending),
+      });
+      if (answer == null) return failure ?? DutySyncFailure.unreachable;
+
+      final rejected = <DutyRecordKey>{
+        for (final item in _items(answer['rejected']))
+          if (_keyOf(item) case final at?) at,
+      };
+      _records.finishSending(sending, rejected: rejected);
+
+      if (answer['reset'] == true && asked != null) {
+        // The server came back from a backup and does not know what it told
+        // this phone. All of it goes up again.
+        _records.cursor = null;
+        _records.markAllUnsent();
+        await _records.save();
+        continue;
+      }
+
+      _receive(answer['changes']);
+      for (final item in _items(answer['conflicts'])) {
+        final at = _keyOf(item);
+        if (at == null || item['kept'] != 'STORED') continue;
+        onOverruled?.call(
+          DutyOverruled(
+            collection: at.collection,
+            key: at.key,
+            mine: _valueOf(item['other']),
+            deviceName: item['deviceName'] as String?,
+          ),
+        );
+      }
+      // One write with the records above: never a cursor without them.
+      _records.cursor = answer['cursor'] as String?;
+      await _records.save();
+      if (answer['more'] != true && !more) return null;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _changes(Map<DutyRecordKey, DutyRecord> sending) {
+    final changes = <String, List<Map<String, dynamic>>>{};
+    for (final MapEntry(key: at, value: record) in sending.entries) {
+      (changes[at.collection.code] ??= []).add({
+        'key': at.key,
+        'changedAt': record.changedAt,
+        'value': record.value,
+        if (record.value != null) 'changedFields': [...record.unsent],
+      });
+    }
+    return changes;
+  }
+
+  static Map<String, dynamic>? _valueOf(Object? value) =>
+      value is Map<String, dynamic> ? value : null;
+
+  static Iterable<Map<String, dynamic>> _items(Object? list) =>
+      list is List ? list.whereType<Map<String, dynamic>>() : const [];
+
+  static DutyRecordKey? _keyOf(Map<String, dynamic> item) => switch (item) {
+    {'collection': final String name, 'key': final String key} =>
+      switch (DutyCollection.fromCode(name)) {
+        final collection? => (collection: collection, key: key),
+        null => null,
+      },
+    _ => null,
+  };
+
+  void _receive(Object? changes) {
+    if (changes is! Map<String, dynamic>) return;
+    for (final MapEntry(key: name, value: items) in changes.entries) {
+      // A newer app on another phone may keep more than this one knows.
+      final collection = DutyCollection.fromCode(name);
+      if (collection == null) continue;
+      for (final item in _items(items)) {
+        if (item case {'key': final String key}) {
+          _records.receive(
+            collection,
+            key,
+            changedAt: item['changedAt'] is int ? item['changedAt'] as int : 0,
+            value: _valueOf(item['value']),
+          );
+        }
+      }
+    }
+  }
+}
