@@ -74,9 +74,13 @@ class LocalBox {
     return save();
   }
 
-  Future<void> remove(String key) {
+  void removeInMemory(String key) {
     _data.remove(key);
     _dirty.add(key);
+  }
+
+  Future<void> remove(String key) {
+    removeInMemory(key);
     return save();
   }
 

@@ -10,6 +10,10 @@ enum DutySyncFailure {
   /// it was before phones had a name of their own.
   notOffered,
 
+  /// The server does not take the request as it is. Asking again soon would
+  /// not change that.
+  refused,
+
   /// The sign-in is over.
   signedOut,
 }
@@ -58,6 +62,7 @@ class DutySyncEngine {
   /// Returns null when it went through.
   Future<DutySyncFailure?> run({
     bool opened = false,
+    void Function()? onNews,
     void Function(DutyOverruled overruled)? onOverruled,
   }) async {
     // Two sides that keep changing are caught up with by the next run.
@@ -75,6 +80,7 @@ class DutySyncEngine {
       });
       if (answer == null) return failure ?? DutySyncFailure.unreachable;
 
+      var isNews = false;
       final rejected = <DutyRecordKey>{
         for (final item in _items(answer['rejected']))
           if (_keyOf(item) case final at?) at,
@@ -86,11 +92,19 @@ class DutySyncEngine {
         // this phone. All of it goes up again.
         _records.cursor = null;
         _records.markAllUnsent();
-        await _records.save();
+        await _save();
         continue;
       }
 
-      _receive(answer['changes']);
+      _each(answer['changes'], (at, changedAt, value) {
+        _records.receive(
+          at.collection,
+          at.key,
+          changedAt: changedAt,
+          value: value,
+        );
+        isNews = true;
+      });
       for (final item in _items(answer['conflicts'])) {
         final at = _keyOf(item);
         if (at == null || item['kept'] != 'STORED') continue;
@@ -105,10 +119,20 @@ class DutySyncEngine {
       }
       // One write with the records above: never a cursor without them.
       _records.cursor = answer['cursor'] as String?;
-      await _records.save();
+      await _save();
+      if (isNews) onNews?.call();
       if (answer['more'] != true && !more) return null;
     }
     return null;
+  }
+
+  Future<void> _save() async {
+    try {
+      await _records.save();
+    } catch (_) {
+      // The box tells the person and tries again. Until then the account is
+      // the one place that has it all.
+    }
   }
 
   static Map<String, dynamic> _changes(Map<DutyRecordKey, DutyRecord> sending) {
@@ -139,7 +163,12 @@ class DutySyncEngine {
     _ => null,
   };
 
-  void _receive(Object? changes) {
+  /// Reads each record in [changes].
+  static void _each(
+    Object? changes,
+    void Function(DutyRecordKey at, int changedAt, Map<String, dynamic>? value)
+    read,
+  ) {
     if (changes is! Map<String, dynamic>) return;
     for (final MapEntry(key: name, value: items) in changes.entries) {
       // A newer app on another phone may keep more than this one knows.
@@ -147,14 +176,56 @@ class DutySyncEngine {
       if (collection == null) continue;
       for (final item in _items(items)) {
         if (item case {'key': final String key}) {
-          _records.receive(
-            collection,
-            key,
-            changedAt: item['changedAt'] is int ? item['changedAt'] as int : 0,
-            value: _valueOf(item['value']),
+          read(
+            (collection: collection, key: key),
+            item['changedAt'] is int ? item['changedAt'] as int : 0,
+            _valueOf(item['value']),
           );
         }
       }
     }
+  }
+
+  /// All that the account has, leaving this phone's as it is.
+  static Future<({DutyCopy? account, DutySyncFailure? failure})> fetch({
+    required DutySyncSend send,
+    required String owner,
+    bool opened = false,
+    DateTime Function() now = DateTime.now,
+  }) async {
+    final records = {
+      for (final collection in DutyCollection.values)
+        collection: <String, DutyRecord>{},
+    };
+    String? cursor;
+    for (var page = 0; page < 200; page++) {
+      final (:answer, :failure) = await send({
+        'cursor': cursor,
+        'sentAt': now().millisecondsSinceEpoch,
+        'opened': opened && page == 0,
+        'more': false,
+        'changes': const <String, dynamic>{},
+      });
+      if (answer == null) {
+        return (account: null, failure: failure ?? DutySyncFailure.unreachable);
+      }
+      // Pages from before and after the server lost its place do not make one
+      // roster.
+      if (answer['reset'] == true && cursor != null) break;
+      _each(answer['changes'], (at, changedAt, value) {
+        records[at.collection]![at.key] = DutyRecord(
+          value: value,
+          changedAt: changedAt,
+        );
+      });
+      cursor = answer['cursor'] as String?;
+      if (answer['more'] != true) {
+        return (
+          account: DutyCopy(records, cursor: cursor, owner: owner),
+          failure: null,
+        );
+      }
+    }
+    return (account: null, failure: DutySyncFailure.unreachable);
   }
 }

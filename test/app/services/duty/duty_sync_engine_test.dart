@@ -1,33 +1,13 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:duty_it/app/core/duty/duty_day.dart';
-import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fake_duty_server.dart';
-
-class _Memory extends BoxStorage {
-  _Memory() : super('memory');
-  Map<String, dynamic> saved = {};
-
-  @override
-  Future<Map<String, dynamic>> load() async => {...saved};
-
-  @override
-  Future<void> update({
-    required bool clear,
-    required Map<String, dynamic> values,
-    required Set<String> removed,
-  }) async {
-    if (clear) saved.clear();
-    removed.forEach(saved.remove);
-    saved.addAll(jsonDecode(jsonEncode(values)) as Map<String, dynamic>);
-  }
-}
+import '../../../helpers/memory_box.dart';
 
 const _hour = 60 * 60 * 1000;
 const _dates = [
@@ -50,7 +30,7 @@ class _Phone {
   final int skew;
   int now = 0;
 
-  final storage = _Memory();
+  final storage = MemoryStorage();
   late DutyRecords records;
 
   Future<void> start() async {

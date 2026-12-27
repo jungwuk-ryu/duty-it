@@ -76,22 +76,10 @@ class DutyStore extends GetxService {
 
   /// Shows what the records hold, after an edit or news from the account.
   void refreshFromRecords() {
-    final types = <String, DutyType>{};
-    for (final MapEntry(key: id, value: record)
-        in records.of(DutyCollection.types).entries) {
-      if (record.value case final value?) {
-        types[id] = DutyType.fromValue(id, value);
-      }
-    }
-    final days = <DateTime, DutyDay>{};
-    for (final MapEntry(:key, value: record)
-        in records.of(DutyCollection.days).entries) {
-      if (record.value case final value?) {
-        final day = DutyDay.fromValue(value);
-        if (!day.isEmpty) days[_date(key)] = day;
-      }
-    }
-    roster.value = DutyRoster(types: types, days: days);
+    roster.value = DutyRoster.fromValues(
+      types: records.valuesOf(DutyCollection.types),
+      days: records.valuesOf(DutyCollection.days),
+    );
     settings.value = DutySpaceSettings.fromValue(
       _only(DutyCollection.settings) ?? const {},
     );
@@ -99,9 +87,9 @@ class DutyStore extends GetxService {
       _only(DutyCollection.alarms) ?? const {},
     );
     wishDeadlines.value = {
-      for (final MapEntry(key: month, value: record)
-          in records.of(DutyCollection.months).entries)
-        if (record.value?['wishDeadline'] case final String deadline)
+      for (final MapEntry(key: month, :value)
+          in records.valuesOf(DutyCollection.months).entries)
+        if (value['wishDeadline'] case final String deadline)
           _date('$month-01'): _date(deadline),
     };
   }

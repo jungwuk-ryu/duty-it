@@ -90,6 +90,16 @@ class DutyRecord {
 
 typedef DutyRecordKey = ({DutyCollection collection, String key});
 
+/// All records at one moment: this phone's, to come back to, or an account's.
+@immutable
+class DutyCopy {
+  const DutyCopy(this.records, {this.cursor, this.owner});
+
+  final Map<DutyCollection, Map<String, DutyRecord>> records;
+  final String? cursor;
+  final String? owner;
+}
+
 /// Everything the duty space keeps on this phone, and which parts of it the
 /// account still has to hear about. An edit is here first and on the screen at
 /// once; the server only passes it on, so the roster opens and changes just the
@@ -114,6 +124,7 @@ class DutyRecords {
 
   static const boxName = 'dutySpace';
   static const _cursorKey = 'cursor';
+  static const _ownerKey = 'owner';
 
   final LocalBox _box;
   final DateTime Function() _now;
@@ -129,6 +140,12 @@ class DutyRecords {
   Map<String, DutyRecord> of(DutyCollection collection) =>
       Map.unmodifiable(_records[collection]!);
 
+  /// What there is of [collection], without the deleted ones.
+  Map<String, Map<String, dynamic>> valuesOf(DutyCollection collection) => {
+    for (final MapEntry(:key, value: record) in _records[collection]!.entries)
+      key: ?record.value,
+  };
+
   DutyRecord? find(DutyCollection collection, String key) =>
       _records[collection]![key];
 
@@ -136,6 +153,38 @@ class DutyRecords {
   /// the records it stands for.
   String? get cursor => _box.read<String>(_cursorKey);
   set cursor(String? value) => _box.writeInMemory(_cursorKey, value);
+
+  /// The account these records were brought together with, by its id in
+  /// Firebase; null before the first. They stay when it signs out, and go on
+  /// with it when it is back.
+  String? get owner => _box.read<String>(_ownerKey);
+  set owner(String? value) => _box.writeInMemory(_ownerKey, value);
+
+  DutyCopy copy() => DutyCopy(
+    {for (final MapEntry(:key, :value) in _records.entries) key: Map.of(value)},
+    cursor: cursor,
+    owner: owner,
+  );
+
+  /// Has [copy] in place of everything here.
+  void replaceWith(DutyCopy copy) {
+    for (final collection in DutyCollection.values) {
+      final next = copy.records[collection] ?? const {};
+      for (final key in [..._records[collection]!.keys]) {
+        if (next.containsKey(key)) continue;
+        _records[collection]!.remove(key);
+        _box.removeInMemory('${collection.code}/$key');
+      }
+      for (final MapEntry(:key, value: record) in next.entries) {
+        _put((collection: collection, key: key), record);
+      }
+    }
+    _rejected.clear();
+    // Anything on its way was sent by the records there were before.
+    _editedWhileSending = null;
+    cursor = copy.cursor;
+    owner = copy.owner;
+  }
 
   void _put(DutyRecordKey at, DutyRecord record) {
     _records[at.collection]![at.key] = record;
@@ -261,7 +310,8 @@ class DutyRecords {
         if (!edited.containsKey(at)) _rejected.add(at);
         continue;
       }
-      final record = find(at.collection, at.key)!;
+      final record = find(at.collection, at.key);
+      if (record == null) continue;
       _put(
         at,
         DutyRecord(

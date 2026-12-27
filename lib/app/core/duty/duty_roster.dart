@@ -85,6 +85,22 @@ class DutyRoster {
   }) : types = Map.unmodifiable({...DutyType.builtInById, ...types}),
        days = Map.unmodifiable(days);
 
+  /// Reads what was saved or sent: duties by their id, days by their date.
+  factory DutyRoster.fromValues({
+    required Map<String, Map<String, dynamic>> types,
+    required Map<String, Map<String, dynamic>> days,
+  }) => DutyRoster(
+    types: {
+      for (final MapEntry(key: id, :value) in types.entries)
+        id: DutyType.fromValue(id, value),
+    },
+    days: {
+      for (final MapEntry(key: date, :value) in days.entries)
+        if (DutyDay.fromValue(value) case final day when !day.isEmpty)
+          DateTime.parse('${date}T00:00:00Z'): day,
+    },
+  );
+
   static final empty = DutyRoster();
 
   /// Every duty by its id, the ones everyone starts with among them.
