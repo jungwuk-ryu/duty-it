@@ -9,8 +9,15 @@ import 'package:get/get.dart';
 class HomeAppBar extends StatelessWidget {
   HomeViewController get controller => Get.find<HomeViewController>();
 
-  const HomeAppBar({super.key, this.actionsOnly = false});
+  const HomeAppBar({
+    super.key,
+    this.actionsOnly = false,
+    this.section,
+    this.middle,
+  });
   final bool actionsOnly;
+  final String? section;
+  final Widget? middle;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +27,8 @@ class HomeAppBar extends StatelessWidget {
 
       return DuitTopAppBar(
         actionsOnly: actionsOnly,
+        section: section,
+        middle: middle,
         showNotifications: true,
         hasNewNotification: isLoggedIn && hasNewNotification,
         onNotificationsTap: () {

@@ -14,6 +14,12 @@ class DuitTopAppBar extends StatelessWidget {
   final VoidCallback onMenuTap;
   final bool actionsOnly;
 
+  /// The place within the app, after its name.
+  final String? section;
+
+  /// Something to tell between the name and the buttons.
+  final Widget? middle;
+
   const DuitTopAppBar({
     super.key,
     required this.showNotifications,
@@ -21,6 +27,8 @@ class DuitTopAppBar extends StatelessWidget {
     required this.onNotificationsTap,
     required this.onMenuTap,
     this.actionsOnly = false,
+    this.section,
+    this.middle,
   });
 
   @override
@@ -51,7 +59,7 @@ class DuitTopAppBar extends StatelessWidget {
           MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.8,
             child: Text(
-              '듀잇',
+              section == null ? '듀잇' : '듀잇 $section',
               style: TextStyle(
                 color: context.colors.text,
                 fontSize: 18,
@@ -60,7 +68,18 @@ class DuitTopAppBar extends StatelessWidget {
               ),
             ),
           ),
-          const Spacer(),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: AnimatedSwitcher(
+                duration: DuoMotion.durationOf(context) ~/ 2,
+                child: Align(
+                  key: ValueKey(middle == null),
+                  child: middle ?? const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
           if (DuoLayoutData.of(context).verticalBarEdge == null) actions,
         ],
       ),
