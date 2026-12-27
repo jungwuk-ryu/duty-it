@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/company/widgets/find_companies_button.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_headline.dart';
 import 'package:duty_it/app/modules/job/widgets/nearby/nearby_sheet.dart';
 import 'package:duty_it/app/widgets/search_row_button.dart';
@@ -77,8 +78,10 @@ class _SearchRow extends StatelessWidget {
       }),
       Obx(
         () => SearchRowButton.filter(
-          // The headline and the list's own switches show the others.
-          isOn: controller.filter.employmentTypes.isNotEmpty,
+          isOn: JobConditionWords.conditions(
+            controller.filter,
+            isUnderHeadline: true,
+          ).isNotEmpty,
           onTap: controller.openJobFilterPage,
         ),
       ),

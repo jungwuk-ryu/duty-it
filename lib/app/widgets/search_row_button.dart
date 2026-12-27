@@ -13,8 +13,8 @@ class SearchRowButton extends StatelessWidget {
     required this.child,
   });
 
-  /// The way to a list's filter page, on while it has conditions that show
-  /// nowhere else.
+  /// The way to a list's filter page, on while the list is kept to something
+  /// that chips under its own controls say.
   SearchRowButton.filter({
     super.key,
     required this.isOn,

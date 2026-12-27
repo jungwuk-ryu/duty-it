@@ -58,8 +58,11 @@ void main() {
   });
 
   test('has a chip for each condition but the shifts', () {
-    List<String> labelsOf(JobFilter filter) => [
-      for (final condition in JobConditionWords.conditions(filter))
+    List<String> labelsOf(JobFilter filter, {bool isUnderHeadline = false}) => [
+      for (final condition in JobConditionWords.conditions(
+        filter,
+        isUnderHeadline: isUnderHeadline,
+      ))
         condition.label,
     ];
 
@@ -71,6 +74,7 @@ void main() {
     ).togglingShift(ShiftTime.night);
     final labels = labelsOf(filter);
     expect(labels, ['예비 간호사', '서울', '병원·의원', '정규직']);
+    expect(labelsOf(filter, isUnderHeadline: true), ['정규직']);
     // Each of which is let go of by itself.
     for (final condition in JobConditionWords.conditions(filter)) {
       expect(labelsOf(condition.without), [

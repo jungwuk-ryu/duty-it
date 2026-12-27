@@ -9,26 +9,31 @@ import 'package:duty_it/app/widgets/filter_condition_chips.dart';
 /// 수도권 병원 공고".
 abstract final class JobConditionWords {
   /// What a list is kept to by [filter], but for the shifts: switches above
-  /// it hold those.
-  static List<FilterCondition<JobFilter>> conditions(JobFilter filter) => [
-    if (filter.careerFilters.isNotEmpty)
-      FilterCondition(
-        name: '경력',
-        label: who(filter.careerFilters),
-        without: filter.copyWith(careerFilters: const {}),
-      ),
-    if (filter.workRegions.isNotEmpty)
-      FilterCondition(
-        name: '지역',
-        label: where(filter),
-        without: filter.copyWith(workRegions: const {}),
-      ),
-    if (!_isAny(filter.facilityTypes))
-      FilterCondition(
-        name: '기관',
-        label: what(filter.facilityTypes),
-        without: filter.copyWith(facilityTypes: const {}),
-      ),
+  /// it hold those. Under the headline, only what that leaves out.
+  static List<FilterCondition<JobFilter>> conditions(
+    JobFilter filter, {
+    bool isUnderHeadline = false,
+  }) => [
+    if (!isUnderHeadline) ...[
+      if (filter.careerFilters.isNotEmpty)
+        FilterCondition(
+          name: '경력',
+          label: who(filter.careerFilters),
+          without: filter.copyWith(careerFilters: const {}),
+        ),
+      if (filter.workRegions.isNotEmpty)
+        FilterCondition(
+          name: '지역',
+          label: where(filter),
+          without: filter.copyWith(workRegions: const {}),
+        ),
+      if (!_isAny(filter.facilityTypes))
+        FilterCondition(
+          name: '기관',
+          label: what(filter.facilityTypes),
+          without: filter.copyWith(facilityTypes: const {}),
+        ),
+    ],
     if (contract(filter.employmentTypes) case final contract?)
       FilterCondition(
         name: '고용 형태',

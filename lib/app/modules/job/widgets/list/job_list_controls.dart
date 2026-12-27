@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_filter_controls.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
@@ -26,7 +27,10 @@ class JobListControls extends StatelessWidget {
           JobFilterControls(
             filter: filter,
             onChanged: controller.applyFilter,
-            conditions: const [],
+            conditions: JobConditionWords.conditions(
+              filter,
+              isUnderHeadline: true,
+            ),
             sort: controller.sortingType,
             // A list a widget opened has no place to measure from.
             sorts: controller.openedConditions == null
