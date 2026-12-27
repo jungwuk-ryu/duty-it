@@ -13,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/duty_space.dart';
+
 abstract class _ControllerStub extends GetxController {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -35,6 +37,10 @@ class _Main extends _ControllerStub implements MainViewController {
   final sidebarKey = GlobalKey<DuitSidebarState>();
   @override
   void openEndDrawer() => sidebarKey.currentState!.open();
+  @override
+  bool get isInDutySpace => pageIndex.value >= MainViewController.dutyCalendar;
+  @override
+  bool get canGoBackInDuty => false;
 }
 
 class _Home extends _ControllerStub implements HomeViewController {
@@ -58,14 +64,17 @@ class _Auth extends GetxService implements AuthService {
 }
 
 bool scaffoldHasBottomBar(WidgetTester tester) =>
-    tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar != null;
+    find.byType(BottomBarSafeArea).evaluate().isNotEmpty;
 
 void main() {
-  setUp(() {
+  setUp(() async {
     Get.testMode = true;
     Get.put<AuthService>(_Auth());
     Get.put<HomeViewController>(_Home());
     Get.put<JobViewController>(_Job());
+    // The duty space is behind the calendar tab.
+    await DutySpaceFixture.open();
+    Get.delete<MainViewController>(force: true);
   });
   tearDown(Get.reset);
 

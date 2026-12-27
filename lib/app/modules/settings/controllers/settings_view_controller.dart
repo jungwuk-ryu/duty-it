@@ -8,6 +8,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
@@ -57,6 +58,9 @@ class SettingsViewController extends GetxController {
   bool get hasHomeWidgets => HomeWidgetService.current?.isAvailable ?? false;
 
   void openHomeWidgetSettings() => Get.toNamed(Routes.HOME_WIDGETS);
+
+  /// Whether the app keeps a duty roster, and so its settings.
+  bool get hasDutyRoster => Get.isRegistered<DutyStore>();
 
   ThemeModeService get _themeModeService => ThemeModeService.ensureRegistered();
 

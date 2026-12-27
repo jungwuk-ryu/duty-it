@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -380,6 +381,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
           bookmarksOnly: bookmarksOnly,
           day: day,
         );
+        // A nurse's calendar has no list under it: the day opens over it.
+        if (day != null && Get.find<MainViewController>().isInDutySpace) {
+          Get.find<DutySpaceController>().requestedDay.value =
+              AppUtils.calendarDay(day);
+        }
       case WidgetBookmarksLink():
         MainViewController.showTab(2);
         if (!Get.isRegistered<BookmarkViewController>()) return;

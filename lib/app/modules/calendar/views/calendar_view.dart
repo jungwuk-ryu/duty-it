@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_filter_bar.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_view_title_section.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_invitation.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -34,6 +35,7 @@ class CalendarView extends GetView<CalendarViewController> {
               ),
             ),
           ),
+          const DutyInvitation(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
             child: Row(

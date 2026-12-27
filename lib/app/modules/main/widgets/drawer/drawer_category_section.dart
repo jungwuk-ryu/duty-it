@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:flutter/material.dart';
 
@@ -23,6 +28,19 @@ class DrawerCategorySection extends StatelessWidget {
             Get.find<MainViewController>().closeEndDrawer();
           },
         ),
+        if (Get.isRegistered<DutyStore>())
+          Obx(
+            () => Get.find<DutyStore>().settings.value.role == DutyRole.nurse
+                ? const SizedBox.shrink()
+                : _PageItemButton(
+                    icon: Icons.edit_calendar_outlined,
+                    title: "근무표 쓰기",
+                    onTap: () {
+                      Get.find<MainViewController>().closeEndDrawer();
+                      unawaited(DutyRoleSheet.show(context));
+                    },
+                  ),
+          ),
         _PageItemButton(
           icon: Icons.settings_outlined,
           title: "앱 설정",

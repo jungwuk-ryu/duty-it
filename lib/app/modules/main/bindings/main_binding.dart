@@ -1,5 +1,6 @@
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.dart';
@@ -8,6 +9,7 @@ import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_control
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
@@ -42,6 +44,9 @@ class MainBinding extends Bindings {
     Get.put<NearbyPrompts>(const NearbyPromptSheets());
     // Before the tabs, whose bar shows the way into the assistant.
     AssistantService.ensureRegistered();
+    // Before the tabs too, which a nurse's roster comes first of.
+    Get.put<DutyStore>(DutyStore());
+    Get.put<DutySpaceController>(DutySpaceController());
     Get.put<MainViewController>(MainViewController());
     Get.put<VolunteerFeedController>(VolunteerFeedController());
     Get.put<HomeViewController>(HomeViewController());

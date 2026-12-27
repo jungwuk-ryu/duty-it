@@ -1,0 +1,243 @@
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
+import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/main/views/main_view.dart';
+import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:firebase_core/firebase_core.dart';
+// ignore: depend_on_referenced_packages
+import 'package:firebase_core_platform_interface/test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import '../../../helpers/duty_space.dart';
+
+/// The real tabs, over empty pages.
+class _Main extends MainViewController {
+  @override
+  List<Widget> get pages => [
+    for (final name in pageNames) SizedBox.expand(key: ValueKey(name)),
+  ];
+
+  @override
+  // Leaves the links of the system alone.
+  // ignore: must_call_super
+  void onReady() {}
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const analytics = MethodChannel('plugins.flutter.io/firebase_analytics');
+  const logEvent =
+      'dev.flutter.pigeon.firebase_analytics_platform_interface.FirebaseAnalyticsHostApi.logEvent';
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  setUpAll(() async {
+    setupFirebaseCoreMocks();
+    await Firebase.initializeApp();
+    messenger
+      ..setMockMethodCallHandler(analytics, (_) async => null)
+      ..setMockMessageHandler(
+        logEvent,
+        (_) async => const StandardMessageCodec().encodeMessage([null]),
+      );
+  });
+  tearDownAll(
+    () => messenger
+      ..setMockMethodCallHandler(analytics, null)
+      ..setMockMessageHandler(logEvent, null),
+  );
+  tearDown(closeDutySpace);
+
+  Future<(DutySpaceFixture, MainViewController)> open({
+    DutyRole? role,
+    bool opensFirst = true,
+    String ids = 'D D E',
+  }) async {
+    final duty = await DutySpaceFixture.open(ids: ids);
+    duty.store.saveSettings(
+      DutySpaceSettings(role: role, opensFirst: opensFirst),
+    );
+    Get.delete<MainViewController>(force: true);
+    return (duty, Get.put<MainViewController>(_Main()));
+  }
+
+  group('starts', () {
+    test('on the roster for a nurse who has one', () async {
+      final (_, main) = await open(role: DutyRole.nurse);
+      expect(main.pageIndex.value, MainViewController.dutyCalendar);
+      // Going back from there leaves the app.
+      expect(main.canGoBackInDuty, isFalse);
+    });
+
+    test('on the events for everyone else', () async {
+      for (final (role, opensFirst, ids) in [
+        (null, true, 'D D E'),
+        (DutyRole.student, true, 'D D E'),
+        (DutyRole.nurse, false, 'D D E'),
+        (DutyRole.nurse, true, ''),
+      ]) {
+        final (_, main) = await open(
+          role: role,
+          opensFirst: opensFirst,
+          ids: ids,
+        );
+        expect(main.pageIndex.value, 0, reason: '$role $opensFirst $ids');
+        closeDutySpace();
+      }
+    });
+  });
+
+  test('the calendar tab leads a nurse to the roster and back', () async {
+    final (_, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    main.changeTab(1);
+    main.changeTab(MainViewController.calendar);
+    expect(main.pageIndex.value, MainViewController.dutyCalendar);
+    expect(main.canGoBackInDuty, isTrue);
+    main.changeTab(MainViewController.dutyRecords);
+    main.leaveDutySpace();
+    expect(main.pageIndex.value, 1);
+  });
+
+  test('bookmarks are no way back once signed out', () async {
+    final (_, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    main.pageIndex.value = MainViewController.bookmarks;
+    main.changeTab(MainViewController.calendar);
+    main.leaveDutySpace();
+    expect(main.pageIndex.value, 0);
+  });
+
+  test('a role taken up or laid down moves the calendar', () async {
+    final (duty, main) = await open();
+    main.changeTab(MainViewController.calendar);
+    expect(main.pageIndex.value, MainViewController.calendar);
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    await Future<void>.delayed(Duration.zero);
+    expect(main.pageIndex.value, MainViewController.dutyCalendar);
+    main.changeTab(MainViewController.dutyRecords);
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.waiting));
+    await Future<void>.delayed(Duration.zero);
+    expect(main.pageIndex.value, MainViewController.calendar);
+    // Elsewhere nothing moves.
+    main.changeTab(0);
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    await Future<void>.delayed(Duration.zero);
+    expect(main.pageIndex.value, 0);
+  });
+
+  test('its own tab again goes to the top', () async {
+    final (duty, main) = await open(role: DutyRole.nurse);
+    var scrolls = 0;
+    duty.space.scrollToTop = () => scrolls++;
+    main.changeTab(MainViewController.dutyCalendar);
+    main.changeTab(MainViewController.calendar);
+    expect(scrolls, 2);
+  });
+
+  testWidgets('its tabs stand where the others did', (tester) async {
+    final (_, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    await pumpDutyPage(tester, const MainView());
+    expect(find.text('채용'), findsOneWidget);
+    expect(find.byType(DutyAddButton), findsNothing);
+
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+    expect(find.text('채용'), findsNothing);
+    expect(find.text('기록'), findsOneWidget);
+    expect(find.byType(DutyAddButton), findsOneWidget);
+    expect(find.byKey(const ValueKey('/duty')), findsOneWidget);
+
+    await tester.tap(find.text('기록'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('/duty/records')), findsOneWidget);
+    expect(main.pageIndex.value, MainViewController.dutyRecords);
+
+    await tester.tap(find.bySemanticsLabel('행사와 채용으로 돌아가기'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('/home')), findsOneWidget);
+    expect(find.text('채용'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('back ends painting first, then leaves the roster', (
+    tester,
+  ) async {
+    final (duty, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    main.changeTab(MainViewController.calendar);
+    await pumpDutyPage(tester, const MainView());
+    duty.space.startPainting();
+    await tester.pumpAndSettle();
+    expect(find.byType(PaintTray), findsOneWidget);
+    expect(find.byType(MainTabBar), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(duty.space.isPainting.value, isFalse);
+    expect(find.byType(MainTabBar), findsOneWidget);
+    expect(main.isInDutySpace, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(main.pageIndex.value, 0);
+  });
+
+  testWidgets('a home-screen widget opens its day over the roster', (
+    tester,
+  ) async {
+    final (duty, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    await pumpDutyPage(tester, const MainView());
+    final widgets = HomeWidgetService(logEvent: (_, _) {})
+      ..markNavigationReady();
+    expect(
+      widgets.handleLink(
+        Uri.parse(
+          'dutyit://calendar?date=2026-12-17&bookmarks=0&from=schedule_small',
+        ),
+      ),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    expect(main.pageIndex.value, MainViewController.dutyCalendar);
+    expect(duty.space.requestedDay.value, DateTime.utc(2026, 12, 17));
+
+    // Everyone else has the day's list under the calendar.
+    duty.space.requestedDay.value = null;
+    duty.store.saveSettings(const DutySpaceSettings());
+    await tester.pumpAndSettle();
+    widgets.handleLink(
+      Uri.parse('dutyit://calendar?date=2026-12-18&bookmarks=0&from=x'),
+    );
+    await tester.pumpAndSettle();
+    expect(main.pageIndex.value, MainViewController.calendar);
+    expect(duty.space.requestedDay.value, isNull);
+  });
+
+  testWidgets('another tab ends painting', (tester) async {
+    final (duty, main) = await open(role: DutyRole.nurse);
+    duty.space.startPainting();
+    main.changeTab(0);
+    expect(duty.space.isPainting.value, isFalse);
+  });
+
+  testWidgets('a wide window has both rows of tabs beside the page', (
+    tester,
+  ) async {
+    final (duty, main) = await open(role: DutyRole.nurse);
+    await pumpDutyPage(tester, const MainView(), size: const Size(1000, 700));
+    expect(find.byType(MainTabBar), findsNWidgets(2));
+    expect(find.text('채용'), findsOneWidget);
+    expect(find.text('기록'), findsOneWidget);
+    duty.space.startPainting();
+    await tester.pumpAndSettle();
+    expect(find.byType(PaintTray), findsOneWidget);
+    duty.space.stopPainting();
+    main.changeTab(1);
+    await tester.pumpAndSettle();
+    expect(find.byType(MainTabBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

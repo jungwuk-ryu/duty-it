@@ -17,6 +17,7 @@ import 'package:duty_it/app/modules/splash/views/app_startup.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
@@ -58,6 +59,7 @@ void _watchLocalChanges() {
     SearchFilterService.storageBoxName,
     JobFilterService.storageBoxName,
     VolunteerFilterService.storageBoxName,
+    DutyRecords.boxName,
   ].map(LocalBox.new).toList();
   for (final box in preferences) {
     box.onSaveFailure = () => AppUtils.showSnackBar(
@@ -84,6 +86,7 @@ Future<void> _prepare() async {
     _initFirebase(),
     LocalBox.init(AuthService.storageBoxName),
     LocalBox.init(AppSettingsService.storageBoxName),
+    LocalBox.init(DutyRecords.boxName),
   ], eagerError: true);
 }
 

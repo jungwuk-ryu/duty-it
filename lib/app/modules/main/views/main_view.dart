@@ -1,5 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
+import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/end_drawer.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
@@ -31,7 +36,7 @@ class MainView extends GetView<MainViewController> {
         ? layout.sideBarWidth(media)
         : 80.0;
     final controlsTop = layout.sideControlsTop(media);
-    return DuitSidebar(
+    final main = DuitSidebar(
       key: controller.sidebarKey,
       menu: const EndDrawer(),
       child: Scaffold(
@@ -114,30 +119,101 @@ class MainView extends GetView<MainViewController> {
         // Points out the assistant's button the first time, just above it.
         floatingActionButton: hasSideBar
             ? null
-            : AssistantCoachSlot(visit: _assistantVisit),
-        bottomNavigationBar: hasSideBar
-            ? null
             : Obx(
-                () => BottomBarSafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: MainTabBar(
-                            selectedIndex: controller.pageIndex.value,
-                            onSelected: controller.changeTab,
-                          ),
-                        ),
-                        AssistantEntrySlot(visit: _assistantVisit),
-                      ],
-                    ),
-                  ),
+                () => controller.isInDutySpace
+                    ? const SizedBox.shrink()
+                    : AssistantCoachSlot(visit: _assistantVisit),
+              ),
+        bottomNavigationBar: hasSideBar
+            // As high as what it keeps the lists clear of without it.
+            ? PaintTraySwitcher(
+                tray: const _Tray(),
+                child: SizedBox(height: media.padding.bottom),
+              )
+            : BottomBarSafeArea(
+                child: PaintTraySwitcher(
+                  tray: const _Tray(),
+                  child: _bottomBar(),
                 ),
               ),
       ),
     );
+    final space = Get.find<DutySpaceController>();
+    return Obx(
+      () => PopScope(
+        canPop: !space.isPainting.value && !controller.canGoBackInDuty,
+        onPopInvokedWithResult: (didPop, _) {
+          // The menu closes first, by itself.
+          if (didPop || (controller.sidebarKey.currentState?.isOpen ?? false)) {
+            return;
+          }
+          space.isPainting.value
+              ? space.stopPainting()
+              : controller.leaveDutySpace();
+        },
+        child: main,
+      ),
+    );
   }
+
+  /// The tabs, with the assistant beside them. In the duty space they give way
+  /// to its own, between the way back and what can be added.
+  Widget _bottomBar() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+    child: Obx(() {
+      final inDuty = controller.isInDutySpace;
+      return Row(
+        children: [
+          BarSlot(
+            isOpen: inDuty,
+            isLeading: true,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: _backButton(),
+            ),
+          ),
+          Expanded(
+            child: inDuty ? _dutyTabs(Axis.horizontal) : _tabs(Axis.horizontal),
+          ),
+          BarSlot(
+            isOpen: inDuty,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: DutyAddButton(visit: _assistantVisit),
+            ),
+          ),
+          BarSlot(
+            isOpen: !inDuty,
+            child: AssistantEntrySlot(visit: _assistantVisit),
+          ),
+        ],
+      );
+    }),
+  );
+
+  Widget _backButton() => DutyRoundButton(
+    icon: Icons.arrow_back_rounded,
+    label: '행사와 채용으로 돌아가기',
+    onTap: controller.leaveDutySpace,
+  );
+
+  Widget _tabs(Axis axis) => MainTabBar(
+    axis: axis,
+    // The duty space is behind the calendar.
+    selectedIndex: math.min(
+      controller.pageIndex.value,
+      MainViewController.calendar,
+    ),
+    onSelected: controller.changeTab,
+  );
+
+  Widget _dutyTabs(Axis axis) => MainTabBar(
+    axis: axis,
+    tabs: dutyTabs,
+    selectedIndex: controller.pageIndex.value - MainViewController.dutyCalendar,
+    onSelected: (index) =>
+        controller.changeTab(MainViewController.dutyCalendar + index),
+  );
 
   /// Where the assistant opens from on the main screen: the tab showing.
   AssistantVisit _assistantVisit() {
@@ -186,13 +262,30 @@ class MainView extends GetView<MainViewController> {
                         ),
                       const SizedBox(height: 16),
                       const Spacer(),
-                      Obx(
-                        () => MainTabBar(
-                          axis: Axis.vertical,
-                          selectedIndex: controller.pageIndex.value,
-                          onSelected: controller.changeTab,
-                        ),
-                      ),
+                      Obx(() {
+                        final inDuty = controller.isInDutySpace;
+                        return Column(
+                          children: [
+                            _tabs(Axis.vertical),
+                            BarSlot(
+                              axis: Axis.vertical,
+                              isOpen: inDuty,
+                              child: !inDuty
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Column(
+                                        spacing: 10,
+                                        children: [
+                                          _dutyTabs(Axis.vertical),
+                                          DutyAddButton(visit: _assistantVisit),
+                                        ],
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        );
+                      }),
                       AssistantEntrySlot(
                         axis: Axis.vertical,
                         visit: _assistantVisit,
@@ -208,4 +301,18 @@ class MainView extends GetView<MainViewController> {
       ),
     );
   }
+}
+
+/// The paint tray with the room it keeps from the screen's edges.
+class _Tray extends StatelessWidget {
+  const _Tray();
+
+  @override
+  Widget build(BuildContext context) => const SafeArea(
+    top: false,
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(10, 6, 10, 8),
+      child: PaintTray(),
+    ),
+  );
 }
