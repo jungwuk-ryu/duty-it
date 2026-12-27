@@ -37,22 +37,25 @@ class SearchRowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      selected: isOn,
-      child: IconButton(
-        tooltip: label,
-        onPressed: onTap,
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(48),
-          backgroundColor: isOn ? colors.accentSurface : colors.surface,
-          foregroundColor: isOn ? colors.accent : colors.icon,
-          side: BorderSide(color: isOn ? colors.accent : colors.border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
+    // As one, or the button is read out without whether it is on.
+    return MergeSemantics(
+      child: Semantics(
+        selected: isOn,
+        child: IconButton(
+          tooltip: label,
+          onPressed: onTap,
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(48),
+            backgroundColor: isOn ? colors.accentSurface : colors.surface,
+            foregroundColor: isOn ? colors.accent : colors.icon,
+            side: BorderSide(color: isOn ? colors.accent : colors.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(11),
+            ),
+            padding: EdgeInsets.zero,
           ),
-          padding: EdgeInsets.zero,
+          icon: child,
         ),
-        icon: child,
       ),
     );
   }
