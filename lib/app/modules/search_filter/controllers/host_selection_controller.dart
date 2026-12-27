@@ -2,25 +2,15 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/models/host.dart';
-import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
 import 'package:get/get.dart';
 
 class HostSelectionController extends GetxController {
   static const int _pageSize = 500;
   static const int _maxPages = 20;
 
-  final void Function(Host host)? onHostSelected;
-  final SortDirection? sortDirection;
-  final String? field;
+  final void Function(Host host) onHostSelected;
 
-  HostSelectionController({
-    this.onHostSelected,
-    this.sortDirection,
-    this.field,
-  });
-
-  SearchFilterViewController get sfvController =>
-      Get.find<SearchFilterViewController>();
+  HostSelectionController({required this.onHostSelected});
 
   final List<Host> _hosts = <Host>[];
   final RxList<Host> filteredHosts = RxList<Host>();
@@ -55,8 +45,8 @@ class HostSelectionController extends GetxController {
       final reqResult = await Get.find<ApiClient>().getHosts(
         page: page,
         size: _pageSize,
-        sortDirection: sortDirection,
-        field: field,
+        sortDirection: SortDirection.ASC,
+        field: 'NAME',
       );
       if (isClosed) return;
       if (reqResult is RequestFail) {
@@ -90,12 +80,7 @@ class HostSelectionController extends GetxController {
   }
 
   void onHostSelect(Host host) {
-    final callback = onHostSelected;
-    if (callback != null) {
-      callback(host);
-    } else {
-      sfvController.selectedHost = host;
-    }
+    onHostSelected(host);
     AppUtils.back();
   }
 }

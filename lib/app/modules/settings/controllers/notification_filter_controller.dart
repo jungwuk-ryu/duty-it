@@ -1,5 +1,4 @@
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
@@ -17,7 +16,6 @@ import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
-import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -443,17 +441,10 @@ class NotificationFilterController extends GetxController {
   }
 
   void showHostSelectionBottomModal() {
-    showDuitBottomSheet(
-      context: Get.context!,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => HostSelectionBottomModal(
-        onHostSelected: toggleHost,
-        isSelected: isHostSelected,
-        sortDirection: SortDirection.ASC,
-        field: 'NAME',
-      ),
+    HostSelectionBottomModal.show(
+      Get.context!,
+      onHostSelected: toggleHost,
+      isSelected: isHostSelected,
     );
   }
 

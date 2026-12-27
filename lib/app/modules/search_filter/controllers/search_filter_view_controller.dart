@@ -5,8 +5,6 @@ import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
-import 'package:duty_it/app/widgets/duit_modal.dart';
-import 'package:flutter/material.dart';
 
 import 'package:get/get.dart';
 
@@ -97,12 +95,9 @@ class SearchFilterViewController extends GetxController {
   bool hasSelectedTypes() => _filter.typeCodes.any(_types.catalog.contains);
 
   void showHostSelectionBottomModal() {
-    showDuitBottomSheet(
-      context: Get.context!,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => HostSelectionBottomModal(),
+    HostSelectionBottomModal.show(
+      Get.context!,
+      onHostSelected: (host) => selectedHost = host,
     );
   }
 

@@ -33,7 +33,7 @@ void main() {
 
   test('hosts beyond the first page are listed', () async {
     final api = Get.put<ApiClient>(_Api(503)) as _Api;
-    final controller = Get.put(HostSelectionController());
+    final controller = Get.put(HostSelectionController(onHostSelected: (_) {}));
 
     controller.onReady();
     await pumpEventQueue();
@@ -45,7 +45,7 @@ void main() {
 
   test('a short first page needs no further request', () async {
     final api = Get.put<ApiClient>(_Api(12)) as _Api;
-    final controller = Get.put(HostSelectionController());
+    final controller = Get.put(HostSelectionController(onHostSelected: (_) {}));
 
     controller.onReady();
     await pumpEventQueue();
