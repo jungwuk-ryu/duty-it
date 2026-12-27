@@ -163,19 +163,58 @@ void main() {
     });
   });
 
-  test('a month can be said to be another one, which then takes its place', () {
+  group('which month it is', () {
     final earlier = DateTime.utc(2020, 12);
+    CaptureReading guess(String letters) =>
+        readingOf(december, letters, isNamed: false, others: [earlier]);
+
+    test('is sure where the picture says so, or where it can be no other', () {
+      final read = import([
+        readingOf(december, full, others: [earlier]),
+        readingOf(november, 'DDEEOONNOODDDOEEEOONNNOOVDDEOO', isNamed: false),
+      ]);
+      expect(read.months.every((month) => month.isMonthSure), isTrue);
+    });
+
+    test('has to be chosen otherwise', () {
+      final read = import([guess(full)]);
+      final month = read.months.single;
+      expect(month.month, december, reason: 'the likeliest');
+      expect(month.isMonthSure, isFalse);
+      expect(read.choicesFor(month), [december, earlier]);
+      read.move(month, december);
+      expect(month.isMonthSure, isTrue);
+    });
+
+    test('trades places with another that was only guessed', () {
+      final read = import([guess(full), guess(full.replaceAll('D', 'E'))]);
+      final month = read.months.last;
+      expect(month.month, december);
+      expect(read.choicesFor(month), [december, earlier]);
+      read.move(month, earlier);
+      expect(read.months.first, month);
+      expect(read.months.last.month, december);
+      expect(read.months.last.isMonthSure, isFalse);
+      expect(read.dutiesFor(roster)[DateTime.utc(2020, 12, 1)], 'D');
+      expect(read.dutiesFor(roster)[DateTime.utc(2026, 12, 1)], 'E');
+    });
+
+    test('is none that another picture is sure to show', () {
+      final read = import([readingOf(december, full), guess(full)]);
+      final month = read.months.first;
+      expect(month.month, earlier);
+      expect(read.choicesFor(month), [earlier]);
+    });
+  });
+
+  test('leaves out pictures without any mark, and says how many', () {
     final read = import([
-      readingOf(december, full, others: [earlier]),
-      readingOf(earlier, full.replaceAll('D', 'E'), others: [december]),
+      readingOf(november, '..............................'),
+      readingOf(december, full),
     ]);
-    final month = read.months.last;
-    expect(month.choices, [december, earlier]);
-    read.move(month, earlier);
-    expect(read.months.first, month);
-    expect(read.months.last.month, december);
-    expect(read.dutiesFor(roster)[DateTime.utc(2020, 12, 1)], 'D');
-    expect(read.dutiesFor(roster)[DateTime.utc(2026, 12, 1)], 'E');
+    expect(read.months.single.month, december);
+    expect(read.blanks, 1);
+    expect(read.unreadable, 0);
   });
 
   group('days without a mark', () {
@@ -253,9 +292,26 @@ void main() {
     ]);
     final month = read.months.single;
     expect(read.openDays(month), [3, 18]);
-    expect(read.dutyOn(month, 3), 'E');
+    expect(read.guessOn(month, 3), 'E');
+    expect(read.dutyOn(month, 3), isNull, reason: 'nobody looked at it');
+    expect(read.dutiesFor(roster), hasLength(29));
     read.correct(month, 3, 'E');
     expect(read.openDays(month), [18]);
+    expect(read.dutiesFor(roster), hasLength(30));
+  });
+
+  test('does not ask for days the roster knows already', () {
+    final read = import([
+      // Hard to read on 1, 2 and 3, and nothing on 6 and 7.
+      readingOf(december, full.replaceRange(5, 7, '..'), unsure: {1, 2, 3}),
+    ]);
+    final month = read.months.single;
+    expect(read.openDays(month), [1, 2, 3, 6, 7]);
+    final own = dutyRoster('2026-12-01', 'D E - - - O -');
+    // The same on 1, another on 2, and what 6 is it knows better.
+    expect(read.openDays(month, roster: own), [2, 3, 7]);
+    month.keepsRoster = true;
+    expect(read.openDays(month, roster: own), [3, 7]);
   });
 
   group('next to the roster', () {

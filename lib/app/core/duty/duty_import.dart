@@ -78,14 +78,21 @@ class ImportSign {
 
 /// A month on its way into the roster.
 class ImportMonth {
-  ImportMonth._(this.month, {required this.picture, required this.reading});
+  ImportMonth._(this._month, {required this.picture, required this.reading});
 
   /// Its first day. A picture may fit more than one month.
-  DateTime month;
+  DateTime get month => _month;
+  DateTime _month;
 
   /// Which of the pictures it was read from, from 0.
   final int picture;
   final CaptureReading reading;
+
+  /// Whether it is known which month this is: the picture says so, it can be
+  /// no other, or somebody chose it.
+  bool get isMonthSure =>
+      reading.isMonthWritten || _isChosen || reading.months.length < 2;
+  bool _isChosen = false;
 
   /// The sign of each day.
   late final List<ImportSign?> _signs;
@@ -100,10 +107,6 @@ class ImportMonth {
   bool keepsRoster = false;
 
   int get length => reading.length;
-
-  /// The months it may be, the latest first.
-  List<DateTime> get choices =>
-      [...reading.months.take(5)]..sort((a, b) => b.compareTo(a));
 
   DateTime dateOf(int day) => DateTime.utc(month.year, month.month, day);
 
@@ -133,6 +136,7 @@ class DutyImport {
     this.signs, {
     required this.unreadable,
     required this.doubles,
+    required this.blanks,
     required this._off,
   });
 
@@ -145,7 +149,7 @@ class DutyImport {
   }) {
     final (months, doubles) = _settle([
       for (final (index, reading) in readings.indexed)
-        if (reading != null && reading.months.isNotEmpty)
+        if (_isUsable(reading) && reading!.marks.isNotEmpty)
           ImportMonth._(reading.months.first, picture: index, reading: reading),
     ]);
     final signs = <ImportSign>[];
@@ -197,13 +201,19 @@ class DutyImport {
     return DutyImport._(
       months,
       signs,
-      unreadable: readings.where((reading) => reading == null).length,
+      unreadable: readings.where((reading) => !_isUsable(reading)).length,
       doubles: doubles,
+      blanks: readings
+          .where((reading) => _isUsable(reading) && reading!.marks.isEmpty)
+          .length,
       off: usable.contains(CaptureDuty.off.builtIn)
           ? CaptureDuty.off.builtIn
           : types.where((type) => type.kind == DutyKind.off).firstOrNull?.id,
     );
   }
+
+  static bool _isUsable(CaptureReading? reading) =>
+      reading != null && reading.months.isNotEmpty;
 
   static bool _isBetter(CaptureGuess guess, CaptureGuess? than) =>
       than == null ||
@@ -239,7 +249,7 @@ class DutyImport {
           .where((month) => of(month) == null)
           .firstOrNull;
       if (next != null) {
-        guessed.month = next;
+        guessed._month = next;
         months.add(month);
       } else {
         doubles++;
@@ -261,6 +271,9 @@ class DutyImport {
 
   /// How many show a month that another one shows better.
   final int doubles;
+
+  /// How many show a calendar with nothing on it.
+  final int blanks;
 
   /// The duty days off get.
   final String? _off;
@@ -302,12 +315,22 @@ class DutyImport {
   /// The sign on [day] of [month], null for none.
   ImportSign? signOn(ImportMonth month, int day) => month._signs[day - 1];
 
-  /// The duty [day] of [month] gets, null for none.
+  /// The duty [day] of [month] gets. Null for none, and for a day that was
+  /// hard to read as long as nobody looked at it: what it seems to be is its
+  /// [guessOn].
   String? dutyOn(ImportMonth month, int day) {
     if (month.isCorrected(day)) return month._corrections[day];
+    if (_isUnsure(month, day)) return null;
     if (!_isBare(month, day)) return signOn(month, day)?.typeId;
     return fillsRest(month) ? _off : null;
   }
+
+  /// What the sign on [day] of [month] stands for, however hard it was to
+  /// read.
+  String? guessOn(ImportMonth month, int day) => signOn(month, day)?.typeId;
+
+  bool _isUnsure(ImportMonth month, int day) =>
+      month.reading.days[day - 1].isUnsure;
 
   /// Whether nothing on [day] stands for a duty.
   bool _isBare(ImportMonth month, int day) {
@@ -343,17 +366,29 @@ class DutyImport {
 
   /// The days of [month] somebody should look at: signs that were hard to
   /// read, and the few days without one in a month that is otherwise full.
-  List<int> openDays(ImportMonth month) {
+  /// Those the [roster] knows already are left out, unless the sign seems to
+  /// say something else.
+  List<int> openDays(ImportMonth month, {DutyRoster? roster}) {
     final bare = bareDays(month).length;
     final isNearlyFull = bare <= _few && bare <= month.length * .4;
+    bool isOpen(int day) {
+      if (month.isCorrected(day)) return false;
+      if (roster?.dayOf(month.dateOf(day)).typeId case final known?) {
+        final guess = guessOn(month, day);
+        return _isUnsure(month, day) &&
+            !month.keepsRoster &&
+            guess != null &&
+            guess != known;
+      }
+      if (_isUnsure(month, day)) return true;
+      return _isBare(month, day)
+          ? isNearlyFull
+          : signOn(month, day)!.answer == null;
+    }
+
     return [
-      for (final (index, read) in month.reading.days.indexed)
-        if (!month.isCorrected(index + 1) &&
-            (read.isUnsure ||
-                (_isBare(month, index + 1)
-                    ? isNearlyFull
-                    : signOn(month, index + 1)!.answer == null)))
-          index + 1,
+      for (var day = 1; day <= month.length; day++)
+        if (isOpen(day)) day,
     ];
   }
 
@@ -361,13 +396,29 @@ class DutyImport {
   void correct(ImportMonth month, int day, String? typeId) =>
       month._corrections[day] = typeId;
 
-  /// Says that [month] is really [to]. One that was there before takes the
-  /// place of this one.
+  /// The months [month] may be, the latest first. One that another picture
+  /// shows is among them only if the two can trade places.
+  List<DateTime> choicesFor(ImportMonth month) {
+    bool isFree(DateTime choice) {
+      final holder = months
+          .where((other) => other != month && other.month == choice)
+          .firstOrNull;
+      return holder == null ||
+          !holder.isMonthSure && holder.reading.months.contains(month.month);
+    }
+
+    return [...month.reading.months.where(isFree).take(5)]
+      ..sort((a, b) => b.compareTo(a));
+  }
+
+  /// Says that [month] is [to], one of the [choicesFor] it.
   void move(ImportMonth month, DateTime to) {
     for (final other in months) {
-      if (other != month && other.month == to) other.month = month.month;
+      if (other != month && other.month == to) other._month = month.month;
     }
-    month.month = to;
+    month
+      .._month = to
+      .._isChosen = true;
     months.sort((a, b) => a.month.compareTo(b.month));
   }
 
