@@ -42,6 +42,16 @@ abstract class SearchFilter with _$SearchFilter {
   DateTime? get effectiveRecruitmentTo =>
       recruitment == RecruitmentFilter.dateRange ? recruitmentDateTo : null;
 
+  /// Kept to the events open for applications, or no longer. A period picked
+  /// for that gives way, since only one of the two can be asked for.
+  SearchFilter togglingOnlyRecruiting() => copyWith(
+    recruitment: onlyRecruiting
+        ? RecruitmentFilter.all
+        : RecruitmentFilter.open,
+    recruitmentDateFrom: null,
+    recruitmentDateTo: null,
+  );
+
   factory SearchFilter.fromJson(Map<String, Object?> json) =>
       _$SearchFilterFromJson(json);
 }

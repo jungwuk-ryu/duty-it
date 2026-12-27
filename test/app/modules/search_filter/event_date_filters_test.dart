@@ -5,12 +5,13 @@ import 'dart:ui'
         DisplayFeatureState,
         SemanticsAction;
 
+import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
 import 'package:duty_it/app/modules/search_filter/views/search_filter_view.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/event_filter_summary.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/event_filter_controls.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -257,9 +258,16 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      const GetMaterialApp(home: Scaffold(body: EventFilterSummary())),
+      GetMaterialApp(
+        home: Scaffold(
+          body: EventFilterControls(
+            sort: EventSortingType.latest,
+            onSort: (_) {},
+          ),
+        ),
+      ),
     );
-    await tester.tap(find.byTooltip('신청 가능 필터 해제'));
+    await tester.tap(find.text('신청 가능'));
     await tester.pumpAndSettle();
     expect(service.filter.recruitment, RecruitmentFilter.all);
     expect(service.filter.eventDateFrom, eventFrom);
@@ -269,6 +277,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.filter.eventDateFrom, isNull);
     expect(find.text('주최'), findsOneWidget);
+
+    // The switch and a period to apply in give way to each other.
+    service.updateFilter(
+      service.filter.copyWith(
+        recruitment: RecruitmentFilter.dateRange,
+        recruitmentDateFrom: eventFrom,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('모집 2026.11.01부터'), findsOneWidget);
+    await tester.tap(find.text('신청 가능'));
+    await tester.pumpAndSettle();
+    expect(find.text('모집 2026.11.01부터'), findsNothing);
+    expect(service.filter.recruitment, RecruitmentFilter.open);
+    expect(service.filter.recruitmentDateFrom, isNull);
+    expect(service.filter.host?.id, 7);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

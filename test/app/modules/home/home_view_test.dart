@@ -101,7 +101,10 @@ class _Api extends ApiClient {
     if (isDown) return RequestFail(null);
     return RequestSuccess(
       EventsResponse(
-        events: finished ? const [] : const [Event(id: 1, title: '간호 리더십 세미나')],
+        // The one event takes no applications.
+        events: finished || recruitingOnly
+            ? const []
+            : const [Event(id: 1, title: '간호 리더십 세미나')],
         pageInfo: const EventsPageInfo(
           hasNext: false,
           nextCursor: null,
@@ -264,6 +267,65 @@ void main() {
     // The search moved with the list, on under the bar.
     expect(tester.getTopLeft(search).dy, searchTop - scroll.offset);
     expect(tester.getTopLeft(search).dy, lessThan(DuitTopAppBar.height));
+  });
+
+  testWidgets('the events filter button is on for what chips below it say', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final filters = Get.find<SearchFilterService>();
+    await pumpHome(tester);
+    for (final (filter, chips) in [
+      (const SearchFilter(), 0),
+      // The switch shows this one.
+      (const SearchFilter(recruitment: RecruitmentFilter.open), 0),
+      (const SearchFilter(showEnded: false), 1),
+      (
+        const SearchFilter(
+          typeCodes: {'SEMINAR'},
+          host: Host(id: 60, name: '별빛학회'),
+        ),
+        2,
+      ),
+    ]) {
+      filters.updateFilter(filter);
+      await tester.pumpAndSettle();
+      expect(find.byType(Chip), findsNWidgets(chips));
+      expect(
+        tester.getSemantics(find.byTooltip('필터')),
+        isSemantics(isSelected: chips > 0),
+        reason: '${filter.toJson()}',
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('신청할 수 있는 행사만')),
+        isSemantics(isToggled: filter.onlyRecruiting, hasTapAction: true),
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('conditions that leave no event are let go of in one tap', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    await tester.tap(find.text('신청 가능'));
+    await tester.pumpAndSettle();
+    expect(find.text('간호 리더십 세미나'), findsNothing);
+    expect(findText('조건에 맞는 행사가 없어요'), findsOneWidget);
+    await tester.tap(find.text('조건 모두 지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('간호 리더십 세미나'), findsOneWidget);
+
+    // As are those a search was kept to.
+    await tester.tap(find.text('신청 가능'));
+    await tester.enterText(find.byType(TextField), '리더십');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(findText('찾는 행사가 없어요'), findsOneWidget);
+    await tester.tap(find.text('모든 행사에서 찾기'));
+    await tester.pumpAndSettle();
+    expect(find.text('간호 리더십 세미나'), findsOneWidget);
+    expect(find.text('리더십'), findsOneWidget);
   });
 
   testWidgets('a search left for a host loads the list once', (tester) async {
