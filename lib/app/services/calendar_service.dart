@@ -37,6 +37,12 @@ class CalendarService extends GetxService {
         CalendarPermissionStatus.granted;
   }
 
+  /// All of them, those that can only be read too.
+  Future<List<Calendar>> getCalendars() async {
+    if (kIsWeb) return [];
+    return _plugin.listCalendars();
+  }
+
   Future<List<Calendar>> getWritableCalendars() async {
     final calendars = (await _plugin.listCalendars())
         .where((calendar) => !calendar.readOnly && !calendar.hidden)

@@ -5,34 +5,6 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 
-/// What the signs in the calendar of someone who uses [types] may stand for.
-List<CaptureMeaning> meaningsOf(Iterable<DutyType> types) {
-  final left = [...types];
-  final meanings = <CaptureMeaning>[];
-  for (final duty in CaptureDuty.values) {
-    bool isNamedSo(DutyType type) =>
-        !type.isBuiltIn &&
-        (duty.words.contains(type.letter) || duty.words.contains(type.name));
-    // One the ward made itself goes before the one everybody has.
-    final type =
-        left.where(isNamedSo).firstOrNull ??
-        left.where((type) => type.id == duty.builtIn).firstOrNull;
-    left.remove(type);
-    meanings.add(
-      CaptureMeaning(
-        {...duty.words, ?type?.letter, ?type?.name},
-        duty: duty,
-        typeId: type?.id,
-      ),
-    );
-  }
-  return [
-    ...meanings,
-    for (final type in left)
-      CaptureMeaning({type.letter, type.name}, typeId: type.id),
-  ];
-}
-
 /// A sign that stands for the same everywhere in what is brought in.
 class ImportSign {
   ImportSign._(this.sign, {required this.month, required this.day, this.box});

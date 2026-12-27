@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -30,6 +31,16 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   bool isAllowed = true;
   int checks = 0;
 
+  /// What somebody says when they are asked for it.
+  bool willAllow = true;
+  int asked = 0;
+
+  List<dcp.Event> events = [];
+  Map<String, String> names = {};
+
+  /// The span that was looked at last.
+  (DateTime, DateTime)? looked;
+
   @override
   final revision = 0.obs;
 
@@ -38,6 +49,25 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
     checks++;
     return isAllowed;
   }
+
+  @override
+  Future<bool> requestPermission() async {
+    if (isAllowed) return true;
+    asked++;
+    return isAllowed = willAllow;
+  }
+
+  @override
+  Future<List<dcp.Event>> retrieveEvents(DateTime start, DateTime end) async {
+    looked = (start, end);
+    return events;
+  }
+
+  @override
+  Future<List<dcp.Calendar>> getCalendars() async => [
+    for (final MapEntry(key: id, value: name) in names.entries)
+      dcp.Calendar(id: id, name: name, readOnly: false),
+  ];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

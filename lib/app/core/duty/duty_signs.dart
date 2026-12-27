@@ -4,7 +4,37 @@ import 'dart:typed_data';
 
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_marks.dart';
+import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
+
+/// What the signs in the calendar of someone who uses [types] may stand for.
+List<CaptureMeaning> meaningsOf(Iterable<DutyType> types) {
+  final left = [...types];
+  final meanings = <CaptureMeaning>[];
+  for (final duty in CaptureDuty.values) {
+    bool isNamedSo(DutyType type) =>
+        !type.isBuiltIn &&
+        (duty.words.contains(type.letter) || duty.words.contains(type.name));
+    // One the ward made itself goes before the one everybody has.
+    final type =
+        left.where(isNamedSo).firstOrNull ??
+        left.where((type) => type.id == duty.builtIn).firstOrNull;
+    left.remove(type);
+    meanings.add(
+      CaptureMeaning(
+        {...duty.words, ?type?.letter, ?type?.name},
+        duty: duty,
+        typeId: type?.id,
+      ),
+    );
+  }
+  return [
+    ...meanings,
+    for (final type in left)
+      CaptureMeaning({type.letter, type.name}, typeId: type.id),
+  ];
+}
 
 /// What stands for a duty in the calendar somebody used until now.
 sealed class DutySign {
