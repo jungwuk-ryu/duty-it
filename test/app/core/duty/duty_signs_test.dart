@@ -118,6 +118,49 @@ void main() {
     expect(known.answerFor(const WrittenSign('D'), isUsable: anyDuty), isNull);
   });
 
+  group('Letters as alike as D and O', () {
+    /// One that is [apart] from [shape], a little on the way to [other].
+    CaptureShape nearly(CaptureShape shape, CaptureShape other, double apart) {
+      for (var part = .01; ; part += .01) {
+        final next = CaptureShape(
+          normalized(
+            Float32List.fromList([
+              for (final (i, value) in shape.values.indexed)
+                value * (1 - part) + other.values[i] * part,
+            ]),
+          ),
+          shape.aspect,
+        );
+        if (1 - next.likeness(shape) >= apart) return next;
+      }
+    }
+
+    DrawnSign printed(CaptureShape shape) =>
+        DrawnSign(writing(shape, kind: MarkKind.print, ink: null));
+    final d = printed(n);
+    final o = printed(nearly(n, e, .03));
+
+    test('are remembered as two', () {
+      expect(d.isSameAs(o), isTrue, reason: 'near enough to be mistaken');
+      final known = const KnownSigns().learn([
+        (d, const SignAnswer.duty('D')),
+        (o, const SignAnswer.duty('O')),
+      ]);
+      expect(known.length, 2);
+      final answers = known.answersFor([o, d], isUsable: anyDuty);
+      expect([for (final own in answers) own!.answer.typeId], ['O', 'D']);
+      expect(answers.every((own) => own!.isExact), isTrue);
+      expect(answers.any((own) => own!.isDoubtful), isFalse);
+    });
+
+    test('are in doubt where only one of them is known', () {
+      final known = const KnownSigns().learn([(d, const SignAnswer.duty('D'))]);
+      final answers = known.answersFor([d, o], isUsable: anyDuty);
+      expect(answers.first!.isDoubtful, isFalse);
+      expect(answers.last!.isDoubtful, isTrue);
+    });
+  });
+
   test('has no answer whose duty is gone', () {
     final known = const KnownSigns().learn([
       (const WrittenSign('M'), const SignAnswer.duty('abcd1234')),

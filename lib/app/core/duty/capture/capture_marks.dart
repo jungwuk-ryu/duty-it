@@ -15,6 +15,9 @@ enum MarkKind {
 
   /// The whole cell is filled.
   tint,
+
+  /// Print on paper that somebody took a photo of.
+  print,
 }
 
 /// What a mark looks like.
@@ -37,21 +40,28 @@ class MarkLook {
   /// The colour of writing on a filled area.
   final CaptureColor? ink;
 
-  /// Whether this is the same mark on another picture of the same calendar.
-  /// Letters as alike as D and O are not.
-  bool isSameAs(MarkLook other) {
-    if (kind != other.kind) return false;
+  /// How far this is from [other], if the two may be the same mark on
+  /// different pictures of one calendar: null for two that are not. Letters as
+  /// alike as D and O may both be near, so the nearest is the one.
+  double? distanceTo(MarkLook other) {
+    if (kind != other.kind) return null;
     final apart = color.distanceTo(other.color);
     final (own, its) = (shape, other.shape);
-    if (own == null && its == null) return apart < 26;
-    if (own == null || its == null) return false;
-    if (apart > 48 || 1 - own.likeness(its) > .045) return false;
+    if (own == null && its == null) return apart < 26 ? apart / 1000 : null;
+    if (own == null || its == null) return null;
+    // The light on a photo gives it another colour each time.
+    if (kind != MarkKind.print && apart > 48) return null;
+    final unlike = 1 - own.likeness(its);
+    if (unlike > .045) return null;
     if ((ink, other.ink) case (final ink?, final other?)
         when ink.distanceTo(other) > 80) {
-      return false;
+      return null;
     }
-    return math.log(own.aspect / its.aspect).abs() < .12;
+    return math.log(own.aspect / its.aspect).abs() < .12 ? unlike : null;
   }
+
+  /// Whether this may be the same mark on another picture of one calendar.
+  bool isSameAs(MarkLook other) => distanceTo(other) != null;
 }
 
 /// A mark that some days have in common: what a duty looks like on the

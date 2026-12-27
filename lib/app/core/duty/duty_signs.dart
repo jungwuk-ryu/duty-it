@@ -40,8 +40,12 @@ List<CaptureMeaning> meaningsOf(Iterable<DutyType> types) {
 sealed class DutySign {
   const DutySign();
 
-  /// Whether it is the same one in another month.
-  bool isSameAs(DutySign other);
+  /// How far it is from [other], if the two may be the same one in different
+  /// months: null for two that are not. 0 is exactly the same.
+  double? distanceTo(DutySign other);
+
+  /// Whether it may be the same one in another month.
+  bool isSameAs(DutySign other) => distanceTo(other) != null;
 }
 
 /// A mark on a picture.
@@ -51,8 +55,8 @@ class DrawnSign extends DutySign {
   final MarkLook look;
 
   @override
-  bool isSameAs(DutySign other) =>
-      other is DrawnSign && look.isSameAs(other.look);
+  double? distanceTo(DutySign other) =>
+      other is DrawnSign ? look.distanceTo(other.look) : null;
 }
 
 /// The title of an event.
@@ -62,8 +66,10 @@ class WrittenSign extends DutySign {
   final String title;
 
   @override
-  bool isSameAs(DutySign other) =>
-      other is WrittenSign && other.title.toUpperCase() == title.toUpperCase();
+  double? distanceTo(DutySign other) =>
+      other is WrittenSign && other.title.toUpperCase() == title.toUpperCase()
+      ? 0
+      : null;
 }
 
 /// What somebody said a sign stands for: one of their duties, or none.
@@ -81,6 +87,20 @@ class SignAnswer {
   @override
   int get hashCode => typeId.hashCode;
 }
+
+/// The place of an answer among those that are known, and how sure it is.
+typedef _Recalled = ({
+  int place,
+  SignAnswer answer,
+  double distance,
+  bool isClose,
+});
+
+/// What a sign most likely stood for the last time.
+///
+/// It is exact where the sign looks just like then. Where it is doubtful, the
+/// answer may be that of another one that looks nearly the same.
+typedef KnownAnswer = ({SignAnswer answer, bool isExact, bool isDoubtful});
 
 /// The signs of the calendar somebody moves in from, and what they stand for,
 /// so that the next month asks nothing. A mark on a picture is kept as
@@ -103,27 +123,85 @@ class KnownSigns {
 
   int get length => _signs.length;
 
-  /// What [sign] stood for the last time. Null for one never seen, or whose
-  /// duty is not usable any more.
+  /// Two pictures of the same mark are never quite the same.
+  static const _exact = .01;
+
+  /// What each of [signs] stood for the last time, no two of which are the
+  /// same. Null for one never seen, or whose duty is not usable any more.
+  List<KnownAnswer?> answersFor(
+    List<DutySign> signs, {
+    required bool Function(String typeId) isUsable,
+  }) {
+    final nearest = [for (final sign in signs) _nearest(sign)];
+    // Each of them stands for one sign at most: the one most like it.
+    bool isTaken(_Recalled own) => nearest.any(
+      (other) =>
+          other != null &&
+          other.place == own.place &&
+          other.distance < own.distance,
+    );
+    bool isGone(SignAnswer answer) =>
+        answer.typeId != null && !isUsable(answer.typeId!);
+
+    KnownAnswer? answerOf(_Recalled? own) {
+      if (own == null || isGone(own.answer)) return null;
+      final isExact = own.distance < _exact;
+      return (
+        answer: own.answer,
+        isExact: isExact,
+        isDoubtful: !isExact && (own.isClose || isTaken(own)),
+      );
+    }
+
+    return [for (final own in nearest) answerOf(own)];
+  }
+
+  /// The same for one sign.
   SignAnswer? answerFor(
     DutySign sign, {
     required bool Function(String typeId) isUsable,
-  }) {
-    for (final (known, answer) in _signs.reversed) {
-      if (!known.isSameAs(sign)) continue;
-      final id = answer.typeId;
-      return id == null || isUsable(id) ? answer : null;
+  }) => answersFor([sign], isUsable: isUsable).single?.answer;
+
+  /// The one [sign] looks most like, the latest of those that look the same.
+  /// It is close if one with another answer looks nearly as much like it.
+  _Recalled? _nearest(DutySign sign) {
+    (int, double)? nearest;
+    for (final (place, (known, _)) in _signs.indexed) {
+      final distance = known.distanceTo(sign);
+      if (distance == null) continue;
+      if (nearest == null || distance <= nearest.$2) {
+        nearest = (place, distance);
+      }
     }
-    return null;
+    if (nearest == null) return null;
+    final (place, distance) = nearest;
+    final answer = _signs[place].$2;
+    return (
+      place: place,
+      answer: answer,
+      distance: distance,
+      isClose: _signs.any((other) {
+        if (other.$2 == answer) return false;
+        final its = other.$1.distanceTo(sign);
+        return its != null && its < distance * 2;
+      }),
+    );
   }
 
+  /// Remembers [answers] to signs no two of which are the same, and forgets
+  /// what these stood for before.
   KnownSigns learn(Iterable<(DutySign, SignAnswer)> answers) {
-    final signs = [..._signs];
-    for (final (sign, answer) in answers) {
-      signs
-        ..removeWhere((known) => known.$1.isSameAs(sign))
-        ..add((sign, answer));
-    }
+    final learned = [...answers];
+    bool isReplaced((DutySign, SignAnswer) known) => learned.any((own) {
+      final distance = own.$1.distanceTo(known.$1);
+      if (distance == null) return false;
+      return distance < _exact || own.$2 == known.$2;
+    });
+    final signs = [
+      for (final known in _signs)
+        if (!isReplaced(known)) known,
+      ...learned,
+    ];
     return KnownSigns(signs.sublist(math.max(0, signs.length - most)));
   }
 

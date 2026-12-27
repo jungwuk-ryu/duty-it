@@ -167,12 +167,16 @@ class DutyImport {
     final signs = <ImportSign>[];
     for (final month in months) {
       final own = <ImportSign>[];
+      final before = [...signs];
       final CaptureReading(:marks, :guesses, :days) = month.reading!;
       for (final (index, mark) in marks.indexed) {
         final look = DrawnSign(mark.look);
-        var sign = signs
-            .where((other) => other.sign.isSameAs(look))
-            .firstOrNull;
+        // What was told apart on one picture is not the same because another
+        // one has something like it.
+        var sign = _nearest(look, guesses[index], [
+          for (final other in before)
+            if (!own.contains(other)) other,
+        ]);
         if (sign == null) {
           sign = ImportSign._(
             look,
@@ -270,17 +274,29 @@ class DutyImport {
     int blanks = 0,
   }) {
     final usable = {for (final type in types) type.id};
-    for (final sign in signs) {
+    final remembered = known.answersFor([
+      for (final sign in signs) sign.sign,
+    ], isUsable: usable.contains);
+    for (final (index, sign) in signs.indexed) {
       final guess = sign._guess;
-      if (known.answerFor(sign.sign, isUsable: usable.contains)
-          case final answer?) {
-        sign
-          ..answer = answer
-          .._isRemembered = true;
-      } else if (guess != null && guess.isSure) {
-        if (guess.meaning.typeId case final id?) {
-          sign.answer = SignAnswer.duty(id);
+      final seems = guess != null && guess.isSure ? guess.meaning.typeId : null;
+      if (remembered[index] case (
+        :final answer,
+        :final isExact,
+        :final isDoubtful,
+      )) {
+        // Where it only looks nearly like then, it must not read as another.
+        final reads = seems ?? sign.hint;
+        final isLikely = reads == null
+            ? !isDoubtful
+            : reads == answer.typeId && (seems != null || !isDoubtful);
+        if (isExact || isLikely) {
+          sign
+            ..answer = answer
+            .._isRemembered = true;
         }
+      } else if (seems != null) {
+        sign.answer = SignAnswer.duty(seems);
       }
       // One that is on a single day is settled with that day.
       sign._isAsked = sign.answer == null && sign.count > 1;
@@ -296,6 +312,32 @@ class DutyImport {
           ? CaptureDuty.off.builtIn
           : types.where((type) => type.kind == DutyKind.off).firstOrNull?.id,
     );
+  }
+
+  /// The one of [signs] that is the same as [sign] on another picture. Two
+  /// that surely read as something else are not.
+  static ImportSign? _nearest(
+    DutySign sign,
+    CaptureGuess? guess,
+    List<ImportSign> signs,
+  ) {
+    (ImportSign, double)? nearest;
+    for (final other in signs) {
+      final distance = other.sign.distanceTo(sign);
+      if (distance == null || nearest != null && distance >= nearest.$2) {
+        continue;
+      }
+      final its = other._guess;
+      if (guess != null &&
+          its != null &&
+          guess.isSure &&
+          its.isSure &&
+          guess.meaning != its.meaning) {
+        continue;
+      }
+      nearest = (other, distance);
+    }
+    return nearest?.$1;
   }
 
   static bool _isUsable(CaptureReading? reading) =>
