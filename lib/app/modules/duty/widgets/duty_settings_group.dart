@@ -75,7 +75,7 @@ class DutySettingsGroup extends StatelessWidget {
               title: '급여 기준',
               subtitle: store.wage.value.perHour == null
                   ? '넣으면 야간과 휴일 수당을 계산해요'
-                  : '수당 계산에 쓰고 있어요. 이 폰에만 저장돼요',
+                  : '수당 계산에 쓰고 있어요. 이 기기에만 저장돼요',
               trailing: const SettingsChevron(),
               onTap: () => unawaited(
                 WageSheet.show(

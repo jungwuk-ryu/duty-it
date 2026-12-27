@@ -124,7 +124,7 @@ class _PayslipSheetState extends State<PayslipSheet> {
             typed: _typed[item.name] ?? '',
             onTyped: (text) => _type(item, text),
           ),
-        const RecordNote('세는 방법은 병원마다 달라요. 물어볼 때 쓰는 기록이고, 이 폰에만 저장돼요'),
+        const RecordNote('세는 방법은 병원마다 달라요. 물어볼 때 쓰는 기록이고, 이 기기에만 저장돼요'),
       ],
     );
   });

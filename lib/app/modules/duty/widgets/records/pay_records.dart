@@ -146,7 +146,7 @@ class PayRecords extends StatelessWidget {
                 ? '통상시급 ${DutyWords.grouped(wage.perHour!)}원'
                 : '수당은 통상시급으로 계산해요',
             note: !hasWage
-                ? '이 폰에만 저장돼요'
+                ? '이 기기에만 저장돼요'
                 : !shown
                 ? '금액을 보면 기준도 보여요'
                 : wage.hourlyWon != null

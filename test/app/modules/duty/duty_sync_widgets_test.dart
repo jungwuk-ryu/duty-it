@@ -49,6 +49,9 @@ void _elsewhere(
   },
 }, now: now.millisecondsSinceEpoch);
 
+/// Room for the whole pill in the bar: the letters of the test font are wide.
+const _wide = Size(640, 900);
+
 void main() {
   late FakeDutyApi api;
   tearDown(closeDutySpace);
@@ -82,7 +85,7 @@ void main() {
       tester,
     ) async {
       final fixture = await open();
-      await pumpDutyPage(tester, const DutyCalendarView());
+      await pumpDutyPage(tester, const DutyCalendarView(), size: _wide);
       expect(find.byType(DutySyncChip), findsNothing);
 
       fixture.store.setDuties({dutyDate('2026-12-20'): 'D'});
@@ -114,7 +117,7 @@ void main() {
     ) async {
       final fixture = await open();
       fixture.outage = const ServerOutage.server();
-      await pumpDutyPage(tester, const DutyRecordsView());
+      await pumpDutyPage(tester, const DutyRecordsView(), size: _wide);
       fixture.store.setDuties({dutyDate('2026-12-20'): 'D'});
       await lose(tester);
       expect(find.text('서버 연결 안 됨 · 보낼 것 1'), findsOneWidget);
@@ -160,7 +163,7 @@ void main() {
       expect(find.text('계정에도 근무표가 있어요'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 7));
 
-      await tester.tap(find.text('근무표가 두 개예요'));
+      await tester.tap(find.byType(DutySyncChip));
       await tester.pumpAndSettle();
       expect(find.byType(DutyMergeSheet), findsOneWidget);
       expect(
@@ -221,7 +224,7 @@ void main() {
       await open(account: {'2027-01-03': 'N'});
       await pumpDutyPage(tester, const DutyCalendarView());
       await tester.pumpAndSettle(const Duration(seconds: 7));
-      await tester.tap(find.text('근무표가 두 개예요'));
+      await tester.tap(find.byType(DutySyncChip));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('저장될 12월, 근무 6일, 쉬는 날 3일'), findsOneWidget);
       await tester.tap(find.byTooltip('다음 달'));

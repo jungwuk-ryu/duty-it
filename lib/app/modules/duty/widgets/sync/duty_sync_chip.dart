@@ -14,6 +14,7 @@ class DutySyncChip extends StatelessWidget {
   const DutySyncChip._({
     required this.icon,
     required this.text,
+    required this.shorter,
     required this.onTap,
   });
 
@@ -24,12 +25,11 @@ class DutySyncChip extends StatelessWidget {
     if (sync == null) return null;
     if (sync.outage.value case final outage?) {
       final unsent = sync.unsent.value;
+      final why = DutySyncWords.outage(outage);
       return DutySyncChip._(
         icon: Icons.cloud_off_rounded,
-        text: [
-          DutySyncWords.outage(outage),
-          if (unsent > 0) '보낼 것 $unsent',
-        ].join(' · '),
+        text: unsent > 0 ? '$why · 보낼 것 $unsent' : why,
+        shorter: why,
         onTap: () => unawaited(OutageSheet.show(context)),
       );
     }
@@ -37,12 +37,16 @@ class DutySyncChip extends StatelessWidget {
     return DutySyncChip._(
       icon: Icons.call_merge_rounded,
       text: '근무표가 두 개예요',
+      shorter: '근무표 2개',
       onTap: () => unawaited(DutyMergeSheet.show(context)),
     );
   }
 
   final IconData icon;
   final String text;
+
+  /// Stands in for [text] on a narrow phone and with large letters.
+  final String shorter;
   final VoidCallback onTap;
 
   @override
@@ -52,5 +56,6 @@ class DutySyncChip extends StatelessWidget {
     leading: Icon(icon, size: 17, color: context.colors.secondaryText),
     leadingInset: 11,
     text: TextSpan(text: text),
+    shorter: TextSpan(text: shorter),
   );
 }

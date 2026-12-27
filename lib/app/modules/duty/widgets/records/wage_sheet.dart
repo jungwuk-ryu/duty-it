@@ -79,7 +79,7 @@ class _WageSheetState extends State<WageSheet> {
     ).extraWon(wage);
     return ConditionSheet(
       title: '급여 기준',
-      note: '수당 계산에만 써요. 이 폰에만 저장돼요',
+      note: '수당 계산에만 써요. 이 기기에만 저장돼요',
       trailing: _hasSaved
           ? TextButton(
               onPressed: _clear,
