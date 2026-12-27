@@ -1,0 +1,320 @@
+import 'dart:math' as math;
+
+import 'package:duty_it/app/core/duty/capture/capture_digits.dart';
+import 'package:duty_it/app/core/duty/capture/capture_glyphs.dart';
+import 'package:duty_it/app/core/duty/capture/capture_grid.dart';
+import 'package:duty_it/app/core/duty/capture/capture_image.dart';
+import 'package:duty_it/app/core/duty/capture/capture_marks.dart';
+import 'package:duty_it/app/core/duty/capture/capture_names.dart';
+import 'package:duty_it/app/core/duty/capture/capture_patches.dart';
+import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
+import 'package:duty_it/app/core/duty/capture/capture_title.dart';
+
+/// Reads a month off a picture of a calendar: which month it is, and which
+/// mark each day has. It works on the pixels alone, on the phone, and knows no
+/// app: the dates are found first, then the seven columns they stand in, then
+/// what repeats in the cells.
+class CaptureReader {
+  const CaptureReader(this.glyphs, this.meanings);
+
+  final CaptureGlyphs glyphs;
+
+  /// What a mark may stand for.
+  final List<CaptureMeaning> meanings;
+
+  /// Everything whose look has to be known to read a calendar with
+  /// [meanings] on it.
+  static Set<String> wordsFor(List<CaptureMeaning> meanings) => {
+    for (var digit = 0; digit < 10; digit++) '$digit',
+    for (final names in CaptureTitle.weekdays) ...names,
+    ...CaptureTitle.shortMonths,
+    for (final month in CaptureTitle.shortMonths) month.toUpperCase(),
+    ...CaptureTitle.fullMonths,
+    for (final meaning in meanings) ...meaning.words,
+  };
+
+  /// Null where no calendar is found. [now] helps to choose between the years
+  /// whose months look the same.
+  CaptureReading? read(CaptureImage image, {required DateTime now}) {
+    if (image.height < CaptureImage.leastHeight ||
+        image.height > CaptureImage.mostHeight) {
+      return null;
+    }
+    final ink = CaptureInk.of(image);
+    final digits = CaptureDigit.read(ink, glyphs);
+    final numbers = CaptureNumbers.of(digits);
+    final grid = CaptureGrid.fit(numbers.dates, image.width);
+    if (grid == null || !_isCalendar(grid, digits, image)) return null;
+
+    final left = _leftEdge(grid, image.width);
+    final title = CaptureTitle.read(ink, digits, numbers, grid, glyphs);
+    final length = _length(grid, digits, numbers, title, image);
+    final startsOnMonday =
+        CaptureTitle.startsOnMonday(image, grid, left, glyphs) ??
+        _redSunday(ink, grid, length);
+    final cells = _cells(grid, left, length, image.height);
+    final marks = CaptureMarks.read(image, grid, cells);
+    final months = _months(grid, length, title, startsOnMonday, now);
+    return CaptureReading(
+      grid: grid,
+      left: left,
+      length: length,
+      months: months,
+      isMonthWritten: months.isNotEmpty && title.names(months.first.month),
+      days: marks.days,
+      marks: marks.marks,
+      guesses: CaptureNames(
+        glyphs,
+        meanings,
+      ).ofMonth([for (final mark in marks.marks) mark.shape]),
+      ground: marks.ground,
+    );
+  }
+
+  /// Nine dates that fit are enough. Six are, if the others are there too but
+  /// hard to read.
+  bool _isCalendar(
+    CaptureGrid grid,
+    List<CaptureDigit> digits,
+    CaptureImage image,
+  ) {
+    final fitting = grid.dates.length;
+    if (fitting >= 9) return true;
+    if (fitting < 6) return false;
+    if (grid.presence(digits) >= .78) return true;
+    var read = 0;
+    for (var day = 1; day <= 28; day++) {
+      if (grid.peek(image, glyphs, day) == '$day') read++;
+    }
+    return read >= 9;
+  }
+
+  static double _leftEdge(CaptureGrid grid, int width) {
+    final column = grid.columnWidth;
+    final anchor = grid.anchor;
+    final even = (width - 7 * column) / 2;
+    final left = switch (grid.side) {
+      DateSide.center => anchor - column / 2,
+      DateSide.left when anchor - even >= 0 && anchor - even < column * .34 =>
+        even,
+      DateSide.left => anchor - math.min(column * .06, anchor),
+      DateSide.right
+          when anchor - column <= even &&
+              even - (anchor - column) < column * .34 =>
+        even,
+      DateSide.right => anchor - column + column * .05,
+    };
+    return math.max(
+      -column * .04,
+      math.min(left, width - 7 * column + column * .04),
+    );
+  }
+
+  /// How many days the month has, 28 to 31.
+  int _length(
+    CaptureGrid grid,
+    List<CaptureDigit> digits,
+    CaptureNumbers numbers,
+    CaptureTitle title,
+    CaptureImage image,
+  ) {
+    var length = 28;
+    var isSure = false;
+    for (final day in [29, 30, 31]) {
+      final x = grid.anchorOf(day);
+      final y = grid.baselineOf(day);
+      final there = y == null || y > image.height
+          ? const <int>[]
+          : [
+              for (final number in numbers.dates)
+                if ((grid.anchorIn(number.left, number.right) - x).abs() <
+                        grid.columnWidth * .16 &&
+                    (number.bottom - y).abs() < grid.rowHeight * .12 &&
+                    (number.height - grid.dateHeight).abs() <
+                        grid.dateHeight * .3)
+                  number.value,
+            ];
+      if (there.contains(day)) {
+        length = day;
+        continue;
+      }
+      final seen = grid.peek(image, glyphs, day);
+      if (seen == '$day' ||
+          seen.length == 2 &&
+              (seen[0] == '${day ~/ 10}' || seen[1] == '${day % 10}')) {
+        length = day;
+        continue;
+      }
+      // The first days of the next month stand where these would.
+      final next = day - length;
+      if (seen == '$next' || next < 4 && there.contains(next)) {
+        isSure = true;
+        break;
+      }
+      // Not clear: two digits, or one?
+      final parts = digits.where(
+        (digit) =>
+            digit.score > .3 &&
+            y != null &&
+            (digit.bottom - y).abs() < grid.rowHeight * .1 &&
+            (digit.height - grid.dateHeight).abs() < grid.dateHeight * .25 &&
+            digit.left > x - grid.columnWidth * .3 &&
+            digit.right < x + grid.columnWidth * .3,
+      );
+      if (parts.length < 2) break;
+      length = day;
+    }
+    final CaptureTitle(:year, :month) = title;
+    if (isSure || year == null || month == null) return length;
+    final first = DateTime.utc(year, month).weekday % 7;
+    final own = DateTime.utc(year, month + 1, 0).day;
+    final fits =
+        first == grid.firstColumn || (first + 6) % 7 == grid.firstColumn;
+    return own > length && fits ? own : length;
+  }
+
+  /// Tells by red Sundays, or blue Saturdays, whether the weeks start on
+  /// Monday. Null where the days have no colours.
+  static bool? _redSunday(CaptureInk ink, CaptureGrid grid, int length) {
+    final CaptureInk(:image, :owners) = ink;
+    final red = List.filled(7, 0.0);
+    final blue = List.filled(7, 0.0);
+    final counts = List.filled(7, 0);
+    for (final (:number, :column, row: _) in grid.dates) {
+      if (number.value > length) continue;
+      var r = 0, g = 0, b = 0, n = 0;
+      for (var y = number.top; y < number.bottom; y++) {
+        for (var x = number.left; x < number.right; x++) {
+          if (!number.blobs.contains(owners[y * image.width + x])) continue;
+          final at = (y * image.width + x) * 4;
+          r += image.bytes[at];
+          g += image.bytes[at + 1];
+          b += image.bytes[at + 2];
+          n++;
+        }
+      }
+      if (n == 0) continue;
+      red[column] += (r - (g + b) / 2) / n;
+      blue[column] += (b - (r + g) / 2) / n;
+      counts[column]++;
+    }
+    for (var i = 0; i < 7; i++) {
+      if (counts[i] == 0) continue;
+      red[i] /= counts[i];
+      blue[i] /= counts[i];
+    }
+    final usualRed = medianOf(red.sublist(1, 6));
+    final usualBlue = medianOf(blue.sublist(1, 5));
+    if (red[0] - usualRed > 26 && red[0] > red[6] + 18) return false;
+    if (red[6] - usualRed > 26 && red[6] > red[0] + 18) return true;
+    if (blue[6] - usualBlue > 26 && blue[5] - usualBlue < 14) return false;
+    if (blue[5] - usualBlue > 26) return true;
+    return null;
+  }
+
+  /// The months that start on that day of the week and are that long, the
+  /// likeliest first.
+  static List<DateTime> _months(
+    CaptureGrid grid,
+    int length,
+    CaptureTitle title,
+    bool? startsOnMonday,
+    DateTime now,
+  ) {
+    final CaptureTitle(:year, :month, :likeness) = title;
+    final current = now.year * 12 + now.month - 1;
+    final scores = <DateTime, double>{};
+    for (var index = current + 12; index >= current - 60; index--) {
+      final first = DateTime.utc(index ~/ 12, index % 12 + 1);
+      // The picture names it, so the days of the week cannot be against it.
+      final isNamed = first.year == year && title.names(first.month);
+      if (index > current + 6 && !isNamed) continue;
+      if (DateTime.utc(first.year, first.month + 1, 0).day != length) continue;
+      final weekday = first.weekday % 7;
+      for (final monday in [false, true]) {
+        final isAgainst = startsOnMonday != null && startsOnMonday != monday;
+        if (isAgainst && !isNamed) continue;
+        final column = monday ? (weekday + 6) % 7 : weekday;
+        if (column != grid.firstColumn) continue;
+        var score = -(index - current + 1).abs() * .12;
+        if (index > current + 2) score -= 1.5;
+        if (monday && startsOnMonday == null) score -= 1.2;
+        if (year != null) score += year == first.year ? 6 : -2;
+        if (month != null) score += month == first.month ? 5 : -1.5;
+        if (likeness != null) score += 20 * likeness[first.month - 1] - 10;
+        scores[first] = math.max(scores[first] ?? -100, score);
+      }
+    }
+    return sortedBy(scores.keys, (first) => -scores[first]!);
+  }
+
+  static List<CaptureCell> _cells(
+    CaptureGrid grid,
+    double left,
+    int length,
+    int height,
+  ) {
+    final h = grid.dateHeight;
+    return [
+      for (var day = 1; day <= length; day++)
+        () {
+          final column = grid.columnOf(day);
+          final row = grid.rowOf(day);
+          final baseline = grid.baselines[row];
+          final top = baseline - h;
+          final next = row + 1 < grid.baselines.length
+              ? grid.baselines[row + 1] - h
+              : top + grid.rowHeight;
+          return CaptureCell(
+            day,
+            CaptureBox(
+              (left + column * grid.columnWidth).round(),
+              (top - h * .45).round(),
+              (left + (column + 1) * grid.columnWidth).round(),
+              math.min(
+                height,
+                (math.min(next, top + grid.rowHeight * 1.3) - h * .45).round(),
+              ),
+            ),
+            baseline: baseline,
+          );
+        }(),
+    ];
+  }
+}
+
+/// What a picture of a calendar says.
+class CaptureReading {
+  const CaptureReading({
+    required this.grid,
+    required this.left,
+    required this.length,
+    required this.months,
+    required this.isMonthWritten,
+    required this.days,
+    required this.marks,
+    required this.guesses,
+    required this.ground,
+  });
+
+  final CaptureGrid grid;
+
+  /// Where the first column starts.
+  final double left;
+
+  /// How many days the month has.
+  final int length;
+
+  /// The months it may be, by their first days, the likeliest first.
+  final List<DateTime> months;
+
+  /// Whether the picture itself says which month it is.
+  final bool isMonthWritten;
+  final List<CaptureDay> days;
+  final List<CaptureMark> marks;
+
+  /// What each of [marks] most likely stands for. Null for one without
+  /// writing.
+  final List<CaptureGuess?> guesses;
+  final CaptureColor ground;
+}

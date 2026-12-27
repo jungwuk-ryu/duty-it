@@ -1,0 +1,188 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+/// A colour as it is measured: parts from 0 to 255, averages of many too.
+class CaptureColor {
+  const CaptureColor(this.red, this.green, this.blue);
+
+  static const white = CaptureColor(255, 255, 255);
+
+  final double red;
+  final double green;
+  final double blue;
+
+  /// How far apart two colours look, about 0 to 765.
+  double distanceTo(CaptureColor other) {
+    final mean = (red + other.red) / 2;
+    final r = red - other.red;
+    final g = green - other.green;
+    final b = blue - other.blue;
+    return math.sqrt(
+      (2 + mean / 256) * r * r + 4 * g * g + (2 + (255 - mean) / 256) * b * b,
+    );
+  }
+}
+
+/// A part of a picture, from its left top corner up to its right bottom one.
+class CaptureBox {
+  const CaptureBox(this.left, this.top, this.right, this.bottom);
+
+  final int left;
+  final int top;
+  final int right;
+  final int bottom;
+
+  int get width => right - left;
+  int get height => bottom - top;
+  double get centerX => (left + right) / 2;
+  double get centerY => (top + bottom) / 2;
+}
+
+/// A picture as the reader takes it: red, green, blue and opacity of each
+/// pixel, a byte each, on a ground that is not see-through.
+class CaptureImage {
+  CaptureImage(this.bytes, {required this.width, required this.height})
+    : assert(bytes.length == width * height * 4);
+
+  /// Makes a picture of any size [captureWidth] wide. [premultiplied] are its
+  /// pixels as they come from the screen; what is see-through turns white.
+  factory CaptureImage.fit(
+    Uint8List premultiplied, {
+    required int width,
+    required int height,
+  }) {
+    final rows = math.max(1, (height * captureWidth / width).round());
+    final (across, acrossFrom) = _weights(width, captureWidth);
+    final (down, downFrom) = _weights(height, rows);
+
+    // Across first, only the three parts that are seen.
+    final narrow = Float32List(captureWidth * height * 3);
+    for (var y = 0, out = 0; y < height; y++) {
+      for (var x = 0; x < captureWidth; x++, out += 3) {
+        final weights = across[x];
+        var at = (y * width + acrossFrom[x]) * 4;
+        var r = 0.0, g = 0.0, b = 0.0;
+        for (var i = 0; i < weights.length; i++, at += 4) {
+          final weight = weights[i];
+          final white = 255 - premultiplied[at + 3];
+          r += (premultiplied[at] + white) * weight;
+          g += (premultiplied[at + 1] + white) * weight;
+          b += (premultiplied[at + 2] + white) * weight;
+        }
+        narrow[out] = r;
+        narrow[out + 1] = g;
+        narrow[out + 2] = b;
+      }
+    }
+    final bytes = Uint8List(captureWidth * rows * 4);
+    const line = captureWidth * 3;
+    for (var y = 0, out = 0; y < rows; y++) {
+      final weights = down[y];
+      final from = downFrom[y] * line;
+      for (var x = 0; x < line; x += 3, out += 4) {
+        var at = from + x;
+        var r = 0.0, g = 0.0, b = 0.0;
+        for (var i = 0; i < weights.length; i++, at += line) {
+          final weight = weights[i];
+          r += narrow[at] * weight;
+          g += narrow[at + 1] * weight;
+          b += narrow[at + 2] * weight;
+        }
+        bytes[out] = r.round().clamp(0, 255);
+        bytes[out + 1] = g.round().clamp(0, 255);
+        bytes[out + 2] = b.round().clamp(0, 255);
+        bytes[out + 3] = 255;
+      }
+    }
+    return CaptureImage(bytes, width: captureWidth, height: rows);
+  }
+
+  /// How much each of the [from] pixels in a line counts for each of the [to]
+  /// it becomes, and which is the first that does.
+  static (List<Float32List>, Int32List) _weights(int from, int to) {
+    final scale = from / to;
+    final reach = math.max(1.0, scale);
+    final firsts = Int32List(to);
+    final all = <Float32List>[];
+    for (var i = 0; i < to; i++) {
+      final center = (i + .5) * scale - .5;
+      final first = math.max(0, (center - reach).ceil());
+      final last = math.min(from - 1, (center + reach).floor());
+      final weights = Float32List(last - first + 1);
+      var sum = 0.0;
+      for (var at = first; at <= last; at++) {
+        final weight = math.max(0.0, 1 - (at - center).abs() / reach);
+        weights[at - first] = weight;
+        sum += weight;
+      }
+      for (var j = 0; j < weights.length; j++) {
+        weights[j] /= sum;
+      }
+      firsts[i] = first;
+      all.add(weights);
+    }
+    return (all, firsts);
+  }
+
+  /// How wide a capture is made before it is read. What the reader measures
+  /// against is set for this.
+  static const captureWidth = 900;
+
+  /// A month cannot be on a picture lower than this, and one much taller than
+  /// a phone is no capture of a month.
+  static const leastHeight = 200;
+  static const mostHeight = 4200;
+
+  final Uint8List bytes;
+  final int width;
+  final int height;
+
+  /// How much the pixel at byte [at] stands out from [ground]: the furthest of
+  /// its three parts.
+  double contrastAt(int at, CaptureColor ground) {
+    final r = (bytes[at] - ground.red).abs();
+    final g = (bytes[at + 1] - ground.green).abs();
+    final b = (bytes[at + 2] - ground.blue).abs();
+    return math.max(r, math.max(g, b));
+  }
+
+  double contrast(int x, int y, CaptureColor ground) =>
+      contrastAt((y * width + x) * 4, ground);
+
+  /// The colour most of [box] has, and how much of it that is. Looks at every
+  /// [step]th pixel.
+  ({CaptureColor color, double share}) commonColor(
+    CaptureBox box, {
+    int step = 1,
+  }) {
+    final buckets = <int, Float64List>{};
+    var total = 0;
+    for (var y = box.top; y < box.bottom; y += step) {
+      for (var x = box.left; x < box.right; x += step) {
+        final at = (y * width + x) * 4;
+        final bucket = buckets[_shade(at)] ??= Float64List(4);
+        bucket[0]++;
+        bucket[1] += bytes[at];
+        bucket[2] += bytes[at + 1];
+        bucket[3] += bytes[at + 2];
+        total++;
+      }
+    }
+    Float64List? most;
+    for (final bucket in buckets.values) {
+      if (most == null || bucket[0] > most[0]) most = bucket;
+    }
+    if (most == null) return (color: CaptureColor.white, share: 0);
+    final n = most[0];
+    return (
+      color: CaptureColor(most[1] / n, most[2] / n, most[3] / n),
+      share: n / total,
+    );
+  }
+
+  /// One of 4096 coarse shades the pixel at byte [at] falls into.
+  int _shade(int at) =>
+      bytes[at] >> 4 << 8 | bytes[at + 1] >> 4 << 4 | bytes[at + 2] >> 4;
+
+  int shadeAt(int at) => _shade(at);
+}
