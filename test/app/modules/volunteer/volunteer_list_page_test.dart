@@ -474,7 +474,6 @@ void main() {
         // Read out on its own, and not as a part of the line below it.
         expect(find.semantics.byLabel(group), findsOne, reason: group);
       }
-      expect(find.text('한 줄 소개는 AI가 정리했어요'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -487,13 +486,32 @@ void main() {
         volunteerProgram(3),
       ];
       await show(tester, size: const Size(1024, 1200), isDark: true);
-      expect(findText('한 줄 소개는 AI가 정리했어요'), findsOneWidget);
-
       await tap(tester, find.bySemanticsLabel('1월 2일 토요일'));
       expect(tester.takeException(), isNull);
       expect(find.text('요일을 확인해야 하는 봉사'), findsNothing);
       expect(findTextContaining('요일을 알 수 없는 봉사는 뒤에 모아 뒀어요'), findsOneWidget);
     });
+
+    for (final width in [390.0, 1024.0]) {
+      testWidgets('credits AI only where it wrote a line, $width wide', (
+        tester,
+      ) async {
+        final note = findText('한 줄 소개는 AI가 정리했어요');
+        server.programs = [volunteerProgram(1), volunteerProgram(2)];
+        await show(tester, size: Size(width, 1600));
+        expect(listed(tester), [1, 2]);
+        expect(note, findsNothing);
+
+        server.programs = [
+          volunteerProgram(1),
+          volunteerProgram(2, summary: '환자 안내를 도와요'),
+        ];
+        filters.updateFilter(const VolunteerFilter(includeUpcoming: false));
+        await tester.pumpAndSettle();
+        expect(findText('환자 안내를 도와요'), findsOneWidget);
+        expect(note, findsOneWidget);
+      });
+    }
 
     testWidgets('has a way out when nothing runs then', (tester) async {
       server.programs = [

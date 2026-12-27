@@ -51,8 +51,8 @@ class VolunteerFeedSliver extends StatelessWidget {
         // One held on a single day may turn up further down.
         hasSure: () => paging.items!.any((item) => _isSure(item.value, free)),
         // The first says whose words the lines lead with.
-        aside: previous == null && controller.searchKeyword == null
-            ? VolunteerListControls.aiNote
+        aside: previous == null
+            ? VolunteerListControls.aiNoteOf(controller)
             : null,
       ),
       builderDelegate: PagedChildBuilderDelegate<Rx<VolunteerProgram>>(

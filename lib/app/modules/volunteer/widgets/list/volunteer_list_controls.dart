@@ -126,7 +126,16 @@ class VolunteerListControls extends StatelessWidget {
     return when == null ? '언제 시간이 되나요?' : '$when 봉사';
   }
 
-  static const aiNote = '한 줄 소개는 AI가 정리했어요';
+  /// Whose words the lines lead with, once any of them has an intro by AI.
+  /// Few postings outside of health care do, and a search shows their titles.
+  static String? aiNoteOf(VolunteerFeedController controller) =>
+      controller.searchKeyword == null &&
+          (controller.pagingState.items?.any(
+                (program) => program.value.summary != null,
+              ) ??
+              false)
+      ? '한 줄 소개는 AI가 정리했어요'
+      : null;
 
   /// What to know about the programs below, once there are any. Side by side
   /// they have no group headers, which say the rest.
@@ -146,7 +155,7 @@ class VolunteerListControls extends StatelessWidget {
           hasSure
               ? '$asked을 알 수 없는 봉사는 뒤에 모아 뒀어요'
               : '$asked이 확인된 봉사는 없어요. 신청 전에 확인해 주세요',
-        if (controller.searchKeyword == null) aiNote,
+        ?aiNoteOf(controller),
       ],
     ];
   }
