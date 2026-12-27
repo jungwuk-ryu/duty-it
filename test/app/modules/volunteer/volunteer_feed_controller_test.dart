@@ -168,6 +168,8 @@ void main() {
   setUp(() async {
     Get.reset();
     Get.testMode = true;
+    // Noon in Korea, on a Sunday.
+    VolunteerListing.clock = () => DateTime.utc(2026, 12, 27, 3);
     await LocalBox(VolunteerFilterService.storageBoxName).erase();
     Get.put<AppSettingsService>(FakeAppSettings());
     Get.put(VolunteerFilterService());
@@ -182,6 +184,7 @@ void main() {
   });
 
   tearDown(() {
+    VolunteerListing.clock = DateTime.now;
     // A reset alone leaves it listening for the app to come back.
     Get.delete<VolunteerFeedController>();
     Get.reset();
@@ -322,9 +325,6 @@ void main() {
   });
 
   group('with a day the person is free', () {
-    // Noon in Korea, on a Sunday.
-    setUp(() => VolunteerListing.clock = () => DateTime.utc(2026, 12, 27, 3));
-    tearDown(() => VolunteerListing.clock = DateTime.now);
     final tomorrow = DateTime.utc(2026, 12, 28);
     final filter = VolunteerFilter(
       freeTime: VolunteerFreeTime(days: {tomorrow}),
