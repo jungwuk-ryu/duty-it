@@ -4,7 +4,7 @@ import 'package:duty_it/app/modules/volunteer/views/volunteer_detail_view.dart';
 import 'package:duty_it/app/modules/volunteer/views/volunteer_organization_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
-import 'package:duty_it/app/widgets/simple_app_bar.dart';
+import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -78,7 +78,13 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    Get.to<void>(() => const Scaffold(body: SimpleAppBar(title: '필터')));
+    Get.to<void>(
+      () => const DuitDetailScaffold(
+        title: Text('필터'),
+        onBack: AppUtils.back,
+        body: SizedBox(),
+      ),
+    );
     await tester.pumpAndSettle();
     AppUtils.showSnackBar('불러오지 못했어요');
     await tester.pump(const Duration(seconds: 1));
