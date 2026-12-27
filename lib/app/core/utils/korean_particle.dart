@@ -3,6 +3,9 @@ abstract final class KoreanParticle {
   /// 을 after a final consonant, 를 after a vowel.
   static String object(String noun) => _endsInVowel(noun) ? '를' : '을';
 
+  /// 이 after a final consonant, 가 after a vowel.
+  static String subject(String noun) => _endsInVowel(noun) ? '가' : '이';
+
   /// 이에요 after a final consonant, 예요 after a vowel.
   static String isA(String noun) => _endsInVowel(noun) ? '예요' : '이에요';
 
