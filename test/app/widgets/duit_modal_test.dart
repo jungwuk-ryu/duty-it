@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_sheets.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
@@ -146,7 +147,10 @@ void main() {
 
   final sheets = <String, VoidCallback Function()>{
     '검색 주최': () =>
-        Get.find<SearchFilterViewController>().showHostSelectionBottomModal,
+        () => HostSelectionBottomModal.show(
+          Get.context!,
+          onHostSelected: Get.find<SearchFilterViewController>().selectHost,
+        ),
     '알림 주최': () =>
         Get.find<NotificationFilterController>().showHostSelectionBottomModal,
     '채용 지역': () =>
@@ -195,7 +199,7 @@ void main() {
         if (notifications) {
           expect(Get.find<NotificationFilterController>().drafts.length, 1);
         } else {
-          expect(Get.find<SearchFilterViewController>().selectedHost?.id, 2);
+          expect(Get.find<SearchFilterViewController>().draft.host?.id, 2);
         }
         expect(tester.takeException(), isNull);
       },
@@ -221,7 +225,7 @@ void main() {
     );
     await tester.tap(find.text('한국심장재단'));
     await tester.pumpAndSettle();
-    expect(Get.find<SearchFilterViewController>().selectedHost?.id, 2);
+    expect(Get.find<SearchFilterViewController>().draft.host?.id, 2);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   for (final withdraw in [false, true]) {
@@ -250,6 +254,6 @@ void main() {
     expect(tester.getRect(find.byType(BottomSheet)).right, 466);
     await tester.tap(find.text('한국심장재단'));
     await tester.pumpAndSettle();
-    expect(Get.find<SearchFilterViewController>().selectedHost?.id, 2);
+    expect(Get.find<SearchFilterViewController>().draft.host?.id, 2);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

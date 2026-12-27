@@ -8,15 +8,16 @@ import 'package:duty_it/app/core/utils/company_text.dart';
 import 'package:duty_it/app/modules/company/controllers/company_detail_controller.dart';
 import 'package:duty_it/app/modules/company/widgets/company_avatar.dart';
 import 'package:duty_it/app/modules/company/widgets/company_wash.dart';
-import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/expandable_text.dart';
 import 'package:duty_it/app/widgets/fact_chip.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/widgets/skeleton_box.dart';
 import 'package:duty_it/app/widgets/toggle_action_button.dart';
@@ -163,7 +164,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(
-              horizontal: 20 - JobPostingTile.inset,
+              horizontal: 20 - ListingTile.inset,
             ),
             sliver: PagedSliverList<String?, Rx<JobPosting>>(
               state: controller.jobs,

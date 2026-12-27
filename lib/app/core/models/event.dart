@@ -80,4 +80,11 @@ extension EventSchedule on Event {
   /// 값을 한국 날짜 단위로 비교하므로, 서버보다 늦게(다음 날부터) 종료로 본다.
   DateTime? get finishesAt =>
       hasEventPeriod ? endAt ?? startAt : recruitmentEndAt;
+
+  /// 모집이 끝난 행사인지. 모집 마감이 없으면 행사가 시작할 때까지 모집하는
+  /// 것으로 본다. 서버가 모집 기간으로 행사를 거를 때와 같은 기준이다.
+  bool isClosed({DateTime? now}) {
+    final closesAt = recruitmentEndAt ?? startAt;
+    return closesAt != null && hasDeadlinePassed(closesAt, now: now);
+  }
 }

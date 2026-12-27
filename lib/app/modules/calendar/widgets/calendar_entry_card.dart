@@ -242,13 +242,13 @@ String entryDetailText(CalendarEntry entry) {
   final at = entry.startDate;
   final when = switch (entry.type) {
     CalendarEntryType.recruitmentEnd => [
-      if (!_isDateOnly(at)) '${_time(at)} 마감',
+      if (!isDateOnly(at)) '${_time(at)} 마감',
       if (event?.startAt?.seoulWallTime case final start?
           when !AppUtils.isSameDay(start, at))
         '행사 ${_shortDate(start)}',
     ],
     CalendarEntryType.recruitmentStart => [
-      if (!_isDateOnly(at)) '${_time(at)} 시작',
+      if (!isDateOnly(at)) '${_time(at)} 시작',
       if (event?.recruitmentEndAt?.seoulWallTime case final closes?)
         '${_shortDate(closes)} 마감',
     ],
@@ -283,9 +283,6 @@ String eventTimeText(DateTime start, DateTime end) {
   if (allDay) return '${_date(start)} ~ ${_date(end)}';
   return '${_date(start)} ${_time(start)} ~ ${_date(end)} ${_time(end)}';
 }
-
-/// A time of midnight or the minute before it stands for the whole day.
-bool _isDateOnly(DateTime dt) => _isMidnight(dt) || _isLastMinute(dt);
 
 bool _isMidnight(DateTime dt) => dt.hour == 0 && dt.minute == 0;
 

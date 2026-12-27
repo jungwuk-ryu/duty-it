@@ -127,6 +127,15 @@ class EventTypeCatalog {
     ], exact: listed);
   }
 
+  /// The events list's query: the chosen types, else every type, but never
+  /// volunteering, which has a list of its own beside events. The server
+  /// skips a code it no longer has.
+  EventTypeQuery feedQueryFor(Iterable<String> codes) {
+    final offered = {for (final type in feedTypes) type.code};
+    final chosen = codes.where(offered.contains);
+    return queryFor(chosen.isEmpty ? offered : chosen);
+  }
+
   @override
   bool operator ==(Object other) =>
       other is EventTypeCatalog &&

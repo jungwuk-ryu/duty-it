@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
+import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
+import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
@@ -97,6 +99,17 @@ class _Api extends ApiClient {
   @override
   Future<RequestResult<List<Company>>> getBookmarkedCompanies() async =>
       RequestSuccess(const []);
+
+  @override
+  Future<RequestResult<List<Host>>> getHosts({
+    int page = 0,
+    int size = 10,
+    SortDirection? sortDirection,
+    String? field,
+  }) async => RequestSuccess(const [
+    Host(id: 1, name: '대한간호협회'),
+    Host(id: 2, name: '달빛병원'),
+  ]);
 }
 
 /// The feed's filter, without the storage it keeps it in.
@@ -953,6 +966,31 @@ void main() {
         await finish(tester);
       });
     }
+  });
+
+  testWidgets('hosts to hear of are picked from the list of them', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.pumpAndSettle();
+    final field = find.text('찾으시는 주최기관을 검색해 보세요.');
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.text('주최 선택'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
+
+    await tester.tap(find.text('달빛병원'));
+    await tester.pumpAndSettle();
+    expect(find.text('주최 선택'), findsNothing);
+    expect(controller.isHostSelected(const Host(id: 2, name: '달빛병원')), isTrue);
+
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    Navigator.of(tester.element(find.text('주최 선택'))).pop();
+    await finish(tester);
   });
 
   testWidgets('volunteering is an event alert type only to one who chose it', (

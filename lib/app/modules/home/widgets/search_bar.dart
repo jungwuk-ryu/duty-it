@@ -5,7 +5,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 
-class HomeSearchBar extends StatelessWidget {
+class HomeSearchBar extends StatefulWidget {
   final TextEditingController controller;
   final String hintText;
   final bool filled;
@@ -18,8 +18,22 @@ class HomeSearchBar extends StatelessWidget {
   });
 
   @override
+  State<HomeSearchBar> createState() => _HomeSearchBarState();
+}
+
+class _HomeSearchBarState extends State<HomeSearchBar> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
+    final HomeSearchBar(:controller, :hintText, :filled) = widget;
+    final bar = Container(
       height: math.max(
         48,
         MediaQuery.textScalerOf(context).scale(16) * 1.4 + 16,
@@ -44,6 +58,7 @@ class HomeSearchBar extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: controller,
+                focusNode: _focus,
                 onTapUpOutside: (_) => FocusScope.of(context).unfocus(),
                 decoration: InputDecoration(
                   isCollapsed: true,
@@ -78,6 +93,16 @@ class HomeSearchBar extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+    // Its line of text alone is too thin to hit. As a part of the field, a tap
+    // around it does not close the keyboard either.
+    return TextFieldTapRegion(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: _focus.requestFocus,
+        child: bar,
       ),
     );
   }

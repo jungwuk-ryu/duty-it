@@ -87,7 +87,7 @@ class _Api extends ApiClient {
           int? host,
           String? search,
           EventTypeQuery types,
-          bool recruitingOnly,
+          bool withoutClosed,
           (DateTime?, DateTime?, DateTime?, DateTime?) dates,
         })
       >[];
@@ -102,7 +102,7 @@ class _Api extends ApiClient {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
@@ -115,7 +115,7 @@ class _Api extends ApiClient {
       host: hostId,
       search: searchKeyword,
       types: types,
-      recruitingOnly: recruitingOnly,
+      withoutClosed: withoutClosed,
       dates: (
         eventDateFrom,
         eventDateTo,
@@ -209,14 +209,14 @@ void main() {
   );
 
   test(
-    'open bookmarked applications stop without requesting finished events',
+    'bookmarks without those that closed stop before the finished events',
     () async {
       filters.updateFilter(
-        const SearchFilter(recruitment: RecruitmentFilter.open),
+        const SearchFilter(recruitment: RecruitmentFilter.withoutClosed),
       );
       api.responses.add(_page([active]));
       await controller.fetchNextEventPage(clearPage: true);
-      expect(api.calls.single.recruitingOnly, isTrue);
+      expect(api.calls.single.withoutClosed, isTrue);
       expect(api.calls.single.bookmarked, isTrue);
       expect(controller.eventPagingState.hasNextPage, isFalse);
     },

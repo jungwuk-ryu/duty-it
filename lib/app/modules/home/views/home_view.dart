@@ -17,7 +17,9 @@ import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
@@ -25,10 +27,14 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 class HomeView extends GetView<HomeViewController> {
   const HomeView({super.key});
 
-  static const double _listTopSpacing = 16;
+  static const double _margin = 16;
   static const double _refreshIndicatorAreaHeight = 48;
   static const double _iosRefreshTriggerPullDistance = 64;
   static const double _iosRefreshIndicatorExtent = 44;
+
+  /// The volunteer list's groups come with room above them.
+  static double _listTopSpacing(HomeFeed feed) =>
+      feed == HomeFeed.volunteer ? 0 : 16;
 
   @override
   Widget build(BuildContext context) {
@@ -75,12 +81,13 @@ class HomeView extends GetView<HomeViewController> {
           SliverToBoxAdapter(
             key: ValueKey((#header, feed)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: _margin),
               child: FoldSafeHeader(
                 child: switch (feed) {
                   HomeFeed.event => HomeHeader(controller: controller),
                   HomeFeed.volunteer => VolunteerHeader(
                     controller: Get.find<VolunteerFeedController>(),
+                    margin: _margin,
                   ),
                 },
               ),
@@ -88,7 +95,7 @@ class HomeView extends GetView<HomeViewController> {
           ),
 
           if (useCupertinoRefreshControl)
-            const SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing))
+            SliverToBoxAdapter(child: SizedBox(height: _listTopSpacing(feed)))
           else
             Obx(() {
               final showIndicator = controller.shouldShowRefreshIndicator;
@@ -100,7 +107,7 @@ class HomeView extends GetView<HomeViewController> {
                   duration: Duration(milliseconds: 120),
                   height: showIndicator
                       ? _refreshIndicatorAreaHeight
-                      : _listTopSpacing,
+                      : _listTopSpacing(feed),
                   alignment: Alignment.topCenter,
                   child: showIndicator
                       ? Padding(
@@ -123,7 +130,11 @@ class HomeView extends GetView<HomeViewController> {
 
           SliverPadding(
             key: ValueKey((#list, feed)),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: feed == HomeFeed.volunteer
+                  ? _margin - ListingTile.inset
+                  : _margin,
+            ),
             sliver: feed == HomeFeed.volunteer
                 ? Obx(
                     () => VolunteerFeedSliver(
@@ -159,14 +170,8 @@ class HomeView extends GetView<HomeViewController> {
                                   child: CircularProgressIndicator.adaptive(),
                                 ),
                               ),
-                        noItemsFoundIndicatorBuilder: (_) {
-                          HomeTab tab = controller.selectedTab;
-                          if (tab == HomeTab.bookmark) {
-                            return NoBookmarkedItemIndicator();
-                          }
-
-                          return NoSearchItemIndicator();
-                        },
+                        noItemsFoundIndicatorBuilder: (_) =>
+                            _Nothing(controller),
                         firstPageErrorIndicatorBuilder: (_) => Center(
                           child: EventsFirstPageErrorIndicator(
                             controller: controller,
@@ -228,4 +233,38 @@ class HomeView extends GetView<HomeViewController> {
       return EventSubscriptionPrompt(canOffer: () => ready, child: content);
     });
   }
+}
+
+/// What the events list says when it has none, and the way out of conditions
+/// that leave none.
+class _Nothing extends StatelessWidget {
+  const _Nothing(this.controller);
+
+  final HomeViewController controller;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    if (controller.selectedTab == HomeTab.bookmark) {
+      return const NoBookmarkedItemIndicator();
+    }
+    final filters = Get.find<SearchFilterService>();
+    final isNarrowed = filters.hasFilterChanges();
+    if (controller.searchQuery.isNotEmpty) {
+      return EmptyStateMessage(
+        icon: Icons.search_off_rounded,
+        title: '찾는 행사가 없어요',
+        message: isNarrowed ? '지금 조건 안에서만 찾았어요.' : '행사나 주최 이름을 짧게 적어 보세요.',
+        actionLabel: isNarrowed ? '모든 행사에서 찾기' : null,
+        onAction: () => filters.resetFilter(false),
+      );
+    }
+    if (!isNarrowed) return const NoSearchItemIndicator();
+    return EmptyStateMessage(
+      icon: Icons.search_off_rounded,
+      title: '조건에 맞는 행사가 없어요',
+      message: '조건을 줄이면 더 많은 행사를 볼 수 있어요.',
+      actionLabel: '조건 모두 지우기',
+      onAction: () => filters.resetFilter(false),
+    );
+  });
 }

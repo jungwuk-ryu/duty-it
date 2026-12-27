@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -112,12 +113,6 @@ class _Auth extends AuthService {
   bool isLoggined() => false;
 }
 
-class _Settings extends FakeAppSettings {
-  @override
-  // ignore: overridden_fields
-  final jobSortingType = FakeSetting('latest');
-}
-
 class _Main extends GetxController implements MainViewController {
   @override
   final RxInt pageIndex = 1.obs;
@@ -191,7 +186,7 @@ final _others = [
 void main() {
   late _Api api;
   late _Filters filters;
-  late _Settings settings;
+  late FakeAppSettings settings;
   late FakeFirebaseAuth auth;
   late JobViewController jobs;
 
@@ -202,7 +197,7 @@ void main() {
     Get.testMode = true;
     api = _Api()..postings = [..._others, ..._recruitments];
     filters = _Filters();
-    settings = _Settings();
+    settings = FakeAppSettings();
     auth = FakeFirebaseAuth();
     Get.put<ApiClient>(api);
     Get.put<AuthService>(_Auth());
@@ -566,6 +561,31 @@ void main() {
         tester.getSemantics(shift('나이트')),
         isSemantics(hasTapAction: true, isEnabled: true, isToggled: true),
       );
+    });
+
+    testWidgets('have what the headline leaves out under them', (tester) async {
+      final semantics = tester.ensureSemantics();
+      const seoul = JobFilter(
+        careerFilters: {JobCareerFilter.graduate},
+        workRegions: {WorkRegion.seoul},
+        facilityTypes: {FacilityType.hospital},
+      );
+      filters.updateFilter(
+        seoul.copyWith(employmentTypes: {JobEmploymentType.fullTime}),
+      );
+      await show(tester);
+      Matcher isOn(bool isOn) => isSemantics(isSelected: isOn);
+      final button = find.byTooltip('필터');
+      expect(find.byType(Chip), findsOneWidget);
+      expect(find.widgetWithText(Chip, '정규직'), findsOneWidget);
+      expect(tester.getSemantics(button), isOn(true));
+
+      await tester.tap(find.byTooltip('고용 형태 필터 해제'));
+      await tester.pumpAndSettle();
+      expect(filters.filter, seoul);
+      expect(find.byType(Chip), findsNothing);
+      expect(tester.getSemantics(button), isOn(false));
+      semantics.dispose();
     });
 
     testWidgets('are never all off', (tester) async {

@@ -63,7 +63,7 @@ class VolunteerSession {
         activityEndTime: _time(json['activityEndTime']),
         weekdays: parseVolunteerList(json['weekdays'], Weekday.tryParse),
         scheduleText: volunteerText(json['scheduleText']),
-        place: volunteerText(json['place']),
+        place: volunteerPlace(json['place']),
         recruitCount: (json['recruitCount'] as num?)?.toInt(),
         appliedCount: (json['appliedCount'] as num?)?.toInt(),
       );
@@ -179,7 +179,7 @@ class VolunteerProgramDetail {
         program: VolunteerProgram.fromJson(
           Map<String, dynamic>.from(json['summary'] as Map),
         ),
-        address: volunteerText(json['address']),
+        address: volunteerPlace(json['address']),
         phone: volunteerText(json['phone']),
         content: volunteerText(json['content']),
         contentTruncated: json['contentTruncated'] as bool? ?? false,

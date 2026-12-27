@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_newcomers.dart';
+import 'package:duty_it/app/core/utils/listing_label.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -197,7 +197,7 @@ void main() {
     expect(posting.takesNewcomers, isNull);
     // Nothing turns a new nurse away for sure.
     expect(posting.mayTakeNewcomers, isTrue);
-    expect(posting.label, ('경력 조건 확인 필요', JobLabelTone.unsure));
+    expect(posting.label, ('경력 조건 확인 필요', ListingTone.unsure));
 
     expect(read(title: '경력 간호사 모집').takesNewcomers, isFalse);
     expect(read(title: '경력단절 간호사 환영').takesNewcomers, isNull);
@@ -207,16 +207,16 @@ void main() {
     for (final (posting, label) in [
       (
         read(title: '2027년 신규간호사 모집', terms: '2027년 간호학과 졸업예정자'),
-        ('2027년 졸업 예정자', JobLabelTone.open),
+        ('2027년 졸업 예정자', ListingTone.open),
       ),
-      (read(terms: '간호학과 졸업예정자'), ('졸업 예정자 가능', JobLabelTone.open)),
-      (read(title: '2027년도 신규 간호사 모집'), ('2027년 신규 채용', JobLabelTone.open)),
-      (read(title: '2024년 신규간호사 모집'), ('2024년 신규 채용', JobLabelTone.plain)),
-      (read(career: '관계없음'), ('경력무관', JobLabelTone.plain)),
-      (read(career: '신입, 경력'), ('신입·경력', JobLabelTone.plain)),
-      (read(career: '경력 (최소3년)'), ('경력 3년 이상', JobLabelTone.plain)),
-      (read(title: '신규 간호사 모집'), ('신규', JobLabelTone.plain)),
-      (read(), ('경력 조건 미등록', JobLabelTone.missing)),
+      (read(terms: '간호학과 졸업예정자'), ('졸업 예정자 가능', ListingTone.open)),
+      (read(title: '2027년도 신규 간호사 모집'), ('2027년 신규 채용', ListingTone.open)),
+      (read(title: '2024년 신규간호사 모집'), ('2024년 신규 채용', ListingTone.plain)),
+      (read(career: '관계없음'), ('경력무관', ListingTone.plain)),
+      (read(career: '신입, 경력'), ('신입·경력', ListingTone.plain)),
+      (read(career: '경력 (최소3년)'), ('경력 3년 이상', ListingTone.plain)),
+      (read(title: '신규 간호사 모집'), ('신규', ListingTone.plain)),
+      (read(), ('경력 조건 미등록', ListingTone.missing)),
     ]) {
       expect(posting.label, label);
     }

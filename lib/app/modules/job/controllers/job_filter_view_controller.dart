@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
+import 'package:duty_it/app/core/utils/live_count.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_counter.dart';
@@ -91,7 +90,7 @@ class JobFilterViewController extends GetxController {
   @override
   void onClose() {
     _nearbySubscription?.dispose();
-    _outdated?.cancel();
+    _count.stop();
     super.onClose();
   }
 
@@ -100,11 +99,11 @@ class JobFilterViewController extends GetxController {
       radiusKm != null ||
       filter.copyWith(showClosed: true) != const JobFilter();
 
+  bool get isBookmarks => _scope.isBookmarks;
+
   /// Whether the list holds every posting until a condition is set.
   bool get opensFromEverything =>
-      _scope.searchKeyword == null &&
-      _scope.origin == null &&
-      !_scope.isBookmarks;
+      _scope.searchKeyword == null && _scope.origin == null && !isBookmarks;
 
   late JobFilterCounter _counter = _newCounter();
 
@@ -126,7 +125,7 @@ class JobFilterViewController extends GetxController {
     );
     // Counts and the counter's cached pages belong to the old location.
     _counter = _newCounter();
-    _count.value = null;
+    _count.clear();
     if (radiusKm != null) {
       _radiusKm.value = null;
     } else {
@@ -134,36 +133,20 @@ class JobFilterViewController extends GetxController {
     }
   }
 
-  final Rxn<JobFilterCount> _count = Rxn();
-  int _countRevision = 0;
-
-  /// Most numbers change at once. One that takes longer to count leaves the
-  /// last, which is about other conditions, in sight for no longer than this.
-  static const _changeover = Duration(milliseconds: 100);
-  Timer? _outdated;
+  final _count = LiveCount<JobFilterCount>();
 
   /// What the conditions leave in the list, or null while nobody can tell.
   JobFilterCount? get count => _count.value;
 
   Future<void> _recount() async {
-    final revision = ++_countRevision;
-    _outdated?.cancel();
     // Every posting is more than anyone counts, and what is around a place
     // is not known before the place is.
     if (!isAnySet || (radiusKm != null && _scope.origin == null)) {
-      _count.value = null;
+      _count.clear();
       return;
     }
-    bool isCurrent() => !isClosed && revision == _countRevision;
-    void show(JobFilterCount? count) {
-      if (!isCurrent()) return;
-      _outdated?.cancel();
-      _count.value = count;
-    }
-
-    _outdated = Timer(_changeover, () => show(null));
-    show(
-      await _counter.count(
+    await _count.restart(
+      (show, isCurrent) => _counter.count(
         filter,
         radiusKm: radiusKm,
         onWait: show,

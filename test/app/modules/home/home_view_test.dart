@@ -30,6 +30,7 @@ import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,7 @@ import 'package:get/get.dart';
 
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/shown_text.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {
   @override
@@ -89,7 +91,7 @@ class _Api extends ApiClient {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
@@ -99,7 +101,10 @@ class _Api extends ApiClient {
     if (isDown) return RequestFail(null);
     return RequestSuccess(
       EventsResponse(
-        events: finished ? const [] : const [Event(id: 1, title: '간호 리더십 세미나')],
+        // The one event has closed.
+        events: finished || withoutClosed
+            ? const []
+            : const [Event(id: 1, title: '간호 리더십 세미나')],
         pageInfo: const EventsPageInfo(
           hasNext: false,
           nextCursor: null,
@@ -117,6 +122,7 @@ class _Api extends ApiClient {
     Iterable<VolunteerCategory> categories = const [],
     VolunteerEligibility eligibility = VolunteerEligibility.all,
     Iterable<WorkRegion> regions = const [],
+    Iterable<DateTime> dates = const [],
     Iterable<Weekday> weekdays = const [],
     Iterable<VolunteerTimeSlot> timeSlots = const [],
     bool? online,
@@ -222,7 +228,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(settings.homeFeed.value, 'volunteer');
       expect(shownTab(tester), 1);
-      expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+      expect(findText('무료 진료소 간호 봉사'), findsOneWidget);
       expect(find.text('간호 리더십 세미나'), findsNothing);
 
       await tester.tap(tab('행사'));
@@ -261,6 +267,65 @@ void main() {
     // The search moved with the list, on under the bar.
     expect(tester.getTopLeft(search).dy, searchTop - scroll.offset);
     expect(tester.getTopLeft(search).dy, lessThan(DuitTopAppBar.height));
+  });
+
+  testWidgets('the events filter button is on for what chips below it say', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final filters = Get.find<SearchFilterService>();
+    await pumpHome(tester);
+    for (final (filter, chips) in [
+      (const SearchFilter(), 0),
+      // The switch shows this one.
+      (const SearchFilter(recruitment: RecruitmentFilter.withoutClosed), 0),
+      (const SearchFilter(showEnded: false), 1),
+      (
+        const SearchFilter(
+          typeCodes: {'SEMINAR'},
+          host: Host(id: 60, name: '별빛학회'),
+        ),
+        2,
+      ),
+    ]) {
+      filters.updateFilter(filter);
+      await tester.pumpAndSettle();
+      expect(find.byType(Chip), findsNWidgets(chips));
+      expect(
+        tester.getSemantics(find.byTooltip('필터')),
+        isSemantics(isSelected: chips > 0),
+        reason: '${filter.toJson()}',
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('모집이 끝난 행사 제외')),
+        isSemantics(isToggled: filter.withoutClosed, hasTapAction: true),
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('conditions that leave no event are let go of in one tap', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    await tester.tap(find.text('마감 제외'));
+    await tester.pumpAndSettle();
+    expect(find.text('간호 리더십 세미나'), findsNothing);
+    expect(findText('조건에 맞는 행사가 없어요'), findsOneWidget);
+    await tester.tap(find.text('조건 모두 지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('간호 리더십 세미나'), findsOneWidget);
+
+    // As are those a search was kept to.
+    await tester.tap(find.text('마감 제외'));
+    await tester.enterText(find.byType(TextField), '리더십');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(findText('찾는 행사가 없어요'), findsOneWidget);
+    await tester.tap(find.text('모든 행사에서 찾기'));
+    await tester.pumpAndSettle();
+    expect(find.text('간호 리더십 세미나'), findsOneWidget);
+    expect(find.text('리더십'), findsOneWidget);
   });
 
   testWidgets('a search left for a host loads the list once', (tester) async {
@@ -320,7 +385,7 @@ void main() {
           await pumpHome(tester, platform: platform);
           await tester.tap(tab(feed.title));
           await tester.pumpAndSettle();
-          final item = find.text(title);
+          final item = findText(title);
           final itemTop = tester.getTopLeft(item).dy;
           expect(spinner, findsNothing);
 
@@ -359,18 +424,23 @@ void main() {
         // Debug builds tell of the failure in a snackbar.
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
-        expect(find.byType(AppNormalButton), findsWidgets);
+        final nothing = find.byWidgetPredicate(
+          (widget) =>
+              widget is AppNormalButton ||
+              widget is NoSearchItemIndicator ||
+              widget is EmptyStateMessage,
+        );
+        expect(nothing, findsWidgets);
 
         api.isDown = false;
         final answer = api.held = Completer<void>();
         await pull(tester);
-        expect(find.byType(AppNormalButton), findsNothing);
-        expect(find.byType(NoSearchItemIndicator), findsNothing);
+        expect(nothing, findsNothing);
 
         answer.complete();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text(title), findsOneWidget);
+        expect(findText(title), findsOneWidget);
       });
 
       testWidgets('while the ${feed.name} list loads does not list it twice', (
@@ -387,7 +457,7 @@ void main() {
         unawaited(reload(feed));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        expect(find.text(title), findsNothing);
+        expect(findText(title), findsNothing);
 
         final second = api.held = Completer<void>();
         await pull(tester);
@@ -396,7 +466,7 @@ void main() {
         second.complete();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text(title), findsOneWidget);
+        expect(findText(title), findsOneWidget);
       });
     }
   });
@@ -411,6 +481,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(shownTab(tester), 1);
-    expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
+    expect(findText('무료 진료소 간호 봉사'), findsOneWidget);
   });
 }

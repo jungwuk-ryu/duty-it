@@ -21,6 +21,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event/events/event_bookmark_event.dart';
+import 'package:duty_it/app/services/search_filter/event_list_scope.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -399,12 +400,23 @@ class HomeViewController extends GetxController {
       revision == _pageRequestRevision &&
       _auth.currentUser?.uid == uid;
 
+  /// The list as it is now, but for its filter.
+  EventListScope get listScope => EventListScope(
+    sort: sortingType,
+    searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+    isBookmarks: selectedTab == HomeTab.bookmark,
+  );
+
+  void openFilterPage() =>
+      Get.toNamed(Routes.SEARCH_FILTER, arguments: listScope);
+
   Future<void> _fetchNextPage({
     required bool clearPage,
     required int revision,
     required String? uid,
   }) async {
     final sfService = Get.find<SearchFilterService>();
+    final list = listScope;
     final query = searchQuery.value;
     // A search can be cleared before the debounced replacement request.
     // Only a request that started on the default feed may replace its cache.
@@ -437,8 +449,6 @@ class HomeViewController extends GetxController {
     // set params
     const int size = 5;
     var filter = sfService.filter;
-    // Volunteering is listed beside events, so events leave it out.
-    final types = sfService.feedTypeQuery;
     final List<String?> currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(pagingState.keys ?? const <String?>[]);
@@ -448,7 +458,6 @@ class HomeViewController extends GetxController {
             pagingState.pages ?? const <List<EventCard>>[],
           );
     String? pageKey = currentKeys.isEmpty ? null : currentKeys.last;
-    int? hostId = sfService.filter.host?.id;
 
     // The phase changes only along with the cursor: a refresh that fails
     // leaves both as they were.
@@ -496,23 +505,12 @@ class HomeViewController extends GetxController {
     );
     bool hasError = false;
     try {
-      var apiClient = Get.find<ApiClient>();
-      Future<RequestResult<EventsResponse>> requestPage() =>
-          apiClient.getEvents(
-            finished: onlyFinished,
-            bookmarked: selectedTab == HomeTab.bookmark,
-            cursor: pageKey,
-            size: size,
-            field: sortingType.field,
-            searchKeyword: query.isEmpty ? null : query,
-            hostId: hostId,
-            types: types,
-            recruitingOnly: filter.onlyRecruiting,
-            eventDateFrom: filter.eventDateFrom,
-            eventDateTo: filter.eventDateTo,
-            recruitmentDateFrom: filter.effectiveRecruitmentFrom,
-            recruitmentDateTo: filter.effectiveRecruitmentTo,
-          );
+      Future<RequestResult<EventsResponse>> requestPage() => list.load(
+        filter,
+        hasEnded: onlyFinished,
+        cursor: pageKey,
+        size: size,
+      );
       var reqResult = await requestPage();
       if (!_isCurrentRequest(uid, revision)) return;
       if (!onlyFinished &&

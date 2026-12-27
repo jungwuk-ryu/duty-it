@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
 import 'package:duty_it/app/core/enums/volunteer_source.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/enums/volunteer_tag.dart';
+import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
 import 'package:duty_it/app/core/enums/weekday.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -25,6 +26,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+
+import '../../../helpers/fake_volunteer_server.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {
   @override
@@ -465,6 +468,37 @@ void main() {
     expect(find.text('주최 페이지에서 자세히 보기'), findsOneWidget);
     expect(notes('주최 페이지'), isTrue);
     expect(notes('모집 페이지'), isFalse);
+  });
+
+  testWidgets('what an event does not say is not made up', (tester) async {
+    tester.view.physicalSize = const Size(402, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // The server has the event's last day for its deadline, and the hour that
+    // it does not have in the morning.
+    final program = volunteerProgram(
+      7,
+      sources: {VolunteerSource.duit},
+      timeSlots: {VolunteerTimeSlot.morning},
+      start: DateTime.utc(2027, 1, 1),
+      end: DateTime.utc(2027, 12, 31),
+      closes: DateTime.utc(2027, 12, 31),
+    );
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: VolunteerDetailView(
+          controller: page(
+            program: program,
+            detail: _detail(program: program, sessions: const []),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('모집 중'), findsOneWidget);
+    expect(find.text('모집 공고에서 확인해 주세요'), findsOneWidget);
+    expect(find.textContaining('D-'), findsNothing);
+    expect(find.textContaining('오전'), findsNothing);
   });
 
   testWidgets('the organization card is a button to its page', (tester) async {

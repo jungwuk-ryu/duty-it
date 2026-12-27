@@ -1,9 +1,9 @@
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/job_brief.dart';
-import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_requirements.dart';
 import 'package:duty_it/app/core/utils/job_text.dart';
+import 'package:duty_it/app/core/utils/listing_label.dart';
 
 /// What a posting says to a nurse who has not worked yet: whether it takes
 /// them, whether they can apply before they graduate, and which year's new
@@ -78,18 +78,18 @@ class JobNewcomers {
       !(isPast && takesGraduates == true && !takesLicensed);
 
   /// Who can apply: `2027년 졸업 예정자`, `신입·경력`, `경력 3년 이상`.
-  JobLabel get label {
-    if (isInDoubt) return ('경력 조건 확인 필요', JobLabelTone.unsure);
-    final tone = isPast ? JobLabelTone.plain : JobLabelTone.open;
+  ListingLabel get label {
+    if (isInDoubt) return ('경력 조건 확인 필요', ListingTone.unsure);
+    final tone = isPast ? ListingTone.plain : ListingTone.open;
     if (takesGraduates ?? false) {
       return (classOf == null ? '졸업 예정자 가능' : '$classOf년 졸업 예정자', tone);
     }
     if (isRecruitment && classOf != null) return ('$classOf년 신규 채용', tone);
-    if (career?.label case final label?) return (label, JobLabelTone.plain);
+    if (career?.label case final label?) return (label, ListingTone.plain);
     return switch (takesNewcomers) {
-      true => ('신규', JobLabelTone.plain),
-      false => ('경력', JobLabelTone.plain),
-      null => ('경력 조건 미등록', JobLabelTone.missing),
+      true => ('신규', ListingTone.plain),
+      false => ('경력', ListingTone.plain),
+      null => ('경력 조건 미등록', ListingTone.missing),
     };
   }
 

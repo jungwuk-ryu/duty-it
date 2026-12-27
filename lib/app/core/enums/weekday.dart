@@ -15,6 +15,8 @@ enum Weekday {
 
   bool get isWeekend => this == saturday || this == sunday;
 
+  static Weekday of(DateTime day) => values[day.weekday - 1];
+
   static Weekday? tryParse(Object? value) {
     for (final day in values) {
       if (day.serverValue == value) return day;

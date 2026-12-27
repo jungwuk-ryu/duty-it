@@ -322,7 +322,7 @@ class NotificationSummary {
       if (start != null && now.isBefore(start) && !_sameDay(start, end))
         _fact('행사 ${_shortDate(start)}'),
     ];
-    if (!_isOver(end, now)) {
+    if (!hasDeadlinePassed(end, now: now)) {
       return [_until(end, now, '마감', CalendarTone.deadline), ...eventDay];
     }
     return [_fact('모집 마감됨', past: true), ...eventDay];
@@ -339,7 +339,7 @@ class NotificationSummary {
         if (end != null) _fact('${_shortDate(end)} 마감'),
       ];
     }
-    if (end == null || !_isOver(end, now)) {
+    if (end == null || !hasDeadlinePassed(end, now: now)) {
       final closing = end == null
           ? null
           : _until(end, now, '마감', CalendarTone.deadline);
@@ -366,7 +366,7 @@ class NotificationSummary {
   /// starts.
   static List<NotificationFact> _schedule(Event event, DateTime now) {
     final end = event.recruitmentEndAt;
-    if (end != null && !_isOver(end, now)) {
+    if (end != null && !hasDeadlinePassed(end, now: now)) {
       return [_until(end, now, '모집 마감', CalendarTone.deadline)];
     }
     final start = event.startAt;
@@ -389,13 +389,6 @@ class NotificationSummary {
         _fact('${_shortDate(end)}까지'),
     ];
   }
-
-  /// Whether a deadline has passed. One that names only its day lasts through
-  /// that day.
-  static bool _isOver(DateTime end, DateTime now) =>
-      _isDateOnly(end.seoulWallTime)
-      ? kstDaysUntil(end, now: now) < 0
-      : !now.isBefore(end);
 
   /// A date ahead, in the tone of its kind when it is today or tomorrow.
   static NotificationFact _until(
@@ -432,13 +425,8 @@ class NotificationSummary {
       _ =>
         '${wall.month}월 ${wall.day}일 (${AppUtils.weekDay2Text(wall.weekday)})',
     };
-    return _isDateOnly(wall) ? day : '$day ${_clockText(wall)}';
+    return isDateOnly(wall) ? day : '$day ${_clockText(wall)}';
   }
-
-  /// A time of midnight or the minute before it stands for the whole day.
-  static bool _isDateOnly(DateTime wall) =>
-      (wall.hour == 0 && wall.minute == 0) ||
-      (wall.hour == 23 && wall.minute == 59);
 
   static bool _sameDay(DateTime a, DateTime b) =>
       AppUtils.isSameDay(a.seoulWallTime, b.seoulWallTime);

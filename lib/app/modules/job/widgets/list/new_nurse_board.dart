@@ -7,9 +7,9 @@ import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
-import 'package:duty_it/app/core/utils/job_label.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
+import 'package:duty_it/app/core/utils/listing_label.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
@@ -257,9 +257,9 @@ class _Recruitment extends StatelessWidget {
     final newcomers = listing.newcomers;
     final audience = switch (newcomers.label) {
       // Here it matters more than the experience it also takes.
-      (_, JobLabelTone.plain || JobLabelTone.missing)
+      (_, ListingTone.plain || ListingTone.missing)
           when newcomers.isRecruitment =>
-        ('신규 채용', JobLabelTone.open),
+        ('신규 채용', ListingTone.open),
       final label => label,
     };
     final place = JobListSummary.location(job.locationText);
@@ -394,7 +394,7 @@ class _Recruitment extends StatelessWidget {
   Widget _facts(
     BuildContext context,
     String place,
-    JobLabel audience, {
+    ListingLabel audience, {
     required String Function(String) keep,
   }) {
     final colors = context.colors;
@@ -404,7 +404,7 @@ class _Recruitment extends StatelessWidget {
         children: [
           TextSpan(
             text: keep(audience.$1),
-            style: audience.$2 == JobLabelTone.open
+            style: audience.$2 == ListingTone.open
                 ? TextStyle(color: colors.positive, fontWeight: FontWeight.w600)
                 : null,
           ),
@@ -425,10 +425,10 @@ class _Day extends StatelessWidget {
   final bool inline;
 
   static bool isUrgent(JobPosting job) =>
-      JobListing.of(job).deadline.$2 == JobLabelTone.urgent;
+      JobListing.of(job).deadline.$2 == ListingTone.urgent;
 
   static (String lead, String rest) of(JobPosting job) {
-    if (JobListing.of(job).deadline.$2 == JobLabelTone.unsure) {
+    if (JobListing.of(job).deadline.$2 == ListingTone.unsure) {
       return ('마감일', '확인 필요');
     }
     final day = job.deadline?.seoulWallTime;

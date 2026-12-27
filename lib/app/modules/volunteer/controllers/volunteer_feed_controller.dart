@@ -6,11 +6,13 @@ import 'package:duty_it/app/core/extensions/paging_state_x.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/bookmark_changes.dart';
+import 'package:duty_it/app/core/utils/volunteer_listing.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:duty_it/app/services/volunteer_bookmarks.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/volunteer_filter/volunteer_search.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -20,13 +22,14 @@ import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:synchronized/synchronized.dart';
 
+typedef VolunteerPagingState =
+    PagingState<VolunteerSearchStart?, Rx<VolunteerProgram>>;
+
 /// The volunteer list beside events in the events tab. It loads once the
 /// person first opens it.
 class VolunteerFeedController extends GetxController {
   VolunteerFeedController({FirebaseAuth? auth, this._analytics})
     : _firebaseAuth = auth;
-
-  static const int _pageSize = 20;
 
   final FirebaseAuth? _firebaseAuth;
   FirebaseAuth get _auth => _firebaseAuth ?? FirebaseAuth.instance;
@@ -43,14 +46,17 @@ class VolunteerFeedController extends GetxController {
       Get.find<VolunteerFilterService>();
 
   VolunteerFilter get filter => _filterService.filter;
-  bool get hasFilterChanges => _filterService.hasFilterChanges;
 
-  final Rx<PagingState<String?, Rx<VolunteerProgram>>> _pagingState =
-      PagingState<String?, Rx<VolunteerProgram>>(isLoading: true).obs;
-  PagingState<String?, Rx<VolunteerProgram>> get pagingState =>
-      _pagingState.value;
-  set pagingState(PagingState<String?, Rx<VolunteerProgram>> state) =>
-      _pagingState.value = state;
+  /// The first of the days ahead, which moves on with the calendar.
+  final Rx<DateTime> _today = VolunteerListing.today.obs;
+  DateTime get today => _today.value;
+  AppLifecycleListener? _backToApp;
+
+  final Rx<VolunteerPagingState> _pagingState = VolunteerPagingState(
+    isLoading: true,
+  ).obs;
+  VolunteerPagingState get pagingState => _pagingState.value;
+  set pagingState(VolunteerPagingState state) => _pagingState.value = state;
 
   final Rx<VolunteerSortingType> _sortingType =
       VolunteerSortingType.deadline.obs;
@@ -99,13 +105,24 @@ class VolunteerFeedController extends GetxController {
     _authSubscription = _auth.authStateChanges().listen((user) {
       if (isClosed || lastUid == user?.uid) return;
       lastUid = user?.uid;
-      pagingState = PagingState<String?, Rx<VolunteerProgram>>(isLoading: true);
+      pagingState = VolunteerPagingState(isLoading: true);
       _reloadIfStarted();
     });
+    _backToApp = AppLifecycleListener(onResume: followCalendar);
+  }
+
+  /// A list left open overnight counts from a day that is over.
+  void followCalendar() {
+    final today = VolunteerListing.today;
+    if (today == _today.value) return;
+    _today.value = today;
+    // Without those days it is another filter, which reloads the list.
+    if (!_filterService.dropPassedDays()) _reloadIfStarted();
   }
 
   @override
   void onClose() {
+    _backToApp?.dispose();
     _authSubscription?.cancel();
     searchTextEditingController.dispose();
     super.onClose();
@@ -125,6 +142,8 @@ class VolunteerFeedController extends GetxController {
   /// Reloads the list while it stays on screen, for a pull to refresh.
   Future<void> refreshFeed() {
     _started = true;
+    _today.value = VolunteerListing.today;
+    _filterService.dropPassedDays();
     return fetchNextPage(clearPage: true, keepVisible: true);
   }
 
@@ -135,6 +154,11 @@ class VolunteerFeedController extends GetxController {
     if (isClosed || (!clearPage && pagingState.isLoading)) return;
     final uid = _auth.currentUser?.uid;
     final revision = clearPage ? ++_pageRequestRevision : _pageRequestRevision;
+    // What is on screen is of the conditions before, and a request for more
+    // of it may take its time.
+    if (clearPage && !keepVisible) {
+      pagingState = VolunteerPagingState(isLoading: true);
+    }
     await _pageFetchLock.synchronized(() async {
       if (!_isCurrentRequest(uid, revision)) return;
       // A refresh may have shown meanwhile that the list ends here.
@@ -174,53 +198,41 @@ class VolunteerFeedController extends GetxController {
       );
     }
 
-    final keys = clearPage
-        ? <String?>[]
-        : List<String?>.from(pagingState.keys ?? const <String?>[]);
+    final keys = clearPage ? <VolunteerSearchStart?>[] : [...?pagingState.keys];
     final pages = clearPage
         ? <List<Rx<VolunteerProgram>>>[]
-        : List<List<Rx<VolunteerProgram>>>.from(
-            pagingState.pages ?? const <List<Rx<VolunteerProgram>>>[],
-          );
-    final cursor = keys.isEmpty ? null : keys.last;
-    final filter = this.filter;
+        : [...?pagingState.pages];
 
-    RequestResult<VolunteerProgramPage>? result;
+    RequestResult<VolunteerStretch>? result;
     try {
-      result = await Get.find<ApiClient>().getVolunteers(
-        cursor: cursor,
-        size: _pageSize,
-        sort: sortingType,
-        categories: filter.categories,
-        eligibility: filter.eligibility,
-        regions: filter.regions,
-        weekdays: filter.weekdays,
-        timeSlots: filter.timeSlots,
-        online: filter.online,
-        includeUpcoming: filter.includeUpcoming,
-        keyword: searchQuery.value,
-      );
+      result =
+          await VolunteerSearch(
+            filter,
+            sort: sortingType,
+            keyword: searchQuery.value,
+          ).load(
+            keys.isEmpty ? VolunteerSearch.beginning : keys.last!,
+            isCurrent: () => _isCurrentRequest(uid, revision),
+            isShown: (id) =>
+                pages.any((page) => page.any((shown) => shown.value.id == id)),
+          );
     } catch (e, s) {
       FirebaseCrashlytics.instance.recordError(e, s);
     }
     if (!_isCurrentRequest(uid, revision)) return;
 
-    if (result is RequestSuccess<VolunteerProgramPage>) {
-      final page = result.data;
-      final nextCursor = page.pageInfo.nextCursor;
+    if (result case RequestSuccess(data: (:final programs, :final next))) {
       pagingState = pagingState.copyWith(
         // Each key is where the page after it starts.
-        keys: [...keys, nextCursor],
+        keys: [...keys, next],
         pages: [
           ...pages,
           [
-            for (final program in page.programs)
+            for (final program in programs)
               _bookmarkChanges.volunteer(program).obs,
           ],
         ],
-        // A cursor that does not move would ask for the same page forever.
-        hasNextPage:
-            page.pageInfo.hasNext && nextCursor != null && nextCursor != cursor,
+        hasNextPage: next != null,
         isLoading: false,
         error: null,
       );
@@ -258,7 +270,11 @@ class VolunteerFeedController extends GetxController {
     Get.toNamed(Routes.VOLUNTEER_DETAIL, arguments: {'programRx': programRx});
   }
 
-  void openFilterPage() => Get.toNamed(Routes.VOLUNTEER_FILTER);
+  void openFilterPage() =>
+      Get.toNamed(Routes.VOLUNTEER_FILTER, arguments: searchKeyword);
+
+  void applyFilter(VolunteerFilter filter) =>
+      _filterService.updateFilter(filter);
 
   void resetFilter() => _filterService.resetFilter();
 }
