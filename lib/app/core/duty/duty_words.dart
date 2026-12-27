@@ -1,0 +1,112 @@
+import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+
+/// How times, days and lengths of a roster read in Korean.
+abstract final class DutyWords {
+  static String _two(int value) => value.toString().padLeft(2, '0');
+
+  /// `07:00`, from minutes after midnight. Those of the next day wrap around.
+  static String clock(int minute) {
+    final inDay = minute % (24 * 60);
+    return '${_two(inDay ~/ 60)}:${_two(inDay % 60)}';
+  }
+
+  static String clockOf(DateTime time) =>
+      '${_two(time.hour)}:${_two(time.minute)}';
+
+  /// `07:00–15:00`, or null for a duty without set times.
+  static String? hours(DutyType type) => type.hasTimes
+      ? '${clock(type.startMinute!)}–${clock(type.endMinute!)}'
+      : null;
+
+  /// `6시간 40분`, `50분`, `0분`.
+  static String length(int minutes) {
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours == 0) return '$rest분';
+    return rest == 0 ? '$hours시간' : '$hours시간 $rest분';
+  }
+
+  /// `12월 8일`.
+  static String date(DateTime day) => '${day.month}월 ${day.day}일';
+
+  /// `(화)`.
+  static String weekday(DateTime day) =>
+      '(${AppUtils.weekDay2Text(day.weekday)})';
+
+  /// `12월 8일 (화)`.
+  static String dateWithWeekday(DateTime day) => '${date(day)} ${weekday(day)}';
+
+  /// `12/8`.
+  static String shortDate(DateTime day) => '${day.month}/${day.day}';
+
+  /// `22–24일`, `30일–1월 2일` from the first and last day of a stretch, with
+  /// the month in front when [withMonth].
+  static String span(DateTime from, DateTime to, {bool withMonth = false}) {
+    final start = withMonth ? date(from) : '${from.day}일';
+    if (AppUtils.isSameDay(from, to)) return start;
+    if (from.year == to.year && from.month == to.month) {
+      return '${withMonth ? '${from.month}월 ' : ''}${from.day}–${to.day}일';
+    }
+    return '${date(from)}–${date(to)}';
+  }
+
+  /// `1–3, 7일` for days of one month, in order.
+  static String dayList(Iterable<DateTime> days) {
+    final parts = <String>[];
+    int? first;
+    int? last;
+    void close() {
+      if (first == null) return;
+      parts.add(first == last ? '$first' : '$first–$last');
+    }
+
+    for (final day in days) {
+      if (last != null && day.day == last + 1) {
+        last = day.day;
+        continue;
+      }
+      close();
+      first = last = day.day;
+    }
+    close();
+    return parts.isEmpty ? '' : '${parts.join(', ')}일';
+  }
+
+  /// `3일`, `0.5일`, from quarters of a day.
+  static String quarters(int quarters) {
+    if (quarters % 4 == 0) return '${quarters ~/ 4}일';
+    final text = (quarters / 4).toStringAsFixed(2);
+    return '${text.endsWith('0') ? text.substring(0, text.length - 1) : text}일';
+  }
+
+  /// `6.8`, `7`: one place after the point, none for a whole number.
+  static String average(double value) {
+    final text = value.toStringAsFixed(1);
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+
+  /// `1,234,000`.
+  static String grouped(int value) {
+    final digits = value.abs().toString();
+    final parts = <String>[
+      for (var end = digits.length; end > 0; end -= 3)
+        digits.substring(end > 3 ? end - 3 : 0, end),
+    ];
+    return '${value < 0 ? '-' : ''}${parts.reversed.join(',')}';
+  }
+
+  /// The day a moment falls on as one says it at [now]: 오늘, 오늘 밤, 내일,
+  /// 내일 밤, 모레, or its date.
+  static String near(DateTime time, DateTime now) {
+    final days = AppUtils.calendarDay(time)
+        .difference(AppUtils.calendarDay(now))
+        .inDays;
+    return switch (days) {
+      0 => time.hour >= 18 ? '오늘 밤' : '오늘',
+      1 => time.hour >= 20 ? '내일 밤' : '내일',
+      2 => '모레',
+      _ => date(time),
+    };
+  }
+}
