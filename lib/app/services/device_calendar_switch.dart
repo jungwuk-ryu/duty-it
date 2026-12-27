@@ -1,0 +1,66 @@
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/services/app_settings_service.dart';
+import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+/// Whether the phone's own calendar shows beside Duit's dates, wherever that
+/// can be turned on or off. System permission can change independently of the
+/// choice saved here, such as when app data is restored on a new phone.
+class DeviceCalendarSwitch {
+  AppSettingsService get _settings => Get.find<AppSettingsService>();
+  final _access = true.obs;
+  bool _requesting = false;
+  bool _closed = false;
+  int _revision = 0;
+
+  bool get isOn => _settings.includeDeviceEvents.value && _access.value;
+
+  Future<void> toggle() async {
+    if (_closed || _requesting) return;
+    _revision++;
+    final setting = _settings.includeDeviceEvents;
+    if (isOn) {
+      setting.value = false;
+      return;
+    }
+
+    _requesting = true;
+    try {
+      final allowed = await Get.find<CalendarService>().requestPermission();
+      // Another account may have signed in while the system was asking.
+      if (_closed || !identical(setting, _settings.includeDeviceEvents)) return;
+      _access.value = allowed;
+      if (!allowed) {
+        await openAppSettings();
+        return;
+      }
+      if (setting.value) {
+        // Calendar access was restored without a change of preference.
+        setting.rxValue.refresh();
+      } else {
+        setting.value = true;
+      }
+    } catch (_) {
+      if (!_closed) AppUtils.showSnackBar('캘린더 권한을 확인하지 못했어요');
+    } finally {
+      _requesting = false;
+    }
+  }
+
+  /// Looks whether the system still lets us read the calendar.
+  Future<void> checkAccess() async {
+    if (_closed || !_settings.includeDeviceEvents.value) return;
+    final revision = ++_revision;
+    try {
+      final allowed = await Get.find<CalendarService>()
+          .checkPermission()
+          .timeout(const Duration(seconds: 5));
+      if (!_closed && revision == _revision) _access.value = allowed;
+    } catch (_) {
+      // Looking must never turn a plugin failure into a saved opt-out.
+    }
+  }
+
+  void close() => _closed = true;
+}

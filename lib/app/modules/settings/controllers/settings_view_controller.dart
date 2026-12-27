@@ -7,7 +7,7 @@ import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
-import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/device_calendar_switch.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
@@ -121,13 +121,8 @@ class SettingsViewController extends GetxController {
   // 캘린더 알림
   bool get calendarNoti => settings?.calendar ?? false;
 
-  // System permission can change independently of the choice saved in
-  // DuIt, e.g. when restoring app data on a new phone.
-  final _calendarAccess = true.obs;
-  bool _requestingCalendar = false;
-  int _calendarRevision = 0;
-  bool get includeDeviceEvents =>
-      appSettingsService.includeDeviceEvents.value && _calendarAccess.value;
+  late final _deviceCalendar = DeviceCalendarSwitch();
+  bool get includeDeviceEvents => _deviceCalendar.isOn;
 
   // 마케팅 알림
   bool get marketingNoti => settings?.marketing ?? false;
@@ -142,6 +137,12 @@ class SettingsViewController extends GetxController {
     super.onInit();
     _initialize();
     _loadAppVersion();
+  }
+
+  @override
+  void onClose() {
+    _deviceCalendar.close();
+    super.onClose();
   }
 
   /// Account settings for members; sign-in for guests.
@@ -208,38 +209,9 @@ class SettingsViewController extends GetxController {
   }
 
   Future<void> toggleIncludeDeviceEvents() async {
-    if (isClosed || _requestingCalendar) return;
+    if (isClosed) return;
     HapticFeedback.mediumImpact();
-    _calendarRevision++;
-    final setting = appSettingsService.includeDeviceEvents;
-    if (includeDeviceEvents) {
-      setting.value = false;
-      return;
-    }
-
-    _requestingCalendar = true;
-    try {
-      final allowed = await Get.find<CalendarService>().requestPermission();
-      if (isClosed ||
-          !identical(setting, appSettingsService.includeDeviceEvents)) {
-        return;
-      }
-      _calendarAccess.value = allowed;
-      if (!allowed) {
-        await openAppSettings();
-        return;
-      }
-      if (setting.value) {
-        // Calendar access was restored without a change of preference.
-        setting.rxValue.refresh();
-      } else {
-        setting.value = true;
-      }
-    } catch (_) {
-      if (!isClosed) AppUtils.showSnackBar('캘린더 권한을 확인하지 못했어요');
-    } finally {
-      _requestingCalendar = false;
-    }
+    await _deviceCalendar.toggle();
   }
 
   Future togglePushNoti() async {
@@ -273,18 +245,7 @@ class SettingsViewController extends GetxController {
       await _ensureAppUserLoaded();
     }
 
-    if (isClosed || !appSettingsService.includeDeviceEvents.value) return;
-    final revision = ++_calendarRevision;
-    try {
-      final allowed = await Get.find<CalendarService>()
-          .checkPermission()
-          .timeout(const Duration(seconds: 5));
-      if (!isClosed && revision == _calendarRevision) {
-        _calendarAccess.value = allowed;
-      }
-    } catch (_) {
-      // Opening settings must never turn a plugin failure into a saved opt-out.
-    }
+    if (!isClosed) await _deviceCalendar.checkAccess();
   }
 
   /// Whether a handler took [url]; a missing app throws on some platforms.
