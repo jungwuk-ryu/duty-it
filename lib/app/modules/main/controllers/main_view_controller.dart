@@ -18,6 +18,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class MainViewController extends GetxController {
+  static const bookmarks = 2;
+  static const calendar = 3;
+
+  /// The duty space: a nurse's calendar and what it adds up to. It stands
+  /// where the calendar tab leads, with tabs of its own.
+  static const dutyCalendar = 4;
+  static const dutyRecords = 5;
+
   RxInt pageIndex = 0.obs;
   late final List<Widget> pages;
   final pageNames = ['/home', '/job', '/bookmark', '/calendar'];
