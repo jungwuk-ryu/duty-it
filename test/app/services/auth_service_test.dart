@@ -4,6 +4,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/push_token_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -269,6 +270,23 @@ void main() {
       await service.logout();
       expect(auth.signOuts, ['A']);
       expect(service.appUser, isNull);
+    });
+
+    test('a sign-in the server ended is left on this phone alone', () async {
+      service.endedByServer(SessionEnd.expired);
+      expect(service.sessionEnd.value, SessionEnd.expired);
+      await service.leaveEndedSession();
+      expect(api.invalidated, isTrue);
+      expect(auth.signOuts, ['A']);
+      expect(service.appUser, isNull);
+    });
+
+    test('a switch keeps the next account out of an ended sign-in', () async {
+      final action = service.leaveEndedSession();
+      switchAccount();
+      await expectLater(action, throwsStateError);
+      expect(auth.signOuts, isEmpty);
+      expect(service.appUser?.id, 2);
     });
   });
 

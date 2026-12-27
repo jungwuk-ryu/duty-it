@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
+import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/auth/strategies/apple_login_strategy.dart';
 import 'package:duty_it/app/services/auth/strategies/google_login_strategy.dart';
 import 'package:duty_it/app/services/auth/strategies/social_login_strategy.dart';
@@ -40,6 +41,7 @@ class AuthService extends GetxService {
   static const String storageBoxName = "authService";
   static const String _appUserKey = 'app_user';
   static const String _lastUsedProviderKey = 'last_used_provider';
+  static const String _listsDevicesKey = 'server_lists_devices';
   static const _logoutTimeout = Duration(seconds: 15);
 
   AuthService({
@@ -239,6 +241,8 @@ class AuthService extends GetxService {
     if (!_isCurrent(uid)) throw StateError('Account changed before logout');
     await _unregisterDeviceSafely();
     if (!_isCurrent(uid)) throw StateError('Account changed during logout');
+    await _signOutDeviceSafely();
+    if (!_isCurrent(uid)) throw StateError('Account changed during logout');
     if (Get.isRegistered<ApiClient>()) {
       Get.find<ApiClient>().invalidateSession();
     }
@@ -384,6 +388,18 @@ class AuthService extends GetxService {
     }
   }
 
+  /// Takes this phone off the account's list of devices.
+  Future<void> _signOutDeviceSafely() async {
+    if (!Get.isRegistered<ApiClient>()) return;
+    final api = Get.find<ApiClient>();
+    if (!api.isSignedInAsDevice) return;
+    try {
+      await api.signOutThisDevice().timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // It stays on the list until another device takes it off.
+    }
+  }
+
   // Reporting must not interrupt recovery when the plugin is unavailable.
   static void _report(Object error, StackTrace stack) {
     Future.sync(() => FirebaseCrashlytics.instance.recordError(error, stack))
@@ -422,6 +438,39 @@ class AuthService extends GetxService {
   }
 
   bool isLoggined() => _auth.currentUser != null;
+
+  /// Whether the server signs phones in one by one, which lets them share a
+  /// roster. Remembered, for an older one is not to be asked at every start.
+  bool get listsDevices => _box.read<bool>(_listsDevicesKey) ?? false;
+  set listsDevices(bool value) {
+    if (value != listsDevices) {
+      unawaited(_box.write(_listsDevicesKey, value).catchError((_) {}));
+    }
+  }
+
+  /// Set once the server ended the sign-in of an account in use. The screens
+  /// then leave it with [leaveEndedSession] and say why.
+  final sessionEnd = Rxn<SessionEnd>();
+
+  void endedByServer(SessionEnd end) {
+    // A new sign-in that is turned down is the login page's to explain.
+    if (appUser != null) sessionEnd.value = end;
+  }
+
+  /// Signs out on this phone alone: the server is done with it.
+  Future<void> leaveEndedSession() async {
+    final uid = _profileUid;
+    // The account's pushes are not for this phone any more.
+    await _unregisterDeviceSafely();
+    if (!_isCurrent(uid)) throw StateError('Account changed while leaving it');
+    if (Get.isRegistered<ApiClient>()) {
+      Get.find<ApiClient>().invalidateSession();
+    }
+    await _signOut(uid);
+    if (!await _finishLogout()) {
+      throw StateError('Account changed while leaving it');
+    }
+  }
 
   Future<RequestResult<AppUser>> _loadCurrentUser() {
     if (_currentUserLoader != null) return _currentUserLoader();

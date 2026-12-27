@@ -1,0 +1,28 @@
+/// A device signed in to the account, as the server lists them.
+class SignedInDevice {
+  const SignedInDevice({
+    required this.id,
+    required this.name,
+    required this.isTablet,
+    required this.isCurrent,
+    required this.openedAt,
+  });
+
+  factory SignedInDevice.fromJson(Map<String, dynamic> json) => SignedInDevice(
+    id: json['id'] as int,
+    name: json['name'] as String,
+    isTablet: const {'IPAD', 'ANDROID_TABLET'}.contains(json['platform']),
+    isCurrent: json['current'] == true,
+    openedAt: DateTime.parse('${json['openedAt']}Z'),
+  );
+
+  final int id;
+  final String name;
+  final bool isTablet;
+
+  /// The one this app runs on.
+  final bool isCurrent;
+
+  /// When someone last opened the app there, on Korea's clocks.
+  final DateTime openedAt;
+}

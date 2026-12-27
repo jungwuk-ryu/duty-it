@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         WidgetBridge(applicationContext).attach(messenger)
+        DeviceBridge(applicationContext).attach(messenger)
         MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
             when (call.method) {
                 "keepClear" -> {

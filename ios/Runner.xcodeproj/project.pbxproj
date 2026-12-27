@@ -23,6 +23,7 @@
 		613E9BB3524BB9D973D73792 /* DuitWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35DB1A2AFA6F00E6FE23ED4B /* DuitWidgetBridge.swift */; };
 		67525751CCE97337E6C43AF4 /* DuitWidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E8424E3BBD428AF7BFADB4 /* DuitWidgetTests.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+		D5170000000000000000D002 /* DuitDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D001 /* DuitDevice.swift */; };
 		896AC22C2DD8602E96A9E632 /* DuitNewJobsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957AD921244A3504AE1E0130 /* DuitNewJobsWidget.swift */; };
 		9096B572DE750B1CEA5CAAB5 /* DuitWidgetPostings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05DFE78618EADC4530A6661E /* DuitWidgetPostings.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -116,6 +117,7 @@
 		55D5E5444DEE2A92FA1A44D1 /* DuitWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = DuitWidgets.xcconfig; sourceTree = "<group>"; };
 		5E0B99115C98C219BC58F3E7 /* DuitWidgetSchedule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DuitWidgetSchedule.swift; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+		D5170000000000000000D001 /* DuitDevice.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDevice.swift; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		74F99A77846307DCACDF9A81 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
@@ -260,6 +262,7 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				D5170000000000000000D001 /* DuitDevice.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				D5170000000000000000A000 /* Siri */,
 				A5B5593E6C6C8E469657A976 /* Widgets */,
@@ -580,6 +583,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				D5170000000000000000D002 /* DuitDevice.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				D51700000000000000000200 /* DuitServer.swift in Sources */,
 				D51700000000000000000201 /* DuitRecords.swift in Sources */,
