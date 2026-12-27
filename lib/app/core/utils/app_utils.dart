@@ -116,7 +116,11 @@ class AppUtils {
     return parsed == null ? uri : setDuitUtmSource(parsed).toString();
   }
 
-  static void showSnackBar(String content, {Widget? mainButton}) {
+  static void showSnackBar(
+    String content, {
+    Widget? mainButton,
+    Duration duration = const Duration(seconds: 2),
+  }) {
     final context = Get.context;
     // Before the first screen there is nowhere to show it, and GetX would hold
     // back every later one after it.
@@ -125,7 +129,7 @@ class AppUtils {
     final dark = Theme.of(context).brightness == Brightness.dark;
     Get.showSnackbar(
       GetSnackBar(
-        duration: const Duration(seconds: 2),
+        duration: duration,
         backgroundColor: dark
             ? colors.mutedSurface.withAlpha(240)
             : AppColors.g07.withAlpha(210),

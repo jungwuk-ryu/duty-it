@@ -18,6 +18,7 @@ class ConditionSheet extends StatelessWidget {
     this.onApply,
     this.applyLabel = '적용하기',
     this.canApply = true,
+    this.isBusy = false,
   });
 
   static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
@@ -44,6 +45,9 @@ class ConditionSheet extends StatelessWidget {
 
   /// Off while something the choice needs is missing.
   final bool canApply;
+
+  /// The button waits for what it started.
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -109,6 +113,7 @@ class ConditionSheet extends StatelessWidget {
             child: AppNormalButton(
               text: applyLabel,
               enabled: canApply,
+              loading: isBusy,
               onTap: onApply,
             ),
           ),
