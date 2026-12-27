@@ -190,7 +190,8 @@ Future<void> tapDown(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-/// Shows [page] on a phone's screen, with no motion to wait for.
+/// Shows [page] on a phone's screen, with no motion to wait for. It can lead to
+/// the [routes].
 Future<void> pumpDutyPage(
   WidgetTester tester,
   Widget page, {
@@ -198,6 +199,7 @@ Future<void> pumpDutyPage(
   double textScale = 1,
   bool isDark = false,
   bool settles = true,
+  List<GetPage<dynamic>>? routes,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -208,6 +210,7 @@ Future<void> pumpDutyPage(
       darkTheme: AppTheme.dark,
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       home: Scaffold(body: page),
+      getPages: routes,
       // As in main.dart: the snack bars sit on an overlay above the navigator.
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(

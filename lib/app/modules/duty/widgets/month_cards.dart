@@ -11,11 +11,44 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+/// For somebody who starts out: brings the roster in from where it is now.
+class FirstRosterCard extends StatelessWidget {
+  const FirstRosterCard({super.key});
+
+  /// Whether [roster] holds no more than somebody would try out.
+  static bool isFor(DutyRoster roster) =>
+      roster.days.values.where((day) => day.typeId != null).length <= 2;
+
+  @override
+  Widget build(BuildContext context) => DutyCard(
+    title: '지금 근무표는 어디에 있어요?',
+    note: '옮겨 와도 원래 있던 근무표는 그대로예요',
+    child: Column(
+      spacing: 4,
+      children: [
+        RecordLink(
+          icon: Icons.photo_library_outlined,
+          title: '쓰던 달력 앱에 있어요',
+          note: '캡처 몇 장으로 한 번에 옮겨 와요',
+          onTap: () => unawaited(bringInDuties()),
+        ),
+        RecordLink(
+          icon: Icons.brush_rounded,
+          title: '아직 없어요',
+          note: '근무를 고르고 칸을 쓸면 한 달이 금방 채워져요',
+          onTap: Get.find<DutySpaceController>().startPainting,
+        ),
+      ],
+    ),
+  );
+}
 
 /// A month with nothing in it yet, and the ways to fill it.
 class EmptyMonthCard extends StatelessWidget {
@@ -39,12 +72,19 @@ class EmptyMonthCard extends StatelessWidget {
             label: '칠해서 채우기',
             onTap: Get.find<DutySpaceController>().startPainting,
           ),
-          // Days are asked for before the month is announced.
+          // Days are asked for before the month is announced, and only once it
+          // is, another calendar can have it.
           if (first.isAfter(now))
             DutyCardButton(
               icon: Icons.favorite_border_rounded,
               label: '희망 오프',
               onTap: () => unawaited(WishSheet.show(context, first)),
+            )
+          else
+            DutyCardButton(
+              icon: Icons.photo_library_outlined,
+              label: '캡처로 옮겨오기',
+              onTap: () => unawaited(bringInDuties()),
             ),
         ],
       ),

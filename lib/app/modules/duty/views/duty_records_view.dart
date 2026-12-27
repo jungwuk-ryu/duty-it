@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_bar.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/export_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/month_rest.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/month_rhythm.dart';
@@ -136,13 +137,22 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
               ? '${month.month}월 근무표가 아직 없어요'
               : '${month.month}월은 아직 ${summary.knownDays}일만 채웠어요',
           note: '근무표를 넣으면 한 달 리듬과 쉬는 날, 회복 시간을 돌아볼 수 있어요',
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: DutyCardButton(
-              icon: Icons.brush_rounded,
-              label: '칠해서 채우기',
-              onTap: _fill,
-            ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              DutyCardButton(
+                icon: Icons.brush_rounded,
+                label: '칠해서 채우기',
+                onTap: _fill,
+              ),
+              if (!month.isAfter(today))
+                DutyCardButton(
+                  icon: Icons.photo_library_outlined,
+                  label: '캡처로 옮겨오기',
+                  onTap: () => unawaited(bringInDuties()),
+                ),
+            ],
           ),
         ),
       ];

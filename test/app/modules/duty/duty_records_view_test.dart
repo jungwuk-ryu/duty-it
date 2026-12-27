@@ -65,7 +65,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('근무 22일 · 쉬는 날 9일'), findsOneWidget);
       expect(findText('나이트 5번, 쉬는 날 9일이에요'), findsOneWidget);
-      expect(find.text('두 달을 채우면 평균과 견줄 수 있어요'), findsOneWidget);
+      expect(find.text('지난달까지 채우면 견줄 수 있어요'), findsOneWidget);
       expect(spoken('^나이트 5번\$'), findsOneWidget);
       // Twenty-two shifts of eight hours.
       expect(find.text('176시간'), findsOneWidget);
@@ -215,6 +215,7 @@ void main() {
       final duty = await open(tester, ids: 'D D');
       expect(find.text('12월은 아직 2일만 채웠어요'), findsOneWidget);
       expect(find.text('회복 가드'), findsNothing);
+      expect(find.text('캡처로 옮겨오기'), findsOneWidget);
       await tapDown(tester, find.text('칠해서 채우기'));
       expect(duty.tabs.opened, [MainViewController.dutyCalendar]);
       expect(duty.space.isPainting.value, isTrue);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
@@ -66,6 +67,12 @@ class DutyAddSheet extends StatelessWidget {
                   '근무표 칠하기',
                   '근무를 고르고 칸을 쓸어서 한 번에',
                   space.startPainting,
+                ),
+                row(
+                  Icons.photo_library_outlined,
+                  '쓰던 달력에서 옮겨오기',
+                  '캡처 몇 장으로 지난달까지 한 번에',
+                  () => unawaited(bringInDuties()),
                 ),
                 row(
                   Icons.favorite_border_rounded,

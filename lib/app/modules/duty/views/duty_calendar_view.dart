@@ -204,7 +204,9 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
     final month = _calendar.currentDate;
     final next = DateTime.utc(now.year, now.month + 1);
     return [
-      if (!roster.hasMonth(month))
+      if (FirstRosterCard.isFor(roster))
+        const FirstRosterCard()
+      else if (!roster.hasMonth(month))
         EmptyMonthCard(month: month, now: now)
       else if (DateUtils.isSameMonth(month, now))
         if (roster.hasMonth(next))

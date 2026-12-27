@@ -254,12 +254,28 @@ void main() {
     expect(duty.store.roster.value.days, isEmpty);
   });
 
+  testWidgets('asks somebody new where their roster is', (tester) async {
+    final duty = await DutySpaceFixture.open(ids: 'D E');
+    await pumpDutyPage(tester, const DutyCalendarView());
+    expect(find.text('지금 근무표는 어디에 있어요?'), findsOneWidget);
+    expect(find.text('쓰던 달력 앱에 있어요'), findsOneWidget);
+    expect(find.text('1월 희망 오프'), findsNothing);
+    await tapDown(tester, find.text('아직 없어요'));
+    expect(duty.space.isPainting.value, isTrue);
+    duty.space.stopPainting();
+    duty.fill('2026-12-03', 'N');
+    await tester.pumpAndSettle();
+    expect(find.text('지금 근무표는 어디에 있어요?'), findsNothing);
+  });
+
   testWidgets('a month without duties offers to fill it', (tester) async {
-    final duty = await DutySpaceFixture.open();
+    final duty = await DutySpaceFixture.open(first: '2026-11-01', ids: 'D D E');
     await pumpDutyPage(tester, const DutyCalendarView());
     expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
-    // It has begun: nobody asks for days off in it any more.
+    // It has begun: nobody asks for days off in it any more, and it may be in
+    // another calendar.
     expect(find.text('희망 오프'), findsNothing);
+    expect(find.text('캡처로 옮겨오기'), findsOneWidget);
     await tapDown(tester, find.text('칠해서 채우기'));
     expect(duty.space.isPainting.value, isTrue);
     expect(find.text('12월 근무표가 아직 없어요'), findsNothing);

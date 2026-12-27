@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/count_rows.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/month_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/pay_records.dart';
@@ -125,6 +126,15 @@ class _Comparison extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Nothing to hold the month against, either way.
+    if (average == null && previous == null) {
+      return RecordLink(
+        icon: Icons.photo_library_outlined,
+        title: '지난달까지 채우면 견줄 수 있어요',
+        note: '쓰던 달력을 캡처해서 한 번에 옮겨 와요',
+        onTap: () => unawaited(bringInDuties()),
+      );
+    }
     final words = switch ((comparesPrevious, average, previous)) {
       (true, _, final previous?) => '세로선은 ${previous.previousMonth!.month}월이에요',
       (true, _, null) => '지난달이 비어 있어요',
@@ -135,8 +145,6 @@ class _Comparison extends StatelessWidget {
       words,
       style: TextStyle(color: context.colors.muted, fontSize: 13, height: 1.45),
     );
-    // Nothing to hold the month against, either way.
-    if (average == null && previous == null) return note;
     final choice = SizedBox(
       width: MediaQuery.textScalerOf(context).scale(136),
       child: AppSegmentedControl(
