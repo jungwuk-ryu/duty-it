@@ -303,6 +303,26 @@ void main() {
     expect(await api.signOutDevice(9), isA<RequestSuccess>());
   });
 
+  test('reads the holidays', () async {
+    await open();
+    answers['GET /api/v1/holidays'] = [
+      (
+        200,
+        [
+          {'date': '2027-01-01', 'name': '신정'},
+          {'date': '2027-02-06', 'name': '설날 연휴'},
+        ],
+      ),
+      (200, {'message': 'a gateway'}),
+    ];
+    final result = await api.getHolidays();
+    expect((result as RequestSuccess<Map<DateTime, String>>).data, {
+      DateTime.utc(2027): '신정',
+      DateTime.utc(2027, 2, 6): '설날 연휴',
+    });
+    expect(await api.getHolidays(), isA<RequestFail>());
+  });
+
   group('a phone', () {
     LoginDevice? read(Map<String, Object?> told, TargetPlatform platform) =>
         LoginDevice.fromPhone({'key': phone.key, ...told}, platform);

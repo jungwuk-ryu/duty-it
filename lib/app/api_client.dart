@@ -618,6 +618,15 @@ class ApiClient extends GetConnect {
     },
   );
 
+  /// Korea's public holidays (/holidays) - GET
+  Future<RequestResult<Map<DateTime, String>>> getHolidays() => _send(
+    () => get('/v1/holidays'),
+    map: (rp) => {
+      for (final item in (_jsonBody(rp) as List).cast<Map<String, dynamic>>())
+        DateTime.parse('${item['date']}T00:00:00Z'): item['name'] as String,
+    },
+  );
+
   // ---------- User ----------
 
   static Map<String, dynamic> _checkProfile(
