@@ -16,8 +16,11 @@ class QuestionPage extends StatefulWidget {
     required this.sections,
     this.sectionGap = 32,
     this.outcome,
+    this.outcomeAt,
     required this.button,
     this.actions,
+    this.onBack = AppUtils.back,
+    this.controller,
   });
 
   /// The app bar's, once the page's own [question] is under it.
@@ -33,8 +36,16 @@ class QuestionPage extends StatefulWidget {
 
   /// Over the [button] while there is room for it.
   final Widget? outcome;
+
+  /// Which of the [sections] the [outcome] comes before without that room;
+  /// null for after all of them.
+  final int? outcomeAt;
   final Widget button;
   final Widget? actions;
+  final VoidCallback onBack;
+
+  /// Scrolls the [sections].
+  final ScrollController? controller;
 
   @override
   State<QuestionPage> createState() => _QuestionPageState();
@@ -83,12 +94,12 @@ class _QuestionPageState extends State<QuestionPage> {
         child: Text(widget.title),
       ),
       actions: widget.actions,
-      onBack: AppUtils.back,
+      onBack: widget.onBack,
       body: DisplayFeatureSubScreen(
         child: LayoutBuilder(
           builder: (context, constraints) {
             // On a short screen or with large text the outcome would take
-            // the room of what it is about, so it goes on after that.
+            // the room of what it is about, so it goes along with that.
             final keepsOutcome =
                 constraints.maxHeight >=
                 MediaQuery.textScalerOf(context).scale(480);
@@ -98,7 +109,7 @@ class _QuestionPageState extends State<QuestionPage> {
                 Expanded(
                   child: NotificationListener<ScrollNotification>(
                     onNotification: _onScroll,
-                    child: inPane(_answers(endsWithOutcome: !keepsOutcome)),
+                    child: inPane(_answers(hasOutcome: !keepsOutcome)),
                   ),
                 ),
                 DecoratedBox(
@@ -133,44 +144,49 @@ class _QuestionPageState extends State<QuestionPage> {
     );
   }
 
-  Widget _answers({required bool endsWithOutcome}) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-    children: [
-      Semantics(
-        header: true,
-        child: Text(
-          AppUtils.keepWords(widget.question),
-          semanticsLabel: widget.question,
-          style: TextStyle(
-            color: context.colors.text,
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.7,
-            height: 1.35,
-          ),
-        ),
-      ),
-      if (widget.note case final note?)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
+  Widget _answers({required bool hasOutcome}) {
+    final outcomeAt = widget.outcomeAt ?? widget.sections.length;
+    return ListView(
+      controller: widget.controller,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+      children: [
+        Semantics(
+          header: true,
           child: Text(
-            AppUtils.keepWords(note),
-            semanticsLabel: note,
+            AppUtils.keepWords(widget.question),
+            semanticsLabel: widget.question,
             style: TextStyle(
-              color: context.colors.secondaryText,
-              fontSize: 15,
-              height: 1.5,
+              color: context.colors.text,
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.7,
+              height: 1.35,
             ),
           ),
         ),
-      for (final section in [
-        ...widget.sections,
-        if (endsWithOutcome) ?widget.outcome,
-      ])
-        Padding(
-          padding: EdgeInsets.only(top: widget.sectionGap),
-          child: section,
-        ),
-    ],
-  );
+        if (widget.note case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              AppUtils.keepWords(note),
+              semanticsLabel: note,
+              style: TextStyle(
+                color: context.colors.secondaryText,
+                fontSize: 15,
+                height: 1.5,
+              ),
+            ),
+          ),
+        for (final section in [
+          ...widget.sections.take(outcomeAt),
+          if (hasOutcome) ?widget.outcome,
+          ...widget.sections.skip(outcomeAt),
+        ])
+          Padding(
+            padding: EdgeInsets.only(top: widget.sectionGap),
+            child: section,
+          ),
+      ],
+    );
+  }
 }
