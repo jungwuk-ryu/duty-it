@@ -103,14 +103,13 @@ class _DateBoundary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final text = value == null
         ? '제한 없음'
         : AppUtils.formatIsoDate(value!).replaceAll('-', '.');
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: context.colors.border),
-        borderRadius: BorderRadius.circular(8),
-      ),
+    return Material(
+      color: colors.mutedSurface,
+      borderRadius: BorderRadius.circular(12),
       child: Row(
         children: [
           Expanded(
@@ -121,10 +120,13 @@ class _DateBoundary extends StatelessWidget {
                 child: TextButton(
                   onPressed: () => _pick(context),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 68),
-                    padding: const EdgeInsets.all(12),
+                    minimumSize: const Size(48, 58),
+                    padding: const EdgeInsets.fromLTRB(14, 9, 12, 9),
                     alignment: Alignment.centerLeft,
-                    foregroundColor: context.colors.text,
+                    foregroundColor: colors.text,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: ExcludeSemantics(
                     child: Column(
@@ -133,23 +135,32 @@ class _DateBoundary extends StatelessWidget {
                         Text(
                           caption,
                           style: TextStyle(
-                            fontSize: 12,
-                            color: context.colors.muted,
+                            fontSize: 11.5,
+                            height: 1.3,
+                            color: colors.secondaryText,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Row(
                           children: [
                             Expanded(
                               child: Text(
                                 text,
-                                style: const TextStyle(fontSize: 14),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: value == null
+                                      ? FontWeight.w500
+                                      : FontWeight.w700,
+                                  letterSpacing: -.3,
+                                  height: 1.3,
+                                ),
                               ),
                             ),
                             if (value == null)
-                              const Icon(
+                              Icon(
                                 Icons.calendar_today_outlined,
                                 size: 16,
+                                color: colors.icon,
                               ),
                           ],
                         ),
@@ -165,8 +176,8 @@ class _DateBoundary extends StatelessWidget {
               tooltip: '$label 지우기',
               onPressed: () => onChanged(null),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              color: context.colors.muted,
-              icon: const Icon(Icons.close, size: 18),
+              color: colors.icon,
+              icon: const Icon(Icons.close_rounded, size: 18),
             ),
         ],
       ),

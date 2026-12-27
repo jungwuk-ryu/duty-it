@@ -2,7 +2,6 @@ import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/event_condition_words.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/event_filter_controls.dart';
-import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/search_row_button.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +32,7 @@ class HomeHeader extends StatelessWidget {
               isOn: EventConditionWords.conditions(
                 Get.find<SearchFilterService>(),
               ).isNotEmpty,
-              onTap: () => Get.toNamed(Routes.SEARCH_FILTER),
+              onTap: controller.openFilterPage,
             ),
           ),
         ],

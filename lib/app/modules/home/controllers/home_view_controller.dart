@@ -407,6 +407,9 @@ class HomeViewController extends GetxController {
     isBookmarks: selectedTab == HomeTab.bookmark,
   );
 
+  void openFilterPage() =>
+      Get.toNamed(Routes.SEARCH_FILTER, arguments: listScope);
+
   Future<void> _fetchNextPage({
     required bool clearPage,
     required int revision,

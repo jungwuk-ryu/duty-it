@@ -35,16 +35,13 @@ void main() {
       (const SearchFilter(typeCodes: {'CONFERENCE', 'SEMINAR'}), ['학술대회·세미나']),
       (
         const SearchFilter(typeCodes: {'SEMINAR', 'WEBINAR', 'EDUCATION'}),
-        ['세미나 외 2개'],
+        ['세미나 외 2가지'],
       ),
       (const SearchFilter(showEnded: false), ['종료된 행사 안 보기']),
       (SearchFilter(eventDateFrom: from), ['행사 11월 1일 이후']),
       (SearchFilter(eventDateTo: to), ['행사 11월 10일까지']),
       (SearchFilter(eventDateFrom: to, eventDateTo: to), ['행사 11월 10일']),
-      (
-        SearchFilter(eventDateFrom: from, eventDateTo: to),
-        ['행사 11월 1일~10일'],
-      ),
+      (SearchFilter(eventDateFrom: from, eventDateTo: to), ['행사 11월 1일~10일']),
       (
         SearchFilter(eventDateFrom: from, eventDateTo: DateTime(2027, 1, 31)),
         ['행사 11월~1월'],

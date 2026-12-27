@@ -383,7 +383,7 @@ class BookmarkViewController extends GetxController {
   void openCurrentFilterPage() {
     if (_searchesLoadedList) return;
     if (isEventTab) {
-      Get.toNamed(Routes.SEARCH_FILTER);
+      Get.toNamed(Routes.SEARCH_FILTER, arguments: _eventListScope);
       return;
     }
     Get.toNamed(

@@ -1,34 +1,32 @@
-import 'package:duty_it/app/modules/search_filter/widgets/search_filter_app_bar.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_category_section.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_ended_event_section.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_host_section.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/sections/search_filter_dates_section.dart';
-import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
-import 'package:duty_it/app/widgets/filter_page_scaffold.dart';
-import 'package:flutter/material.dart';
-
+import 'package:duty_it/app/modules/search_filter/controllers/search_filter_view_controller.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/filter/event_filter_answer.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/filter/event_filter_sections.dart';
+import 'package:duty_it/app/modules/search_filter/widgets/filter/event_filter_when_section.dart';
+import 'package:duty_it/app/widgets/sentence_filter_page.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-import '../controllers/search_filter_view_controller.dart';
-
+/// What events to look for.
 class SearchFilterView extends GetView<SearchFilterViewController> {
   const SearchFilterView({super.key});
+
   @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => FilterPageScaffold(
-        header: const SearchFilterAppBar(),
-        sections: [
-          const SearchFilterRecruitmentSection(),
-          const SearchFilterEventDatesSection(),
-          const SearchFilterCategorySection(),
-          const SearchFilterHostSection(),
-          if (controller.recruitment != RecruitmentFilter.withoutClosed)
-            const SearchFilterEndedEventSection(),
-        ],
-        onApply: controller.onApplyButtonClicked,
-        canApply: controller.canApply,
+  Widget build(BuildContext context) => SentenceFilterPage(
+    title: '행사 필터',
+    question: '어떤 행사를 찾고 있나요?',
+    sections: const [
+      EventFilterWhenSection(),
+      EventFilterWhatSection(),
+      EventFilterRecruitmentSection(),
+      EventFilterHostSection(),
+      EventFilterEndedSection(),
+    ],
+    sentence: const EventFilterSentence(),
+    applyButton: const EventFilterApplyButton(),
+    resetButton: Obx(
+      () => FilterResetButton(
+        onReset: controller.canReset ? controller.reset : null,
       ),
-    );
-  }
+    ),
+  );
 }

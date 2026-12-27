@@ -53,6 +53,19 @@ abstract class SearchFilter with _$SearchFilter {
       ? (from: recruitmentDateFrom, to: recruitmentDateTo)
       : DaySpanWords.anyDay;
 
+  /// Without a period for applications that has no day yet, and without the
+  /// days left over from one that is not asked for.
+  SearchFilter get settled {
+    final period = recruitmentPeriod;
+    return copyWith(
+      recruitment: recruitment == RecruitmentFilter.dateRange && period.isAnyDay
+          ? RecruitmentFilter.all
+          : recruitment,
+      recruitmentDateFrom: period.from,
+      recruitmentDateTo: period.to,
+    );
+  }
+
   /// Without the events that take no more applications, or with them again. A
   /// period picked for applications gives way, since only one of the two can be
   /// asked for.
