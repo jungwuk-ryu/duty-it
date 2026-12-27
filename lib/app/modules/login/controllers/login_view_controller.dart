@@ -6,6 +6,8 @@ import 'package:duty_it/app/modules/settings/controllers/notification_filter_con
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
+import 'package:duty_it/app/services/auth/session_end.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +19,7 @@ class LoginViewController extends GetxController {
   static const successHold = Duration(milliseconds: 420);
 
   NotificationFilterMode? _notificationFilterMode;
+  SessionEnd? _sessionEnd;
   bool _loginStarted = false;
   final Rxn<SocialProvider> _activeProvider = Rxn<SocialProvider>();
   final RxBool _succeeded = false.obs;
@@ -39,7 +42,19 @@ class LoginViewController extends GetxController {
     final arguments = Get.arguments;
     if (arguments is NotificationFilterMode) {
       _notificationFilterMode = arguments;
+    } else if (arguments is SessionEnd) {
+      _sessionEnd = arguments;
     }
+  }
+
+  /// Why the person is here again, null for one who came to sign in.
+  String? get reason {
+    final end = _sessionEnd;
+    if (end == null) return null;
+    final hasRoster =
+        Get.isRegistered<DutyStore>() &&
+        Get.find<DutyStore>().roster.value.firstDay != null;
+    return hasRoster ? '${end.message} 근무표는 이 기기에 그대로 있어요.' : end.message;
   }
 
   @override

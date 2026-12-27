@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/views/bookmark_view.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
@@ -14,6 +15,7 @@ import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
@@ -51,6 +53,7 @@ class MainViewController extends GetxController {
   /// leaves the app.
   bool _openedInDuty = false;
   StreamSubscription<DutySpaceSettings>? _settingsChanges;
+  StreamSubscription<SessionEnd?>? _sessionEnds;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   get scaffoldKey => _scaffoldKey;
@@ -98,6 +101,7 @@ class MainViewController extends GetxController {
   @override
   void onClose() {
     unawaited(_settingsChanges?.cancel());
+    unawaited(_sessionEnds?.cancel());
     super.onClose();
   }
 
@@ -108,6 +112,27 @@ class MainViewController extends GetxController {
     PushNavigationService.ensureRegistered().markNavigationReady();
     SiriBridgeService.ensureRegistered().markNavigationReady();
     HomeWidgetService.ensureRegistered().markNavigationReady();
+
+    // Where the app started over after a sign-in had ended.
+    if (Get.arguments case final SessionEnd end) {
+      Get.toNamed(Routes.LOGIN, arguments: end);
+    }
+    final auth = Get.find<AuthService>();
+    _sessionEnds = auth.sessionEnd.listen(_leaveEndedSession);
+    _leaveEndedSession(auth.sessionEnd.value);
+  }
+
+  /// The server signed this phone out. Everything shown for the account goes,
+  /// and the login page says why; the roster stays on the phone.
+  Future<void> _leaveEndedSession(SessionEnd? end) async {
+    if (end == null) return;
+    try {
+      await Get.find<AuthService>().leaveEndedSession();
+    } catch (_) {
+      // Another account is in by now, or the next refusal tries again.
+      return;
+    }
+    if (!isClosed) await AppUtils.resetApp(arguments: end);
   }
 
   /// Brings a tab forward, from under any page opened over the tabs.

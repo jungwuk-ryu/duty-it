@@ -19,6 +19,7 @@ import 'package:duty_it/app/modules/settings/views/notification_filter_view.dart
 import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/auth/models/social_login_result.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -31,6 +32,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _Auth extends GetxService implements AuthService {
+  @override
+  final sessionEnd = Rxn<SessionEnd>();
+
   _Auth(this.currentUid, this.signIn, this.signOut);
   final String? Function() currentUid;
   final void Function() signIn;
