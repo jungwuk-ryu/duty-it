@@ -315,6 +315,12 @@ class DutyImport {
   /// The sign on [day] of [month], null for none.
   ImportSign? signOn(ImportMonth month, int day) => month._signs[day - 1];
 
+  /// The days of its own month that have [sign].
+  List<int> daysWith(ImportSign sign) => [
+    for (final (index, other) in sign.month._signs.indexed)
+      if (other == sign) index + 1,
+  ];
+
   /// The duty [day] of [month] gets. Null for none, and for a day that was
   /// hard to read as long as nobody looked at it: what it seems to be is its
   /// [guessOn].
@@ -396,19 +402,18 @@ class DutyImport {
   void correct(ImportMonth month, int day, String? typeId) =>
       month._corrections[day] = typeId;
 
-  /// The months [month] may be, the latest first. One that another picture
-  /// shows is among them only if the two can trade places.
+  /// The months [month] may be: what it is taken for, then the others, the
+  /// likeliest first. One that another picture shows is among them only if the
+  /// two can trade places.
   List<DateTime> choicesFor(ImportMonth month) {
     bool isFree(DateTime choice) {
-      final holder = months
-          .where((other) => other != month && other.month == choice)
-          .firstOrNull;
+      if (choice == month.month) return false;
+      final holder = months.where((other) => other.month == choice).firstOrNull;
       return holder == null ||
           !holder.isMonthSure && holder.reading.months.contains(month.month);
     }
 
-    return [...month.reading.months.where(isFree).take(5)]
-      ..sort((a, b) => b.compareTo(a));
+    return [month.month, ...month.reading.months.where(isFree).take(4)];
   }
 
   /// Says that [month] is [to], one of the [choicesFor] it.

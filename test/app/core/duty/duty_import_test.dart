@@ -195,6 +195,7 @@ void main() {
       expect(read.months.first, month);
       expect(read.months.last.month, december);
       expect(read.months.last.isMonthSure, isFalse);
+      expect(read.choicesFor(month), [earlier, december]);
       expect(read.dutiesFor(roster)[DateTime.utc(2020, 12, 1)], 'D');
       expect(read.dutiesFor(roster)[DateTime.utc(2026, 12, 1)], 'E');
     });
