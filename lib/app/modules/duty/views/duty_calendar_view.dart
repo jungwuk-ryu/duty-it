@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/month_cards.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
@@ -145,7 +146,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
               section: '근무',
               middle: _space.isCardAway.value
                   ? NextDutyChip(now: now, state: state, onTap: _scrollToTop)
-                  : null,
+                  : DutySyncChip.of(context),
             ),
           ),
           SliverToBoxAdapter(

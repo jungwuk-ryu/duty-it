@@ -101,6 +101,18 @@ abstract final class DutyWords {
     return parts.isEmpty ? '' : '${parts.join(', ')}일';
   }
 
+  /// `12월 22–24일, 1월 3일` for days of any months, in order.
+  static String datesList(Iterable<DateTime> days) {
+    final months = <(int, int), List<DateTime>>{};
+    for (final day in days) {
+      (months[(day.year, day.month)] ??= []).add(day);
+    }
+    return [
+      for (final MapEntry(key: (_, month), value: days) in months.entries)
+        '$month월 ${dayList(days)}',
+    ].join(', ');
+  }
+
   /// `3일`, `0.5일`, from quarters of a day.
   static String quarters(int quarters) {
     if (quarters % 4 == 0) return '${quarters ~/ 4}일';

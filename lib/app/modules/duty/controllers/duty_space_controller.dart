@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_notices.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -73,6 +75,7 @@ class DutySpaceController extends GetxController {
   void onInit() {
     super.onInit();
     _lifecycle = AppLifecycleListener(onResume: deviceCalendar.checkAccess);
+    DutySyncService.current?.onNews = showDutySyncNews;
   }
 
   @override
@@ -180,6 +183,7 @@ class DutySpaceController extends GetxController {
 
   @override
   void onClose() {
+    DutySyncService.current?.onNews = null;
     _lifecycle.dispose();
     deviceCalendar.close();
     for (final open in _months.values) {

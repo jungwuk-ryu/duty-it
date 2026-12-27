@@ -123,6 +123,15 @@ class DutyStore extends GetxService {
     return before;
   }
 
+  /// Puts whole days back as they were; null is an empty one.
+  void putBackDays(Map<DateTime, Map<String, dynamic>?> days) {
+    var changed = false;
+    for (final MapEntry(key: day, :value) in days.entries) {
+      changed |= _editDay(day, value ?? DutyDay.empty.toValue());
+    }
+    if (changed) _changed();
+  }
+
   bool _editDay(DateTime day, Map<String, dynamic> fields) => records.edit(
     DutyCollection.days,
     _key(day),

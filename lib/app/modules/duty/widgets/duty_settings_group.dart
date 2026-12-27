@@ -7,8 +7,11 @@ import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/wage_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_words.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -81,6 +84,18 @@ class DutySettingsGroup extends StatelessWidget {
                 ),
               ),
             ),
+            if (DutySyncService.current case final sync?
+                when sync.status.value != DutySyncStatus.off)
+              SettingsTile(
+                icon: DutySyncWords.icon(sync.status.value),
+                title: '저장과 동기화',
+                subtitle: DutySyncWords.status(
+                  sync.status.value,
+                  sync.unsent.value,
+                ),
+                trailing: const SettingsChevron(),
+                onTap: () => unawaited(DutySyncSheet.show(context)),
+              ),
           ],
         ],
       );

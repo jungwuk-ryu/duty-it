@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/duty/widgets/records/month_rest.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/month_rhythm.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/rest_guard.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/year_records.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -81,7 +82,9 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
       return CustomScrollView(
         controller: _scroll,
         slivers: [
-          const DuitTopAppBarSliver(child: HomeAppBar(section: '근무')),
+          DuitTopAppBarSliver(
+            child: HomeAppBar(section: '근무', middle: DutySyncChip.of(context)),
+          ),
           SliverToBoxAdapter(
             child: AdaptiveContent(
               maxWidth: 640,

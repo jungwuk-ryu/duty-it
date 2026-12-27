@@ -35,6 +35,20 @@ void main() {
     expect(store.records.hasUnsent, isFalse);
   });
 
+  test('puts whole days back as they were', () {
+    final store = open()
+      ..setDuties({first: 'D'})
+      ..setOvertime(first, 40);
+    final was = store.records.find(DutyCollection.days, '2026-12-01')!.value;
+    store
+      ..setDuties({first: 'N', second: 'N'})
+      ..setOvertime(first, null)
+      ..putBackDays({first: was, second: null});
+    expect(store.roster.value.dayOf(first).typeId, 'D');
+    expect(store.roster.value.dayOf(first).overtimeMinutes, 40);
+    expect(store.roster.value.dayOf(second).isEmpty, isTrue);
+  });
+
   test('puts duties in as one change and takes it back', () {
     final store = open()..setDuties({first: 'D', second: 'N'});
     expect(store.roster.value.typeOn(second)!.isNight, isTrue);

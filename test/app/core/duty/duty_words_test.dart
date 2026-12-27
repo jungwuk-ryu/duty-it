@@ -27,6 +27,15 @@ void main() {
     expect(span('2026-12-30', '2027-01-02'), '12월 30일–1월 2일');
   });
 
+  test('names days of several months', () {
+    String dates(List<String> days) => DutyWords.datesList(days.map(dutyDate));
+    expect(dates(['2026-12-22', '2026-12-23']), '12월 22–23일');
+    expect(
+      dates(['2026-12-22', '2026-12-31', '2027-01-01', '2027-01-03']),
+      '12월 22, 31일, 1월 1, 3일',
+    );
+  });
+
   test('puts days that follow each other together', () {
     String list(List<int> days) => DutyWords.dayList([
       for (final day in days) DateTime.utc(2026, 12, day),
