@@ -207,6 +207,22 @@ void main() {
     phone.close();
   });
 
+  testWidgets('says nothing of the kind if the phone could not be read', (
+    tester,
+  ) async {
+    final server = FakeDutyServer();
+    _elsewhere(server, '2026-12-01', 'D', now: tester.binding.clock.now());
+    final phone = _Phone(
+      tester,
+      storage: MemoryStorage()..isReadable = false,
+      on: {'A': server},
+    );
+    await phone.open();
+    expect(phone.dutyOn('2026-12-01'), 'D');
+    expect(phone.news, isEmpty);
+    phone.close();
+  });
+
   testWidgets('takes in what other phones did', (tester) async {
     final phone = _Phone(tester);
     await phone.open();

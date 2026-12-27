@@ -71,8 +71,13 @@ class DutyStore extends GetxService {
     payPeriodStart.value = _box.read<int>(_payPeriodStartKey) ?? 1;
     cardFolded.value = _box.read<bool>(_cardFoldedKey) ?? true;
     nameLines.value = _box.read<int>(_nameLinesKey) ?? 1;
-    hidesInvitation.value = _box.read<bool>(_hidesInvitationKey) ?? false;
+    // Somebody whose roster could not be read this time has one already.
+    hidesInvitation.value =
+        !isReadable || (_box.read<bool>(_hidesInvitationKey) ?? false);
   }
+
+  /// Whether what is on this device could be read when the app started.
+  bool get isReadable => _box.isAvailable;
 
   /// Shows what the records hold, after an edit or news from the account.
   void refreshFromRecords() {

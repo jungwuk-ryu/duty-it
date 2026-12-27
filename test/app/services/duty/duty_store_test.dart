@@ -8,6 +8,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/duty_rosters.dart';
+import '../../../helpers/memory_box.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,12 @@ void main() {
     expect(store.timing.value.knowsCommute, isFalse);
     expect(store.cardFolded.value, isTrue);
     expect(store.records.hasUnsent, isFalse);
+  });
+
+  test('invites nobody whose roster could not be read', () async {
+    box = LocalBox.open(MemoryStorage()..isReadable = false);
+    await box.initStorage;
+    expect(open().hidesInvitation.value, isTrue);
   });
 
   test('puts whole days back as they were', () {

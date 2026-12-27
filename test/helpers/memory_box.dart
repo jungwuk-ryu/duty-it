@@ -8,8 +8,12 @@ class MemoryStorage extends BoxStorage {
 
   Map<String, dynamic> saved = {};
 
+  /// Whether it can be read. The device may still be locked.
+  bool isReadable = true;
+
   @override
-  Future<Map<String, dynamic>> load() async => {...saved};
+  Future<Map<String, dynamic>> load() async =>
+      isReadable ? {...saved} : throw StateError('locked');
 
   @override
   Future<void> update({

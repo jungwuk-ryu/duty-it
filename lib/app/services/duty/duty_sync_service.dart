@@ -364,7 +364,8 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     met.settle(met.plain);
     meeting.value = null;
     await _save();
-    if (hadNone && !met.isAccountEmpty) {
+    // It may have been here all along, only not to be read.
+    if (hadNone && !met.isAccountEmpty && _store.isReadable) {
       onNews?.call(const DutyRosterArrived());
     }
     return null;
