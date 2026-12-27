@@ -11,12 +11,17 @@ class DutyBrush extends StatelessWidget {
     required this.type,
     required this.isSelected,
     required this.onTap,
+    this.isNamed = false,
   });
 
   /// Null for the eraser.
   final DutyType? type;
   final bool isSelected;
   final VoidCallback onTap;
+
+  /// Has its name beside the letter, for those who do not know the letters
+  /// yet.
+  final bool isNamed;
 
   static const height = 46.0;
   static const minWidth = 50.0;
@@ -25,6 +30,14 @@ class DutyBrush extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final type = this.type;
+    if (isNamed && type != null) {
+      return DutyChoice(
+        label: type.name,
+        isSelected: isSelected,
+        leading: DutyTile(type, size: 28),
+        onTap: onTap,
+      );
+    }
     return RadioSemantics(
       isChosen: isSelected,
       child: Semantics(
@@ -76,6 +89,79 @@ class DutyBrush extends StatelessWidget {
   }
 }
 
+/// A choice in words among [DutyBrush]es, as high as they are.
+class DutyChoice extends StatelessWidget {
+  const DutyChoice({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.isSelected,
+    this.leading,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// Null for one that leads to more to choose from.
+  final bool? isSelected;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isOn = isSelected ?? false;
+    final choice = Semantics(
+      label: label,
+      button: isSelected == null,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          constraints: const BoxConstraints(minHeight: DutyBrush.height),
+          padding: EdgeInsets.fromLTRB(leading == null ? 14 : 8, 6, 14, 6),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: isOn ? colors.text : colors.border,
+              width: isOn ? 2 : 1,
+              strokeAlign: BorderSide.strokeAlignCenter,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              ?leading,
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: leading == null && !isOn
+                        ? colors.secondaryText
+                        : colors.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.2,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return switch (isSelected) {
+      null => choice,
+      final isSelected => RadioSemantics(isChosen: isSelected, child: choice),
+    };
+  }
+}
+
 /// Every duty at once, for choosing one for a single day.
 class DutyBrushWrap extends StatelessWidget {
   const DutyBrushWrap({
@@ -84,6 +170,8 @@ class DutyBrushWrap extends StatelessWidget {
     required this.selected,
     required this.canErase,
     required this.onSelected,
+    this.isNamed = false,
+    this.others = const [],
   });
 
   final List<DutyType> types;
@@ -92,20 +180,26 @@ class DutyBrushWrap extends StatelessWidget {
 
   /// Null to leave the day empty.
   final ValueChanged<String?> onSelected;
+  final bool isNamed;
+
+  /// What else there is to choose.
+  final List<Widget> others;
 
   @override
   Widget build(BuildContext context) => Wrap(
-    spacing: 4,
-    runSpacing: 6,
+    spacing: isNamed ? 7 : 4,
+    runSpacing: isNamed ? 7 : 6,
     children: [
       for (final type in types)
         DutyBrush(
           type: type,
           isSelected: type.id == selected,
           onTap: () => onSelected(type.id),
+          isNamed: isNamed,
         ),
       if (canErase)
         DutyBrush(type: null, isSelected: false, onTap: () => onSelected(null)),
+      ...others,
     ],
   );
 }

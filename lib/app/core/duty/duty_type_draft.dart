@@ -18,6 +18,13 @@ enum DutyTypeField { letter, name, kind, times }
 class DutyTypeDraft {
   DutyTypeDraft();
 
+  /// Starts from how somebody writes it elsewhere, a letter or a whole word.
+  DutyTypeDraft.written(String word)
+    : letter = word.length <= DutyType.maxLetterLength ? word : '',
+      name = word.length > 1 && word.length <= DutyType.maxNameLength
+          ? word
+          : '';
+
   DutyTypeDraft.of(DutyType type)
     : letter = type.letter,
       // Nobody has named a letter that came in from elsewhere.

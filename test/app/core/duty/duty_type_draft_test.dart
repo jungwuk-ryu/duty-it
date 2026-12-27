@@ -27,6 +27,19 @@ void main() {
     expect((draft.start, draft.end), (6 * 60 + 30, 15 * 60));
   });
 
+  test('starts from how it is written elsewhere', () {
+    ({String letter, String name}) written(String word) {
+      final draft = DutyTypeDraft.written(word);
+      expect(draft.kind, isNull);
+      return (letter: draft.letter, name: draft.name);
+    }
+
+    expect(written('M'), (letter: 'M', name: ''));
+    expect(written('미드'), (letter: '미드', name: '미드'));
+    expect(written('중간근무'), (letter: '', name: '중간근무'));
+    expect(written('아주 길게 적어 둔 근무 이름'), (letter: '', name: ''));
+  });
+
   test('names what is missing, from the top down', () {
     final draft = DutyTypeDraft();
     DutyTypeField? field() => draft.problemIn(roster)?.$1;

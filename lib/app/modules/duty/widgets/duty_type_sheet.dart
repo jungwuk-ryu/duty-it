@@ -18,14 +18,17 @@ import 'package:get/get.dart';
 /// Writes down one duty the way the ward does: its letter, its name, what it
 /// stands for and its hours.
 class DutyTypeSheet extends StatefulWidget {
-  const DutyTypeSheet({super.key, this.type});
+  const DutyTypeSheet({super.key, this.type, this.word = ''});
 
   /// Null for a new one.
   final DutyType? type;
 
+  /// How a new one is written in another calendar, to start from.
+  final String word;
+
   /// Returns the id of the duty made, or null when none was.
-  static Future<String?> create(BuildContext context) =>
-      ConditionSheet.show<String>(context, (_) => const DutyTypeSheet());
+  static Future<String?> create(BuildContext context, {String word = ''}) =>
+      ConditionSheet.show<String>(context, (_) => DutyTypeSheet(word: word));
 
   static Future<void> edit(BuildContext context, DutyType type) =>
       ConditionSheet.show<String>(context, (_) => DutyTypeSheet(type: type));
@@ -38,7 +41,7 @@ class _DutyTypeSheetState extends State<DutyTypeSheet> {
   final _store = Get.find<DutyStore>();
   late final _draft = switch (widget.type) {
     final type? => DutyTypeDraft.of(type),
-    null => DutyTypeDraft(),
+    null => DutyTypeDraft.written(widget.word),
   };
   late final _letter = TextEditingController(text: _draft.letter);
   late final _name = TextEditingController(text: _draft.name);
