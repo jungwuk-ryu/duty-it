@@ -6,14 +6,18 @@ import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// The frame of a sheet that changes one of a list's conditions. Its button
-/// stays in reach while the choices scroll.
+/// The frame of a sheet that changes one of a list's conditions, or anything
+/// else in a few choices. Its button stays in reach while the choices scroll.
 class ConditionSheet extends StatelessWidget {
   const ConditionSheet({
     super.key,
     required this.title,
     required this.children,
+    this.note,
+    this.trailing,
     this.onApply,
+    this.applyLabel = '적용하기',
+    this.canApply = true,
   });
 
   static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
@@ -28,12 +32,24 @@ class ConditionSheet extends StatelessWidget {
   final String title;
   final List<Widget> children;
 
+  /// A line under the title on what the choices bring.
+  final String? note;
+
+  /// Controls beside the title.
+  final Widget? trailing;
+
   /// Null while a choice applies itself.
   final VoidCallback? onApply;
+  final String applyLabel;
+
+  /// Off while something the choice needs is missing.
+  final bool canApply;
 
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
+    // Above the keyboard, while something is typed in it.
+    minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,18 +62,40 @@ class ConditionSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: context.colors.text,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.3,
-                      height: 1.4,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: TextStyle(
+                                color: context.colors.text,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -.3,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                          if (note case final note?)
+                            Text(
+                              note,
+                              style: TextStyle(
+                                color: context.colors.muted,
+                                fontSize: 14,
+                                height: 1.45,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+                    ?trailing,
+                  ],
                 ),
                 const SizedBox(height: 10),
                 ...children,
@@ -68,7 +106,11 @@ class ConditionSheet extends StatelessWidget {
         if (onApply case final onApply?)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: AppNormalButton(text: '적용하기', onTap: onApply),
+            child: AppNormalButton(
+              text: applyLabel,
+              enabled: canApply,
+              onTap: onApply,
+            ),
           ),
       ],
     ),
