@@ -27,6 +27,7 @@ import Firebase
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     DuitWidgetBridge.attach(to: engineBridge.applicationRegistrar.messenger())
     DuitDevice.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitPictures.attach(to: engineBridge.applicationRegistrar.messenger())
   }
 }
 

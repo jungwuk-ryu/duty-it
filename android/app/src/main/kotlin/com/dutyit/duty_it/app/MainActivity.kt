@@ -13,6 +13,8 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
+    private val pictures by lazy { PictureBridge(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The phone closed the app and now brings it back, with the link or push it was first
         // opened by. That has been opened; a new one comes through onNewIntent.
@@ -25,6 +27,7 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         WidgetBridge(applicationContext).attach(messenger)
         DeviceBridge(applicationContext).attach(messenger)
+        pictures.attach(messenger)
         MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
             when (call.method) {
                 "keepClear" -> {
@@ -50,6 +53,12 @@ class MainActivity : FlutterActivity() {
                 .map { (bar.getValue(it) * density).roundToInt() }
             listOf(Rect(x, y, x + width, y + height))
         }
+    }
+
+    @Deprecated("FlutterActivity has no other way to be told")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (pictures.onActivityResult(requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onStop() {
