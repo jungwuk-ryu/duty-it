@@ -1,15 +1,14 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/widgets/adaptive_layout.dart';
-import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/question_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// What to look for: every condition as cells to fill in, and below them,
 /// always in sight, the sentence they make and how much it leaves.
-class SentenceFilterPage extends StatefulWidget {
+class SentenceFilterPage extends StatelessWidget {
   const SentenceFilterPage({
     super.key,
     required this.title,
@@ -31,127 +30,13 @@ class SentenceFilterPage extends StatefulWidget {
   final Widget resetButton;
 
   @override
-  State<SentenceFilterPage> createState() => _SentenceFilterPageState();
-}
-
-class _SentenceFilterPageState extends State<SentenceFilterPage> {
-  final _titleShown = ValueNotifier(false);
-
-  @override
-  void dispose() {
-    _titleShown.dispose();
-    super.dispose();
-  }
-
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.depth == 0) {
-      _titleShown.value =
-          notification.metrics.pixels >
-          MediaQuery.textScalerOf(context).scale(40);
-    }
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final layout = DuoLayoutData.of(context);
-    final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
-    Widget inPane(Widget child) => SafeArea(
-      top: false,
-      bottom: false,
-      minimum: EdgeInsets.only(
-        left: layout.verticalBarEdge == 'left' ? sideWidth : 0,
-        right: layout.verticalBarEdge == 'right' ? sideWidth : 0,
-      ),
-      child: AdaptiveContent(maxWidth: 720, avoidFold: false, child: child),
-    );
-
-    return DuitDetailScaffold(
-      title: ValueListenableBuilder(
-        valueListenable: _titleShown,
-        builder: (context, shown, title) => AnimatedOpacity(
-          opacity: shown ? 1 : 0,
-          duration: const Duration(milliseconds: 180),
-          child: title,
-        ),
-        child: Text(widget.title),
-      ),
-      actions: widget.resetButton,
-      onBack: AppUtils.back,
-      body: DisplayFeatureSubScreen(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // On a short screen or with large text the sentence would take
-            // the room of what it is about, so it goes on after that.
-            final keepsSentence =
-                constraints.maxHeight >=
-                MediaQuery.textScalerOf(context).scale(480);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: _onScroll,
-                    child: inPane(
-                      _conditions(endsWithSentence: !keepsSentence),
-                    ),
-                  ),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.colors.surface,
-                    border: Border(
-                      top: BorderSide(color: context.colors.border),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: inPane(
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 12,
-                          children: [
-                            if (keepsSentence) widget.sentence,
-                            widget.applyButton,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _conditions({required bool endsWithSentence}) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-    children: [
-      Semantics(
-        header: true,
-        child: Text(
-          AppUtils.keepWords(widget.question),
-          semanticsLabel: widget.question,
-          style: TextStyle(
-            color: context.colors.text,
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.7,
-            height: 1.35,
-          ),
-        ),
-      ),
-      for (final section in [
-        ...widget.sections,
-        if (endsWithSentence) widget.sentence,
-      ])
-        Padding(padding: const EdgeInsets.only(top: 32), child: section),
-    ],
+  Widget build(BuildContext context) => QuestionPage(
+    title: title,
+    question: question,
+    sections: sections,
+    outcome: sentence,
+    button: applyButton,
+    actions: resetButton,
   );
 }
 
