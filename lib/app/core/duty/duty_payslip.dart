@@ -58,6 +58,20 @@ class DutyPayslip {
           overtime += extra;
           days[PayslipItem.overtimeHours]!.add(day);
         }
+      } else if (roster.standbyWorkOn(day) case final worked
+          when worked.isNotEmpty) {
+        // Paid as overtime, or as work on a holiday when it was one.
+        final onHoliday = KoreanHolidays.isHoliday(day);
+        for (final shift in worked) {
+          night += shift.nightMinutes;
+          if (onHoliday) {
+            holiday += shift.minutes;
+          } else {
+            overtime += shift.minutes;
+          }
+        }
+        days[onHoliday ? PayslipItem.holidayHours : PayslipItem.overtimeHours]!
+            .add(day);
       } else if (type.kind == DutyKind.leave && type.leaveQuarters > 0) {
         quarters += type.leaveQuarters;
         days[PayslipItem.leaveDays]!.add(day);

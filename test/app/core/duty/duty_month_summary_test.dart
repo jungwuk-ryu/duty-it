@@ -15,10 +15,50 @@ const _december =
     'O O V D E E O '
     'O D D hf O';
 
+const _standby = DutyType(
+  id: 'c1',
+  letter: '콜',
+  name: '콜 대기',
+  kind: DutyKind.call,
+  startMinute: 18 * 60,
+  endMinute: 8 * 60,
+);
+
 DutyMonthSummary _summary(DutyRoster roster, String month, {int? offDays}) =>
     DutyMonthSummary.of(roster, dutyDate('$month-01'), monthlyOffDays: offDays);
 
 void main() {
+  test('counts of standby what the hospital counts as work', () {
+    final month = _summary(
+      dutyRoster(
+        '2026-12-01',
+        'D c1 c1 O',
+        types: const [_standby],
+        // From half past nine to ten past one.
+        written: const {
+          '2026-12-02': DutyDay(callOuts: [(start: 1290, end: 1510)]),
+        },
+      ),
+      '2026-12',
+    );
+    expect(month.workMinutes, 8 * 60 + 220);
+    expect(month.standbyMinutesOf(_standby), 220);
+    // It is no shift for all that.
+    expect(month.workDays, 1);
+    expect(month.countOf(_standby), 2);
+
+    final whole = DutyType.fromValue('c1', {
+      ..._standby.toValue(),
+      'countsWholeStandby': true,
+    });
+    final all = _summary(
+      dutyRoster('2026-12-01', 'D c1 c1 O', types: [whole]),
+      '2026-12',
+    );
+    expect(all.workMinutes, (8 + 2 * 14) * 60);
+    expect(all.standbyMinutesOf(whole), 2 * 14 * 60);
+  });
+
   test('adds up a month', () {
     final month = _summary(dutyRoster('2026-12-01', _december), '2026-12');
     expect(month.days, 31);
@@ -166,6 +206,25 @@ void main() {
       ));
       expect(year.longestOvertime, isNull);
       expect(DutyYearSummary.of(roster, 2025).isEmpty, isTrue);
+    });
+
+    test('holds only whole months against what there should be', () {
+      // December has all its days off, November only the first of its days.
+      final roster = DutyRoster(
+        types: const {},
+        days: {
+          ...dutyRoster('2026-11-01', 'D D D O').days,
+          ...dutyRoster('2026-12-01', _december).days,
+        },
+      );
+      final year = DutyYearSummary.of(roster, 2026);
+      expect(year.filled, hasLength(2));
+      expect([for (final month in year.complete) month.month.month], [12]);
+      expect(year.offQuota, 9);
+      expect(year.offBalance, 0);
+      final given = DutyYearSummary.of(roster, 2026, monthlyOffDays: 8);
+      expect(given.offQuota, 8);
+      expect(given.offBalance, 1);
     });
 
     test('names every month that shares the top', () {

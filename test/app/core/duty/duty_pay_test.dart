@@ -91,6 +91,27 @@ void main() {
     expect(pay.extraWon(extra), 35000 + 20000 + 30000 + 30000 + 5000);
   });
 
+  test('says where it comes from, adding up to the same', () {
+    const odd = DutyWage(hourlyWon: 15311, nightAllowanceWon: 7000);
+    final pay = DutyExtraPay.of(
+      dutyRoster('2026-12-24', 'N l1 E', types: const [_long]),
+      december,
+      wage: odd,
+    );
+    final lines = pay.lines(odd);
+    expect(
+      [for (final line in lines) line.label],
+      ['야간 8시간 × 50%', '휴일 8시간 × 50%', '휴일 8시간 넘긴 4시간 × 100%', '나이트 수당 1번'],
+    );
+    expect(lines.map((line) => line.won), [61244, 61244, 61244, 7000]);
+    expect(pay.extraWon(odd), 3 * 61244 + 7000);
+    expect(pay.lines(const DutyWage()), isEmpty);
+    // A month of days has nothing to add.
+    final days = DutyExtraPay.of(dutyRoster('2026-12-01', 'D D'), december);
+    expect(days.lines(odd), isEmpty);
+    expect(days.extraWon(odd), 0);
+  });
+
   test('keeps overtime apart: the hospital decides on it', () {
     final pay = DutyExtraPay.of(
       dutyRoster(
@@ -148,6 +169,32 @@ void main() {
         dutyDate('2026-11-16'),
         dutyDate('2026-11-21'),
       ]);
+    });
+
+    test('has the time worked from standby', () {
+      final roster = dutyRoster(
+        '2026-12-24',
+        'c1 c1 c1',
+        types: const [_standby],
+        written: const {
+          // From half past nine to ten past one, and from two to three.
+          '2026-12-24': DutyDay(callOuts: [(start: 1290, end: 1510)]),
+          '2026-12-25': DutyDay(callOuts: [(start: 1560, end: 1620)]),
+        },
+      );
+      final slip = DutyPayslip.of(roster, december);
+      expect(slip.values[PayslipItem.overtimeHours], closeTo(220 / 60, 1e-9));
+      expect(slip.days[PayslipItem.overtimeHours], [dutyDate('2026-12-24')]);
+      // On Christmas it is work on a holiday.
+      expect(slip.values[PayslipItem.holidayHours], 1);
+      expect(slip.days[PayslipItem.holidayHours], [dutyDate('2026-12-25')]);
+      expect(slip.values[PayslipItem.nightHours], closeTo(250 / 60, 1e-9));
+      expect(slip.values[PayslipItem.nights], 0);
+
+      final pay = DutyExtraPay.of(roster, december);
+      expect(pay.calledOutMinutes, 280);
+      expect(pay.standbyNightMinutes, 250);
+      expect(pay.standbyHolidayMinutes, 60);
     });
 
     test('is allowed to round', () {

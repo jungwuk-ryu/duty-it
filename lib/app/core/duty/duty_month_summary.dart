@@ -30,6 +30,7 @@ class DutyMonthSummary {
     required this.offQuota,
     required this._byType,
     required this._byKind,
+    required this._standbyMinutes,
     required this.restByWeekday,
     required this.knownByWeekday,
   });
@@ -43,6 +44,7 @@ class DutyMonthSummary {
   }) {
     final byType = <String, int>{};
     final byKind = <DutyKind, int>{};
+    final standbyMinutes = <String, int>{};
     final restByWeekday = List.filled(7, 0);
     final knownByWeekday = List.filled(7, 0);
     final holidays = <DateTime>[];
@@ -72,6 +74,14 @@ class DutyMonthSummary {
         overtime += extra;
         if (extra > 0) overtimeDays++;
         if (entry.mealSkipped) meals++;
+      }
+      for (final worked in roster.standbyWorkOn(day)) {
+        workMinutes += worked.minutes;
+        standbyMinutes.update(
+          type.id,
+          (minutes) => minutes + worked.minutes,
+          ifAbsent: () => worked.minutes,
+        );
       }
       if (type.isNight) {
         final run = roster.nightRun(day).length;
@@ -134,6 +144,7 @@ class DutyMonthSummary {
           monthlyOffDays ?? (KoreanHolidays.knows(month.year) ? redDays : null),
       byType: byType,
       byKind: byKind,
+      standbyMinutes: standbyMinutes,
       restByWeekday: restByWeekday,
       knownByWeekday: knownByWeekday,
     );
@@ -162,7 +173,8 @@ class DutyMonthSummary {
   /// counted along.
   final int longestNightRun;
 
-  /// Hours of the shifts, without overtime.
+  /// Hours of the shifts and of what counts as work of standby, without
+  /// overtime.
   final int workMinutes;
   final int overtimeMinutes;
   final int overtimeDays;
@@ -196,8 +208,12 @@ class DutyMonthSummary {
 
   final Map<String, int> _byType;
   final Map<DutyKind, int> _byKind;
+  final Map<String, int> _standbyMinutes;
 
   int countOf(DutyType type) => _byType[type.id] ?? 0;
+
+  /// How much of [workMinutes] was worked from this kind of standby.
+  int standbyMinutesOf(DutyType type) => _standbyMinutes[type.id] ?? 0;
   int countOfKind(DutyKind kind) => _byKind[kind] ?? 0;
 
   /// The types the month has, by their ids.

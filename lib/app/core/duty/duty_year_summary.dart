@@ -1,4 +1,3 @@
-import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
@@ -86,6 +85,12 @@ class DutyYearSummary {
       if (month.isStarted) month,
   ];
 
+  /// The months with all their days, to hold against what there should be.
+  late final List<DutyMonthSummary> complete = [
+    for (final month in months)
+      if (month.isComplete && month.offQuota != null) month,
+  ];
+
   bool get isEmpty => filled.isEmpty;
 
   int sum(int Function(DutyMonthSummary month) value) =>
@@ -95,9 +100,11 @@ class DutyYearSummary {
   int get workMinutes => sum((month) => month.workMinutes);
 
   /// Days off received beyond what there should have been, or short of it,
-  /// over the months that have a number to compare with.
-  int get offBalance => sum((month) => month.offBalance ?? 0);
-  int get offQuota => sum((month) => month.offQuota ?? 0);
+  /// over the [complete] months: half of one is always short.
+  int get offBalance =>
+      complete.fold(0, (total, month) => total + month.offBalance!);
+  int get offQuota =>
+      complete.fold(0, (total, month) => total + month.offQuota!);
 
   /// The month [value] is highest in, all of them when several share it.
   List<DutyMonthSummary> top(int Function(DutyMonthSummary month) value) {
@@ -134,9 +141,4 @@ class DutyYearSummary {
     }
     return groups;
   }
-}
-
-/// Whether any overtime was written down for a day.
-extension DutyDayOvertime on DutyDay {
-  bool get hasOvertime => (overtimeMinutes ?? 0) > 0;
 }

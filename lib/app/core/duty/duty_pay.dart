@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:flutter/foundation.dart';
 
@@ -64,6 +65,9 @@ class DutyWage {
   int get hashCode => Object.hash(monthlyWon, hourlyWon, nightAllowanceWon);
 }
 
+/// One of the things that are paid extra, as the payslip lists them.
+typedef ExtraPayLine = ({String label, int won});
+
 /// The hours of a month that are paid extra, and what they come to.
 class DutyExtraPay {
   const DutyExtraPay._({
@@ -76,6 +80,7 @@ class DutyExtraPay {
     required this.calledOutMinutes,
     required this.wholeStandbyMinutes,
     required this.standbyNightMinutes,
+    required this.standbyHolidayMinutes,
     required this.overtimeMinutes,
   });
 
@@ -88,21 +93,21 @@ class DutyExtraPay {
   }) {
     var night = 0, holiday = 0, pastEight = 0, nights = 0, overtime = 0;
     var standbyDays = 0, standbyWon = 0;
-    var calledOut = 0, whole = 0, standbyNight = 0;
+    var calledOut = 0, whole = 0, standbyNight = 0, standbyHoliday = 0;
     for (final day in DutyRoster.daysOf(month)) {
       final type = roster.typeOn(day);
       if (type == null) continue;
       if (type.kind == DutyKind.call) {
         standbyDays++;
         standbyWon += wage.standbyAllowanceWon[type.id] ?? 0;
-        if (type.countsWholeStandby) {
-          whole += type.length;
-          standbyNight += type.nightMinutes;
-        } else {
-          for (final span in roster.dayOf(day).callOuts) {
-            calledOut += span.end - span.start;
-            standbyNight += DutyType.nightOverlap(span.start, span.end);
+        for (final worked in roster.standbyWorkOn(day)) {
+          if (worked.standby) {
+            whole += worked.minutes;
+          } else {
+            calledOut += worked.minutes;
           }
+          standbyNight += worked.nightMinutes;
+          if (KoreanHolidays.isHoliday(day)) standbyHoliday += worked.minutes;
         }
         continue;
       }
@@ -126,6 +131,7 @@ class DutyExtraPay {
       calledOutMinutes: calledOut,
       wholeStandbyMinutes: whole,
       standbyNightMinutes: standbyNight,
+      standbyHolidayMinutes: standbyHoliday,
       overtimeMinutes: overtime,
     );
   }
@@ -147,28 +153,42 @@ class DutyExtraPay {
   final int calledOutMinutes;
   final int wholeStandbyMinutes;
   final int standbyNightMinutes;
+  final int standbyHolidayMinutes;
 
   /// Overtime written down. Whether it is paid is up to the hospital.
   final int overtimeMinutes;
 
   /// What the month pays on top of the ordinary wage, before overtime. Null
   /// until the hourly wage is known.
+  int? extraWon(DutyWage wage) => wage.perHour == null
+      ? null
+      : lines(wage).fold<int>(0, (sum, line) => sum + line.won);
+
+  /// Where it comes from, leaving out what adds nothing.
   ///
   /// By law night hours and the first eight of a holiday add half the hourly
   /// wage, the hours of a holiday past eight all of it. Time worked from
   /// standby is overtime: the wage and half of it.
-  int? extraWon(DutyWage wage) {
+  List<ExtraPayLine> lines(DutyWage wage) {
     final perHour = wage.perHour;
-    if (perHour == null) return null;
-    double pay(int minutes, double rate) => minutes / 60 * perHour * rate;
-    return (pay(nightMinutes, 0.5) +
-            pay(holidayMinutes - holidayMinutesPastEight, 0.5) +
-            pay(holidayMinutesPastEight, 1) +
-            pay(calledOutMinutes + wholeStandbyMinutes, 1.5) +
-            pay(standbyNightMinutes, 0.5) +
-            nights * wage.nightAllowanceWon +
-            standbyWon)
-        .round();
+    if (perHour == null) return const [];
+    ExtraPayLine hours(String label, int minutes, double rate) => (
+      label: '$label ${DutyWords.length(minutes)} × ${(rate * 100).round()}%',
+      won: (minutes / 60 * perHour * rate).round(),
+    );
+    final firstEight = holidayMinutes - holidayMinutesPastEight;
+    return [
+      if (nightMinutes > 0) hours('야간', nightMinutes, .5),
+      if (firstEight > 0) hours('휴일', firstEight, .5),
+      if (holidayMinutesPastEight > 0)
+        hours('휴일 8시간 넘긴', holidayMinutesPastEight, 1),
+      if (calledOutMinutes > 0) hours('대기 중 불려 나간', calledOutMinutes, 1.5),
+      if (wholeStandbyMinutes > 0) hours('근무로 치는 대기', wholeStandbyMinutes, 1.5),
+      if (standbyNightMinutes > 0) hours('그중 야간', standbyNightMinutes, .5),
+      if (nights > 0 && wage.nightAllowanceWon > 0)
+        (label: '나이트 수당 $nights번', won: nights * wage.nightAllowanceWon),
+      if (standbyWon > 0) (label: '대기 수당', won: standbyWon),
+    ];
   }
 
   /// What the written-down overtime would add if the hospital accepts it.

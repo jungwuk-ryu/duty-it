@@ -28,6 +28,12 @@ class DutyShift {
   bool get isNight => type.isNight;
   int get minutes => end.difference(start).inMinutes;
 
+  /// Of them, those between ten at night and six in the morning.
+  int get nightMinutes => DutyType.nightOverlap(
+    start.difference(day).inMinutes,
+    end.difference(day).inMinutes,
+  );
+
   bool isOnAt(DateTime now) => !now.isBefore(start) && now.isBefore(end);
 }
 
@@ -177,6 +183,17 @@ class DutyRoster {
     ]..sort(_byStart);
   }
 
+  /// What counts as work of the standby on [day], as the hospital counts it:
+  /// all of it, or the times called in.
+  List<DutyShift> standbyWorkOn(DateTime day) => switch (typeOn(day)) {
+    final type?
+        when type.kind == DutyKind.call &&
+            type.countsWholeStandby &&
+            type.hasTimes =>
+      [_timed(day, type, standby: true)],
+    _ => callOutsOn(day),
+  };
+
   static int _byStart(DutyShift a, DutyShift b) => a.start.compareTo(b.start);
 
   /// Every shift, the first to start first.
@@ -188,12 +205,7 @@ class DutyRoster {
   /// counts it.
   late final List<DutyShift> work = [
     ...shifts,
-    for (final day in _dutyDays)
-      if (typeOn(day) case final type? when type.kind == DutyKind.call)
-        if (type.countsWholeStandby && type.hasTimes)
-          _timed(day, type, standby: true)
-        else
-          ...callOutsOn(day),
+    for (final day in _dutyDays) ...standbyWorkOn(day),
   ]..sort(_byStart);
 
   /// The rests that are too short, by the day of the duty after them.
