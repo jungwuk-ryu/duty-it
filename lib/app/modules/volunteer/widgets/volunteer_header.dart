@@ -1,6 +1,6 @@
-import 'package:duty_it/app/core/models/volunteer_free_time.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
+import 'package:duty_it/app/modules/volunteer/widgets/list/volunteer_condition_words.dart';
 import 'package:duty_it/app/modules/volunteer/widgets/list/volunteer_list_controls.dart';
 import 'package:duty_it/app/widgets/search_row_button.dart';
 import 'package:flutter/material.dart';
@@ -33,10 +33,8 @@ class VolunteerHeader extends StatelessWidget {
           ),
           Obx(
             () => SearchRowButton.filter(
-              // The days below show when it is about.
-              isOn: controller.filter
-                  .copyWith(freeTime: const VolunteerFreeTime())
-                  .hasChanges,
+              isOn: VolunteerConditionWords.conditions(controller.filter)
+                  .isNotEmpty,
               onTap: controller.openFilterPage,
             ),
           ),

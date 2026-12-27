@@ -180,6 +180,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// What the chips say the list is kept to.
+  List<String> chips(WidgetTester tester) => [
+    for (final chip in tester.widgetList<Chip>(find.byType(Chip)))
+      (chip.label as Text).data!,
+  ];
+
   /// A line below may say the same of when its program runs.
   Finder switchOf(String label) => find.widgetWithText(CategoryTag, label);
 
@@ -374,14 +380,14 @@ void main() {
     });
   });
 
-  testWidgets('the filter button is on for what the days do not show', (
+  testWidgets('the filter button is on for what chips below the days say', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
     server.programs = [volunteerProgram(1)];
     await show(tester);
-    for (final (filter, isOn) in [
-      (const VolunteerFilter(), false),
+    for (final (filter, label) in [
+      (const VolunteerFilter(), null),
       (
         VolunteerFilter(
           freeTime: VolunteerFreeTime(
@@ -389,31 +395,78 @@ void main() {
             timeSlots: const {VolunteerTimeSlot.morning},
           ),
         ),
-        false,
+        null,
       ),
-      (const VolunteerFilter(eligibility: VolunteerEligibility.nurse), true),
-      (const VolunteerFilter(regions: {WorkRegion.jeju}), true),
-      (const VolunteerFilter(categories: {VolunteerCategory.care}), true),
-      (const VolunteerFilter(online: true), true),
-      (const VolunteerFilter(includeUpcoming: false), true),
+      (
+        const VolunteerFilter(eligibility: VolunteerEligibility.nurse),
+        '간호사 참여 가능',
+      ),
+      (const VolunteerFilter(regions: {WorkRegion.jeju}), '제주'),
+      (const VolunteerFilter(categories: {VolunteerCategory.care}), '돌봄'),
+      (VolunteerFilter(categories: VolunteerCategory.values.toSet()), '모든 분야'),
+      (const VolunteerFilter(online: true), '비대면'),
+      (const VolunteerFilter(online: false), '대면'),
+      (const VolunteerFilter(includeUpcoming: false), '모집 중만'),
     ]) {
       filters.updateFilter(filter);
       await tester.pumpAndSettle();
+      expect(chips(tester), [?label]);
       expect(
         tester.getSemantics(find.byTooltip('필터')),
-        isSemantics(isSelected: isOn),
+        isSemantics(isSelected: label != null),
         reason: '${filter.toJson()}',
       );
     }
     semantics.dispose();
   });
 
-  testWidgets('has the search where the other tab has it', (tester) async {
+  testWidgets('conditions are let go of one by one, but for the days', (
+    tester,
+  ) async {
+    final free = VolunteerFreeTime(days: {saturday});
+    filters.updateFilter(
+      VolunteerFilter(
+        eligibility: VolunteerEligibility.nursingStudent,
+        regions: const {WorkRegion.seoul},
+        categories: const {VolunteerCategory.care},
+        online: true,
+        includeUpcoming: false,
+        freeTime: free,
+      ),
+    );
     await show(tester);
-    final place = tester.getTopLeft(find.byType(HomeSearchBar));
+    final left = chips(tester);
+    expect(left, hasLength(5));
+    for (final name in ['지역', '모집 상태', '참여 대상', '활동 방식', '분야']) {
+      left.remove(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.ancestor(
+                  of: find.byTooltip('$name 필터 해제'),
+                  matching: find.byType(Chip),
+                ),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+      );
+      await tap(tester, find.byTooltip('$name 필터 해제'));
+      expect(chips(tester), left);
+    }
+    expect(filters.filter, VolunteerFilter(freeTime: free));
+  });
+
+  testWidgets('has the search and the filter where the other tab has them', (
+    tester,
+  ) async {
+    await show(tester);
+    final search = tester.getRect(find.byType(HomeSearchBar));
+    final filter = tester.getRect(find.byTooltip('필터'));
     await tap(tester, find.text('행사'));
     expect(find.byType(VolunteerDayStrip), findsNothing);
-    expect(tester.getTopLeft(find.byType(HomeSearchBar)), place);
+    expect(tester.getRect(find.byType(HomeSearchBar)), search);
+    expect(tester.getRect(find.byTooltip('필터')), filter);
   });
 
   group('the list', () {

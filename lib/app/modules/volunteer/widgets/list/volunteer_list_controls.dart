@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/volunteer/widgets/list/volunteer_condition_w
 import 'package:duty_it/app/modules/volunteer/widgets/list/volunteer_day_strip.dart';
 import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/filter_condition_chips.dart';
 import 'package:duty_it/app/widgets/filter_switch.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
@@ -20,8 +21,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
-/// When someone is free, which is also what the list below is of, and the
-/// order it is in.
+/// When someone is free, which is also what the list below is of, what else
+/// it is kept to, and the order it is in.
 class VolunteerListControls extends StatelessWidget {
   const VolunteerListControls({
     super.key,
@@ -90,6 +91,10 @@ class VolunteerListControls extends StatelessWidget {
               onSelected: (type) => controller.sortingType = type,
             ),
           ],
+        ),
+        FilterConditionChips(
+          conditions: VolunteerConditionWords.conditions(controller.filter),
+          onChanged: controller.applyFilter,
         ),
         LayoutBuilder(
           builder: (context, constraints) => Obx(() {

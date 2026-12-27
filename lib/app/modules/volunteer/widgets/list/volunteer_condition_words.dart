@@ -5,11 +5,51 @@ import 'package:duty_it/app/core/models/volunteer_free_time.dart';
 import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
+import 'package:duty_it/app/widgets/filter_condition_chips.dart';
 import 'package:flutter/foundation.dart';
 
 /// The volunteer list's conditions in words, which make a sentence on its
 /// filter page: "간호학생을 위한 수도권 간호 봉사".
 abstract final class VolunteerConditionWords {
+  /// What the list is kept to by [filter], but for when someone is free: the
+  /// days above the list hold that.
+  static List<FilterCondition<VolunteerFilter>> conditions(
+    VolunteerFilter filter,
+  ) => [
+    if (filter.eligibility != VolunteerEligibility.all)
+      FilterCondition(
+        name: '참여 대상',
+        label: '${who(filter.eligibility)} 참여 가능',
+        without: filter.copyWith(eligibility: VolunteerEligibility.all),
+      ),
+    if (filter.regions.isNotEmpty)
+      FilterCondition(
+        name: '지역',
+        label: where(filter),
+        without: filter.copyWith(regions: const {}),
+      ),
+    if (filter.categories.isNotEmpty)
+      FilterCondition(
+        name: '분야',
+        label: saysWhich(filter.categories)
+            ? '${what(filter.categories)} 분야'
+            : what(filter.categories),
+        without: filter.copyWith(categories: const {}),
+      ),
+    if (filter.online case final online?)
+      FilterCondition(
+        name: '활동 방식',
+        label: online ? '비대면' : '대면',
+        without: filter.copyWith(online: () => null),
+      ),
+    if (!filter.includeUpcoming)
+      FilterCondition(
+        name: '모집 상태',
+        label: '모집 중만',
+        without: filter.copyWith(includeUpcoming: true),
+      ),
+  ];
+
   /// `간호학생·간호사`, `간호사`.
   static String who(VolunteerEligibility eligibility) =>
       eligibility == VolunteerEligibility.all
