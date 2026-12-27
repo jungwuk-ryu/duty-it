@@ -17,23 +17,56 @@ enum MarkKind {
   tint,
 }
 
+/// What a mark looks like.
+class MarkLook {
+  const MarkLook({
+    required this.kind,
+    required this.color,
+    this.shape,
+    this.ink,
+  });
+
+  final MarkKind kind;
+
+  /// Of the filled area, or of the writing where there is none.
+  final CaptureColor color;
+
+  /// Of its writing. Null for a mark without any.
+  final CaptureShape? shape;
+
+  /// The colour of writing on a filled area.
+  final CaptureColor? ink;
+
+  /// Whether this is the same mark on another picture of the same calendar.
+  /// Letters as alike as D and O are not.
+  bool isSameAs(MarkLook other) {
+    if (kind != other.kind) return false;
+    final apart = color.distanceTo(other.color);
+    final (own, its) = (shape, other.shape);
+    if (own == null && its == null) return apart < 26;
+    if (own == null || its == null) return false;
+    if (apart > 48 || 1 - own.likeness(its) > .045) return false;
+    if ((ink, other.ink) case (final ink?, final other?)
+        when ink.distanceTo(other) > 80) {
+      return false;
+    }
+    return math.log(own.aspect / its.aspect).abs() < .12;
+  }
+}
+
 /// A mark that some days have in common: what a duty looks like on the
 /// picture. What it means is for [CaptureNames] and the person to say.
 class CaptureMark {
   const CaptureMark({
     required this.days,
-    required this.color,
-    required this.shape,
+    required this.look,
     required this.box,
     required this.sample,
   });
 
   /// The days that have it.
   final List<int> days;
-  final CaptureColor color;
-
-  /// Null for a mark without writing.
-  final CaptureShape? shape;
+  final MarkLook look;
 
   /// Where it looks most like itself, and the day that is.
   final CaptureBox box;
@@ -90,17 +123,19 @@ class _Member {
 }
 
 class _Group {
-  _Group(this.members) {
+  _Group(this.members, this.kind) {
     settle();
   }
 
   _Group._like(_Group other)
     : members = [],
+      kind = other.kind,
       color = other.color,
       ink = other.ink,
       shape = other.shape;
 
   final List<_Member> members;
+  final MarkKind kind;
   late CaptureColor color;
   CaptureColor? ink;
   CaptureShape? shape;
@@ -156,7 +191,7 @@ class _Group {
         ].fold(0.0, (sum, value) => sum + value) /
         members.length;
     if (between < .035 || between < within * 3.5) return [this];
-    return [_Group(halves.$1), _Group(halves.$2)];
+    return [_Group(halves.$1, kind), _Group(halves.$2, kind)];
   }
 }
 
@@ -192,8 +227,7 @@ class _MarkReader {
     ];
     _lookForTints();
 
-    final (kind, groups) = _tints != null ? _tinted() : _marked();
-    return _result(kind, groups);
+    return _result(_tints != null ? _tinted() : _marked());
   }
 
   void _lookForTints() {
@@ -222,7 +256,7 @@ class _MarkReader {
 
   /// On a calendar that fills its cells the colour is the mark. The writing at
   /// the height most have some helps to tell two alike.
-  (MarkKind, List<_Group>) _tinted() {
+  List<_Group> _tinted() {
     final tints = _tints!;
     final page = image.commonColor(
       CaptureBox(
@@ -270,12 +304,12 @@ class _MarkReader {
         ),
       );
     }
-    return (MarkKind.tint, _group(members, MarkKind.tint));
+    return _group(members, MarkKind.tint);
   }
 
   /// Marks stand at the same height in every cell: finds the height whose
   /// patches make the best set of marks.
-  (MarkKind, List<_Group>) _marked() {
+  List<_Group> _marked() {
     ({double score, MarkKind kind, List<_Member> members, List<_Group> groups})?
     best;
     for (final level in _levels()) {
@@ -308,11 +342,11 @@ class _MarkReader {
         );
       }
     }
-    if (best == null) return (MarkKind.writing, const []);
+    if (best == null) return const [];
     if (best.kind == MarkKind.fill && best.members.length >= 6) {
       best.groups.addAll(_unfilled(best.members));
     }
-    return (best.kind, best.groups);
+    return best.groups;
   }
 
   _Member _memberOf(int day, CapturePatch patch) {
@@ -407,8 +441,8 @@ class _MarkReader {
   static double _distance(
     ({CaptureColor color, CaptureColor? ink, CaptureShape? shape}) mark,
     _Group group,
-    MarkKind kind,
   ) {
+    final kind = group.kind;
     final apart = mark.color.distanceTo(group.color);
     final (color: _, :ink, :shape) = mark;
     final other = group.shape;
@@ -433,14 +467,10 @@ class _MarkReader {
     _Member member,
   ) => (color: member.color, ink: member.ink, shape: member.shape);
 
-  static (_Group, double)? _nearest(
-    _Member member,
-    Iterable<_Group> groups,
-    MarkKind kind,
-  ) {
+  static (_Group, double)? _nearest(_Member member, Iterable<_Group> groups) {
     (_Group, double)? best;
     for (final group in groups) {
-      final distance = _distance(_lookOf(member), group, kind);
+      final distance = _distance(_lookOf(member), group);
       if (best == null || distance < best.$2) best = (group, distance);
     }
     return best;
@@ -450,18 +480,18 @@ class _MarkReader {
   static List<_Group> _group(List<_Member> members, MarkKind kind) {
     var groups = <_Group>[];
     for (final member in members) {
-      final nearest = _nearest(member, groups, kind);
+      final nearest = _nearest(member, groups);
       if (nearest != null && nearest.$2 < 1) {
         nearest.$1.members.add(member);
         nearest.$1.settle();
       } else {
-        groups.add(_Group([member]));
+        groups.add(_Group([member], kind));
       }
     }
     for (var round = 0; round < 3; round++) {
       final next = [for (final group in groups) _Group._like(group)];
       for (final member in members) {
-        _nearest(member, next, kind)!.$1.members.add(member);
+        _nearest(member, next)!.$1.members.add(member);
       }
       groups = [
         for (final group in next)
@@ -470,11 +500,11 @@ class _MarkReader {
       for (var i = 0; i < groups.length; i++) {
         for (var j = groups.length - 1; j > i; j--) {
           final other = groups[j];
-          final distance = _distance(
-            (color: other.color, ink: other.ink, shape: other.shape),
-            groups[i],
-            kind,
-          );
+          final distance = _distance((
+            color: other.color,
+            ink: other.ink,
+            shape: other.shape,
+          ), groups[i]);
           if (distance >= .8) continue;
           groups[i].members.addAll(other.members);
           groups[i].settle();
@@ -492,7 +522,6 @@ class _MarkReader {
         groups.where(
           (group) => group.members.length > 1 && !identical(group, groups[i]),
         ),
-        kind,
       );
       if (nearest == null || nearest.$2 >= 1.75) continue;
       member.isUnsure = true;
@@ -501,14 +530,14 @@ class _MarkReader {
     }
     for (final group in groups) {
       for (final member in group.members) {
-        member.distance = _distance(_lookOf(member), group, kind);
+        member.distance = _distance(_lookOf(member), group);
         if (member.distance > 1.15) member.isUnsure = true;
       }
     }
     return groups;
   }
 
-  CaptureMarks _result(MarkKind kind, List<_Group> groups) {
+  CaptureMarks _result(List<_Group> groups) {
     final sorted = sortedBy(groups, (group) => -group.members.length);
     final days = [for (final cell in cells) CaptureDay(cell)];
     final marks = <CaptureMark>[];
@@ -528,14 +557,18 @@ class _MarkReader {
       marks.add(
         CaptureMark(
           days: [for (final member in group.members) member.day + 1]..sort(),
-          color: group.color,
-          shape: group.shape,
+          look: MarkLook(
+            kind: group.kind,
+            color: group.color,
+            shape: group.shape,
+            ink: group.ink,
+          ),
           box: typical.box,
           sample: typical.day + 1,
         ),
       );
     }
-    if (kind != MarkKind.tint && groups.isNotEmpty) {
+    if (groups.isNotEmpty && _tints == null) {
       final members = [for (final group in groups) ...group.members];
       for (final (i, day) in days.indexed) {
         if (day.mark == null && _isCovered(i, members)) {

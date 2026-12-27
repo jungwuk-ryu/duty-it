@@ -55,9 +55,17 @@ class CaptureReader {
     final cells = _cells(grid, left, length, image.height);
     final marks = CaptureMarks.read(image, grid, cells);
     final months = _months(grid, length, title, startsOnMonday, now);
+    final h = grid.dateHeight;
     return CaptureReading(
-      grid: grid,
-      left: left,
+      area: CaptureBox(
+        math.max(0, left.round()),
+        math.max(0, (grid.baselines.first - h * 1.7).round()),
+        math.min(image.width, (left + grid.columnWidth * 7).round()),
+        math.min(
+          image.height,
+          (grid.baselines.last + grid.rowHeight - h * 1.3).round(),
+        ),
+      ),
       length: length,
       months: months,
       isMonthWritten: months.isNotEmpty && title.names(months.first.month),
@@ -66,7 +74,7 @@ class CaptureReader {
       guesses: CaptureNames(
         glyphs,
         meanings,
-      ).ofMonth([for (final mark in marks.marks) mark.shape]),
+      ).ofMonth([for (final mark in marks.marks) mark.look.shape]),
       ground: marks.ground,
     );
   }
@@ -286,8 +294,7 @@ class CaptureReader {
 /// What a picture of a calendar says.
 class CaptureReading {
   const CaptureReading({
-    required this.grid,
-    required this.left,
+    required this.area,
     required this.length,
     required this.months,
     required this.isMonthWritten,
@@ -297,10 +304,8 @@ class CaptureReading {
     required this.ground,
   });
 
-  final CaptureGrid grid;
-
-  /// Where the first column starts.
-  final double left;
+  /// The part of the picture that is the calendar.
+  final CaptureBox area;
 
   /// How many days the month has.
   final int length;

@@ -154,7 +154,10 @@ void main() {
       ),
     );
     expect(reading!.months.first, DateTime.utc(2026, 12));
-    expect(reading.grid.columnOf(1), 1);
+    // The 1st, a Tuesday, stands in the second column.
+    final column = reading.area.width / 7;
+    final first = reading.days.first.cell.box;
+    expect((first.left - reading.area.left) / column, closeTo(1, .05));
     expect(asRead(reading, december), december);
 
     // Without a title the names of the days tell it.
