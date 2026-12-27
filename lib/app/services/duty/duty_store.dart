@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 /// The duty roster on this phone. Every screen reads it here, and every edit
@@ -45,10 +46,19 @@ class DutyStore extends GetxService {
   /// The card on top of the roster takes one line. It never unfolds by itself.
   final cardFolded = true.obs;
 
+  /// How many lines of names each week has under its duties; none leaves dots.
+  final nameLines = 1.obs;
+
+  /// The line that tells about the roster was sent away.
+  final hidesInvitation = false.obs;
+
   static const _wageKey = 'local/wage';
   static const _monthlyOffDaysKey = 'local/monthlyOffDays';
   static const _payPeriodStartKey = 'local/payPeriodStart';
   static const _cardFoldedKey = 'local/cardFolded';
+  static const _nameLinesKey = 'local/nameLines';
+  static const _hidesInvitationKey = 'local/hidesInvitation';
+  static const _payslipPrefix = 'local/payslip/';
 
   @override
   void onInit() {
@@ -60,6 +70,8 @@ class DutyStore extends GetxService {
     monthlyOffDays.value = _box.read<int>(_monthlyOffDaysKey);
     payPeriodStart.value = _box.read<int>(_payPeriodStartKey) ?? 1;
     cardFolded.value = _box.read<bool>(_cardFoldedKey) ?? true;
+    nameLines.value = _box.read<int>(_nameLinesKey) ?? 1;
+    hidesInvitation.value = _box.read<bool>(_hidesInvitationKey) ?? false;
   }
 
   /// Shows what the records hold, after an edit or news from the account.
@@ -267,9 +279,40 @@ class DutyStore extends GetxService {
     _keep(_payPeriodStartKey, day);
   }
 
+  /// What was typed off the payslip of [month], by the name of each line.
+  Map<String, String> payslipOf(DateTime month) => {
+    for (final MapEntry(:key, :value)
+        in (_box.read<Map<String, dynamic>>(_payslipKey(month)) ?? const {})
+            .entries)
+      if (value is String) key: value,
+  };
+
+  void savePayslip(DateTime month, Map<String, String> typed) {
+    if (mapEquals(typed, payslipOf(month))) return;
+    final key = _payslipKey(month);
+    if (typed.isEmpty) {
+      if (_box.hasData(key)) unawaited(_box.remove(key).catchError((_) {}));
+      return;
+    }
+    _keep(key, typed);
+  }
+
+  static String _payslipKey(DateTime month) =>
+      '$_payslipPrefix${_key(month).substring(0, 7)}';
+
   void saveCardFolded(bool folded) {
     cardFolded.value = folded;
     _keep(_cardFoldedKey, folded);
+  }
+
+  void saveNameLines(int lines) {
+    nameLines.value = lines;
+    _keep(_nameLinesKey, lines);
+  }
+
+  void hideInvitation() {
+    hidesInvitation.value = true;
+    _keep(_hidesInvitationKey, true);
   }
 
   void _keep(String key, Object? value) =>

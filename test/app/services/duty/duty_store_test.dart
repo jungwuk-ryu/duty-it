@@ -86,7 +86,10 @@ void main() {
       ..saveWage(const DutyWage(monthlyWon: 3000000))
       ..saveMonthlyOffDays(9)
       ..savePayPeriodStart(16)
-      ..saveCardFolded(false);
+      ..saveCardFolded(false)
+      ..saveNameLines(3)
+      ..hideInvitation()
+      ..savePayslip(first, {'nights': '6', 'leaveDays': '0.5'});
     await store.records.save();
 
     final next = open();
@@ -106,13 +109,20 @@ void main() {
     expect(next.monthlyOffDays.value, 9);
     expect(next.payPeriodStart.value, 16);
     expect(next.cardFolded.value, isFalse);
+    expect(next.nameLines.value, 3);
+    expect(next.hidesInvitation.value, isTrue);
+    expect(next.payslipOf(first), {'nights': '6', 'leaveDays': '0.5'});
+    expect(next.payslipOf(dutyDate('2026-11-01')), isEmpty);
+    next.savePayslip(first, const {});
+    expect(open().payslipOf(first), isEmpty);
   });
 
   test('pay never becomes something to send', () {
     final store = open()
       ..saveWage(const DutyWage(monthlyWon: 3000000))
       ..saveMonthlyOffDays(9)
-      ..savePayPeriodStart(16);
+      ..savePayPeriodStart(16)
+      ..savePayslip(first, {'nights': '6'});
     expect(store.records.hasUnsent, isFalse);
   });
 
