@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/account/widgets/account_bottom_modal.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -38,6 +39,13 @@ class AccountViewController extends GetxController {
   Future<void> fetchUser() async {
     await Get.find<ApiClient>().getCurrentUser();
   }
+
+  /// Whether the server can tell which devices are signed in.
+  bool get listsDevices => _authService.listsDevices;
+
+  bool get _hasRoster =>
+      Get.isRegistered<DutyStore>() &&
+      Get.find<DutyStore>().roster.value.firstDay != null;
 
   /// Null until the profile loads.
   String? get nickname => _user?.nickname;
@@ -87,7 +95,9 @@ class AccountViewController extends GetxController {
       barrierColor: Colors.black.withValues(alpha: .32),
       builder: (_) => AccountDialog(
         title: '로그아웃할까요?',
-        content: '로그아웃하면 이 기기로 알림이 오지 않아요.',
+        content: _hasRoster
+            ? '이 기기로 알림이 오지 않아요. 근무표는 이 기기에 그대로 남아요.'
+            : '로그아웃하면 이 기기로 알림이 오지 않아요.',
         actionText: '로그아웃',
         action: () => _leave(account, () async {
           await _authService.logout();
@@ -105,7 +115,10 @@ class AccountViewController extends GetxController {
       barrierColor: Colors.black.withValues(alpha: .32),
       builder: (_) => AccountDialog(
         title: '정말 탈퇴할까요?',
-        content: '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요.',
+        content: _hasRoster
+            ? '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요. '
+                  '근무표는 이 기기에만 남아요.'
+            : '계정과 북마크, 알림 설정이 모두 사라지고 되돌릴 수 없어요.',
         actionText: '탈퇴하기',
         action: () => _leave(account, () async {
           final success = await _authService.withdraw();
