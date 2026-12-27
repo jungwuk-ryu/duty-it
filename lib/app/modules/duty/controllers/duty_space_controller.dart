@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
+import 'package:duty_it/app/core/duty/duty_notes.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
@@ -7,6 +11,8 @@ import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_notices.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/duty/phone_notes.dart';
+import 'package:duty_it/app/services/duty/sign_memory.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -14,9 +20,13 @@ import 'package:get/get.dart';
 /// What the duty space is doing: which day is open, and the brush while the
 /// roster is painted. What the roster holds is the [DutyStore]'s.
 class DutySpaceController extends GetxController {
-  DutySpaceController({this._clock = DateTime.now});
+  DutySpaceController({
+    this._clock = DateTime.now,
+    this._memory = const SignMemory(),
+  });
 
   final DateTime Function() _clock;
+  final SignMemory _memory;
   final DutyStore _store = Get.find<DutyStore>();
 
   /// Now by Korea's wall clock, which rosters are written in.
@@ -75,6 +85,7 @@ class DutySpaceController extends GetxController {
   void onInit() {
     super.onInit();
     _lifecycle = AppLifecycleListener(onResume: deviceCalendar.checkAccess);
+    _rosterChanges = _store.roster.listen((_) => _compareAgain());
     DutySyncService.current?.onNews = showDutySyncNews;
   }
 
@@ -161,12 +172,49 @@ class DutySpaceController extends GetxController {
   /// The events, postings and appointments of the months in use, loaded once
   /// however many places show them.
   final _months = <DateTime, _OpenMonth>{};
+  late final StreamSubscription<DutyRoster> _rosterChanges;
+
+  /// What titles in the phone's calendar stand for, by what was said when the
+  /// roster was brought in from there. Null until there is something to look
+  /// at.
+  KnownSigns? _signs;
+
+  /// The duties of the roster that are in the phone's calendar as well. They
+  /// would be there twice otherwise.
+  Set<String> _dutiesAmong(List<dcp.Event> events) {
+    if (events.isEmpty) return const {};
+    if (_signs == null) {
+      _signs = const KnownSigns();
+      unawaited(recallSigns());
+    }
+    final notes = DutyNotes.repeating(
+      _store.roster.value,
+      events.map(PhoneNotes.noteOf),
+      known: _signs!,
+    );
+    return {for (final note in notes) note.id};
+  }
+
+  /// Reads again what the titles stand for.
+  Future<void> recallSigns() async {
+    _signs = await _memory.recall();
+    if (!isClosed) _compareAgain();
+  }
+
+  void _compareAgain() {
+    for (final open in _months.values) {
+      open.controller.compareAgain();
+    }
+  }
 
   CustomCalendarController openMonth(DateTime month) {
     final open = _months.putIfAbsent(
       DateTime(month.year, month.month),
       () => _OpenMonth(
-        CustomCalendarController(DateTime(month.year, month.month))..init(),
+        CustomCalendarController(
+          DateTime(month.year, month.month),
+          repeats: _dutiesAmong,
+        )..init(),
       ),
     );
     open.users++;
@@ -185,6 +233,7 @@ class DutySpaceController extends GetxController {
   void onClose() {
     DutySyncService.current?.onNews = null;
     _lifecycle.dispose();
+    unawaited(_rosterChanges.cancel());
     deviceCalendar.close();
     for (final open in _months.values) {
       open.controller.dispose();

@@ -9,12 +9,16 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 /// when it is. Nothing else about it is looked at.
 class CalendarNote {
   const CalendarNote({
+    this.id = '',
     required this.title,
     required this.firstDay,
     required this.lastDay,
     this.calendar = '',
     this.isLong = true,
   });
+
+  /// Tells it from the others.
+  final String id;
 
   final String title;
 
@@ -224,6 +228,46 @@ class DutyNotes {
       for (final person in people)
         if (find(person) case final found when found.duties.isNotEmpty)
           (calendars: person, notes: found),
+    ];
+  }
+
+  /// Those of [notes] that say what is in [roster] anyway, as with somebody
+  /// who keeps their duties in the phone's calendar as well. What another
+  /// person wrote there is not among them, not even for the days on which both
+  /// are on the same duty.
+  static List<CalendarNote> repeating(
+    DutyRoster roster,
+    Iterable<CalendarNote> notes, {
+    KnownSigns known = const KnownSigns(),
+  }) {
+    bool isSame(DateTime day, NotedDuty duty) =>
+        duty.meaning != null &&
+        duty.meaning!.typeId == roster.dayOf(day).typeId;
+    bool isOwner(DutyNotes notes) {
+      final same = notes.duties.entries.where((duty) {
+        return isSame(duty.key, duty.value);
+      }).length;
+      final other = notes.duties.keys.where((day) {
+        return roster.dayOf(day).typeId != null;
+      }).length;
+      return same >= 3 && same * 5 >= other * 4;
+    }
+
+    final people = byPerson(notes, types: roster.types.values, known: known);
+    return [
+      for (final (:calendars, notes: found) in people)
+        if (isOwner(found))
+          for (final note in notes)
+            if (calendars.contains(note.calendar) &&
+                _daysOf(note).every(
+                  (day) => (found._noted[day] ?? const []).any(
+                    (duty) =>
+                        duty.title.toUpperCase() ==
+                            bareTitle(note.title).toUpperCase() &&
+                        isSame(day, duty),
+                  ),
+                ))
+              note,
     ];
   }
 

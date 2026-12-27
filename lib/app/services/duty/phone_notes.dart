@@ -50,6 +50,7 @@ class PhoneNotes {
           )
         : first;
     return CalendarNote(
+      id: event.instanceId,
       title: event.title,
       firstDay: first,
       lastDay: last.isBefore(first) ? first : last,

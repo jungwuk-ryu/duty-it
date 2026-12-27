@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/calendar_notes.dart';
+import '../../../helpers/duty_rosters.dart';
 
 void main() {
   final types = DutyRoster.empty.usable;
@@ -378,6 +379,54 @@ void main() {
 
     test('nothing at all brings no month', () {
       expect(import([note('치과', 9)]).months, isEmpty);
+    });
+  });
+
+  group('what the roster says anyway', () {
+    final roster = dutyRoster('2026-12-01', full.split('').join(' '));
+
+    List<CalendarNote> repeating(
+      List<CalendarNote> notes, {
+      KnownSigns known = const KnownSigns(),
+    }) => DutyNotes.repeating(roster, notes, known: known);
+
+    test('is what somebody keeps in the phone as well', () {
+      final own = notesOf(december, full, {'D': '데이', 'E': '이브'});
+      expect(repeating([...own, note('치과', 9), note('저녁', 5)]), own);
+    });
+
+    test('is not a day on which the two differ', () {
+      final own = notesOf(december, full);
+      final changed = note('E', 1);
+      expect(repeating([changed, ...own.skip(1)]), own.skip(1));
+    });
+
+    test('is nothing of somebody else, whatever they are on', () {
+      final own = notesOf(december, full, {}, 'mine');
+      final theirs = notesOf(
+        december,
+        'EEDDDOONNNOODDDOOEEEOONNNOODDDO',
+        {},
+        'theirs',
+      );
+      expect(repeating([...own, ...theirs]), own);
+      expect(repeating(theirs), isEmpty);
+    });
+
+    test('goes by what a title was said to stand for', () {
+      final own = notesOf(december, full, {'N': 'NC'});
+      expect(repeating(own), isNot(own));
+      final known = const KnownSigns().learn([
+        (const WrittenSign('NC'), const SignAnswer.duty('N')),
+      ]);
+      expect(repeating(own, known: known), own);
+    });
+
+    test('is nothing as long as there is no roster', () {
+      expect(
+        DutyNotes.repeating(DutyRoster.empty, notesOf(december, full)),
+        isEmpty,
+      );
     });
   });
 }

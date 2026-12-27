@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
@@ -7,15 +8,21 @@ import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 /// One month of the calendar: what it marks, and which of its days is
 /// selected.
 class CustomCalendarController {
-  CustomCalendarController(this.calendarMonth);
+  CustomCalendarController(this.calendarMonth, {this._repeats});
 
   final DateTime calendarMonth;
+
+  /// Which of the device's events are there in another form where the month is
+  /// shown, by the IDs of their instances.
+  final Set<String> Function(List<dcp.Event> events)? _repeats;
+  Set<String> _repeated = const {};
 
   late final CalendarViewController _calendar =
       Get.find<CalendarViewController>();
@@ -81,6 +88,13 @@ class CustomCalendarController {
 
   void retry() => _load();
 
+  /// Follows a change in what the device's events are held against.
+  void compareAgain() {
+    final events = data.value?.deviceEvents ?? const [];
+    if (events.isEmpty || _repeats == null) return;
+    if (!setEquals(_repeats(events), _repeated)) _rebuild();
+  }
+
   void init() {
     _load();
     final deviceCalendar = Get.find<CalendarService>();
@@ -129,9 +143,12 @@ class CustomCalendarController {
 
   void _rebuild() {
     final loaded = data.value;
-    final all = loaded == null
-        ? const <CalendarEntry>[]
-        : _calendar.entriesFor(loaded);
+    _repeated = _repeats?.call(loaded?.deviceEvents ?? const []) ?? const {};
+    final all = [
+      if (loaded != null)
+        for (final entry in _calendar.entriesFor(loaded))
+          if (!_repeated.contains(entry.deviceEventId)) entry,
+    ];
     final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
     final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
     final days = <DateTime, List<CalendarEntry>>{};

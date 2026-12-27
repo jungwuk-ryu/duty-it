@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -19,6 +20,8 @@ Future<void> bringInDuties({
   final visit = ImportVisit(resumed: resumed, isForPhone: fromPhone);
   await Get.toNamed<void>(Routes.DUTY_IMPORT, arguments: visit);
   if (visit.result case final result?) {
+    // Something may have been learnt about the titles of the phone's calendar.
+    unawaited(Get.find<DutySpaceController>().recallSigns());
     _show(result);
   } else if (visit.left case final left?) {
     AppUtils.showSnackBar(

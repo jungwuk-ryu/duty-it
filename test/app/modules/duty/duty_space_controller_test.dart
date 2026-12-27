@@ -1,7 +1,9 @@
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/calendar_notes.dart';
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
 
@@ -148,5 +150,31 @@ void main() {
     }
     await tester.pump();
     expect(duty.space.deviceCalendar.isOn, isTrue);
+  });
+
+  test('a duty that is in the phone as well is there once', () async {
+    const letters = 'DDEEOONNNOO';
+    final duty = await DutySpaceFixture.open(ids: letters.split('').join(' '));
+    duty.calendar.data = CalendarMonthData(
+      deviceEvents: [
+        ...phoneEventsOf(DateTime(2026, 12), letters, names: {'D': '데이'}),
+        phoneEvent('치과', DateTime(2026, 12, 2), hours: '10:00-11:00'),
+      ],
+      settled: true,
+    );
+    final month = duty.space.openMonth(DateTime(2026, 12));
+    await pumpEventQueue();
+    expect(month.entries.map((entry) => entry.title), ['치과']);
+    expect(month.entriesOn(day(1)), isEmpty);
+
+    // It is something else than the roster says by now.
+    duty.store.setDuties({day(1): 'E'});
+    await pumpEventQueue();
+    expect(month.entriesOn(day(1)).single.title, '데이');
+    expect(month.entries, hasLength(2));
+    duty.store.setDuties({day(1): 'D'});
+    await pumpEventQueue();
+    expect(month.entriesOn(day(1)), isEmpty);
+    duty.space.closeMonth(month);
   });
 }
