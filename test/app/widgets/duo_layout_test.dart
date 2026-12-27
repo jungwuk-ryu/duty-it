@@ -364,7 +364,6 @@ void main() {
                   child: AdaptiveFilterRow(
                     children: [
                       CategoryTag(name: '전체', isSelected: true, onTap: () {}),
-                      const SizedBox(width: 8),
                       CategoryTag(name: '필터', isSelected: false, onTap: () {}),
                       CategoryTag(
                         name: '마감임박순',
