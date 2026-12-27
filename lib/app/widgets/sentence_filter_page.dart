@@ -200,8 +200,7 @@ class FilterResetButton extends StatelessWidget {
 /// Words of a [FilterSentence], and whether they were picked.
 typedef FilterPhrase = (String words, bool isPicked);
 
-/// The conditions in one sentence, as the list's headline has them, with what
-/// was picked in color.
+/// The conditions in one sentence, with what was picked in color.
 class FilterSentence extends StatelessWidget {
   const FilterSentence({
     super.key,

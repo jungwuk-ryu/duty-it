@@ -39,7 +39,6 @@ class ConditionHeadline extends StatelessWidget {
     required this.opening,
     required this.rest,
     this.trailing,
-    this.fontSize = 25,
   });
 
   /// The first line, whose parts follow each other without a space.
@@ -50,8 +49,8 @@ class ConditionHeadline extends StatelessWidget {
   /// the two do not fit.
   final Widget? trailing;
 
-  /// Smaller where another title is above it.
-  final double fontSize;
+  static const double _fontSize = 25;
+  static const double _lineHeight = 1.35;
 
   @override
   Widget build(BuildContext context) {
@@ -95,37 +94,34 @@ class ConditionHeadline extends StatelessWidget {
     );
   }
 
-  Widget _build(HeadlinePart part) {
-    final style = TextStyle(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -.7,
-      height: 1.35,
-    );
-    return part.onTap == null
-        ? _Words(part.text, style: style)
-        : _Condition(part, style: style);
-  }
+  static Widget _build(HeadlinePart part) =>
+      part.onTap == null ? _Words(part.text) : _Condition(part);
+
+  static TextStyle _style(Color color) => TextStyle(
+    color: color,
+    fontSize: _fontSize,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -.7,
+    height: _lineHeight,
+  );
 }
 
 /// The words between, which the sentence is read out with as a whole.
 class _Words extends StatelessWidget {
-  const _Words(this.text, {required this.style});
+  const _Words(this.text);
 
   final String text;
-  final TextStyle style;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: Text(text, style: style.copyWith(color: context.colors.text)),
+    child: Text(text, style: ConditionHeadline._style(context.colors.text)),
   );
 }
 
 class _Condition extends StatelessWidget {
-  const _Condition(this.part, {required this.style});
+  const _Condition(this.part);
 
   final HeadlinePart part;
-  final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -143,9 +139,7 @@ class _Condition extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap?.call();
         },
-        child: Container(
-          // Smaller words are as easy to hit.
-          constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -168,7 +162,7 @@ class _Condition extends StatelessWidget {
                   ),
                   child: Text(
                     AppUtils.keepWords(text),
-                    style: style.copyWith(color: color),
+                    style: ConditionHeadline._style(color),
                   ),
                 ),
               ),
