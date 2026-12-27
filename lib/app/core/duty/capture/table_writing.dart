@@ -1,0 +1,239 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:duty_it/app/core/duty/capture/capture_image.dart';
+import 'package:duty_it/app/core/duty/capture/capture_patches.dart';
+import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
+
+/// What is written in a cell of a table.
+class TableWriting {
+  const TableWriting(this.box, this.shape, this.ink, {this.tint = 0});
+
+  final CaptureBox box;
+  final CaptureShape shape;
+  final CaptureColor ink;
+
+  /// How much of it is in a colour and not in black, up to 1.
+  final double tint;
+
+  /// The lines of writing in [cell], from the top. A line of the table that
+  /// reaches into it is none, nor are the specks of a photo.
+  static List<TableWriting> linesIn(CaptureImage image, CaptureBox cell) {
+    final area = _inside(image, cell);
+    if (area == null) return const [];
+    final lines = <CaptureBox>[];
+    for (final part in sortedBy(area.parts, (part) => part.top)) {
+      final last = lines.lastOrNull;
+      if (last != null && part.top <= last.bottom) {
+        lines.last = _around(last, part);
+      } else {
+        lines.add(part);
+      }
+    }
+    // The bar over a letter, or the dot under it, belongs to it.
+    final height = lines.fold(0, (most, line) => math.max(most, line.height));
+    for (var i = lines.length - 1; i > 0; i--) {
+      if (lines[i].top - lines[i - 1].bottom > height * .28) continue;
+      if (math.min(lines[i].height, lines[i - 1].height) > height * .5) {
+        continue;
+      }
+      lines[i - 1] = _around(lines[i - 1], lines.removeAt(i));
+    }
+    return [for (final line in lines) _read(image, line, area.ground)];
+  }
+
+  /// All that is written in [cell]. Null where it is empty.
+  static TableWriting? inCell(CaptureImage image, CaptureBox cell) {
+    final area = _inside(image, cell);
+    if (area == null) return null;
+    return _read(image, area.parts.reduce(_around), area.ground);
+  }
+
+  static TableWriting _read(
+    CaptureImage image,
+    CaptureBox box,
+    CaptureColor ground,
+  ) {
+    final PatchWriting(box: own, :shape, :ink) = PatchWriting.on(
+      image,
+      box,
+      ground,
+    );
+    return TableWriting(
+      own,
+      shape,
+      ink ?? ground,
+      tint: _tintOf(image, own, ground),
+    );
+  }
+
+  /// Black takes as much of every colour from the paper it is on, whether that
+  /// is white or not.
+  static double _tintOf(
+    CaptureImage image,
+    CaptureBox box,
+    CaptureColor ground,
+  ) {
+    var strongest = 0.0;
+    for (var y = box.top; y < box.bottom; y++) {
+      for (var x = box.left; x < box.right; x++) {
+        strongest = math.max(strongest, image.contrast(x, y, ground));
+      }
+    }
+    var tinted = 0;
+    var all = 0;
+    for (var y = box.top; y < box.bottom; y++) {
+      for (var x = box.left; x < box.right; x++) {
+        if (image.contrast(x, y, ground) < strongest * .5) continue;
+        final at = (y * image.width + x) * 4;
+        final red = image.bytes[at] / math.max(1, ground.red);
+        final green = image.bytes[at + 1] / math.max(1, ground.green);
+        final blue = image.bytes[at + 2] / math.max(1, ground.blue);
+        final most = math.max(red, math.max(green, blue));
+        final least = math.min(red, math.min(green, blue));
+        all++;
+        if (most - least > (1 - least) * .35) tinted++;
+      }
+    }
+    return all == 0 ? 0 : tinted / all;
+  }
+
+  static CaptureBox _around(CaptureBox a, CaptureBox b) => CaptureBox(
+    math.min(a.left, b.left),
+    math.min(a.top, b.top),
+    math.max(a.right, b.right),
+    math.max(a.bottom, b.bottom),
+  );
+
+  static ({List<CaptureBox> parts, CaptureColor ground})? _inside(
+    CaptureImage image,
+    CaptureBox cell,
+  ) {
+    final box = CaptureBox(
+      cell.left + _edge,
+      cell.top + _edge,
+      cell.right - _edge,
+      cell.bottom - _edge,
+    );
+    if (box.width < 8 || box.height < 8) return null;
+    final ground = image.commonColor(box).color;
+    final light = math.max(ground.red, math.max(ground.green, ground.blue));
+    final ink = _Ink(image, box, ground);
+    // A ring drawn around faint writing hides it at first.
+    for (var i = 0; i < 3; i++) {
+      final strongest = ink.strongest;
+      if (strongest < math.max(8, light * .085)) return null;
+      final (:parts, :wasCleared) = ink.partsAbove(strongest * .4);
+      if (parts.isNotEmpty) return (parts: parts, ground: ground);
+      if (!wasCleared) return null;
+    }
+    return null;
+  }
+
+  /// How far the lines of the table reach into its cells.
+  static const _edge = 3;
+}
+
+/// How much each pixel of a cell differs from its ground.
+class _Ink {
+  _Ink(CaptureImage image, this._box, CaptureColor ground)
+    : _w = _box.width,
+      _h = _box.height,
+      _values = Float32List(_box.width * _box.height) {
+    for (var y = 0; y < _h; y++) {
+      for (var x = 0; x < _w; x++) {
+        _values[y * _w + x] = image.contrast(
+          x + _box.left,
+          y + _box.top,
+          ground,
+        );
+      }
+    }
+  }
+
+  final CaptureBox _box;
+  final int _w;
+  final int _h;
+  final Float32List _values;
+
+  /// Taken over nine pixels each, as the grain of a photo is as strong as faint
+  /// writing in one.
+  double get strongest {
+    var most = 0.0;
+    for (var y = 1; y + 1 < _h; y++) {
+      for (var x = 1; x + 1 < _w; x++) {
+        var sum = 0.0;
+        for (var v = y - 1; v <= y + 1; v++) {
+          for (var u = x - 1; u <= x + 1; u++) {
+            sum += _values[v * _w + u];
+          }
+        }
+        if (sum > most) most = sum;
+      }
+    }
+    return most / 9;
+  }
+
+  /// What is written, piece by piece. Clears away what came in from outside: a
+  /// line of the table, or a pen's.
+  ({List<CaptureBox> parts, bool wasCleared}) partsAbove(double least) {
+    final isSeen = Uint8List(_w * _h);
+    final parts = <CaptureBox>[];
+    var wasCleared = false;
+    for (var start = 0; start < _values.length; start++) {
+      if (isSeen[start] != 0 || _values[start] < least) continue;
+      var left = _w, top = _h, right = 0, bottom = 0;
+      final piece = [start];
+      isSeen[start] = 1;
+      for (var i = 0; i < piece.length; i++) {
+        final x = piece[i] % _w;
+        final y = piece[i] ~/ _w;
+        left = math.min(left, x);
+        right = math.max(right, x + 1);
+        top = math.min(top, y);
+        bottom = math.max(bottom, y + 1);
+        _around(piece[i], 1, (next) {
+          if (isSeen[next] != 0 || _values[next] < least) return;
+          isSeen[next] = 1;
+          piece.add(next);
+        });
+      }
+      if (piece.length < 6) continue;
+      // Writing stands in the middle, with room above or below it.
+      final isFromOutside =
+          (top == 0 || bottom == _h) && bottom - top <= 3 ||
+          (left == 0 || right == _w) && right - left <= 3 ||
+          top == 0 && bottom == _h ||
+          (top == 0 || bottom == _h || left == 0 || right == _w) &&
+              (bottom < _h * .3 || top > _h * .7);
+      if (isFromOutside) {
+        wasCleared = true;
+        for (final at in piece) {
+          _around(at, 2, (near) => _values[near] = 0);
+        }
+        continue;
+      }
+      parts.add(
+        CaptureBox(
+          _box.left + left,
+          _box.top + top,
+          _box.left + right,
+          _box.top + bottom,
+        ),
+      );
+    }
+    return (parts: parts, wasCleared: wasCleared);
+  }
+
+  void _around(int at, int reach, void Function(int near) use) {
+    final x = at % _w;
+    final y = at ~/ _w;
+    final bottom = math.min(_h - 1, y + reach);
+    final right = math.min(_w - 1, x + reach);
+    for (var v = math.max(0, y - reach); v <= bottom; v++) {
+      for (var u = math.max(0, x - reach); u <= right; u++) {
+        use(v * _w + u);
+      }
+    }
+  }
+}

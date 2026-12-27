@@ -189,7 +189,7 @@ class CaptureTitle {
       edge = math.min(edge, letter.left);
     }
     if (left == null || right == null) return null;
-    final word = _wordIn(
+    final word = wordIn(
       ink.image,
       left - 1.0,
       year.top - h * .4,
@@ -267,7 +267,7 @@ class CaptureTitle {
 
     final words = [
       for (final (from, to) in spans)
-        _wordIn(image, from, top + start - 1.0, to, top + end + 2.0),
+        wordIn(image, from, top + start - 1.0, to, top + end + 2.0),
     ];
     final read = words.nonNulls.length;
     if (read < 6) return null;
@@ -290,8 +290,8 @@ class CaptureTitle {
     return monday > sunday;
   }
 
-  /// The one word somewhere between the edges.
-  static CaptureShape? _wordIn(
+  /// The one word somewhere between the edges. Null where nothing is written.
+  static CaptureShape? wordIn(
     CaptureImage image,
     double left,
     double top,

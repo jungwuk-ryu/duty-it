@@ -44,21 +44,22 @@ class CaptureImage {
   CaptureImage(this.bytes, {required this.width, required this.height})
     : assert(bytes.length == width * height * 4);
 
-  /// Makes a picture of any size [captureWidth] wide. [premultiplied] are its
-  /// pixels as they come from the screen; what is see-through turns white.
+  /// Makes a picture of any size [columns] wide. [premultiplied] are its pixels
+  /// as they come from the screen; what is see-through turns white.
   factory CaptureImage.fit(
     Uint8List premultiplied, {
     required int width,
     required int height,
+    int columns = captureWidth,
   }) {
-    final rows = math.max(1, (height * captureWidth / width).round());
-    final (across, acrossFrom) = _weights(width, captureWidth);
+    final rows = math.max(1, (height * columns / width).round());
+    final (across, acrossFrom) = _weights(width, columns);
     final (down, downFrom) = _weights(height, rows);
 
     // Across first, only the three parts that are seen.
-    final narrow = Float32List(captureWidth * height * 3);
+    final narrow = Float32List(columns * height * 3);
     for (var y = 0, out = 0; y < height; y++) {
-      for (var x = 0; x < captureWidth; x++, out += 3) {
+      for (var x = 0; x < columns; x++, out += 3) {
         final weights = across[x];
         var at = (y * width + acrossFrom[x]) * 4;
         var r = 0.0, g = 0.0, b = 0.0;
@@ -74,8 +75,8 @@ class CaptureImage {
         narrow[out + 2] = b;
       }
     }
-    final bytes = Uint8List(captureWidth * rows * 4);
-    const line = captureWidth * 3;
+    final bytes = Uint8List(columns * rows * 4);
+    final line = columns * 3;
     for (var y = 0, out = 0; y < rows; y++) {
       final weights = down[y];
       final from = downFrom[y] * line;
@@ -94,7 +95,7 @@ class CaptureImage {
         bytes[out + 3] = 255;
       }
     }
-    return CaptureImage(bytes, width: captureWidth, height: rows);
+    return CaptureImage(bytes, width: columns, height: rows);
   }
 
   /// How much each of the [from] pixels in a line counts for each of the [to]
@@ -148,6 +149,27 @@ class CaptureImage {
 
   double contrast(int x, int y, CaptureColor ground) =>
       contrastAt((y * width + x) * 4, ground);
+
+  /// Puts the colour at a place between the pixels into [out], from byte [at]
+  /// on. White beyond the edges.
+  void sample(double x, double y, Uint8List out, int at) {
+    final left = (x - .5).floor();
+    final top = (y - .5).floor();
+    if (left < 0 || top < 0 || left + 1 >= width || top + 1 >= height) {
+      out.fillRange(at, at + 4, 255);
+      return;
+    }
+    final u = x - .5 - left;
+    final v = y - .5 - top;
+    final first = (top * width + left) * 4;
+    final below = first + width * 4;
+    for (var part = 0; part < 3; part++) {
+      final high = bytes[first + part] * (1 - u) + bytes[first + 4 + part] * u;
+      final low = bytes[below + part] * (1 - u) + bytes[below + 4 + part] * u;
+      out[at + part] = (high * (1 - v) + low * v).round();
+    }
+    out[at + 3] = 255;
+  }
 
   /// The colour most of [box] has, and how much of it that is. Looks at every
   /// [step]th pixel.

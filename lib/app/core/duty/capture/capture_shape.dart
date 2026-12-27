@@ -11,9 +11,9 @@ class CaptureShape {
   const CaptureShape(this.values, this.aspect);
 
   /// Measures what [ink] shows between the edges. The same letter lies on the
-  /// pixels a little differently each time it is drawn, so its edges are found
-  /// to a fraction of a pixel: one that is half covered is half as dark.
-  /// [ink] is asked one pixel beyond the edges, too.
+  /// pixels a little differently each time it is drawn, and a photo blurs it,
+  /// so its edges are taken to be where half of the ink is. [ink] is asked
+  /// beyond the edges, too.
   factory CaptureShape.of(InkAt ink, int left, int top, int right, int bottom) {
     double column(int x) {
       var most = 0.0;
@@ -31,10 +31,12 @@ class CaptureShape {
       return most;
     }
 
-    final x0 = left + 1 - column(left) - column(left - 1);
-    final x1 = right - 1 + column(right - 1) + column(right);
-    final y0 = top + 1 - row(top) - row(top - 1);
-    final y1 = bottom - 1 + row(bottom - 1) + row(bottom);
+    final x0 = _edge(column, left, right);
+    final x1 =
+        left + right - _edge((x) => column(left + right - 1 - x), left, right);
+    final y0 = _edge(row, top, bottom);
+    final y1 =
+        top + bottom - _edge((y) => row(top + bottom - 1 - y), top, bottom);
     final w = math.max(1.0, x1 - x0);
     final h = math.max(1.0, y1 - y0);
     final size = math.max(w / width, h / height);
@@ -58,6 +60,23 @@ class CaptureShape {
       }
     }
     return CaptureShape(_softened(values), w / h);
+  }
+
+  /// Where [ink] first reaches a half on the way from [from] to [to].
+  static double _edge(double Function(int at) ink, int from, int to) {
+    var before = ink(from - 1);
+    for (var at = from; at < to; at++) {
+      final own = ink(at);
+      if (own < .5) {
+        before = own;
+        continue;
+      }
+      // Between the middles of the two pixels.
+      return before >= .5
+          ? from - .5
+          : at - .5 + (.5 - before) / (own - before);
+    }
+    return from.toDouble();
   }
 
   /// All the ink between edges that may lie within pixels.

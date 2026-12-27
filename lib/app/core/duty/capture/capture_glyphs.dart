@@ -61,7 +61,7 @@ class CaptureGlyphs {
     for (final MapEntry(key: text, value: drawn) in masks.entries) {
       final shapes = words[text] = <CaptureShape>[];
       for (final mask in drawn) {
-        if (int.tryParse(text) case final digit?) {
+        if (int.tryParse(text) case final digit? when text.length == 1) {
           digits.add(_DigitShape.of(digit, mask));
         }
         final shape = CaptureShape.of(mask.at, 0, 0, mask.width, mask.height);

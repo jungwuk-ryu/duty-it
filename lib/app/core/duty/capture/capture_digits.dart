@@ -154,14 +154,21 @@ class CaptureDigit {
 
   int get height => bottom - top;
 
-  static List<CaptureDigit> read(CaptureInk ink, CaptureGlyphs glyphs) {
+  /// The digits among [ink]. Smaller ones than [least] are left out: what is
+  /// read on a whole calendar is no smaller than its dates.
+  static List<CaptureDigit> read(
+    CaptureInk ink,
+    CaptureGlyphs glyphs, {
+    double? least,
+  }) {
     final digits = <CaptureDigit>[];
+    final width = ink.image.width;
+    final lowest = least ?? width * .0095;
     for (final blob in ink.blobs) {
       final box = blob.box;
       final w = box.width;
       final h = box.height;
-      final width = ink.image.width;
-      if (h < width * .0095 || h > width * .075) continue;
+      if (h < lowest || h > width * .075) continue;
       if (w < h * .1 || w > h * 1.75 || blob.size < w * h * .14) continue;
       final get = _inkOf(ink, blob);
 

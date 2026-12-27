@@ -316,8 +316,10 @@ class CellPatches {
 
 /// The writing of a patch: what it looks like and its colour.
 class PatchWriting {
-  const PatchWriting(this.shape, this.ink);
+  const PatchWriting(this.shape, this.ink, {required this.box});
 
+  /// Where it is, without a frame drawn around it.
+  final CaptureBox box;
   final CaptureShape shape;
   final CaptureColor? ink;
 
@@ -379,6 +381,7 @@ class PatchWriting {
       }
     }
     if (x1 - x0 < 2 || y1 - y0 < 4) return null;
+    final box = CaptureBox(left + x0, top + y0, left + x1 + 1, top + y1 + 1);
     return PatchWriting(
       CaptureShape.of(
         (x, y) => x < 0 || y < 0 || x >= w || y >= h
@@ -391,9 +394,10 @@ class PatchWriting {
       ),
       _meanColor(
         image,
-        CaptureBox(left + x0, top + y0, left + x1 + 1, top + y1 + 1),
+        box,
         (x, y) => values[(y - top) * w + x - left] > strongest * .75,
       ),
+      box: box,
     );
   }
 
@@ -500,6 +504,7 @@ class PatchWriting {
     return PatchWriting(
       CaptureShape.of(ink, box.left, box.top, box.right, box.bottom),
       _meanColor(image, box, (x, y) => ink(x, y) > .78) ?? ground,
+      box: box,
     );
   }
 

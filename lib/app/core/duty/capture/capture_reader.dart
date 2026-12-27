@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/capture/capture_glyphs.dart';
 import 'package:duty_it/app/core/duty/capture/capture_grid.dart';
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_marks.dart';
+import 'package:duty_it/app/core/duty/capture/capture_months.dart';
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_patches.dart';
 import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
@@ -228,33 +229,28 @@ class CaptureReader {
     CaptureTitle title,
     bool? startsOnMonday,
     DateTime now,
-  ) {
-    final CaptureTitle(:year, :month, :likeness) = title;
-    final current = now.year * 12 + now.month - 1;
-    final scores = <DateTime, double>{};
-    for (var index = current + 12; index >= current - 60; index--) {
-      final first = DateTime.utc(index ~/ 12, index % 12 + 1);
-      // The picture names it, so the days of the week cannot be against it.
-      final isNamed = first.year == year && title.names(first.month);
-      if (index > current + 6 && !isNamed) continue;
-      if (DateTime.utc(first.year, first.month + 1, 0).day != length) continue;
+  ) => likelyMonths(
+    title,
+    now: now,
+    usual: -1,
+    fit: (first, {required isNamed}) {
+      if (daysOf(first) != length) return null;
       final weekday = first.weekday % 7;
+      double? best;
       for (final monday in [false, true]) {
+        // The picture names it, so the days of the week cannot be against it.
         final isAgainst = startsOnMonday != null && startsOnMonday != monday;
         if (isAgainst && !isNamed) continue;
         final column = monday ? (weekday + 6) % 7 : weekday;
         if (column != grid.firstColumn) continue;
-        var score = -(index - current + 1).abs() * .12;
-        if (index > current + 2) score -= 1.5;
-        if (monday && startsOnMonday == null) score -= 1.2;
-        if (year != null) score += year == first.year ? 6 : -2;
-        if (month != null) score += month == first.month ? 5 : -1.5;
-        if (likeness != null) score += 20 * likeness[first.month - 1] - 10;
-        scores[first] = math.max(scores[first] ?? -100, score);
+        best = math.max(
+          best ?? -100,
+          monday && startsOnMonday == null ? -1.2 : 0,
+        );
       }
-    }
-    return sortedBy(scores.keys, (first) => -scores[first]!);
-  }
+      return best;
+    },
+  );
 
   static List<CaptureCell> _cells(
     CaptureGrid grid,
