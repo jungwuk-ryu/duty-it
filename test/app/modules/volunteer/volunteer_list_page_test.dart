@@ -72,7 +72,7 @@ class _Server extends FakeVolunteerServer {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,

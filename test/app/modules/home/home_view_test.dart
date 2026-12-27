@@ -91,7 +91,7 @@ class _Api extends ApiClient {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
@@ -101,8 +101,8 @@ class _Api extends ApiClient {
     if (isDown) return RequestFail(null);
     return RequestSuccess(
       EventsResponse(
-        // The one event takes no applications.
-        events: finished || recruitingOnly
+        // The one event has closed.
+        events: finished || withoutClosed
             ? const []
             : const [Event(id: 1, title: '간호 리더십 세미나')],
         pageInfo: const EventsPageInfo(
@@ -278,7 +278,7 @@ void main() {
     for (final (filter, chips) in [
       (const SearchFilter(), 0),
       // The switch shows this one.
-      (const SearchFilter(recruitment: RecruitmentFilter.open), 0),
+      (const SearchFilter(recruitment: RecruitmentFilter.withoutClosed), 0),
       (const SearchFilter(showEnded: false), 1),
       (
         const SearchFilter(
@@ -297,8 +297,8 @@ void main() {
         reason: '${filter.toJson()}',
       );
       expect(
-        tester.getSemantics(find.bySemanticsLabel('신청할 수 있는 행사만')),
-        isSemantics(isToggled: filter.onlyRecruiting, hasTapAction: true),
+        tester.getSemantics(find.bySemanticsLabel('모집이 끝난 행사 제외')),
+        isSemantics(isToggled: filter.withoutClosed, hasTapAction: true),
       );
     }
     semantics.dispose();
@@ -308,7 +308,7 @@ void main() {
     tester,
   ) async {
     await pumpHome(tester);
-    await tester.tap(find.text('신청 가능'));
+    await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
     expect(find.text('간호 리더십 세미나'), findsNothing);
     expect(findText('조건에 맞는 행사가 없어요'), findsOneWidget);
@@ -317,7 +317,7 @@ void main() {
     expect(find.text('간호 리더십 세미나'), findsOneWidget);
 
     // As are those a search was kept to.
-    await tester.tap(find.text('신청 가능'));
+    await tester.tap(find.text('마감 제외'));
     await tester.enterText(find.byType(TextField), '리더십');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();

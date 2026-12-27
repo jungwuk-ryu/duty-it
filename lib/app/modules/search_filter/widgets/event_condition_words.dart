@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 
 /// The events lists' conditions in words.
 abstract final class EventConditionWords {
-  /// What the events lists are kept to now, but for whether an event is open
-  /// for applications: a switch above them holds that.
+  /// What the events lists are kept to now, but for leaving out those that
+  /// closed: a switch above them holds that.
   static List<FilterCondition<SearchFilter>> conditions(
     SearchFilterService service,
   ) {
@@ -49,8 +49,8 @@ abstract final class EventConditionWords {
             recruitmentDateTo: null,
           ),
         ),
-      // None that are open for applications have ended.
-      if (!filter.showEnded && !filter.onlyRecruiting)
+      // Without those that closed, none that ended are left.
+      if (!filter.showEnded && !filter.withoutClosed)
         FilterCondition(
           name: '종료된 행사',
           label: '종료된 행사 안 보기',

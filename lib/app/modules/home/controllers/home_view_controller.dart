@@ -507,7 +507,7 @@ class HomeViewController extends GetxController {
             searchKeyword: query.isEmpty ? null : query,
             hostId: hostId,
             types: types,
-            recruitingOnly: filter.onlyRecruiting,
+            withoutClosed: filter.withoutClosed,
             eventDateFrom: filter.eventDateFrom,
             eventDateTo: filter.eventDateTo,
             recruitmentDateFrom: filter.effectiveRecruitmentFrom,

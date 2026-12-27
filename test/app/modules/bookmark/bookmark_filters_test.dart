@@ -71,8 +71,8 @@ class _Main extends GetxController implements MainViewController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Has an event that takes no applications and two postings, of which one
-/// tells its shifts.
+/// Has an event that has closed and two postings, of which one tells its
+/// shifts.
 class _Api extends ApiClient {
   @override
   void onInit() {}
@@ -87,14 +87,14 @@ class _Api extends ApiClient {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
   }) async => RequestSuccess(
     EventsResponse(
-      events: finished || recruitingOnly
+      events: finished || withoutClosed
           ? const []
           : const [Event(id: 1, title: '간호 리더십 세미나', isBookmarked: true)],
       pageInfo: const EventsPageInfo(
@@ -292,7 +292,7 @@ void main() {
     tester,
   ) async {
     await show(tester, BookmarkContentTab.event);
-    await tester.tap(find.text('신청 가능'));
+    await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
     expect(find.text('간호 리더십 세미나'), findsNothing);
     expect(findText('조건에 맞는 북마크가 없어요'), findsOneWidget);

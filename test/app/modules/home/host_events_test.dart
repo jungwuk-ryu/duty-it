@@ -84,7 +84,7 @@ class _Api extends ApiClient {
           bool finished,
           EventTypeQuery types,
           String? cursor,
-          bool recruitingOnly,
+          bool withoutClosed,
           (DateTime?, DateTime?, DateTime?, DateTime?) dates,
         })
       >[];
@@ -112,7 +112,7 @@ class _Api extends ApiClient {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
@@ -125,7 +125,7 @@ class _Api extends ApiClient {
       finished: finished,
       types: types,
       cursor: cursor,
-      recruitingOnly: recruitingOnly,
+      withoutClosed: withoutClosed,
       dates: (
         eventDateFrom,
         eventDateTo,
@@ -532,7 +532,7 @@ void main() {
     );
   });
 
-  test('open applications do not enter finished pagination or reuse a general cached page', () async {
+  test('events without those that closed neither go on to the finished ones nor reuse the general cached page', () async {
     await HomeViewCache().saveEvents(
       null,
       const EventsResponse(
@@ -542,12 +542,12 @@ void main() {
     );
     controller.loadEventListFromCache = true;
     filters.updateFilter(
-      const SearchFilter(recruitment: RecruitmentFilter.open),
+      const SearchFilter(recruitment: RecruitmentFilter.withoutClosed),
     );
     final load = controller.fetchNextPage(clearPage: true);
     await pumpEventQueue();
     expect(controller.pagingState.pages, isNull);
-    expect(api.requests.single.recruitingOnly, isTrue);
+    expect(api.requests.single.withoutClosed, isTrue);
     expect(api.requests.single.finished, isFalse);
     api.complete(0, [const Event(id: 1)]);
     await load;

@@ -29,6 +29,7 @@ import 'package:duty_it/app/modules/login/models/login_result.dart';
 import 'package:duty_it/app/core/models/server_fail.dart';
 import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
@@ -681,6 +682,9 @@ class ApiClient extends GetConnect {
   // ---------- Event ----------
 
   /// 행사 목록 조회 (/v2/events) - GET
+  ///
+  /// [withoutClosed] 는 모집이 끝난 행사를 뺀다. 모집이 아직 시작되지 않았거나
+  /// 모집 날짜를 모르는 행사는 남는다.
   Future<RequestResult<EventsResponse>> getEvents({
     String? cursor,
     bool finished = false,
@@ -690,37 +694,60 @@ class ApiClient extends GetConnect {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
   }) async {
-    final query = Uri(
-      queryParameters: {
-        'bookmarked': bookmarked.toString(),
-        'size': size.toString(),
-        'field': field,
-        if (recruitingOnly)
-          'status': 'RECRUITING'
-        else
+    Future<RequestResult<EventsResponse>> page(String? cursor) {
+      final openFrom = withoutClosed ? kstToday() : recruitmentDateFrom;
+      final query = Uri(
+        queryParameters: {
+          'bookmarked': bookmarked.toString(),
+          'size': size.toString(),
+          'field': field,
           'statusGroup': finished ? 'FINISHED' : 'ACTIVE',
-        if (cursor != null) 'cursor': cursor,
-        if (types.codes.isNotEmpty) types.parameter: types.codes,
-        if (hostId != null) 'hostId': hostId.toString(),
-        if (searchKeyword != null) 'searchKeyword': searchKeyword,
-        if (eventDateFrom != null)
-          'eventDateFrom': AppUtils.formatIsoDate(eventDateFrom),
-        if (eventDateTo != null)
-          'eventDateTo': AppUtils.formatIsoDate(eventDateTo),
-        if (recruitmentDateFrom != null)
-          'recruitmentDateFrom': AppUtils.formatIsoDate(recruitmentDateFrom),
-        if (recruitmentDateTo != null)
-          'recruitmentDateTo': AppUtils.formatIsoDate(recruitmentDateTo),
-      },
-    ).query;
+          if (cursor != null) 'cursor': cursor,
+          if (types.codes.isNotEmpty) types.parameter: types.codes,
+          if (hostId != null) 'hostId': hostId.toString(),
+          if (searchKeyword != null) 'searchKeyword': searchKeyword,
+          if (eventDateFrom != null)
+            'eventDateFrom': AppUtils.formatIsoDate(eventDateFrom),
+          if (eventDateTo != null)
+            'eventDateTo': AppUtils.formatIsoDate(eventDateTo),
+          if (openFrom != null)
+            'recruitmentDateFrom': AppUtils.formatIsoDate(openFrom),
+          if (recruitmentDateTo != null)
+            'recruitmentDateTo': AppUtils.formatIsoDate(recruitmentDateTo),
+        },
+      ).query;
+      return getEventsByUrl('/v2/events?$query');
+    }
 
-    return await getEventsByUrl('/v2/events?$query');
+    if (!withoutClosed) return page(cursor);
+
+    // The server goes by whole days, so what closed earlier today still comes
+    // and is left out here. A page that empties gives way to the next one: a
+    // list cannot go on from an empty page.
+    final asked = {cursor};
+    while (true) {
+      final result = await page(cursor);
+      if (result is! RequestSuccess<EventsResponse>) return result;
+      final response = result.data;
+      final events = [
+        for (final event in response.events)
+          if (!event.isClosed()) event,
+      ];
+      if (events.isEmpty && response.pageInfo.hasNext) {
+        cursor = response.pageInfo.nextCursor;
+        if (asked.add(cursor)) continue;
+      }
+      return RequestSuccess(
+        response.copyWith(events: events),
+        guestFallback: result.guestFallback,
+      );
+    }
   }
 
   Future<RequestResult<EventsResponse>> getEventsByUrl(String url) async {

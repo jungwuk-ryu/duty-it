@@ -23,7 +23,7 @@ class SearchFilterView extends GetView<SearchFilterViewController> {
           const SearchFilterEventDatesSection(),
           const SearchFilterCategorySection(),
           const SearchFilterHostSection(),
-          if (controller.recruitment != RecruitmentFilter.open)
+          if (controller.recruitment != RecruitmentFilter.withoutClosed)
             const SearchFilterEndedEventSection(),
         ],
         onApply: controller.onApplyButtonClicked,

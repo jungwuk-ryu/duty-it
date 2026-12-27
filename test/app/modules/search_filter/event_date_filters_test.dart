@@ -48,7 +48,7 @@ void main() {
     expect(service.filter, const SearchFilter());
     controller.recruitmentDateFrom = DateTime(2026, 11, 11);
     expect(controller.canApply, isFalse);
-    controller.recruitment = RecruitmentFilter.open;
+    controller.recruitment = RecruitmentFilter.withoutClosed;
     expect(controller.canApply, isTrue);
     controller.onResetSettingsButtonClicked();
     expect(controller.recruitment, RecruitmentFilter.all);
@@ -75,11 +75,11 @@ void main() {
       await tester.pumpAndSettle();
       controller.recruitment = RecruitmentFilter.dateRange;
       controller.recruitmentDateFrom = DateTime(2026, 11, 1);
-      controller.recruitment = RecruitmentFilter.open;
+      controller.recruitment = RecruitmentFilter.withoutClosed;
       await tester.pumpAndSettle();
       await tester.tap(find.text('필터 적용'));
       await tester.pumpAndSettle();
-      expect(service.filter.recruitment, RecruitmentFilter.open);
+      expect(service.filter.recruitment, RecruitmentFilter.withoutClosed);
       expect(service.filter.recruitmentDateFrom, isNull);
       expect(service.filter.showEnded, isTrue); // Retained for other modes.
       expect(service.filter.includeFinished, isFalse);
@@ -90,7 +90,7 @@ void main() {
       await tester.tap(find.byTooltip('뒤로 가기'));
       await tester.pumpAndSettle();
       expect(service.filter.eventDateFrom, isNull);
-      expect(service.filter.recruitment, RecruitmentFilter.open);
+      expect(service.filter.recruitment, RecruitmentFilter.withoutClosed);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -139,10 +139,10 @@ void main() {
               home: const SearchFilterView(),
             ),
           );
-          await tester.tap(find.text('신청 가능'));
+          await tester.tap(find.text('마감 제외'));
           await tester.pumpAndSettle();
-          expect(controller.recruitment, RecruitmentFilter.open);
-          expect(find.text('현재 모집 중인 행사만 보여드려요.'), findsOneWidget);
+          expect(controller.recruitment, RecruitmentFilter.withoutClosed);
+          expect(find.textContaining('모집이 끝난 행사는 빼고 보여드려요.'), findsOneWidget);
           expect(find.text('종료된 행사'), findsNothing);
           await tester.tap(find.text('기간 지정'));
           await tester.pumpAndSettle();
@@ -254,7 +254,7 @@ void main() {
         host: const Host(id: 7, name: '주최'),
         typeCodes: {'VOLUNTEER'},
         eventDateFrom: eventFrom,
-        recruitment: RecruitmentFilter.open,
+        recruitment: RecruitmentFilter.withoutClosed,
       ),
     );
     await tester.pumpWidget(
@@ -267,7 +267,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('신청 가능'));
+    await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
     expect(service.filter.recruitment, RecruitmentFilter.all);
     expect(service.filter.eventDateFrom, eventFrom);
@@ -287,10 +287,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('모집 2026.11.01부터'), findsOneWidget);
-    await tester.tap(find.text('신청 가능'));
+    await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
     expect(find.text('모집 2026.11.01부터'), findsNothing);
-    expect(service.filter.recruitment, RecruitmentFilter.open);
+    expect(service.filter.recruitment, RecruitmentFilter.withoutClosed);
     expect(service.filter.recruitmentDateFrom, isNull);
     expect(service.filter.host?.id, 7);
     expect(tester.takeException(), isNull);

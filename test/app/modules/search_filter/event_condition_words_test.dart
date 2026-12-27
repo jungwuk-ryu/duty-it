@@ -55,7 +55,7 @@ void main() {
       // Then none that ended are left to leave out, nor is a period asked for.
       (
         SearchFilter(
-          recruitment: RecruitmentFilter.open,
+          recruitment: RecruitmentFilter.withoutClosed,
           recruitmentDateFrom: from,
           showEnded: false,
         ),

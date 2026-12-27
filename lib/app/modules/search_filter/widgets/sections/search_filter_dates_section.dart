@@ -31,11 +31,16 @@ class SearchFilterRecruitmentSection extends SearchFilterSection {
               ),
           ],
         ),
-        if (mode == RecruitmentFilter.open) ...[
+        if (mode == RecruitmentFilter.withoutClosed) ...[
           const SizedBox(height: 10),
           Text(
-            '현재 모집 중인 행사만 보여드려요.',
-            style: TextStyle(color: context.colors.muted, fontSize: 12),
+            '모집이 끝난 행사는 빼고 보여드려요. '
+            '마감일을 알 수 없는 행사는 시작하기 전까지 나와요.',
+            style: TextStyle(
+              color: context.colors.muted,
+              fontSize: 12,
+              height: 1.5,
+            ),
           ),
         ],
         if (mode == RecruitmentFilter.dateRange) ...[

@@ -474,7 +474,7 @@ class BookmarkViewController extends GetxController {
           searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
           hostId: filter.host?.id,
           types: types,
-          recruitingOnly: filter.onlyRecruiting,
+          withoutClosed: filter.withoutClosed,
           eventDateFrom: filter.eventDateFrom,
           eventDateTo: filter.eventDateTo,
           recruitmentDateFrom: filter.effectiveRecruitmentFrom,

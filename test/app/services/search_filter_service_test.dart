@@ -141,7 +141,7 @@ void main() {
       expect(service.filter, const SearchFilter());
       expect(service.hasFilterChanges(), isFalse);
       service.updateFilter(
-        const SearchFilter(recruitment: RecruitmentFilter.open),
+        const SearchFilter(recruitment: RecruitmentFilter.withoutClosed),
       );
       expect(service.hasFilterChanges(), isTrue);
       expect(service.filter.includeFinished, isFalse);
@@ -182,6 +182,15 @@ void main() {
     },
   );
 
+  test('a choice of 신청 가능 becomes the one that took its place', () async {
+    final box = LocalBox(SearchFilterService.storageBoxName);
+    await box.write('filter', {'recruitment': 'open'});
+    final service = Get.put(SearchFilterService());
+    expect(service.filter.recruitment, RecruitmentFilter.withoutClosed);
+    // An earlier version still reads what is saved now.
+    expect(service.filter.toJson()['recruitment'], 'open');
+  });
+
   test('invalid dates and hosts leave other filter choices intact', () async {
     final box = LocalBox(SearchFilterService.storageBoxName);
     final saved = {
@@ -197,7 +206,7 @@ void main() {
     expect(service.filter.eventDateTo, DateTime(2026, 12, 1));
     expect(service.filter.host, isNull);
     expect(service.filter.typeCodes, {'SEMINAR'});
-    expect(service.filter.recruitment, RecruitmentFilter.open);
+    expect(service.filter.recruitment, RecruitmentFilter.withoutClosed);
     expect(box.read('filter'), saved);
   });
 }

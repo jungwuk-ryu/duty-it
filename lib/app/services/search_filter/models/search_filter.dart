@@ -8,7 +8,11 @@ part 'search_filter.g.dart';
 
 enum RecruitmentFilter {
   all('전체'),
-  open('신청 가능'),
+
+  /// Saved under the name of the choice it replaced, "신청 가능", so that whoever
+  /// made that one keeps the closest to it.
+  @JsonValue('open')
+  withoutClosed('마감 제외'),
   dateRange('기간 지정');
 
   const RecruitmentFilter(this.label);
@@ -35,19 +39,22 @@ abstract class SearchFilter with _$SearchFilter {
     DateTime? recruitmentDateTo,
   }) = _SearchFilter;
 
-  bool get onlyRecruiting => recruitment == RecruitmentFilter.open;
-  bool get includeFinished => showEnded && !onlyRecruiting;
+  bool get withoutClosed => recruitment == RecruitmentFilter.withoutClosed;
+
+  /// An event that has ended has closed as well.
+  bool get includeFinished => showEnded && !withoutClosed;
   DateTime? get effectiveRecruitmentFrom =>
       recruitment == RecruitmentFilter.dateRange ? recruitmentDateFrom : null;
   DateTime? get effectiveRecruitmentTo =>
       recruitment == RecruitmentFilter.dateRange ? recruitmentDateTo : null;
 
-  /// Kept to the events open for applications, or no longer. A period picked
-  /// for that gives way, since only one of the two can be asked for.
-  SearchFilter togglingOnlyRecruiting() => copyWith(
-    recruitment: onlyRecruiting
+  /// Without the events that take no more applications, or with them again. A
+  /// period picked for applications gives way, since only one of the two can be
+  /// asked for.
+  SearchFilter togglingClosed() => copyWith(
+    recruitment: withoutClosed
         ? RecruitmentFilter.all
-        : RecruitmentFilter.open,
+        : RecruitmentFilter.withoutClosed,
     recruitmentDateFrom: null,
     recruitmentDateTo: null,
   );

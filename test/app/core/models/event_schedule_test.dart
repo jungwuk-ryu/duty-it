@@ -39,4 +39,47 @@ void main() {
       expect(const Event(id: 1).finishesAt, isNull);
     },
   );
+
+  group('an event has closed', () {
+    // 12:00 on December 28 in Korea.
+    final now = DateTime.utc(2026, 12, 28, 3);
+    bool isClosed({String? from, String? until, String? start}) =>
+        Event.fromJson({
+          'id': 1,
+          'recruitmentStartAt': from,
+          'recruitmentEndAt': until,
+          'startAt': start,
+        }).isClosed(now: now);
+
+    test('from its deadline on', () {
+      const start = '2027-01-04T09:00:00';
+      expect(isClosed(until: '2026-12-28T12:01:00', start: start), isFalse);
+      expect(isClosed(until: '2026-12-28T12:00:00', start: start), isTrue);
+      expect(isClosed(until: '2026-12-28T09:00:00'), isTrue);
+    });
+
+    test('from the day after a deadline that names only its day', () {
+      expect(isClosed(until: '2026-12-28T00:00:00'), isFalse);
+      expect(isClosed(until: '2026-12-28T23:59:00'), isFalse);
+      expect(isClosed(until: '2026-12-27T00:00:00'), isTrue);
+      expect(isClosed(until: '2026-12-27T23:59:00'), isTrue);
+    });
+
+    test('from its start on when it has no deadline', () {
+      expect(isClosed(start: '2026-12-28T14:00:00'), isFalse);
+      expect(isClosed(start: '2026-12-28T10:00:00'), isTrue);
+      // One that does not say when it starts that day may still take some.
+      expect(isClosed(start: '2026-12-28T00:00:00'), isFalse);
+      expect(isClosed(start: '2026-12-27T00:00:00'), isTrue);
+    });
+
+    test('not before it opens, nor while nobody can tell', () {
+      expect(isClosed(from: '2027-01-02T09:00:00'), isFalse);
+      expect(
+        isClosed(from: '2027-01-02T09:00:00', start: '2027-01-10T09:00:00'),
+        isFalse,
+      );
+      expect(isClosed(), isFalse);
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/event_condition_words.dart';
+import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/widgets/filter_condition_chips.dart';
@@ -29,11 +30,10 @@ class EventFilterControls extends StatelessWidget {
         AdaptiveFilterRow(
           children: [
             FilterSwitch(
-              label: '신청 가능',
-              spoken: '신청할 수 있는 행사만',
-              isOn: filter.onlyRecruiting,
-              onTap: () =>
-                  service.updateFilter(filter.togglingOnlyRecruiting()),
+              label: RecruitmentFilter.withoutClosed.label,
+              spoken: '모집이 끝난 행사 제외',
+              isOn: filter.withoutClosed,
+              onTap: () => service.updateFilter(filter.togglingClosed()),
             ),
             SortMenu(
               selected: sort,
