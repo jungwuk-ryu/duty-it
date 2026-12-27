@@ -7,32 +7,47 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 
+/// One place in a [MainTabBar], drawn with an asset or a symbol.
+class MainTab {
+  const MainTab({required this.label, this.icon, this.symbol})
+    : assert((icon == null) != (symbol == null));
+
+  final String label;
+  final String? icon;
+  final IconData? symbol;
+}
+
 final mainTabs = [
-  (label: '행사', icon: Assets.icons.paper.path),
-  (label: '채용', icon: Assets.icons.job.path),
-  (label: '북마크', icon: Assets.icons.bookmark.path),
-  (label: '캘린더', icon: Assets.icons.calendar.path),
+  MainTab(label: '행사', icon: Assets.icons.paper.path),
+  MainTab(label: '채용', icon: Assets.icons.job.path),
+  MainTab(label: '북마크', icon: Assets.icons.bookmark.path),
+  MainTab(label: '캘린더', icon: Assets.icons.calendar.path),
 ];
 
 class MainTabIcon extends StatelessWidget {
-  const MainTabIcon({super.key, required this.index, required this.color});
+  const MainTabIcon({super.key, required this.tab, required this.color});
 
-  final int index;
+  final MainTab tab;
   final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return AppAssetIcon(asset: mainTabs[index].icon, color: color);
-  }
+  Widget build(BuildContext context) => switch (tab) {
+    MainTab(:final icon?) => AppAssetIcon(asset: icon, color: color),
+    MainTab(:final symbol) => Icon(symbol, size: 21, color: color),
+  };
 }
 
 class MainTabBar extends StatefulWidget {
-  const MainTabBar({
+  MainTabBar({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
     this.axis = Axis.horizontal,
-  });
+    List<MainTab>? tabs,
+  }) : tabs = tabs ?? mainTabs;
+
+  /// The app's own four, or the ones of a place inside it.
+  final List<MainTab> tabs;
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -46,10 +61,12 @@ class _MainTabBarState extends State<MainTabBar> {
   int? _pressed;
   double? _dragPosition;
 
+  int get _count => widget.tabs.length;
+
   @override
   void didUpdateWidget(MainTabBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.axis != widget.axis) {
+    if (oldWidget.axis != widget.axis || oldWidget.tabs.length != _count) {
       _pressed = null;
       _dragPosition = null;
     }
@@ -92,8 +109,10 @@ class _MainTabBarState extends State<MainTabBar> {
             builder: (context, constraints) {
               double slotAt(double x) {
                 final offset = rtl ? constraints.maxWidth - x : x;
-                return (offset * mainTabs.length / constraints.maxWidth - 0.5)
-                    .clamp(0.0, mainTabs.length - 1.0);
+                return (offset * _count / constraints.maxWidth - 0.5).clamp(
+                  0.0,
+                  _count - 1.0,
+                );
               }
 
               return Listener(
@@ -144,7 +163,7 @@ class _MainTabBarState extends State<MainTabBar> {
                               ? CrossAxisAlignment.stretch
                               : CrossAxisAlignment.center,
                           children: [
-                            for (var i = 0; i < mainTabs.length; i++)
+                            for (var i = 0; i < _count; i++)
                               Expanded(
                                 child: _tab(
                                   context,
@@ -173,7 +192,7 @@ class _MainTabBarState extends State<MainTabBar> {
           64.0,
           double.infinity,
         );
-    return SizedBox(height: slotHeight * mainTabs.length + 8, child: bar);
+    return SizedBox(height: slotHeight * _count + 8, child: bar);
   }
 
   Widget _selectionLens({
@@ -185,11 +204,11 @@ class _MainTabBarState extends State<MainTabBar> {
     duration: travel,
     curve: Curves.easeOutCubic,
     alignment: widget.axis == Axis.vertical
-        ? Alignment(0, 2 * position / (mainTabs.length - 1) - 1)
-        : AlignmentDirectional(2 * position / (mainTabs.length - 1) - 1, 0),
+        ? Alignment(0, 2 * position / (_count - 1) - 1)
+        : AlignmentDirectional(2 * position / (_count - 1) - 1, 0),
     child: FractionallySizedBox(
-      widthFactor: widget.axis == Axis.vertical ? 1 : 1 / mainTabs.length,
-      heightFactor: widget.axis == Axis.vertical ? 1 / mainTabs.length : 1,
+      widthFactor: widget.axis == Axis.vertical ? 1 : 1 / _count,
+      heightFactor: widget.axis == Axis.vertical ? 1 / _count : 1,
       child: AnimatedScale(
         scale: touching && feedback != Duration.zero ? 1.035 : 1,
         duration: feedback,
@@ -213,7 +232,7 @@ class _MainTabBarState extends State<MainTabBar> {
       role: SemanticsRole.tab,
       selected: i == widget.selectedIndex,
       hint: MaterialLocalizations.of(context)
-          .tabLabel(tabIndex: i + 1, tabCount: mainTabs.length),
+          .tabLabel(tabIndex: i + 1, tabCount: _count),
       child: InkWell(
         customBorder: const StadiumBorder(),
         splashFactory: NoSplash.splashFactory,
@@ -242,13 +261,13 @@ class _MainTabBarState extends State<MainTabBar> {
                   duration: feedback,
                   scale: lifted && feedback != Duration.zero ? 1.1 : 1,
                   child: MainTabIcon(
-                    index: i,
+                    tab: widget.tabs[i],
                     color: color ?? context.colors.secondaryText,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  mainTabs[i].label,
+                  widget.tabs[i].label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
