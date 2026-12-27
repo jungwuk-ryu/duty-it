@@ -1,9 +1,9 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
-import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_scene.dart';
-import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/question_page.dart';
 import 'package:flutter/material.dart';
@@ -28,26 +28,17 @@ class ImportStart extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(() {
     final problem = controller.problem.value;
-    final months = controller.import?.months;
+    final import = controller.import;
     return QuestionPage(
       title: '쓰던 달력에서 옮겨오기',
       question: '쓰던 달력에서 옮겨오기',
       note: '캡처 몇 장이면 지난달까지 한 번에 채워요',
       sectionGap: 20,
       sections: [
-        if (problem != null) _Problem(problem),
-        if (months != null)
-          SettingsCard(
-            child: SettingsTile(
-              icon: Icons.event_available_rounded,
-              title: '읽어 둔 달력이 있어요',
-              subtitle:
-                  '${_span([for (final month in months) month.month])}'
-                  ' · 이어서 확인해요',
-              trailing: const SettingsChevron(),
-              onTap: controller.resume,
-            ),
-          ),
+        if (problem != null)
+          ImportProblem(problem, icon: Icons.image_search_rounded),
+        if (import != null)
+          ImportResume(import: import, onTap: controller.resume),
         ImportScene(month: controller.currentMonth),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,6 +47,12 @@ class ImportStart extends StatelessWidget {
             for (final (index, (title, note)) in _steps.indexed)
               _Step(index + 1, title, note),
           ],
+        ),
+        RecordLink(
+          icon: Icons.edit_calendar_rounded,
+          title: '폰 캘린더에서 찾기',
+          note: '근무를 폰에 있는 캘린더에 적어 뒀다면',
+          onTap: controller.usePhone,
         ),
         Text(
           AppUtils.keepWords(_promise),
@@ -68,14 +65,9 @@ class ImportStart extends StatelessWidget {
         ),
       ],
       button: AppNormalButton(text: '캡처 고르기', onTap: controller.pick),
-      onBack: AppUtils.back,
+      onBack: controller.leaveStep,
     );
   });
-
-  static String _span(List<DateTime> months) {
-    final names = [for (final month in months) '${month.month}월'];
-    return names.length == 1 ? names.single : '${names.first}–${names.last}';
-  }
 }
 
 class _Step extends StatelessWidget {
@@ -141,50 +133,6 @@ class _Step extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Problem extends StatelessWidget {
-  const _Problem(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final duty = DutyColors.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 13, 16, 13),
-        decoration: BoxDecoration(
-          color: duty.warnSurface,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Icon(
-              Icons.image_search_rounded,
-              size: 20,
-              color: duty.warnSurfaceInk,
-            ),
-            Expanded(
-              child: Text(
-                AppUtils.keepWords(text),
-                semanticsLabel: text,
-                style: TextStyle(
-                  color: duty.warnSurfaceInk,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.45,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

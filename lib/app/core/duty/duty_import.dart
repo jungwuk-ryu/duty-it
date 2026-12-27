@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
+import 'package:duty_it/app/core/duty/duty_notes.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
@@ -11,7 +12,8 @@ class ImportSign {
 
   final DutySign sign;
 
-  /// A day it can be shown on, and where it is on the picture there.
+  /// A day it can be shown on, and where it is on the picture there, if there
+  /// is one.
   final ImportMonth month;
   final int day;
   final CaptureBox? box;
@@ -50,24 +52,62 @@ class ImportSign {
 
 /// A month on its way into the roster.
 class ImportMonth {
-  ImportMonth._(this._month, {required this.picture, required this.reading});
+  ImportMonth._(this._month, {this.picture, this.reading, this._notes});
 
   /// Its first day. A picture may fit more than one month.
   DateTime get month => _month;
   DateTime _month;
 
-  /// Which of the pictures it was read from, from 0.
-  final int picture;
-  final CaptureReading reading;
+  /// Which of the pictures it was read from, from 0, and what that one says.
+  /// Null for a month that was found in the phone's calendar.
+  final int? picture;
+  final CaptureReading? reading;
+  final DutyNotes? _notes;
 
   /// Whether it is known which month this is: the picture says so, it can be
   /// no other, or somebody chose it.
-  bool get isMonthSure =>
-      reading.isMonthWritten || _isChosen || reading.months.length < 2;
+  bool get isMonthSure => switch (reading) {
+    final reading? =>
+      reading.isMonthWritten || _isChosen || reading.months.length < 2,
+    null => true,
+  };
   bool _isChosen = false;
 
   /// The sign of each day.
   late final List<ImportSign?> _signs;
+
+  /// The days that were read. What somebody wrote down begins and ends one
+  /// day, and nothing is known about those before and after. Only a few left
+  /// at an end of the month are taken for days with nothing on them.
+  late final (int, int) _span = () {
+    final notes = _notes;
+    if (notes == null) return (1, length);
+    bool isRead(int day) {
+      final date = dateOf(day);
+      return !date.isBefore(notes.firstDay) && !date.isAfter(notes.lastDay);
+    }
+
+    var (first, last) = (1, length);
+    while (!isRead(first)) {
+      first++;
+    }
+    while (!isRead(last)) {
+      last--;
+    }
+    return (
+      first - 1 <= DutyImport._few ? 1 : first,
+      length - last <= DutyImport._few ? length : last,
+    );
+  }();
+
+  bool _covers(int day) => day >= _span.$1 && day <= _span.$2;
+
+  /// Whether the sign on [day] was hard to read, or not the only one.
+  bool isUnsure(int day) =>
+      reading?.days[day - 1].isUnsure ?? _notes!.unclear.contains(dateOf(day));
+
+  /// What is written on [day] and stands for a duty, in the phone's calendar.
+  List<String> titlesOn(int day) => _notes?.titlesOn(dateOf(day)) ?? const [];
 
   /// What days were set to by hand. Null is a day left empty.
   final _corrections = <int, String?>{};
@@ -78,7 +118,7 @@ class ImportMonth {
   /// Whether days that have another duty already keep it.
   bool keepsRoster = false;
 
-  int get length => reading.length;
+  int get length => reading?.length ?? DutyRoster.daysIn(month);
 
   DateTime dateOf(int day) => DateTime.utc(month.year, month.month, day);
 
@@ -99,16 +139,16 @@ typedef ImportDifference = ({
   List<int> added,
 });
 
-/// Months read from another calendar, before anything of them is in the
-/// roster: what each sign stands for, which days are not clear, and what was
-/// put right by hand.
+/// Months read from another calendar, on pictures or in the phone, before
+/// anything of them is in the roster: what each sign stands for, which days
+/// are not clear, and what was put right by hand.
 class DutyImport {
   DutyImport._(
     this.months,
     this.signs, {
-    required this.unreadable,
-    required this.doubles,
-    required this.blanks,
+    this.unreadable = 0,
+    this.doubles = 0,
+    this.blanks = 0,
     required this._off,
   });
 
@@ -127,7 +167,8 @@ class DutyImport {
     final signs = <ImportSign>[];
     for (final month in months) {
       final own = <ImportSign>[];
-      for (final (index, mark) in month.reading.marks.indexed) {
+      final CaptureReading(:marks, :guesses, :days) = month.reading!;
+      for (final (index, mark) in marks.indexed) {
         final look = DrawnSign(mark.look);
         var sign = signs
             .where((other) => other.sign.isSameAs(look))
@@ -142,17 +183,92 @@ class DutyImport {
           signs.add(sign);
         }
         sign.count += mark.days.length;
-        if (month.reading.guesses[index] case final guess?
+        if (guesses[index] case final guess?
             when _isBetter(guess, sign._guess)) {
           sign._guess = guess;
         }
         own.add(sign);
       }
       month._signs = [
-        for (final day in month.reading.days)
-          day.mark == null ? null : own[day.mark!],
+        for (final day in days) day.mark == null ? null : own[day.mark!],
       ];
     }
+    return DutyImport._explained(
+      months,
+      signs,
+      known: known,
+      types: types,
+      unreadable: readings.where((reading) => !_isUsable(reading)).length,
+      doubles: doubles,
+      blanks: readings
+          .where((reading) => _isUsable(reading) && reading!.marks.isEmpty)
+          .length,
+    );
+  }
+
+  /// Takes over the duties found in the phone's calendar.
+  factory DutyImport.ofNotes(
+    DutyNotes notes, {
+    required KnownSigns known,
+    required Iterable<DutyType> types,
+  }) {
+    final counts = <DateTime, int>{};
+    for (final day in notes.duties.keys) {
+      final month = DateTime.utc(day.year, day.month);
+      counts.update(month, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final months = [
+      for (final MapEntry(key: month, value: count) in counts.entries)
+        if (count >= _few) ImportMonth._(month, notes: notes),
+    ]..sort((a, b) => a.month.compareTo(b.month));
+
+    final signs = <NotedDuty, ImportSign>{};
+    for (final month in months) {
+      ImportSign? signOf(int day) {
+        final duty = notes.duties[month.dateOf(day)];
+        if (duty == null) return null;
+        final sign = signs.putIfAbsent(duty, () {
+          final sign = ImportSign._(
+            WrittenSign(duty.title),
+            month: month,
+            day: day,
+          );
+          if (duty.meaning case final meaning?) {
+            sign._guess = CaptureGuess(
+              meaning,
+              duty.title,
+              score: 1,
+              isSure: true,
+            );
+          }
+          return sign;
+        });
+        sign.count++;
+        return sign;
+      }
+
+      month._signs = [
+        for (var day = 1; day <= month.length; day++) signOf(day),
+      ];
+    }
+    return DutyImport._explained(
+      months,
+      signs.values.toList(),
+      known: known,
+      types: types,
+    );
+  }
+
+  /// Answers for [signs] what is known about them already.
+  factory DutyImport._explained(
+    List<ImportMonth> months,
+    List<ImportSign> signs, {
+    required KnownSigns known,
+    required Iterable<DutyType> types,
+    int unreadable = 0,
+    int doubles = 0,
+    int blanks = 0,
+  }) {
     final usable = {for (final type in types) type.id};
     for (final sign in signs) {
       final guess = sign._guess;
@@ -173,11 +289,9 @@ class DutyImport {
     return DutyImport._(
       months,
       signs,
-      unreadable: readings.where((reading) => !_isUsable(reading)).length,
+      unreadable: unreadable,
       doubles: doubles,
-      blanks: readings
-          .where((reading) => _isUsable(reading) && reading!.marks.isEmpty)
-          .length,
+      blanks: blanks,
       off: usable.contains(CaptureDuty.off.builtIn)
           ? CaptureDuty.off.builtIn
           : types.where((type) => type.kind == DutyKind.off).firstOrNull?.id,
@@ -198,7 +312,7 @@ class DutyImport {
     final months = <ImportMonth>[];
     var doubles = 0;
     int marked(ImportMonth month) =>
-        month.reading.days.where((day) => day.mark != null).length;
+        month.reading!.days.where((day) => day.mark != null).length;
     ImportMonth? of(DateTime month) =>
         months.where((other) => other.month == month).firstOrNull;
 
@@ -208,8 +322,8 @@ class DutyImport {
         months.add(month);
         continue;
       }
-      final isNamed = month.reading.isMonthWritten;
-      if (isNamed && other.reading.isMonthWritten) {
+      final isNamed = month.reading!.isMonthWritten;
+      if (isNamed && other.reading!.isMonthWritten) {
         doubles++;
         if (marked(month) > marked(other)) {
           months[months.indexOf(other)] = month;
@@ -217,7 +331,7 @@ class DutyImport {
         continue;
       }
       final guessed = isNamed ? other : month;
-      final next = guessed.reading.months
+      final next = guessed.reading!.months
           .where((month) => of(month) == null)
           .firstOrNull;
       if (next != null) {
@@ -266,6 +380,9 @@ class DutyImport {
 
   bool get isAnswered => questions.every((sign) => sign.answer != null);
 
+  /// Whether it is from the phone's calendar, and not from pictures.
+  bool get isFromPhone => months.isNotEmpty && months.first.reading == null;
+
   void answer(ImportSign sign, SignAnswer answer) => sign
     ..answer = answer
     .._isRemembered = false;
@@ -298,7 +415,7 @@ class DutyImport {
   /// [guessOn].
   String? dutyOn(ImportMonth month, int day) {
     if (month.isCorrected(day)) return month._corrections[day];
-    if (_isUnsure(month, day)) return null;
+    if (month.isUnsure(day)) return null;
     if (!_isBare(month, day)) return signOn(month, day)?.typeId;
     return fillsRest(month) ? _off : null;
   }
@@ -307,11 +424,9 @@ class DutyImport {
   /// read.
   String? guessOn(ImportMonth month, int day) => signOn(month, day)?.typeId;
 
-  bool _isUnsure(ImportMonth month, int day) =>
-      month.reading.days[day - 1].isUnsure;
-
   /// Whether nothing on [day] stands for a duty.
   bool _isBare(ImportMonth month, int day) {
+    if (!month._covers(day)) return false;
     final sign = signOn(month, day);
     return sign == null || sign.answer == const SignAnswer.none();
   }
@@ -350,15 +465,15 @@ class DutyImport {
     final bare = bareDays(month).length;
     final isNearlyFull = bare <= _few && bare <= month.length * .4;
     bool isOpen(int day) {
-      if (month.isCorrected(day)) return false;
+      if (month.isCorrected(day) || !month._covers(day)) return false;
       if (roster?.dayOf(month.dateOf(day)).typeId case final known?) {
         final guess = guessOn(month, day);
-        return _isUnsure(month, day) &&
+        return month.isUnsure(day) &&
             !month.keepsRoster &&
             guess != null &&
             guess != known;
       }
-      if (_isUnsure(month, day)) return true;
+      if (month.isUnsure(day)) return true;
       return _isBare(month, day)
           ? isNearlyFull
           : signOn(month, day)!.answer == null;
@@ -378,14 +493,15 @@ class DutyImport {
   /// likeliest first. One that another picture shows is among them only if the
   /// two can trade places.
   List<DateTime> choicesFor(ImportMonth month) {
+    final choices = month.reading?.months ?? const [];
     bool isFree(DateTime choice) {
       if (choice == month.month) return false;
       final holder = months.where((other) => other.month == choice).firstOrNull;
       return holder == null ||
-          !holder.isMonthSure && holder.reading.months.contains(month.month);
+          !holder.isMonthSure && holder.reading!.months.contains(month.month);
     }
 
-    return [month.month, ...month.reading.months.where(isFree).take(4)];
+    return [month.month, ...choices.where(isFree).take(4)];
   }
 
   /// Says that [month] is [to], one of the [choicesFor] it.

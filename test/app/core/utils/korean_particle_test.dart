@@ -7,6 +7,8 @@ void main() {
     expect(KoreanParticle.object('일정'), '을');
     expect(KoreanParticle.subject('교육'), '이');
     expect(KoreanParticle.subject('오프'), '가');
+    expect(KoreanParticle.topic('표시'), '는');
+    expect(KoreanParticle.topic('제목'), '은');
     expect(KoreanParticle.isA('3교대'), '예요');
     expect(KoreanParticle.isA('나이트 전담'), '이에요');
     expect(KoreanParticle.by('3교대'), '로');

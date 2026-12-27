@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/duty/duty_import.dart';
+import 'package:duty_it/app/core/duty/duty_notes.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -11,9 +12,12 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/services/duty/capture_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/phone_notes.dart';
 import 'package:duty_it/app/services/duty/picture_picker.dart';
 import 'package:duty_it/app/services/duty/sign_memory.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// How far somebody is on the way from the calendar they used until now into
 /// the roster.
@@ -22,6 +26,12 @@ enum ImportStep {
   start,
   reading,
 
+  /// Looking in the phone's calendar instead.
+  phone,
+
+  /// Whose duties are meant, where the phone has those of several people.
+  person,
+
   /// The signs only the person can explain.
   questions,
 
@@ -29,21 +39,25 @@ enum ImportStep {
   check,
 }
 
-/// Brings in duties from pictures of another calendar. Nothing goes into the
-/// roster before the person has seen it and says so.
+/// Brings in duties from pictures of another calendar, or from the phone's.
+/// Nothing goes into the roster before the person has seen it and says so.
 class DutyImportController extends GetxController {
   DutyImportController({
     ImportVisit? visit,
     this._picker = const PicturePicker(),
     CaptureService? captures,
+    this._phone = const PhoneNotes(),
     this._memory = const SignMemory(),
+    this._openSettings = openAppSettings,
   }) : visit = visit ?? ImportVisit(),
        _captures = captures ?? CaptureService();
 
   final ImportVisit visit;
   final PicturePicker _picker;
   final CaptureService _captures;
+  final PhoneNotes _phone;
   final SignMemory _memory;
+  final Future<bool> Function() _openSettings;
 
   final DutyStore _store = Get.find<DutyStore>();
   final DutySpaceController _space = Get.find<DutySpaceController>();
@@ -53,44 +67,77 @@ class DutyImportController extends GetxController {
   /// This month, by its first day.
   DateTime get currentMonth => DateTime.utc(today.year, today.month);
 
-  final step = ImportStep.start.obs;
+  late final step = _firstStep.obs;
 
-  /// Why the last pictures led nowhere.
+  ImportStep get _firstStep =>
+      visit.isForPhone ? ImportStep.phone : ImportStep.start;
+
+  /// Whether going back leaves the page.
+  bool get isFirstStep => step.value == _firstStep;
+
+  /// Why the last pictures, or the phone's calendar, led nowhere.
   final problem = RxnString();
 
   @override
   void onInit() {
     super.onInit();
+    _returns = AppLifecycleListener(onResume: () => unawaited(_lookAgain()));
     if (visit.resumed case (:final import, :final pictures)?) {
       this.pictures.value = pictures;
       _hold(import);
+    } else if (visit.isForPhone) {
+      unawaited(_lookAgain());
     }
   }
 
   @override
   void onClose() {
     _run++;
+    _returns.dispose();
     if (visit.left == null) _dropPictures();
     super.onClose();
   }
 
   /// One step back. False where there is none left, on the first.
   bool back() {
+    if (isFirstStep) return false;
     switch (step.value) {
-      case ImportStep.start:
-        return false;
       case ImportStep.reading:
         _run++;
         _dropPictures();
         step.value = ImportStep.start;
-      case ImportStep.questions:
-        step.value = ImportStep.start;
-      case ImportStep.check:
-        step.value = import!.questions.isEmpty
+      case ImportStep.start || ImportStep.phone:
+        _goTo(_firstStep);
+      case ImportStep.person:
+        step.value = ImportStep.phone;
+      case ImportStep.check when import!.questions.isNotEmpty:
+        step.value = ImportStep.questions;
+      case ImportStep.questions || ImportStep.check:
+        step.value = !import!.isFromPhone
             ? ImportStep.start
-            : ImportStep.questions;
+            : people.length > 1
+            ? ImportStep.person
+            : ImportStep.phone;
     }
     return true;
+  }
+
+  /// What the back button does.
+  void leaveStep() {
+    if (!back()) AppUtils.back();
+  }
+
+  /// Changes over to pictures, or to the phone's calendar.
+  void _goTo(ImportStep source) {
+    problem.value = null;
+    step.value = source;
+  }
+
+  void usePictures() => _goTo(ImportStep.start);
+
+  void usePhone() {
+    _goTo(ImportStep.phone);
+    unawaited(_lookAgain());
   }
 
   // ---------- Reading ----------
@@ -207,6 +254,118 @@ class DutyImportController extends GetxController {
     _hold(import);
   }
 
+  // ---------- The phone's calendar ----------
+
+  late final AppLifecycleListener _returns;
+
+  /// Whether the phone lets us look in its calendar. Null as long as that is
+  /// not known.
+  final isAllowed = RxnBool();
+
+  /// Whether somebody said no to that, which only the phone's settings undo.
+  final isRefused = false.obs;
+
+  final isSearching = false.obs;
+
+  /// Whose duties were found.
+  final people = <PhoneRoster>[].obs;
+
+  /// Which of them is the one who asks.
+  final person = RxnInt();
+
+  /// The answer may have changed in the settings.
+  Future<void> _lookAgain() async {
+    if (step.value != ImportStep.phone || isSearching.value) return;
+    try {
+      final allowed = await _phone.isAllowed;
+      if (isClosed) return;
+      isAllowed.value = allowed;
+      if (allowed && isRefused.value) {
+        isRefused.value = false;
+        problem.value = null;
+      }
+    } catch (_) {
+      // It is asked for again before anything is read.
+    }
+  }
+
+  /// Looks for duties in the phone's calendar, once the phone allows it.
+  Future<void> search() async {
+    if (isSearching.value) return;
+    if (isRefused.value) {
+      await _openSettings();
+      return;
+    }
+    isSearching.value = true;
+    final run = ++_run;
+    bool isOver() => isClosed || run != _run || step.value != ImportStep.phone;
+    try {
+      final allowed = await _phone.ask();
+      if (isClosed) return;
+      isAllowed.value = allowed;
+      if (isOver()) return;
+      if (!allowed) {
+        isRefused.value = true;
+        problem.value = '캘린더를 볼 수 없게 되어 있어요. 설정에서 허락하면 바로 찾아드려요';
+        return;
+      }
+      problem.value = null;
+      final known = await _memory.recall();
+      final found = DutyNotes.byPerson(
+        await _phone.around(currentMonth),
+        types: _store.roster.value.usable,
+        known: known,
+      );
+      final names = found.length < 2
+          ? const <String, String>{}
+          : await _phone.names();
+      if (isOver()) return;
+      people.value = [
+        for (final (:calendars, :notes) in found)
+          (
+            calendars: [for (final id in calendars) names[id] ?? '이름 없는 캘린더'],
+            notes: notes,
+          ),
+      ];
+      person.value = null;
+      switch (people.length) {
+        case 0:
+          problem.value = '근무를 찾지 못했어요. ‘데이’나 ‘N’처럼 짧은 제목으로 적어 둔 근무만 찾을 수 있어요';
+        case 1:
+          await _take(people.single);
+        default:
+          step.value = ImportStep.person;
+      }
+    } catch (error, stack) {
+      unawaited(reportError(error, stack));
+      if (!isOver()) {
+        problem.value = '캘린더를 읽지 못했어요. 잠시 뒤에 다시 해주세요';
+      }
+    } finally {
+      if (!isClosed) isSearching.value = false;
+    }
+  }
+
+  /// Goes on with the duties of the one who was chosen.
+  void takePerson() {
+    if (person.value case final index?) unawaited(_take(people[index]));
+  }
+
+  Future<void> _take(PhoneRoster roster) async {
+    final known = await _memory.recall();
+    if (isClosed) return;
+    _dropPictures();
+    _hold(
+      DutyImport.ofNotes(
+        roster.notes,
+        known: known,
+        types: _store.roster.value.usable,
+      ),
+    );
+  }
+
+  // ---------- What was read ----------
+
   /// Leaving now leaves [import] behind, for whoever wants to go on with it.
   void _hold(DutyImport import) {
     _import.value = import;
@@ -232,8 +391,6 @@ class DutyImportController extends GetxController {
     pictures.value = [];
   }
 
-  // ---------- What was read ----------
-
   final _import = Rxn<DutyImport>();
   DutyImport? get import => _import.value;
 
@@ -246,9 +403,11 @@ class DutyImportController extends GetxController {
 
   DutyRoster get roster => _store.roster.value;
 
-  /// The picture [month] was read from.
-  ui.Image? imageOf(ImportMonth month) =>
-      pictures.elementAtOrNull(month.picture)?.image;
+  /// The picture [month] was read from, if it was from one.
+  ui.Image? imageOf(ImportMonth month) => switch (month.picture) {
+    final index? => pictures.elementAtOrNull(index)?.image,
+    null => null,
+  };
 
   /// Goes on where the signs and days have questions left.
   void resume() {

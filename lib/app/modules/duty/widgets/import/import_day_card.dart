@@ -5,8 +5,10 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_choices.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
 import 'package:flutter/material.dart';
 
 /// One day as it is on the picture, and what it is to be.
@@ -28,7 +30,6 @@ class ImportDayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final date = month.dateOf(day);
-    final cell = month.reading.days[day - 1].cell.box;
     final reason = _reason;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,15 +41,7 @@ class ImportDayCard extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              SizedBox(
-                height: 64,
-                width: (64 * cell.width / cell.height).clamp(36, 92),
-                child: CapturePiece(
-                  image: controller.imageOf(month),
-                  box: cell,
-                  ground: month.reading.ground,
-                ),
-              ),
+              _origin,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,6 +86,33 @@ class ImportDayCard extends StatelessWidget {
     );
   }
 
+  /// How the day is in the other calendar.
+  Widget get _origin {
+    final reading = month.reading;
+    if (reading == null) {
+      final titles = month.titlesOn(day);
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 110),
+        child: titles.isEmpty
+            ? const DutyTile(null, size: 48)
+            : Column(
+                spacing: 5,
+                children: [for (final title in titles) NotePiece(title)],
+              ),
+      );
+    }
+    final cell = reading.days[day - 1].cell.box;
+    return SizedBox(
+      height: 64,
+      width: (64 * cell.width / cell.height).clamp(36, 92),
+      child: CapturePiece(
+        image: controller.imageOf(month),
+        box: cell,
+        ground: reading.ground,
+      ),
+    );
+  }
+
   /// Why it is as it is.
   String get _reason {
     final roster = controller.roster;
@@ -102,7 +122,14 @@ class ImportDayCard extends StatelessWidget {
     final present = '지금은 ${was?.name}${KoreanParticle.isA(was?.name ?? '')}';
     if (month.isCorrected(day)) return isOther ? present : '직접 골랐어요';
     final sign = import.signOn(month, day);
-    if (month.reading.days[day - 1].isUnsure) {
+    if (import.isFromPhone) {
+      if (month.isUnsure(day)) return '근무가 여러 개 적혀 있어요. 어느 쪽이 맞아요?';
+      if (sign == null) return isOther ? present : '캘린더에 적힌 근무가 없어요';
+      if (sign.answer == null) return '하루만 있는 제목이에요. 어떤 근무예요?';
+      if (sign.answer == const SignAnswer.none()) return '근무가 아닌 제목만 있어요';
+      return isOther ? present : '캘린더에 이렇게 적혀 있어요';
+    }
+    if (month.isUnsure(day)) {
       final guess = roster.types[import.guessOn(month, day)];
       return guess == null ? '이 칸은 잘 안 보여요' : '${guess.name}처럼 보이는데 조금 흐릿해요';
     }

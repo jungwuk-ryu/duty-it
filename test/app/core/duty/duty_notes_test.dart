@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_notes.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
@@ -289,6 +290,94 @@ void main() {
 
     test('without any duty lead nowhere', () {
       expect(people([note('치과', 9), note('연차', 11)]), isEmpty);
+    });
+  });
+
+  group('on the way into the roster', () {
+    DutyImport import(
+      List<CalendarNote> notes, {
+      KnownSigns known = const KnownSigns(),
+    }) => DutyImport.ofNotes(
+      find(notes, known: known),
+      known: known,
+      types: types,
+    );
+    String duties(DutyImport import, ImportMonth month) => [
+      for (var day = 1; day <= month.length; day++)
+        import.dutyOn(month, day) ?? '.',
+    ].join();
+
+    test('known titles ask nothing', () {
+      final read = import([
+        ...notesOf(DateTime.utc(2026, 11), 'DDEEOONNOODDDOEEEOONNNOOVDDEOO'),
+        ...notesOf(december, full, {'D': '데이'}),
+      ]);
+      expect(read.months.map((month) => month.month.month), [11, 12]);
+      expect(duties(read, read.months.last), full);
+      expect(read.questions, isEmpty);
+      expect(read.months.every((month) => month.isMonthSure), isTrue);
+      expect(read.choicesFor(read.months.first), [DateTime.utc(2026, 11)]);
+      expect(read.openDays(read.months.last), isEmpty);
+      expect(read.signs.map((sign) => sign.word), contains('데이'));
+    });
+
+    test('an unknown one is asked once and remembered', () {
+      final read = import(notesOf(december, full, {'N': 'NC'}));
+      final question = read.questions.single;
+      expect(question.word, 'NC');
+      expect(question.count, 7);
+      read.answer(question, const SignAnswer.duty('N'));
+      expect(duties(read, read.months.single), full);
+
+      final next = import(
+        notesOf(DateTime.utc(2027), 'NNOODDDOOEEEOONNNOODDDOOEEEOONN', {
+          'N': 'NC',
+        }),
+        known: const KnownSigns().learn(read.lessons),
+      );
+      expect(next.questions, isEmpty);
+      expect(next.signs.any((sign) => sign.isRemembered), isTrue);
+      expect(next.dutyOn(next.months.single, 1), 'N');
+    });
+
+    test('days that say two things are left to the person', () {
+      final read = import([...notesOf(december, full), note('E', 1)]);
+      final month = read.months.single;
+      expect(read.openDays(month), [1]);
+      expect(read.dutyOn(month, 1), isNull);
+      expect(month.titlesOn(1), ['D', 'E']);
+      read.correct(month, 1, 'E');
+      expect(read.openDays(month), isEmpty);
+    });
+
+    test('days left empty are days off, but not those past the end', () {
+      final read = import(notesOf(december, 'DDENN..DDEE..NNN..DDD..........'));
+      final month = read.months.single;
+      expect(read.fillsRest(month), isTrue);
+      expect(duties(read, month), 'DDENNOODDEEOONNNOODDD..........');
+      expect(read.openDays(month), isEmpty);
+      read.fillRest(month, fills: false);
+      expect(duties(read, month), 'DDENN..DDEE..NNN..DDD..........');
+    });
+
+    test('the last days of a month that is nearly full belong to it', () {
+      final read = import(notesOf(december, '..DDENN..DDEE..NNN..DDD..EENN..'));
+      expect(
+        duties(read, read.months.single),
+        'OODDENNOODDEEOONNNOODDDOOEENNOO',
+      );
+    });
+
+    test('a month with next to nothing is left out', () {
+      final read = import([
+        ...notesOf(december, full),
+        note('D', 1, month: 1, year: 2027),
+      ]);
+      expect(read.months.single.month, december);
+    });
+
+    test('nothing at all brings no month', () {
+      expect(import([note('치과', 9)]).months, isEmpty);
     });
   });
 }

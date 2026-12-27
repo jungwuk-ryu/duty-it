@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
+import 'package:duty_it/app/core/duty/duty_notes.dart';
 
 /// A picture of a calendar while it is read and compared.
 class ImportPicture {
@@ -17,6 +18,10 @@ class ImportPicture {
     image = null;
   }
 }
+
+/// The duties in the phone that seem to be of one person, and what the
+/// calendars they are in are called.
+typedef PhoneRoster = ({List<String> calendars, DutyNotes notes});
 
 /// What was read, before it is in the roster.
 typedef ImportDraft = ({DutyImport import, List<ImportPicture> pictures});
@@ -35,10 +40,13 @@ typedef ImportResult = ({
 
 /// One visit to the page that brings in duties, and what came of it.
 class ImportVisit {
-  ImportVisit({this.resumed});
+  ImportVisit({this.resumed, this.isForPhone = false});
 
   /// What the last visit left behind.
   final ImportDraft? resumed;
+
+  /// Whether it is for duties that are in the phone's calendar.
+  final bool isForPhone;
 
   /// Read, but not brought in.
   ImportDraft? left;

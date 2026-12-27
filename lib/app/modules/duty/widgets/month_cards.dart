@@ -40,6 +40,12 @@ class FirstRosterCard extends StatelessWidget {
           onTap: () => unawaited(bringInDuties()),
         ),
         RecordLink(
+          icon: Icons.edit_calendar_rounded,
+          title: '폰 캘린더에 적어 뒀어요',
+          note: '적어 둔 근무를 찾아 옮겨요',
+          onTap: () => unawaited(bringInDuties(fromPhone: true)),
+        ),
+        RecordLink(
           icon: Icons.brush_rounded,
           title: '아직 없어요',
           note: '근무를 고르고 칸을 쓸면 한 달이 금방 채워져요',

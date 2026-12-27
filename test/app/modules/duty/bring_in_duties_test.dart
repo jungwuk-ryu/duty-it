@@ -150,6 +150,12 @@ void main() {
       expect(find.byType(DutyImportView), findsOneWidget);
     }
 
+    testWidgets('for what is in the phone already', (tester) async {
+      await open(tester, const DutyCalendarView());
+      await expectOffered(tester, find.text('폰 캘린더에 적어 뒀어요'));
+      expect(find.text('캘린더에서 찾기'), findsOneWidget);
+    });
+
     testWidgets('for a month without duties', (tester) async {
       await open(
         tester,

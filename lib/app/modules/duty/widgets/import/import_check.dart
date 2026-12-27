@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
@@ -125,8 +127,8 @@ class _ImportCheckState extends State<ImportCheck> {
         )
       else
         _MonthQuestion(choices: _choices(import, month)),
-      if (_showsPicture)
-        _Picture(controller: _controller, month: month)
+      if (month.reading case final reading? when _showsPicture)
+        _Picture(image: _controller.imageOf(month), reading: reading)
       else
         Column(
           children: [
@@ -169,8 +171,12 @@ class _ImportCheckState extends State<ImportCheck> {
           SettingsCard(
             child: SettingsToggleTile(
               icon: Icons.weekend_rounded,
-              title: '표시 없는 ${import.bareDays(month).length}일은 오프로 채우기',
-              subtitle: '쉬는 날을 비워 두는 달력이라면 켜 주세요',
+              title: import.isFromPhone
+                  ? '적지 않은 ${import.bareDays(month).length}일은 오프로 채우기'
+                  : '표시 없는 ${import.bareDays(month).length}일은 오프로 채우기',
+              subtitle: import.isFromPhone
+                  ? '쉬는 날은 따로 적지 않았다면 켜 주세요'
+                  : '쉬는 날을 비워 두는 달력이라면 켜 주세요',
               checked: import.fillsRest(month),
               onToggle: () async =>
                   _controller.fillRest(fills: !import.fillsRest(month)),
@@ -179,6 +185,7 @@ class _ImportCheckState extends State<ImportCheck> {
         if (change.changed.isNotEmpty)
           _Difference(
             count: change.changed.length,
+            source: import.isFromPhone ? '캘린더' : '캡처',
             keepsRoster: month.keepsRoster,
             onChanged: (keeps) => _controller.keepRoster(keeps: keeps),
           )
@@ -416,10 +423,11 @@ class _MonthHead extends StatelessWidget {
                   isOpen: choosesMonth,
                   onTap: onChoose,
                 ),
-              _HeadButton(
-                label: showsPicture ? '달력 보기' : '캡처 보기',
-                onTap: onPicture,
-              ),
+              if (month.picture != null)
+                _HeadButton(
+                  label: showsPicture ? '달력 보기' : '캡처 보기',
+                  onTap: onPicture,
+                ),
             ],
           ),
         ],
@@ -513,23 +521,23 @@ class _MonthQuestion extends StatelessWidget {
 
 /// The part of the picture the month was read from.
 class _Picture extends StatelessWidget {
-  const _Picture({required this.controller, required this.month});
+  const _Picture({required this.image, required this.reading});
 
-  final DutyImportController controller;
-  final ImportMonth month;
+  final ui.Image? image;
+  final CaptureReading reading;
 
   @override
   Widget build(BuildContext context) {
-    final area = month.reading.area;
+    final area = reading.area;
     return Semantics(
       image: true,
       label: '캡처에서 달력 부분',
       child: AspectRatio(
         aspectRatio: area.width / area.height,
         child: CapturePiece(
-          image: controller.imageOf(month),
+          image: image,
           box: area,
-          ground: month.reading.ground,
+          ground: reading.ground,
           radius: 18,
         ),
       ),
@@ -541,11 +549,15 @@ class _Picture extends StatelessWidget {
 class _Difference extends StatelessWidget {
   const _Difference({
     required this.count,
+    required this.source,
     required this.keepsRoster,
     required this.onChanged,
   });
 
   final int count;
+
+  /// Where the other duties are from.
+  final String source;
   final bool keepsRoster;
   final ValueChanged<bool> onChanged;
 
@@ -571,9 +583,9 @@ class _Difference extends StatelessWidget {
           ),
         ),
         AppSegmentedControl<bool>(
-          segments: const [
-            AppSegment(value: false, label: '캡처대로 바꾸기'),
-            AppSegment(value: true, label: '지금 그대로 두기'),
+          segments: [
+            AppSegment(value: false, label: '$source대로 바꾸기'),
+            const AppSegment(value: true, label: '지금 그대로 두기'),
           ],
           selected: keepsRoster,
           onSelected: onChanged,

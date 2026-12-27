@@ -25,9 +25,12 @@ class ImportQuestions extends StatelessWidget {
     if (import == null) return const SizedBox.expand();
     final questions = import.questions;
     final left = questions.where((sign) => sign.answer == null).length;
+    final sign = import.isFromPhone ? '제목' : '표시';
     return QuestionPage(
-      title: '표시 알려주기',
-      question: questions.length == 1 ? '이 표시는 어떤 근무예요?' : '이 표시들은 어떤 근무예요?',
+      title: '$sign 알려주기',
+      question: questions.length == 1
+          ? '이 $sign${KoreanParticle.topic(sign)} 어떤 근무예요?'
+          : '이 $sign들은 어떤 근무예요?',
       note: import.recognized.isEmpty
           ? '한 번 알려주면 다음부터는 기억해요'
           : '모르는 것만 물어볼게요. 다음부터는 기억해요',
