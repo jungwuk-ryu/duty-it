@@ -144,7 +144,7 @@ class _Nothing extends StatelessWidget {
   final VolunteerFeedController controller;
 
   /// Less above it than elsewhere: with the days on top, the button would end
-  /// under the tab bar.
+  /// under the tab bar of a small phone.
   static const padding = EdgeInsets.fromLTRB(32, 28, 32, 48);
 
   static final _everyKind = VolunteerFilter(

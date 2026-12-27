@@ -1,13 +1,13 @@
+import 'package:duty_it/app/core/models/volunteer_free_time.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
-import 'package:duty_it/app/modules/volunteer/widgets/list/volunteer_headline.dart';
 import 'package:duty_it/app/modules/volunteer/widgets/list/volunteer_list_controls.dart';
 import 'package:duty_it/app/widgets/search_row_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The volunteer list's conditions: the headline that says and changes them,
-/// the search and the rest of the filter, and the days someone is free.
+/// The volunteer list's conditions: the search, the way to the filter page,
+/// and the days someone is free.
 class VolunteerHeader extends StatelessWidget {
   const VolunteerHeader({super.key, required this.controller, this.margin = 0});
 
@@ -20,9 +20,8 @@ class VolunteerHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: 14),
-      VolunteerHeadline(controller: controller),
-      const SizedBox(height: 14),
+      // As far down as the search of the tab beside it.
+      const SizedBox(height: 20),
       Row(
         spacing: 8,
         children: [
@@ -34,10 +33,10 @@ class VolunteerHeader extends StatelessWidget {
           ),
           Obx(
             () => SearchRowButton.filter(
-              // The headline and the days show the others.
-              isOn:
-                  controller.filter.online != null ||
-                  !controller.filter.includeUpcoming,
+              // The days below show when it is about.
+              isOn: controller.filter
+                  .copyWith(freeTime: const VolunteerFreeTime())
+                  .hasChanges,
               onTap: controller.openFilterPage,
             ),
           ),

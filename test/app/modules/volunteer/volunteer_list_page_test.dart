@@ -14,6 +14,7 @@ import 'package:duty_it/app/core/utils/volunteer_listing.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
+import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/volunteer/bindings/volunteer_filter_binding.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
@@ -373,55 +374,46 @@ void main() {
     });
   });
 
-  group('the headline', () {
-    testWidgets('changes whom it is for', (tester) async {
-      server.programs = [
-        volunteerProgram(1),
-        volunteerProgram(
-          2,
-          eligibleFor: {VolunteerEligibility.all, VolunteerEligibility.nurse},
+  testWidgets('the filter button is on for what the days do not show', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    server.programs = [volunteerProgram(1)];
+    await show(tester);
+    for (final (filter, isOn) in [
+      (const VolunteerFilter(), false),
+      (
+        VolunteerFilter(
+          freeTime: VolunteerFreeTime(
+            days: {saturday},
+            timeSlots: const {VolunteerTimeSlot.morning},
+          ),
         ),
-      ];
-      await show(tester);
-      await tap(tester, findText('간호학생·간호사'));
-      await tap(tester, find.text('간호학생'));
-      expect(filters.filter.eligibility, VolunteerEligibility.nursingStudent);
-      expect(listed(tester), [1]);
-      expect(find.semantics.byLabel('간호학생을 위한 전국 보건·의료 봉사'), findsOne);
-    });
-
-    testWidgets('changes where and what', (tester) async {
-      server.programs = [
-        volunteerProgram(1),
-        volunteerProgram(2, region: WorkRegion.jeju),
-        volunteerProgram(
-          3,
-          region: WorkRegion.jeju,
-          category: VolunteerCategory.care,
-        ),
-      ];
-      await show(tester);
-      await tap(tester, findText('전국'));
-      await tap(tester, find.text('제주').last);
-      await tap(tester, find.text('적용하기'));
-      expect(listed(tester), [2]);
-
-      await tap(tester, findText('보건·의료'));
-      await tap(tester, find.text(VolunteerCategory.care.displayName).last);
-      await tap(tester, find.text('적용하기'));
-      expect(listed(tester), [2, 3]);
-      expect(find.semantics.byLabel('간호학생·간호사를 위한 제주 보건·의료·돌봄 봉사'), findsOne);
-    });
-
-    testWidgets('is left alone by a sheet that is closed', (tester) async {
-      server.programs = [volunteerProgram(1)];
-      await show(tester);
-      await tap(tester, findText('전국'));
-      await tap(tester, find.text('제주').last);
-      await tester.tapAt(const Offset(200, 40));
+        false,
+      ),
+      (const VolunteerFilter(eligibility: VolunteerEligibility.nurse), true),
+      (const VolunteerFilter(regions: {WorkRegion.jeju}), true),
+      (const VolunteerFilter(categories: {VolunteerCategory.care}), true),
+      (const VolunteerFilter(online: true), true),
+      (const VolunteerFilter(includeUpcoming: false), true),
+    ]) {
+      filters.updateFilter(filter);
       await tester.pumpAndSettle();
-      expect(filters.filter, const VolunteerFilter());
-    });
+      expect(
+        tester.getSemantics(find.byTooltip('필터')),
+        isSemantics(isSelected: isOn),
+        reason: '${filter.toJson()}',
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('has the search where the other tab has it', (tester) async {
+    await show(tester);
+    final place = tester.getTopLeft(find.byType(HomeSearchBar));
+    await tap(tester, find.text('행사'));
+    expect(find.byType(VolunteerDayStrip), findsNothing);
+    expect(tester.getTopLeft(find.byType(HomeSearchBar)), place);
   });
 
   group('the list', () {

@@ -6,8 +6,8 @@ import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 
-/// The volunteer list's conditions in the words of its headline: "간호학생을
-/// 위한 수도권 간호 봉사".
+/// The volunteer list's conditions in words, which make a sentence on its
+/// filter page: "간호학생을 위한 수도권 간호 봉사".
 abstract final class VolunteerConditionWords {
   /// `간호학생·간호사`, `간호사`.
   static String who(VolunteerEligibility eligibility) =>
