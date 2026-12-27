@@ -6,13 +6,13 @@ import 'package:flutter/services.dart';
 
 /// One of [ChoiceCards].
 class Choice<T> {
-  const Choice({required this.value, required this.title, required this.note});
+  const Choice({required this.value, required this.title, this.note});
 
   final T value;
   final String title;
 
-  /// What people know it by.
-  final String note;
+  /// What people know it by, if not by its title.
+  final String? note;
 }
 
 /// Kinds to pick any number of, each with the names people know, two to a
@@ -83,7 +83,7 @@ class _Card extends StatelessWidget {
   });
 
   final String title;
-  final String note;
+  final String? note;
   final bool isPicked;
   final VoidCallback onTap;
 
@@ -91,8 +91,9 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final radius = BorderRadius.circular(14);
+    final note = this.note;
     return Semantics(
-      label: '$title, $note',
+      label: [title, ?note].join(', '),
       button: true,
       selected: isPicked,
       excludeSemantics: true,
@@ -135,15 +136,16 @@ class _Card extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    AppUtils.keepWords(note),
-                    style: TextStyle(
-                      color: colors.secondaryText,
-                      fontSize: 12.5,
-                      letterSpacing: -.2,
-                      height: 1.45,
+                  if (note != null)
+                    Text(
+                      AppUtils.keepWords(note),
+                      style: TextStyle(
+                        color: colors.secondaryText,
+                        fontSize: 12.5,
+                        letterSpacing: -.2,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

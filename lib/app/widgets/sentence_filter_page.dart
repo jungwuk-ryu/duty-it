@@ -204,13 +204,14 @@ typedef FilterPhrase = (String words, bool isPicked);
 class FilterSentence extends StatelessWidget {
   const FilterSentence({
     super.key,
-    required this.who,
+    this.who,
     this.forWhom = '를 위한',
     required this.what,
     this.outcome,
   });
 
-  final FilterPhrase who;
+  /// On a line of its own. Null where nothing asks for whom it is.
+  final FilterPhrase? who;
 
   /// What ties [who] to [what], with the particle that [who] takes.
   final String forWhom;
@@ -222,6 +223,7 @@ class FilterSentence extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final who = this.who;
     return AnimatedSize(
       duration: DuoMotion.durationOf(context) == Duration.zero
           ? Duration.zero
@@ -235,8 +237,7 @@ class FilterSentence extends StatelessWidget {
             TextSpan(
               children: [
                 for (final (words, isPicked) in [
-                  who,
-                  ('$forWhom\n', false),
+                  if (who != null) ...[who, ('$forWhom\n', false)],
                   for (final (index, (words, isPicked)) in what.indexed)
                     (index == 0 ? words : ' $words', isPicked),
                 ])
@@ -247,7 +248,7 @@ class FilterSentence extends StatelessWidget {
               ],
             ),
             semanticsLabel: [
-              '${who.$1}$forWhom',
+              if (who != null) '${who.$1}$forWhom',
               for (final (words, _) in what) words,
             ].join(' '),
             style: TextStyle(
