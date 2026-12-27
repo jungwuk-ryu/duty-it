@@ -1,17 +1,12 @@
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
-import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_filter_controls.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
-import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
-import 'package:duty_it/app/widgets/filter_switch.dart';
-import 'package:duty_it/app/widgets/job_roster_cell.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
-import 'package:duty_it/app/widgets/sort_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// What the list below holds, its order, and the shifts it shows: the key to
-/// the letters down its side, each of which a tap leaves out.
+/// What the list below holds, what it is kept to, and its order.
 class JobListControls extends StatelessWidget {
   const JobListControls({super.key, required this.controller});
 
@@ -28,30 +23,16 @@ class JobListControls extends StatelessWidget {
         children: [
           ListHeading(title: title, note: note),
           const SizedBox(height: 4),
-          AdaptiveFilterRow(
-            children: [
-              for (final shift in ShiftTime.values)
-                FilterSwitch(
-                  label: shift.label,
-                  spoken: '${shift.label} 근무 공고',
-                  isOn: filter.allowsShift(shift),
-                  leading: JobShiftBox(
-                    shift: shift,
-                    isFilled: filter.allowsShift(shift),
-                    size: 20,
-                  ),
-                  onTap: () =>
-                      controller.applyFilter(filter.togglingShift(shift)),
-                ),
-              SortMenu(
-                selected: controller.sortingType,
-                // A list a widget opened has no place to measure from.
-                options: controller.openedConditions == null
-                    ? JobSortingType.values
-                    : JobSortingType.withoutLocation,
-                onSelected: (type) => controller.sortingType = type,
-              ),
-            ],
+          JobFilterControls(
+            filter: filter,
+            onChanged: controller.applyFilter,
+            conditions: const [],
+            sort: controller.sortingType,
+            // A list a widget opened has no place to measure from.
+            sorts: controller.openedConditions == null
+                ? JobSortingType.values
+                : JobSortingType.withoutLocation,
+            onSort: (type) => controller.sortingType = type,
           ),
         ],
       ),
