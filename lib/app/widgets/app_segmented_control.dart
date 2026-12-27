@@ -31,6 +31,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onSelected,
+    this.isCompact = false,
   }) : assert(segments.length > 1);
 
   static const _inset = 4.0;
@@ -39,6 +40,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
   final List<AppSegment<T>> segments;
   final T selected;
   final ValueChanged<T> onSelected;
+
+  /// Lower and with smaller labels, for one beside a heading.
+  final bool isCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +107,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
                         child: _Segment(
                           segment: segment,
                           selected: segment.value == selected,
+                          isCompact: isCompact,
                           onTap: () => onSelected(segment.value),
                         ),
                       ),
@@ -121,11 +126,13 @@ class _Segment<T> extends StatelessWidget {
   const _Segment({
     required this.segment,
     required this.selected,
+    required this.isCompact,
     required this.onTap,
   });
 
   final AppSegment<T> segment;
   final bool selected;
+  final bool isCompact;
   final VoidCallback onTap;
 
   @override
@@ -144,7 +151,7 @@ class _Segment<T> extends StatelessWidget {
         maxLines: 1,
         style: TextStyle(
           color: color,
-          fontSize: icon == null ? 14 : 13,
+          fontSize: icon == null && !isCompact ? 14 : 13,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           height: 1.3,
         ),
@@ -166,9 +173,13 @@ class _Segment<T> extends StatelessWidget {
           splashFactory: NoSplash.splashFactory,
           highlightColor: colors.text.withValues(alpha: .05),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+            // The track around it is touched along with it.
+            constraints: BoxConstraints(minHeight: isCompact ? 36 : 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+              padding: EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: isCompact ? 5 : 9,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
