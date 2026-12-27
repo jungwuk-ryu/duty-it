@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/modules/duty/views/duty_import_view.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_day_card.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -280,6 +281,20 @@ void main() {
     await tester.tap(button('이 근무로 계속하기'));
     await tester.pumpAndSettle();
     expect(cell('12월 1일 \\(화\\), 이브닝'), findsOneWidget);
+  });
+
+  testWidgets('keeps a day in sight that is looked at', (tester) async {
+    await open(tester, size: const Size(390, 700));
+    duty.phoneCalendar.events = phoneEventsOf(_december, _full);
+    await search(tester);
+    // It is in the last week, where the card about it opens.
+    final day = cell('12월 30일');
+    final before = tester.getRect(day);
+    await tester.tap(day);
+    await tester.pumpAndSettle();
+    final card = tester.getRect(find.byType(ImportDayCard));
+    expect(before.bottom, greaterThan(card.top));
+    expect(tester.getRect(day).bottom, lessThanOrEqualTo(card.top));
   });
 
   testWidgets('keeps what differs from the roster apart', (tester) async {

@@ -41,6 +41,9 @@ class _ImportCheckState extends State<ImportCheck> {
   final _grid = GlobalKey();
   late final StreamSubscription<Object?> _opened;
 
+  /// How much of the page is in sight.
+  double? _sight;
+
   /// Whether the picture is shown in place of the month read from it.
   bool _showsPicture = false;
 
@@ -63,23 +66,35 @@ class _ImportCheckState extends State<ImportCheck> {
     super.dispose();
   }
 
-  /// Keeps the week of the day that is being looked at in sight.
-  void _bringUp() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    final day = _controller.openDay.value;
-    final month = _controller.month?.month;
-    if (!mounted || day == null || month == null) return;
-    final grid = _grid.currentContext?.findRenderObject();
-    if (grid is! RenderBox || !grid.hasSize) return;
-    final week = (month.weekday % 7 + day - 1) ~/ 7;
-    final height = grid.size.height / dutyWeeksOf(month).length;
-    grid.showOnScreen(
-      rect: Rect.fromLTWH(0, week * height, grid.size.width, height)
-          // Along with the weeks around it.
-          .inflate(height * .6),
-      duration: DuoMotion.durationOf(context),
-      curve: Curves.easeOutCubic,
-    );
-  });
+  /// Keeps the week in sight while the card of its day takes its room.
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false;
+    final sight = notification.metrics.viewportDimension;
+    if (_sight case final before? when sight < before) {
+      _bringUp(duration: Duration.zero);
+    }
+    _sight = sight;
+    return false;
+  }
+
+  /// Brings the week of the day that is being looked at into sight.
+  void _bringUp({Duration? duration}) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final day = _controller.openDay.value;
+        final month = _controller.month?.month;
+        if (!mounted || day == null || month == null) return;
+        final grid = _grid.currentContext?.findRenderObject();
+        if (grid is! RenderBox || !grid.hasSize) return;
+        final week = (month.weekday % 7 + day - 1) ~/ 7;
+        final height = grid.size.height / dutyWeeksOf(month).length;
+        grid.showOnScreen(
+          rect: Rect.fromLTWH(0, week * height, grid.size.width, height)
+              // Along with the weeks around it.
+              .inflate(height * .6),
+          duration: duration ?? DuoMotion.durationOf(context),
+          curve: Curves.easeOutCubic,
+        );
+      });
 
   void _show(ImportMonth month) {
     HapticFeedback.selectionClick();
@@ -159,62 +174,65 @@ class _ImportCheckState extends State<ImportCheck> {
           ],
         ),
     ];
-    return QuestionPage(
-      title: '이렇게 옮길게요',
-      question: '이렇게 옮길게요',
-      note: '칸을 누르면 바꿀 수 있어요',
-      sectionGap: 16,
-      controller: _scroll,
-      sections: [
-        ...above,
-        if (import.canFillRest(month))
-          SettingsCard(
-            child: SettingsToggleTile(
-              icon: Icons.weekend_rounded,
-              title: import.isFromPhone
-                  ? '적지 않은 ${import.bareDays(month).length}일은 오프로 채우기'
-                  : '표시 없는 ${import.bareDays(month).length}일은 오프로 채우기',
-              subtitle: import.isFromPhone
-                  ? '쉬는 날은 따로 적지 않았다면 켜 주세요'
-                  : '쉬는 날을 비워 두는 달력이라면 켜 주세요',
-              checked: import.fillsRest(month),
-              onToggle: () async =>
-                  _controller.fillRest(fills: !import.fillsRest(month)),
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetrics,
+      child: QuestionPage(
+        title: '이렇게 옮길게요',
+        question: '이렇게 옮길게요',
+        note: '칸을 누르면 바꿀 수 있어요',
+        sectionGap: 16,
+        controller: _scroll,
+        sections: [
+          ...above,
+          if (import.canFillRest(month))
+            SettingsCard(
+              child: SettingsToggleTile(
+                icon: Icons.weekend_rounded,
+                title: import.isFromPhone
+                    ? '적지 않은 ${import.bareDays(month).length}일은 오프로 채우기'
+                    : '표시 없는 ${import.bareDays(month).length}일은 오프로 채우기',
+                subtitle: import.isFromPhone
+                    ? '쉬는 날은 따로 적지 않았다면 켜 주세요'
+                    : '쉬는 날을 비워 두는 달력이라면 켜 주세요',
+                checked: import.fillsRest(month),
+                onToggle: () async =>
+                    _controller.fillRest(fills: !import.fillsRest(month)),
+              ),
             ),
-          ),
-        if (change.changed.isNotEmpty)
-          _Difference(
-            count: change.changed.length,
-            source: import.isFromPhone ? '캘린더' : '캡처',
-            keepsRoster: month.keepsRoster,
-            onChanged: (keeps) => _controller.keepRoster(keeps: keeps),
-          )
-        else if (change.known > 2 && change.added.isEmpty && open.isEmpty)
-          _Same('${month.month.month}월은 지금 근무표와 같아서 그대로 둬요'),
-        ImportSigns(controller: _controller, import: import),
-        ?_leftOut(import),
-      ],
-      outcome: AppAnimatedSize(
-        alignment: Alignment.bottomCenter,
-        child: day != null
-            ? ImportDayCard(
-                key: ValueKey(month.dateOf(day)),
-                controller: _controller,
-                import: import,
-                month: month,
-                day: day,
-              )
-            : _controller.openCount > 0
-            ? _Note(
-                '확인할 칸 ${_controller.openCount}개는 비워 둘게요. '
-                '나중에 채워도 돼요',
-              )
-            : const SizedBox(width: double.infinity),
+          if (change.changed.isNotEmpty)
+            _Difference(
+              count: change.changed.length,
+              source: import.isFromPhone ? '캘린더' : '캡처',
+              keepsRoster: month.keepsRoster,
+              onChanged: (keeps) => _controller.keepRoster(keeps: keeps),
+            )
+          else if (change.known > 2 && change.added.isEmpty && open.isEmpty)
+            _Same('${month.month.month}월은 지금 근무표와 같아서 그대로 둬요'),
+          ImportSigns(controller: _controller, import: import),
+          ?_leftOut(import),
+        ],
+        outcome: AppAnimatedSize(
+          alignment: Alignment.bottomCenter,
+          child: day != null
+              ? ImportDayCard(
+                  key: ValueKey(month.dateOf(day)),
+                  controller: _controller,
+                  import: import,
+                  month: month,
+                  day: day,
+                )
+              : _controller.openCount > 0
+              ? _Note(
+                  '확인할 칸 ${_controller.openCount}개는 비워 둘게요. '
+                  '나중에 채워도 돼요',
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        // Beside the days it is about.
+        outcomeAt: above.length,
+        button: _button(import, duties),
+        onBack: _controller.back,
       ),
-      // Beside the days it is about.
-      outcomeAt: above.length,
-      button: _button(import, duties),
-      onBack: _controller.back,
     );
   });
 
