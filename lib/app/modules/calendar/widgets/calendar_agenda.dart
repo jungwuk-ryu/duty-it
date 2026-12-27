@@ -112,15 +112,7 @@ class CalendarAgenda extends StatelessWidget {
     final day = controller.selectedDay;
     final entries = controller.entriesOn(day);
     if (entries.isNotEmpty) {
-      return SliverList.list(
-        children: [
-          for (final (index, section) in CalendarAgendaSection.forDay(
-            day,
-            entries,
-          ).indexed)
-            ..._section(section, first: index == 0),
-        ],
-      );
+      return SliverList.list(children: entrySections(controller, day));
     }
     final data = controller.data.value;
     final Widget child;
@@ -159,7 +151,21 @@ class CalendarAgenda extends StatelessWidget {
     return SliverToBoxAdapter(child: child);
   }
 
-  Iterable<Widget> _section(
+  /// What [controller]'s month has on [day], by kind, for wherever a day is
+  /// told in full.
+  static List<Widget> entrySections(
+    CustomCalendarController controller,
+    DateTime day,
+  ) => [
+    for (final (index, section) in CalendarAgendaSection.forDay(
+      day,
+      controller.entriesOn(day),
+    ).indexed)
+      ..._section(controller, section, first: index == 0),
+  ];
+
+  static Iterable<Widget> _section(
+    CustomCalendarController controller,
     CalendarAgendaSection section, {
     required bool first,
   }) sync* {
