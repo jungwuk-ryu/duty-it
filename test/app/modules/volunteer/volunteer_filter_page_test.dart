@@ -285,6 +285,10 @@ void main() {
     expect(controller.draft.online, isTrue);
     expect(controller.draft.includeUpcoming, isFalse);
 
+    await tap(tester, VolunteerCategory.care.displayName);
+    await tap(tester, VolunteerCategory.other.displayName);
+    expect(findText('간호학생·간호사를 위한\n모집 중인 전국 모든 비대면 봉사'), findsOneWidget);
+
     await tester.tap(find.text('초기화'));
     await tester.pumpAndSettle();
     expect(controller.draft, const VolunteerFilter());

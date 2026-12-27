@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/models/volunteer_free_time.dart';
 import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
+import 'package:flutter/foundation.dart';
 
 /// The volunteer list's conditions in words, which make a sentence on its
 /// filter page: "간호학생을 위한 수도권 간호 봉사".
@@ -58,6 +59,12 @@ abstract final class VolunteerConditionWords {
       if (categories.contains(VolunteerCategory.other)) '기타',
     ].join('·');
   }
+
+  /// Whether [what] tells which ones they are and not what they are about, as
+  /// `모든` and `그 밖의` do. Such a word comes before any other on them.
+  static bool saysWhich(Set<VolunteerCategory> categories) =>
+      categories.length == VolunteerCategory.values.length ||
+      setEquals(categories, const {VolunteerCategory.other});
 
   /// What one does in each, as the postings have it.
   static String examplesOf(VolunteerCategory category) => switch (category) {

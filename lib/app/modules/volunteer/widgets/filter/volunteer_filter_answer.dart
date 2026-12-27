@@ -16,6 +16,14 @@ class VolunteerFilterSentence extends GetView<VolunteerFilterViewController> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final draft = controller.draft;
+    final what = (
+      VolunteerConditionWords.what(draft.categories),
+      draft.categories.isNotEmpty,
+    );
+    final how = switch (draft.online) {
+      final isOnline? => (isOnline ? '비대면' : '대면', true),
+      null => null,
+    };
     return FilterSentence(
       who: (
         VolunteerConditionWords.who(draft.eligibility),
@@ -32,11 +40,14 @@ class VolunteerFilterSentence extends GetView<VolunteerFilterViewController> {
           (time, true),
         if (!draft.includeUpcoming) ('모집 중인', true),
         (VolunteerConditionWords.where(draft), draft.regions.isNotEmpty),
-        if (draft.online case final isOnline?) (isOnline ? '비대면' : '대면', true),
-        (
-          VolunteerConditionWords.what(draft.categories),
-          draft.categories.isNotEmpty,
-        ),
+        // "모든 비대면 봉사", but "비대면 간호 봉사".
+        if (VolunteerConditionWords.saysWhich(draft.categories)) ...[
+          what,
+          ?how,
+        ] else ...[
+          ?how,
+          what,
+        ],
         ('봉사', false),
       ],
       outcome: _outcome(controller.count),
