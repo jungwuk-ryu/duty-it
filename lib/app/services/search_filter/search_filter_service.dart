@@ -94,20 +94,9 @@ class SearchFilterService extends GetxService {
         : filter.copyWith(typeCodes: listed);
   }
 
-  EventTypeCatalog get _catalog => _types?.catalog ?? EventTypeCatalog.builtIn;
-
   /// The query for the chosen types the app offers now.
-  EventTypeQuery get typeQuery => _catalog.queryFor(filter.typeCodes);
-
-  /// The events list's query: the chosen types, else every type, but never
-  /// volunteering, which has a list of its own beside events. The server
-  /// skips a code it no longer has.
-  EventTypeQuery get feedTypeQuery {
-    final catalog = _catalog;
-    final offered = {for (final type in catalog.feedTypes) type.code};
-    final chosen = filter.typeCodes.where(offered.contains);
-    return catalog.queryFor(chosen.isEmpty ? offered : chosen);
-  }
+  EventTypeQuery get typeQuery =>
+      EventTypeCatalogService.current.queryFor(filter.typeCodes);
 
   bool hasFilterChanges() {
     return typeQuery.codes.isNotEmpty ||

@@ -25,6 +25,7 @@ import 'package:duty_it/app/services/company_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_matcher.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/services/search_filter/event_list_scope.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_bookmarks.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -430,6 +431,13 @@ class BookmarkViewController extends GetxController {
     );
   }
 
+  /// The bookmarked events as they are listed now, but for their filter.
+  EventListScope get _eventListScope => EventListScope(
+    sort: eventSortingType,
+    searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+    isBookmarks: true,
+  );
+
   Future<void> _fetchNextEventPage({bool clearPage = false}) async {
     if (clearPage) {
       _eventOnlyFinishedMode = false;
@@ -459,26 +467,16 @@ class BookmarkViewController extends GetxController {
       onlyFinished = true;
     }
 
-    final types = _eventFilterService.typeQuery;
     final cursors = pageKey == null ? <String>{} : {..._eventCursors};
 
     var hasError = false;
     try {
       while (true) {
-        final reqResult = await Get.find<ApiClient>().getEvents(
-          finished: onlyFinished,
-          bookmarked: true,
+        final reqResult = await _eventListScope.load(
+          filter,
+          hasEnded: onlyFinished,
           cursor: pageKey,
           size: _eventPageSize,
-          field: eventSortingType.field,
-          searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
-          hostId: filter.host?.id,
-          types: types,
-          withoutClosed: filter.withoutClosed,
-          eventDateFrom: filter.eventDateFrom,
-          eventDateTo: filter.eventDateTo,
-          recruitmentDateFrom: filter.effectiveRecruitmentFrom,
-          recruitmentDateTo: filter.effectiveRecruitmentTo,
         );
 
         if (isClosed) return;

@@ -34,13 +34,14 @@ class EventTypeCatalogService extends GetxService with WidgetsBindingObserver {
       ? Get.find<EventTypeCatalogService>()
       : Get.put(EventTypeCatalogService(), permanent: true);
 
-  /// The name of the type [code], from the server's list when the app has
-  /// read one.
-  static String nameFor(String code) =>
-      (Get.isRegistered<EventTypeCatalogService>()
-              ? Get.find<EventTypeCatalogService>().catalog
-              : EventTypeCatalog.builtIn)
-          .nameOf(code);
+  /// The types to offer now: the server's list when the app has read one.
+  static EventTypeCatalog get current =>
+      Get.isRegistered<EventTypeCatalogService>()
+      ? Get.find<EventTypeCatalogService>().catalog
+      : EventTypeCatalog.builtIn;
+
+  /// The name of the type [code] as [current] has it.
+  static String nameFor(String code) => current.nameOf(code);
 
   final ApiClient? _givenApi;
   final LocalBox? _givenBox;

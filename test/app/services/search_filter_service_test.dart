@@ -1,4 +1,3 @@
-import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
@@ -89,23 +88,6 @@ void main() {
       expect(service.hasFilterChanges(), isFalse);
     },
   );
-
-  test('the events list asks for every type but volunteering', () async {
-    final service = Get.put(SearchFilterService());
-    final feed = service.feedTypeQuery;
-    expect(feed.codes, hasLength(EventType.values.length - 1));
-    expect(feed.codes, isNot(contains('VOLUNTEER')));
-    // Bookmarks keep the volunteering events saved before.
-    expect(service.typeQuery.codes, isEmpty);
-
-    service.updateFilter(
-      const SearchFilter(typeCodes: {'VOLUNTEER', 'WEBINAR'}),
-    );
-    expect(
-      service.feedTypeQuery,
-      const EventTypeQuery(['WEBINAR'], exact: false),
-    );
-  });
 
   test(
     'types saved by name before the server list become their codes',
