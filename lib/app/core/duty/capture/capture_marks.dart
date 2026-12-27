@@ -206,8 +206,10 @@ class _MarkReader {
   late final CaptureColor _ground;
   late List<CellPatches> _found;
 
-  /// What each cell is filled with, on a calendar that fills them.
+  /// What each cell is filled with, on a calendar that fills them, and what
+  /// such a calendar lies on.
   List<CaptureColor>? _tints;
+  CaptureColor? _page;
 
   CaptureMarks read() {
     final isIndented = cells.first.box.left > cells[6].box.left;
@@ -267,6 +269,7 @@ class _MarkReader {
       ),
       step: 3,
     );
+    _page = page.color;
     bool isBare(int day) =>
         page.share > .4 && tints[day].distanceTo(page.color) < 26;
     Iterable<CapturePatch> linesOf(int day) => _found[day].patches.where(
@@ -576,7 +579,7 @@ class _MarkReader {
         }
       }
     }
-    return CaptureMarks(days, marks, _ground);
+    return CaptureMarks(days, marks, _page ?? _ground);
   }
 
   /// Whether something lies where the other days have their mark, such as a

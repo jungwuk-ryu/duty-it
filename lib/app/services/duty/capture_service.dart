@@ -30,6 +30,12 @@ class CaptureService {
 
   (Set<String>, Future<CaptureGlyphs>)? _glyphs;
 
+  /// [encoded] as it is shown: no larger than the reader takes it, whose boxes
+  /// are on a picture [CaptureImage.captureWidth] wide. Throws where it is no
+  /// picture.
+  Future<ui.Image> open(Uint8List encoded) =>
+      _decode(encoded, CaptureImage.captureWidth);
+
   /// What [encoded], a PNG, a JPEG or whatever else the phone can open, says.
   /// Null where no calendar is found on it. Throws where it is no picture.
   Future<CaptureReading?> read(
@@ -52,19 +58,22 @@ class CaptureService {
   static Future<(Uint8List, int, int)> _open(Uint8List encoded) async {
     // The reader makes it smaller itself, but a photo need not be opened whole
     // for that.
-    final codec = await ui.instantiateImageCodecWithSize(
-      await ui.ImmutableBuffer.fromUint8List(encoded),
-      getTargetSize: (width, _) => ui.TargetImageSize(
-        width: math.min(width, CaptureImage.captureWidth * 2),
-      ),
-    );
-    final frame = await codec.getNextFrame();
-    codec.dispose();
-    final image = frame.image;
+    final image = await _decode(encoded, CaptureImage.captureWidth * 2);
     final data = await image.toByteData();
     final (width, height) = (image.width, image.height);
     image.dispose();
     return (data!.buffer.asUint8List(), width, height);
+  }
+
+  static Future<ui.Image> _decode(Uint8List encoded, int mostWidth) async {
+    final codec = await ui.instantiateImageCodecWithSize(
+      await ui.ImmutableBuffer.fromUint8List(encoded),
+      getTargetSize: (width, _) =>
+          ui.TargetImageSize(width: math.min(width, mostWidth)),
+    );
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    return frame.image;
   }
 
   /// The letters are drawn once, for as long as the words stay the same.

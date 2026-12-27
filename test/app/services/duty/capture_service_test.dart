@@ -111,6 +111,16 @@ void main() {
     );
   });
 
+  test('opens a picture as large as it is needed', () async {
+    for (final (width, shown) in [(1170.0, 900), (360.0, 360)]) {
+      final calendar = DrawnCalendar(2026, 12, december, width: width);
+      final image = await service.open(await calendar.toPng());
+      expect(image.width, shown);
+      image.dispose();
+    }
+    await expectLater(service.open(Uint8List(8)), throwsException);
+  });
+
   test('tells D from O when both have the same color', () async {
     for (final look in [MarkLook.writing, MarkLook.soft]) {
       final reading = await read(
