@@ -29,7 +29,12 @@ List<DateTime> dutyWeeksOf(DateTime month) {
 /// columns leave room.
 @immutable
 class DutyGridMetrics {
-  const DutyGridMetrics._(this.scale, this.lines, this.isSixWeeks);
+  const DutyGridMetrics._(
+    this.scale,
+    this.lines,
+    this.isSixWeeks, {
+    this.hasMarks = true,
+  });
 
   factory DutyGridMetrics.of(
     BuildContext context, {
@@ -41,6 +46,16 @@ class DutyGridMetrics {
     dutyWeeksOf(month).length > 5,
   );
 
+  /// For duties alone, with nothing under them.
+  factory DutyGridMetrics.dutiesOnly(BuildContext context, DateTime month) {
+    final DutyGridMetrics(:scale, :isSixWeeks) = DutyGridMetrics.of(
+      context,
+      lines: 0,
+      month: month,
+    );
+    return DutyGridMetrics._(scale, 0, isSixWeeks, hasMarks: false);
+  }
+
   static const maxScale = 1.5;
 
   final double scale;
@@ -50,6 +65,9 @@ class DutyGridMetrics {
 
   /// A month over six weeks gives up a little of each, to stay on the screen.
   final bool isSixWeeks;
+
+  /// Whether there is room for names or dots at all.
+  final bool hasMarks;
 
   double _pick(double dots, double five, double six) =>
       (lines == 0
@@ -66,7 +84,7 @@ class DutyGridMetrics {
   double get markHeight => 15 * scale;
   double get markStep => 18 * scale;
   double get weekHeight => switch (lines) {
-    0 => 64 * scale,
+    0 => (hasMarks ? 64 : 55) * scale,
     1 => _pick(64, 66.5, 63.5),
     _ => marksTop + markStep * lines + 1,
   };
@@ -78,10 +96,22 @@ class DutyGridMetrics {
       other is DutyGridMetrics &&
       other.scale == scale &&
       other.lines == lines &&
-      other.isSixWeeks == isSixWeeks;
+      other.isSixWeeks == isSixWeeks &&
+      other.hasMarks == hasMarks;
 
   @override
-  int get hashCode => Object.hash(scale, lines, isSixWeeks);
+  int get hashCode => Object.hash(scale, lines, isSixWeeks, hasMarks);
+}
+
+/// What to look at in a month that is not in the roster yet.
+class DutyPreview {
+  const DutyPreview({this.openDays = const {}, this.before = const {}});
+
+  /// The days somebody has to say something about.
+  final Set<DateTime> openDays;
+
+  /// The duty each day has now that is about to get another.
+  final Map<DateTime, DutyType> before;
 }
 
 /// One month of the roster. Days alike run together in one capsule, and what
@@ -98,6 +128,7 @@ class DutyMonthGrid extends StatelessWidget {
     required this.onDay,
     this.selectedDay,
     this.isPainting = false,
+    this.preview,
   });
 
   final DateTime month;
@@ -115,6 +146,10 @@ class DutyMonthGrid extends StatelessWidget {
 
   /// Duties land with a small bounce while they are painted.
   final bool isPainting;
+
+  /// For a [roster] that is only about to be like this. What follows from it,
+  /// such as a rest that is too short, is not of interest yet.
+  final DutyPreview? preview;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -161,7 +196,7 @@ class _Week extends StatelessWidget {
                 ],
               ),
               if (metrics.lines > 0) ..._marks(context, days, width),
-              ..._restPills(context, days, width),
+              if (grid.preview == null) ..._restPills(context, days, width),
             ],
           );
         },
@@ -433,10 +468,11 @@ class _Day extends StatelessWidget {
                   if (inMonth && grid.roster.isRecovery(day))
                     _RecoveryTail(radius: metrics.capsuleHeight / 2),
                   ?letter,
+                  if (inMonth) ..._previewSigns(context, type),
                 ],
               ),
             ),
-            if (metrics.lines == 0 && inMonth)
+            if (metrics.lines == 0 && metrics.hasMarks && inMonth)
               Positioned(
                 top: metrics.marksTop,
                 left: 0,
@@ -460,6 +496,58 @@ class _Day extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// A question on a day somebody has to look at, and a dot on one that gets
+  /// another duty.
+  Iterable<Widget> _previewSigns(BuildContext context, DutyType? type) sync* {
+    final preview = grid.preview;
+    if (preview == null) return;
+    final scale = grid.metrics.scale;
+    final duty = DutyColors.of(context);
+    if (preview.openDays.contains(day)) {
+      yield Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: type == null ? duty.warnSurface : null,
+            border: Border.all(color: duty.warn, width: 2),
+            borderRadius: BorderRadius.circular(grid.metrics.capsuleHeight / 2),
+          ),
+          child: type != null
+              ? null
+              : Center(
+                  child: Text(
+                    '?',
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      color: duty.warnSurfaceInk,
+                      fontSize: 16 * scale,
+                      fontWeight: FontWeight.w800,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+        ),
+      );
+    } else if (preview.before.containsKey(day)) {
+      yield Align(
+        alignment: Alignment.topRight,
+        child: Container(
+          width: 9 * scale,
+          height: 9 * scale,
+          margin: const EdgeInsets.only(right: 4),
+          decoration: BoxDecoration(
+            color: AppColors.main,
+            shape: BoxShape.circle,
+            // Its own edge, on whichever duty it lies.
+            boxShadow: [
+              BoxShadow(color: context.colors.canvas, spreadRadius: 1.5),
+            ],
+          ),
+        ),
+      );
+    }
   }
 
   Widget _dots(BuildContext context) {
@@ -502,9 +590,12 @@ class _Day extends StatelessWidget {
           if (type.isShift && type.hasTimes)
             '${DutyWords.clock(type.startMinute!)}부터',
         ].join(' '),
+      if (grid.preview?.openDays.contains(day) ?? false) '확인 필요',
+      if (grid.preview?.before[day] case final before?) '지금은 ${before.name}',
       if (called > 0 && !type!.countsWholeStandby) '불려 나감 $called번',
       if (roster.isRecovery(day)) '나이트 회복일',
-      if (gap != null) '앞 근무와 휴식 ${DutyWords.length(gap.rest.inMinutes)}',
+      if (gap != null && grid.preview == null)
+        '앞 근무와 휴식 ${DutyWords.length(gap.rest.inMinutes)}',
       if (wished)
         type == null
             ? '희망 오프 신청'
