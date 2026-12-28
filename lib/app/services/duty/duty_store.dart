@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/random_id.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -203,22 +204,12 @@ class DutyStore extends GetxService {
     }
   }
 
-  static const _idCharacters =
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
   /// An id for a duty of one's own. The letter would not do: two phones could
   /// each make a different duty with the same one.
   String newTypeId() {
-    final random = Random.secure();
-    String next() => String.fromCharCodes(
-      Iterable.generate(
-        8,
-        (_) => _idCharacters.codeUnitAt(random.nextInt(_idCharacters.length)),
-      ),
-    );
-    var id = next();
+    var id = randomId(8);
     while (roster.value.types.containsKey(id)) {
-      id = next();
+      id = randomId(8);
     }
     return id;
   }
