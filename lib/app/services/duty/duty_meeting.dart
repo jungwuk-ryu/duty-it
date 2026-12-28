@@ -33,6 +33,9 @@ class DutyMeeting {
     DutyCollection.months,
   ];
 
+  /// How this phone is set up, whoever is signed in.
+  static const _settings = [DutyCollection.settings, DutyCollection.alarms];
+
   _Values _here(DutyCollection collection) =>
       _something(collection, _records.valuesOf(collection));
 
@@ -146,14 +149,21 @@ class DutyMeeting {
       if (_roster.contains(collection)) continue;
       for (final MapEntry(:key, value: mine)
           in before.records[collection]!.entries) {
-        _settleSetting(collection, key, mine);
+        // What the other account knows of is safe there.
+        final staysBehind =
+            wasElsewhere &&
+            choice == DutyMerge.account &&
+            !_settings.contains(collection) &&
+            mine.unsent.isEmpty;
+        if (!staysBehind) _settle(collection, key, mine);
       }
     }
   }
 
-  /// The role and the way to work are not asked about. The account's count,
-  /// but for what was set on this phone after them.
-  void _settleSetting(DutyCollection collection, String key, DutyRecord mine) {
+  /// Everything but the roster is not asked about. Each side has what the other
+  /// lacks. Of what both have the account's counts, but for what was set on
+  /// this phone after it.
+  void _settle(DutyCollection collection, String key, DutyRecord mine) {
     final value = mine.value;
     if (value == null) return;
     final theirs = _account.records[collection]?[key];

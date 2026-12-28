@@ -26,7 +26,9 @@ enum DutyCollection {
       'archived',
       'sortOrder',
     ],
-    setTogether: ['startMinute', 'endMinute'],
+    setTogether: [
+      ['startMinute', 'endMinute'],
+    ],
   ),
   months('dutyMonths', ['wishDeadline']),
   settings('dutySpaceSettings', ['role', 'opensFirst']),
@@ -35,15 +37,34 @@ enum DutyCollection {
     'commuteMinutes',
     'earlyMinutes',
     'afterNightMinutes',
-  ]);
+  ]),
+  applications(
+    'jobApplications',
+    [
+      'appliedOn',
+      'documentResultOn',
+      'documentResultManual',
+      'interviewOn',
+      'interviewUntil',
+      'interviewManual',
+      'finalResultOn',
+      'finalResultManual',
+      'alarm',
+    ],
+    setTogether: [
+      ['documentResultOn', 'documentResultManual'],
+      ['interviewOn', 'interviewUntil', 'interviewManual'],
+      ['finalResultOn', 'finalResultManual'],
+    ],
+  );
 
   const DutyCollection(this.code, this.fields, {this.setTogether = const []});
 
   final String code;
   final List<String> fields;
 
-  /// Fields that only make sense together, and so travel together.
-  final List<String> setTogether;
+  /// Groups of fields that only make sense together, and so travel together.
+  final List<List<String>> setTogether;
 
   static DutyCollection? fromCode(String code) =>
       values.where((collection) => collection.code == code).firstOrNull;
@@ -120,10 +141,17 @@ class DutyRecords {
       if (collection == null || record == null) continue;
       _records[collection]![saved.substring(slash + 1)] = record;
     }
+    // An earlier version of the app passed over records it knew nothing of.
+    final known = DutyCollection.values.map((each) => each.code).join(' ');
+    if (_box.read<String>(_knownKey) != known) {
+      cursor = null;
+      _box.writeInMemory(_knownKey, known);
+    }
   }
 
   static const boxName = 'dutySpace';
   static const _cursorKey = 'cursor';
+  static const _knownKey = 'collections';
   static const _ownerKey = 'owner';
 
   final LocalBox _box;
@@ -206,8 +234,8 @@ class DutyRecords {
         if (!_same(value[key], next)) key,
     };
     if (changed.isEmpty) return false;
-    if (changed.any(collection.setTogether.contains)) {
-      changed.addAll(collection.setTogether);
+    for (final group in collection.setTogether) {
+      if (changed.any(group.contains)) changed.addAll(group);
     }
     _mark(
       (collection: collection, key: key),
@@ -218,16 +246,19 @@ class DutyRecords {
     return true;
   }
 
-  /// Makes a record with all of [value], or replaces one with it.
+  /// Makes a record with all of [value], or replaces one with it. Where the
+  /// person chose only some of it, [chosen] names that: the account may have
+  /// the record already, and keeps the rest as it is there.
   void create(
     DutyCollection collection,
     String key,
-    Map<String, dynamic> value,
-  ) => _mark(
+    Map<String, dynamic> value, {
+    Set<String>? chosen,
+  }) => _mark(
     (collection: collection, key: key),
     find(collection, key),
     value,
-    {...collection.fields, ...value.keys},
+    chosen ?? {...collection.fields, ...value.keys},
   );
 
   void delete(DutyCollection collection, String key) {

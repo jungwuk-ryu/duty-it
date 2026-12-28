@@ -198,6 +198,67 @@ void main() {
     expect(server.of('dutyDays')['2026-12-01']!['overtimeMinutes'], 40);
   });
 
+  test('takes everything again once it knows of more kinds', () async {
+    final server = FakeDutyServer();
+    final newer = await _phone(server, 1);
+    final older = await _phone(server, 2);
+    newer.records.create(DutyCollection.applications, '7', const {
+      'appliedOn': '2026-12-11',
+    });
+    newer.edit('2026-12-01', {'typeId': 'D'});
+    await newer.sync(start);
+    await older.sync(start + 1);
+    // What a version without them leaves behind.
+    older.storage.saved.remove('jobApplications/7');
+    older.storage.saved['collections'] = 'dutyDays dutyTypes';
+    await older.start();
+    expect(older.records.valuesOf(DutyCollection.applications), isEmpty);
+    older.edit('2026-12-01', {'overtimeMinutes': 30});
+
+    await older.sync(start + 2);
+    expect(older.records.valuesOf(DutyCollection.applications), {
+      '7': {'appliedOn': '2026-12-11'},
+    });
+    expect(
+      older.days['2026-12-01'],
+      const DutyDay(typeId: 'D', overtimeMinutes: 30),
+    );
+    await older.records.save();
+    final cursor = older.records.cursor;
+    expect(cursor, isNotNull);
+    await older.start();
+    expect(older.records.cursor, cursor, reason: 'only once');
+  });
+
+  test('what was not chosen here stays as the account has it', () async {
+    final server = FakeDutyServer();
+    final other = await _phone(server, 1);
+    other.records.create(DutyCollection.applications, '7', const {
+      'appliedOn': null,
+      'interviewOn': '2027-01-15',
+      'interviewManual': true,
+    });
+    await other.sync(start);
+    final phone = await _phone(server, 2);
+    phone.now = start + 1;
+    phone.records.create(
+      DutyCollection.applications,
+      '7',
+      const {
+        'appliedOn': '2026-12-11',
+        'interviewOn': '2027-01-14',
+        'interviewManual': false,
+      },
+      chosen: {'appliedOn'},
+    );
+    await phone.sync(start + 1);
+    expect(phone.records.valuesOf(DutyCollection.applications)['7'], {
+      'appliedOn': '2026-12-11',
+      'interviewOn': '2027-01-15',
+      'interviewManual': true,
+    });
+  });
+
   test('tells of an edit that gave way to a later one', () async {
     final server = FakeDutyServer();
     final first = await _phone(server, 1);

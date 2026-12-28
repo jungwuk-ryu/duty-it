@@ -27,6 +27,10 @@ class DutyStore extends GetxService {
   /// What the account hears about, and how far it has.
   late final records = DutyRecords(_box, now: _now);
 
+  /// Goes up with every change of the records, for whoever reads those that
+  /// make no roster.
+  final revision = 0.obs;
+
   final roster = DutyRoster.empty.obs;
   final settings = const DutySpaceSettings().obs;
   final timing = const DutyTiming().obs;
@@ -109,6 +113,7 @@ class DutyStore extends GetxService {
         if (value['wishDeadline'] case final String deadline)
           _date('$month-01'): _date(deadline),
     };
+    revision.value++;
   }
 
   static const _main = 'main';
@@ -127,6 +132,16 @@ class DutyStore extends GetxService {
 
   /// Hears of every edit made here, to pass it on to the account.
   void Function()? onEdit;
+
+  /// Makes one edit of the records that make no roster. [change] says whether
+  /// there is anything new to show and to pass on.
+  void edit(bool Function(DutyRecords records) change) {
+    if (change(records)) _changed();
+  }
+
+  /// Where whoever makes those edits keeps what goes along with them on this
+  /// phone, under keys of its own that start with `local/`.
+  LocalBox get box => _box;
 
   /// Puts a duty on each day, or takes it away where its id is null, as one
   /// change. Returns what the days had before, to put back with the same call.

@@ -266,6 +266,63 @@ void main() {
     });
   });
 
+  group('jobs applied for', () {
+    void apply(_Phone on, String id, String day, [String? interview]) =>
+        on.records.create(DutyCollection.applications, id, {
+          'appliedOn': day,
+          'interviewOn': interview,
+          'interviewManual': interview != null,
+        });
+    Map<String, Object?> appliedOn(_Phone on) => {
+      for (final MapEntry(:key, :value)
+          in on.records.valuesOf(DutyCollection.applications).entries)
+        key: value['appliedOn'],
+    };
+
+    for (final choice in DutyMerge.values) {
+      test('are all there with the roster of ${choice.name}', () async {
+        final other = await accountHas({
+          '2026-12-01': {'typeId': 'D'},
+        });
+        apply(other, '1', '2026-12-01', '2027-01-14');
+        apply(other, '2', '2026-12-02');
+        await other.sync();
+        phone
+          ..now = _start - 1000
+          ..day('2026-12-01', {'typeId': 'N'});
+        apply(phone, '1', '2026-12-05');
+        phone.now = _start + 1000;
+        apply(phone, '3', '2026-12-03');
+        (await phone.meet()).settle(choice);
+        expect(appliedOn(phone), {
+          '1': '2026-12-01',
+          '2': '2026-12-02',
+          '3': '2026-12-03',
+        });
+        expect(
+          phone.value(DutyCollection.applications, '1')!['interviewOn'],
+          '2027-01-14',
+          reason: 'the later word on it',
+        );
+        await phone.sync();
+        expect(server.of('jobApplications').keys, ['1', '2', '3']);
+      });
+    }
+
+    test('stay with the account that knows of them', () async {
+      apply(phone, '1', '2026-12-01');
+      await phone.sync();
+      apply(phone, '2', '2026-12-02');
+      server = FakeDutyServer();
+      final moved = _Phone(server, 1)..records = phone.records;
+      final met = await moved.meet(wasElsewhere: true);
+      met.settle(met.plain);
+      expect(appliedOn(moved), {'2': '2026-12-02'});
+      await moved.sync();
+      expect(server.of('jobApplications').keys, ['2']);
+    });
+  });
+
   test('can be taken back as it was', () async {
     await accountHas({
       '2026-12-02': {'typeId': 'E'},
