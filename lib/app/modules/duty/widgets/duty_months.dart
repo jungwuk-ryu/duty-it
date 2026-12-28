@@ -1,9 +1,18 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:duty_it/app/core/decor/day_plans.dart';
+import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
+import 'package:duty_it/app/modules/decor/models/month_decor.dart';
+import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -45,13 +54,17 @@ class _DutyMonthsState extends State<DutyMonths> {
     month: month,
   );
 
-  double _height() {
+  double _height(Decor? decor) {
     final page = _pages.hasClients && _pages.position.haveDimensions
         ? _pages.page!
         : _pages.initialPage.toDouble();
     double heightAt(int page) {
       final month = _calendar.monthForPage(page);
-      return _metrics(month).heightOf(month);
+      final metrics = _metrics(month);
+      return metrics.heightOf(month) +
+          (decor == null
+              ? 0
+              : MonthDecor(decor, month).heightAt(metrics.scale));
     }
 
     return lerpDouble(
@@ -67,33 +80,64 @@ class _DutyMonthsState extends State<DutyMonths> {
     // Read here, since the height follows them from outside of the pages.
     _store.nameLines.value;
     friendBesideMe();
+    final decorating = DecorController.current;
+    final decor = decorating != null && decorating.isShown
+        ? decorating.decor
+        : null;
     return AnimatedBuilder(
       animation: _pages,
-      builder: (context, child) => SizedBox(height: _height(), child: child),
-      child: PageView.builder(
-        controller: _pages,
-        physics: painting ? const NeverScrollableScrollPhysics() : null,
-        clipBehavior: Clip.none,
-        onPageChanged: _calendar.onPageChanged,
-        itemBuilder: (context, page) {
-          final month = _calendar.monthForPage(page);
-          return OverflowBox(
-            alignment: Alignment.topCenter,
-            minHeight: 0,
-            maxHeight: double.infinity,
-            child: _Month(
-              key: ValueKey(month),
-              month: month,
-              metrics: _metrics(month),
-              today: widget.today,
-              painting: painting,
-              onDay: widget.onDay,
-            ),
-          );
-        },
+      builder: (context, child) =>
+          SizedBox(height: _height(decor), child: child),
+      child: ClipRect(
+        clipper: const _PaperEdges(),
+        clipBehavior: CalendarPaper.isUnder(context)
+            ? Clip.hardEdge
+            : Clip.none,
+        child: PageView.builder(
+          controller: _pages,
+          physics: painting ? const NeverScrollableScrollPhysics() : null,
+          clipBehavior: Clip.none,
+          onPageChanged: _calendar.onPageChanged,
+          itemBuilder: (context, page) {
+            final month = _calendar.monthForPage(page);
+            return OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: _Month(
+                key: ValueKey(month),
+                month: month,
+                metrics: _metrics(month),
+                today: widget.today,
+                painting: painting,
+                decor: decor,
+                onDay: widget.onDay,
+              ),
+            );
+          },
+        ),
       ),
     );
   });
+}
+
+/// The months come and go at the sides of the paper. Above and below, what
+/// stands on them may reach over.
+class _PaperEdges extends CustomClipper<Rect> {
+  const _PaperEdges();
+
+  static const _over = 80.0;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    CalendarPaper.side,
+    -_over,
+    size.width - CalendarPaper.side,
+    size.height + _over,
+  );
+
+  @override
+  bool shouldReclip(_PaperEdges oldClipper) => false;
 }
 
 class _Month extends StatefulWidget {
@@ -103,6 +147,7 @@ class _Month extends StatefulWidget {
     required this.metrics,
     required this.today,
     required this.painting,
+    required this.decor,
     required this.onDay,
   });
 
@@ -110,6 +155,9 @@ class _Month extends StatefulWidget {
   final DutyGridMetrics metrics;
   final DateTime today;
   final bool painting;
+
+  /// Null while it is not shown.
+  final Decor? decor;
   final ValueChanged<DateTime> onDay;
 
   @override
@@ -127,8 +175,46 @@ class _MonthState extends State<_Month> {
     super.dispose();
   }
 
+  /// The weeks with the room for their tapes, [width] across.
+  DecorGrid _gridOf(double width, MonthDecor decor) {
+    final metrics = widget.metrics;
+    final weeks = <DecorWeek>[];
+    var top = 0.0;
+    for (final sunday in dutyWeeksOf(widget.month)) {
+      weeks.add((sunday: sunday, top: top, height: metrics.weekHeight));
+      top += metrics.weekHeight;
+      if (decor.hasTape(sunday)) top += DecorGrid.tapeRoom * metrics.scale;
+    }
+    return DecorGrid(
+      month: widget.month,
+      width: width,
+      weeks: weeks,
+      // On the edge of the duties.
+      foot: metrics.capsuleTop + 4 * metrics.scale,
+      scale: metrics.scale,
+    );
+  }
+
+  /// Under the names of its days, or in their place where there are none.
+  double _tapeTopOn(TapeAt at) {
+    final metrics = widget.metrics;
+    final first = at.start.weekday % 7;
+    final marks = DutyWeekMarks.of(
+      _entries.chips,
+      weekStart: DutyRoster.dayAfter(at.start, -first),
+      rows: math.max(1, metrics.lines),
+    );
+    return metrics.marksTop +
+        marks.linesOver(first, first + at.tape.days - 1) * metrics.markStep +
+        2 * metrics.scale;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final decor = switch (widget.decor) {
+      final decor? => MonthDecor(decor, widget.month),
+      null => null,
+    };
     final grid = Obx(
       () => DutyMonthGrid(
         month: widget.month,
@@ -142,18 +228,37 @@ class _MonthState extends State<_Month> {
         beside: widget.painting
             ? null
             : besideMeIn(widget.month, _store.roster.value),
+        decor: decor,
         onDay: widget.painting ? _paint : widget.onDay,
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _DutyBrush.margin),
+      padding: EdgeInsets.symmetric(
+        horizontal: CalendarPaper.marginOf(context),
+      ),
       child: widget.painting
           ? _DutyBrush(
               month: widget.month,
               metrics: widget.metrics,
               child: grid,
             )
-          : grid,
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                grid,
+                if (decor != null)
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => DecorLayer(
+                        grid: _gridOf(constraints.maxWidth, decor),
+                        poseOn: (day) =>
+                            ItemPoses.onRoster(day, _store.roster.value),
+                        tapeTopOn: _tapeTopOn,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 
@@ -174,8 +279,6 @@ class _DutyBrush extends StatefulWidget {
     required this.metrics,
     required this.child,
   });
-
-  static const margin = 12.0;
 
   final DateTime month;
   final DutyGridMetrics metrics;
@@ -245,14 +348,15 @@ class _DutyBrushState extends State<_DutyBrush> {
     behavior: HitTestBehavior.opaque,
     excludeFromSemantics: true,
     gestures: {
-      EagerPanRecognizer: GestureRecognizerFactoryWithHandlers<EagerPanRecognizer>(
-        EagerPanRecognizer.new,
-        (recognizer) => recognizer
-          ..onDown = _start
-          ..onUpdate = _move
-          ..onEnd = ((_) => _end())
-          ..onCancel = _end,
-      ),
+      EagerPanRecognizer:
+          GestureRecognizerFactoryWithHandlers<EagerPanRecognizer>(
+            EagerPanRecognizer.new,
+            (recognizer) => recognizer
+              ..onDown = _start
+              ..onUpdate = _move
+              ..onEnd = ((_) => _end())
+              ..onCancel = _end,
+          ),
     },
     child: widget.child,
   );

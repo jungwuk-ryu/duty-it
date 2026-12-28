@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
-import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
@@ -12,7 +11,6 @@ import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 /// The tabs of the duty space, by the page each leads to.
 final dutyTabs = {
@@ -109,40 +107,4 @@ class BarSlot extends StatelessWidget {
     },
     child: isOpen ? child : const SizedBox.shrink(),
   );
-}
-
-/// Puts the paint tray in the bar's place while the roster is painted. The one
-/// slides away below as the other comes up.
-class PaintTraySwitcher extends StatelessWidget {
-  const PaintTraySwitcher({super.key, required this.tray, required this.child});
-
-  final Widget tray;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Obx(() {
-    final painting = Get.find<DutySpaceController>().isPainting.value;
-    return AnimatedSwitcher(
-      duration: DuoMotion.durationOf(context),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.bottomCenter,
-        clipBehavior: Clip.none,
-        children: [...previous, ?current],
-      ),
-      // A slide rather than a fade, which glass does not take well.
-      transitionBuilder: (child, animation) => SlideTransition(
-        position: Tween(
-          begin: const Offset(0, 1.4),
-          end: Offset.zero,
-        ).animate(animation),
-        child: child,
-      ),
-      child: KeyedSubtree(
-        key: ValueKey(painting),
-        child: painting ? tray : child,
-      ),
-    );
-  });
 }

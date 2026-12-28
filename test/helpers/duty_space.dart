@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -17,6 +18,7 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
+import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -173,6 +175,10 @@ class DutySpaceFixture {
   /// There for a fixture opened with a line to the postings.
   late final CandidacyBook book;
 
+  /// What the calendar is decorated with, and the ways to do it.
+  late final DecorBook decorBook;
+  late final DecorController decor;
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -249,7 +255,9 @@ class DutySpaceFixture {
         now: clock,
       ),
     );
+    fixture.decorBook = Get.put(DecorBook(store: fixture.store));
     fixture.space = Get.put(DutySpaceController(clock: clock));
+    fixture.decor = Get.put(DecorController());
     if (friends != null) {
       final line = friends(() => fixture.now);
       fixture.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));

@@ -8,6 +8,8 @@ import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
+import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
+import 'package:duty_it/app/modules/decor/models/month_decor.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -149,6 +151,7 @@ class DutyMonthGrid extends StatelessWidget {
     this.preview,
     this.sharedOff,
     this.beside,
+    this.decor,
   });
 
   final DateTime month;
@@ -179,6 +182,9 @@ class DutyMonthGrid extends StatelessWidget {
   /// become a dot beside the date.
   final DutyBeside? beside;
 
+  /// What lies on the month, which the weeks leave room for.
+  final MonthDecor? decor;
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -205,8 +211,12 @@ class _Week extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = grid.metrics;
     final days = [for (var i = 0; i < 7; i++) DutyRoster.dayAfter(start, i)];
-    return SizedBox(
+    final hasTape = grid.decor?.hasTape(start) ?? false;
+    return Container(
       height: metrics.weekHeight,
+      margin: EdgeInsets.only(
+        bottom: hasTape ? DecorGrid.tapeRoom * metrics.scale : 0,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth / 7;
@@ -521,6 +531,7 @@ class _Day extends StatelessWidget {
         : day.weekday == DateTime.saturday
         ? duty.saturday
         : colors.secondaryText;
+    final hasItem = grid.decor?.hasItem(day) ?? false;
     final date = Container(
       height: metrics.dateHeight,
       constraints: BoxConstraints(minWidth: 22 * metrics.scale),
@@ -569,7 +580,20 @@ class _Day extends StatelessWidget {
         onTap: () => grid.onDay(day),
         child: Stack(
           children: [
-            Positioned(top: 2.5, left: 0, right: 0, child: Center(child: date)),
+            Positioned(
+              top: 2.5,
+              // Makes way for what stands beside it: on the last day there is
+              // less room, and today is wider than its number.
+              left: 0,
+              right: !hasItem
+                  ? 0
+                  : day.weekday == DateTime.saturday
+                  ? 10
+                  : isToday
+                  ? 6
+                  : 0,
+              child: Center(child: date),
+            ),
             if (grid.beside != null && inMonth)
               if (_entries.firstOrNull case final entry?)
                 Positioned(
@@ -746,6 +770,7 @@ class _Day extends StatelessWidget {
       if (inMonth)
         for (final entry in grid.entriesOn(day))
           if (!entry.isOngoingOn(day)) '${entry.type.label} ${entry.title}',
+      ...?grid.decor?.spokenOn(day),
     ].join(', ');
   }
 }

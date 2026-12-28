@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_calendar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
@@ -20,6 +21,7 @@ import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -40,6 +42,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
   final _space = Get.find<DutySpaceController>();
   final _store = Get.find<DutyStore>();
   final _calendar = Get.find<CalendarViewController>();
+  final _decor = DecorController.current;
   final _scroll = ScrollController();
   late final List<StreamSubscription<Object?>> _listening;
   double _cardHeight = 76;
@@ -56,6 +59,15 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
         if (on) _scrollTo(_cardTop + _cardHeight + _cardBottom - 4);
       }),
       _space.requestedDay.listen((_) => _openRequested()),
+      if (_decor case final decor?)
+        for (final change in <Stream<Object?>>[
+          decor.isOn.stream,
+          decor.tool.stream,
+          decor.writesTitle.stream,
+          decor.book.decor.stream,
+          _calendar.selectedDayChanges,
+        ])
+          change.listen((_) => _followDecor()),
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested());
   }
@@ -74,6 +86,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
 
   @override
   void dispose() {
+    _settled?.cancel();
     if (_space.scrollToTop == _scrollToTop) _space.scrollToTop = null;
     for (final subscription in _listening) {
       unawaited(subscription.cancel());
@@ -108,6 +121,90 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
 
   void _openDay(DateTime day) => unawaited(DutyDaySheet.show(context, day));
 
+  void _onDay(DateTime day) =>
+      _decor?.isOn.value ?? false ? _decor!.choose(day) : _openDay(day);
+
+  // ---------- In sight while the calendar is decorated ----------
+
+  final _calendarKey = GlobalKey();
+  bool _isToSee = false;
+  Timer? _settled;
+
+  /// How much of the page the tools or the keyboard cover.
+  double? _covered;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = MediaQuery.paddingOf(context).bottom;
+    if (_covered case final before? when before != covered) _followDecor();
+    _covered = covered;
+  }
+
+  void _followDecor() {
+    if (!(_decor?.isOn.value ?? false)) return;
+    // Once for all that changed at a time: only the next frame tells where
+    // things are after a jump.
+    if (!_isToSee) {
+      _isToSee = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _isToSee = false;
+        _seeDecor();
+      });
+    }
+    // A paper takes its room little by little.
+    final motion = DuoMotion.durationOf(context);
+    _settled?.cancel();
+    if (motion > Duration.zero) {
+      _settled = Timer(motion + const Duration(milliseconds: 40), _seeDecor);
+    }
+  }
+
+  /// Scrolls to what is worked on, if it is not between the bar on top and the
+  /// tools at the foot.
+  void _seeDecor() {
+    if (!mounted || !_scroll.hasClients) return;
+    final decor = _decor!;
+    if (!decor.isOn.value) return;
+    final page = context.findRenderObject()! as RenderBox;
+    final top = DuitTopAppBarSliver.extentOf(context);
+    final bottom = page.size.height - MediaQuery.paddingOf(context).bottom;
+    // Where the page has to be for something to stand right under the bar on
+    // top, and right over the tools.
+    ({double atTop, double atFoot})? placeOf(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return null;
+      final at =
+          box.localToGlobal(Offset.zero, ancestor: page).dy + _scroll.offset;
+      return (atTop: at - top, atFoot: at + box.size.height - bottom);
+    }
+
+    final calendar = placeOf(_calendarKey);
+    if (calendar == null) return;
+    var target = calendar.atTop - 4;
+    switch (decor.tool.value) {
+      case DecorTool.paper:
+        // The ground of a scene is at the calendar's foot.
+        if (decor.decor.sceneOf(decor.month) != null) {
+          target = math.max(target, calendar.atFoot + 18);
+        }
+      case DecorTool.text when decor.writesTitle.value:
+        break;
+      case DecorTool.dDay:
+        if (placeOf(decor.countKey) case final count?) {
+          target = math.max(target, count.atFoot + 12);
+        }
+        continue day;
+      day:
+      case _:
+        if (placeOf(decor.frameKey) case final frame?) {
+          target = math.max(target, frame.atFoot + 12);
+          target = math.min(target, frame.atTop - 40);
+        }
+    }
+    _scrollTo(math.max(0, target));
+  }
+
   void _onHint(DutyHint hint, DutyNow state, DateTime now) {
     final shift = state.endedJustNow ?? state.current;
     switch (hint) {
@@ -137,7 +234,8 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
       final roster = _store.roster.value;
       final timing = _store.timing.value;
       final state = DutyNow.at(now, roster, timing: timing);
-      final painting = _space.isPainting.value;
+      final isWorkedOn =
+          _space.isPainting.value || (_decor?.isOn.value ?? false);
       final folded = _store.cardFolded.value;
       return CustomScrollView(
         controller: _scroll,
@@ -182,10 +280,11 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
                     ),
                   ),
                   DutyCalendar(
+                    key: _calendarKey,
                     today: AppUtils.calendarDay(now),
-                    onDay: _openDay,
+                    onDay: _onDay,
                   ),
-                  if (!painting) ...[
+                  if (!isWorkedOn) ...[
                     ..._cards(roster, now),
                     const CandidacySection(),
                   ],

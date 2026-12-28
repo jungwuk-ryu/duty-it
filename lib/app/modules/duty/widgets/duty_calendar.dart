@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/calendar_foot.dart';
+import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
@@ -23,41 +29,68 @@ class DutyCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final space = Get.find<DutySpaceController>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DutyMonthBar(
-          today: today,
-          trailing: Obx(
-            () => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Where the bar is full the layers lead there as well.
-                if (!space.isPainting.value &&
-                    MediaQuery.sizeOf(context).width >= 350 &&
-                    !stacksForText(context) &&
-                    BesideMeTile.isOffered)
-                  const BesideMeButton(),
-                _BrushButton(
-                  isOn: space.isPainting.value,
-                  onTap: () => space.isPainting.value
-                      ? space.stopPainting()
-                      : space.startPainting(),
-                ),
-              ],
+    return CalendarPaper(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Inset(
+            child: DutyMonthBar(
+              today: today,
+              trailing: Obx(() {
+                // One thing at a time.
+                if (DecorController.current?.isOn.value ?? false) {
+                  return const SizedBox(width: 2);
+                }
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Where the bar is full the layers lead there as well.
+                    if (!space.isPainting.value &&
+                        MediaQuery.sizeOf(context).width >= 350 &&
+                        !stacksForText(context) &&
+                        BesideMeTile.isOffered)
+                      const BesideMeButton(),
+                    _BrushButton(
+                      isOn: space.isPainting.value,
+                      onTap: () => space.isPainting.value
+                          ? space.stopPainting()
+                          : space.startPainting(),
+                    ),
+                  ],
+                );
+              }),
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: DutyWeekdays(),
-        ),
-        DutyMonths(today: today, onDay: onDay),
-        const _Legend(),
-      ],
+          const SizedBox(height: 4),
+          Builder(
+            builder: (context) => Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: CalendarPaper.marginOf(context),
+              ),
+              child: const DutyWeekdays(),
+            ),
+          ),
+          DutyMonths(today: today, onDay: onDay),
+          const _Inset(child: _Legend()),
+          _Inset(child: DDayCard(onDay: onDay)),
+          const _Inset(child: CalendarFoot()),
+        ],
+      ),
     );
   }
+}
+
+/// Comes a little further in on a paper, from its edges.
+class _Inset extends StatelessWidget {
+  const _Inset({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: CalendarPaper.insetOf(context)),
+    child: child,
+  );
 }
 
 class _BrushButton extends StatelessWidget {
@@ -214,15 +247,18 @@ class _LayersButton extends StatelessWidget {
     final colors = context.colors;
     final calendar = Get.find<CalendarViewController>();
     final device = Get.find<DutySpaceController>().deviceCalendar;
+    // The sheet is not written on the calendar's paper.
+    void open() =>
+        unawaited(CalendarLayersSheet.show(Navigator.of(context).context));
     return Obx(() {
       final text = _words(calendar, own: device.isOn);
       return Semantics(
         button: true,
         label: '$text, 달력에 보일 것 고르기',
         excludeSemantics: true,
-        onTap: () => CalendarLayersSheet.show(context),
+        onTap: open,
         child: InkWell(
-          onTap: () => CalendarLayersSheet.show(context),
+          onTap: open,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),

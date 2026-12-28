@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controlle
 import 'package:duty_it/app/modules/bookmark/views/bookmark_view.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
@@ -241,6 +242,7 @@ class MainViewController extends GetxController {
       if (Get.isRegistered<DutySpaceController>()) {
         Get.find<DutySpaceController>().stopPainting();
       }
+      DecorController.current?.stop();
     }
     if (index >= dutyCalendar && from < calendar) {
       _beforeDuty = from;

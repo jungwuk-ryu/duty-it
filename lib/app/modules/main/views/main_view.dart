@@ -2,10 +2,11 @@ import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
-import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/main/widgets/calendar_tray.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/end_drawer.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
@@ -126,34 +127,37 @@ class MainView extends GetView<MainViewController> {
               ),
         bottomNavigationBar: hasSideBar
             // As high as what it keeps the lists clear of without it.
-            ? PaintTraySwitcher(
-                tray: const _Tray(),
+            ? CalendarTraySwitcher(
                 child: SizedBox(height: media.padding.bottom),
               )
             : BottomBarSafeArea(
-                child: PaintTraySwitcher(
-                  tray: const _Tray(),
-                  child: _bottomBar(),
-                ),
+                child: CalendarTraySwitcher(child: _bottomBar()),
               ),
       ),
     );
     final space = Get.find<DutySpaceController>();
-    return Obx(
-      () => PopScope(
-        canPop: !space.isPainting.value && !controller.canGoBackInDuty,
+    final decor = DecorController.current;
+    return Obx(() {
+      final painting = space.isPainting.value;
+      final decorating = decor?.isOn.value ?? false;
+      return PopScope(
+        canPop: !painting && !decorating && !controller.canGoBackInDuty,
         onPopInvokedWithResult: (didPop, _) {
           // The menu closes first, by itself.
           if (didPop || (controller.sidebarKey.currentState?.isOpen ?? false)) {
             return;
           }
-          space.isPainting.value
-              ? space.stopPainting()
-              : controller.leaveDutySpace();
+          if (decorating) {
+            decor!.stop();
+          } else if (painting) {
+            space.stopPainting();
+          } else {
+            controller.leaveDutySpace();
+          }
         },
         child: main,
-      ),
-    );
+      );
+    });
   }
 
   /// The tabs, with the assistant beside them. In the duty space they give way
@@ -303,18 +307,4 @@ class MainView extends GetView<MainViewController> {
       ),
     );
   }
-}
-
-/// The paint tray with the room it keeps from the screen's edges.
-class _Tray extends StatelessWidget {
-  const _Tray();
-
-  @override
-  Widget build(BuildContext context) => const SafeArea(
-    top: false,
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(10, 6, 10, 8),
-      child: PaintTray(),
-    ),
-  );
 }

@@ -103,6 +103,14 @@ class DutyWeekMarks {
 
   /// How many entries of each day found no room.
   final List<int> hidden;
+
+  /// How many lines down the days from [first] to [last] have names.
+  int linesOver(int first, int last) =>
+      1 +
+      rows.lastIndexWhere(
+        (marks) =>
+            marks.any((mark) => mark.first <= last && mark.last >= first),
+      );
 }
 
 /// Makes [text] fit where [fits] says how much does. The word that matters

@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
@@ -248,6 +249,37 @@ void main() {
     expect(main.pageIndex.value, 0);
   });
 
+  testWidgets('back ends decorating first, then leaves the roster', (
+    tester,
+  ) async {
+    final (duty, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    main.changeTab(MainViewController.calendar);
+    await pumpDutyPage(tester, const MainView());
+    duty.decor.start();
+    await tester.pumpAndSettle();
+    expect(find.byType(DecorTray), findsOneWidget);
+    expect(find.byType(MainTabBar), findsNothing);
+    // The brush takes its place, and the other way round.
+    duty.space.startPainting();
+    await tester.pumpAndSettle();
+    expect(find.byType(DecorTray), findsNothing);
+    expect(find.byType(PaintTray), findsOneWidget);
+    duty.decor.start();
+    await tester.pumpAndSettle();
+    expect(find.byType(DecorTray), findsOneWidget);
+    expect(find.byType(PaintTray), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(duty.decor.isOn.value, isFalse);
+    expect(find.byType(MainTabBar), findsOneWidget);
+    expect(main.isInDutySpace, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(main.pageIndex.value, 0);
+  });
+
   /// Only opens what is tapped: no system here has room for widgets.
   HomeWidgetService widgetLinks() => HomeWidgetService(
     platform: HomeWidgetPlatform(platform: TargetPlatform.macOS),
@@ -336,11 +368,15 @@ void main() {
     expect(main.pageIndex.value, MainViewController.calendar);
   });
 
-  testWidgets('another tab ends painting', (tester) async {
+  testWidgets('another tab ends painting and decorating', (tester) async {
     final (duty, main) = await open(role: DutyRole.nurse);
     duty.space.startPainting();
     main.changeTab(0);
     expect(duty.space.isPainting.value, isFalse);
+    main.changeTab(MainViewController.calendar);
+    duty.decor.start();
+    main.changeTab(MainViewController.dutyRecords);
+    expect(duty.decor.isOn.value, isFalse);
   });
 
   testWidgets('a wide window has both rows of tabs beside the page', (

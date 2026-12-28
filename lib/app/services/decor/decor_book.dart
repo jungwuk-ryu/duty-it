@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/decor/decor.dart';
@@ -27,6 +28,10 @@ class DecorBook extends GetxService {
 
   final decor = const Decor().obs;
 
+  /// Whether the scenes behind the calendar move on this phone.
+  final scenesMove = true.obs;
+  static const _scenesMoveKey = 'local/scenesMove';
+
   /// What each change replaced, the last one last.
   final _done = <({_Values before, Object? writing})>[].obs;
   final _undone = <_Values>[].obs;
@@ -39,6 +44,7 @@ class DecorBook extends GetxService {
   @override
   void onInit() {
     super.onInit();
+    scenesMove.value = _store.box.read<bool>(_scenesMoveKey) ?? true;
     _read();
     _changes = ever(_store.revision, (_) => _read());
   }
@@ -137,6 +143,22 @@ class DecorBook extends GetxService {
       _set({'paperLight': Decor.lightValue(isAlwaysNight)});
 
   void _set(Map<String, dynamic> fields) => _change({_settings: fields});
+
+  /// A choice for this phone, which its battery pays for.
+  void saveScenesMove(bool move) {
+    scenesMove.value = move;
+    unawaited(_store.box.write(_scenesMoveKey, move).catchError((_) {}));
+  }
+
+  static const _toldKey = 'local/decorAccountTold';
+
+  /// Whether to say now that an account would show all of this on other phones
+  /// as well. Once is enough.
+  bool takeAccountOffer() {
+    if (_store.box.read<bool>(_toldKey) ?? false) return false;
+    unawaited(_store.box.write(_toldKey, true).catchError((_) {}));
+    return true;
+  }
 
   // ---------- The day counted down to ----------
 

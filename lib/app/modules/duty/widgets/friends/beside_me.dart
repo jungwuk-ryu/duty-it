@@ -114,7 +114,8 @@ class BesideMeButton extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() {
     final colors = context.colors;
     final friend = friendBesideMe();
-    void open() => unawaited(BesideMeSheet.show(context));
+    // The sheet is not written on the calendar's paper.
+    void open() => unawaited(BesideMeSheet.show(Navigator.of(context).context));
     return Semantics(
       button: true,
       label: '친구 근무 겹쳐보기',

@@ -1,0 +1,491 @@
+import 'dart:async';
+
+import 'package:duty_it/app/core/decor/d_day_count.dart';
+import 'package:duty_it/app/core/decor/day_plans.dart';
+import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/decor/decor_ideas.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
+import 'package:duty_it/app/core/decor/decor_paper.dart';
+import 'package:duty_it/app/core/decor/decor_tape.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/core/friends/shared_roster.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_holidays.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
+import 'package:duty_it/app/services/decor/decor_book.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
+
+/// What the calendar is decorated with next.
+enum DecorTool {
+  item('소품'),
+  tape('테이프'),
+  text('글씨'),
+  dDay('디데이'),
+  paper('속지');
+
+  const DecorTool(this.label);
+
+  final String label;
+}
+
+/// How the calendar is being decorated: with what, and on which day. What it
+/// is decorated with already is the [DecorBook]'s.
+class DecorController extends GetxController {
+  static DecorController? get current =>
+      Get.isRegistered<DecorController>() ? Get.find<DecorController>() : null;
+
+  final DecorBook book = Get.find<DecorBook>();
+  final DutyStore _store = Get.find<DutyStore>();
+  final DutySpaceController _space = Get.find<DutySpaceController>();
+  CalendarViewController get _calendar => Get.find<CalendarViewController>();
+
+  final isOn = false.obs;
+  final tool = DecorTool.item.obs;
+
+  /// The items to choose from; null for those that go with the day.
+  final pack = Rxn<DecorPack>();
+
+  /// What is written goes above the month rather than on the day.
+  final writesTitle = false.obs;
+
+  /// Whether the papers to choose from are the moving scenes; null until
+  /// somebody looks at the others.
+  final _showsScenes = Rxn<bool>();
+
+  /// What came of the last thing done, in place of what is chosen.
+  final news = RxnString();
+
+  /// Shows the calendar as it is without anything on it. Only until the app
+  /// is closed: nobody is to wonder where it all went.
+  final isClean = false.obs;
+
+  StreamSubscription<bool>? _paintings;
+
+  @override
+  void onInit() {
+    super.onInit();
+    // There is one brush at a time.
+    _paintings = _space.isPainting.listen((isPainting) {
+      if (isPainting) stop();
+    });
+  }
+
+  @override
+  void onClose() {
+    unawaited(_paintings?.cancel());
+    _months.close();
+    super.onClose();
+  }
+
+  Decor get decor => book.decor.value;
+
+  /// The days are those of a roster.
+  bool get isNurse => _store.settings.value.role == DutyRole.nurse;
+
+  /// Until somebody says what they do, their calendar stays as it was.
+  bool get isOffered => _store.settings.value.role != null;
+
+  DateTime get today => AppUtils.calendarDay(_space.readNow());
+
+  /// The month on screen, and the day of it that is decorated.
+  DateTime get month => _calendar.currentDate;
+  DateTime get day => _calendar.selectedDayIn(month);
+
+  bool isInMonth(DateTime day) =>
+      day.year == month.year && day.month == month.month;
+
+  /// Whether the calendar shows what is on it. A friend's days, or the brush,
+  /// need its room.
+  bool get isShown =>
+      isOffered &&
+      (isOn.value ||
+          !isClean.value &&
+              !(isNurse &&
+                  (_space.isPainting.value || friendBesideMe() != null)));
+
+  // ---------- The mode ----------
+
+  /// Starts with [day], or with the one that is chosen in the calendar.
+  void start({DecorTool tool = DecorTool.item, DateTime? day}) {
+    _space.stopPainting();
+    // A friend's days take the place of what is on mine.
+    FriendService.current?.layBeside(null);
+    isClean.value = false;
+    book.forgetSteps();
+    pack.value = null;
+    writesTitle.value = false;
+    _showsScenes.value = null;
+    news.value = null;
+    this.tool.value = tool;
+    isOn.value = true;
+    _calendar.showDay(day ?? this.day, animate: false);
+  }
+
+  void stop() {
+    if (!isOn.value) return;
+    isOn.value = false;
+    book.forgetSteps();
+    _months.close();
+  }
+
+  /// Ends the mode with something done. Returns whether to offer an account,
+  /// which would show it on other phones as well.
+  bool finish() {
+    final hasChanged = book.canUndo;
+    stop();
+    return hasChanged &&
+        DutySyncService.current?.status.value == DutySyncStatus.phoneOnly &&
+        book.takeAccountOffer();
+  }
+
+  /// What is worked on, and what there is to know about it.
+  ({String title, String note}) get headline {
+    final whole = '${month.month}월 전체';
+    final onDay = DutyWords.dateWithWeekday(day);
+    final (title, note) = switch (tool.value) {
+      DecorTool.item => (
+        onDay,
+        item == null ? '달력에서 날을 눌러 골라요' : '${item!.name} · 끌어서 옮겨요',
+      ),
+      DecorTool.tape => (
+        onDay,
+        switch (tape?.tape) {
+          final tape? => '${tape.pattern!.label} 테이프 ${tape.days}일',
+          null => '테이프를 붙일 날',
+        },
+      ),
+      DecorTool.text when writesTitle.value => (whole, '달력 맨 위 제목'),
+      DecorTool.text => (onDay, '그날 아래에 적어요'),
+      DecorTool.dDay => switch (dDay) {
+        final dDay? => (
+          DutyWords.dateWithWeekday(dDay.date),
+          countOf(dDay).summary,
+        ),
+        null => (tool.value.label, '셀 날을 달력에서 눌러요'),
+      },
+      DecorTool.paper => (whole, '달력 전체에 깔려요'),
+    };
+    return (title: title, note: news.value ?? note);
+  }
+
+  /// On what the page keeps in sight: the frame around what is worked on, and
+  /// the days that are counted.
+  final frameKey = GlobalKey(debugLabel: 'decorated day');
+  final countKey = GlobalKey(debugLabel: 'days to the D-day');
+
+  void take(DecorTool next) {
+    news.value = null;
+    tool.value = next;
+    HapticFeedback.selectionClick();
+  }
+
+  /// Goes to work on [day].
+  void choose(DateTime day) {
+    news.value = null;
+    HapticFeedback.selectionClick();
+    switch (tool.value) {
+      case DecorTool.dDay:
+        countTo(day);
+      case DecorTool.paper:
+        tool.value = DecorTool.item;
+      case DecorTool.text:
+        writesTitle.value = false;
+      case DecorTool.item || DecorTool.tape:
+    }
+    _calendar.showDay(day);
+  }
+
+  /// Goes to work on the tape that starts on [day].
+  void chooseTape(DateTime day) {
+    if (tool.value != DecorTool.text) tool.value = DecorTool.tape;
+    choose(day);
+  }
+
+  void undo() => _step(book.undo);
+  void redo() => _step(book.redo);
+
+  void _step(VoidCallback step) {
+    news.value = null;
+    HapticFeedback.selectionClick();
+    step();
+  }
+
+  // ---------- What goes with a day ----------
+
+  /// The months the mode looks into. Whoever asks outside of it brings their
+  /// own.
+  final _months = MonthsInUse();
+
+  DecorIdeas get ideas => ideasFrom(_months);
+
+  DecorIdeas ideasFrom(MonthsInUse months) => DecorIdeas(
+    roster: isNurse ? _store.roster.value : null,
+    plansOn: months.plansOn,
+    friendOffOn: _friendOffOn,
+  );
+
+  /// How the living items are on [day].
+  ItemPose poseOn(DateTime day, {MonthsInUse? months}) => isNurse
+      ? ItemPoses.onRoster(day, _store.roster.value)
+      : ItemPoses.onPlans(day, (months ?? _months).plansOn);
+
+  /// A friend who has all of [day] to themselves, as I do.
+  String? _friendOffOn(DateTime day) {
+    final service = FriendService.current;
+    if (service == null || !service.isOffered.value) return null;
+    bool isFree(SharedRoster roster) =>
+        roster.freedomOn(day).time?.isWholeDay ?? false;
+    final mine = SharedRoster.of(
+      _store.roster.value,
+      from: DutyRoster.dayAfter(day, -1),
+      to: DutyRoster.dayAfter(day),
+    );
+    if (!isFree(mine)) return null;
+    final book = service.book.value;
+    for (final friend in book.friends) {
+      if (!friend.sharesWithMe.hidesRoster &&
+          isFree(book.rosterOf(friend.id))) {
+        return friend.name;
+      }
+    }
+    return null;
+  }
+
+  // ---------- Items ----------
+
+  DecorItem? itemOn(DateTime day) => DecorItem.byId(decor.items[day]);
+  DecorItem? get item => itemOn(day);
+
+  /// Puts [next] on the day, or on another one. The one that stands there
+  /// already goes.
+  void putItem(DecorItem next, {DateTime? on}) {
+    final day = on ?? this.day;
+    news.value = null;
+    // It is to be seen where it was put.
+    isClean.value = false;
+    HapticFeedback.selectionClick();
+    book.putItem(day, decor.items[day] == next.id ? null : next.id);
+  }
+
+  bool canMoveItem(int days) => isInMonth(DutyRoster.dayAfter(day, days));
+
+  void shiftItem(int days) => moveItem(day, DutyRoster.dayAfter(day, days));
+
+  /// Has the item of [from] stand on [to], and follows it there.
+  void moveItem(DateTime from, DateTime to) {
+    if (from == to) return;
+    news.value = null;
+    HapticFeedback.selectionClick();
+    book.moveItem(from, to);
+    _calendar.selectDay(to);
+  }
+
+  /// Puts on the month whatever goes with its days.
+  void putIdeas() {
+    final ideas = this.ideas.forMonth(month, decor);
+    final items = ideas.items.length;
+    final tapes = ideas.tapes.length;
+    HapticFeedback.selectionClick();
+    book.putIdeas(ideas);
+    final put = [if (items > 0) '소품 $items개', if (tapes > 0) '테이프 $tapes개'];
+    news.value = put.isEmpty ? '더 놓을 추천이 없어요' : '${put.join('와 ')}를 놓았어요';
+  }
+
+  // ---------- Tapes and words ----------
+
+  /// The tape over the day, unless it is one that cannot be shown.
+  TapeAt? get tape => switch (decor.tapeOver(day)) {
+    final at? when at.tape.pattern != null => at,
+    _ => null,
+  };
+
+  /// Gives the tape over the day another [pattern], or puts one on from there.
+  void putTape(TapePattern pattern) {
+    news.value = null;
+    HapticFeedback.selectionClick();
+    final at = tape;
+    book.putTape(
+      at?.start ?? day,
+      at?.tape.copyWith(pattern: pattern) ??
+          DecorTape(
+            patternCode: pattern.name,
+            days: pattern == TapePattern.ink ? 1 : ideas.tapeLength(day, decor),
+          ),
+    );
+  }
+
+  bool canStretchTape(int days) {
+    final at = tape;
+    if (at == null) return false;
+    final next = at.tape.days + days;
+    return next >= 1 && next <= decor.roomFrom(at.start);
+  }
+
+  void stretchTape(int days) {
+    final at = tape;
+    if (at == null || !canStretchTape(days)) return;
+    HapticFeedback.selectionClick();
+    book.putTape(at.start, at.tape.copyWith(days: at.tape.days + days));
+  }
+
+  void takeTapeOff() {
+    if (tape case final at?) {
+      HapticFeedback.selectionClick();
+      book.putTape(at.start, null);
+    }
+  }
+
+  /// Writes on the tape over the day. Without one the words stand for
+  /// themselves, and go once there are none.
+  void writeOnDay(String text) {
+    final at = tape;
+    if (at == null) {
+      if (text.isEmpty) return;
+      book.putTape(
+        day,
+        DecorTape(patternCode: TapePattern.ink.name, days: 1, text: text),
+        writing: true,
+      );
+      return;
+    }
+    book.putTape(
+      at.start,
+      text.isEmpty && at.tape.isMemo ? null : at.tape.copyWith(text: text),
+      writing: true,
+    );
+  }
+
+  void writeTitle(String text) => book.setTitle(
+    month,
+    text.isEmpty
+        ? null
+        : MonthTitle(
+            text,
+            pattern: decor.titleOf(month)?.pattern ?? TapePattern.check,
+          ),
+    writing: true,
+  );
+
+  void putTitlePattern(TapePattern pattern) {
+    if (decor.titleOf(month) case final title?) {
+      HapticFeedback.selectionClick();
+      book.setTitle(month, MonthTitle(title.text, pattern: pattern));
+    }
+  }
+
+  // ---------- The day counted down to ----------
+
+  /// Unless it is over.
+  DDay? get dDay => switch (decor.dDay) {
+    final dDay? when !dDay.date.isBefore(today) => dDay,
+    _ => null,
+  };
+
+  DDayCount countOf(DDay dDay, {MonthsInUse? months}) => isNurse
+      ? DDayCount.onRoster(
+          dDay,
+          now: _space.readNow(),
+          roster: _store.roster.value,
+        )
+      : DDayCount.onPlans(
+          dDay,
+          now: _space.readNow(),
+          deadlinesOn: (day) => (months ?? _months)
+              .plansOn(day)
+              .where((plan) => plan.kind == PlanKind.deadline)
+              .length,
+        );
+
+  /// What it is called; its date where it has no name.
+  static String nameOf(DDay dDay) =>
+      dDay.name.isEmpty ? DutyWords.date(dDay.date) : dDay.name;
+
+  /// What there is on [day] to call it by.
+  String nameFor(DateTime day, {MonthsInUse? months}) {
+    final name =
+        (months ?? _months).plansOn(day).firstOrNull?.title ??
+        KoreanHolidays.nameOf(day) ??
+        '';
+    return name.characters.take(DDay.maxName).toString().trim();
+  }
+
+  /// How many days are offered to count to.
+  static const _mostPicks = 8;
+
+  /// The next days with something on them, until the end of the next month.
+  List<DateTime> get picks {
+    final today = this.today;
+    final last = DateTime.utc(today.year, today.month + 2, 0);
+    final days = <DateTime>[];
+    for (
+      var day = today;
+      !day.isAfter(last) && days.length < _mostPicks;
+      day = DutyRoster.dayAfter(day)
+    ) {
+      if (_months.plansOn(day).isNotEmpty) days.add(day);
+    }
+    if (dDay case final dDay? when !days.contains(dDay.date)) {
+      days
+        ..add(dDay.date)
+        ..sort();
+    }
+    return days;
+  }
+
+  /// Counts down to [day] from now on. The picture stays.
+  void countTo(DateTime day, {MonthsInUse? months}) {
+    if (day.isBefore(today)) {
+      news.value = '지난 날은 셀 수 없어요';
+      return;
+    }
+    final before = dDay;
+    if (before?.date == day) return;
+    book.setDDay(
+      DDay(
+        date: day,
+        name: nameFor(day, months: months),
+        image: before?.image,
+      ),
+    );
+  }
+
+  void pickDDay(DateTime day, {MonthsInUse? months}) {
+    news.value = null;
+    isClean.value = false;
+    HapticFeedback.selectionClick();
+    countTo(day, months: months);
+  }
+
+  void nameDDay(String name) {
+    if (dDay case final dDay?) {
+      book.setDDay(dDay.copyWith(name: name), writing: true);
+    }
+  }
+
+  void stopCounting() {
+    news.value = null;
+    HapticFeedback.selectionClick();
+    book.setDDay(null);
+  }
+
+  // ---------- The paper ----------
+
+  bool get showsScenes => _showsScenes.value ?? decor.paper is! PlainPaper;
+  set showsScenes(bool value) => _showsScenes.value = value;
+
+  void putPaper(DecorPaper? paper) {
+    news.value = null;
+    HapticFeedback.selectionClick();
+    book.setPaper(paper);
+  }
+}

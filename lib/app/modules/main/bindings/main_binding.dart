@@ -1,5 +1,6 @@
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
@@ -59,6 +60,7 @@ class MainBinding extends Bindings {
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
     Get.put<DutySpaceController>(DutySpaceController());
+    Get.put<DecorController>(DecorController());
     Get.put<MainViewController>(MainViewController());
     Get.put<VolunteerFeedController>(VolunteerFeedController());
     Get.put<HomeViewController>(HomeViewController());

@@ -64,6 +64,20 @@ void main() {
     expect(decor().dDay?.name, '강릉 여행');
   });
 
+  test('remembers what is only this phone\'s business', () async {
+    expect(book.scenesMove.value, isTrue);
+    book.saveScenesMove(false);
+    expect(book.takeAccountOffer(), isTrue);
+    expect(book.takeAccountOffer(), isFalse);
+    await pumpEventQueue();
+    await open();
+    expect(book.scenesMove.value, isFalse);
+    expect(book.takeAccountOffer(), isFalse);
+    // None of it is for the account, nor makes it a decorated calendar.
+    expect(decor().isEmpty, isTrue);
+    expect(store.records.valuesOf(DutyCollection.decorSettings), isEmpty);
+  });
+
   test('writes only what the account takes', () {
     book.setPaper(PlainPaper.kraft);
     expect(record(DutyCollection.decorSettings, 'main'), {
