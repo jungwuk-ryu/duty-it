@@ -14,6 +14,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
+import 'package:duty_it/app/services/friends/friend_room_visit.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -75,6 +76,12 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   final isBehind = false.obs;
 
   final undo = UndoWindow();
+
+  /// The room I am in, while everybody in one place becomes friends.
+  late final room = FriendRoomVisit(api: api, onFriends: _again);
+
+  /// The name friends see, once it was asked for.
+  final profile = Rxn<MyProfile>();
 
   StreamSubscription<String?>? _authSubscription;
   StreamSubscription<DutySpaceSettings>? _settingsChanges;
@@ -149,6 +156,8 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     if (isClosed || uid == _uid) return;
     _uid = uid;
     _changes++;
+    profile.value = null;
+    room.leaveBehind();
     _recall();
     unawaited(check());
   }
@@ -360,6 +369,23 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     unawaited(_box.save().catchError((_) {}));
   }
 
+  Future<void> loadProfile() async {
+    final uid = _uid;
+    if (uid == null || profile.value != null) return;
+    final result = await api.getMyProfile();
+    if (isClosed || uid != _uid) return;
+    if (result is RequestSuccess<MyProfile>) profile.value = result.data;
+  }
+
+  Future<RequestResult<MyProfile>> saveMyName(String name) async {
+    final uid = _uid;
+    final result = await api.saveMyName(name);
+    if (!isClosed && uid == _uid && result is RequestSuccess<MyProfile>) {
+      profile.value = result.data;
+    }
+    return result;
+  }
+
   // ---------- Changes ----------
 
   void _show(FriendBook next) {
@@ -525,6 +551,14 @@ class FriendService extends GetxService with WidgetsBindingObserver {
 
   Future<RequestResult<bool>> blockRequest(FriendRequest request) =>
       _change(_withoutRequest(request), () => api.block(requestId: request.id));
+
+  Future<RequestResult<bool>> reportRequest(
+    FriendRequest request,
+    ReportReason reason,
+  ) => _change(
+    _withoutRequest(request),
+    () => api.report(reason, requestId: request.id),
+  );
 
   FriendBook _withoutRequest(FriendRequest request) => book.value.copyWith(
     requests: FriendRequests(

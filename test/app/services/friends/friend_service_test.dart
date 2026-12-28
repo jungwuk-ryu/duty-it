@@ -573,6 +573,85 @@ void main() {
     expect(phone.service.isBehind.value, isFalse);
   });
 
+  _on('knows the name friends see, until the account changes', (
+    phone,
+    _,
+  ) async {
+    phone.me.hasChosen = false;
+    await phone.open();
+    expect(phone.service.profile.value, isNull);
+    await phone.service.loadProfile();
+    expect(phone.service.profile.value!.isChosen, isFalse);
+    await phone.service.saveMyName('김듀잇');
+    expect(phone.service.profile.value!.name, '김듀잇');
+    expect(phone.service.profile.value!.isChosen, isTrue);
+
+    phone.line.me = phone.haeun;
+    phone.signIn('B');
+    await settle();
+    expect(phone.service.profile.value, isNull);
+    await phone.service.loadProfile();
+    expect(phone.service.profile.value!.name, '하은');
+  });
+
+  _on('reports somebody who only asked, and blocks them', (phone, _) async {
+    phone.server.request(phone.haeun, phone.me);
+    await phone.open();
+    final request = phone.service.book.value.requests.received.single;
+    await phone.service.reportRequest(request, ReportReason.harassment);
+    expect(phone.service.book.value.requests.received, isEmpty);
+    expect(phone.server.reports, hasLength(1));
+    expect(phone.server.hasBlocked(phone.me, phone.haeun), isTrue);
+  });
+
+  group('a room', () {
+    /// A room 서연 has open.
+    int openRoom(_Phone phone) {
+      final (_, room) = phone.server.answer(
+        phone.seoyeon.id,
+        'POST',
+        '/v1/friend-rooms',
+        body: {'name': '61병동'},
+      );
+      return (room! as Map)['id'] as int;
+    }
+
+    _on('is left when its host puts me out', (phone, _) async {
+      await phone.open();
+      final room = phone.service.room;
+      final id = openRoom(phone);
+      await room.join(phone.server.tokenOf(id));
+      expect(room.isOpen, isTrue);
+      final me = room.room.value!.members.firstWhere((member) => member.isMe);
+      phone.server.answer(
+        phone.seoyeon.id,
+        'DELETE',
+        '/v1/friend-rooms/$id/members/${me.id}',
+      );
+      await room.look();
+      expect(room.room.value, isNull);
+    });
+
+    _on('stays while the server is silent', (phone, _) async {
+      await phone.open();
+      final room = phone.service.room;
+      await room.join(phone.server.tokenOf(openRoom(phone)));
+      phone.line.trouble = 0;
+      await room.look();
+      expect(room.isOpen, isTrue);
+      expect(room.room.value!.members, hasLength(2));
+    });
+
+    _on('belongs to the account', (phone, _) async {
+      await phone.open();
+      await phone.service.room.join(phone.server.tokenOf(openRoom(phone)));
+      phone.line.me = phone.haeun;
+      phone.signIn('B');
+      await settle();
+      expect(phone.service.room.room.value, isNull);
+    });
+  });
+
   test('a book reads back as it was written', () {
     final roster = SharedRoster.fromValue(const {
       'duties': [
