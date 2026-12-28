@@ -99,6 +99,38 @@ void main() {
     expect(words('2026-12-29', deadline: null), '준비 중');
   });
 
+  test('moves a little closer to what comes next with every day', () {
+    double progress(String day, {bool hasApplied = true}) =>
+        _at(day, hasApplied: hasApplied).progress;
+    expect(progress('2026-12-29', hasApplied: false), 0);
+    // 28 days from applying to the results of the papers.
+    expect(progress('2026-12-25'), closeTo(.5, .001));
+    expect(progress('2027-01-01'), closeTo(.75, .001));
+    // Never on a stop before its day, nor still on the one behind.
+    expect(progress('2026-12-11'), closeTo(.12, .001));
+    expect(progress('2027-01-07'), closeTo(.88, .001));
+    expect(progress('2027-01-08'), 1);
+    expect(progress('2027-01-11'), closeTo(1.5, .001));
+    expect(progress('2027-01-15'), 2);
+    expect(progress('2027-01-23'), 3);
+    // Halfway where nobody knows how long it takes.
+    expect(_at('2026-12-29', schedule: SelectionSchedule.none).progress, .5);
+    final gap = SelectionSchedule({SelectionStep.interview: _on('2027-01-14')});
+    expect(_at('2027-01-20', schedule: gap).progress, 2.5);
+  });
+
+  test('says how long until then beside its name', () {
+    String? countdown(String day, {bool hasApplied = true}) =>
+        _at(day, hasApplied: hasApplied).countdown;
+    expect(countdown('2026-12-29'), '10일 뒤');
+    expect(countdown('2027-01-07'), '내일');
+    expect(countdown('2027-01-08'), '오늘');
+    expect(countdown('2027-01-15'), '기간 중');
+    expect(countdown('2027-01-23'), isNull);
+    expect(countdown('2026-12-29', hasApplied: false), '7일 뒤');
+    expect(countdown('2027-01-06', hasApplied: false), isNull);
+  });
+
   test('shows the whole way with what is behind and what is next', () {
     final stops = _at('2027-01-10').stops;
     expect(stops.map((stop) => stop.label), ['지원', '서류 발표', '면접', '최종 발표']);

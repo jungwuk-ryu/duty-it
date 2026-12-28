@@ -4,6 +4,7 @@ import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -129,6 +130,8 @@ class _Guest extends GetxService implements AuthService {
 
   @override
   bool isLoggined() => isIn;
+  @override
+  AppUser? get appUser => null;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

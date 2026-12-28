@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_control
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
@@ -93,14 +94,15 @@ class CalendarAgenda extends StatelessWidget {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                _padding,
-                0,
-                _padding,
-                24 + bottomInset,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: _padding),
               sliver: Obx(() => _body()),
             ),
+            const SliverToBoxAdapter(
+              child: CandidacySection(
+                margin: EdgeInsets.fromLTRB(_padding, 20, _padding, 0),
+              ),
+            ),
+            SliverPadding(padding: EdgeInsets.only(top: 24 + bottomInset)),
           ],
         ),
       ),

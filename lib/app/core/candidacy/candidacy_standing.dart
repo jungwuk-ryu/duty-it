@@ -68,6 +68,40 @@ class CandidacyStanding {
     };
   }
 
+  /// The same beside the name of what comes next.
+  String? get countdown => switch (daysLeft) {
+    null => null,
+    0 when !_nextDays!.isOneDay => '기간 중',
+    0 => '오늘',
+    1 => '내일',
+    final left => '$left일 뒤',
+  };
+
+  /// How far along the [stops] they are: 0 at the first, and 1.5 halfway from
+  /// the second to the third. It moves a little with every day where both ends
+  /// have one.
+  double get progress {
+    if (!candidacy.hasApplied) return 0;
+    final next = this.next;
+    if (next == null) return SelectionStep.values.length.toDouble();
+    final to = next.index + 1;
+    if (daysLeft == 0) return to.toDouble();
+    final behind = SelectionStep.values
+        .take(next.index)
+        .where((step) => candidacy.isOver(step, today))
+        .lastOrNull;
+    final from = behind == null ? 0 : behind.index + 1;
+    final since = behind == null
+        ? candidacy.appliedOn
+        : candidacy.schedule[behind]?.last;
+    final until = candidacy.schedule[next]?.first;
+    final passed = since == null || until == null || !since.isBefore(until)
+        ? .5
+        : today.difference(since).inDays / until.difference(since).inDays;
+    // Never on a stop they are not at.
+    return from + (to - from) * passed.clamp(.12, .88);
+  }
+
   /// The whole way, from applying on.
   List<CandidacyStop> get stops => [
     candidacy.hasApplied

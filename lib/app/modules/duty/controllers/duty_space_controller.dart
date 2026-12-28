@@ -6,9 +6,11 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_notices.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -90,6 +92,7 @@ class DutySpaceController extends GetxController {
     _lifecycle = AppLifecycleListener(onResume: deviceCalendar.checkAccess);
     _rosterChanges = _store.roster.listen((_) => _compareAgain());
     DutySyncService.current?.onNews = showDutySyncNews;
+    CandidacyBook.current?.onNews = CandidacyActions.tellNews;
   }
 
   @override
@@ -235,6 +238,7 @@ class DutySpaceController extends GetxController {
   @override
   void onClose() {
     DutySyncService.current?.onNews = null;
+    CandidacyBook.current?.onNews = null;
     _lifecycle.dispose();
     unawaited(_rosterChanges.cancel());
     deviceCalendar.close();

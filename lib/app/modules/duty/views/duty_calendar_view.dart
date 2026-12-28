@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_ribbon.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_calendar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
@@ -184,7 +185,10 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
                     today: AppUtils.calendarDay(now),
                     onDay: _openDay,
                   ),
-                  if (!painting) ..._cards(roster, now),
+                  if (!painting) ...[
+                    ..._cards(roster, now),
+                    const CandidacySection(),
+                  ],
                 ],
               ),
             ),

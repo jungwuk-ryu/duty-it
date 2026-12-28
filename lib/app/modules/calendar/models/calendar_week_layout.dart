@@ -44,8 +44,8 @@ class CalendarChip {
           type: entry.type,
           label: switch (entry.application) {
             (:final step, :final place, posting: _) => [
-              if (entry.dayCount > 1 && place.isNotEmpty) place,
               step?.shortLabel ?? '마감',
+              if (entry.dayCount > 1 && place.isNotEmpty) place,
             ].join(' '),
             null => entry.title,
           },

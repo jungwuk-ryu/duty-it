@@ -62,7 +62,7 @@ void main() {
       entryDetailText(interview),
       '12월 28일 (월) ~ 12월 29일 (화) · 수험번호 A-1023 · 2027년 신규 간호사 채용',
     );
-    expect(month.chips.map((chip) => chip.label), ['발표', '가나대 면접']);
+    expect(month.chips.map((chip) => chip.label), ['발표', '면접 가나대']);
     expect(month.entriesOn(dutyDate('2026-12-29')), [interview]);
   });
 

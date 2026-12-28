@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -6,6 +8,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
@@ -74,6 +77,12 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
       Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job});
     } else if (widget.entry.deviceEventId case final id?) {
       _openInDeviceCalendar(id);
+    } else if (widget.entry.application case (
+      :final posting,
+      step: _,
+      place: _,
+    )) {
+      unawaited(CandidacySheet.show(context, posting));
     }
   }
 

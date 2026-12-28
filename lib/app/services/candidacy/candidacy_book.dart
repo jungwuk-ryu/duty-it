@@ -138,18 +138,25 @@ class CandidacyBook extends GetxService with WidgetsBindingObserver {
       standingOf(candidacy, today),
   ]..sort(CandidacyStanding.compare);
 
-  CandidacyStanding standingOf(Candidacy candidacy, DateTime today) =>
-      CandidacyStanding(
-        candidacy,
-        today: today,
-        deadline: deadlineOf(candidacy.postingId),
-      );
+  /// [posting] is looked at in place of what is kept of it here.
+  CandidacyStanding standingOf(
+    Candidacy candidacy,
+    DateTime today, {
+    JobPosting? posting,
+  }) => CandidacyStanding(
+    candidacy,
+    today: today,
+    deadline: _lastDayOf(posting ?? postings.value[candidacy.postingId]),
+  );
 
   /// The last day to apply, where the posting names one.
-  DateTime? deadlineOf(int id) => switch (postings.value[id]?.deadline) {
-    final deadline? => AppUtils.calendarDay(deadline.seoulWallTime),
-    null => null,
-  };
+  DateTime? deadlineOf(int id) => _lastDayOf(postings.value[id]);
+
+  static DateTime? _lastDayOf(JobPosting? posting) =>
+      switch (posting?.deadline) {
+        final deadline? => AppUtils.calendarDay(deadline.seoulWallTime),
+        null => null,
+      };
 
   /// Who hires, or what else is known of the posting.
   String nameOf(int id) {
@@ -384,9 +391,12 @@ class CandidacyBook extends GetxService with WidgetsBindingObserver {
     );
   }
 
-  /// Whether the account has the server look after the postings.
-  bool get _isLookedAfter =>
-      _currentUid() != null && _isOffered() && !_hasNoList;
+  /// Whether the server would look after the postings of an account: it goes
+  /// along with days that change, and tells of what comes.
+  bool get offersCare => _isOffered() && !_hasNoList;
+
+  /// Whether it does.
+  bool get isLookedAfter => _currentUid() != null && offersCare;
 
   /// Takes what [posting] says now. Where nobody else follows it, this phone
   /// goes along with days that changed.
@@ -397,7 +407,7 @@ class CandidacyBook extends GetxService with WidgetsBindingObserver {
     if (candidacy == null) return;
     _keep(posting);
     final now = posting.selectionSchedule;
-    if (now == null || _isLookedAfter) return;
+    if (now == null || isLookedAfter) return;
     final next = candidacy.following(
       now,
       before: before ?? SelectionSchedule.none,
@@ -427,7 +437,7 @@ class CandidacyBook extends GetxService with WidgetsBindingObserver {
     // Whoever is just being shown the list goes first.
     await null;
     final uid = _currentUid();
-    if (_isLookedAfter && candidacies.value.keys.any(_isOld(_listFreshFor))) {
+    if (isLookedAfter && candidacies.value.keys.any(_isOld(_listFreshFor))) {
       final answer = await _api.getAppliedPostings();
       if (isClosed || _currentUid() != uid) return;
       switch (answer) {
@@ -442,7 +452,7 @@ class CandidacyBook extends GetxService with WidgetsBindingObserver {
       }
     }
     final today = this.today;
-    final isOld = _isLookedAfter ? _isUnread : _isOld(_freshFor);
+    final isOld = isLookedAfter ? _isUnread : _isOld(_freshFor);
     for (final id in [...candidacies.value.keys.where(isOld)]) {
       final candidacy = candidacies.value[id];
       if (candidacy == null || _isSettled(candidacy, today)) continue;

@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -43,6 +44,7 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
     if (!auth.listsDevices) {
       auth.listsDevices = true;
       unawaited(FriendService.current?.check());
+      unawaited(CandidacyBook.current?.check());
     }
     if (DutySyncService.current case final sync?
         when sync.status.value == DutySyncStatus.off) {
