@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/together.dart';
@@ -53,7 +54,12 @@ class FriendsMade extends StatelessWidget {
             ? '${names.single}님과 친구가 됐어요'
             : '${names.length}명과 친구가 됐어요',
         note: group == null ? null : '‘$group’ 그룹도 만들었어요',
-        applyLabel: '함께에서 보기',
+        // Until they are a nurse there is no such page.
+        applyLabel: switch (store.settings.value.role) {
+          DutyRole.waiting when group != null => '누가 언제 시작하는지 보기',
+          DutyRole.waiting => '캘린더에서 보기',
+          _ => '함께에서 보기',
+        },
         onApply: onDone,
         children: [
           if (friends.isNotEmpty)

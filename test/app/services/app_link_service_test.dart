@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/blocked_people_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
@@ -193,6 +194,23 @@ void main() {
       await open(tester, const FriendsLink());
       expect(space.duty.tabs.opened, isEmpty);
       expect(find.byType(DutyRoleSheet), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('whoever waits for their first day has a list of friends', (
+      tester,
+    ) async {
+      await start(tester);
+      space.duty.store.saveSettings(
+        const DutySpaceSettings(role: DutyRole.waiting),
+      );
+      space.server.request(space.meet('하은'), space.me);
+      await open(tester, const FriendsLink());
+      expect(space.duty.tabs.opened, isEmpty);
+      expect(find.byType(DutyRoleSheet), findsNothing);
+      expect(find.byType(FriendListView), findsOneWidget);
+      // Nowhere else is there a place for an answer.
+      expect(find.text('친구 받기'), findsOneWidget);
       await closeFriends(tester);
     });
 

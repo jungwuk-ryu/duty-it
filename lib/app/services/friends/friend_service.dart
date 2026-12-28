@@ -131,7 +131,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   StreamSubscription<String?>? _authSubscription;
   StreamSubscription<DutySpaceSettings>? _settingsChanges;
   String? _uid;
-  bool _isNurse = false;
+  bool _hasFriends = false;
   bool _isMissing = false;
   Future<void>? _running;
 
@@ -150,12 +150,12 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
     _uid = _currentUid();
-    _isNurse = _store.settings.value.role == DutyRole.nurse;
+    _hasFriends = _isForFriends(_store.settings.value.role);
     _authSubscription = _authChanges.listen((_) => _checkAccount());
     _settingsChanges = _store.settings.listen((settings) {
-      final wasNurse = _isNurse;
-      _isNurse = settings.role == DutyRole.nurse;
-      if (_isNurse && !wasNurse) unawaited(check());
+      final had = _hasFriends;
+      _hasFriends = _isForFriends(settings.role);
+      if (_hasFriends && !had) unawaited(check());
     });
     unawaited(_open());
   }
@@ -236,8 +236,13 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   Future<void> check() async {
     isOffered.value = _isOffered() && !_isMissing;
     ward.check(isOffered: _isOffered());
-    if (_isOffered() && _isNurse && _uid != null) await refresh();
+    if (_isOffered() && _hasFriends && _uid != null) await refresh();
   }
+
+  /// Whether there is a place for friends on the calendar of a [role]: beside
+  /// the roster, or for those who start to work together.
+  static bool _isForFriends(DutyRole? role) =>
+      role == DutyRole.nurse || role == DutyRole.waiting;
 
   /// Tells the server what can still be taken back, before the person signs
   /// out.

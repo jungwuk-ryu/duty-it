@@ -103,7 +103,28 @@ void main() {
     expect(phone.names, ['서연', '지우']);
   });
 
-  _on('leaves the server alone for guests and non-nurses', (phone, _) async {
+  _on('has friends as well while the first day is waited for', (
+    phone,
+    _,
+  ) async {
+    await phone.open(role: DutyRole.student);
+    expect(phone.line.asked, isEmpty);
+    phone.store.saveSettings(const DutySpaceSettings(role: DutyRole.waiting));
+    await settle();
+    expect(phone.names, ['서연', '지우']);
+
+    // The same people go along once there is a roster.
+    phone.line.asked.clear();
+    phone.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    await settle();
+    expect(phone.line.asked, isEmpty);
+    expect(phone.names, ['서연', '지우']);
+  });
+
+  _on('leaves the server alone for guests and those without a role', (
+    phone,
+    _,
+  ) async {
     phone.uid = null;
     await phone.open(role: null);
     expect(phone.line.asked, isEmpty);

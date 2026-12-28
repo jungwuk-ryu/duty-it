@@ -18,16 +18,27 @@ class DutyCardFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: margin,
-    // What is pressed on it shows on it.
-    child: Material(
-      color: context.colors.subtleSurface,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(padding: padding, child: child),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    // In the dark, a sheet has the color of a card.
+    final isOnItsColor =
+        Material.maybeOf(context)?.color == colors.subtleSurface;
+    return Padding(
+      padding: margin,
+      // What is pressed on it shows on it.
+      child: Material(
+        color: colors.subtleSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: isOnItsColor
+              ? BorderSide(color: colors.border)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
 }
 
 /// A card of the duty space under its calendar.
@@ -39,8 +50,10 @@ class DutyCard extends StatelessWidget {
     this.note,
     this.badge,
     this.isBadgeGood = false,
+    this.margin = const EdgeInsets.fromLTRB(16, 12, 16, 0),
   });
 
+  final EdgeInsets margin;
   final String title;
   final String? note;
 
@@ -54,6 +67,7 @@ class DutyCard extends StatelessWidget {
     final colors = context.colors;
     final duty = DutyColors.of(context);
     return DutyCardFrame(
+      margin: margin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

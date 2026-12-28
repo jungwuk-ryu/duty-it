@@ -856,6 +856,30 @@ class FakeFriendServer {
     return _roomValue(room, me);
   }
 
+  /// Has [host] make friends of all [guests] in a room called [name], where
+  /// those of [starts] say when they begin to work.
+  void gather(
+    FakePerson host,
+    Iterable<FakePerson> guests, {
+    String name = '입사 동기',
+    Map<FakePerson, String> starts = const {},
+  }) {
+    final id = _createRoom(host.id, {'name': name})['id']! as int;
+    final room = _rooms[id]!;
+    for (final guest in guests) {
+      _join(guest.id, room.token);
+    }
+    _complete(host.id, id, {...room.members.keys});
+    for (final MapEntry(key: person, value: day) in starts.entries) {
+      _groups.values
+              .firstWhere(
+                (group) => group.owner == person.id && group.gathering == id,
+              )
+              .startOn =
+          day;
+    }
+  }
+
   /// The numbers of the rooms that are open, for somebody to walk in.
   String codeOf(int roomId) => _rooms[roomId]!.code;
 

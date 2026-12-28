@@ -13,6 +13,8 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/leave_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_request_card.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +31,18 @@ class WaitingForMe extends StatelessWidget {
     required this.invitations,
     required this.together,
   });
+
+  /// What there is in the [book] to answer, with nothing to see without any.
+  factory WaitingForMe.from(FriendBook book, {required DateTime now}) =>
+      WaitingForMe(
+        requests: book.requests.received,
+        invitations: book.meetups.unanswered,
+        together: Together(
+          now: now,
+          roster: Get.find<DutyStore>().roster.value,
+          rosters: book.rosters,
+        ),
+      );
 
   final Ward? ward;
   final List<FriendRequest> requests;

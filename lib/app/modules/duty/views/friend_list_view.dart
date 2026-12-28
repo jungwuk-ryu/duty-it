@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -13,7 +14,9 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/group_pick_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/sharing_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
@@ -138,6 +141,8 @@ class _FriendListViewState extends State<FriendListView> {
             status: friend.status,
           ),
       };
+      final isWaiting =
+          Get.find<DutyStore>().settings.value.role == DutyRole.waiting;
       final isMany = book.friends.length > _few;
       final lines = _linesOf(book, states, isMany: isMany);
       final picked = _picked?.where((id) => book.friend(id) != null).toList();
@@ -218,6 +223,14 @@ class _FriendListViewState extends State<FriendListView> {
                       controller: _search,
                       hintText: '이름, 초성, 그룹으로 찾기',
                     ),
+                    // Others have the tab for it.
+                    if (isWaiting && picked == null && query.isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        sliver: SliverToBoxAdapter(
+                          child: WaitingForMe.from(book, now: now),
+                        ),
+                      ),
                     if (isMany)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
@@ -236,10 +249,12 @@ class _FriendListViewState extends State<FriendListView> {
                     if (lines.isEmpty)
                       SliverToBoxAdapter(
                         child: query.isEmpty
-                            ? const EmptyStateMessage(
+                            ? EmptyStateMessage(
                                 icon: Icons.group_outlined,
                                 title: '아직 친구가 없어요',
-                                message: '함께 탭에서 친구를 추가할 수 있어요.',
+                                message: isWaiting
+                                    ? '캘린더 아래에서 방을 열면 한 번에 모일 수 있어요.'
+                                    : '함께 탭에서 친구를 추가할 수 있어요.',
                               )
                             : EmptyStateMessage(
                                 icon: Icons.search_off_rounded,

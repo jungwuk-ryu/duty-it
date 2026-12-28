@@ -97,7 +97,7 @@ class RecordHeading extends StatelessWidget {
           if (trailing case final trailing?)
             trailing
           else if (aside != null && onAside != null)
-            _AsideButton(label: aside, onTap: onAside!)
+            AsideButton(label: aside, onTap: onAside!)
           else if (aside != null)
             Text(
               aside,
@@ -114,8 +114,9 @@ class RecordHeading extends StatelessWidget {
   }
 }
 
-class _AsideButton extends StatelessWidget {
-  const _AsideButton({required this.label, required this.onTap});
+/// Something to do about what stands beside it.
+class AsideButton extends StatelessWidget {
+  const AsideButton({super.key, required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;

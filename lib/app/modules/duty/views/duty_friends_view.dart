@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
+import 'package:duty_it/app/core/friends/gathering.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
@@ -17,6 +18,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/first_friend.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_now.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/gathering_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/group_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meeting_days.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetups_section.dart';
@@ -176,10 +178,7 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       rosters: book.rosters,
     );
     final requests = book.requests.received;
-    final invitations = [
-      for (final invitation in book.meetups.invited)
-        if (invitation.comes == null && !invitation.isSettled) invitation,
-    ];
+    final invitations = book.meetups.unanswered;
     final mine = _service.ward.isOffered.value
         ? _service.ward.mine.value
         : null;
@@ -454,6 +453,12 @@ class _GroupHead extends StatelessWidget {
               label: '그룹 고치기',
               onTap: () => unawaited(GroupSheet.show(context, group: group)),
             ),
+            if (group.hasFirstDays)
+              DutyCardButton(
+                icon: Icons.event_outlined,
+                label: '시작일',
+                onTap: () => unawaited(GatheringSheet.show(context, group.id)),
+              ),
             if (group.isGathering)
               DutyCardButton(
                 icon: Icons.group_add_outlined,

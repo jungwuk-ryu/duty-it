@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/blocked_people_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
@@ -92,7 +93,8 @@ class AppLinkService extends GetxService {
     if (!service.isOffered.value) await arriving;
     if (!service.isOffered.value) return;
 
-    final isNurse = Get.find<DutyStore>().settings.value.role == DutyRole.nurse;
+    final role = Get.find<DutyStore>().settings.value.role;
+    final isNurse = role == DutyRole.nurse;
     if (isNurse) {
       final look = Get.find<DutySpaceController>().friends;
       switch (link) {
@@ -129,6 +131,8 @@ class AppLinkService extends GetxService {
             : InvitationSheet.show(Get.context!, day));
       case BlockedPeopleLink():
         await BlockedPeopleSheet.show(Get.context!);
+      case FriendsLink() when role == DutyRole.waiting:
+        await FriendListView.open();
       case _ when !isNurse:
         // Friends have their page beside the roster.
         await DutyRoleSheet.show(Get.context!);

@@ -596,6 +596,12 @@ class Meetups {
   Meetup? on(DateTime day) =>
       hosting.where((meetup) => meetup.day == day).firstOrNull;
 
+  /// Those whose hosts wait to hear whether I can come.
+  List<Invitation> get unanswered => [
+    for (final invitation in invited)
+      if (invitation.comes == null && !invitation.isSettled) invitation,
+  ];
+
   Map<String, dynamic> toValue() => {
     'hosting': [for (final meetup in hosting) meetup.toValue()],
     'invited': [for (final invitation in invited) invitation.toValue()],

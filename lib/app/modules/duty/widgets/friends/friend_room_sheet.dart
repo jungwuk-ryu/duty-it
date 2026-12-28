@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/way_in.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
@@ -27,6 +28,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+/// What those are to each other who start to work together.
+const newColleagues = '입사 동기';
+
 /// Makes friends of everybody in one place: one opens a room and calls out its
 /// number, and the others put it in.
 class FriendRoomSheet extends StatefulWidget {
@@ -35,29 +39,34 @@ class FriendRoomSheet extends StatefulWidget {
     this.joins = false,
     this.token,
     this.group,
+    this.name,
   });
 
   /// Goes on in the room I am in, or starts with opening one, with putting in
   /// a number when it [joins], or with the room behind [token]. A room for
-  /// [group] calls more people into it.
+  /// [group] calls more people into it. Any other is called [name] unless I
+  /// change that.
   static Future<void> show(
     BuildContext context, {
     bool joins = false,
     String? token,
     FriendGroup? group,
+    String? name,
   }) {
     // What the last one came to was told already.
     final visit = Get.find<FriendService>().room;
     if (!visit.isOpen) visit.leaveBehind();
     return ConditionSheet.show(
       context,
-      (_) => FriendRoomSheet(joins: joins, token: token, group: group),
+      (_) =>
+          FriendRoomSheet(joins: joins, token: token, group: group, name: name),
     );
   }
 
   final bool joins;
   final String? token;
   final FriendGroup? group;
+  final String? name;
 
   @override
   State<FriendRoomSheet> createState() => _FriendRoomSheetState();
@@ -68,7 +77,10 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
   final _service = Get.find<FriendService>();
   late final _visit = _service.room;
   late final _roomName = TextEditingController(
-    text: widget.group?.name ?? '${DutyWords.date(_space.readNow())} 모임',
+    text:
+        widget.group?.name ??
+        widget.name ??
+        '${DutyWords.date(_space.readNow())} 모임',
   );
   final _code = TextEditingController();
   final _myName = MyNameEditor();
@@ -86,11 +98,11 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
 
   late final WhileShown _looking;
 
-  /// The person was about to go in when the login came up.
-  FriendRoomPreview? _entering;
+  /// What the person was about to do when the login came up.
+  VoidCallback? _afterLogin;
 
   /// What people who become friends all at once mostly are to each other.
-  static const _usualNames = ['입사 동기', '우리 병동', '학교 친구'];
+  static const _usualNames = [newColleagues, '우리 병동', '학교 친구'];
 
   /// Often enough to see somebody come in while they stand beside.
   static const _lookEvery = Duration(milliseconds: 2500);
@@ -133,9 +145,15 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
       _found = null;
       _problem = null;
     });
-    if (code.length == 4) {
-      unawaited(_find(() => _service.api.findRoom(code), code: code));
-    }
+    // Only a link leads to a room without an account.
+    if (_hasCode && _service.isSignedIn.value) _findByCode();
+  }
+
+  bool get _hasCode => _code.text.length == 4;
+
+  void _findByCode() {
+    final code = _code.text;
+    unawaited(_find(() => _service.api.findRoom(code), code: code));
   }
 
   Future<void> _find(
@@ -185,20 +203,27 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
     }
   }
 
-  void _open() => unawaited(
-    _enter(
-      () => _visit.open(_roomName.text.trim(), groupId: widget.group?.id),
-      '방을 열지 못했어요. 잠시 뒤 다시 해 주세요',
-    ),
-  );
+  /// Whether there is an account. If not, the login comes up, after which
+  /// [then] is gone on with.
+  bool _hasAccount(VoidCallback then) {
+    if (_service.isSignedIn.value) return true;
+    _afterLogin = then;
+    unawaited(Get.toNamed<void>(Routes.LOGIN));
+    return false;
+  }
+
+  void _open() {
+    if (!_hasAccount(_open)) return;
+    unawaited(
+      _enter(
+        () => _visit.open(_roomName.text.trim(), groupId: widget.group?.id),
+        '방을 열지 못했어요. 잠시 뒤 다시 해 주세요',
+      ),
+    );
+  }
 
   void _join(FriendRoomPreview found) {
-    // A link gets people here who have no account yet.
-    if (!_service.isSignedIn.value) {
-      _entering = found;
-      unawaited(Get.toNamed<void>(Routes.LOGIN));
-      return;
-    }
+    if (!_hasAccount(() => _join(found))) return;
     unawaited(
       _enter(() => _visit.join(found.token), '방에 들어가지 못했어요. 번호를 다시 확인해 주세요'),
     );
@@ -211,10 +236,12 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
 
   Future<void> _goOn() async {
     await _myName.load();
-    final entering = _entering;
-    _entering = null;
-    if (!mounted || entering == null) return;
-    if (_service.profile.value?.isChosen ?? false) _join(entering);
+    final then = _afterLogin;
+    _afterLogin = null;
+    if (!mounted || then == null) return;
+    // To look for a room takes no name yet.
+    final isLooking = _joins && _found == null;
+    if (isLooking || (_service.profile.value?.isChosen ?? false)) then();
   }
 
   // ---------- Inside ----------
@@ -251,9 +278,9 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
 
   void _showGroup(int? groupId) {
     Navigator.of(context).pop();
-    if (groupId != null) {
-      _space.friends.open(FriendScope.group(groupId));
-    }
+    unawaited(
+      seeTogether(scope: groupId == null ? null : FriendScope.group(groupId)),
+    );
   }
 
   @override
@@ -279,14 +306,17 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
       note: _joins ? '옆 사람이 불러준 숫자 네 자리를 넣어요' : '번호만 불러주면 모두 서로 친구가 돼요',
       isBusy: _isBusy,
       canApply: _joins
-          ? found != null && isNamed
+          ? isNamed && (found != null || !isSignedIn && _hasCode)
           : _roomName.text.trim().isNotEmpty && isNamed,
-      applyLabel: !_joins
-          ? '방 열기'
-          : isSignedIn
-          ? '들어가기'
-          : '로그인하고 들어가기',
-      onApply: _joins ? () => found == null ? null : _join(found) : _open,
+      applyLabel: [
+        if (!isSignedIn) '로그인하고',
+        _joins ? '들어가기' : '방 열기',
+      ].join(' '),
+      onApply: !_joins
+          ? _open
+          : found != null
+          ? () => _join(found)
+          : () => _hasAccount(_findByCode),
       children: [
         if (widget.token == null && group == null) ...[
           AppSegmentedControl<bool>(
