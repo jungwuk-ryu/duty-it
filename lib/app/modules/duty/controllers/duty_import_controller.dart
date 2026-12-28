@@ -578,7 +578,7 @@ class DutyImportController extends GetxController {
   }
 
   void answer(ImportSign sign, SignAnswer answer) {
-    _import.value!.answer(sign, answer);
+    sign.settle(answer);
     _import.refresh();
   }
 

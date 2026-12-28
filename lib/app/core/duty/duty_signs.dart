@@ -36,6 +36,14 @@ List<CaptureMeaning> meaningsOf(Iterable<DutyType> types) {
   ];
 }
 
+/// The one of [types] a day without a sign gets, where those are days off.
+String? dayOffAmong(Iterable<DutyType> types) {
+  final usual = CaptureDuty.off.builtIn;
+  return types.any((type) => type.id == usual)
+      ? usual
+      : types.where((type) => type.kind == DutyKind.off).firstOrNull?.id;
+}
+
 /// What stands for a duty in the calendar somebody used until now.
 sealed class DutySign {
   const DutySign();
@@ -86,6 +94,58 @@ class SignAnswer {
 
   @override
   int get hashCode => typeId.hashCode;
+}
+
+/// A sign as it was found, and what it stands for as far as that is known.
+class SeenSign {
+  SeenSign(this.sign, {this.guess, this.count = 0});
+
+  final DutySign sign;
+
+  /// What it looks most like.
+  CaptureGuess? guess;
+
+  /// How many days have it.
+  int count;
+
+  /// What it stands for. Null as long as nobody knows.
+  SignAnswer? get answer => _answer;
+  SignAnswer? _answer;
+
+  /// Whether that is known from another time.
+  bool get isRemembered => _isRemembered;
+  bool _isRemembered = false;
+
+  /// Whether it explained itself.
+  bool _isClear = false;
+
+  /// Whether somebody has to explain it. One that is on a single day is
+  /// settled with that day.
+  bool get isAsked => !_isClear && count > 1;
+
+  String? get typeId => _answer?.typeId;
+
+  /// The duty it surely says.
+  String? get _says =>
+      guess != null && guess!.isSure ? guess!.meaning.typeId : null;
+
+  /// The duty to offer first: what it looks like, if it does somewhat.
+  String? get hint => switch (guess) {
+    final guess? when guess.score > .62 => guess.meaning.typeId,
+    _ => null,
+  };
+
+  /// How it is written, where that is known for sure.
+  String? get word => switch (sign) {
+    WrittenSign(:final title) => title,
+    DrawnSign() => guess != null && guess!.isSure ? guess!.word : null,
+  };
+
+  /// Takes the word of a person for it.
+  void settle(SignAnswer answer) {
+    _answer = answer;
+    _isRemembered = false;
+  }
 }
 
 /// The place of an answer among those that are known, and how sure it is.
@@ -154,6 +214,35 @@ class KnownSigns {
     }
 
     return [for (final own in nearest) answerOf(own)];
+  }
+
+  /// Has [signs], no two of which are the same, stand for what they did the
+  /// last time, or for what they say. The others are left to be asked for.
+  void explain(List<SeenSign> signs, {required Set<String> usable}) {
+    final remembered = answersFor([
+      for (final sign in signs) sign.sign,
+    ], isUsable: usable.contains);
+    for (final (index, sign) in signs.indexed) {
+      if (remembered[index] case (
+        :final answer,
+        :final isExact,
+        :final isDoubtful,
+      )) {
+        // Where it only looks nearly like then, it must not read as another.
+        final reads = sign._says ?? sign.hint;
+        final isLikely = reads == null
+            ? !isDoubtful
+            : reads == answer.typeId && (sign._says != null || !isDoubtful);
+        if (isExact || isLikely) {
+          sign
+            .._answer = answer
+            .._isRemembered = true;
+        }
+      } else if (sign._says case final typeId?) {
+        sign._answer = SignAnswer.duty(typeId);
+      }
+      sign._isClear = sign._answer != null;
+    }
   }
 
   /// The same for one sign.

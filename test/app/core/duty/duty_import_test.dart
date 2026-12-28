@@ -60,7 +60,7 @@ void main() {
       expect(read.isAnswered, isFalse);
       expect(read.dutyOn(read.months.last, 4), isNull);
 
-      read.answer(question, const SignAnswer.duty('N'));
+      question.settle(const SignAnswer.duty('N'));
       expect(read.isAnswered, isTrue);
       expect(duties(read, read.months.last), full);
       expect(read.questions, [question], reason: 'it can still be changed');
@@ -88,7 +88,7 @@ void main() {
         readingOf(december, full.replaceAll('V', 'x').replaceRange(0, 1, 'x')),
       ]);
       final month = read.months.single;
-      read.answer(read.questions.single, const SignAnswer.none());
+      read.questions.single.settle(const SignAnswer.none());
       expect(read.dutyOn(month, 1), isNull);
       expect(read.openDays(month), [
         1,
@@ -114,7 +114,7 @@ void main() {
     expect(read.dutyOn(read.months.single, 1), 'E');
     final night = read.recognized.firstWhere((sign) => sign.typeId == 'N');
     expect(night.isRemembered, isTrue);
-    read.answer(night, const SignAnswer.duty('O'));
+    night.settle(const SignAnswer.duty('O'));
     expect(night.isRemembered, isFalse);
     expect(read.dutyOn(read.months.single, 4), 'O');
   });
@@ -273,7 +273,7 @@ void main() {
       final month = read.months.single;
       // As long as it may stand for a day off, nothing is filled.
       expect(read.fillsRest(month), isFalse);
-      read.answer(read.questions.single, const SignAnswer.none());
+      read.questions.single.settle(const SignAnswer.none());
       expect(read.fillsRest(month), isTrue);
       expect(read.dutyOn(month, 6), 'O');
     });

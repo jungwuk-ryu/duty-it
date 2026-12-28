@@ -327,7 +327,7 @@ void main() {
       final question = read.questions.single;
       expect(question.word, 'NC');
       expect(question.count, 7);
-      read.answer(question, const SignAnswer.duty('N'));
+      question.settle(const SignAnswer.duty('N'));
       expect(duties(read, read.months.single), full);
 
       final next = import(

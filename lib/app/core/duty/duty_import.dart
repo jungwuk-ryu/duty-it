@@ -19,47 +19,14 @@ enum ImportSource {
 }
 
 /// A sign that stands for the same everywhere in what is brought in.
-class ImportSign {
-  ImportSign._(this.sign, {required this.month, required this.day, this.box});
-
-  final DutySign sign;
+class ImportSign extends SeenSign {
+  ImportSign._(super.sign, {required this.month, required this.day, this.box});
 
   /// A day it can be shown on, and where it is on the picture there, if there
   /// is one.
   final ImportMonth month;
   final int day;
   final CaptureBox? box;
-
-  /// How many days have it.
-  int count = 0;
-
-  /// What it looks most like.
-  CaptureGuess? _guess;
-
-  /// What it stands for. Null as long as nobody knows.
-  SignAnswer? answer;
-
-  /// Whether it has to be asked for.
-  bool get isAsked => _isAsked;
-  bool _isAsked = false;
-
-  /// Whether it is known from another time.
-  bool get isRemembered => _isRemembered;
-  bool _isRemembered = false;
-
-  String? get typeId => answer?.typeId;
-
-  /// The duty to offer first: what it looks like, if it does somewhat.
-  String? get hint => switch (_guess) {
-    final guess? when guess.score > .62 => guess.meaning.typeId,
-    _ => null,
-  };
-
-  /// What it says, where that is known for sure.
-  String? get word => switch (sign) {
-    WrittenSign(:final title) => title,
-    DrawnSign() => _guess != null && _guess!.isSure ? _guess!.word : null,
-  };
 }
 
 /// A month on its way into the roster.
@@ -202,8 +169,8 @@ class DutyImport {
         }
         sign.count += mark.days.length;
         if (guesses[index] case final guess?
-            when _isBetter(guess, sign._guess)) {
-          sign._guess = guess;
+            when _isBetter(guess, sign.guess)) {
+          sign.guess = guess;
         }
         own.add(sign);
       }
@@ -253,7 +220,7 @@ class DutyImport {
             day: day,
           );
           if (duty.meaning case final meaning?) {
-            sign._guess = CaptureGuess(
+            sign.guess = CaptureGuess(
               meaning,
               duty.title,
               score: 1,
@@ -290,34 +257,7 @@ class DutyImport {
     int doubles = 0,
     int blanks = 0,
   }) {
-    final usable = {for (final type in types) type.id};
-    final remembered = known.answersFor([
-      for (final sign in signs) sign.sign,
-    ], isUsable: usable.contains);
-    for (final (index, sign) in signs.indexed) {
-      final guess = sign._guess;
-      final seems = guess != null && guess.isSure ? guess.meaning.typeId : null;
-      if (remembered[index] case (
-        :final answer,
-        :final isExact,
-        :final isDoubtful,
-      )) {
-        // Where it only looks nearly like then, it must not read as another.
-        final reads = seems ?? sign.hint;
-        final isLikely = reads == null
-            ? !isDoubtful
-            : reads == answer.typeId && (seems != null || !isDoubtful);
-        if (isExact || isLikely) {
-          sign
-            ..answer = answer
-            .._isRemembered = true;
-        }
-      } else if (seems != null) {
-        sign.answer = SignAnswer.duty(seems);
-      }
-      // One that is on a single day is settled with that day.
-      sign._isAsked = sign.answer == null && sign.count > 1;
-    }
+    known.explain(signs, usable: {for (final type in types) type.id});
     signs.sort((a, b) => b.count.compareTo(a.count));
     return DutyImport._(
       source,
@@ -326,9 +266,7 @@ class DutyImport {
       unreadable: unreadable,
       doubles: doubles,
       blanks: blanks,
-      off: usable.contains(CaptureDuty.off.builtIn)
-          ? CaptureDuty.off.builtIn
-          : types.where((type) => type.kind == DutyKind.off).firstOrNull?.id,
+      off: dayOffAmong(types),
     );
   }
 
@@ -345,7 +283,7 @@ class DutyImport {
       if (distance == null || nearest != null && distance >= nearest.$2) {
         continue;
       }
-      final its = other._guess;
+      final its = other.guess;
       if (guess != null &&
           its != null &&
           guess.isSure &&
@@ -441,10 +379,6 @@ class DutyImport {
   ];
 
   bool get isAnswered => questions.every((sign) => sign.answer != null);
-
-  void answer(ImportSign sign, SignAnswer answer) => sign
-    ..answer = answer
-    .._isRemembered = false;
 
   /// What was learned about the signs, to be kept for the next time.
   Iterable<(DutySign, SignAnswer)> get lessons sync* {
