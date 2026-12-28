@@ -12,6 +12,68 @@ import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:flutter/material.dart';
 
+/// How a day is where it comes from, why it needs a look, and what it may be.
+class DayToSettle extends StatelessWidget {
+  const DayToSettle({
+    super.key,
+    required this.origin,
+    required this.title,
+    required this.reason,
+    required this.choices,
+  });
+
+  final Widget origin;
+  final String title;
+  final String reason;
+  final Widget choices;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      Semantics(
+        container: true,
+        liveRegion: true,
+        child: Row(
+          spacing: 12,
+          children: [
+            origin,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 1,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: context.colors.text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.3,
+                      height: 1.4,
+                    ),
+                  ),
+                  Text(
+                    AppUtils.keepWords(reason),
+                    semanticsLabel: reason,
+                    style: TextStyle(
+                      color: context.colors.secondaryText,
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      choices,
+    ],
+  );
+}
+
 /// One day as it is on the picture, and what it is to be.
 class ImportDayCard extends StatelessWidget {
   const ImportDayCard({
@@ -29,61 +91,20 @@ class ImportDayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final date = month.dateOf(day);
-    final reason = _reason;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        Semantics(
-          container: true,
-          liveRegion: true,
-          child: Row(
-            spacing: 12,
-            children: [
-              _origin,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 1,
-                  children: [
-                    Text(
-                      DutyWords.dateWithWeekday(date),
-                      style: TextStyle(
-                        color: colors.text,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.3,
-                        height: 1.4,
-                      ),
-                    ),
-                    Text(
-                      AppUtils.keepWords(reason),
-                      semanticsLabel: reason,
-                      style: TextStyle(
-                        color: colors.secondaryText,
-                        fontSize: 14,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        ImportChoices(
-          controller: controller,
-          selected: import.dutyOn(month, day),
-          onSelected: controller.settle,
-          noneLabel: controller.roster.typeOn(date) == null
-              ? '비워 두기'
-              : '지금 그대로',
-          isNone: month.isCorrected(day) && import.dutyOn(month, day) == null,
-          word: import.signOn(month, day)?.word,
-        ),
-      ],
+    return DayToSettle(
+      origin: _origin,
+      title: DutyWords.dateWithWeekday(date),
+      reason: _reason,
+      choices: ImportChoices(
+        types: controller.roster.usable,
+        used: controller.usedTypeIds,
+        selected: import.dutyOn(month, day),
+        onSelected: controller.settle,
+        noneLabel: controller.roster.typeOn(date) == null ? '비워 두기' : '지금 그대로',
+        isNone: month.isCorrected(day) && import.dutyOn(month, day) == null,
+        word: import.signOn(month, day)?.word,
+      ),
     );
   }
 

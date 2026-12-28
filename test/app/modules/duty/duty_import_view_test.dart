@@ -353,7 +353,7 @@ void main() {
     await read(tester);
     await tapDown(tester, find.text('5칸'));
     // Whoever has never used it finds it among the others.
-    final row = find.byType(ImportSigns);
+    final row = find.bySubtype<ImportSigns>();
     await tapDown(
       tester,
       find.descendant(of: row, matching: find.text('다른 근무')),

@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/controllers/picture_asking.dart';
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/services/duty/capture_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -49,10 +50,10 @@ enum ImportStep {
 /// Brings in duties from pictures of another calendar, from a photo of the
 /// ward's roster or from the phone's calendar. Nothing goes into the roster
 /// before the person has seen it and says so.
-class DutyImportController extends GetxController {
+class DutyImportController extends GetxController with PictureAsking {
   DutyImportController({
     ImportVisit? visit,
-    this._picker = const PicturePicker(),
+    this.picker = const PicturePicker(),
     CaptureService? captures,
     this._phone = const PhoneNotes(),
     this._memory = const SignMemory(),
@@ -61,7 +62,8 @@ class DutyImportController extends GetxController {
        _captures = captures ?? CaptureService();
 
   final ImportVisit visit;
-  final PicturePicker _picker;
+  @override
+  final PicturePicker picker;
   final CaptureService _captures;
   final PhoneNotes _phone;
   final SignMemory _memory;
@@ -88,9 +90,6 @@ class DutyImportController extends GetxController {
   /// Whether going back leaves the page.
   bool get isFirstStep => step.value == _firstStep;
 
-  /// Why the last pictures, or the phone's calendar, led nowhere.
-  final problem = RxnString();
-
   @override
   void onInit() {
     super.onInit();
@@ -101,14 +100,14 @@ class DutyImportController extends GetxController {
     } else if (visit.source == ImportSource.phone) {
       unawaited(_lookAgain());
     }
-    unawaited(_findCamera());
+    unawaited(findCamera());
   }
 
   @override
   void onClose() {
     _run++;
     _returns.dispose();
-    if (step.value == ImportStep.reading) _forgetPicked();
+    if (step.value == ImportStep.reading) forgetPictures();
     _dropTable();
     if (visit.left == null) _dropPictures();
     super.onClose();
@@ -120,7 +119,7 @@ class DutyImportController extends GetxController {
     switch (step.value) {
       case ImportStep.reading:
         _run++;
-        _forgetPicked();
+        forgetPictures();
         _dropPictures();
         step.value = _startOf(source);
       case ImportStep.start || ImportStep.photo || ImportStep.phone:
@@ -176,20 +175,6 @@ class DutyImportController extends GetxController {
   /// What the pictures were picked as.
   ImportSource source = ImportSource.captures;
 
-  /// Whether the phone can take a photo here and now.
-  final canTake = false.obs;
-
-  Future<void> _findCamera() async {
-    try {
-      final canTake = await _picker.canTake;
-      if (!isClosed) this.canTake.value = canTake;
-    } catch (_) {
-      // There is still the library to pick from.
-    }
-  }
-
-  bool _isPicking = false;
-
   /// Counts up to stop the reading that is under way.
   int _run = 0;
 
@@ -205,46 +190,19 @@ class DutyImportController extends GetxController {
   Duration get revealTime => _look * .68;
 
   /// Lets the person pick what the page is about: captures, or one photo.
-  Future<void> pick() {
+  Future<void> pick() async {
     final isForRoster = step.value == ImportStep.photo;
-    return _readFrom(
-      () => _picker.pick(most: isForRoster ? 1 : PicturePicker.most),
+    await _readAs(
       isForRoster ? ImportSource.photo : ImportSource.captures,
-      otherwise: '사진첩을 열지 못했어요. 잠시 뒤에 다시 해주세요',
+      await askForPictures(most: isForRoster ? 1 : PicturePicker.most),
     );
   }
 
   /// Lets the person take a photo of the roster.
-  Future<void> take() => _readFrom(
-    _picker.take,
-    ImportSource.photo,
-    otherwise: '카메라를 열지 못했어요. 찍어 둔 사진을 골라주세요',
-  );
+  Future<void> take() async => _readAs(ImportSource.photo, await askForPhoto());
 
-  /// Reads what comes out of [open], or says [otherwise].
-  Future<void> _readFrom(
-    Future<List<PictureLoader>> Function() open,
-    ImportSource source, {
-    required String otherwise,
-  }) async {
-    if (_isPicking) return;
-    _isPicking = true;
-    final List<PictureLoader> picked;
-    try {
-      picked = await open();
-    } on CameraRefused {
-      if (!isClosed) {
-        problem.value = '카메라를 쓸 수 없게 되어 있어요. 설정에서 허락하거나 찍어 둔 사진을 골라주세요';
-      }
-      return;
-    } catch (error, stack) {
-      unawaited(reportError(error, stack));
-      if (!isClosed) problem.value = otherwise;
-      return;
-    } finally {
-      _isPicking = false;
-    }
-    if (isClosed || picked.isEmpty) return;
+  Future<void> _readAs(ImportSource source, List<PictureLoader> picked) async {
+    if (picked.isEmpty) return;
     this.source = source;
     await _read(picked);
   }
@@ -307,7 +265,7 @@ class DutyImportController extends GetxController {
       await Future.wait([reading, Future<void>.delayed(_glance)]);
       if (isOver()) return;
       if (table case final table?) {
-        _forgetPicked();
+        forgetPictures();
         await _askForRow(table, isOver);
         return;
       }
@@ -319,7 +277,7 @@ class DutyImportController extends GetxController {
       );
       if (isOver()) return;
     }
-    _forgetPicked();
+    forgetPictures();
 
     final known = await remembered;
     if (isOver()) return;
@@ -340,8 +298,6 @@ class DutyImportController extends GetxController {
     }
     _hold(import);
   }
-
-  void _forgetPicked() => unawaited(_picker.forget().catchError((_) {}));
 
   // ---------- The ward's roster ----------
 

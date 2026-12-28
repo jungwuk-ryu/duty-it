@@ -85,6 +85,9 @@ class SignAnswer {
   const SignAnswer.duty(String this.typeId);
   const SignAnswer.none() : typeId = null;
 
+  /// Null for none of the duties.
+  const SignAnswer.of(this.typeId);
+
   /// Null for something that is no duty at all, such as a sticker.
   final String? typeId;
 

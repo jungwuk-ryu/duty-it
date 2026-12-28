@@ -46,7 +46,7 @@ class ImportPhoto extends StatelessWidget {
         ImportOtherWays(controller: controller, than: ImportSource.photo),
         const RecordNote(_promise, top: 0),
       ],
-      button: _Buttons(
+      button: PhotoButtons(
         onPick: controller.pick,
         onTake: controller.canTake.value ? controller.take : null,
       ),
@@ -56,8 +56,8 @@ class ImportPhoto extends StatelessWidget {
 }
 
 /// A photo out of the library, or one taken now where the phone can.
-class _Buttons extends StatelessWidget {
-  const _Buttons({required this.onPick, required this.onTake});
+class PhotoButtons extends StatelessWidget {
+  const PhotoButtons({super.key, required this.onPick, required this.onTake});
 
   final Future<void> Function() onPick;
   final Future<void> Function()? onTake;

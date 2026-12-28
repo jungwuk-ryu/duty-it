@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_day_card.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
@@ -143,7 +144,7 @@ class _ImportCheckState extends State<ImportCheck> {
           choices: _choices(import, month),
         )
       else
-        _MonthQuestion(
+        MonthQuestion(
           question: import.source == ImportSource.photo
               ? '사진에서 몇 월인지 못 읽었어요. 맞는 달을 골라주세요'
               : '그림에 몇 월인지 안 적혀 있어요. 맞는 달을 골라주세요',
@@ -223,7 +224,18 @@ class _ImportCheckState extends State<ImportCheck> {
             )
           else if (change.known > 2 && change.added.isEmpty && open.isEmpty)
             _Same('${month.month.month}월은 지금 근무표와 같아서 그대로 둬요'),
-          ImportSigns(controller: _controller, import: import),
+          ImportSigns(
+            signs: import.signs,
+            title: import.source == ImportSource.phone ? '찾은 제목' : '알아본 표시',
+            pieceOf: (sign, size) => ImportSignPiece(
+              controller: _controller,
+              sign: sign,
+              size: size,
+            ),
+            types: roster.usable,
+            used: _controller.usedTypeIds,
+            onAnswer: _controller.answer,
+          ),
           ?_leftOut(import),
         ],
         outcome: AppAnimatedSize(
@@ -517,8 +529,12 @@ class _HeadButton extends StatelessWidget {
 }
 
 /// For a picture that does not say which month it is.
-class _MonthQuestion extends StatelessWidget {
-  const _MonthQuestion({required this.question, required this.choices});
+class MonthQuestion extends StatelessWidget {
+  const MonthQuestion({
+    super.key,
+    required this.question,
+    required this.choices,
+  });
 
   final String question;
   final Widget choices;

@@ -1,4 +1,4 @@
-import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_type_sheet.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +9,8 @@ import 'package:flutter/services.dart';
 class ImportChoices extends StatefulWidget {
   const ImportChoices({
     super.key,
-    required this.controller,
+    required this.types,
+    required this.used,
     required this.selected,
     required this.onSelected,
     required this.noneLabel,
@@ -19,7 +20,11 @@ class ImportChoices extends StatefulWidget {
     this.isNamed = false,
   });
 
-  final DutyImportController controller;
+  /// All there are to choose from.
+  final List<DutyType> types;
+
+  /// The ids of those that are in what is brought in, or in every roster.
+  final Set<String> used;
 
   /// The duty it is now, by its id.
   final String? selected;
@@ -59,12 +64,11 @@ class _ImportChoicesState extends State<ImportChoices> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
-    final all = controller.roster.usable;
+    final all = widget.types;
     final likely = {
       ?widget.hint,
       ?widget.selected,
-      ...controller.usedTypeIds,
+      ...widget.used,
       // What somebody made for their own ward is there to be used.
       if (widget.isNamed)
         for (final type in all)

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
@@ -22,71 +23,123 @@ class ImportReading extends StatelessWidget {
   final DutyImportController controller;
 
   @override
+  Widget build(BuildContext context) => Obx(() {
+    final pictures = controller.pictures;
+    final index = controller.shown.value;
+    // On its way out nothing is left to show.
+    if (index >= pictures.length) {
+      return DuitDetailScaffold(
+        title: const SizedBox.shrink(),
+        onBack: controller.back,
+        body: const SizedBox.expand(),
+      );
+    }
+    final ImportPicture(:image, :reading) = pictures[index];
+    final isRevealed = controller.isRevealed.value;
+    final isRoster = controller.source == ImportSource.photo;
+    return ReadingPage(
+      title: isRoster ? '근무표 읽는 중' : '캡처 읽는 중',
+      message: isRevealed
+          ? _outcome(reading, isRoster: isRoster)
+          : pictures.length > 1
+          ? '${pictures.length}장 중 ${index + 1}장째예요'
+          : isRoster
+          ? '표의 칸과 날짜를 맞추고 있어요'
+          : '날짜와 표시를 찾고 있어요',
+      picture: AnimatedSwitcher(
+        duration: DuoMotion.durationOf(context),
+        child: PictureInReading(
+          key: ValueKey(index),
+          image: image,
+          reading: reading,
+          // As pictures of its kind mostly are.
+          usualRatio: isRoster ? 4 / 3 : 9 / 19,
+          isRevealed: isRevealed,
+          duration: controller.revealTime,
+        ),
+      ),
+      progress: pictures.length < 2
+          ? null
+          : _Progress(pictures: pictures, index: index, isRevealed: isRevealed),
+      promise:
+          '이 기기 안에서 읽어요. '
+          '${isRoster ? '사진은' : '그림은'} 어디에도 보내지 않아요',
+      onBack: controller.back,
+    );
+  });
+
+  static String _outcome(CaptureReading? reading, {required bool isRoster}) {
+    if (reading == null || reading.months.isEmpty) {
+      return isRoster ? '이 사진에선 근무표를 못 찾았어요' : '이 그림에선 달력을 못 찾았어요';
+    }
+    final month = reading.months.first;
+    final read = reading.days.where((day) => day.mark != null).length;
+    // A month that is only a guess is asked for later.
+    final name = reading.isMonthWritten
+        ? '${month.year}년 ${month.month}월'
+        : '달력';
+    return '$name · ${reading.length}칸 중 $read칸을 읽었어요';
+  }
+}
+
+/// A picture that is being read, between what is done with it and where that
+/// happens.
+class ReadingPage extends StatelessWidget {
+  const ReadingPage({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.picture,
+    this.progress,
+    required this.promise,
+    required this.onBack,
+  });
+
+  final String title;
+
+  /// How far it is.
+  final String message;
+  final Widget picture;
+
+  /// Which of several pictures it is.
+  final Widget? progress;
+
+  /// What becomes of the picture.
+  final String promise;
+  final VoidCallback onBack;
+
+  @override
   Widget build(BuildContext context) => DuitDetailScaffold(
     title: const SizedBox.shrink(),
-    onBack: controller.back,
+    onBack: onBack,
     body: DisplayFeatureSubScreen(
       child: SafeArea(
         child: AdaptiveContent(
           maxWidth: 720,
           avoidFold: false,
           child: LayoutBuilder(
-            builder: (context, constraints) => Obx(() {
+            builder: (context, constraints) {
               // Large text leaves room for the picture and what it says alone.
               final isTight =
                   constraints.maxHeight <
                   MediaQuery.textScalerOf(context).scale(480);
-              final pictures = controller.pictures;
-              final index = controller.shown.value;
-              // On its way out nothing is left to show.
-              if (index >= pictures.length) return const SizedBox.expand();
-              final picture = pictures[index];
-              final isRevealed = controller.isRevealed.value;
-              final isRoster = controller.source == ImportSource.photo;
-              final promise =
-                  '이 기기 안에서 읽어요. '
-                  '${isRoster ? '사진은' : '그림은'} 어디에도 보내지 않아요';
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-                    child: _Heading(
-                      isRoster ? '근무표 읽는 중' : '캡처 읽는 중',
-                      message: isRevealed
-                          ? _outcome(picture.reading, isRoster: isRoster)
-                          : pictures.length > 1
-                          ? '${pictures.length}장 중 ${index + 1}장째예요'
-                          : isRoster
-                          ? '표의 칸과 날짜를 맞추고 있어요'
-                          : '날짜와 표시를 찾고 있어요',
-                    ),
+                    child: _Heading(title, message: message),
                   ),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: AnimatedSwitcher(
-                        duration: DuoMotion.durationOf(context),
-                        child: _Picture(
-                          key: ValueKey(index),
-                          picture: picture,
-                          // As pictures of its kind mostly are.
-                          usualRatio: isRoster ? 4 / 3 : 9 / 19,
-                          isRevealed: isRevealed,
-                          duration: controller.revealTime,
-                        ),
-                      ),
+                      child: picture,
                     ),
                   ),
                   if (isTight)
                     const SizedBox(height: 16)
                   else ...[
-                    if (pictures.length > 1)
-                      _Progress(
-                        pictures: pictures,
-                        index: index,
-                        isRevealed: isRevealed,
-                      ),
+                    ?progress,
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
                       child: Text(
@@ -103,25 +156,12 @@ class ImportReading extends StatelessWidget {
                   ],
                 ],
               );
-            }),
+            },
           ),
         ),
       ),
     ),
   );
-
-  static String _outcome(CaptureReading? reading, {required bool isRoster}) {
-    if (reading == null || reading.months.isEmpty) {
-      return isRoster ? '이 사진에선 근무표를 못 찾았어요' : '이 그림에선 달력을 못 찾았어요';
-    }
-    final month = reading.months.first;
-    final read = reading.days.where((day) => day.mark != null).length;
-    // A month that is only a guess is asked for later.
-    final name = reading.isMonthWritten
-        ? '${month.year}년 ${month.month}월'
-        : '달력';
-    return '$name · ${reading.length}칸 중 $read칸을 읽었어요';
-  }
 }
 
 class _Heading extends StatelessWidget {
@@ -215,27 +255,37 @@ class _Progress extends StatelessWidget {
   }
 }
 
-class _Picture extends StatefulWidget {
-  const _Picture({
+/// A picture with a light going over it for as long as it is read, and then
+/// with what was found on it.
+class PictureInReading extends StatefulWidget {
+  const PictureInReading({
     super.key,
-    required this.picture,
+    required this.image,
+    this.reading,
     required this.usualRatio,
-    required this.isRevealed,
-    required this.duration,
+    this.isRevealed = false,
+    this.duration = Duration.zero,
   });
 
-  final ImportPicture picture;
+  /// Null until it is open.
+  final ui.Image? image;
+
+  /// Null where nothing was found.
+  final CaptureReading? reading;
 
   /// The shape it is shown in until it is open.
   final double usualRatio;
+
+  /// Whether it was read, and how long that takes to show.
   final bool isRevealed;
   final Duration duration;
 
   @override
-  State<_Picture> createState() => _PictureState();
+  State<PictureInReading> createState() => _PictureInReadingState();
 }
 
-class _PictureState extends State<_Picture> with TickerProviderStateMixin {
+class _PictureInReadingState extends State<PictureInReading>
+    with TickerProviderStateMixin {
   /// Goes over the picture for as long as it is read.
   late final _scan = AnimationController(
     vsync: this,
@@ -253,7 +303,7 @@ class _PictureState extends State<_Picture> with TickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(_Picture oldWidget) {
+  void didUpdateWidget(PictureInReading oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isRevealed != widget.isRevealed) _follow();
   }
@@ -281,7 +331,7 @@ class _PictureState extends State<_Picture> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final ImportPicture(:image, :reading) = widget.picture;
+    final PictureInReading(:image, :reading) = widget;
     final colors = context.colors;
     return Center(
       child: AspectRatio(

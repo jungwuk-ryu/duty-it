@@ -49,6 +49,7 @@ class CapturePiece extends StatelessWidget {
     required this.image,
     required this.box,
     required this.ground,
+    this.width = CaptureImage.captureWidth,
     this.margin = 0,
     this.radius = 10,
   });
@@ -61,6 +62,9 @@ class CapturePiece extends StatelessWidget {
 
   /// The colour of the calendar around it.
   final CaptureColor ground;
+
+  /// How wide the picture was then.
+  final int width;
 
   /// Kept free around it.
   final double margin;
@@ -83,7 +87,7 @@ class CapturePiece extends StatelessWidget {
             image: image,
             builder: (context, image) => CustomPaint(
               size: Size.infinite,
-              painter: _PiecePainter(image, box, margin),
+              painter: _PiecePainter(image, box, width, margin),
             ),
           ),
         },
@@ -102,10 +106,11 @@ extension on CaptureColor {
 }
 
 class _PiecePainter extends CustomPainter {
-  const _PiecePainter(this.image, this.box, this.margin);
+  const _PiecePainter(this.image, this.box, this.width, this.margin);
 
   final ui.Image image;
   final CaptureBox box;
+  final int width;
   final double margin;
 
   @override
@@ -123,7 +128,7 @@ class _PiecePainter extends CustomPainter {
       (box.right + bleed).toDouble(),
       (box.bottom + bleed).toDouble(),
     );
-    final pixels = image.width / CaptureImage.captureWidth;
+    final pixels = image.width / width;
     canvas.drawImageRect(
       image,
       Rect.fromLTRB(
@@ -145,5 +150,6 @@ class _PiecePainter extends CustomPainter {
   bool shouldRepaint(_PiecePainter oldDelegate) =>
       image != oldDelegate.image ||
       box != oldDelegate.box ||
+      width != oldDelegate.width ||
       margin != oldDelegate.margin;
 }

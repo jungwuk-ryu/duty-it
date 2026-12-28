@@ -1,38 +1,49 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
-import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_choices.dart';
-import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
 
 /// What each sign was read as. A wrong one is put right once, for all the
 /// days that have it.
-class ImportSigns extends StatefulWidget {
+class ImportSigns<T extends SeenSign> extends StatefulWidget {
   const ImportSigns({
     super.key,
-    required this.controller,
-    required this.import,
+    required this.signs,
+    required this.title,
+    required this.pieceOf,
+    required this.types,
+    required this.used,
+    required this.onAnswer,
   });
 
-  final DutyImportController controller;
-  final DutyImport import;
+  /// Those nobody knows are left out.
+  final List<T> signs;
+
+  /// Before how many there are.
+  final String title;
+
+  /// What a sign looks like, in the size it is given.
+  final Widget Function(T sign, Size size) pieceOf;
+  final List<DutyType> types;
+  final Set<String> used;
+  final void Function(T sign, SignAnswer answer) onAnswer;
 
   @override
-  State<ImportSigns> createState() => _ImportSignsState();
+  State<ImportSigns<T>> createState() => _ImportSignsState<T>();
 }
 
-class _ImportSignsState extends State<ImportSigns> {
-  ImportSign? _open;
+class _ImportSignsState<T extends SeenSign> extends State<ImportSigns<T>> {
+  T? _open;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final signs = [
-      for (final sign in widget.import.signs)
+      for (final sign in widget.signs)
         if (sign.answer != null) sign,
     ];
     if (signs.isEmpty) return const SizedBox(width: double.infinity);
@@ -45,9 +56,7 @@ class _ImportSignsState extends State<ImportSigns> {
           Semantics(
             header: true,
             child: Text(
-              widget.import.source == ImportSource.phone
-                  ? '찾은 제목 ${signs.length}가지'
-                  : '알아본 표시 ${signs.length}가지',
+              '${widget.title} ${signs.length}가지',
               style: TextStyle(
                 color: colors.text,
                 fontSize: 17,
@@ -72,10 +81,12 @@ class _ImportSignsState extends State<ImportSigns> {
     );
   }
 
-  Widget _row(ImportSign sign) {
+  Widget _row(T sign) {
     final colors = context.colors;
     final isOpen = sign == _open;
-    final type = widget.controller.roster.types[sign.typeId];
+    final type = widget.types
+        .where((type) => type.id == sign.typeId)
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,11 +102,7 @@ class _ImportSignsState extends State<ImportSigns> {
                 child: Row(
                   spacing: 10,
                   children: [
-                    ImportSignPiece(
-                      controller: widget.controller,
-                      sign: sign,
-                      size: const Size(66, 38),
-                    ),
+                    widget.pieceOf(sign, const Size(66, 38)),
                     Icon(
                       Icons.arrow_forward_rounded,
                       size: 16,
@@ -149,14 +156,11 @@ class _ImportSignsState extends State<ImportSigns> {
               : Padding(
                   padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
                   child: ImportChoices(
-                    controller: widget.controller,
+                    types: widget.types,
+                    used: widget.used,
                     selected: sign.typeId,
-                    onSelected: (typeId) => widget.controller.answer(
-                      sign,
-                      typeId == null
-                          ? const SignAnswer.none()
-                          : SignAnswer.duty(typeId),
-                    ),
+                    onSelected: (typeId) =>
+                        widget.onAnswer(sign, SignAnswer.of(typeId)),
                     noneLabel: '근무가 아니에요',
                     isNone: sign.answer == const SignAnswer.none(),
                     word: sign.word,
