@@ -22,7 +22,8 @@ mixin _$AppNotification {
 /// type or company. Alarms from before the server sent it have none.
  String? get subscriptionLabel;/// The server's own words, for a kind the app does not know and for what
 /// only the server can tell, such as what changed.
- String? get title; String? get body; DateTime? get createdAt;
+ String? get title; String? get body;/// The page of the app to open, ahead of any posting it is about.
+ String? get link; DateTime? get createdAt;
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -36,20 +37,20 @@ $AppNotificationCopyWith<AppNotification> get copyWith => _$AppNotificationCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AppNotification;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.isRead, _this.isRead) || other.isRead == _this.isRead)&&(identical(other.event, _this.event) || other.event == _this.event)&&(identical(other.jobPosting, _this.jobPosting) || other.jobPosting == _this.jobPosting)&&(identical(other.volunteerProgram, _this.volunteerProgram) || other.volunteerProgram == _this.volunteerProgram)&&(identical(other.subscriptionLabel, _this.subscriptionLabel) || other.subscriptionLabel == _this.subscriptionLabel)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.isRead, _this.isRead) || other.isRead == _this.isRead)&&(identical(other.event, _this.event) || other.event == _this.event)&&(identical(other.jobPosting, _this.jobPosting) || other.jobPosting == _this.jobPosting)&&(identical(other.volunteerProgram, _this.volunteerProgram) || other.volunteerProgram == _this.volunteerProgram)&&(identical(other.subscriptionLabel, _this.subscriptionLabel) || other.subscriptionLabel == _this.subscriptionLabel)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.link, _this.link) || other.link == _this.link)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AppNotification;
-  return Object.hash(runtimeType,_this.id,_this.type,_this.isRead,_this.event,_this.jobPosting,_this.volunteerProgram,_this.subscriptionLabel,_this.title,_this.body,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.type,_this.isRead,_this.event,_this.jobPosting,_this.volunteerProgram,_this.subscriptionLabel,_this.title,_this.body,_this.link,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as AppNotification;
-  return 'AppNotification(id: ${_this.id}, type: ${_this.type}, isRead: ${_this.isRead}, event: ${_this.event}, jobPosting: ${_this.jobPosting}, volunteerProgram: ${_this.volunteerProgram}, subscriptionLabel: ${_this.subscriptionLabel}, title: ${_this.title}, body: ${_this.body}, createdAt: ${_this.createdAt})';
+  return 'AppNotification(id: ${_this.id}, type: ${_this.type}, isRead: ${_this.isRead}, event: ${_this.event}, jobPosting: ${_this.jobPosting}, volunteerProgram: ${_this.volunteerProgram}, subscriptionLabel: ${_this.subscriptionLabel}, title: ${_this.title}, body: ${_this.body}, link: ${_this.link}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -60,7 +61,7 @@ abstract mixin class $AppNotificationCopyWith<$Res>  {
   factory $AppNotificationCopyWith(AppNotification value, $Res Function(AppNotification) _then) = _$AppNotificationCopyWithImpl;
 @useResult
 $Res call({
- int id, String type, bool isRead,@JsonKey(readValue: _readEvent) Event? event,@JsonKey(readValue: _readJobPosting) JobPosting? jobPosting,@JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false) VolunteerProgram? volunteerProgram, String? subscriptionLabel, String? title, String? body, DateTime? createdAt
+ int id, String type, bool isRead,@JsonKey(readValue: _readEvent) Event? event,@JsonKey(readValue: _readJobPosting) JobPosting? jobPosting,@JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false) VolunteerProgram? volunteerProgram, String? subscriptionLabel, String? title, String? body, String? link, DateTime? createdAt
 });
 
 
@@ -77,7 +78,7 @@ class _$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? isRead = null,Object? event = freezed,Object? jobPosting = freezed,Object? volunteerProgram = freezed,Object? subscriptionLabel = freezed,Object? title = freezed,Object? body = freezed,Object? createdAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? isRead = null,Object? event = freezed,Object? jobPosting = freezed,Object? volunteerProgram = freezed,Object? subscriptionLabel = freezed,Object? title = freezed,Object? body = freezed,Object? link = freezed,Object? createdAt = freezed,}) {
   return _then(AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -88,6 +89,7 @@ as JobPosting?,volunteerProgram: freezed == volunteerProgram ? _self.volunteerPr
 as VolunteerProgram?,subscriptionLabel: freezed == subscriptionLabel ? _self.subscriptionLabel : subscriptionLabel // ignore: cast_nullable_to_non_nullable
 as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,body: freezed == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
+as String?,link: freezed == link ? _self.link : link // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -198,10 +200,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String type,  bool isRead, @JsonKey(readValue: _readEvent)  Event? event, @JsonKey(readValue: _readJobPosting)  JobPosting? jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false)  VolunteerProgram? volunteerProgram,  String? subscriptionLabel,  String? title,  String? body,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String type,  bool isRead, @JsonKey(readValue: _readEvent)  Event? event, @JsonKey(readValue: _readJobPosting)  JobPosting? jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false)  VolunteerProgram? volunteerProgram,  String? subscriptionLabel,  String? title,  String? body,  String? link,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_that.volunteerProgram,_that.subscriptionLabel,_that.title,_that.body,_that.createdAt);case _:
+return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_that.volunteerProgram,_that.subscriptionLabel,_that.title,_that.body,_that.link,_that.createdAt);case _:
   return orElse();
 
 }
@@ -219,10 +221,10 @@ return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String type,  bool isRead, @JsonKey(readValue: _readEvent)  Event? event, @JsonKey(readValue: _readJobPosting)  JobPosting? jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false)  VolunteerProgram? volunteerProgram,  String? subscriptionLabel,  String? title,  String? body,  DateTime? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String type,  bool isRead, @JsonKey(readValue: _readEvent)  Event? event, @JsonKey(readValue: _readJobPosting)  JobPosting? jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false)  VolunteerProgram? volunteerProgram,  String? subscriptionLabel,  String? title,  String? body,  String? link,  DateTime? createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification():
-return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_that.volunteerProgram,_that.subscriptionLabel,_that.title,_that.body,_that.createdAt);case _:
+return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_that.volunteerProgram,_that.subscriptionLabel,_that.title,_that.body,_that.link,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -239,10 +241,10 @@ return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String type,  bool isRead, @JsonKey(readValue: _readEvent)  Event? event, @JsonKey(readValue: _readJobPosting)  JobPosting? jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false)  VolunteerProgram? volunteerProgram,  String? subscriptionLabel,  String? title,  String? body,  DateTime? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String type,  bool isRead, @JsonKey(readValue: _readEvent)  Event? event, @JsonKey(readValue: _readJobPosting)  JobPosting? jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false)  VolunteerProgram? volunteerProgram,  String? subscriptionLabel,  String? title,  String? body,  String? link,  DateTime? createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_that.volunteerProgram,_that.subscriptionLabel,_that.title,_that.body,_that.createdAt);case _:
+return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_that.volunteerProgram,_that.subscriptionLabel,_that.title,_that.body,_that.link,_that.createdAt);case _:
   return null;
 
 }
@@ -254,7 +256,7 @@ return $default(_that.id,_that.type,_that.isRead,_that.event,_that.jobPosting,_t
 @JsonSerializable()
 
 class _AppNotification implements AppNotification {
-  const _AppNotification({required this.id, required this.type, required this.isRead, @JsonKey(readValue: _readEvent) this.event, @JsonKey(readValue: _readJobPosting) this.jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false) this.volunteerProgram, this.subscriptionLabel, this.title, this.body, this.createdAt});
+  const _AppNotification({required this.id, required this.type, required this.isRead, @JsonKey(readValue: _readEvent) this.event, @JsonKey(readValue: _readJobPosting) this.jobPosting, @JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false) this.volunteerProgram, this.subscriptionLabel, this.title, this.body, this.link, this.createdAt});
   factory _AppNotification.fromJson(Map<String, dynamic> json) => _$AppNotificationFromJson(json);
 
 @override final  int id;
@@ -272,6 +274,8 @@ class _AppNotification implements AppNotification {
 /// only the server can tell, such as what changed.
 @override final  String? title;
 @override final  String? body;
+/// The page of the app to open, ahead of any posting it is about.
+@override final  String? link;
 @override final  DateTime? createdAt;
 
 /// Create a copy of AppNotification
@@ -287,18 +291,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.isRead, isRead) || other.isRead == isRead)&&(identical(other.event, event) || other.event == event)&&(identical(other.jobPosting, jobPosting) || other.jobPosting == jobPosting)&&(identical(other.volunteerProgram, volunteerProgram) || other.volunteerProgram == volunteerProgram)&&(identical(other.subscriptionLabel, subscriptionLabel) || other.subscriptionLabel == subscriptionLabel)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.isRead, isRead) || other.isRead == isRead)&&(identical(other.event, event) || other.event == event)&&(identical(other.jobPosting, jobPosting) || other.jobPosting == jobPosting)&&(identical(other.volunteerProgram, volunteerProgram) || other.volunteerProgram == volunteerProgram)&&(identical(other.subscriptionLabel, subscriptionLabel) || other.subscriptionLabel == subscriptionLabel)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.link, link) || other.link == link)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,type,isRead,event,jobPosting,volunteerProgram,subscriptionLabel,title,body,createdAt);
+    return Object.hash(runtimeType,id,type,isRead,event,jobPosting,volunteerProgram,subscriptionLabel,title,body,link,createdAt);
 }
 
 @override
 String toString() {
-    return 'AppNotification(id: $id, type: $type, isRead: $isRead, event: $event, jobPosting: $jobPosting, volunteerProgram: $volunteerProgram, subscriptionLabel: $subscriptionLabel, title: $title, body: $body, createdAt: $createdAt)';
+    return 'AppNotification(id: $id, type: $type, isRead: $isRead, event: $event, jobPosting: $jobPosting, volunteerProgram: $volunteerProgram, subscriptionLabel: $subscriptionLabel, title: $title, body: $body, link: $link, createdAt: $createdAt)';
 }
 
 
@@ -309,7 +313,7 @@ abstract mixin class _$AppNotificationCopyWith<$Res> implements $AppNotification
   factory _$AppNotificationCopyWith(_AppNotification value, $Res Function(_AppNotification) _then) = __$AppNotificationCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String type, bool isRead,@JsonKey(readValue: _readEvent) Event? event,@JsonKey(readValue: _readJobPosting) JobPosting? jobPosting,@JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false) VolunteerProgram? volunteerProgram, String? subscriptionLabel, String? title, String? body, DateTime? createdAt
+ int id, String type, bool isRead,@JsonKey(readValue: _readEvent) Event? event,@JsonKey(readValue: _readJobPosting) JobPosting? jobPosting,@JsonKey(readValue: _readVolunteerProgram, fromJson: _volunteerProgramFromJson, includeToJson: false) VolunteerProgram? volunteerProgram, String? subscriptionLabel, String? title, String? body, String? link, DateTime? createdAt
 });
 
 
@@ -326,7 +330,7 @@ class __$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? isRead = null,Object? event = freezed,Object? jobPosting = freezed,Object? volunteerProgram = freezed,Object? subscriptionLabel = freezed,Object? title = freezed,Object? body = freezed,Object? createdAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? isRead = null,Object? event = freezed,Object? jobPosting = freezed,Object? volunteerProgram = freezed,Object? subscriptionLabel = freezed,Object? title = freezed,Object? body = freezed,Object? link = freezed,Object? createdAt = freezed,}) {
   return _then(_AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -337,6 +341,7 @@ as JobPosting?,volunteerProgram: freezed == volunteerProgram ? _self.volunteerPr
 as VolunteerProgram?,subscriptionLabel: freezed == subscriptionLabel ? _self.subscriptionLabel : subscriptionLabel // ignore: cast_nullable_to_non_nullable
 as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,body: freezed == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
+as String?,link: freezed == link ? _self.link : link // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));

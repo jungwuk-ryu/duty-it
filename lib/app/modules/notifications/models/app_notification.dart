@@ -42,6 +42,9 @@ abstract class AppNotification with _$AppNotification {
     /// only the server can tell, such as what changed.
     String? title,
     String? body,
+
+    /// The page of the app to open, ahead of any posting it is about.
+    String? link,
     DateTime? createdAt,
   }) = _AppNotification;
 

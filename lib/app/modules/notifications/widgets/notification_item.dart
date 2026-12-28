@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/widgets/app_asset_icon.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
@@ -84,6 +86,10 @@ class NotificationItem extends StatelessWidget {
   /// Opens what the alarm is about, as tapping its push does: an event is
   /// loaded afresh, since an alarm does not carry the user's bookmark of it.
   void _open() {
+    if (AppLink.of(noti.link, type: noti.type) case final link?) {
+      AppLinkService.ensureRegistered().open(link);
+      return;
+    }
     final event = noti.event;
     if (event != null) {
       unawaited(EventDeepLinkService.ensureRegistered().openEvent(event.id));
@@ -127,6 +133,13 @@ class _Thumbnail extends StatelessWidget {
     final program = event == null ? noti.volunteerProgram : null;
     // An event always has its poster, or the poster's placeholder.
     final poster = event?.thumbnail ?? program?.thumbnail;
+    final icon = switch (NotificationKind.of(noti)) {
+      NotificationKind.friendRequest ||
+      NotificationKind.friendAdded => Icons.group_outlined,
+      NotificationKind.meetup => Icons.event_available_outlined,
+      _ when program != null => Icons.volunteer_activism_outlined,
+      _ => null,
+    };
     return SizedBox.square(
       dimension: _size,
       child: Stack(
@@ -145,12 +158,8 @@ class _Thumbnail extends StatelessWidget {
                       borderRadius: BorderRadius.circular(_radius),
                     ),
                     child: Center(
-                      child: program != null
-                          ? Icon(
-                              Icons.volunteer_activism_outlined,
-                              size: 22,
-                              color: colors.icon,
-                            )
+                      child: icon != null
+                          ? Icon(icon, size: 22, color: colors.icon)
                           : AppAssetIcon(
                               asset: noti.jobPosting != null
                                   ? Assets.icons.job.path

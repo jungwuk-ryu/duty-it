@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// What a push that came while the app is open is about.
-enum InAppPushKind { event, job, volunteer, general }
+enum InAppPushKind { event, job, volunteer, friends, general }
 
 /// A push to show inside the app, and what tapping it opens.
 class InAppPush {
@@ -244,6 +244,9 @@ class _KindTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    Widget icon(IconData icon) => Icon(icon, size: 21, color: colors.accent);
+    Widget asset(String path) =>
+        AppAssetIcon(asset: path, width: 21, height: 21, color: colors.accent);
     return Container(
       width: 42,
       height: 42,
@@ -252,23 +255,13 @@ class _KindTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(13),
       ),
       alignment: Alignment.center,
-      child: kind == InAppPushKind.volunteer
-          ? Icon(
-              Icons.volunteer_activism_outlined,
-              size: 21,
-              color: colors.accent,
-            )
-          : AppAssetIcon(
-              asset: switch (kind) {
-                InAppPushKind.job => Assets.icons.job.path,
-                InAppPushKind.event => Assets.icons.calendar.path,
-                InAppPushKind.volunteer ||
-                InAppPushKind.general => Assets.icons.bell.path,
-              },
-              width: 21,
-              height: 21,
-              color: colors.accent,
-            ),
+      child: switch (kind) {
+        InAppPushKind.event => asset(Assets.icons.calendar.path),
+        InAppPushKind.job => asset(Assets.icons.job.path),
+        InAppPushKind.volunteer => icon(Icons.volunteer_activism_outlined),
+        InAppPushKind.friends => icon(Icons.group_outlined),
+        InAppPushKind.general => asset(Assets.icons.bell.path),
+      },
     );
   }
 }

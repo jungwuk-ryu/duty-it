@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
@@ -31,6 +32,7 @@ class _App {
   final jobs = <int>[];
   final programs = <int>[];
   final lists = <NotificationTab>[];
+  final links = <AppLink>[];
   final read = <int>[];
   final errors = <String>[];
   final banners = <InAppPush>[];
@@ -44,6 +46,7 @@ class _App {
     showJob: (job) => jobs.add(job.id),
     showVolunteer: programs.add,
     showNotifications: lists.add,
+    openLink: links.add,
     markRead: (id) async => read.add(id),
     refreshIndicators: () => refreshes++,
     showError: errors.add,
@@ -110,6 +113,27 @@ void main() {
         PushTarget.fromData({'volunteerProgramId': 'x', 'eventId': '811'}),
         const EventPushTarget(811),
       );
+    });
+
+    test('a page of the app comes before what the alarm is about', () {
+      expect(
+        PushTarget.fromData({
+          'type': 'friend_added',
+          'link': '/friends/12',
+          'alarmId': '7',
+        }),
+        const LinkPushTarget(FriendPageLink(12)),
+      );
+      expect(
+        PushTarget.fromData({'link': '/friends/12', 'jobPostingId': '42'}),
+        const LinkPushTarget(FriendPageLink(12)),
+      );
+      // A page this version does not have yet.
+      expect(
+        PushTarget.fromData({'link': '/something/new', 'jobPostingId': '42'}),
+        const JobPushTarget(42),
+      );
+      expect(PushTarget.fromData({'link': '/something/new'}), isNull);
     });
 
     test('a test push or a broken id leads nowhere', () {
@@ -206,6 +230,33 @@ void main() {
     expect(app.programs, [35]);
     expect(app.jobs, isEmpty, reason: 'the program came after the posting');
     expect(app.read, [7]);
+  });
+
+  test('a push about friends opens their page and marks it read', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    final job = service.open({'jobPostingId': '42'});
+    await service.open({
+      'type': 'meetup_answered',
+      'link': '/meetups/2026-12-30',
+      'alarmId': '7',
+    });
+    app.respond(42);
+    await job;
+    await pumpEventQueue();
+
+    expect(app.links, [MeetupLink(DateTime.utc(2026, 12, 30), isMine: true)]);
+    expect(app.jobs, isEmpty, reason: 'the page came after the posting');
+    expect(app.read, [7]);
+
+    service.receiveInForeground(
+      title: '하은님과 친구가 됐어요',
+      body: '같이 쉬는 날을 찾아보세요',
+      data: {'type': 'friend_added', 'link': '/friends/12'},
+    );
+    expect(app.banners.single.kind, InAppPushKind.friends);
+    app.banners.single.onOpen();
+    expect(app.links.last, const FriendPageLink(12));
   });
 
   test('a digest opens the alarm list on the tab it is about', () async {

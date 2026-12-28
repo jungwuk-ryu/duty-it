@@ -1,11 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/modules/notifications/models/notification_summary.dart';
 import 'package:duty_it/app/modules/notifications/views/notifications_view.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/widgets/app_asset_icon.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart' show Icons;
@@ -258,6 +260,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(_title('무료 진료소 간호 봉사'), findsNothing);
     expect(_title('행사 1'), findsOneWidget);
+  });
+
+  testWidgets('an alarm about friends opens their page', (tester) async {
+    final opened = <AppLink>[];
+    Get.put(
+      AppLinkService(open: (link) async => opened.add(link)),
+    ).markNavigationReady();
+    await open(tester, [
+      AppNotification.fromJson({
+        'id': 1,
+        'type': 'MEETUP_INVITED',
+        'isRead': false,
+        'createdAt': '2026-12-05T20:00:00',
+        'title': '하은님이 물어봤어요',
+        'body': '12월 30일(수)에 볼래? 나는 하루 종일 비어.',
+        'link': '/meetups/2026-12-30',
+        'target': null,
+      }),
+    ]);
+    expect(find.byIcon(Icons.event_available_outlined), findsOneWidget);
+    await tester.tap(_title('하은님이 물어봤어요'));
+    expect(opened, [MeetupLink(DateTime.utc(2026, 12, 30))]);
   });
 
   testWidgets('the tabs wrap where larger text does not fit', (tester) async {

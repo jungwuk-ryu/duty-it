@@ -33,11 +33,22 @@ enum NotificationKind {
   volunteerRecruitmentEnd('모집 마감'),
   volunteerRecruitmentStart('모집 시작'),
   volunteerRecruitmentReopened('모집 재개'),
+  friendRequest('친구 요청'),
+  friendAdded('새 친구'),
+  meetup('만나는 날'),
+  reportResult('신고 결과'),
   unknown('새 알림');
 
   const NotificationKind(this.label);
 
   final String label;
+
+  /// Whether the server tells what happened: it is about people rather than a
+  /// posting to read it from.
+  bool get isMessage => switch (this) {
+    friendRequest || friendAdded || meetup || reportResult || unknown => true,
+    _ => false,
+  };
 
   static NotificationKind of(AppNotification alarm) => switch (alarm.type) {
     'EVENT_START' => eventStart,
@@ -60,6 +71,13 @@ enum NotificationKind {
     'VOLUNTEER_RECRUITMENT_START' when alarm.title == null =>
       volunteerRecruitmentReopened,
     'VOLUNTEER_RECRUITMENT_START' => volunteerRecruitmentStart,
+    'FRIEND_REQUEST' => friendRequest,
+    'FRIEND_ADDED' => friendAdded,
+    'MEETUP_INVITED' ||
+    'MEETUP_SETTLED' ||
+    'MEETUP_CANCELLED' ||
+    'MEETUP_ANSWERED' => meetup,
+    'USER_REPORT_RESULT' => reportResult,
     _ => unknown,
   };
 }
@@ -117,8 +135,7 @@ class NotificationSummary {
     now ??= clock();
     final kind = NotificationKind.of(notification);
     final time = sentTimeText(notification.createdAt, now);
-    if (notification.title case final title?
-        when kind == NotificationKind.unknown) {
+    if (notification.title case final title? when kind.isMessage) {
       final body = notification.body?.trim() ?? '';
       return NotificationSummary._(
         kind: kind,
@@ -261,6 +278,10 @@ class NotificationSummary {
           '맞춤 키워드',
     NotificationKind.volunteerRegion =>
       (program == null ? null : VolunteerText.location(program)) ?? '구독한 지역',
+    NotificationKind.friendRequest ||
+    NotificationKind.friendAdded ||
+    NotificationKind.meetup ||
+    NotificationKind.reportResult ||
     NotificationKind.unknown => '',
   };
 

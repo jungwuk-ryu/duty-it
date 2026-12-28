@@ -433,6 +433,22 @@ void main() {
     expect(_summary(_alarm('SOMETHING_NEW')).title, '새 알림이 있어요');
   });
 
+  test('what friends did is told in the server’s words', () {
+    for (final (type, headline) in [
+      ('FRIEND_REQUEST', '친구 요청'),
+      ('FRIEND_ADDED', '새 친구'),
+      ('MEETUP_INVITED', '만나는 날'),
+      ('MEETUP_CANCELLED', '만나는 날'),
+      ('USER_REPORT_RESULT', '신고 결과'),
+    ]) {
+      final message = _summary(_alarm(type, title: '하은님이에요', body: '한 줄'));
+      expect(message.headline, headline);
+      expect(message.title, '하은님이에요');
+      expect(message.isMessage, isTrue);
+      expect(_texts(message), ['한 줄']);
+    }
+  });
+
   group('volunteer alarms', () {
     test('a bookmarked program closing tomorrow says so first', () {
       final closing = _summary(

@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/controllers/notifications_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/in_app_push_banner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -21,10 +24,14 @@ sealed class PushTarget {
   /// The digest's `type`: several alarms at once, so the alarm list.
   static const digestType = 'subscription_digest';
 
-  /// An alarm about an event, a posting or a volunteer program opens it; a
-  /// digest opens the alarm list on the tab it is about. Anything else, such
-  /// as a test push, only brings the app forward.
+  /// An alarm that names a page of the app opens that; one about an event, a
+  /// posting or a volunteer program opens it; a digest opens the alarm list on
+  /// the tab it is about. Anything else, such as a test push, only brings the
+  /// app forward.
   static PushTarget? fromData(Map<String, dynamic> data) {
+    if (AppLink.of(data['link'], type: data['type']) case final link?) {
+      return LinkPushTarget(link);
+    }
     // A program posted as a DU-IT event names the event too, for apps from
     // before volunteering had its own page.
     final programId = _id(data['volunteerProgramId']);
@@ -43,6 +50,18 @@ sealed class PushTarget {
     }
     return null;
   }
+}
+
+final class LinkPushTarget extends PushTarget {
+  const LinkPushTarget(this.link);
+  final AppLink link;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LinkPushTarget && other.link == link;
+
+  @override
+  int get hashCode => Object.hash(LinkPushTarget, link);
 }
 
 final class EventPushTarget extends PushTarget {
@@ -115,6 +134,7 @@ class PushNavigationService extends GetxService {
     void Function(JobPosting job)? showJob,
     void Function(int programId)? showVolunteer,
     void Function(NotificationTab tab)? showNotifications,
+    void Function(AppLink link)? openLink,
     Future<void> Function(int alarmId)? markRead,
     void Function()? refreshIndicators,
     void Function(String message)? showError,
@@ -125,6 +145,7 @@ class PushNavigationService extends GetxService {
        _showJob = showJob ?? _showJobDetail,
        _showVolunteer = showVolunteer ?? _showVolunteerDetail,
        _showNotifications = showNotifications ?? _showNotificationList,
+       _openLink = openLink ?? _openAppLink,
        _markRead = markRead ?? _markAlarmRead,
        _refreshIndicators = refreshIndicators ?? _refreshAlarmIndicators,
        _showError = showError ?? AppUtils.showSnackBar,
@@ -140,6 +161,7 @@ class PushNavigationService extends GetxService {
   final void Function(JobPosting) _showJob;
   final void Function(int) _showVolunteer;
   final void Function(NotificationTab) _showNotifications;
+  final void Function(AppLink) _openLink;
   final Future<void> Function(int) _markRead;
   final void Function() _refreshIndicators;
   final void Function(String) _showError;
@@ -187,6 +209,9 @@ class PushNavigationService extends GetxService {
       case NotificationsPushTarget(:final tab):
         _cancelPendingJob();
         _showNotifications(tab);
+      case LinkPushTarget(:final link):
+        _cancelPendingJob();
+        _openLink(link);
     }
   }
 
@@ -198,13 +223,17 @@ class PushNavigationService extends GetxService {
     required Map<String, dynamic> data,
   }) {
     _refreshIndicators();
+    final target = PushTarget.fromData(data);
+    final isAboutFriends = target is LinkPushTarget && target.link.isOfFriends;
+    if (isAboutFriends) unawaited(FriendService.current?.refresh());
     if (!_bannersInForeground || !_navigationReady) return;
     if ((title ?? '').trim().isEmpty && (body ?? '').trim().isEmpty) return;
     _showBanner(
       InAppPush(
         title: title?.trim() ?? '',
         body: body?.trim() ?? '',
-        kind: switch (PushTarget.fromData(data)) {
+        kind: switch (target) {
+          _ when isAboutFriends => InAppPushKind.friends,
           JobPushTarget() => InAppPushKind.job,
           EventPushTarget() => InAppPushKind.event,
           VolunteerPushTarget() => InAppPushKind.volunteer,
@@ -285,6 +314,9 @@ class PushNavigationService extends GetxService {
       preventDuplicates: false,
     );
   }
+
+  static void _openAppLink(AppLink link) =>
+      AppLinkService.ensureRegistered().open(link);
 
   static void _showNotificationList(NotificationTab tab) {
     // An alarm list already open, under the pages opened from it, is the
