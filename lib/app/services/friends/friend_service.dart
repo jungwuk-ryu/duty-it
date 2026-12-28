@@ -12,10 +12,12 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_links.dart';
 import 'package:duty_it/app/services/friends/friend_room_visit.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -110,6 +112,19 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     isThere: _isOnWeb,
   );
 
+  /// The ward I work in, for those who are in it with me.
+  late final ward = WardKeeper(
+    api: api.ward,
+    box: _box,
+    store: _store,
+    now: _now,
+    undo: undo,
+    canAsk: () => _uid != null && _isOffered(),
+    keepInBox: _write,
+    syncDuties: () async => DutySyncService.current?.sync(),
+    onFriends: _again,
+  );
+
   /// The name friends see, once it was asked for.
   final profile = Rxn<MyProfile>();
 
@@ -161,6 +176,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     final owner = _box.read<String>(_ownerKey);
     if (owner != null && owner != uid) _forget();
     if (uid == null || owner != uid) return;
+    ward.recall();
     _besideId.value = _box.read<int>(_besideKey);
     final kept = _box.read<Map<String, dynamic>>(_bookKey);
     if (kept == null) return;
@@ -173,6 +189,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   }
 
   void _forget() {
+    ward.forget();
     book.value = const FriendBook();
     _besideId.value = null;
     isBehind.value = false;
@@ -193,6 +210,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     profile.value = null;
     room.leaveBehind();
     links.forget();
+    ward.forget();
     _recall();
     unawaited(check());
   }
@@ -217,6 +235,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   /// is asked again each time the app starts.
   Future<void> check() async {
     isOffered.value = _isOffered() && !_isMissing;
+    ward.check(isOffered: _isOffered());
     if (_isOffered() && _isNurse && _uid != null) await refresh();
   }
 
@@ -232,8 +251,10 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   }
 
   /// Asks the server for everything. Calls made meanwhile share the answer.
-  Future<void> refresh() =>
-      _running ??= _refresh().whenComplete(() => _running = null);
+  Future<void> refresh() => Future.wait([
+    _running ??= _refresh().whenComplete(() => _running = null),
+    ward.refresh(),
+  ]);
 
   Future<void> _refresh() async {
     while (!isClosed) {
@@ -413,11 +434,15 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   }
 
   void _keep() {
+    if (book.value.at != null) _write(_bookKey, book.value.toValue());
+  }
+
+  void _write(String key, Object value) {
     final uid = _uid;
-    if (uid == null || book.value.at == null) return;
+    if (uid == null) return;
     _box
       ..writeInMemory(_ownerKey, uid)
-      ..writeInMemory(_bookKey, book.value.toValue());
+      ..writeInMemory(key, value);
     unawaited(_box.save().catchError((_) {}));
   }
 

@@ -2,6 +2,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/services/friends/ward_api.dart';
 
 /// The server's side of friends: who they are, what they show, and meeting
 /// them.
@@ -9,6 +10,8 @@ class FriendApi {
   const FriendApi(this._client);
 
   final ApiClient _client;
+
+  WardApi get ward => WardApi(_client);
 
   static T Function(Object? answer) _one<T>(
     T Function(Map<String, dynamic>) read,

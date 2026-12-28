@@ -4,67 +4,28 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
-import 'package:duty_it/app/core/storage/local_box.dart';
-import 'package:duty_it/app/services/duty/duty_store.dart';
-import 'package:duty_it/app/services/friends/friend_api.dart';
-import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/fake_friend_server.dart';
-import '../../../helpers/friend_line.dart';
+import '../../../helpers/friend_phone.dart';
 import '../../../helpers/memory_box.dart';
 
 /// My phone, with 서연 and 지우 as friends and 하은 asking to be one.
-class _Phone {
-  _Phone({MemoryStorage? storage}) : storage = storage ?? MemoryStorage() {
-    server = FakeFriendServer(now: () => now);
-    me = server.add('나');
+class _Phone extends FriendPhone {
+  _Phone({super.storage}) {
     seoyeon = server.add('서연');
     jiu = server.add('지우');
     haeun = server.add('하은');
     toSeoyeon = server.connect(me, seoyeon);
     toJiu = server.connect(me, jiu);
-    line = FriendLine(server, me: me);
   }
 
-  final MemoryStorage storage;
-  DateTime now = dutyTime('2026-12-08 12:00');
-  late final FakeFriendServer server;
-  late final FriendLine line;
-  late final FakePerson me, seoyeon, jiu, haeun;
+  late final FakePerson seoyeon, jiu, haeun;
 
   /// The numbers they have for me.
   late final int toSeoyeon, toJiu;
-
-  final auth = StreamController<String?>.broadcast(sync: true);
-  var isOffered = true;
-  String? uid = 'A';
-  late DutyStore store;
-  late FriendService service;
-
-  Future<void> open({DutyRole? role = DutyRole.nurse}) async {
-    final duties = LocalBox.open(MemoryStorage());
-    await duties.initStorage;
-    store = DutyStore(box: duties)..onInit();
-    if (role != null) store.saveSettings(DutySpaceSettings(role: role));
-    service = FriendService(
-      store: store,
-      api: FriendApi(line),
-      isOffered: () => isOffered,
-      currentUid: () => uid,
-      authChanges: auth.stream,
-      now: () => now.subtract(const Duration(hours: 9)),
-      box: LocalBox.open(storage),
-    )..onInit();
-    await settle();
-  }
-
-  void signIn(String? uid) {
-    this.uid = uid;
-    auth.add(uid);
-  }
 
   List<String> get names => [
     for (final friend in service.book.value.friends) friend.name,
@@ -80,13 +41,6 @@ class _Phone {
 
   /// Whether the phone itself remembers the friends.
   bool get isKept => storage.saved.containsKey('book');
-}
-
-/// Lets all that is under way come to its end. The test's clock stands still.
-Future<void> settle() async {
-  for (var i = 0; i < 50; i++) {
-    await null;
-  }
 }
 
 /// Runs [body] with a phone that is put away afterwards.
