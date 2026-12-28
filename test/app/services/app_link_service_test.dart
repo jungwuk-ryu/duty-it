@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/blocked_people_sheet.dart';
@@ -12,12 +13,16 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_month_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_page.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../helpers/candidacy_space.dart';
+import '../../helpers/duty_space.dart';
 import '../../helpers/friend_space.dart';
 import '../../helpers/ward_space.dart';
 
@@ -37,6 +42,45 @@ void main() {
       ..markNavigationReady()
       ..open(const FriendsLink());
     expect(opened, const [InviteLink('abcdefgh'), FriendsLink()]);
+  });
+
+  group('an application', () {
+    final posting = postingOf(7, '가나대학교병원');
+
+    Future<void> open(WidgetTester tester, DutySpaceFixture duty) async {
+      PushNavigationService.ensureRegistered().markNavigationReady();
+      await pumpDutyPage(
+        tester,
+        const Scaffold(),
+        routes: [
+          GetPage<void>(
+            name: Routes.JOB_DETAIL,
+            page: () => const Scaffold(body: Text('공고 화면')),
+          ),
+        ],
+      );
+      AppLinkService.ensureRegistered()
+        ..markNavigationReady()
+        ..open(const CandidacyLink(7));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is shown over the calendar', (tester) async {
+      final duty = await openCandidacies(tester, applied: [posting]);
+      await open(tester, duty);
+      expect(duty.tabs.opened, [MainViewController.calendar]);
+      expect(find.byType(CandidacySheet), findsOneWidget);
+      closeDutySpace();
+    });
+
+    testWidgets('leads to the posting once it is off the list', (tester) async {
+      final duty = await openCandidacies(tester, applied: [posting]);
+      duty.book.remove(7);
+      await open(tester, duty);
+      expect(find.byType(CandidacySheet), findsNothing);
+      expect(find.text('공고 화면'), findsOneWidget);
+      closeDutySpace();
+    });
   });
 
   group('in the app', () {

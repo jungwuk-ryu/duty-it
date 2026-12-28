@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
@@ -13,8 +14,11 @@ import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -55,8 +59,29 @@ class AppLinkService extends GetxService {
       Get.context!,
       token: token,
     ),
+    CandidacyLink(:final posting) => _openCandidacy(posting),
     _ => _openFriends(link),
   };
+
+  static Future<void> _openCandidacy(int posting) async {
+    final book = CandidacyBook.current;
+    if (book == null) return;
+    bool isListed() => book.candidacies.value.containsKey(posting);
+    if (!isListed()) {
+      // Put on the list on another phone, it may not have come here yet.
+      final place = _place;
+      await DutySyncService.current?.sync();
+      if (_place != place) return;
+    }
+    if (isListed()) {
+      CandidacyActions.open(posting);
+    } else {
+      // Taken off since. The posting is still there to read.
+      await PushNavigationService.ensureRegistered().open({
+        'jobPostingId': posting,
+      });
+    }
+  }
 
   static Future<void> _openFriends(AppLink link) async {
     final service = FriendService.current;

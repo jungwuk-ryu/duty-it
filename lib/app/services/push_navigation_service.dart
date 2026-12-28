@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/notifications/controllers/notifications_view
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/in_app_push_banner.dart';
@@ -226,14 +227,25 @@ class PushNavigationService extends GetxService {
     final target = PushTarget.fromData(data);
     final isAboutFriends = target is LinkPushTarget && target.link.isOfFriends;
     if (isAboutFriends) unawaited(FriendService.current?.refresh());
+    final posting = switch (target) {
+      LinkPushTarget(link: CandidacyLink(:final posting)) => posting,
+      _ => null,
+    };
     if (!_bannersInForeground || !_navigationReady) return;
     if ((title ?? '').trim().isEmpty && (body ?? '').trim().isEmpty) return;
     _showBanner(
       InAppPush(
         title: title?.trim() ?? '',
-        body: body?.trim() ?? '',
+        body: [
+          body?.trim() ?? '',
+          // Only the phone knows it, and it is what the results go by.
+          if (CandidacyBook.current?.examNumbers.value[posting]
+              case final number?)
+            '수험번호 $number',
+        ].where((text) => text.isNotEmpty).join(' · '),
         kind: switch (target) {
           _ when isAboutFriends => InAppPushKind.friends,
+          _ when posting != null => InAppPushKind.job,
           JobPushTarget() => InAppPushKind.job,
           EventPushTarget() => InAppPushKind.event,
           VolunteerPushTarget() => InAppPushKind.volunteer,

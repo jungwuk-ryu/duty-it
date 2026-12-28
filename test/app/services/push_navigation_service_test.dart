@@ -11,6 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../helpers/candidacy_space.dart';
+import '../../helpers/duty_space.dart';
+
 class _Notifications extends NotificationsViewController {
   final tabs = <NotificationTab>[];
   int refreshes = 0;
@@ -378,6 +381,35 @@ void main() {
         [for (final banner in app.banners) banner.kind],
         [InAppPushKind.volunteer, InAppPushKind.volunteer],
       );
+    });
+
+    testWidgets('adds the number that only this phone knows', (tester) async {
+      final duty = await openCandidacies(
+        tester,
+        applied: [postingOf(42, '가나대학교병원'), postingOf(43, '이음병원')],
+      );
+      duty.book.saveExamNumber(42, '2027-0381');
+      final app = _App();
+      final service = app.service()..markNavigationReady();
+      for (final id in ['42', '43']) {
+        service.receiveInForeground(
+          title: '서류 발표 날',
+          body: '오늘 결과가 나와요',
+          data: {
+            'type': 'job_document_result',
+            'link': '/job-applications/$id',
+            'jobPostingId': id,
+          },
+        );
+      }
+      expect(
+        [for (final banner in app.banners) (banner.kind, banner.body)],
+        [
+          (InAppPushKind.job, '오늘 결과가 나와요 · 수험번호 2027-0381'),
+          (InAppPushKind.job, '오늘 결과가 나와요'),
+        ],
+      );
+      closeDutySpace();
     });
 
     test('leaves the banner to iOS, which shows the push itself', () {

@@ -444,6 +444,10 @@ void main() {
       ('WARD_JOINED', '병동'),
       ('WARD_ROSTER', '병동 근무표'),
       ('WARD_OWNER', '병동'),
+      ('JOB_DOCUMENT_RESULT', '서류 발표'),
+      ('JOB_INTERVIEW', '면접'),
+      ('JOB_FINAL_RESULT', '최종 발표'),
+      ('JOB_APPLICATION_CHANGED', '전형 일정'),
     ]) {
       final message = _summary(_alarm(type, title: '하은님이에요', body: '한 줄'));
       expect(message.headline, headline);

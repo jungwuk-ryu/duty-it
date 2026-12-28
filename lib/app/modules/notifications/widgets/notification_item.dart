@@ -140,6 +140,10 @@ class _Thumbnail extends StatelessWidget {
       NotificationKind.ward ||
       NotificationKind.wardRequest => Icons.local_hospital_outlined,
       NotificationKind.wardRoster => Icons.calendar_month_outlined,
+      NotificationKind.documentResult ||
+      NotificationKind.interview ||
+      NotificationKind.finalResult ||
+      NotificationKind.applicationChanged => Icons.event_note_outlined,
       _ when program != null => Icons.volunteer_activism_outlined,
       _ => null,
     };

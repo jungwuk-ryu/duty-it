@@ -13,7 +13,7 @@ sealed class AppLink {
     BlockedPeopleLink() ||
     MeetupLink() ||
     WardLink() => true,
-    InviteLink() || RoomLink() || WardInviteLink() => false,
+    InviteLink() || RoomLink() || WardInviteLink() || CandidacyLink() => false,
   };
 
   static final _token = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
@@ -44,6 +44,9 @@ sealed class AppLink {
       ['ward'] => const WardLink(),
       ['ward', 'rosters', final month] when _month.hasMatch(month) => WardLink(
         month: _dayOf('$month-01'),
+      ),
+      ['job-applications', final id] when _number.hasMatch(id) => CandidacyLink(
+        int.parse(id),
       ),
       _ => null,
     };
@@ -133,6 +136,20 @@ final class WardLink extends AppLink {
 
   @override
   int get hashCode => Object.hash(WardLink, month);
+}
+
+/// A job I applied for, by its posting.
+final class CandidacyLink extends AppLink {
+  const CandidacyLink(this.posting);
+
+  final int posting;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CandidacyLink && other.posting == posting;
+
+  @override
+  int get hashCode => Object.hash(CandidacyLink, posting);
 }
 
 /// Somebody who wants to be friends, by the link or code they gave me.

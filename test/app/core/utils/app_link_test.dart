@@ -30,6 +30,14 @@ void main() {
     expect(const WardInviteLink('abcdefgh').isOfFriends, isFalse);
   });
 
+  test('knows an application by its posting', () {
+    expect(
+      AppLink.of('/job-applications/77', type: 'job_interview'),
+      const CandidacyLink(77),
+    );
+    expect(const CandidacyLink(77).isOfFriends, isFalse);
+  });
+
   test('knows no page behind anything else', () {
     for (final path in [
       null,
@@ -50,6 +58,9 @@ void main() {
       '/ward/rosters/2027-1',
       '/ward/rosters/2027-01/3',
       '/ward/members/7',
+      '/job-applications',
+      '/job-applications/0',
+      '/job-applications/77/days',
       '/something/new',
       'https://www.dutyit.net/friends/12',
     ]) {

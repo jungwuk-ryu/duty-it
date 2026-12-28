@@ -113,10 +113,15 @@ class UpcomingDeadlineAlarm {
       at: parseEventTimestamp(json['at'] as String)!.seoulWallTime,
       title: json['title'] as String,
       body: json['body'] as String,
-      push: switch (target['targetType']) {
-        'EVENT' => {'eventId': id},
-        'JOB_POSTING' => {'jobPostingId': id},
-        'VOLUNTEER_PROGRAM' => {'volunteerProgramId': id},
+      push: switch ((target['targetType'], json['kind'])) {
+        ('EVENT', _) => {'eventId': id},
+        // What follows from applying, which has a page of its own.
+        ('JOB_POSTING', 'DOCUMENT_RESULT' || 'INTERVIEW' || 'FINAL_RESULT') => {
+          'link': '/job-applications/$id',
+          'jobPostingId': id,
+        },
+        ('JOB_POSTING', _) => {'jobPostingId': id},
+        ('VOLUNTEER_PROGRAM', _) => {'volunteerProgramId': id},
         _ => const {},
       },
     );

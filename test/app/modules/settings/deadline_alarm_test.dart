@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_settings_controller.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/modules/settings/models/deadline_alarm.dart';
@@ -160,6 +161,19 @@ void main() {
     final alarm = _alarm('2027-01-05T09:00:00', '가람대학교병원', '채용 마감 3일 전', 42);
     expect(alarm.at, DateTime.utc(2027, 1, 5, 9));
     expect(PushTarget.fromData(alarm.push), const JobPushTarget(42));
+
+    // What follows from applying leads to the application.
+    final interview = UpcomingDeadlineAlarm.fromJson({
+      'at': '2027-01-13T20:00:00',
+      'kind': 'INTERVIEW',
+      'title': '가람대학교병원',
+      'body': '내일 면접',
+      'target': {'targetType': 'JOB_POSTING', 'id': 42},
+    });
+    expect(
+      PushTarget.fromData(interview.push),
+      const LinkPushTarget(CandidacyLink(42)),
+    );
   });
 
   test('choices made while one is saved are saved together after it', () async {

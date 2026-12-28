@@ -40,14 +40,18 @@ enum NotificationKind {
   ward('병동'),
   wardRequest('병동 요청'),
   wardRoster('병동 근무표'),
+  documentResult('서류 발표'),
+  interview('면접'),
+  finalResult('최종 발표'),
+  applicationChanged('전형 일정'),
   unknown('새 알림');
 
   const NotificationKind(this.label);
 
   final String label;
 
-  /// Whether the server tells what happened: it is about people rather than a
-  /// posting to read it from.
+  /// Whether the server tells what happened: it is about people, or about what
+  /// follows from an application, rather than a posting to read it from.
   bool get isMessage => switch (this) {
     friendRequest ||
     friendAdded ||
@@ -56,6 +60,10 @@ enum NotificationKind {
     ward ||
     wardRequest ||
     wardRoster ||
+    documentResult ||
+    interview ||
+    finalResult ||
+    applicationChanged ||
     unknown => true,
     _ => false,
   };
@@ -91,6 +99,10 @@ enum NotificationKind {
     'WARD_JOINED' || 'WARD_OWNER' => ward,
     'WARD_JOIN_REQUEST' => wardRequest,
     'WARD_ROSTER' => wardRoster,
+    'JOB_DOCUMENT_RESULT' => documentResult,
+    'JOB_INTERVIEW' => interview,
+    'JOB_FINAL_RESULT' => finalResult,
+    'JOB_APPLICATION_CHANGED' => applicationChanged,
     _ => unknown,
   };
 }
@@ -298,6 +310,10 @@ class NotificationSummary {
     NotificationKind.ward ||
     NotificationKind.wardRequest ||
     NotificationKind.wardRoster ||
+    NotificationKind.documentResult ||
+    NotificationKind.interview ||
+    NotificationKind.finalResult ||
+    NotificationKind.applicationChanged ||
     NotificationKind.unknown => '',
   };
 
