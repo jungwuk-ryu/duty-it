@@ -207,7 +207,7 @@ void main() {
     ]);
     await read(tester);
     expect(find.text('11월 5일 (목)'), findsOneWidget);
-    expect(findText('나이트처럼 보이는데 조금 흐릿해요'), findsOneWidget);
+    expect(findText('나이트처럼 보이는데 확실하지 않아요'), findsOneWidget);
     expect(cell('11월 5일 \\(목\\), 근무 없음, 확인 필요'), findsOneWidget);
     expect(button('28칸 옮기기'), findsOneWidget);
 

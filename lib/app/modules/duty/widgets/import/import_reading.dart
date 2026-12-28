@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
@@ -41,16 +42,23 @@ class ImportReading extends StatelessWidget {
               if (index >= pictures.length) return const SizedBox.expand();
               final picture = pictures[index];
               final isRevealed = controller.isRevealed.value;
+              final isRoster = controller.source == ImportSource.photo;
+              final promise =
+                  '이 기기 안에서 읽어요. '
+                  '${isRoster ? '사진은' : '그림은'} 어디에도 보내지 않아요';
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
                     child: _Heading(
+                      isRoster ? '근무표 읽는 중' : '캡처 읽는 중',
                       message: isRevealed
-                          ? _outcome(picture.reading)
+                          ? _outcome(picture.reading, isRoster: isRoster)
                           : pictures.length > 1
                           ? '${pictures.length}장 중 ${index + 1}장째예요'
+                          : isRoster
+                          ? '표의 칸과 날짜를 맞추고 있어요'
                           : '날짜와 표시를 찾고 있어요',
                     ),
                   ),
@@ -62,6 +70,8 @@ class ImportReading extends StatelessWidget {
                         child: _Picture(
                           key: ValueKey(index),
                           picture: picture,
+                          // As pictures of its kind mostly are.
+                          usualRatio: isRoster ? 4 / 3 : 9 / 19,
                           isRevealed: isRevealed,
                           duration: controller.revealTime,
                         ),
@@ -80,8 +90,8 @@ class ImportReading extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
                       child: Text(
-                        AppUtils.keepWords('이 기기 안에서 읽어요. 그림은 어디에도 보내지 않아요'),
-                        semanticsLabel: '이 기기 안에서 읽어요. 그림은 어디에도 보내지 않아요',
+                        AppUtils.keepWords(promise),
+                        semanticsLabel: promise,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: context.colors.muted,
@@ -100,9 +110,9 @@ class ImportReading extends StatelessWidget {
     ),
   );
 
-  static String _outcome(CaptureReading? reading) {
+  static String _outcome(CaptureReading? reading, {required bool isRoster}) {
     if (reading == null || reading.months.isEmpty) {
-      return '이 그림에선 달력을 못 찾았어요';
+      return isRoster ? '이 사진에선 근무표를 못 찾았어요' : '이 그림에선 달력을 못 찾았어요';
     }
     final month = reading.months.first;
     final read = reading.days.where((day) => day.mark != null).length;
@@ -115,8 +125,9 @@ class ImportReading extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading({required this.message});
+  const _Heading(this.title, {required this.message});
 
+  final String title;
   final String message;
 
   @override
@@ -128,7 +139,7 @@ class _Heading extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            '캡처 읽는 중',
+            title,
             style: TextStyle(
               color: colors.text,
               fontSize: 25,
@@ -208,11 +219,15 @@ class _Picture extends StatefulWidget {
   const _Picture({
     super.key,
     required this.picture,
+    required this.usualRatio,
     required this.isRevealed,
     required this.duration,
   });
 
   final ImportPicture picture;
+
+  /// The shape it is shown in until it is open.
+  final double usualRatio;
   final bool isRevealed;
   final Duration duration;
 
@@ -270,8 +285,9 @@ class _PictureState extends State<_Picture> with TickerProviderStateMixin {
     final colors = context.colors;
     return Center(
       child: AspectRatio(
-        // A usual capture, until there is one.
-        aspectRatio: image == null ? 9 / 19 : image.width / image.height,
+        aspectRatio: image == null
+            ? widget.usualRatio
+            : image.width / image.height,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: colors.mutedSurface,

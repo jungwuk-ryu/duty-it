@@ -1,5 +1,4 @@
-import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_scene.dart';
@@ -40,100 +39,12 @@ class ImportStart extends StatelessWidget {
         if (import != null)
           ImportResume(import: import, onTap: controller.resume),
         ImportScene(month: controller.currentMonth),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            for (final (index, (title, note)) in _steps.indexed)
-              _Step(index + 1, title, note),
-          ],
-        ),
-        RecordLink(
-          icon: Icons.edit_calendar_rounded,
-          title: '폰 캘린더에서 찾기',
-          note: '근무를 폰에 있는 캘린더에 적어 뒀다면',
-          onTap: controller.usePhone,
-        ),
-        Text(
-          AppUtils.keepWords(_promise),
-          semanticsLabel: _promise,
-          style: TextStyle(
-            color: context.colors.muted,
-            fontSize: 13,
-            height: 1.55,
-          ),
-        ),
+        const ImportSteps(_steps),
+        ImportOtherWays(controller: controller, than: ImportSource.captures),
+        const RecordNote(_promise, top: 0),
       ],
       button: AppNormalButton(text: '캡처 고르기', onTap: controller.pick),
       onBack: controller.leaveStep,
     );
   });
-}
-
-class _Step extends StatelessWidget {
-  const _Step(this.number, this.title, this.note);
-
-  final int number;
-  final String title;
-  final String note;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return MergeSemantics(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 13,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.mutedSurface,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$number',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 1,
-              children: [
-                Text(
-                  AppUtils.keepWords(title),
-                  semanticsLabel: title,
-                  style: TextStyle(
-                    color: colors.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.3,
-                    height: 1.45,
-                  ),
-                ),
-                Text(
-                  AppUtils.keepWords(note),
-                  semanticsLabel: note,
-                  style: TextStyle(
-                    color: colors.secondaryText,
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

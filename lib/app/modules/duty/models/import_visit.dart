@@ -40,13 +40,14 @@ typedef ImportResult = ({
 
 /// One visit to the page that brings in duties, and what came of it.
 class ImportVisit {
-  ImportVisit({this.resumed, this.isForPhone = false});
+  ImportVisit({this.resumed, ImportSource? source})
+    : source = source ?? resumed?.import.source ?? ImportSource.captures;
 
   /// What the last visit left behind.
   final ImportDraft? resumed;
 
-  /// Whether it is for duties that are in the phone's calendar.
-  final bool isForPhone;
+  /// Where the duties are that it is for.
+  final ImportSource source;
 
   /// Read, but not brought in.
   ImportDraft? left;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
@@ -68,6 +69,12 @@ class DutyAddSheet extends StatelessWidget {
                     '행사, 채용, 간호 업무 무엇이든',
                     () => unawaited(assistant.open(visit: visit)),
                   ),
+                row(
+                  Icons.document_scanner_outlined,
+                  '근무표 사진으로 넣기',
+                  '내 줄만 누르면 한 달이 채워져요',
+                  () => unawaited(bringInDuties(source: ImportSource.photo)),
+                ),
                 row(
                   Icons.brush_rounded,
                   '근무표 칠하기',

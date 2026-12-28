@@ -19,6 +19,8 @@ import '../../../helpers/shown_text.dart';
 
 final _november = DateTime.utc(2026, 11);
 const _full = 'DDEENNOODDEOONNOODDDEEOONNOODD';
+const _december =
+    'D D E E N N O O D D E O O N N O O D D D E E O O N N O O D D O';
 
 /// The ways to the page that brings a roster in, and what is said after it.
 void main() {
@@ -156,6 +158,34 @@ void main() {
       expect(find.text('캘린더에서 찾기'), findsOneWidget);
     });
 
+    testWidgets('for a roster on paper', (tester) async {
+      await open(tester, const DutyCalendarView());
+      await expectOffered(tester, find.text('종이나 단톡방에 있어요'));
+      expect(find.text('사진 고르기'), findsOneWidget);
+    });
+
+    testWidgets('for the next month, once it is out', (tester) async {
+      await open(tester, const DutyCalendarView(), ids: _december);
+      // Days off can still be asked for on the 8th.
+      expect(find.text('쉬고 싶은 날 고르기'), findsOneWidget);
+      expect(find.text('근무표가 나왔어요'), findsNothing);
+      duty.store.setWishDeadline(DateTime.utc(2027), DateTime.utc(2026, 12, 7));
+      await tester.pumpAndSettle();
+      await expectOffered(tester, find.text('근무표가 나왔어요'));
+      expect(find.text('사진 고르기'), findsOneWidget);
+    });
+
+    testWidgets('for a month that has not begun', (tester) async {
+      await open(tester, const DutyCalendarView(), ids: _december);
+      duty.calendar.showMonth(DateTime(2027, 2));
+      await tester.pumpAndSettle();
+      // No other calendar has it yet.
+      expect(find.text('캡처로 옮겨오기'), findsNothing);
+      expect(find.text('희망 오프'), findsOneWidget);
+      await expectOffered(tester, find.text('사진으로 넣기'));
+      expect(find.text('사진 고르기'), findsOneWidget);
+    });
+
     testWidgets('for a month without duties', (tester) async {
       await open(
         tester,
@@ -182,6 +212,12 @@ void main() {
       await tester.tap(find.text('add'));
       await tester.pumpAndSettle();
       await expectOffered(tester, find.text('쓰던 달력에서 옮겨오기'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('add'));
+      await tester.pumpAndSettle();
+      await expectOffered(tester, find.text('근무표 사진으로 넣기'));
+      expect(find.text('사진 고르기'), findsOneWidget);
     });
 
     testWidgets('by the records of a month that has barely begun', (

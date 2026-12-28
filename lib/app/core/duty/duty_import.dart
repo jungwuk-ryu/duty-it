@@ -6,6 +6,18 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 
+/// Where duties are brought in from.
+enum ImportSource {
+  /// Captures of the calendar somebody used until now.
+  captures,
+
+  /// A photo of the ward's roster.
+  photo,
+
+  /// The phone's own calendar.
+  phone,
+}
+
 /// A sign that stands for the same everywhere in what is brought in.
 class ImportSign {
   ImportSign._(this.sign, {required this.month, required this.day, this.box});
@@ -139,11 +151,12 @@ typedef ImportDifference = ({
   List<int> added,
 });
 
-/// Months read from another calendar, on pictures or in the phone, before
-/// anything of them is in the roster: what each sign stands for, which days
-/// are not clear, and what was put right by hand.
+/// Months read from pictures or from the phone's calendar, before anything of
+/// them is in the roster: what each sign stands for, which days are not clear,
+/// and what was put right by hand.
 class DutyImport {
   DutyImport._(
+    this.source,
     this.months,
     this.signs, {
     this.unreadable = 0,
@@ -158,6 +171,7 @@ class DutyImport {
     List<CaptureReading?> readings, {
     required KnownSigns known,
     required Iterable<DutyType> types,
+    ImportSource source = ImportSource.captures,
   }) {
     final (months, doubles) = _settle([
       for (final (index, reading) in readings.indexed)
@@ -198,6 +212,7 @@ class DutyImport {
       ];
     }
     return DutyImport._explained(
+      source,
       months,
       signs,
       known: known,
@@ -256,6 +271,7 @@ class DutyImport {
       ];
     }
     return DutyImport._explained(
+      ImportSource.phone,
       months,
       signs.values.toList(),
       known: known,
@@ -265,6 +281,7 @@ class DutyImport {
 
   /// Answers for [signs] what is known about them already.
   factory DutyImport._explained(
+    ImportSource source,
     List<ImportMonth> months,
     List<ImportSign> signs, {
     required KnownSigns known,
@@ -303,6 +320,7 @@ class DutyImport {
     }
     signs.sort((a, b) => b.count.compareTo(a.count));
     return DutyImport._(
+      source,
       months,
       signs,
       unreadable: unreadable,
@@ -388,6 +406,8 @@ class DutyImport {
     return (months, doubles);
   }
 
+  final ImportSource source;
+
   /// The earliest first.
   final List<ImportMonth> months;
 
@@ -421,9 +441,6 @@ class DutyImport {
   ];
 
   bool get isAnswered => questions.every((sign) => sign.answer != null);
-
-  /// Whether it is from the phone's calendar, and not from pictures.
-  bool get isFromPhone => months.isNotEmpty && months.first.reading == null;
 
   void answer(ImportSign sign, SignAnswer answer) => sign
     ..answer = answer

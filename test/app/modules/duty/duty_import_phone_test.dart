@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
@@ -36,14 +37,14 @@ void main() {
   Future<DutyImportController> open(
     WidgetTester tester, {
     String ids = '',
-    bool isForPhone = true,
+    ImportSource source = ImportSource.phone,
     ImportDraft? resumed,
     Size size = const Size(390, 844),
     double textScale = 1,
     bool isDark = false,
   }) async {
     duty = await DutySpaceFixture.open(ids: ids);
-    visit = ImportVisit(resumed: resumed, isForPhone: isForPhone);
+    visit = ImportVisit(resumed: resumed, source: source);
     await pumpDutyPage(
       tester,
       const Text('home'),
@@ -162,7 +163,7 @@ void main() {
   });
 
   testWidgets('is found from the page about pictures too', (tester) async {
-    await open(tester, isForPhone: false);
+    await open(tester, source: ImportSource.captures);
     expect(button('캡처 고르기'), findsOneWidget);
     await tester.dragUntilVisible(
       find.text('폰 캘린더에서 찾기'),
@@ -316,7 +317,7 @@ void main() {
     await tester.tap(find.text('찾아 둔 근무가 있어요'));
     await tester.pumpAndSettle();
     expect(button('31칸 옮기기'), findsOneWidget);
-    expect(visit.left!.import.isFromPhone, isTrue);
+    expect(visit.left!.import.source, ImportSource.phone);
   });
 
   for (final (name, size, scale, isDark) in [

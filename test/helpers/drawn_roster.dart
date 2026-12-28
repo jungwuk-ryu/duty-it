@@ -15,6 +15,13 @@ enum RosterLook {
   photo,
 }
 
+/// What twelve people do in a month of [days], no two of them the same.
+List<String> ward(int days, {String cycle = 'DDEENNOODDEOONNOODDDEEOOVO'}) => [
+  for (var row = 0; row < 12; row++)
+    [for (var day = 0; day < days; day++) cycle[(row * 5 + day) % cycle.length]]
+        .join(),
+];
+
 /// The roster of a ward as it may hang on its board, drawn for a test. None of
 /// it is taken from a real one, and nobody has these names.
 class DrawnRoster {

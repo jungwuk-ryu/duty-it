@@ -31,6 +31,10 @@ class WardRow {
   final List<TableCell?> _cells;
 }
 
+/// A day of a row: whether something is written on it, and what that stands for
+/// where nobody has to be asked.
+typedef WardDay = ({bool isWritten, CaptureMeaning? meaning});
+
 /// The month of one row, with a picture of nothing but that.
 typedef WardMonth = ({CaptureReading reading, CaptureImage picture});
 
@@ -61,6 +65,9 @@ class WardTable {
 
   /// How much of it the names take.
   final int namesWidth;
+
+  /// How much of it each day takes.
+  double get dayWidth => (picture.width - namesWidth) / shown;
 
   /// Those with something in them.
   final List<WardRow> rows;
@@ -368,10 +375,19 @@ class WardTable {
 
   CaptureGuess? _guessOf(TableMark mark) => _guesses[_marks[mark]!].guess;
 
-  /// What each day of [row] seems to say. Null for one with nothing on it, or
-  /// that says nothing known.
-  List<CaptureGuess?> guessesOf(WardRow row) => [
-    for (final cell in row._cells) cell == null ? null : _guessOf(cell.mark),
+  /// The days of [row] in short, to know it by.
+  List<WardDay> previewOf(WardRow row) => [
+    for (final cell in row._cells)
+      (
+        isWritten: cell != null,
+        meaning: switch (cell) {
+          final cell? when !_isUnsure(cell) => switch (_guessOf(cell.mark)) {
+            final guess? when guess.isSure => guess.meaning,
+            _ => null,
+          },
+          _ => null,
+        },
+      ),
   ];
 
   // ---------- One row ----------

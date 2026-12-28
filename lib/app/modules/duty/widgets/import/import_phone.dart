@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
@@ -29,7 +30,6 @@ class ImportPhone extends StatelessWidget {
     final problem = controller.problem.value;
     final import = controller.import;
     final isRefused = controller.isRefused.value;
-    final colors = context.colors;
     return QuestionPage(
       title: '폰 캘린더에서 찾기',
       question: '폰 캘린더에서 찾기',
@@ -43,7 +43,7 @@ class ImportPhone extends StatelessWidget {
                 ? Icons.lock_outline_rounded
                 : Icons.event_busy_rounded,
           ),
-        if (import != null && import.isFromPhone)
+        if (import != null)
           ImportResume(import: import, onTap: controller.resume),
         _Scene(today: controller.today),
         Column(
@@ -51,17 +51,8 @@ class ImportPhone extends StatelessWidget {
           children: [for (final promise in _promises) _Promise(promise)],
         ),
         if (controller.isAllowed.value == false && !isRefused)
-          Text(
-            AppUtils.keepWords('폰이 캘린더를 봐도 되는지 한 번 물어봐요'),
-            semanticsLabel: '폰이 캘린더를 봐도 되는지 한 번 물어봐요',
-            style: TextStyle(color: colors.muted, fontSize: 13, height: 1.55),
-          ),
-        RecordLink(
-          icon: Icons.photo_library_outlined,
-          title: '캡처로 옮겨오기',
-          note: '근무가 다른 달력 앱에 있다면',
-          onTap: controller.usePictures,
-        ),
+          const RecordNote('폰이 캘린더를 봐도 되는지 한 번 물어봐요', top: 0),
+        ImportOtherWays(controller: controller, than: ImportSource.phone),
       ],
       button: AppNormalButton(
         text: isRefused ? '설정에서 허락하기' : '캘린더에서 찾기',

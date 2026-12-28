@@ -6,7 +6,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/question_page.dart';
@@ -165,28 +165,10 @@ class _Person extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        for (final (index, type) in days.indexed)
-                          Column(
-                            spacing: 5,
-                            children: [
-                              Text(
-                                AppUtils.weekDay2Text(week[index].weekday),
-                                textScaler: TextScaler.noScaling,
-                                style: TextStyle(
-                                  color: colors.muted,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.4,
-                                ),
-                              ),
-                              DutyTile(type, size: 36),
-                            ],
-                          ),
-                      ],
-                    ),
+                    ImportDays([
+                      for (final (index, type) in days.indexed)
+                        (AppUtils.weekDay2Text(week[index].weekday), type),
+                    ]),
                   ],
                 ),
               ),

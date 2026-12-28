@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/core/duty/duty_rest_check.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
@@ -43,7 +44,13 @@ class FirstRosterCard extends StatelessWidget {
           icon: Icons.edit_calendar_rounded,
           title: '폰 캘린더에 적어 뒀어요',
           note: '적어 둔 근무를 찾아 옮겨요',
-          onTap: () => unawaited(bringInDuties(fromPhone: true)),
+          onTap: () => unawaited(bringInDuties(source: ImportSource.phone)),
+        ),
+        RecordLink(
+          icon: Icons.document_scanner_outlined,
+          title: '종이나 단톡방에 있어요',
+          note: '사진에서 내 줄만 누르면 돼요',
+          onTap: () => unawaited(bringInDuties(source: ImportSource.photo)),
         ),
         RecordLink(
           icon: Icons.brush_rounded,
@@ -66,36 +73,65 @@ class EmptyMonthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final first = DateTime.utc(month.year, month.month);
+    final isAhead = first.isAfter(now);
     return DutyCard(
       title: '${month.month}월 근무표가 아직 없어요',
-      note: '근무를 고르고 칸을 쓸면 한 달이 금방 채워져요',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          DutyCardButton(
-            icon: Icons.brush_rounded,
-            label: '칠해서 채우기',
-            onTap: Get.find<DutySpaceController>().startPainting,
-          ),
-          // Days are asked for before the month is announced, and only once it
-          // is, another calendar can have it.
-          if (first.isAfter(now))
-            DutyCardButton(
-              icon: Icons.favorite_border_rounded,
-              label: '희망 오프',
-              onTap: () => unawaited(WishSheet.show(context, first)),
-            )
-          else
-            DutyCardButton(
-              icon: Icons.photo_library_outlined,
-              label: '캡처로 옮겨오기',
-              onTap: () => unawaited(bringInDuties()),
-            ),
-        ],
+      note: '근무표 사진에서 내 줄만 누르면 한 달이 채워져요',
+      child: MonthFillers(
+        isAhead: isAhead,
+        onPaint: Get.find<DutySpaceController>().startPainting,
+        // Days are asked for before the month is announced.
+        onWish: isAhead
+            ? () => unawaited(WishSheet.show(context, first))
+            : null,
       ),
     );
   }
+}
+
+/// The ways to fill a month.
+class MonthFillers extends StatelessWidget {
+  const MonthFillers({
+    super.key,
+    required this.isAhead,
+    required this.onPaint,
+    this.onWish,
+  });
+
+  /// Whether the month has not begun: no other calendar has it yet then.
+  final bool isAhead;
+  final VoidCallback onPaint;
+  final VoidCallback? onWish;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      DutyCardButton(
+        icon: Icons.document_scanner_outlined,
+        label: '사진으로 넣기',
+        onTap: () => unawaited(bringInDuties(source: ImportSource.photo)),
+      ),
+      DutyCardButton(
+        icon: Icons.brush_rounded,
+        label: '칠해서 채우기',
+        onTap: onPaint,
+      ),
+      if (onWish case final onWish?)
+        DutyCardButton(
+          icon: Icons.favorite_border_rounded,
+          label: '희망 오프',
+          onTap: onWish,
+        ),
+      if (!isAhead)
+        DutyCardButton(
+          icon: Icons.photo_library_outlined,
+          label: '캡처로 옮겨오기',
+          onTap: () => unawaited(bringInDuties()),
+        ),
+    ],
+  );
 }
 
 /// The month the ward has not announced yet: the days asked for and until when
@@ -141,6 +177,15 @@ class NextMonthCard extends StatelessWidget {
               label: wishes.isEmpty ? '쉬고 싶은 날 고르기' : '고치기',
               onTap: edit,
             ),
+            // Wards announce the next month once nobody can ask any more, or
+            // in the second half of this one.
+            if (left == null ? now.day >= 15 : left < 0)
+              DutyCardButton(
+                icon: Icons.document_scanner_outlined,
+                label: '근무표가 나왔어요',
+                onTap: () =>
+                    unawaited(bringInDuties(source: ImportSource.photo)),
+              ),
           ],
         ),
       );

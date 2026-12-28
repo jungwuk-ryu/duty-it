@@ -11,13 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../helpers/drawn_calendar.dart';
 import '../../../helpers/drawn_roster.dart';
 
-/// What twelve people do in a month of [days], no two of them the same.
-List<String> ward(int days, {String cycle = 'DDEENNOODDEOONNOODDDEEOOVO'}) => [
-  for (var row = 0; row < 12; row++)
-    [for (var day = 0; day < days; day++) cycle[(row * 5 + day) % cycle.length]]
-        .join(),
-];
-
 Matcher _beginsOn(int weekday) =>
     predicate<DateTime>((first) => first.weekday == weekday);
 
@@ -68,7 +61,7 @@ void main() {
         expect(asRead(reading), rows[index], reason: 'row $index');
         expect(unsureIn(reading), isEmpty, reason: 'row $index');
         expect(
-          table.guessesOf(row).map((guess) => guess?.meaning.typeId).join(),
+          table.previewOf(row).map((day) => day.meaning?.typeId).join(),
           rows[index],
         );
       }
@@ -136,6 +129,8 @@ void main() {
     final (:reading, picture: _) = table!.monthOf(table.rows[2]);
     expect(unsureIn(reading), contains(9));
     expect(unsureIn(reading).length, lessThan(3));
+    // It is not called empty, but not taken for anything either.
+    expect(table.previewOf(table.rows[2])[8], (isWritten: true, meaning: null));
     expect(unsureIn(table.monthOf(table.rows[3]).reading), isEmpty);
   });
 

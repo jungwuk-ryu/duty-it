@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_day_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -138,12 +139,24 @@ class _ImportCheckState extends State<ImportCheck> {
           showsPicture: _showsPicture,
           onChoose: () => setState(() => _choosesMonth = !_choosesMonth),
           onPicture: () => setState(() => _showsPicture = !_showsPicture),
+          origin: import.source.origin,
           choices: _choices(import, month),
         )
       else
-        _MonthQuestion(choices: _choices(import, month)),
+        _MonthQuestion(
+          question: import.source == ImportSource.photo
+              ? '사진에서 몇 월인지 못 읽었어요. 맞는 달을 골라주세요'
+              : '그림에 몇 월인지 안 적혀 있어요. 맞는 달을 골라주세요',
+          choices: _choices(import, month),
+        ),
       if (month.reading case final reading? when _showsPicture)
-        _Picture(image: _controller.imageOf(month), reading: reading)
+        _Picture(
+          image: _controller.imageOf(month),
+          reading: reading,
+          label: import.source == ImportSource.photo
+              ? '사진에서 내 줄만 모은 달력'
+              : '캡처에서 달력 부분',
+        )
       else
         Column(
           children: [
@@ -188,12 +201,14 @@ class _ImportCheckState extends State<ImportCheck> {
             SettingsCard(
               child: SettingsToggleTile(
                 icon: Icons.weekend_rounded,
-                title: import.isFromPhone
+                title: import.source == ImportSource.phone
                     ? '적지 않은 ${import.bareDays(month).length}일은 오프로 채우기'
                     : '표시 없는 ${import.bareDays(month).length}일은 오프로 채우기',
-                subtitle: import.isFromPhone
-                    ? '쉬는 날은 따로 적지 않았다면 켜 주세요'
-                    : '쉬는 날을 비워 두는 달력이라면 켜 주세요',
+                subtitle: switch (import.source) {
+                  ImportSource.captures => '쉬는 날을 비워 두는 달력이라면 켜 주세요',
+                  ImportSource.photo => '쉬는 날을 비워 두는 근무표라면 켜 주세요',
+                  ImportSource.phone => '쉬는 날은 따로 적지 않았다면 켜 주세요',
+                },
                 checked: import.fillsRest(month),
                 onToggle: () async =>
                     _controller.fillRest(fills: !import.fillsRest(month)),
@@ -202,7 +217,7 @@ class _ImportCheckState extends State<ImportCheck> {
           if (change.changed.isNotEmpty)
             _Difference(
               count: change.changed.length,
-              source: import.isFromPhone ? '캘린더' : '캡처',
+              source: import.source.origin,
               keepsRoster: month.keepsRoster,
               onChanged: (keeps) => _controller.keepRoster(keeps: keeps),
             )
@@ -400,6 +415,7 @@ class _MonthHead extends StatelessWidget {
     required this.showsPicture,
     required this.onChoose,
     required this.onPicture,
+    required this.origin,
     required this.choices,
   });
 
@@ -409,6 +425,9 @@ class _MonthHead extends StatelessWidget {
   final bool showsPicture;
   final VoidCallback onChoose;
   final VoidCallback onPicture;
+
+  /// What it was read from.
+  final String origin;
   final Widget choices;
 
   @override
@@ -432,8 +451,7 @@ class _MonthHead extends StatelessWidget {
               ),
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
             children: [
               if (isMovable)
                 _HeadButton(
@@ -443,7 +461,7 @@ class _MonthHead extends StatelessWidget {
                 ),
               if (month.picture != null)
                 _HeadButton(
-                  label: showsPicture ? '달력 보기' : '캡처 보기',
+                  label: showsPicture ? '달력 보기' : '$origin 보기',
                   onTap: onPicture,
                 ),
             ],
@@ -500,8 +518,9 @@ class _HeadButton extends StatelessWidget {
 
 /// For a picture that does not say which month it is.
 class _MonthQuestion extends StatelessWidget {
-  const _MonthQuestion({required this.choices});
+  const _MonthQuestion({required this.question, required this.choices});
 
+  final String question;
   final Widget choices;
 
   @override
@@ -520,8 +539,8 @@ class _MonthQuestion extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              AppUtils.keepWords('그림에 몇 월인지 안 적혀 있어요. 맞는 달을 골라주세요'),
-              semanticsLabel: '그림에 몇 월인지 안 적혀 있어요. 맞는 달을 골라주세요',
+              AppUtils.keepWords(question),
+              semanticsLabel: question,
               style: TextStyle(
                 color: duty.warnSurfaceInk,
                 fontSize: 15.5,
@@ -539,17 +558,22 @@ class _MonthQuestion extends StatelessWidget {
 
 /// The part of the picture the month was read from.
 class _Picture extends StatelessWidget {
-  const _Picture({required this.image, required this.reading});
+  const _Picture({
+    required this.image,
+    required this.reading,
+    required this.label,
+  });
 
   final ui.Image? image;
   final CaptureReading reading;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final area = reading.area;
     return Semantics(
       image: true,
-      label: '캡처에서 달력 부분',
+      label: label,
       child: AspectRatio(
         aspectRatio: area.width / area.height,
         child: CapturePiece(

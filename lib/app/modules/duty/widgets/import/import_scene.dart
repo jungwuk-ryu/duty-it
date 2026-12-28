@@ -7,13 +7,14 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 
-/// Captures of three different calendars turning into one month of the
-/// roster.
+/// What somebody has now turning into one month of the calendar: captures of
+/// three different calendars, or a row of the ward's roster.
 class ImportScene extends StatelessWidget {
-  const ImportScene({super.key, required this.month});
+  const ImportScene({super.key, required this.month, this.isRoster = false});
 
   /// Shown with its real days.
   final DateTime month;
+  final bool isRoster;
 
   /// A month like many, a letter for each day.
   static const _duties = 'DDEENNOODDEOONNOODDDEEOONNOODDE';
@@ -47,19 +48,24 @@ class ImportScene extends StatelessWidget {
               SizedBox(
                 width: 156,
                 height: 164,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    for (final (place, look) in _Look.values.indexed)
-                      Transform.translate(
-                        offset: Offset((place - 1) * 34, (place - 1).abs() * 4),
-                        child: Transform.rotate(
-                          angle: (place - 1) * .14 - .01,
-                          child: _Capture(month: month, look: look),
-                        ),
+                child: isRoster
+                    ? const _Roster()
+                    : Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          for (final (place, look) in _Look.values.indexed)
+                            Transform.translate(
+                              offset: Offset(
+                                (place - 1) * 34,
+                                (place - 1).abs() * 4,
+                              ),
+                              child: Transform.rotate(
+                                angle: (place - 1) * .14 - .01,
+                                child: _Capture(month: month, look: look),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
               Container(
                 width: 32,
@@ -175,7 +181,126 @@ class _CapturePainter extends CustomPainter {
       month != oldDelegate.month || look != oldDelegate.look;
 }
 
-/// The month in the roster, filling up day by day once.
+/// A ward's roster on paper, with one row of it lifted out.
+class _Roster extends StatelessWidget {
+  const _Roster();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Transform.rotate(
+      angle: -.06,
+      child: Container(
+        width: 136,
+        height: 112,
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(5),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2E141C28),
+              blurRadius: 16,
+              offset: Offset(0, 7),
+            ),
+          ],
+        ),
+        child: CustomPaint(painter: _RosterPainter(DutyColors.of(context))),
+      ),
+    ),
+  );
+}
+
+class _RosterPainter extends CustomPainter {
+  const _RosterPainter(this.colors);
+
+  final DutyColors colors;
+
+  static const _rows = 7;
+  static const _days = 10;
+
+  /// The one that is lifted out.
+  static const _own = 3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const margin = 9.0;
+    const names = 24.0;
+    final row = (size.height - margin * 2 - 8) / _rows;
+    final day = (size.width - margin * 2 - names) / _days;
+    Rect rowAt(int index) => Rect.fromLTWH(
+      margin,
+      margin + 8 + index * row,
+      size.width - margin * 2,
+      row,
+    );
+    final ink = Paint()..color = const Color(0xFFC9CED8);
+    void bar(Offset center, double width, double height, Paint paint) =>
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: center, width: width, height: height),
+            Radius.circular(height / 2),
+          ),
+          paint,
+        );
+    for (var at = 0; at < _days; at++) {
+      final x = margin + names + (at + .5) * day;
+      bar(Offset(x, margin + 2), 4, 2, ink);
+    }
+    final line = Paint()
+      ..color = const Color(0xFFE3E6EC)
+      ..strokeWidth = .8;
+    for (var index = 0; index < _rows; index++) {
+      final area = rowAt(index);
+      canvas.drawLine(area.topLeft, area.topRight, line);
+      if (index == _own) continue;
+      bar(Offset(margin + 9, area.center.dy), 15 + index % 3 * 2, 3, ink);
+      for (var at = 0; at < _days; at++) {
+        bar(
+          Offset(margin + names + (at + .5) * day, area.center.dy),
+          day * .52,
+          3.4,
+          line,
+        );
+      }
+    }
+
+    final own = rowAt(_own).inflate(4);
+    final strip = RRect.fromRectAndRadius(own, const Radius.circular(6));
+    canvas
+      ..drawShadow(Path()..addRRect(strip), const Color(0xFF141C28), 4, false)
+      ..drawRRect(strip, Paint()..color = AppColors.white)
+      ..drawRRect(
+        strip,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = AppColors.main,
+      );
+    bar(
+      Offset(margin + 10, own.center.dy),
+      17,
+      4,
+      Paint()..color = const Color(0xFF3B4250),
+    );
+    for (var at = 0; at < _days; at++) {
+      final cell = Rect.fromCenter(
+        center: Offset(margin + names + (at + .5) * day, own.center.dy),
+        width: day - 1.6,
+        height: row - 1,
+      );
+      final tone = colors.toneOf(ImportScene._kindOn(at));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(cell, const Radius.circular(2.6)),
+        Paint()..shader = tone.fill.createShader(cell),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RosterPainter oldDelegate) =>
+      colors != oldDelegate.colors;
+}
+
+/// The month in the calendar, filling up day by day once.
 class _Month extends StatelessWidget {
   const _Month({required this.month});
 

@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_choices.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/question_page.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ class ImportQuestions extends StatelessWidget {
     if (import == null) return const SizedBox.expand();
     final questions = import.questions;
     final left = questions.where((sign) => sign.answer == null).length;
-    final sign = import.isFromPhone ? '제목' : '표시';
+    final sign = import.source.sign;
     return QuestionPage(
       title: '$sign 알려주기',
       question: questions.length == 1

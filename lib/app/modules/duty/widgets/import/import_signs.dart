@@ -45,7 +45,7 @@ class _ImportSignsState extends State<ImportSigns> {
           Semantics(
             header: true,
             child: Text(
-              widget.import.isFromPhone
+              widget.import.source == ImportSource.phone
                   ? '찾은 제목 ${signs.length}가지'
                   : '알아본 표시 ${signs.length}가지',
               style: TextStyle(

@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_choices.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:flutter/material.dart';
 
 /// One day as it is on the picture, and what it is to be.
@@ -122,7 +123,7 @@ class ImportDayCard extends StatelessWidget {
     final present = '지금은 ${was?.name}${KoreanParticle.isA(was?.name ?? '')}';
     if (month.isCorrected(day)) return isOther ? present : '직접 골랐어요';
     final sign = import.signOn(month, day);
-    if (import.isFromPhone) {
+    if (import.source == ImportSource.phone) {
       if (month.isUnsure(day)) return '근무가 여러 개 적혀 있어요. 어느 쪽이 맞아요?';
       if (sign == null) return isOther ? present : '캘린더에 적힌 근무가 없어요';
       if (sign.answer == null) return '하루만 있는 제목이에요. 어떤 근무예요?';
@@ -130,10 +131,15 @@ class ImportDayCard extends StatelessWidget {
       return isOther ? present : '캘린더에 이렇게 적혀 있어요';
     }
     if (month.isUnsure(day)) {
+      if (sign == null && import.source == ImportSource.photo) {
+        return '사진에 안 나온 날이에요';
+      }
       final guess = roster.types[import.guessOn(month, day)];
-      return guess == null ? '이 칸은 잘 안 보여요' : '${guess.name}처럼 보이는데 조금 흐릿해요';
+      return guess == null ? '이 칸은 잘 안 보여요' : '${guess.name}처럼 보이는데 확실하지 않아요';
     }
-    if (sign == null) return isOther ? present : '캡처에 표시가 안 보여요';
+    if (sign == null) {
+      return isOther ? present : '${import.source.origin}에 표시가 안 보여요';
+    }
     if (sign.answer == null) return '하루만 있는 표시예요. 어떤 근무예요?';
     if (sign.answer == const SignAnswer.none()) return '근무가 아닌 표시만 있어요';
     return isOther ? present : '이렇게 읽었어요';
