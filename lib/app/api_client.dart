@@ -110,6 +110,8 @@ class ApiClient extends GetConnect {
         path.contains('/v1/assistant/') ||
         path.contains('/v1/deadline-alarms/') ||
         path.contains('/v1/job-applications/') ||
+        // What there is to have is there for everybody, at /plus/plans.
+        path.endsWith('/v1/plus') ||
         // What a link leads to is there for everybody.
         (path.contains(_friendPath) && !path.contains('/open/')) ||
         url.queryParameters['bookmarked'] == 'true';

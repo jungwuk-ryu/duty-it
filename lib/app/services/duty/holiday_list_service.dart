@@ -10,6 +10,7 @@ import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -45,6 +46,7 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
       auth.listsDevices = true;
       unawaited(FriendService.current?.check());
       unawaited(CandidacyBook.current?.check());
+      unawaited(PlusService.current?.check());
     }
     if (DutySyncService.current case final sync?
         when sync.status.value == DutySyncStatus.off) {
