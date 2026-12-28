@@ -16,6 +16,7 @@ import 'package:duty_it/app/services/duty/holiday_list_service.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
@@ -50,6 +51,7 @@ class MainBinding extends Bindings {
     // Before the tabs too, which a nurse's roster comes first of.
     final duty = Get.put<DutyStore>(DutyStore());
     Get.put<DutySyncService>(DutySyncService.firebase(duty));
+    Get.put<FriendService>(FriendService.firebase(duty));
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
     Get.put<DutySpaceController>(DutySpaceController());

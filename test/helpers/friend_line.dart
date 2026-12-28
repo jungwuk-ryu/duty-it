@@ -1,0 +1,96 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:get/get.dart';
+
+import 'fake_friend_server.dart';
+
+/// One phone's line to a [FakeFriendServer], signed in as [me].
+class FriendLine extends GetxService implements ApiClient {
+  FriendLine(this.server, {this.me});
+
+  final FakeFriendServer server;
+  FakePerson? me;
+
+  /// What the server says instead of doing as asked. 0 is no answer at all.
+  int? trouble;
+
+  /// The addresses [trouble] is with, as they start. All of them without.
+  String? troubledAt;
+
+  /// Holds back the answers until it is completed.
+  Completer<void>? holdsBack;
+
+  /// Everything asked for, such as `PATCH /v1/friends {…}`.
+  final asked = <String>[];
+
+  Iterable<String> get told => asked.where((line) => !line.startsWith('GET'));
+
+  Future<(int, Object?)> _ask(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+  }) async {
+    asked.add(
+      [
+        method,
+        Uri(path: path, queryParameters: query).toString(),
+        if (body != null) jsonEncode(body),
+      ].join(' '),
+    );
+    // Whatever the server does it does with what it knows then.
+    await holdsBack?.future;
+    if (trouble case final trouble?
+        when troubledAt == null || '$method $path'.startsWith(troubledAt!)) {
+      return (trouble, null);
+    }
+    return server.answer(
+      me?.id,
+      method,
+      path,
+      query: query ?? const {},
+      body: body,
+    );
+  }
+
+  static RequestFail _fail(int status, Object? body) => RequestFail(
+    Response(
+      statusCode: status,
+      bodyString: jsonEncode(
+        body ??
+            {
+              'code': 'ERROR',
+              'message': 'ERROR',
+              'timestamp': '2026-12-28T08:00:00',
+            },
+      ),
+    ),
+  );
+
+  @override
+  Future<RequestResult<T>> ask<T>(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    required T Function(Object? answer) read,
+  }) async {
+    final (status, answer) = await _ask(method, path, body: body, query: query);
+    return status >= 200 && status < 300
+        ? RequestSuccess(read(answer))
+        : _fail(status, answer);
+  }
+
+  @override
+  Future<RequestResult<bool>> drop(String path) async {
+    final (status, answer) = await _ask('DELETE', path);
+    return status == 204 || status == 404
+        ? RequestSuccess(true)
+        : _fail(status, answer);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

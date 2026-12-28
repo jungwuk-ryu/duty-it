@@ -12,6 +12,7 @@ import 'package:duty_it/app/services/auth/strategies/apple_login_strategy.dart';
 import 'package:duty_it/app/services/auth/strategies/google_login_strategy.dart';
 import 'package:duty_it/app/services/auth/strategies/social_login_strategy.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/push_token_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -241,6 +242,7 @@ class AuthService extends GetxService {
     final uid = _profileUid;
     if (!_isCurrent(uid)) throw StateError('Account changed before logout');
     await DutySyncService.current?.finish();
+    await FriendService.current?.finish();
     if (!_isCurrent(uid)) throw StateError('Account changed during logout');
     await _unregisterDeviceSafely();
     if (!_isCurrent(uid)) throw StateError('Account changed during logout');

@@ -88,6 +88,11 @@ class ApiClient extends GetConnect {
   static bool _signsIn(Uri url) =>
       url.path.contains('/v1/auth/') || url.path.contains('/v2/auth/');
 
+  /// Friends, their groups and rooms, and meeting them.
+  static final _friendPath = RegExp(
+    '/v1/(friend|meetups|my-profile|user-blocks|duty-link)',
+  );
+
   // Public browsing and view counts still work when login is unavailable.
   // All other mutations, and the member's private lists, need a bearer.
   static bool _requiresAccount(String method, Uri url) {
@@ -100,6 +105,9 @@ class ApiClient extends GetConnect {
         path.endsWith('/v2/alarms') ||
         path.endsWith('/v1/devices') ||
         path.contains('/v1/assistant/') ||
+        path.contains('/v1/deadline-alarms/') ||
+        // What a link leads to is there for everybody.
+        (path.contains(_friendPath) && !path.contains('/open/')) ||
         url.queryParameters['bookmarked'] == 'true';
   }
 
@@ -648,6 +656,24 @@ class ApiClient extends GetConnect {
       return answer;
     },
   );
+
+  /// Sends [method] to [path] for a part of the duty space that keeps its own
+  /// addresses, and has [read] make sense of the answer, null where there is
+  /// nothing in it.
+  Future<RequestResult<T>> ask<T>(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    required T Function(Object? answer) read,
+  }) => _send(
+    () => request<dynamic>(path, method, body: body, query: query),
+    map: (rp) =>
+        read(rp.statusCode == HttpStatus.noContent ? null : _jsonBody(rp)),
+  );
+
+  /// Has the server drop what is at [path]. Gone already is as good.
+  Future<RequestResult<bool>> drop(String path) => _delete(path);
 
   /// Korea's public holidays (/holidays) - GET
   Future<RequestResult<Map<DateTime, String>>> getHolidays() => _send(

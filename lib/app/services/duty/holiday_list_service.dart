@@ -8,14 +8,15 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 /// Keeps the holidays as the server lists them. The government names some of
 /// them weeks ahead, long after the list in the app was written.
 ///
-/// A server that answers is also one that keeps rosters and signs phones in one
-/// by one, which nothing asks an older one for.
+/// A server that answers is also one that keeps rosters, knows of friends and
+/// signs phones in one by one, which nothing asks an older one for.
 class HolidayListService extends GetxService with WidgetsBindingObserver {
   HolidayListService({
     LocalBox? box,
@@ -38,7 +39,11 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
   bool _isAsking = false;
 
   static void _offerSync() {
-    Get.find<AuthService>().listsDevices = true;
+    final auth = Get.find<AuthService>();
+    if (!auth.listsDevices) {
+      auth.listsDevices = true;
+      unawaited(FriendService.current?.check());
+    }
     if (DutySyncService.current case final sync?
         when sync.status.value == DutySyncStatus.off) {
       unawaited(sync.sync(opened: true));
