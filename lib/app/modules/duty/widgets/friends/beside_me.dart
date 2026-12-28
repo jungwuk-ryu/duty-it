@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
+import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
@@ -108,48 +109,20 @@ class BesideMeChip extends StatelessWidget {
 class BesideMeButton extends StatelessWidget {
   const BesideMeButton({super.key});
 
-  static const _size = 34.0;
-
   @override
   Widget build(BuildContext context) => Obx(() {
     final colors = context.colors;
     final friend = friendBesideMe();
-    // The sheet is not written on the calendar's paper.
-    void open() => unawaited(BesideMeSheet.show(Navigator.of(context).context));
-    return Semantics(
-      button: true,
+    return BarCircle(
       label: '친구 근무 겹쳐보기',
       value: friend == null ? null : '${friend.name}님',
-      excludeSemantics: true,
-      onTap: open,
-      child: InkResponse(
-        onTap: open,
-        radius: 24,
-        child: SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: _size,
-              height: _size,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: friend == null ? colors.mutedSurface : null,
-                border: friend == null
-                    ? null
-                    : Border.all(color: colors.text, width: 2),
-              ),
-              child: friend == null
-                  ? Icon(
-                      Icons.people_outline_rounded,
-                      size: 19,
-                      color: colors.text,
-                    )
-                  : FriendFace(name: friend.name, size: _size - 8),
-            ),
-          ),
-        ),
-      ),
+      // The sheet is not written on the calendar's paper.
+      onTap: () => unawaited(BesideMeSheet.show(Navigator.of(context).context)),
+      color: friend == null ? colors.mutedSurface : null,
+      rim: friend == null ? null : colors.text,
+      child: friend == null
+          ? Icon(Icons.people_outline_rounded, size: 19, color: colors.text)
+          : FriendFace(name: friend.name, size: BarCircle.size - 8),
     );
   });
 }

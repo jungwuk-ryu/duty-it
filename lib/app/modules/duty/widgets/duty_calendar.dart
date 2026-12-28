@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_bar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_months.dart';
@@ -100,40 +101,17 @@ class _BrushButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Semantics(
-      button: true,
-      toggled: isOn,
-      enabled: true,
-      label: '칠해서 입력',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 24,
-        child: SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: isOn ? AppColors.main : colors.text,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.brush_rounded,
-                size: 18,
-                color: isOn ? AppColors.white : colors.canvas,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BarCircle(
+    label: '칠해서 입력',
+    isOn: isOn,
+    onTap: onTap,
+    color: isOn ? AppColors.main : context.colors.text,
+    child: Icon(
+      Icons.brush_rounded,
+      size: 18,
+      color: isOn ? AppColors.white : context.colors.canvas,
+    ),
+  );
 }
 
 class _Legend extends StatelessWidget {
