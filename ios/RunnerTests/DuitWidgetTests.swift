@@ -136,6 +136,141 @@ final class DuitWidgetTests: XCTestCase {
     }
   }
 
+  // MARK: The roster
+
+  private func roster() throws -> (cases: [String: Any], file: DuitDutyFile) {
+    let duty = try XCTUnwrap(fixture["duty"] as? [String: Any])
+    return (duty, try XCTUnwrap(DuitDutyFile(json: duty["file"])))
+  }
+
+  /// `28N-29N (30O)`: see the fixture.
+  private func text(_ cells: [DuitDutyCell]) -> String {
+    cells.map { cell in
+      let isHoliday = cell.isRed && DuitTime.calendar.component(.weekday, from: cell.day) != 1
+      let day = "\(cell.number)\(cell.duty?.letter ?? "")\(isHoliday ? "!" : "")"
+      return (cell.isFaded ? "(\(day))" : day) + (cell.joinsNext ? "-" : " ")
+    }.joined().trimmingCharacters(in: .whitespaces)
+  }
+
+  func testTheNextDuty() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["cards"] as? [[String: Any]]) {
+      let now = text(item, "now")
+      let card = file.card(at: at(now))
+      XCTAssertEqual(card.title, text(item, "title"), now)
+      XCTAssertEqual(card.detail, text(item, "detail"), now)
+      XCTAssertEqual(card.line, text(item, "line"), now)
+      XCTAssertEqual(wall(card.to), item["to"] as? String, now)
+      XCTAssertEqual(card.isEmpty, item["isEmpty"] as? Bool ?? false, now)
+      // What is counted down to is never over before the next card.
+      if let to = card.to { XCTAssertGreaterThan(to, at(now), now) }
+    }
+  }
+
+  func testTheRingFillsUpToTheShiftAndThroughIt() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["rings"] as? [[String: Any]]) {
+      let now = text(item, "now")
+      let ring = file.ring(at: at(now))
+      XCTAssertEqual(ring.letter, text(item, "letter"), now)
+      XCTAssertEqual(ring.note, text(item, "note"), now)
+      XCTAssertEqual(wall(ring.span?.lowerBound), item["from"] as? String, now)
+      XCTAssertEqual(wall(ring.span?.upperBound), item["to"] as? String, now)
+    }
+    // It is drawn anew whenever it says something else.
+    let changes = Set(file.ringChanges)
+    var last = file.ring(at: at("2026-12-28T00:00"))
+    for minutes in stride(from: 1, to: 10 * 24 * 60, by: 1) {
+      let now = at("2026-12-28T00:00").addingTimeInterval(TimeInterval(minutes * 60))
+      let ring = file.ring(at: now)
+      if ring != last {
+        XCTAssertTrue(
+          changes.contains(now) || now == DuitWidgetDay.midnight(now, plus: 0), wall(now)!)
+      }
+      last = ring
+    }
+  }
+
+  func testTwoWeeksAndSevenDays() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["weeks"] as? [[String: Any]]) {
+      let now = text(item, "now")
+      XCTAssertEqual(file.weeksTitle(at: at(now), count: 2), text(item, "title"), now)
+      XCTAssertEqual(file.nextFree(at: at(now)), text(item, "nextFree"), now)
+      let weeks = file.weeks(at: at(now), count: 2)
+      XCTAssertEqual(weeks.map { text($0) }, item["rows"] as? [String], now)
+      XCTAssertEqual(weeks.joined().filter(\.isToday).map(\.day), [at(String(now.prefix(10)))], now)
+      XCTAssertEqual(text(file.week(at: at(now))), text(item, "week"), now)
+    }
+  }
+
+  func testMonthsAsFarAsThereIsSomethingToTurnTo() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["months"] as? [[String: Any]]) {
+      let offset = try XCTUnwrap(item["offset"] as? Int)
+      let month = file.month(at: at(text(item, "now")), offset: offset)
+      XCTAssertEqual(month.offset, item["shown"] as? Int, "\(offset)")
+      XCTAssertEqual(month.title, text(item, "title"), "\(offset)")
+      XCTAssertEqual(month.note, text(item, "note"), "\(offset)")
+      XCTAssertEqual(month.isEmpty, item["isEmpty"] as? Bool, "\(offset)")
+      XCTAssertEqual(month.weeks.map { text($0) }, item["rows"] as? [String], "\(offset)")
+      XCTAssertEqual(month.hasPrevious, month.offset > -1)
+      XCTAssertEqual(month.hasNext, month.offset < 2)
+    }
+  }
+
+  func testAMonthStaysTurnedToOnlyForTheDay() {
+    let page = DuitDutyPage(offset: 1, day: at("2026-12-31T23:50"))
+    XCTAssertEqual(page.offset(at: at("2026-12-31T23:59")), 1)
+    XCTAssertEqual(page.offset(at: at("2027-01-01T00:00")), 0)
+  }
+
+  func testDutyLinks() {
+    XCTAssertEqual(
+      DuitDutyFile.link(to: at("2027-01-02")).absoluteString, "dutyit://duty?date=2027-01-02")
+    XCTAssertEqual(
+      DuitDutyFile.link(to: at("2027-02-01"), adds: true).absoluteString,
+      "dutyit://duty?date=2027-02-01&add=1")
+  }
+
+  func testTheSkyOfTheHour() throws {
+    let skies = try cases("sky")
+    XCTAssertEqual(skies.count, DuitDutySky.allCases.count)
+    for item in skies {
+      let sky = DuitDutySky.at(at("2026-12-28T\(text(item, "sample"))"))
+      XCTAssertEqual(sky.rawValue, text(item, "name"))
+      XCTAssertEqual(sky.colors.map { String(format: "%06X", $0) }, item["colors"] as? [String])
+      XCTAssertEqual(sky.isLight, item["isLight"] as? Bool)
+      let from = at("2026-12-28T\(text(item, "from"))")
+      XCTAssertEqual(DuitDutySky.at(from), sky)
+      XCTAssertNotEqual(DuitDutySky.at(from.addingTimeInterval(-60)), sky)
+      XCTAssertTrue(DuitDutySky.changes(from: from, days: 1).contains(from))
+    }
+  }
+
+  func testRosterFilesItCannotUse() throws {
+    let moments: [[String: Any]] = [["from": "2026-12-28T00:00", "title": "오늘은 오프"]]
+    XCTAssertNil(DuitDutyFile(json: nil))
+    XCTAssertNil(DuitDutyFile(json: ["version": 1, "days": []]))
+    XCTAssertNil(DuitDutyFile(json: ["version": 2, "moments": moments]))
+    // A kind newer than this widget keeps its letter; hours that end before
+    // they begin are none.
+    let file = try XCTUnwrap(
+      DuitDutyFile(json: [
+        "version": 1, "moments": moments,
+        "days": [
+          [
+            "day": "2026-12-28", "letter": "S", "name": "스프린트", "kind": "sprint",
+            "start": "2026-12-28T10:00", "end": "2026-12-28T09:00",
+          ], ["letter": "D"],
+        ],
+      ]))
+    XCTAssertEqual(file.days.count, 1)
+    XCTAssertEqual(file.days[at("2026-12-28")]?.kind, .unknown)
+    XCTAssertTrue(file.shifts.isEmpty)
+    XCTAssertEqual(text(file.week(at: at("2026-12-28T10:00"))), "28S 29 30 31 1 2 3")
+  }
+
   // MARK: The schedule
 
   private func posting(
@@ -479,5 +614,6 @@ final class DuitWidgetTests: XCTestCase {
   func testKindsStayAsTheyAre() {
     XCTAssertEqual(DuitWidgetKind.schedule, "DuitScheduleWidget")
     XCTAssertEqual(DuitWidgetKind.newJobs, "DuitNewJobsWidget")
+    XCTAssertEqual(DuitWidgetKind.duty, "DuitDutyWidget")
   }
 }

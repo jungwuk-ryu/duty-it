@@ -6,5 +6,6 @@ struct DuitWidgetsBundle: WidgetBundle {
   var body: some Widget {
     DuitScheduleWidget()
     DuitNewJobsWidget()
+    DuitDutyWidget()
   }
 }

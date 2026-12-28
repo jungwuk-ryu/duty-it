@@ -65,6 +65,7 @@ void main() {
         .join('\n');
     expect(code, contains('static let schedule = "DuitScheduleWidget"'));
     expect(code, contains('static let newJobs = "DuitNewJobsWidget"'));
+    expect(code, contains('static let duty = "DuitDutyWidget"'));
     expect(
       read('ios/Runner.xcodeproj/project.pbxproj'),
       contains('PRODUCT_BUNDLE_IDENTIFIER = com.dutyit.app.widgets;'),

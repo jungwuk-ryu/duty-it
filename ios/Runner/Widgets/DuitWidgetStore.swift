@@ -5,6 +5,7 @@ import Foundation
 enum DuitWidgetKind {
   static let schedule = "DuitScheduleWidget"
   static let newJobs = "DuitNewJobsWidget"
+  static let duty = "DuitDutyWidget"
 }
 
 /// When someone last saw the job list, and under what conditions; no
@@ -95,12 +96,16 @@ struct DuitWidgetStore: Sendable {
     case schedule
     /// Written by the app: the server and what to hide.
     case settings
+    /// Written by the app: the roster, and what to say of it when.
+    case duty
     /// Written by the app: when the job list was last seen.
     case seen
     /// Written by the widgets: this week's events.
     case events
     /// Written by the widgets: what each set of conditions last found.
     case postings
+    /// Written by the widgets: which month the roster was turned to.
+    case dutyPage = "duty_page"
   }
 
   enum Content {

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:flutter/material.dart';
@@ -148,6 +149,35 @@ void main() {
       final sky = DutySky.atMinute(minute(value['sample'] as String));
       expect(sky.colors.map(hex), value['colors'], reason: '$value');
       expect(sky.isLight, value['isLight'], reason: '$value');
+    }
+  });
+
+  /// `0xFFFFE49E` in Dart, `0xFFE49E` in Swift, `#FFE49E` on Android.
+  Iterable<String> colors(DutyColors palette) =>
+      [
+        for (final tone in [
+          palette.day,
+          palette.evening,
+          palette.night,
+          palette.off,
+          palette.leave,
+          palette.education,
+        ]) ...[tone.top, tone.bottom, tone.ink],
+        palette.sunday,
+        palette.saturday,
+        palette.outline,
+      ].map(
+        (color) =>
+            color.toARGB32().toRadixString(16).substring(2).toUpperCase(),
+      );
+
+  test('iOS wears the app\'s colours', () {
+    final style = File('ios/DuitWidgets/DuitDutyStyle.swift')
+        .readAsStringSync();
+    for (final palette in [DutyColors.light, DutyColors.dark]) {
+      for (final color in colors(palette)) {
+        expect(style, contains('0x$color'), reason: color);
+      }
     }
   });
 }
