@@ -4,10 +4,8 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
-import 'package:duty_it/app/modules/duty/duty_colors.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
+import 'package:duty_it/app/modules/duty/widgets/month_days.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -65,26 +63,27 @@ class WishSheet extends StatelessWidget {
         title: '${month.month}월 희망 오프',
         note: '쉬고 싶은 날을 눌러 표시해요. 병동 신청은 따로 해 주세요',
         children: [
-          const _Weekdays(),
-          for (final week in dutyWeeksOf(month))
-            Row(
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: switch (DutyRoster.dayAfter(week, i)) {
-                      final day when day.month == month.month => _WishDay(
-                        day: day,
-                        wished: wishes.contains(day),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          store.setWishedOff(day, !wishes.contains(day));
-                        },
-                      ),
-                      _ => const SizedBox.shrink(),
-                    },
-                  ),
-              ],
-            ),
+          MonthDays(
+            month: month,
+            dayBuilder: (day) {
+              final isWished = wishes.contains(day);
+              return MonthDay(
+                day: day,
+                isChosen: isWished,
+                mark: isWished
+                    ? Icon(
+                        Icons.favorite_rounded,
+                        size: 10,
+                        color: context.colors.accent,
+                      )
+                    : null,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  store.setWishedOff(day, !isWished);
+                },
+              );
+            },
+          ),
           const SizedBox(height: 12),
           SettingsCard(
             child: SettingsTile(
@@ -111,110 +110,5 @@ class WishSheet extends StatelessWidget {
         ],
       );
     });
-  }
-}
-
-class _Weekdays extends StatelessWidget {
-  const _Weekdays();
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Row(
-      children: [
-        for (final name in const ['일', '월', '화', '수', '목', '금', '토'])
-          Expanded(
-            child: Text(
-              name,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.colors.muted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                height: 1.6,
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _WishDay extends StatelessWidget {
-  const _WishDay({
-    required this.day,
-    required this.wished,
-    required this.onTap,
-  });
-
-  final DateTime day;
-  final bool wished;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final duty = DutyColors.of(context);
-    final holiday = KoreanHolidays.nameOf(day);
-    final ink = day.weekday == DateTime.sunday || holiday != null
-        ? duty.sunday
-        : day.weekday == DateTime.saturday
-        ? duty.saturday
-        : colors.text;
-    return Semantics(
-      button: true,
-      toggled: wished,
-      enabled: true,
-      label: [DutyWords.dateWithWeekday(day), ?holiday].join(' '),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 24,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: wished ? colors.accentSurface : Colors.transparent,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: wished ? colors.accent : Colors.transparent,
-                  width: 1.5,
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${day.day}',
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: 1.4),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 16,
-                      fontWeight: wished ? FontWeight.w800 : FontWeight.w600,
-                      height: 1.1,
-                    ),
-                  ),
-                  if (wished)
-                    Icon(
-                      Icons.favorite_rounded,
-                      size: 10,
-                      color: colors.accent,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
