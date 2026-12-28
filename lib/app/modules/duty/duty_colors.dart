@@ -31,7 +31,7 @@ class DutyTone {
 
 /// The palette of the duty space, on top of the app's own.
 @immutable
-class DutyColors {
+class DutyColors extends ThemeExtension<DutyColors> {
   const DutyColors._({
     required this.day,
     required this.evening,
@@ -81,8 +81,41 @@ class DutyColors {
   /// The dashes around a day nothing is known of.
   final Color outline;
 
-  static DutyColors of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  /// Those of the paper the calendar lies on come with its theme.
+  static DutyColors of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<DutyColors>() ??
+        (theme.brightness == Brightness.dark ? dark : light);
+  }
+
+  /// The duties look the same on every paper. What is written around them has
+  /// to be read on it.
+  @override
+  DutyColors copyWith({Color? sunday, Color? saturday, Color? outline}) =>
+      DutyColors._(
+        day: day,
+        evening: evening,
+        night: night,
+        off: off,
+        leave: leave,
+        education: education,
+        recovery: recovery,
+        warn: warn,
+        warnInk: warnInk,
+        warnSurface: warnSurface,
+        warnSurfaceInk: warnSurfaceInk,
+        alarm: alarm,
+        alarmInk: alarmInk,
+        ok: ok,
+        okSurface: okSurface,
+        sunday: sunday ?? this.sunday,
+        saturday: saturday ?? this.saturday,
+        outline: outline ?? this.outline,
+      );
+
+  @override
+  DutyColors lerp(DutyColors? other, double t) =>
+      other == null || t < .5 ? this : other;
 
   /// Being on call and duties nobody explained yet take the education tone,
   /// hatched or in dashes.
