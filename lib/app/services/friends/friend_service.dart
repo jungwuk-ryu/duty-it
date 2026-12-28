@@ -57,6 +57,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   static const _bookKey = 'book';
   static const _ownerKey = 'owner';
   static const _missingKey = 'missing';
+  static const _besideKey = 'beside';
 
   final FriendApi api;
   final DutyStore _store;
@@ -79,6 +80,24 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   final isBehind = false.obs;
 
   final undo = UndoWindow();
+
+  final _besideId = Rxn<int>();
+
+  /// The friend whose days stand under mine in the calendar.
+  Friend? get beside => switch (_besideId.value) {
+    final id? => book.value.friend(id),
+    null => null,
+  };
+
+  /// Lays the roster of the friend [id] under mine, until another or none is
+  /// picked.
+  void layBeside(int? id) {
+    _besideId.value = id;
+    unawaited(
+      (id == null ? _box.remove(_besideKey) : _box.write(_besideKey, id))
+          .catchError((_) {}),
+    );
+  }
 
   /// The room I am in, while everybody in one place becomes friends.
   late final room = FriendRoomVisit(api: api, onFriends: _again);
@@ -142,6 +161,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     final owner = _box.read<String>(_ownerKey);
     if (owner != null && owner != uid) _forget();
     if (uid == null || owner != uid) return;
+    _besideId.value = _box.read<int>(_besideKey);
     final kept = _box.read<Map<String, dynamic>>(_bookKey);
     if (kept == null) return;
     try {
@@ -154,12 +174,14 @@ class FriendService extends GetxService with WidgetsBindingObserver {
 
   void _forget() {
     book.value = const FriendBook();
+    _besideId.value = null;
     isBehind.value = false;
     _leaving.clear();
     _cancelling.clear();
     _box
       ..removeInMemory(_ownerKey)
-      ..removeInMemory(_bookKey);
+      ..removeInMemory(_bookKey)
+      ..removeInMemory(_besideKey);
     unawaited(_box.save().catchError((_) {}));
   }
 
@@ -223,6 +245,8 @@ class FriendService extends GetxService with WidgetsBindingObserver {
       // An answer from before a change would undo it on the screen.
       if (uid != _uid || changes != _changes) continue;
       if (next == null) return;
+      // Months further away are asked for anew once they are looked at.
+      _months.clear();
       book.value = next;
       _keep();
       return;

@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_bar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_months.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -28,11 +29,22 @@ class DutyCalendar extends StatelessWidget {
         DutyMonthBar(
           today: today,
           trailing: Obx(
-            () => _BrushButton(
-              isOn: space.isPainting.value,
-              onTap: () => space.isPainting.value
-                  ? space.stopPainting()
-                  : space.startPainting(),
+            () => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Where the bar is full the layers lead there as well.
+                if (!space.isPainting.value &&
+                    MediaQuery.sizeOf(context).width >= 350 &&
+                    !stacksForText(context) &&
+                    BesideMeTile.isOffered)
+                  const BesideMeButton(),
+                _BrushButton(
+                  isOn: space.isPainting.value,
+                  onTap: () => space.isPainting.value
+                      ? space.stopPainting()
+                      : space.startPainting(),
+                ),
+              ],
             ),
           ),
         ),
@@ -119,18 +131,51 @@ class _Legend extends StatelessWidget {
         Flexible(child: Text(text, style: style)),
       ],
     );
-    final marks = Wrap(
-      spacing: 12,
-      runSpacing: 2,
-      children: [
-        entry(
-          LinearGradient(colors: [duty.night.bottom, duty.off.bottom]),
-          18,
-          '회복 오프',
-        ),
-        entry(LinearGradient(colors: [duty.warn, duty.warn]), 14, '휴식 11시간 미만'),
-      ],
-    );
+    final marks = Obx(() {
+      final isPainting = Get.find<DutySpaceController>().isPainting.value;
+      final friend = isPainting ? null : friendBesideMe();
+      if (friend != null) {
+        return Wrap(
+          spacing: 12,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            BesideMeChip(friend),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                Container(
+                  width: 13,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: duty.ok, width: 2),
+                    borderRadius: BorderRadius.circular(4.5),
+                  ),
+                ),
+                Flexible(child: Text('같이 쉬는 날', style: style)),
+              ],
+            ),
+          ],
+        );
+      }
+      return Wrap(
+        spacing: 12,
+        runSpacing: 2,
+        children: [
+          entry(
+            LinearGradient(colors: [duty.night.bottom, duty.off.bottom]),
+            18,
+            '회복 오프',
+          ),
+          entry(
+            LinearGradient(colors: [duty.warn, duty.warn]),
+            14,
+            '휴식 11시간 미만',
+          ),
+        ],
+      );
+    });
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 14, 0),
       child: stacksForText(context)

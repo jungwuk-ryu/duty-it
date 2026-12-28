@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
@@ -114,6 +115,23 @@ class DutyPreview {
   final Map<DateTime, DutyType> before;
 }
 
+/// Somebody else's days, to stand under mine.
+class DutyBeside {
+  const DutyBeside({
+    required this.name,
+    required this.typeOn,
+    required this.sharedOff,
+  });
+
+  final String name;
+
+  /// What they do on a day, or null where that is not known.
+  final DutyType? Function(DateTime day) typeOn;
+
+  /// The days both of us have off.
+  final Set<DateTime> sharedOff;
+}
+
 /// One month of the roster. Days alike run together in one capsule, and what
 /// else a day holds is written under its duty.
 class DutyMonthGrid extends StatelessWidget {
@@ -130,6 +148,7 @@ class DutyMonthGrid extends StatelessWidget {
     this.isPainting = false,
     this.preview,
     this.sharedOff,
+    this.beside,
   });
 
   final DateTime month;
@@ -155,6 +174,10 @@ class DutyMonthGrid extends StatelessWidget {
   /// For somebody else's [roster]: the days they have off together with me,
   /// each with a ring. How short their rests are is nobody else's business.
   final Set<DateTime>? sharedOff;
+
+  /// Takes the line under the duties, where the names of a day would be. Those
+  /// become a dot beside the date.
+  final DutyBeside? beside;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -200,7 +223,10 @@ class _Week extends StatelessWidget {
                     ),
                 ],
               ),
-              if (metrics.lines > 0) ..._marks(context, days, width),
+              if (grid.beside case final beside?)
+                ..._beside(context, beside, days, width)
+              else if (metrics.lines > 0)
+                ..._marks(context, days, width),
               if (grid.preview == null && grid.sharedOff == null)
                 ..._restPills(context, days, width),
             ],
@@ -239,6 +265,91 @@ class _Week extends StatelessWidget {
             radius: math.min(
               _radius * metrics.scale,
               metrics.capsuleHeight / 2,
+            ),
+          ),
+        ),
+      );
+      i = last + 1;
+    }
+  }
+
+  /// The other person's work in runs on their color, and a bare letter where
+  /// they are off: nothing at all is a day nobody knows of.
+  Iterable<Widget> _beside(
+    BuildContext context,
+    DutyBeside beside,
+    List<DateTime> days,
+    double width,
+  ) sync* {
+    final metrics = grid.metrics;
+    final (light, dark) = FriendFace.toneOf(beside.name);
+    final canvas = context.colors.canvas;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ground = Color.lerp(canvas, light, isDark ? .38 : .2)!;
+    final ink = isDark ? Color.lerp(light, Colors.white, .62)! : dark;
+    var i = 0;
+    while (i < 7) {
+      final type = beside.typeOn(days[i]);
+      if (type == null) {
+        i++;
+        continue;
+      }
+      final inMonth = _inMonth(days[i]);
+      var last = i;
+      while (!type.isOff &&
+          last < 6 &&
+          beside.typeOn(days[last + 1])?.id == type.id &&
+          _inMonth(days[last + 1]) == inMonth) {
+        last++;
+      }
+      yield Positioned(
+        left: i * width,
+        width: (last - i + 1) * width,
+        top: metrics.marksTop,
+        height: metrics.markHeight,
+        child: ExcludeSemantics(
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: inMonth ? 1 : .38,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (!type.isOff)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _inset + 1,
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: ground,
+                          borderRadius: BorderRadius.circular(
+                            metrics.markHeight / 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      for (var column = i; column <= last; column++)
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              type.letter,
+                              maxLines: 1,
+                              textScaler: TextScaler.linear(metrics.scale),
+                              style: TextStyle(
+                                color: type.isOff ? context.colors.muted : ink,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -399,7 +510,7 @@ class _Day extends StatelessWidget {
     final duty = DutyColors.of(context);
     final type = grid.roster.typeOn(day);
     final isToday = day == grid.today;
-    final isSharedOff = grid.sharedOff?.contains(day) ?? false;
+    final isSharedOff = _isSharedOff;
     final red = day.weekday == DateTime.sunday || KoreanHolidays.isHoliday(day);
     final dateColor = isToday
         ? AppColors.white
@@ -459,6 +570,20 @@ class _Day extends StatelessWidget {
         child: Stack(
           children: [
             Positioned(top: 2.5, left: 0, right: 0, child: Center(child: date)),
+            if (grid.beside != null && inMonth)
+              if (_entries.firstOrNull case final entry?)
+                Positioned(
+                  top: 2.5,
+                  left: 0,
+                  right: 0,
+                  height: metrics.dateHeight,
+                  child: Center(
+                    child: Transform.translate(
+                      offset: Offset(-17 * metrics.scale, 0),
+                      child: _Dot(colors.toneInk(entry.type.tone)),
+                    ),
+                  ),
+                ),
             Positioned(
               top: metrics.capsuleTop,
               left: 0,
@@ -512,6 +637,12 @@ class _Day extends StatelessWidget {
       ),
     );
   }
+
+  bool get _isSharedOff =>
+      (grid.sharedOff ?? grid.beside?.sharedOff)?.contains(day) ?? false;
+
+  Iterable<CalendarEntry> get _entries =>
+      grid.entriesOn(day).where((entry) => !entry.isOngoingOn(day));
 
   /// A question on a day somebody has to look at, and a dot on one that gets
   /// another duty.
@@ -567,20 +698,12 @@ class _Day extends StatelessWidget {
 
   Widget _dots(BuildContext context) {
     final colors = context.colors;
-    final entries = grid.entriesOn(day).where((e) => !e.isOngoingOn(day));
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: 3,
       children: [
-        for (final tone in entries.map((e) => e.type.tone).take(4))
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(
-              color: colors.toneInk(tone),
-              shape: BoxShape.circle,
-            ),
-          ),
+        for (final tone in _entries.map((e) => e.type.tone).take(4))
+          _Dot(colors.toneInk(tone)),
         ..._Signs.of(grid.roster, day, size: 9 * grid.metrics.scale),
       ],
     );
@@ -609,7 +732,9 @@ class _Day extends StatelessWidget {
       if (grid.preview?.before[day] case final before?) '지금은 ${before.name}',
       if (called > 0 && !type!.countsWholeStandby) '불려 나감 $called번',
       if (roster.isRecovery(day)) '나이트 회복일',
-      if (grid.sharedOff?.contains(day) ?? false) '같이 쉬는 날',
+      if (grid.beside case final beside?)
+        '${beside.name}님 ${beside.typeOn(day)?.name ?? '근무는 아직 몰라요'}',
+      if (_isSharedOff) '같이 쉬는 날',
       if (gap != null && grid.preview == null && grid.sharedOff == null)
         '앞 근무와 휴식 ${DutyWords.length(gap.rest.inMinutes)}',
       if (wished)
@@ -623,6 +748,20 @@ class _Day extends StatelessWidget {
           if (!entry.isOngoingOn(day)) '${entry.type.label} ${entry.title}',
     ].join(', ');
   }
+}
+
+/// Stands for something a day holds.
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 5,
+    height: 5,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 /// A night's sleep reaching into the day off after it.

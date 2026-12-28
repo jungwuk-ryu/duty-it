@@ -541,6 +541,40 @@ void main() {
     await phone.service.refresh();
     expect(phone.dutyOf('하은', '2026-10-31'), 'N', reason: 'it stays');
     expect(phone.dutyOf('하은', '2026-12-08'), 'D');
+
+    // It may have changed since everything was read again.
+    phone.haeun.works('2026-10-31', 'E');
+    await phone.service.loadMonth(id, dutyDate('2026-11-01'));
+    expect(phone.dutyOf('하은', '2026-10-31'), 'E');
+  });
+
+  testWidgets('remembers whose days stand under mine', (_) async {
+    final storage = MemoryStorage();
+    final first = _Phone(storage: storage);
+    await first.open();
+    expect(first.service.beside, isNull);
+    first.service.layBeside(first.toSeoyeon);
+    expect(first.service.beside!.name, '서연');
+    await settle();
+    first.service.onClose();
+
+    final next = _Phone(storage: storage);
+    await next.open();
+    expect(next.service.beside!.name, '서연');
+    // Not once we are no friends, even if it can still be taken back.
+    next.service.endFriendship(next.friend('서연'));
+    expect(next.service.beside, isNull);
+    next.service.undo.undo();
+    expect(next.service.beside!.name, '서연');
+
+    // It is of no use to another account.
+    next.signIn('B');
+    await settle();
+    next.signIn('A');
+    await settle();
+    expect(next.names, ['서연', '지우']);
+    expect(next.service.beside, isNull);
+    next.service.onClose();
   });
 
   _on('takes a crowd in parts', (phone, _) async {

@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_link_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -86,6 +87,7 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
           onToggle: _deviceCalendar.toggle,
         ),
       ),
+      if (BesideMeTile.isOffered) const BesideMeTile(),
       const CalendarLinkTile(),
     ];
     return ConditionSheet(

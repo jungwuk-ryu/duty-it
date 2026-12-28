@@ -174,6 +174,23 @@ class _FriendSheetState extends State<FriendSheet> {
           SettingsCard(
             child: Column(
               children: [
+                if (!friend.sharesWithMe.hidesRoster) ...[
+                  SettingsToggleTile(
+                    icon: Icons.layers_outlined,
+                    title: '내 달력에 겹쳐보기',
+                    subtitle: '내 근무 아래에 나란히 보여요',
+                    checked: _service.beside?.id == friend.id,
+                    onToggle: () async => _service.layBeside(
+                      _service.beside?.id == friend.id ? null : friend.id,
+                    ),
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: SettingsTile.textInset,
+                    color: context.colors.border,
+                  ),
+                ],
                 SettingsTile(
                   icon: Icons.group_outlined,
                   title: '그룹',

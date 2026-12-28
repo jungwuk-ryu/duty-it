@@ -16,6 +16,7 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/call_out_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
@@ -154,6 +155,8 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
                   ),
                 ),
         ),
+        if (friendBesideMe() case final friend?)
+          BesideMeRow(friend, day: _day, now: now, roster: roster),
         ..._rest(roster, shift),
         if (type != null && type.kind == DutyKind.call)
           CallOutSection(

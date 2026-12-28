@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -35,8 +36,14 @@ class _DutyMonthsState extends State<DutyMonths> {
     super.dispose();
   }
 
-  DutyGridMetrics _metrics(DateTime month) =>
-      DutyGridMetrics.of(context, lines: _store.nameLines.value, month: month);
+  /// A friend's days take one line, whatever the names would.
+  DutyGridMetrics _metrics(DateTime month) => DutyGridMetrics.of(
+    context,
+    lines: !_space.isPainting.value && friendBesideMe() != null
+        ? 1
+        : _store.nameLines.value,
+    month: month,
+  );
 
   double _height() {
     final page = _pages.hasClients && _pages.position.haveDimensions
@@ -57,8 +64,9 @@ class _DutyMonthsState extends State<DutyMonths> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final painting = _space.isPainting.value;
-    // Read here, since the height follows it from outside of the pages.
+    // Read here, since the height follows them from outside of the pages.
     _store.nameLines.value;
+    friendBesideMe();
     return AnimatedBuilder(
       animation: _pages,
       builder: (context, child) => SizedBox(height: _height(), child: child),
@@ -131,6 +139,9 @@ class _MonthState extends State<_Month> {
         entriesOn: _entries.entriesOn,
         selectedDay: _space.openedDay.value,
         isPainting: widget.painting,
+        beside: widget.painting
+            ? null
+            : besideMeIn(widget.month, _store.roster.value),
         onDay: widget.painting ? _paint : widget.onDay,
       ),
     );

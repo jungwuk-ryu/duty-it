@@ -45,7 +45,7 @@ class FriendFace extends StatelessWidget {
 
   /// The name settles it: somebody in a room, asking me and among my friends
   /// has another number each time.
-  static (Color, Color) _toneOf(String name) {
+  static (Color, Color) toneOf(String name) {
     final sum = name.trim().codeUnits.fold(
       7,
       (sum, unit) => (sum * 31 + unit) & 0xFFFFFF,
@@ -74,7 +74,7 @@ class FriendFace extends StatelessWidget {
     final icon = this.icon;
     final (top, bottom) = isMe
         ? (AppColors.main, AppColors.main)
-        : _toneOf(name);
+        : toneOf(name);
     return ExcludeSemantics(
       child: Container(
         width: size,
