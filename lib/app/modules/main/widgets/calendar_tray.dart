@@ -35,7 +35,13 @@ class CalendarTraySwitcher extends StatelessWidget {
           begin: const Offset(0, 1.4),
           end: Offset.zero,
         ).animate(animation),
-        child: child,
+        // Halfway below the screen a bar has lost what is in it.
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) =>
+              ExcludeSemantics(excluding: !animation.isCompleted, child: child),
+          child: child,
+        ),
       ),
       child: KeyedSubtree(
         key: ValueKey(tray.runtimeType),
