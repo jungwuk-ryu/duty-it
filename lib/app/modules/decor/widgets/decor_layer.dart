@@ -127,8 +127,7 @@ class _DecorLayerState extends State<DecorLayer> {
           children: [
             for (final MapEntry(key: day, value: tape) in tapes.entries)
               if (grid.contains(day)) ?_tape((start: day, tape: tape)),
-            for (final day in standing.keys.toList()..sort())
-              if (day != lifted) ?itemOn(day),
+            // Under the items, which stand close to the edge of their day.
             if (frame != null)
               Positioned.fromRect(
                 key: const ValueKey('spot'),
@@ -153,6 +152,8 @@ class _DecorLayerState extends State<DecorLayer> {
                   ),
                 ),
               ),
+            for (final day in standing.keys.toList()..sort())
+              if (day != lifted) ?itemOn(day),
             if (lifted != null) ?itemOn(lifted),
           ],
         ),

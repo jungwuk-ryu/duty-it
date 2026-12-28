@@ -18,6 +18,15 @@ class PixelSceneView extends StatelessWidget {
     required this.moves,
   });
 
+  /// So many dots of the ground are to stay clear of what lies over a scene.
+  /// The rest are hills and trees far away.
+  static const _clearDots = 72;
+
+  /// How high that is where the scene is [width] wide.
+  static double clearHeight(BuildContext context, double width) =>
+      _clearDots *
+      _ScenePlace.dotFor(width, MediaQuery.devicePixelRatioOf(context));
+
   final PixelScene scene;
   final bool isNight;
   final bool moves;
@@ -62,15 +71,25 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   final _picture = ValueNotifier<ui.Image?>(null);
   late final Ticker _ticker = createTicker(_tick);
 
-  /// All frames, once they are read.
-  ({ui.Image sky, ui.Image ground})? _frames;
+  late final _SceneFrames _frames = _SceneFrames.take(
+    widget.scene,
+    isNight: widget.isNight,
+  );
   int _frame = 0;
   Duration _shownAt = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    if (_frames.images != null) {
+      _begin();
+    } else {
+      unawaited(
+        _frames.ready.then((_) {
+          if (mounted) _begin();
+        }),
+      );
+    }
   }
 
   @override
@@ -93,39 +112,12 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
     _ticker.dispose();
     _picture.value?.dispose();
     _picture.dispose();
-    _release();
+    _frames.giveBack();
     super.dispose();
   }
 
-  void _release() {
-    _frames?.sky.dispose();
-    _frames?.ground.dispose();
-    _frames = null;
-  }
-
-  static Future<ui.Image> _read(String path) async {
-    final buffer = await rootBundle.loadBuffer(path);
-    final codec = await ui.instantiateImageCodecFromBuffer(buffer);
-    final image = (await codec.getNextFrame()).image;
-    codec.dispose();
-    return image;
-  }
-
-  Future<void> _load() async {
-    final PixelScene(:skyFrames, :groundFrames) = widget.scene;
-    try {
-      // One after the other: they are the largest pictures of the app.
-      final sky = await _read(skyFrames(isNight: widget.isNight));
-      final ground = await _read(groundFrames(isNight: widget.isNight));
-      _frames = (sky: sky, ground: ground);
-    } catch (error, stack) {
-      reportError(error, stack);
-      return;
-    }
-    if (!mounted) {
-      _release();
-      return;
-    }
+  void _begin() {
+    if (_frames.images == null) return;
     if (widget.moves) {
       _show(0);
       _follow();
@@ -138,7 +130,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   /// nothing is to move.
   void _follow() {
     final isFront = ModalRoute.isCurrentOf(context) ?? true;
-    final shouldRun = widget.moves && isFront && _frames != null;
+    final shouldRun = widget.moves && isFront && _frames.images != null;
     if (shouldRun == _ticker.isActive) return;
     if (shouldRun) {
       _shownAt = Duration.zero;
@@ -163,7 +155,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
 
   /// The frame that looks best on its own.
   void _stand() {
-    if (_frames == null) return;
+    if (_frames.images == null) return;
     _draw([for (var i = 0; i <= widget.scene.still; i++) i], over: null);
     _frame = widget.scene.still;
   }
@@ -175,7 +167,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
 
   /// Each frame holds what changed since the one before, the first all of it.
   void _draw(List<int> frames, {required ui.Image? over}) {
-    final (:sky, :ground) = _frames!;
+    final (:sky, :ground) = _frames.images!;
     final columns = widget.scene.columns;
     final plain = Paint()
       ..filterQuality = FilterQuality.none
@@ -253,24 +245,87 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   );
 }
 
+/// All frames of a scene in one light. Months that turn over each other show
+/// the same ones: the one that comes takes them over from the one that goes.
+class _SceneFrames {
+  _SceneFrames._(this._scene, this._isNight);
+
+  static final _inUse = <(PixelScene, bool), _SceneFrames>{};
+
+  /// Whoever takes them has to give them back.
+  static _SceneFrames take(PixelScene scene, {required bool isNight}) =>
+      (_inUse[(scene, isNight)] ??= _SceneFrames._(scene, isNight))
+        .._users += 1;
+
+  final PixelScene _scene;
+  final bool _isNight;
+  int _users = 0;
+
+  /// Null until they are read, and where that did not work.
+  ({ui.Image sky, ui.Image ground})? images;
+  late final Future<void> ready = _load();
+
+  void giveBack() {
+    _users--;
+    if (_users > 0) return;
+    _inUse.remove((_scene, _isNight));
+    _release();
+  }
+
+  void _release() {
+    images?.sky.dispose();
+    images?.ground.dispose();
+    images = null;
+  }
+
+  static Future<ui.Image> _read(String path) async {
+    final buffer = await rootBundle.loadBuffer(path);
+    final codec = await ui.instantiateImageCodecFromBuffer(buffer);
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    return image;
+  }
+
+  Future<void> _load() async {
+    try {
+      // One after the other: they are the largest pictures of the app.
+      final sky = await _read(_scene.skyFrames(isNight: _isNight));
+      final ground = await _read(_scene.groundFrames(isNight: _isNight));
+      images = (sky: sky, ground: ground);
+    } catch (error, stack) {
+      reportError(error, stack);
+    }
+    // Nobody waited for them.
+    if (_users == 0) _release();
+  }
+}
+
 /// How large the dots are, and where the picture begins: in the middle, and on
 /// whole pixels of the screen, so that all of its dots are alike.
 class _ScenePlace {
-  _ScenePlace(Size size, double pixelRatio) {
-    double dotOf(int pixels) => (pixels * pixelRatio).round() / pixelRatio;
-    final small = dotOf(2);
-    dot = (PixelScene.width + 2 * margin) * small >= size.width
-        ? small
-        : dotOf(3);
+  _ScenePlace(Size size, double pixelRatio)
+    : dot = dotFor(size.width, pixelRatio) {
     left =
         ((size.width - PixelScene.width * dot) / 2 * pixelRatio).round() /
         pixelRatio;
   }
 
   /// So many of its dots are mirrored on either side where it is too narrow.
-  static const margin = 21;
+  static const margin = 24;
 
-  late final double dot;
+  /// Smaller ones would no longer look like it.
+  static const _least = 1.5;
+
+  /// The smallest that still fill the whole [width].
+  static double dotFor(double width, double pixelRatio) {
+    var pixels = math.max(1, (_least * pixelRatio).round());
+    while ((PixelScene.width + 2 * margin) * pixels / pixelRatio < width) {
+      pixels++;
+    }
+    return pixels / pixelRatio;
+  }
+
+  final double dot;
   late final double left;
 }
 

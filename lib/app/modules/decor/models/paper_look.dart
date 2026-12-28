@@ -55,6 +55,7 @@ class PaperLook {
           text: inks.text,
           secondaryText: inks.secondary,
           muted: inks.muted,
+          disabled: inks.muted.withValues(alpha: .6),
           icon: inks.secondary,
           accent: inks.sunday,
           link: inks.saturday,

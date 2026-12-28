@@ -39,9 +39,6 @@ class CalendarPaper extends StatelessWidget {
   /// The paper comes a little closer to what is above it than the calendar.
   static const _lift = 4.0;
 
-  /// Shows the ground of a scene, under everything.
-  static const _scenery = 144.0;
-
   /// How far the title reaches onto the paper.
   static const _overlap = 7.0;
 
@@ -79,26 +76,41 @@ class CalendarPaper extends StatelessWidget {
                   duration: duration,
                   child: look == null
                       ? const SizedBox.expand()
-                      : _Paper(
+                      : PaperCard(
                           // The scenes change into each other by themselves.
                           key: ValueKey(look.paper),
                           look: look,
-                          moves: decor.book.scenesMove.value,
+                          child: PaperFill(
+                            look,
+                            moves: decor.book.scenesMove.value,
+                          ),
                         ),
                 ),
               ),
-              AnimatedPadding(
-                duration: duration,
-                curve: DuoMotion.curve,
-                padding: look != null
-                    ? EdgeInsets.only(
-                        top: top + _top,
-                        bottom: _bottom + (look.scene == null ? 0 : _scenery),
-                      )
-                    : title != null
-                    ? EdgeInsets.only(top: titleHeight + 2)
-                    : EdgeInsets.zero,
-                child: Material(type: MaterialType.transparency, child: child),
+              LayoutBuilder(
+                builder: (context, constraints) => AnimatedPadding(
+                  duration: duration,
+                  curve: DuoMotion.curve,
+                  padding: look != null
+                      ? EdgeInsets.only(
+                          top: top + _top,
+                          bottom:
+                              _bottom +
+                              (look.scene == null
+                                  ? 0
+                                  : PixelSceneView.clearHeight(
+                                      context,
+                                      constraints.maxWidth - 2 * side,
+                                    )),
+                        )
+                      : title != null
+                      ? EdgeInsets.only(top: titleHeight + 2)
+                      : EdgeInsets.zero,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: child,
+                  ),
+                ),
               ),
               if (title != null)
                 Positioned(
@@ -116,7 +128,7 @@ class CalendarPaper extends StatelessWidget {
                   key: const ValueKey('motion'),
                   right: side + 5,
                   bottom: 5,
-                  child: _MotionButton(
+                  child: SceneMotionButton(
                     isOn: decor.book.scenesMove.value,
                     onTap: () =>
                         decor.book.saveScenesMove(!decor.book.scenesMove.value),
@@ -143,17 +155,17 @@ class _PaperScope extends InheritedWidget {
   bool updateShouldNotify(_PaperScope oldWidget) => oldWidget._isOn != _isOn;
 }
 
-class _Paper extends StatelessWidget {
-  const _Paper({super.key, required this.look, required this.moves});
+/// The shape of a paper that lies on the page, around what is on it.
+class PaperCard extends StatelessWidget {
+  const PaperCard({super.key, required this.look, required this.child});
 
   static const _radius = BorderRadius.all(Radius.circular(26));
 
   final PaperLook look;
-  final bool moves;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final isNight = look.inks.isNight;
     return DecoratedBox(
       decoration: const BoxDecoration(
         borderRadius: _radius,
@@ -172,23 +184,33 @@ class _Paper extends StatelessWidget {
           borderRadius: _radius,
           border: Border.all(color: look.inks.line),
         ),
-        child: ClipRRect(
-          borderRadius: _radius,
-          child: switch (look.scene) {
-            final scene? => PixelSceneView(
-              scene: scene,
-              isNight: isNight,
-              moves: moves,
-            ),
-            null => CustomPaint(
-              painter: PaperPainter(look.paper!, isNight: isNight),
-              child: const SizedBox.expand(),
-            ),
-          },
-        ),
+        child: ClipRRect(borderRadius: _radius, child: child),
       ),
     );
   }
+}
+
+/// What a paper has on it, edge to edge.
+class PaperFill extends StatelessWidget {
+  const PaperFill(this.look, {super.key, required this.moves});
+
+  final PaperLook look;
+
+  /// Whether what lives in a scene does.
+  final bool moves;
+
+  @override
+  Widget build(BuildContext context) => switch (look.scene) {
+    final scene? => PixelSceneView(
+      scene: scene,
+      isNight: look.inks.isNight,
+      moves: moves,
+    ),
+    null => CustomPaint(
+      painter: PaperPainter(look.paper!, isNight: look.inks.isNight),
+      child: const SizedBox.expand(),
+    ),
+  };
 }
 
 /// What somebody calls the month, on a strip of tape.
@@ -219,8 +241,8 @@ class MonthTitleTape extends StatelessWidget {
 }
 
 /// Holds the scene still, or lets it go on.
-class _MotionButton extends StatelessWidget {
-  const _MotionButton({required this.isOn, required this.onTap});
+class SceneMotionButton extends StatelessWidget {
+  const SceneMotionButton({super.key, required this.isOn, required this.onTap});
 
   final bool isOn;
   final VoidCallback onTap;

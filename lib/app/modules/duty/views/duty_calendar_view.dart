@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_calendar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
@@ -21,7 +22,6 @@ import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -35,14 +35,13 @@ class DutyCalendarView extends StatefulWidget {
   State<DutyCalendarView> createState() => _DutyCalendarViewState();
 }
 
-class _DutyCalendarViewState extends State<DutyCalendarView> {
+class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   static const _cardTop = 6.0;
   static const _cardBottom = 16.0;
 
   final _space = Get.find<DutySpaceController>();
   final _store = Get.find<DutyStore>();
   final _calendar = Get.find<CalendarViewController>();
-  final _decor = DecorController.current;
   final _scroll = ScrollController();
   late final List<StreamSubscription<Object?>> _listening;
   double _cardHeight = 76;
@@ -59,15 +58,6 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
         if (on) _scrollTo(_cardTop + _cardHeight + _cardBottom - 4);
       }),
       _space.requestedDay.listen((_) => _openRequested()),
-      if (_decor case final decor?)
-        for (final change in <Stream<Object?>>[
-          decor.isOn.stream,
-          decor.tool.stream,
-          decor.writesTitle.stream,
-          decor.book.decor.stream,
-          _calendar.selectedDayChanges,
-        ])
-          change.listen((_) => _followDecor()),
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested());
   }
@@ -86,7 +76,6 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
 
   @override
   void dispose() {
-    _settled?.cancel();
     if (_space.scrollToTop == _scrollToTop) _space.scrollToTop = null;
     for (final subscription in _listening) {
       unawaited(subscription.cancel());
@@ -122,50 +111,17 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
   void _openDay(DateTime day) => unawaited(DutyDaySheet.show(context, day));
 
   void _onDay(DateTime day) =>
-      _decor?.isOn.value ?? false ? _decor!.choose(day) : _openDay(day);
+      decorating?.isOn.value ?? false ? decorating!.choose(day) : _openDay(day);
 
   // ---------- In sight while the calendar is decorated ----------
 
   final _calendarKey = GlobalKey();
-  bool _isToSee = false;
-  Timer? _settled;
-
-  /// How much of the page the tools or the keyboard cover.
-  double? _covered;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final covered = MediaQuery.paddingOf(context).bottom;
-    if (_covered case final before? when before != covered) _followDecor();
-    _covered = covered;
-  }
-
-  void _followDecor() {
-    if (!(_decor?.isOn.value ?? false)) return;
-    // Once for all that changed at a time: only the next frame tells where
-    // things are after a jump.
-    if (!_isToSee) {
-      _isToSee = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _isToSee = false;
-        _seeDecor();
-      });
-    }
-    // A paper takes its room little by little.
-    final motion = DuoMotion.durationOf(context);
-    _settled?.cancel();
-    if (motion > Duration.zero) {
-      _settled = Timer(motion + const Duration(milliseconds: 40), _seeDecor);
-    }
-  }
 
   /// Scrolls to what is worked on, if it is not between the bar on top and the
   /// tools at the foot.
-  void _seeDecor() {
-    if (!mounted || !_scroll.hasClients) return;
-    final decor = _decor!;
-    if (!decor.isOn.value) return;
+  @override
+  void seeDecor(DecorController decor) {
+    if (!_scroll.hasClients) return;
     final page = context.findRenderObject()! as RenderBox;
     final top = DuitTopAppBarSliver.extentOf(context);
     final bottom = page.size.height - MediaQuery.paddingOf(context).bottom;
@@ -235,7 +191,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> {
       final timing = _store.timing.value;
       final state = DutyNow.at(now, roster, timing: timing);
       final isWorkedOn =
-          _space.isPainting.value || (_decor?.isOn.value ?? false);
+          _space.isPainting.value || (decorating?.isOn.value ?? false);
       final folded = _store.cardFolded.value;
       return CustomScrollView(
         controller: _scroll,
