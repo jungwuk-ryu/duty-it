@@ -17,7 +17,7 @@ class ItemTray extends StatelessWidget {
     for (final idea in ideas) {
       if (idea.item == item) return idea.reason;
     }
-    if (!item.isLiving) return item.pack.label;
+    if (item case PackItem(isLiving: false)) return item.pack.label;
     return decor.isNurse ? '근무가 바뀌면 모습도 바뀌어요' : '일정에 따라 모습이 바뀌어요';
   }
 

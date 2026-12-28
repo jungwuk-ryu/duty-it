@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:flutter/material.dart';
@@ -42,18 +43,48 @@ class ItemPicture extends StatelessWidget {
       height: height,
       child: CustomPaint(
         painter: _ShadowPainter(shape, isNight: night),
-        child: Image.asset(
-          item.picture(pose, isNight: night),
-          width: width,
-          height: height,
-          fit: BoxFit.fill,
-          filterQuality: FilterQuality.medium,
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-        ),
+        child: switch (item) {
+          final PackItem item => Image.asset(
+            item.picture(pose, isNight: night),
+            width: width,
+            height: height,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+          ),
+          OwnItem(:final picture?) => OwnImage(
+            night ? picture.night : picture.day,
+            width: width,
+            height: height,
+          ),
+          OwnItem() => null,
+        },
       ),
     );
   }
+}
+
+/// A picture somebody made of a photo. One of a few large pixels keeps them.
+class OwnImage extends StatelessWidget {
+  const OwnImage(this.image, {super.key, this.width, this.height});
+
+  final ui.Image image;
+  final double? width;
+  final double? height;
+
+  static const _largePixels = 64;
+
+  @override
+  Widget build(BuildContext context) => RawImage(
+    image: image,
+    width: width,
+    height: height,
+    fit: BoxFit.fill,
+    filterQuality: image.width <= _largePixels && image.height <= _largePixels
+        ? FilterQuality.none
+        : FilterQuality.medium,
+  );
 }
 
 /// A soft shadow around where it touches the ground.

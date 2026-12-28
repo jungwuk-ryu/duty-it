@@ -2,32 +2,45 @@ import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
+import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/memory_box.dart';
+import '../../../helpers/own_pictures.dart';
 
 const _stripe = DecorTape(patternCode: 'stripe', days: 1);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late MemoryStorage storage;
   late DutyStore store;
+  late MemoryPictures files;
   late DecorBook book;
+  var now = DateTime(2026, 12, 8, 12);
 
   Future<void> open() async {
     final box = LocalBox.open(storage);
     await box.initStorage;
     store = DutyStore(box: box)..onInit();
-    book = DecorBook(store: store)..onInit();
+    book = DecorBook(
+      store: store,
+      pictures: PrivatePictures(files: files, line: FakePictureLine()),
+      now: () => now,
+    )..onInit();
   }
 
   setUp(() async {
     storage = MemoryStorage();
+    files = MemoryPictures();
+    now = DateTime(2026, 12, 8, 12);
     await open();
   });
 
@@ -255,5 +268,124 @@ void main() {
     expect(items(), {'12/24': 'tree'});
     // It is not this phone's to take back.
     expect(book.canUndo, isFalse);
+  });
+
+  group('an item made of a photo', () {
+    final cat = ownPicture(0x5A8C64);
+    final day = dutyDate('2026-12-10');
+
+    Future<String> make([String name = '고양이']) =>
+        book.addItem(cat, name: name, look: OwnLook.soft);
+
+    /// Waits for the pictures to come from the files.
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    test('is there with its picture, and still is tomorrow', () async {
+      final id = await make();
+      expect(id, matches(RegExp(r'^my[A-Za-z0-9]{12}$')));
+      expect(record(DutyCollection.myItems, id), {
+        'name': '고양이',
+        'look': 'so',
+        'image': hashOf(cat),
+        'madeAt': now.millisecondsSinceEpoch,
+      });
+      expect(decor().own[id]?.picture, isNotNull);
+      // It stands nowhere yet, which leaves nothing to take back.
+      expect(decor().items, isEmpty);
+      expect(book.canUndo, isFalse);
+      book.putItem(day, id);
+      expect(decor().itemOn(day)?.name, '고양이');
+
+      await store.records.save();
+      await open();
+      expect(files.kept, {hashOf(cat)});
+      await settle();
+      expect((decor().itemOn(day)! as OwnItem).picture, isNotNull);
+    });
+
+    test('comes in the order they were made', () async {
+      final first = await make('하나');
+      now = now.add(const Duration(minutes: 1));
+      final second = await make('둘');
+      expect(second, isNot(first));
+      expect(decor().own.values.map((item) => item.name), ['둘', '하나']);
+      // The same picture is kept once.
+      expect(files.files, hasLength(1));
+    });
+
+    test('leaves the days it stood on, for good', () async {
+      final id = await make();
+      final other = dutyDate('2026-12-11');
+      book
+        ..putItem(day, id)
+        ..putTape(day, _stripe)
+        ..putItem(other, 'heart')
+        ..putItem(dutyDate('2026-12-20'), id);
+      final item = decor().own[id]!;
+      expect(book.daysWith(item), 2);
+      expect(book.isOnlyHere(item), isFalse);
+      book.deleteItem(item);
+      expect(decor().own, isEmpty);
+      expect(items(), {'12/11': 'heart'});
+      expect(decor().tapes, hasLength(1));
+      expect(book.canUndo, isFalse);
+      expect(book.canRedo, isFalse);
+      // Nothing names the picture any more.
+      await store.records.save();
+      await open();
+      expect(files.files, isEmpty);
+    });
+
+    test('is none without room for its picture', () async {
+      files.isFull = true;
+      await expectLater(make(), throwsStateError);
+      expect(decor().own, isEmpty);
+    });
+
+    test('keeps the pictures where the records could not be read', () async {
+      await make();
+      await store.records.save();
+      storage.isReadable = false;
+      await open();
+      expect(files.files, hasLength(1));
+      expect(files.kept, isEmpty, reason: 'nobody asked again');
+    });
+  });
+
+  group('the picture beside the day', () {
+    final trip = DDay(date: dutyDate('2026-12-29'), name: '강릉 여행');
+    final sea = ownPicture(0x3377CC);
+
+    test('is put there and taken back like anything else', () async {
+      book.setDDay(trip);
+      await book.setDDayPicture(sea);
+      expect(decor().dDay?.image, hashOf(sea));
+      expect(decor().dDay?.picture, isNotNull);
+      expect(record(DutyCollection.dDays, 'main'), {
+        'date': '2026-12-29',
+        'name': '강릉 여행',
+        'image': hashOf(sea),
+      });
+      book.undo();
+      expect(decor().dDay, trip);
+      book.redo();
+      expect(decor().dDay?.picture, isNotNull);
+      // A look at the name leaves it alone.
+      book.setDDay(decor().dDay!.copyWith(name: '바다'), writing: true);
+      expect(decor().dDay?.picture, isNotNull);
+      book.setDDay(decor().dDay!.copyWith(image: () => null));
+      expect(decor().dDay?.image, isNull);
+      expect(decor().dDay?.picture, isNull);
+    });
+
+    test('needs a day to be beside', () async {
+      await book.setDDayPicture(sea);
+      expect(decor().dDay, isNull);
+      expect(book.canUndo, isFalse);
+    });
   });
 }

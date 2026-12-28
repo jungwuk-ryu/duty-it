@@ -108,14 +108,16 @@ class _DecorLayerState extends State<DecorLayer> {
       final held = _held;
       final lifted = held != null && held.isLifted ? held.from : null;
       Widget? itemOn(DateTime day) {
-        final id = standing[day];
-        final item = DecorItem.byId(id);
-        if (item == null) return null;
+        final item = _decor.itemOn(day);
+        // Nothing is to be seen before the picture is here.
+        if (item == null || item is OwnItem && item.picture == null) {
+          return null;
+        }
         return _item(
           day,
           item,
           isTouched: isOn && _decor.tool.value == DecorTool.item,
-          isNew: stood != null && stood[day] != id,
+          isNew: stood != null && stood[day] != item.id,
         );
       }
 

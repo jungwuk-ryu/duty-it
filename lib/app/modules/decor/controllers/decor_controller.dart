@@ -263,7 +263,7 @@ class DecorController extends GetxController {
 
   // ---------- Items ----------
 
-  DecorItem? itemOn(DateTime day) => DecorItem.byId(decor.items[day]);
+  DecorItem? itemOn(DateTime day) => decor.itemOn(day);
   DecorItem? get item => itemOn(day);
 
   /// Puts [next] on the day, or on another one. The one that stands there

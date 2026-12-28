@@ -1,6 +1,8 @@
 import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
+import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,11 +13,13 @@ DecorTape _tape(int days, [String text = '']) =>
 
 Decor _read({
   Map<String, Map<String, dynamic>> days = const {},
+  Map<String, Map<String, dynamic>> own = const {},
   Map<String, Map<String, dynamic>> months = const {},
   Map<String, dynamic>? settings,
   Map<String, dynamic>? dDay,
 }) => Decor.fromValues(
   days: days,
+  own: own,
   months: months,
   settings: settings,
   dDay: dDay,
@@ -57,6 +61,60 @@ void main() {
     expect(decor.isNight(isDark: false), isTrue);
     expect(decor.dDay, DDay(date: dutyDate('2026-12-29'), name: '강릉 여행'));
     expect(decor.isEmpty, isFalse);
+  });
+
+  test('has what was made of photos beside what comes with the app', () {
+    final decor = _read(
+      days: {
+        '2026-12-10': {'sticker': 'zz'},
+        '2026-12-11': {'sticker': 'myAAAAAAAAAA'},
+        // Thrown away on another phone.
+        '2026-12-12': {'sticker': 'myGONE'},
+      },
+      own: {
+        'myAAAAAAAAAA': {
+          'name': '고양이',
+          'look': 'so',
+          'image': 'aa',
+          'madeAt': 100,
+        },
+        'myBBBBBBBBBB': {
+          'name': '',
+          'look': 'clay',
+          'image': 'bb',
+          'madeAt': 200,
+        },
+        'myCCCCCCCCCC': {'name': '빈 것', 'look': 'px', 'madeAt': 300},
+      },
+    );
+    expect(decor.itemOn(dutyDate('2026-12-10')), DecorItem.moon);
+    final cat = decor.itemOn(dutyDate('2026-12-11'))! as OwnItem;
+    expect((cat.name, cat.look, cat.image), ('고양이', OwnLook.soft, 'aa'));
+    expect(cat.picture, isNull);
+    expect(decor.itemOn(dutyDate('2026-12-12')), isNull);
+    expect(decor.itemOn(dutyDate('2026-12-13')), isNull);
+    // The newest comes first, and one without a picture is none.
+    expect(decor.own.keys, ['myBBBBBBBBBB', 'myAAAAAAAAAA']);
+    expect(decor.itemsIn(DecorPack.own), decor.own.values);
+    expect(decor.own['myBBBBBBBBBB']!.name, OwnItem.nameless);
+    // A look of a later version is shown as it is.
+    expect(decor.own['myBBBBBBBBBB']!.look, isNull);
+    expect(cat.toValue(), {
+      'name': '고양이',
+      'look': 'so',
+      'image': 'aa',
+      'madeAt': 100,
+    });
+  });
+
+  test('is not decorated yet with an item that stands nowhere', () {
+    final decor = _read(
+      own: {
+        'myAAAAAAAAAA': {'name': '고양이', 'image': 'aa', 'madeAt': 100},
+      },
+    );
+    expect(decor.isEmpty, isTrue);
+    expect(decor, isNot(_read()));
   });
 
   test('takes what it does not know for nothing, and keeps its name', () {

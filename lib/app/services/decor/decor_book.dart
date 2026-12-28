@@ -1,14 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_ideas.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
+import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/random_id.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:get/get.dart';
 
 /// What records held, or are to hold: null for one that is not there.
@@ -19,12 +24,14 @@ typedef _Values = Map<DutyRecordKey, Map<String, dynamic>?>;
 /// Like the roster, it is made of records: here at once, with or without an
 /// account, and on its other phones as well.
 class DecorBook extends GetxService {
-  DecorBook({required this._store});
+  DecorBook({required this._store, this._pictures, this._now = DateTime.now});
 
   static DecorBook? get current =>
       Get.isRegistered<DecorBook>() ? Get.find<DecorBook>() : null;
 
   final DutyStore _store;
+  final PrivatePictures? _pictures;
+  final DateTime Function() _now;
 
   final decor = const Decor().obs;
 
@@ -46,8 +53,19 @@ class DecorBook extends GetxService {
     super.onInit();
     scenesMove.value = _store.box.read<bool>(_scenesMoveKey) ?? true;
     _read();
-    _changes = ever(_store.revision, (_) => _read());
+    _changes = everAll([_store.revision, ?_pictures?.revision], (_) => _read());
+    if (_store.isReadable) unawaited(_pictures?.keepOnly(_named));
   }
+
+  /// The pictures that something here is seen by.
+  Set<String> get _named => {
+    for (final collection in const [
+      DutyCollection.myItems,
+      DutyCollection.dDays,
+    ])
+      for (final value in _store.records.valuesOf(collection).values)
+        if (value[DutyCollection.image] case final String hash) hash,
+  };
 
   @override
   void onClose() {
@@ -59,6 +77,8 @@ class DecorBook extends GetxService {
     final records = _store.records;
     final next = Decor.fromValues(
       days: records.valuesOf(DutyCollection.decorDays),
+      own: records.valuesOf(DutyCollection.myItems),
+      pictureOf: (hash) => _pictures?.find(hash),
       months: records.valuesOf(DutyCollection.decorMonths),
       settings: records.find(DutyCollection.decorSettings, _main)?.value,
       dDay: records.find(DutyCollection.dDays, _main)?.value,
@@ -100,6 +120,57 @@ class DecorBook extends GetxService {
       _dayKey(to): {'sticker': items[from]},
       _dayKey(from): {'sticker': items[to]},
     });
+  }
+
+  // ---------- Items made of photos ----------
+
+  /// Keeps [file], the picture of an item somebody made, and returns the item's
+  /// id. It stands nowhere yet. Throws where the phone has no room for it.
+  Future<String> addItem(
+    Uint8List file, {
+    required String name,
+    required OwnLook look,
+  }) async {
+    final image = await _pictures!.keep(file);
+    final id = 'my${randomId(12)}';
+    final item = OwnItem(
+      id: id,
+      name: name,
+      look: look,
+      image: image,
+      madeAt: _now().millisecondsSinceEpoch,
+    );
+    _store.edit((records) {
+      records.create(DutyCollection.myItems, id, item.toValue());
+      return true;
+    });
+    return id;
+  }
+
+  /// How many days [item] stands on.
+  int daysWith(OwnItem item) =>
+      decor.value.items.values.where((id) => id == item.id).length;
+
+  /// Whether the account does not take [item], as where there is no place left
+  /// for it.
+  bool isOnlyHere(OwnItem item) =>
+      _store.records.isTurnedDown(DutyCollection.myItems, item.id);
+
+  /// Throws [item] away for good, and off the days it stands on. No step back
+  /// leads past that.
+  void deleteItem(OwnItem item) {
+    _store.edit((records) {
+      for (final MapEntry(key: day, value: id) in decor.value.items.entries) {
+        if (id != item.id) continue;
+        final (:collection, :key) = _dayKey(day);
+        records.edit(collection, key, const {
+          'sticker': null,
+        }, initial: const {});
+      }
+      records.delete(DutyCollection.myItems, item.id);
+      return true;
+    });
+    forgetSteps();
   }
 
   // ---------- Tapes ----------
@@ -165,6 +236,14 @@ class DecorBook extends GetxService {
   void setDDay(DDay? dDay, {bool writing = false}) => _change({
     _dDay: dDay == null ? null : Decor.dDayValue(dDay),
   }, writing: writing ? 'dDay' : null);
+
+  /// Has [file] beside the day. Throws where the phone has no room for it.
+  Future<void> setDDayPicture(Uint8List file) async {
+    final image = await _pictures!.keep(file);
+    if (decor.value.dDay case final dDay?) {
+      setDDay(dDay.copyWith(image: () => image));
+    }
+  }
 
   // ---------- Steps back ----------
 

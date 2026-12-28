@@ -66,6 +66,7 @@ enum DutyCollection {
   ),
   decorMonths('decorMonths', ['title', 'titlePattern']),
   decorSettings('decorSettings', ['paper', 'paperLight', 'handwriting']),
+  myItems('myItems', ['name', 'look', 'image', 'madeAt']),
   dDays(
     'dDays',
     ['date', 'name', 'image'],
@@ -75,6 +76,9 @@ enum DutyCollection {
   );
 
   const DutyCollection(this.code, this.fields, {this.setTogether = const []});
+
+  /// The field that names a picture by its hash, in the kinds that have one.
+  static const image = 'image';
 
   final String code;
   final List<String> fields;
@@ -314,6 +318,11 @@ class DutyRecords {
   };
 
   Future<void> save() => _box.save();
+
+  /// Whether the account does not take this record, so that it is on this phone
+  /// alone.
+  bool isTurnedDown(DutyCollection collection, String key) =>
+      _rejected.contains((collection: collection, key: key));
 
   /// Whether the account has something to hear about.
   bool get hasUnsent => _unsent.isNotEmpty;
