@@ -1,0 +1,206 @@
+import 'dart:typed_data';
+
+import 'package:duty_it/app/core/duty/capture/capture_image.dart';
+import 'package:duty_it/app/core/duty/capture/capture_names.dart';
+import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
+import 'package:duty_it/app/core/duty/capture/ward_table.dart';
+import 'package:duty_it/app/services/duty/capture_service.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/drawn_calendar.dart';
+import '../../../helpers/drawn_roster.dart';
+
+/// What twelve people do in a month of [days], no two of them the same.
+List<String> ward(int days, {String cycle = 'DDEENNOODDEOONNOODDDEEOOVO'}) => [
+  for (var row = 0; row < 12; row++)
+    [for (var day = 0; day < days; day++) cycle[(row * 5 + day) % cycle.length]]
+        .join(),
+];
+
+Matcher _beginsOn(int weekday) =>
+    predicate<DateTime>((first) => first.weekday == weekday);
+
+Uint8List _pixels(List<int> values) => Uint8List.fromList([
+  for (final value in values) ...[value, 0, 0, 255],
+]);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(DrawnCalendar.loadFont);
+
+  final service = CaptureService(fonts: [FontFamily.pretendard]);
+  final now = DateTime.utc(2026, 12, 28);
+
+  Future<WardTable?> read(DrawnRoster roster) async => service.readTable(
+    await roster.toPng(),
+    meanings: CaptureMeaning.usual,
+    now: now,
+  );
+
+  /// The duty each day of a reading stands for, a dot for none.
+  String asRead(CaptureReading reading) => [
+    for (final day in reading.days)
+      day.mark == null
+          ? '.'
+          : reading.guesses[day.mark!]?.meaning.typeId ?? '?',
+  ].join();
+
+  /// The days of a reading somebody has to look at.
+  List<int> unsureIn(CaptureReading reading) => [
+    for (final day in reading.days)
+      if (day.isUnsure) day.cell.day,
+  ];
+
+  for (final look in RosterLook.values) {
+    test('reads the row of everyone on a ${look.name}', () async {
+      final rows = ward(31);
+      final table = await read(
+        DrawnRoster(2027, 1, rows, look: look, title: '2027년 1월 근무표'),
+      );
+      expect(table, isNotNull);
+      expect(table!.rows, hasLength(12));
+      expect(table.months.first, DateTime.utc(2027));
+      expect(table.isMonthWritten, isTrue);
+      expect((table.length, table.shown), (31, 31));
+      for (final (index, row) in table.rows.indexed) {
+        final (:reading, picture: _) = table.monthOf(row);
+        expect(asRead(reading), rows[index], reason: 'row $index');
+        expect(unsureIn(reading), isEmpty, reason: 'row $index');
+        expect(
+          table.guessesOf(row).map((guess) => guess?.meaning.typeId).join(),
+          rows[index],
+        );
+      }
+    });
+  }
+
+  test('reads the Korean words for the duties', () async {
+    final rows = ward(30);
+    final table = await read(
+      DrawnRoster(
+        2026,
+        11,
+        rows,
+        words: DrawnCalendar.syllables,
+        title: '11월 근무표',
+      ),
+    );
+    expect(table!.months.first, DateTime.utc(2026, 11));
+    for (final (index, row) in table.rows.indexed) {
+      expect(asRead(table.monthOf(row).reading), rows[index]);
+    }
+  });
+
+  test('takes a photo from any side', () async {
+    final rows = ward(31);
+    for (final quarters in [1, 2, 3]) {
+      final table = await read(DrawnRoster(2027, 1, rows, quarters: quarters));
+      expect(table, isNotNull, reason: '$quarters quarters');
+      expect(
+        [for (final row in table!.rows) asRead(table.monthOf(row).reading)],
+        rows,
+        reason: '$quarters quarters',
+      );
+    }
+  });
+
+  test('asks which month it is unless the photo says so', () async {
+    final untitled = await read(DrawnRoster(2027, 1, ward(31)));
+    // The 1st is a Friday, so the days of the week tell which it may be.
+    expect(untitled!.months.first, DateTime.utc(2027));
+    expect(untitled.isMonthWritten, isFalse);
+    expect(untitled.months, everyElement(_beginsOn(DateTime.friday)));
+
+    // Those cannot be right both.
+    final wrong = await read(
+      DrawnRoster(2027, 1, ward(31), title: '2026년 3월 근무표'),
+    );
+    expect(wrong!.isMonthWritten, isFalse);
+  });
+
+  test('reads a roster with nothing but numbers over the days', () async {
+    final rows = ward(30);
+    final table = await read(
+      DrawnRoster(2026, 11, rows, hasWeekdays: false, title: '2026년 11월'),
+    );
+    expect(table!.length, 30);
+    expect(asRead(table.monthOf(table.rows.first).reading), rows.first);
+  });
+
+  test('asks about a day that is struck out', () async {
+    final rows = ward(31);
+    final table = await read(
+      DrawnRoster(2027, 1, rows, title: '2027년 1월', struck: const {(2, 9)}),
+    );
+    final (:reading, picture: _) = table!.monthOf(table.rows[2]);
+    expect(unsureIn(reading), contains(9));
+    expect(unsureIn(reading).length, lessThan(3));
+    expect(unsureIn(table.monthOf(table.rows[3]).reading), isEmpty);
+  });
+
+  test('leaves empty days empty, and a row without anybody out', () async {
+    final rows = [
+      for (final (index, duties) in ward(31).indexed)
+        index == 5 ? '.' * 31 : duties.replaceAll('O', '.'),
+    ];
+    final table = await read(DrawnRoster(2027, 1, rows, title: '2027년 1월'));
+    expect(table!.rows, hasLength(11));
+    expect(asRead(table.monthOf(table.rows[5]).reading), rows[6]);
+  });
+
+  test('cuts one row out, laid out in weeks', () async {
+    final table = await read(DrawnRoster(2027, 1, ward(31)));
+    final (:reading, :picture) = table!.monthOf(table.rows[4]);
+    expect(picture.width, CaptureImage.captureWidth);
+    // From a Friday on, 31 days take six weeks.
+    final area = reading.area;
+    expect(area.height, picture.height);
+    final [first, second, third, ...] = reading.days;
+    expect(first.cell.box.left / area.width, closeTo(5 / 7, .01));
+    expect(second.cell.box.top, first.cell.box.top);
+    expect(third.cell.box.left, 0);
+    expect(reading.days.last.cell.box.bottom, picture.height);
+    for (final day in reading.days) {
+      expect(day.box!.left, greaterThanOrEqualTo(day.cell.box.left));
+      expect(day.box!.bottom, lessThanOrEqualTo(day.cell.box.bottom));
+    }
+
+    final image = await service.show(picture);
+    expect((image.width, image.height), (picture.width, picture.height));
+    image.dispose();
+  });
+
+  test('finds no roster where there is none', () async {
+    for (final picture in [
+      await drawSomethingElse(),
+      await DrawnCalendar(2026, 12, 'D' * 31).toPng(),
+    ]) {
+      expect(
+        await service.readTable(
+          picture,
+          meanings: CaptureMeaning.usual,
+          now: now,
+        ),
+        isNull,
+      );
+    }
+  });
+
+  test('turns a picture by quarters', () {
+    final picture = CaptureImage(
+      // Two rows of three, each pixel its number.
+      _pixels([1, 2, 3, 4, 5, 6]),
+      width: 3,
+      height: 2,
+    );
+    List<int> numbers(CaptureImage image) => [
+      for (var at = 0; at < image.bytes.length; at += 4) image.bytes[at],
+    ];
+    expect(numbers(picture.turned(0)), [1, 2, 3, 4, 5, 6]);
+    expect(numbers(picture.turned(1)), [4, 1, 5, 2, 6, 3]);
+    expect(numbers(picture.turned(2)), [6, 5, 4, 3, 2, 1]);
+    expect(numbers(picture.turned(3)), [3, 6, 2, 5, 1, 4]);
+    expect((picture.turned(1).width, picture.turned(1).height), (2, 3));
+  });
+}

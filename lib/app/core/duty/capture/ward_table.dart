@@ -94,7 +94,44 @@ class WardTable {
   /// How wide a column is made to be read.
   static const _unit = 48;
 
-  /// Null where no such table is found. [now] helps to tell which month it is.
+  /// The roster on [photo], whichever way up that is. Null where there is none.
+  /// [now] helps to tell which month it is.
+  static WardTable? find(
+    CaptureImage photo,
+    CaptureGlyphs glyphs,
+    List<CaptureMeaning> meanings, {
+    required DateTime now,
+  }) {
+    WardTable? best;
+    // A phone that lay flat over the paper may have taken it from the side.
+    for (final quarters in const [0, 1, 3, 2]) {
+      final turned = photo.turned(quarters);
+      final table = read(
+        turned.width == photoWidth
+            ? turned
+            : CaptureImage.fit(
+                turned.bytes,
+                width: turned.width,
+                height: turned.height,
+                columns: photoWidth,
+              ),
+        glyphs,
+        meanings,
+        now: now,
+      );
+      if (table == null) continue;
+      // Numbers that stand on their heads still look a little like dates.
+      if (table._header.score >= _upright) return table;
+      if (table._header.score > (best?._header.score ?? 0)) best = table;
+    }
+    return best;
+  }
+
+  /// How much its dates look like dates when a photo surely is the right way
+  /// up.
+  static const _upright = .66;
+
+  /// The roster on [photo], which is [photoWidth] wide and the right way up.
   static WardTable? read(
     CaptureImage photo,
     CaptureGlyphs glyphs,
@@ -330,6 +367,12 @@ class WardTable {
   }
 
   CaptureGuess? _guessOf(TableMark mark) => _guesses[_marks[mark]!].guess;
+
+  /// What each day of [row] seems to say. Null for one with nothing on it, or
+  /// that says nothing known.
+  List<CaptureGuess?> guessesOf(WardRow row) => [
+    for (final cell in row._cells) cell == null ? null : _guessOf(cell.mark),
+  ];
 
   // ---------- One row ----------
 

@@ -138,6 +138,25 @@ class CaptureImage {
   final int width;
   final int height;
 
+  /// The picture turned to the right by [quarters] of a whole turn.
+  CaptureImage turned(int quarters) {
+    if (quarters % 4 == 0) return this;
+    final from = Uint32List.sublistView(bytes);
+    final to = Uint32List(from.length);
+    final (wide, high) = quarters.isOdd ? (height, width) : (width, height);
+    for (var y = 0, at = 0; y < high; y++) {
+      for (var x = 0; x < wide; x++, at++) {
+        final (u, v) = switch (quarters % 4) {
+          1 => (y, height - 1 - x),
+          2 => (width - 1 - x, height - 1 - y),
+          _ => (width - 1 - y, x),
+        };
+        to[at] = from[v * width + u];
+      }
+    }
+    return CaptureImage(Uint8List.sublistView(to), width: wide, height: high);
+  }
+
   /// How much the pixel at byte [at] stands out from [ground]: the furthest of
   /// its three parts.
   double contrastAt(int at, CaptureColor ground) {

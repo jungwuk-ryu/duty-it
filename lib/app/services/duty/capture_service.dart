@@ -5,11 +5,13 @@ import 'package:duty_it/app/core/duty/capture/capture_glyphs.dart';
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
+import 'package:duty_it/app/core/duty/capture/ward_table.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/foundation.dart';
 
-/// Reads months off pictures of calendars. All of it happens on this phone: a
-/// picture is opened, read and forgotten, and nothing of it is sent anywhere.
+/// Reads months off pictures of calendars and rosters. All of it happens on
+/// this phone: a picture is opened, read and forgotten, and nothing of it is
+/// sent anywhere.
 class CaptureService {
   CaptureService({List<String?>? fonts}) : _fonts = fonts ?? _usualFonts;
 
@@ -43,7 +45,12 @@ class CaptureService {
     required List<CaptureMeaning> meanings,
     required DateTime now,
   }) async {
-    final (pixels, width, height) = await _open(encoded);
+    // The reader makes it smaller itself, but a photo need not be opened whole
+    // for that.
+    final (pixels, width, height) = await _open(
+      encoded,
+      CaptureImage.captureWidth * 2,
+    );
     final glyphs = await _glyphsFor(CaptureReader.wordsFor(meanings));
     return compute(
       (pixels) => CaptureReader(glyphs, meanings).read(
@@ -55,10 +62,52 @@ class CaptureService {
     );
   }
 
-  static Future<(Uint8List, int, int)> _open(Uint8List encoded) async {
-    // The reader makes it smaller itself, but a photo need not be opened whole
-    // for that.
-    final image = await _decode(encoded, CaptureImage.captureWidth * 2);
+  /// The roster of a ward on [encoded], a photo or a capture of one. Null where
+  /// none is found on it. Throws where it is no picture.
+  Future<WardTable?> readTable(
+    Uint8List encoded, {
+    required List<CaptureMeaning> meanings,
+    required DateTime now,
+  }) async {
+    final (pixels, width, height) = await _open(encoded, WardTable.photoWidth);
+    final glyphs = await _glyphsFor(WardTable.wordsFor(meanings));
+    return compute(
+      (pixels) => WardTable.find(
+        CaptureImage.fit(
+          pixels,
+          width: width,
+          height: height,
+          columns: WardTable.photoWidth,
+        ),
+        glyphs,
+        meanings,
+        now: now,
+      ),
+      pixels,
+      debugLabel: 'roster',
+    );
+  }
+
+  /// A picture the reader made, to be shown.
+  Future<ui.Image> show(CaptureImage picture) async {
+    final descriptor = ui.ImageDescriptor.raw(
+      await ui.ImmutableBuffer.fromUint8List(picture.bytes),
+      width: picture.width,
+      height: picture.height,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
+    final codec = await descriptor.instantiateCodec();
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    descriptor.dispose();
+    return frame.image;
+  }
+
+  static Future<(Uint8List, int, int)> _open(
+    Uint8List encoded,
+    int mostWidth,
+  ) async {
+    final image = await _decode(encoded, mostWidth);
     final data = await image.toByteData();
     final (width, height) = (image.width, image.height);
     image.dispose();
