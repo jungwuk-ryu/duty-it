@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
@@ -141,6 +142,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DutyAddSheet), findsNothing);
       expect(duty.space.isPainting.value, isTrue);
+    });
+
+    testWidgets('asks for days off in the first month not announced', (
+      tester,
+    ) async {
+      final january = DutyRoster.daysOf(dutyDate('2027-01-01')).toList();
+      for (final (known, row) in [
+        (<DateTime>[], '1월 희망 오프 고르기'),
+        // Those of a training are known long before the rest.
+        ([january[13], january[14]], '1월 희망 오프 고르기'),
+        (january, '2월 희망 오프 고르기'),
+      ]) {
+        final duty = await DutySpaceFixture.open();
+        duty.store.setDuties({for (final day in known) day: 'T'});
+        await open(
+          tester,
+          (context) => DutyAddSheet.show(
+            context,
+            visit: const AssistantVisit(screen: 'CALENDAR'),
+          ),
+        );
+        expect(find.text(row), findsOneWidget, reason: '${known.length} days');
+        await tester.pumpWidget(const SizedBox());
+        closeDutySpace();
+      }
     });
 
     testWidgets('leads to the sheets, in the place of its own', (tester) async {

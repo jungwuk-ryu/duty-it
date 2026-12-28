@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
@@ -36,7 +37,12 @@ class DutyAddSheet extends StatelessWidget {
     final assistant = AssistantService.current;
     final page = Navigator.of(context).context;
     final now = space.readNow();
-    final next = DateTime.utc(now.year, now.month + 1);
+    final roster = Get.find<DutyStore>().roster.value;
+    // The first month to come the ward has not announced yet.
+    var next = DateTime.utc(now.year, now.month + 1);
+    while (DutyMonthSummary.of(roster, next).isStarted) {
+      next = DateTime.utc(next.year, next.month + 1);
+    }
 
     /// Closes this sheet, then does [action].
     Widget row(IconData icon, String title, String note, VoidCallback action) =>
