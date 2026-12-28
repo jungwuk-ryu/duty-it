@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -297,6 +298,7 @@ void main() {
         Calendar(id: 'hidden', name: '숨김', readOnly: false, hidden: true),
         Calendar(id: 'work', name: '업무', readOnly: false),
         Calendar(id: 'primary', name: '기본', readOnly: false, isPrimary: true),
+        Calendar(id: 'duties', name: '듀잇 근무', readOnly: false),
       ];
     expect(
       (await CalendarService(
@@ -304,5 +306,25 @@ void main() {
       ).getWritableCalendars()).map((c) => c.id),
       ['primary', 'work'],
     );
+  });
+
+  test('the duties the app wrote are no appointments', () async {
+    final plugin = FakeDeviceCalendar();
+    for (final (title, description) in [
+      ('나이트', DutyEntry.note),
+      ('회식', null),
+      ('엄마 생신', '케이크 찾기'),
+    ]) {
+      await plugin.createEvent(
+        calendarId: 'duties',
+        title: title,
+        startDate: DateTime(2026, 12, 9, 18),
+        endDate: DateTime(2026, 12, 9, 20),
+        description: description,
+      );
+    }
+    final events = await CalendarService(plugin: plugin)
+        .retrieveEvents(DateTime(2026, 12), DateTime(2027));
+    expect(events.map((event) => event.title), ['회식', '엄마 생신']);
   });
 }

@@ -20,6 +20,14 @@ abstract final class DutyWords {
       ? '${clock(type.startMinute!)}–${clock(type.endMinute!)}'
       : null;
 
+  /// `23–07`, or `06:30–15:00` where it is not on the hour.
+  static String? shortHours(DutyType type) {
+    if (!type.hasTimes) return null;
+    final (start, end) = (type.startMinute!, type.endMinute!);
+    if (start % 60 != 0 || end % 60 != 0) return hours(type);
+    return '${_two(start ~/ 60 % 24)}–${_two(end ~/ 60 % 24)}';
+  }
+
   /// What a duty comes to in a line: its hours, or what a day off costs.
   static String about(DutyType type) => switch (type.kind) {
     DutyKind.unknown => '무슨 근무인지 아직 몰라요',

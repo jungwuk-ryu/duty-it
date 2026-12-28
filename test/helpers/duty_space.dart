@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
@@ -24,6 +25,7 @@ import 'package:get/get.dart';
 import 'duty_account.dart';
 import 'duty_rosters.dart';
 import 'fake_app_settings.dart';
+import 'fake_device_calendar.dart';
 import 'fake_firebase_auth.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
@@ -133,6 +135,10 @@ class DutySpaceFixture {
   late final DutySpaceController space;
   late final FakeMonths calendar;
   final phoneCalendar = FakePhoneCalendar();
+
+  /// The phone the duties can be written into, by [duties].
+  final phone = FakeDeviceCalendar();
+  late final DutyPhoneCalendar duties;
   final tabs = FakeTabs();
   final settings = FakeAppSettings();
 
@@ -184,6 +190,13 @@ class DutySpaceFixture {
         ),
       );
     }
+    fixture.duties = Get.put(
+      DutyPhoneCalendar(
+        store: fixture.store,
+        plugin: fixture.phone,
+        now: clock,
+      ),
+    );
     fixture.space = Get.put(DutySpaceController(clock: clock));
     return fixture;
   }

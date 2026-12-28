@@ -1,4 +1,5 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -43,9 +44,11 @@ class CalendarService extends GetxService {
     return _plugin.listCalendars();
   }
 
+  /// Those one can save something to. The one for duties holds nothing else.
   Future<List<Calendar>> getWritableCalendars() async {
     final calendars = (await _plugin.listCalendars())
         .where((calendar) => !calendar.readOnly && !calendar.hidden)
+        .where((calendar) => calendar.name != DutyEntry.calendarName)
         .toList();
     calendars.sort((a, b) {
       if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
@@ -167,9 +170,14 @@ class CalendarService extends GetxService {
     }
   }
 
+  /// What somebody has in their calendars. The duties the app put there itself
+  /// are not among it: the roster shows them already.
   Future<List<Event>> retrieveEvents(DateTime start, DateTime end) async {
     if (kIsWeb) return [];
-    return _plugin.listEvents(start, end);
+    return [
+      for (final event in await _plugin.listEvents(start, end))
+        if (!DutyEntry.wrote(event.description)) event,
+    ];
   }
 
   String? _registration(String id, {required bool strict}) {

@@ -12,6 +12,8 @@ void main() {
     expect(DutyWords.clock(25 * 60 + 5), '01:05');
     expect(DutyWords.hours(DutyType.builtInById['N']!), '23:00–07:00');
     expect(DutyWords.hours(DutyType.builtInById['O']!), isNull);
+    expect(DutyWords.shortHours(DutyType.builtInById['N']!), '23–07');
+    expect(DutyWords.shortHours(DutyType.builtInById['O']!), isNull);
     expect(DutyWords.length(0), '0분');
     expect(DutyWords.length(50), '50분');
     expect(DutyWords.length(120), '2시간');
