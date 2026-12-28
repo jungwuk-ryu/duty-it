@@ -14,12 +14,12 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_agenda.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/call_out_section.dart';
+import 'package:duty_it/app/modules/duty/widgets/check_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
-import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -262,7 +262,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
           ),
       ],
     );
-    yield _CheckRow(
+    yield CheckRow(
       icon: Icons.restaurant_rounded,
       title: '식사를 못 했어요',
       isOn: record.mealSkipped,
@@ -515,82 +515,6 @@ class _TextAction extends StatelessWidget {
   );
 }
 
-/// Something that either was or was not so.
-class _CheckRow extends StatelessWidget {
-  const _CheckRow({
-    required this.icon,
-    required this.title,
-    required this.isOn,
-    required this.onTap,
-    this.note,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? note;
-  final bool isOn;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return MergeSemantics(
-      child: Semantics(
-        toggled: isOn,
-        enabled: true,
-        child: SettingsInkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: isOn ? colors.accent : colors.muted,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: colors.text,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          height: 1.4,
-                        ),
-                      ),
-                      if (note case final note?)
-                        Text(
-                          note,
-                          style: TextStyle(
-                            color: colors.muted,
-                            fontSize: 13,
-                            height: 1.45,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  isOn
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  size: 24,
-                  color: isOn ? colors.accent : colors.disabled,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _WishRow extends StatelessWidget {
   const _WishRow({
     required this.type,
@@ -607,7 +531,7 @@ class _WishRow extends StatelessWidget {
     final type = this.type;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: _CheckRow(
+      child: CheckRow(
         icon: wished ? Icons.favorite_rounded : Icons.favorite_border_rounded,
         title: '희망 오프',
         note: switch (type) {

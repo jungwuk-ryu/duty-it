@@ -7,7 +7,7 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
-import 'package:flutter/gestures.dart';
+import 'package:duty_it/app/widgets/eager_pan_recognizer.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -245,8 +245,8 @@ class _DutyBrushState extends State<_DutyBrush> {
     behavior: HitTestBehavior.opaque,
     excludeFromSemantics: true,
     gestures: {
-      _TouchRecognizer: GestureRecognizerFactoryWithHandlers<_TouchRecognizer>(
-        _TouchRecognizer.new,
+      EagerPanRecognizer: GestureRecognizerFactoryWithHandlers<EagerPanRecognizer>(
+        EagerPanRecognizer.new,
         (recognizer) => recognizer
           ..onDown = _start
           ..onUpdate = _move
@@ -256,14 +256,4 @@ class _DutyBrushState extends State<_DutyBrush> {
     },
     child: widget.child,
   );
-}
-
-/// Takes the finger from the first touch, before the page can scroll away
-/// under it.
-class _TouchRecognizer extends PanGestureRecognizer {
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
 }
