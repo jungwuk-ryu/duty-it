@@ -13,14 +13,41 @@ import 'package:duty_it/app/services/duty/sign_memory.dart';
 /// Picks as many pictures as [picks] says, one entry for each time it is asked.
 /// Each picture is nothing but its number.
 class FakePicker implements PicturePicker {
-  FakePicker([this.picks = const [1]]);
+  FakePicker([
+    this.picks = const [1],
+    this.hasCamera = false,
+    this.isRefused = false,
+  ]);
 
   final List<int> picks;
+  final bool hasCamera;
+
+  /// Whether the camera is there, but not for this app.
+  final bool isRefused;
   int asked = 0;
+  int taken = 0;
+
+  /// How many could be picked the last time.
+  int? most;
   bool forgot = false;
 
   @override
   Future<List<PictureLoader>> pick({int most = PicturePicker.most}) async {
+    this.most = most;
+    return _next();
+  }
+
+  @override
+  Future<bool> get canTake async => hasCamera;
+
+  @override
+  Future<List<PictureLoader>> take() async {
+    if (isRefused) throw const CameraRefused();
+    taken++;
+    return _next();
+  }
+
+  List<PictureLoader> _next() {
     final count = picks[asked++];
     return [
       for (var index = 0; index < count; index++)

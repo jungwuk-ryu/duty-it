@@ -66,6 +66,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Where the phone's camera puts the photo of a roster until it is read. -->
+        <provider
+            android:name=".PictureFiles"
+            android:authorities="${applicationId}.pictures"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/picture_files" />
+        </provider>
+
         <!-- Home-screen widgets. Renaming one takes it off every home screen that has it. -->
         <receiver
             android:name=".widgets.DuitScheduleWidget"

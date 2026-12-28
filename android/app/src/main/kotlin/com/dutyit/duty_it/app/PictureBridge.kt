@@ -2,40 +2,58 @@ package com.dutyit.app
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ext.SdkExtensions
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import kotlin.concurrent.thread
 
+/** Where the phone's camera puts a photo for the app, and nobody else can look. */
+class PictureFiles : FileProvider(R.xml.picture_files)
+
 /**
- * Lets people pick pictures of the calendar they used until now, over `com.dutyit.app/pictures`.
- * The phone's own picker shows them their library and hands over only what they pick, so the app
- * asks for no permission. Nothing is written to a file.
+ * Lets people pick pictures of the roster they have now, or take one, over
+ * `com.dutyit.app/pictures`. The phone's own picker shows them their library and hands over only
+ * what they pick, and its own camera app takes the photo, so the app asks for no permission. Only
+ * a photo taken here is a file for a moment: it is gone once it was read.
  */
 internal class PictureBridge(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private val main = Handler(Looper.getMainLooper())
 
-    /** What was picked last, until the app has read it. */
+    /** What was picked or taken last, until the app has read it. */
     private var picked = emptyList<Uri>()
     private var most = 1
     private var answer: MethodChannel.Result? = null
 
-    fun attach(messenger: BinaryMessenger) =
+    private val photo get() = File(File(activity.cacheDir, "rosters"), "photo.jpg")
+
+    fun attach(messenger: BinaryMessenger) {
         MethodChannel(messenger, "com.dutyit.app/pictures").setMethodCallHandler(this)
+        // The phone may have closed the app before it could do so.
+        thread { photo.delete() }
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "pick" -> pick(call.arguments() ?: 1, result)
+            "canTake" -> result.success(
+                activity.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY),
+            )
+            "take" -> take(result)
             "read" -> read(call.arguments() ?: 0, result)
             "forget" -> {
                 picked = emptyList()
+                photo.delete()
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -48,7 +66,7 @@ internal class PictureBridge(private val activity: Activity) : MethodChannel.Met
         this.most = most
         answer = result
         try {
-            activity.startActivityForResult(request(most), REQUEST)
+            activity.startActivityForResult(request(most), PICK)
         } catch (_: ActivityNotFoundException) {
             finish(emptyList())
         }
@@ -75,13 +93,42 @@ internal class PictureBridge(private val activity: Activity) : MethodChannel.Met
         }
     }
 
-    /** Returns whether the answer was one to [pick]. */
+    /** Answers 1 with a photo that was taken now, and 0 when the person left the camera. */
+    private fun take(result: MethodChannel.Result) {
+        if (answer != null) return result.success(0)
+        photo.parentFile?.mkdirs()
+        photo.delete()
+        most = 1
+        answer = result
+        try {
+            activity.startActivityForResult(
+                Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                    .putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+                    // Lets the camera, and only it, write there.
+                    .addFlags(
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                    .apply { clipData = ClipData.newRawUri(null, photoUri) },
+                TAKE,
+            )
+        } catch (error: ActivityNotFoundException) {
+            answer = null
+            result.error("failed", error.message, null)
+        }
+    }
+
+    private val photoUri
+        get() = FileProvider.getUriForFile(activity, "${activity.packageName}.pictures", photo)
+
+    /** Returns whether the answer was one to [pick] or [take]. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode != REQUEST) return false
+        if (requestCode != PICK && requestCode != TAKE) return false
         val clip = data?.clipData
         finish(
             when {
                 resultCode != Activity.RESULT_OK -> emptyList()
+                requestCode == TAKE -> listOfNotNull(photoUri.takeIf { photo.length() > 0 })
                 clip != null -> List(clip.itemCount) { clip.getItemAt(it).uri }
                 else -> listOfNotNull(data?.data)
             },
@@ -111,6 +158,7 @@ internal class PictureBridge(private val activity: Activity) : MethodChannel.Met
     }
 
     private companion object {
-        const val REQUEST = 0x4455
+        const val PICK = 0x4455
+        const val TAKE = 0x4456
     }
 }

@@ -43,4 +43,31 @@ void main() {
     expect(await picker.pick(most: 1), isEmpty);
     expect(calls, [('pick', 1)]);
   });
+
+  test('takes a photo where there is a camera', () async {
+    answer(
+      (call) => switch (call.method) {
+        'canTake' => true,
+        'take' => 1,
+        'read' => Uint8List.fromList([9]),
+        _ => null,
+      },
+    );
+    expect(await picker.canTake, isTrue);
+    final [load] = await picker.take();
+    expect(await load(), [9]);
+    expect(calls, [('canTake', null), ('take', null), ('read', 0)]);
+  });
+
+  test('says when the camera is not for the app', () async {
+    answer((call) => throw PlatformException(code: 'refused'));
+    await expectLater(picker.take, throwsA(isA<CameraRefused>()));
+    answer((call) => throw PlatformException(code: 'failed'));
+    await expectLater(picker.take, throwsA(isA<PlatformException>()));
+  });
+
+  test('knows of no camera unless the phone says so', () async {
+    answer((call) => null);
+    expect(await picker.canTake, isFalse);
+  });
 }

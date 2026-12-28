@@ -1,15 +1,18 @@
+import AVFoundation
 import Flutter
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
+import VisionKit
 
-/// Lets people pick pictures of the calendar they used until now, over `com.dutyit.app/pictures`.
-/// The system's own picker shows them their library and hands over only what they pick, so the app
-/// asks for no permission. Nothing is written to a file.
+/// Lets people pick pictures of the roster they have now, or take one, over
+/// `com.dutyit.app/pictures`. The system's own picker shows them their library and hands over only
+/// what they pick, so the app asks for no permission but the one for the camera, and for that only
+/// once somebody wants to take a photo. Nothing is written to a file.
 final class DuitPictures: NSObject {
   private static let shared = DuitPictures()
 
-  /// What was picked last, until the app has read it.
+  /// What was picked or taken last, until the app has read it.
   private var picked: [NSItemProvider] = []
   private var answer: FlutterResult?
 
@@ -22,6 +25,10 @@ final class DuitPictures: NSObject {
     switch call.method {
     case "pick":
       pick(most: call.arguments as? Int ?? 1, result)
+    case "canTake":
+      result(VNDocumentCameraViewController.isSupported)
+    case "take":
+      take(result)
     case "read":
       read(call.arguments as? Int ?? 0, result)
     case "forget":
@@ -45,6 +52,23 @@ final class DuitPictures: NSObject {
     picker.presentationController?.delegate = self
     answer = result
     screen.present(picker, animated: true)
+  }
+
+  /// Answers 1 with a photo that was taken now, and 0 when the person left the camera. The camera
+  /// is the one for documents: it finds the sheet by itself and lays it straight.
+  private func take(_ result: @escaping FlutterResult) {
+    AVCaptureDevice.requestAccess(for: .video) { isAllowed in
+      DispatchQueue.main.async {
+        guard isAllowed else {
+          return result(FlutterError(code: "refused", message: nil, details: nil))
+        }
+        guard self.answer == nil, let screen = Self.frontmost else { return result(0) }
+        let camera = VNDocumentCameraViewController()
+        camera.delegate = self
+        self.answer = result
+        screen.present(camera, animated: true)
+      }
+    }
   }
 
   private func finish(_ providers: [NSItemProvider]) {
@@ -81,5 +105,38 @@ extension DuitPictures: PHPickerViewControllerDelegate, UIAdaptivePresentationCo
   /// Swiped away.
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     finish([])
+  }
+}
+
+extension DuitPictures: VNDocumentCameraViewControllerDelegate {
+  /// A roster is one sheet, so only the first page counts.
+  func documentCameraViewController(
+    _ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan
+  ) {
+    controller.dismiss(animated: true)
+    guard scan.pageCount > 0 else { return finish([]) }
+    let page = scan.imageOfPage(at: 0)
+    let provider = NSItemProvider()
+    provider.registerDataRepresentation(
+      forTypeIdentifier: UTType.jpeg.identifier, visibility: .ownProcess
+    ) { done in
+      done(page.jpegData(compressionQuality: 0.92), nil)
+      return nil
+    }
+    finish([provider])
+  }
+
+  func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+    controller.dismiss(animated: true)
+    finish([])
+  }
+
+  func documentCameraViewController(
+    _ controller: VNDocumentCameraViewController, didFailWithError error: Error
+  ) {
+    controller.dismiss(animated: true)
+    let answer = self.answer
+    self.answer = nil
+    answer?(FlutterError(code: "failed", message: error.localizedDescription, details: nil))
   }
 }
