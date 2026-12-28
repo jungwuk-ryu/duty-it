@@ -82,11 +82,13 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     if (_frames.images != null) {
-      _begin();
+      _open();
     } else {
       unawaited(
         _frames.ready.then((_) {
-          if (mounted) _begin();
+          if (!mounted) return;
+          _open();
+          _follow();
         }),
       );
     }
@@ -116,11 +118,11 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  void _begin() {
+  /// The first picture. [_follow] tells whether it goes on from there.
+  void _open() {
     if (_frames.images == null) return;
     if (widget.moves) {
       _show(0);
-      _follow();
     } else {
       _stand();
     }
