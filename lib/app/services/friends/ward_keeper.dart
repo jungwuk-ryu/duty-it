@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/server_value.dart';
+import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -66,7 +67,14 @@ class WardKeeper {
   /// The way in for others, once it was asked for.
   final invite = Rxn<WardInvite>();
 
+  /// What the rosters say on days I would rather have my own way.
+  final own = Rx<Map<DateTime, String>>(const {});
+
   Ward? get ward => mine.value?.ward;
+
+  /// When the server last told of it.
+  DateTime? get at => _at;
+  DateTime? _at;
 
   bool _isMissing = false;
 
@@ -101,6 +109,12 @@ class WardKeeper {
     if (kept == null) return;
     try {
       final rosters = ServerValue.list(kept['rosters'], WardRoster.fromValue);
+      _at = DateTime.fromMillisecondsSinceEpoch(kept['at'] as int);
+      own.value = {
+        for (final MapEntry(key: day, value: typeId)
+            in (kept['own'] as Map<String, dynamic>).entries)
+          ServerValue.day(day): typeId as String,
+      };
       mine.value = MyWard.fromValue(kept['mine'] as Map<String, dynamic>);
       this.rosters.value = {for (final roster in rosters) roster.month: roster};
     } catch (_) {
@@ -117,8 +131,10 @@ class WardKeeper {
     _leaving.clear();
     _fresh.clear();
     _lookedAt = null;
+    _at = null;
     mine.value = null;
     rosters.value = const {};
+    own.value = const {};
     invite.value = null;
     isBehind.value = false;
     _box.removeInMemory(_keptKey);
@@ -131,6 +147,11 @@ class WardKeeper {
     _keepInBox(_keptKey, {
       'mine': mine.toValue(),
       'rosters': [for (final roster in rosters.value.values) roster.toValue()],
+      'own': {
+        for (final MapEntry(key: day, value: typeId) in own.value.entries)
+          AppUtils.formatIsoDate(day): typeId,
+      },
+      'at': _at?.millisecondsSinceEpoch ?? 0,
     });
   }
 
@@ -170,6 +191,7 @@ class WardKeeper {
           isOffered.value = true;
           isBehind.value = false;
           _fresh.clear();
+          _at = _now();
           _take(data);
         case RequestFail(:final response):
           _failed(response?.statusCode);
@@ -200,6 +222,7 @@ class WardKeeper {
       _fresh.clear();
       _lookedAt = null;
       rosters.value = const {};
+      own.value = const {};
       invite.value = null;
     }
     if (ward != null && _leaving.isNotEmpty) {
@@ -252,7 +275,8 @@ class WardKeeper {
     if (first != _thisMonth) _lookedAt = first;
     if (ward == null || !_canAsk()) return;
     // This month comes with the ward itself.
-    if (first == _thisMonth && _running != null || !_fresh.add(first)) return;
+    if (first == _thisMonth && _running != null) return _running;
+    if (!_fresh.add(first)) return;
     final account = _accounts;
     final changes = _changes;
     final result = await _api.getRoster(first);
@@ -552,6 +576,15 @@ class WardKeeper {
     return result;
   }
 
+  /// What the member [id] does, as far as months of it are at hand.
+  SharedRoster rosterOf(int id) => SharedRoster(
+    days: {
+      for (final roster in rosters.value.values)
+        for (final person in roster.people)
+          if (person.memberId == id) ...person.roster.days,
+    },
+  );
+
   /// The days on which the roster says something else than my calendar, which
   /// may have changed since the server compared them.
   Map<DateTime, String> differencesIn(DateTime month) {
@@ -563,10 +596,41 @@ class WardKeeper {
     };
   }
 
+  /// Those of [days] on which the two differ, with what the roster says.
+  Map<DateTime, String> differencesOn(Iterable<DateTime> days) => {
+    for (final day in days)
+      day: ?differencesIn(DateTime.utc(day.year, day.month))[day],
+  };
+
+  /// The days still to come on which the two differ, but for those I settled.
+  List<DateTime> get openDifferences {
+    final today = AppUtils.calendarDay(_now().toUtc().seoulWallTime);
+    return [
+      for (final month in [
+        _thisMonth,
+        DateTime.utc(today.year, today.month + 1),
+      ])
+        for (final MapEntry(key: day, value: typeId) in differencesIn(
+          month,
+        ).entries)
+          if (!day.isBefore(today) && own.value[day] != typeId) day,
+    ]..sort();
+  }
+
   /// Writes what the roster of the ward says on [days] into my calendar, and
   /// gives what was there.
-  Map<DateTime, String?> follow(DateTime month, Iterable<DateTime> days) {
-    final differences = differencesIn(month);
-    return _store.setDuties({for (final day in days) day: ?differences[day]});
+  Map<DateTime, String?> follow(Iterable<DateTime> days) =>
+      _store.setDuties(differencesOn(days));
+
+  /// Leaves [days] as I have them. They are settled until the roster says
+  /// something new.
+  void keepOwn(Iterable<DateTime> days) {
+    final first = _thisMonth;
+    own.value = {
+      for (final MapEntry(key: day, value: typeId) in own.value.entries)
+        if (!day.isBefore(first)) day: typeId,
+      ...differencesOn(days),
+    };
+    _keep();
   }
 }

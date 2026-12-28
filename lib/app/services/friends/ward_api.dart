@@ -1,6 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/server_value.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
+import 'package:duty_it/app/core/models/company.dart';
 
 /// The server's side of a ward: who is in it, coming in, and its rosters.
 class WardApi {
@@ -99,6 +100,14 @@ class WardApi {
   /// Takes back that I would like to come in.
   Future<RequestResult<bool>> dropApplication() =>
       _client.drop('/v1/ward/request');
+
+  /// Hospitals whose name has [text] in it, for writing it as others do. None
+  /// when the server has nothing to say.
+  Future<List<Company>> hospitalsLike(String text) async =>
+      switch (await _client.searchCompanies(keyword: text, size: 4)) {
+        RequestSuccess(:final data) => data.companies,
+        RequestFail() => const [],
+      };
 
   Future<RequestResult<WardLookup>> lookUp(String hospital, String name) =>
       _client.ask(

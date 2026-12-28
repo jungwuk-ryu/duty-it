@@ -409,11 +409,78 @@ void main() {
     // Only what the calendar does not have already.
     phone.store.setDuties({second: 'D'});
     expect(phone.keeper.differencesIn(_december), {first: 'D'});
-    final before = phone.keeper.follow(_december, [first]);
+    final before = phone.keeper.follow([first]);
     expect(before, {first: 'E'});
     expect(phone.store.roster.value.typeOn(first)!.letter, 'D');
     expect(phone.keeper.differencesIn(_december), isEmpty);
     phone.store.setDuties(before);
     expect(phone.keeper.differencesIn(_december), {first: 'D'});
+  });
+
+  _on('leaves the days alone that I settled', (phone, _) async {
+    phone.wards.upload(phone.there, phone.yerin, '2027-01', {'김하린': 'D E'});
+    final [past, today, next] = [
+      for (final day in ['2026-12-05', '2026-12-08', '2027-01-02'])
+        dutyDate(day),
+    ];
+    phone.me.duties.addAll({
+      '2026-12-05': 'E',
+      '2026-12-08': 'O',
+      '2027-01-02': 'N',
+    });
+    await phone.open();
+    final keeper = phone.keeper;
+    phone.store.setDuties({past: 'E', today: 'O', next: 'N'});
+    // What is over is not worth a word.
+    expect(keeper.openDifferences, [today, next]);
+
+    keeper.keepOwn([today]);
+    expect(keeper.openDifferences, [next]);
+    // It still can be looked at.
+    expect(keeper.differencesIn(_december).keys, [past, today]);
+    expect(keeper.differencesOn([today, next]), {today: 'D', next: 'E'});
+
+    // Another change of mine is none of the roster's.
+    phone.store.setDuties({today: 'E'});
+    expect(keeper.openDifferences, [next]);
+
+    // The roster says something new.
+    phone.wards.upload(phone.there, phone.yerin, '2026-12', {
+      '김하린': 'N N O O D D O N',
+    });
+    await keeper.refresh();
+    expect(keeper.openDifferences, [today, next]);
+  });
+
+  testWidgets('remembers what I settled, and when it last heard', (_) async {
+    final storage = MemoryStorage();
+    final first = _Phone(storage: storage);
+    first.me.duties['2026-12-08'] = 'O';
+    await first.open();
+    final today = dutyDate('2026-12-08');
+    first.store.setDuties({today: 'O'});
+    first.keeper.keepOwn([today]);
+    // The phone's own clock, nine hours behind the one on the wall.
+    final heard = first.now.subtract(const Duration(hours: 9));
+    expect(first.keeper.at, heard);
+    first.service.onClose();
+
+    final away = _Phone(storage: storage)..line.trouble = 0;
+    await away.open();
+    away.store.setDuties({today: 'O'});
+    expect(away.keeper.differencesIn(_december), {today: 'D'});
+    expect(away.keeper.openDifferences, isEmpty);
+    expect(away.keeper.at!.isAtSameMomentAs(heard), isTrue);
+    away.service.onClose();
+  });
+
+  _on('puts the months of a member together', (phone, _) async {
+    phone.wards.upload(phone.there, phone.yerin, '2027-01', {'강예린': 'O E'});
+    await phone.open();
+    final yerin = phone.keeper.rosterOf(phone.member('강예린').id);
+    expect(yerin.typeOn(dutyDate('2026-12-01'))!.letter, 'D');
+    expect(yerin.typeOn(dutyDate('2027-01-02'))!.letter, 'E');
+    expect(yerin.typeOn(dutyDate('2027-01-03')), isNull);
+    expect(phone.keeper.rosterOf(-1).isEmpty, isTrue);
   });
 }

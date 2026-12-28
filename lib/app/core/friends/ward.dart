@@ -365,6 +365,20 @@ class WardInvite {
   final DateTime expiresAt;
 
   static const codeLength = 6;
+
+  static final _codeInText = RegExp(
+    '(?<![A-Z0-9])[A-Z0-9]{3} ?[A-Z0-9]{3}(?![A-Z0-9])',
+  );
+
+  /// What of [text] can be a code. A whole message with one in it may have
+  /// been pasted, in which it comes last.
+  static String codeIn(String text) {
+    final upper = text.toUpperCase();
+    final letters = upper.replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (letters.length <= codeLength) return letters;
+    final code = _codeInText.allMatches(upper).lastOrNull?.group(0);
+    return code?.replaceAll(' ', '') ?? letters.substring(0, codeLength);
+  }
 }
 
 /// What somebody who was invited sees of a ward before they come in.
@@ -525,14 +539,6 @@ class WardRoster {
   final Map<DateTime, String> differences;
 
   bool get isUploaded => uploadedAt != null;
-
-  WardRoster withoutDifferences(Iterable<DateTime> days) => WardRoster(
-    month: month,
-    uploadedAt: uploadedAt,
-    uploaderName: uploaderName,
-    people: people,
-    differences: {...differences}..removeWhere((day, _) => days.contains(day)),
-  );
 
   Map<String, dynamic> toValue() => {
     'month': ServerValue.writeMonth(month),
