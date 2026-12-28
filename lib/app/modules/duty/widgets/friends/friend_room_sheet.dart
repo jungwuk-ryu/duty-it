@@ -45,10 +45,15 @@ class FriendRoomSheet extends StatefulWidget {
     bool joins = false,
     String? token,
     FriendGroup? group,
-  }) => ConditionSheet.show(
-    context,
-    (_) => FriendRoomSheet(joins: joins, token: token, group: group),
-  );
+  }) {
+    // What the last one came to was told already.
+    final visit = Get.find<FriendService>().room;
+    if (!visit.isOpen) visit.leaveBehind();
+    return ConditionSheet.show(
+      context,
+      (_) => FriendRoomSheet(joins: joins, token: token, group: group),
+    );
+  }
 
   final bool joins;
   final String? token;
@@ -93,8 +98,6 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
   @override
   void initState() {
     super.initState();
-    // What the last one came to was told already.
-    if (!_visit.isOpen) _visit.leaveBehind();
     for (final field in [_roomName, _code, _myName]) {
       field.addListener(_changed);
     }

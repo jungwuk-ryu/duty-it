@@ -127,6 +127,36 @@ void main() {
       await closeFriends(tester);
     });
 
+    testWidgets('leads on to every other way', (tester) async {
+      final space = await FriendSpace.open(pages: _all);
+      await _open(tester, AddFriendSheet.show);
+      for (final (row, sheet) in [
+        ('번호 불러주기', FriendRoomSheet),
+        ('불러준 번호 넣기', FriendRoomSheet),
+        ('링크 보내기', SendLinkSheet),
+      ]) {
+        await _tap(tester, find.text(row));
+        expect(find.byType(sheet), findsOneWidget, reason: row);
+        expect(find.byType(AddFriendSheet), findsNothing);
+        expect(tester.takeException(), isNull);
+        final context = tester.element(find.byType(DutyFriendsView));
+        Navigator.of(context).pop();
+        await tester.pumpAndSettle();
+        unawaited(AddFriendSheet.show(context));
+        await tester.pumpAndSettle();
+      }
+
+      // A room that is over stands in nobody's way.
+      await space.service.room.open('입사 동기');
+      space.duty.now = space.duty.now.add(const Duration(minutes: 11));
+      await space.service.room.look();
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('번호 불러주기'));
+      expect(tester.takeException(), isNull);
+      expect(find.text('여럿이 한꺼번에'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
     testWidgets('changes the code while the sheet stays open', (tester) async {
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, AddFriendSheet.show);
