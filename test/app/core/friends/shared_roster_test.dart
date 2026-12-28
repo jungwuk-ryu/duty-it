@@ -189,6 +189,27 @@ void main() {
       expect(again.sleeps, roster.sleeps);
     });
 
+    test('of a leave no more than that it is one', () {
+      final mine = SharedRoster.of(
+        dutyRoster('2026-12-10', 'N O sk hf D'),
+        from: dutyDate('2026-12-10'),
+        to: dutyDate('2026-12-14'),
+      );
+      final seen = mine.asSeen;
+      expect(mine.typeOn(dutyDate('2026-12-12'))!.name, '병가');
+      expect(
+        [for (final shown in seen.days.values) shown.type.name],
+        ['나이트', '쉬는 날', '휴가', '휴가', '데이'],
+      );
+      expect(
+        [for (final shown in seen.days.values) shown.isPartial],
+        [false, false, false, true, false],
+      );
+      // The time there is for others stays the same.
+      expect(seen.on(dutyDate('2026-12-11'))!.freeFrom, 14 * 60);
+      expect(seen.sleeps, mine.sleeps);
+    });
+
     test('a later answer replaces the days it was asked for', () {
       final roster = SharedRoster.fromValue(answer).updatedWith(
         SharedRoster(days: {dutyDate('2026-12-12'): SharedDay(middle)}),

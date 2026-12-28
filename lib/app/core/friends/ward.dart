@@ -540,6 +540,27 @@ class WardRoster {
 
   bool get isUploaded => uploadedAt != null;
 
+  /// The same with the row of [me], a number as a member, as [mine] has it on
+  /// the days it knows: the server may not have heard of them yet.
+  WardRoster withMine(int me, SharedRoster mine) => WardRoster(
+    month: month,
+    uploadedAt: uploadedAt,
+    uploaderName: uploaderName,
+    people: [
+      for (final person in people)
+        if (person.memberId == me)
+          WardPerson(
+            memberId: me,
+            name: person.name,
+            isInRoster: person.isInRoster,
+            roster: SharedRoster(days: {...person.roster.days, ...mine.days}),
+          )
+        else
+          person,
+    ],
+    differences: differences,
+  );
+
   Map<String, dynamic> toValue() => {
     'month': ServerValue.writeMonth(month),
     'uploadedAt': uploadedAt == null

@@ -227,6 +227,15 @@ class SharedRoster {
     return longer.length > 0 ? Freedom(longer) : Freedom.none;
   }
 
+  /// The same as others are shown it, who learn of no leave what it is for.
+  SharedRoster get asSeen => SharedRoster(
+    days: {
+      for (final MapEntry(key: day, value: shown) in days.entries)
+        day: shown.type.isOff ? .fromValue(shown.toValue()) : shown,
+    },
+    sleeps: sleeps,
+  );
+
   /// The days that both read from now on, or all of [other]'s where they
   /// differ: it is the later answer.
   SharedRoster updatedWith(
