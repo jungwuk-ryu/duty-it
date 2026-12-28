@@ -370,6 +370,8 @@ void main() {
       ],
     );
     expect(await phone.keeper.upload(sheet), isA<RequestSuccess<WardRoster>>());
+    // Nobody waits for the rest of it.
+    await settle();
     expect(phone.ward.hasRosterOf(dutyDate('2027-01-20')), isTrue);
     expect(phone.keeper.rosters.value[_january]!.uploaderName, '김하린');
     expect(phone.me.duties['2027-01-03'], 'N');
@@ -378,6 +380,39 @@ void main() {
     expect(phone.ward.hasRosterOf(_january), isFalse);
     expect(phone.keeper.rosters.value[_january]?.isUploaded ?? false, isFalse);
     expect(phone.me.duties['2027-01-03'], isNull);
+  });
+
+  _on('remembers the names of the last upload, for this ward only', (
+    phone,
+    _,
+  ) async {
+    await phone.open();
+    final sheet = WardSheet(
+      month: _january,
+      types: const [],
+      rows: const [
+        (name: '김하린', duties: ['D']),
+        (name: '박지수', duties: ['O']),
+      ],
+    );
+    phone.line
+      ..trouble = 503
+      ..troubledAt = 'PUT ';
+    await phone.keeper.upload(sheet, names: ['김하린', '', '박지수']);
+    expect(phone.keeper.rosterNames, isEmpty, reason: 'it did not go in');
+    phone.line.trouble = null;
+    await phone.keeper.upload(sheet, names: ['김하린', '', '박지수']);
+    await settle();
+    expect(phone.keeper.rosterNames, ['김하린', '', '박지수']);
+
+    // The next start of the app still knows them.
+    final later = _Phone(storage: phone.storage)..line.trouble = 0;
+    await later.open();
+    expect(later.keeper.rosterNames, ['김하린', '', '박지수']);
+    later.service.onClose();
+
+    await phone.keeper.leave();
+    expect(phone.keeper.rosterNames, isEmpty);
   });
 
   _on('an upload shows even if nothing can be asked after', (phone, _) async {

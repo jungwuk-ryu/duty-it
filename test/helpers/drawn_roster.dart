@@ -31,6 +31,7 @@ class DrawnRoster {
     this.rows, {
     this.look = RosterLook.photo,
     this.words = DrawnCalendar.letters,
+    this.names = const [],
     this.title,
     this.hasWeekdays = true,
     this.quarters = 0,
@@ -49,6 +50,9 @@ class DrawnRoster {
 
   /// What is written for each letter.
   final Map<String, String> words;
+
+  /// Who has the rows, by their order. The others are called by a number.
+  final List<String> names;
 
   /// Over the table. Null leaves the month out.
   final String? title;
@@ -155,7 +159,8 @@ class DrawnRoster {
     for (final (index, duties) in rows.indexed) {
       _write(
         canvas,
-        '간호사${String.fromCharCode(0xAC00 + index * 588)}',
+        names.elementAtOrNull(index) ??
+            '간호사${String.fromCharCode(0xAC00 + index * 588)}',
         Offset(left + _names / 2, top + (index + heads + .5) * _row),
         _row * .42,
       );

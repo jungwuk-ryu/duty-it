@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
+import 'package:duty_it/app/core/duty/capture/table_names.dart';
 import 'package:duty_it/app/core/duty/capture/ward_table.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
@@ -81,6 +82,31 @@ void main() {
       {for (final type in sheet.types) type.id},
       {'D', 'E', 'N', 'O', 'V'},
     );
+  });
+
+  test('knows where a name is written', () {
+    final draft = draftOf(titled);
+    expect(draft.wereNamesRead, isTrue);
+    final box = draft.nameBoxOf(3);
+    final row = titled.rows[3].box;
+    expect((box.top, box.bottom), (row.top, row.bottom));
+    expect(box.left, greaterThanOrEqualTo(0));
+    expect(box.right, lessThanOrEqualTo(titled.namesWidth));
+
+    // All that is beside the days, where nothing could be read.
+    final blind = WardDraft(
+      titled,
+      read: TableNames.none,
+      known: const KnownSigns(),
+      types: types,
+      asked: _january,
+      today: _today,
+    );
+    expect(blind.wereNamesRead, isFalse);
+    expect(blind.people, isEmpty);
+    expect(blind.signs, isEmpty);
+    expect(blind.nameBoxOf(3).left, 0);
+    expect(blind.nameBoxOf(3).right, titled.namesWidth);
   });
 
   test('leaves a row out that is nobody\'s', () {
@@ -257,10 +283,22 @@ void main() {
       expect(draft.months.length, greaterThan(1));
     });
 
+    test('is no other that begins on the same day', () {
+      // January 2027 is too far from there, and May 2026 is not: but the one
+      // is written on the photo.
+      final today = DateTime.utc(2025, 8, 3);
+      expect(titled.months, contains(DateTime.utc(2026, 5)));
+      expect(WardDraft.isInReach(DateTime.utc(2026, 5), today), isTrue);
+      final draft = draftOf(titled, today: today);
+      expect(draft.isTooFar, isTrue);
+      expect(draft.month, isNull);
+    });
+
     test('is none a year from now', () {
       final draft = draftOf(titled, today: DateTime.utc(2028, 2, 3));
-      expect(draft.month, isNull);
+      expect(draft.isTooFar, isTrue);
       expect(draft.months, isEmpty);
+      expect(draftOf(titled).isTooFar, isFalse);
       expect(WardDraft.isInReach(_january, DateTime.utc(2028, 1, 31)), isTrue);
       expect(
         WardDraft.isInReach(_january, DateTime.utc(2025, 12, 31)),

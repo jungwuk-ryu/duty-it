@@ -70,6 +70,12 @@ class WardKeeper {
   /// What the rosters say on days I would rather have my own way.
   final own = Rx<Map<DateTime, String>>(const {});
 
+  /// Whose the rows of the roster were that was last put in from this phone,
+  /// empty where a row was left out. The next photo is easier to read with
+  /// them. The server tells nobody the names of those who did not come in, so
+  /// this phone keeps them, and nobody else.
+  List<String> rosterNames = const [];
+
   Ward? get ward => mine.value?.ward;
 
   /// When the server last told of it.
@@ -115,6 +121,7 @@ class WardKeeper {
             in (kept['own'] as Map<String, dynamic>).entries)
           ServerValue.day(day): typeId as String,
       };
+      rosterNames = [...?(kept['names'] as List<dynamic>?)?.cast<String>()];
       mine.value = MyWard.fromValue(kept['mine'] as Map<String, dynamic>);
       this.rosters.value = {for (final roster in rosters) roster.month: roster};
     } catch (_) {
@@ -135,6 +142,7 @@ class WardKeeper {
     mine.value = null;
     rosters.value = const {};
     own.value = const {};
+    rosterNames = const [];
     invite.value = null;
     isBehind.value = false;
     _box.removeInMemory(_keptKey);
@@ -151,6 +159,7 @@ class WardKeeper {
         for (final MapEntry(key: day, value: typeId) in own.value.entries)
           AppUtils.formatIsoDate(day): typeId,
       },
+      'names': rosterNames,
       'at': _at?.millisecondsSinceEpoch ?? 0,
     });
   }
@@ -223,6 +232,7 @@ class WardKeeper {
       _lookedAt = null;
       rosters.value = const {};
       own.value = const {};
+      rosterNames = const [];
       invite.value = null;
     }
     if (ward != null && _leaving.isNotEmpty) {
@@ -552,13 +562,19 @@ class WardKeeper {
 
   // ---------- Rosters ----------
 
-  /// Puts a month in for everybody.
-  Future<RequestResult<WardRoster>> upload(WardSheet sheet) async {
+  /// Puts a month in for everybody. [names] are those of all rows, for the next
+  /// time.
+  Future<RequestResult<WardRoster>> upload(
+    WardSheet sheet, {
+    List<String>? names,
+  }) async {
     final account = _accounts;
     final result = await _api.saveRoster(sheet);
     if (account == _accounts && result is RequestSuccess<WardRoster>) {
+      if (names != null) rosterNames = names;
       _put(result.data);
-      await _filled();
+      // It is in. How it changed mine comes when it comes.
+      unawaited(_filled());
     }
     return result;
   }
