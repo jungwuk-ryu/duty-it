@@ -13,8 +13,8 @@ import 'package:duty_it/app/modules/candidacy/widgets/candidacy_track.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
+import 'package:duty_it/app/modules/duty/widgets/wide_button.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -90,7 +90,7 @@ class _CandidacySectionState extends State<CandidacySection> {
               if (!isWhole)
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
-                  child: _WideButton(
+                  child: WideButton(
                     label: '${standings.length - shown.length}곳 더 보기',
                     onTap: () => setState(() => _isWhole = true),
                   ),
@@ -233,44 +233,13 @@ class _Place extends StatelessWidget {
         if (!hasApplied)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: _WideButton(
+            child: WideButton(
               label: '지원했어요',
               spoken: '$name 지원했어요',
               onTap: () => unawaited(CandidacyActions.markApplied(id)),
             ),
           ),
       ],
-    );
-  }
-}
-
-class _WideButton extends StatelessWidget {
-  const _WideButton({required this.label, required this.onTap, this.spoken});
-
-  final String label;
-  final String? spoken;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: colors.text,
-        backgroundColor: colors.surface,
-        side: BorderSide(color: colors.border),
-        minimumSize: const Size.fromHeight(44),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(
-          // A button's own style replaces the theme's font.
-          fontFamily: FontFamily.pretendard,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      child: Text(label, semanticsLabel: spoken),
     );
   }
 }
