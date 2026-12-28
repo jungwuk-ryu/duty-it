@@ -11,6 +11,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import java.io.File
+import java.io.IOException
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * Shows the pushes that come as data alone. The server leaves those to phones that sign in one by
@@ -21,7 +25,9 @@ class DataPushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val extras = intent.extras ?: return
         val push = DataPush.read(extras.keySet().associateWith(extras::getString)) ?: return
-        if (!isOnScreen(context)) show(context, push)
+        if (isOnScreen(context)) return
+        val number = push.application?.let { ExamNumbers.read(context, it) }
+        show(context, push.withExamNumber(number))
     }
 
     private fun show(context: Context, push: DataPush) {
@@ -93,7 +99,18 @@ internal data class DataPush(val title: String?, val body: String?, val data: Ma
     /** The same alarm again takes the place of the one before. */
     val tag: String get() = data["alarmId"]?.let { "alarm-$it" } ?: "push-${data["type"]}"
 
+    /** The posting it is about, for one that tells of a job applied for. */
+    val application: String?
+        get() = data["link"]?.let { APPLICATION.matchEntire(it)?.groupValues?.get(1) }
+
+    /** With what the results are looked up by, which the server is never told. */
+    fun withExamNumber(number: String?): DataPush =
+        if (number == null) this
+        else copy(body = listOfNotNull(body, "수험번호 $number").joinToString(" · "))
+
     companion object {
+        private val APPLICATION = Regex("^/job-applications/([1-9]\\d{0,17})$")
+
         /** Null for a push the system shows, and for one that shows nothing. */
         fun read(extras: Map<String, String?>): DataPush? {
             if (extras.keys.any { it.startsWith("gcm.n.") || it.startsWith("gcm.notification.") }) {
@@ -110,4 +127,32 @@ internal data class DataPush(val title: String?, val body: String?, val data: Ma
             return DataPush(title, body, data.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
         }
     }
+}
+
+/** The numbers someone wrote down for the jobs they applied for, as the app keeps them. */
+internal object ExamNumbers {
+    private const val MAX_BYTES = 16L * 1024 * 1024
+
+    fun read(context: Context, posting: String): String? = try {
+        // Where Flutter has the documents of an app.
+        val file = File(context.getDir("flutter", Context.MODE_PRIVATE), "dutySpace.gs")
+        if (file.length() in 1..MAX_BYTES) of(file.readText(), posting) else null
+    } catch (_: IOException) {
+        null
+    }
+
+    /** Null for a number of somebody else who was signed in here. */
+    fun of(box: String, posting: String): String? = try {
+        val kept = JSONObject(box)
+        val number = kept.optJSONObject("local/examNumber/$posting")
+        val its = number?.text("o")
+        val owner = kept.text("owner")
+        number?.text("n")?.takeIf { its == null || owner == null || its == owner }
+    } catch (_: JSONException) {
+        null
+    }
+
+    /** Android reads a null as the word for it. */
+    private fun JSONObject.text(name: String): String? =
+        if (isNull(name)) null else optString(name).takeIf(String::isNotBlank)
 }

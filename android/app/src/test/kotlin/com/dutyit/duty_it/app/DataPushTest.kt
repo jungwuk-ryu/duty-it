@@ -40,4 +40,32 @@ class DataPushTest {
         assertNull(DataPush.read(travel + ("type" to "sync")))
         assertNull(DataPush.read(travel + mapOf("title" to " ", "body" to "")))
     }
+
+    @Test
+    fun addsTheNumberToWhatIsAboutAnApplication() {
+        fun push(link: String?) = DataPush.read(
+            travel + mapOf("title" to "서류 발표 날", "body" to "오늘 결과가 나와요", "link" to link),
+        )!!
+        assertEquals("77", push("/job-applications/77").application)
+        for (other in listOf(null, "/friends/77", "/job-applications/", "/job-applications/77/x")) {
+            assertNull(push(other).application)
+        }
+        val push = push("/job-applications/77")
+        assertEquals("오늘 결과가 나와요 · 수험번호 2027-0381", push.withExamNumber("2027-0381").body)
+        assertEquals(push, push.withExamNumber(null))
+    }
+
+    @Test
+    fun readsTheNumberAsTheAppKeepsIt() {
+        val box = """{"owner":"A","dutyDays/2026-12-01":{"v":{}},
+            "local/examNumber/77":{"n":"2027-0381","o":"A"},
+            "local/examNumber/78":{"n":"9","o":"B"},
+            "local/examNumber/79":{"n":"5","o":null}}"""
+        assertEquals("2027-0381", ExamNumbers.of(box, "77"))
+        // Written down by whoever was signed in before.
+        assertNull(ExamNumbers.of(box, "78"))
+        assertEquals("5", ExamNumbers.of(box, "79"))
+        assertNull(ExamNumbers.of(box, "80"))
+        assertNull(ExamNumbers.of("{", "77"))
+    }
 }
