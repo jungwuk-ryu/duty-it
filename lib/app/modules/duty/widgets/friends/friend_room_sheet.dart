@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/while_shown.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
@@ -15,10 +16,13 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
+import 'package:duty_it/app/widgets/qr_view.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -54,7 +58,7 @@ class FriendRoomSheet extends StatefulWidget {
   State<FriendRoomSheet> createState() => _FriendRoomSheetState();
 }
 
-class _FriendRoomSheetState extends State<FriendRoomSheet> {
+class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
   final _space = Get.find<DutySpaceController>();
   final _service = Get.find<FriendService>();
   late final _visit = _service.room;
@@ -75,8 +79,10 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
   /// I was in a room that is gone now.
   bool _wasIn = false;
 
-  Timer? _looking;
-  late final AppLifecycleListener _lifecycle;
+  late final WhileShown _looking;
+
+  /// The person was about to go in when the login came up.
+  FriendRoomPreview? _entering;
 
   /// What people who become friends all at once mostly are to each other.
   static const _usualNames = ['입사 동기', '우리 병동', '학교 친구'];
@@ -97,25 +103,14 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
     if (widget.token case final token? when !_visit.isOpen) {
       unawaited(_find(() => _service.api.openRoomLink(token)));
     }
-    _lifecycle = AppLifecycleListener(onShow: _startLooking, onHide: _stop);
-    _startLooking();
+    _looking = WhileShown(_lookEvery, _visit.look);
   }
 
   void _changed() => setState(() {});
 
-  void _startLooking() {
-    _looking ??= Timer.periodic(_lookEvery, (_) => unawaited(_visit.look()));
-  }
-
-  void _stop() {
-    _looking?.cancel();
-    _looking = null;
-  }
-
   @override
   void dispose() {
-    _stop();
-    _lifecycle.dispose();
+    _looking.dispose();
     _roomName.dispose();
     _code.dispose();
     _myName.dispose();
@@ -194,9 +189,30 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
     ),
   );
 
-  void _join(FriendRoomPreview found) => unawaited(
-    _enter(() => _visit.join(found.token), '방에 들어가지 못했어요. 번호를 다시 확인해 주세요'),
-  );
+  void _join(FriendRoomPreview found) {
+    // A link gets people here who have no account yet.
+    if (!_service.isSignedIn.value) {
+      _entering = found;
+      unawaited(Get.toNamed<void>(Routes.LOGIN));
+      return;
+    }
+    unawaited(
+      _enter(() => _visit.join(found.token), '방에 들어가지 못했어요. 번호를 다시 확인해 주세요'),
+    );
+  }
+
+  /// Goes on with what the login was for. Somebody new says first what others
+  /// are to call them.
+  @override
+  void onSignedIn() => unawaited(_goOn());
+
+  Future<void> _goOn() async {
+    await _myName.load();
+    final entering = _entering;
+    _entering = null;
+    if (!mounted || entering == null) return;
+    if (_service.profile.value?.isChosen ?? false) _join(entering);
+  }
 
   // ---------- Inside ----------
 
@@ -249,9 +265,10 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
   });
 
   Widget _start() {
+    final isSignedIn = _service.isSignedIn.value;
     // Until then the account's nickname is what others see.
-    final asksName = !(_service.profile.value?.isChosen ?? false);
-    final isNamed = _myName.text.trim().isNotEmpty;
+    final asksName = isSignedIn && !(_service.profile.value?.isChosen ?? false);
+    final isNamed = !isSignedIn || _myName.text.trim().isNotEmpty;
     final found = _found;
     final group = widget.group;
     return ConditionSheet(
@@ -261,7 +278,11 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
       canApply: _joins
           ? found != null && isNamed
           : _roomName.text.trim().isNotEmpty && isNamed,
-      applyLabel: _joins ? '들어가기' : '방 열기',
+      applyLabel: !_joins
+          ? '방 열기'
+          : isSignedIn
+          ? '들어가기'
+          : '로그인하고 들어가기',
       onApply: _joins ? () => found == null ? null : _join(found) : _open,
       children: [
         if (widget.token == null && group == null) ...[
@@ -345,7 +366,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
         ),
       ),
       children: [
-        if (room.isHosting) _BigCode(room.code),
+        if (room.isHosting) _WayIn(room),
         Semantics(
           liveRegion: true,
           child: RowsHeading('들어온 사람', count: room.members.length),
@@ -361,7 +382,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> {
                 ? _RemoveButton(member, onTap: () => unawaited(_remove(member)))
                 : null,
           ),
-        if (others == 0) RecordNote('숫자 네 자리를 불러 주세요. 들어온 사람이 여기에 바로 나와요.'),
+        if (others == 0) RecordNote('들어온 사람이 여기에 바로 나와요.'),
       ],
     );
   }
@@ -429,6 +450,78 @@ class _CodeField extends StatelessWidget {
           vertical: 14,
         ),
       ),
+    );
+  }
+}
+
+/// How others get into my room: the number to be called out, or a code to
+/// scan for those who stand close.
+class _WayIn extends StatefulWidget {
+  const _WayIn(this.room);
+
+  final FriendRoom room;
+
+  @override
+  State<_WayIn> createState() => _WayInState();
+}
+
+class _WayInState extends State<_WayIn> {
+  bool _isThere = false;
+  bool _showsCode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_look());
+  }
+
+  Future<void> _look() async {
+    final isThere = await Get.find<FriendService>().links.leads(
+      widget.room.url,
+    );
+    if (mounted) setState(() => _isThere = isThere);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final number = _BigCode(widget.room.code);
+    if (!_isThere) return number;
+    return Column(
+      children: [
+        if (_showsCode)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              color: colors.mutedSurface,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                QrView(widget.room.url, label: '방에 들어오는 QR'),
+                const SizedBox(height: 10),
+                Text(
+                  '휴대폰 카메라로 비추면 들어와요',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: colors.secondaryText,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          number,
+        const SizedBox(height: 8),
+        DutyCardButton(
+          icon: _showsCode ? Icons.dialpad_rounded : Icons.qr_code_2_rounded,
+          label: _showsCode ? '번호로 보기' : 'QR로 보기',
+          onTap: () => setState(() => _showsCode = !_showsCode),
+        ),
+      ],
     );
   }
 }
