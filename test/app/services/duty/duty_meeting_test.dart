@@ -323,6 +323,65 @@ void main() {
     });
   });
 
+  group('a decorated calendar', () {
+    void decorate(_Phone on, String date, Map<String, dynamic> fields) =>
+        on.records.edit(DutyCollection.decorDays, date, {
+          for (final field in DutyCollection.decorDays.fields) field: null,
+          ...fields,
+        }, initial: const {});
+    const tape = {'tapePattern': 'dot', 'tapeDays': 2, 'tapeText': '둘이서'};
+
+    test('fills up from both sides', () async {
+      final other = await another(9);
+      decorate(other, '2026-12-01', {'sticker': 'heart'});
+      decorate(other, '2026-12-02', {'sticker': 'star', ...tape});
+      await other.sync();
+      phone.now = _start - 1000;
+      decorate(phone, '2026-12-01', tape);
+      decorate(phone, '2026-12-02', {
+        'sticker': 'cake',
+        'tapePattern': 'ribbon',
+        'tapeDays': 1,
+        'tapeText': null,
+      });
+      decorate(phone, '2026-12-03', {'sticker': 'gift'});
+      final met = await phone.meet();
+      expect(met.needsAnswer, isFalse);
+      met.settle(met.plain);
+      final days = phone.records.valuesOf(DutyCollection.decorDays);
+      expect(days['2026-12-01'], {'sticker': 'heart', ...tape});
+      expect(days['2026-12-02'], {'sticker': 'star', ...tape});
+      expect(days['2026-12-03']!['sticker'], 'gift');
+      await phone.sync();
+      expect(server.of('decorDays')['2026-12-01'], {
+        'sticker': 'heart',
+        ...tape,
+      });
+    });
+
+    test('counts down to one day only', () async {
+      void count(_Phone on, String date, String? name) => on.records.edit(
+        DutyCollection.dDays,
+        'main',
+        {'date': date, 'name': name, 'image': null},
+        initial: const {},
+      );
+      final other = await another(9);
+      count(other, '2026-12-29', null);
+      await other.sync();
+      phone.now = _start - 1000;
+      count(phone, '2027-01-20', '강릉 여행');
+      final met = await phone.meet();
+      met.settle(met.plain);
+      // The name of another day would be wrong on this one.
+      expect(phone.value(DutyCollection.dDays, 'main'), {
+        'date': '2026-12-29',
+        'name': null,
+        'image': null,
+      });
+    });
+  });
+
   test('can be taken back as it was', () async {
     await accountHas({
       '2026-12-02': {'typeId': 'E'},

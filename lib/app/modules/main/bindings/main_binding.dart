@@ -10,6 +10,7 @@ import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
+import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -54,6 +55,7 @@ class MainBinding extends Bindings {
     Get.put<DutySyncService>(DutySyncService.firebase(duty));
     Get.put<FriendService>(FriendService.firebase(duty));
     Get.put<CandidacyBook>(CandidacyBook.firebase(duty));
+    Get.put<DecorBook>(DecorBook(store: duty));
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
     Get.put<DutySpaceController>(DutySpaceController());

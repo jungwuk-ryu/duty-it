@@ -36,6 +36,14 @@ class DutyMeeting {
   /// How this phone is set up, whoever is signed in.
   static const _settings = [DutyCollection.settings, DutyCollection.alarms];
 
+  /// A decorated calendar fills up from both sides, a day with an item here
+  /// and a tape there included.
+  static const _decor = [
+    DutyCollection.decorDays,
+    DutyCollection.decorMonths,
+    DutyCollection.decorSettings,
+  ];
+
   _Values _here(DutyCollection collection) =>
       _something(collection, _records.valuesOf(collection));
 
@@ -167,15 +175,34 @@ class DutyMeeting {
     final value = mine.value;
     if (value == null) return;
     final theirs = _account.records[collection]?[key];
-    if (theirs?.value == null) {
-      _put(collection, key, value);
-    } else if (mine.changedAt > theirs!.changedAt) {
+    if (theirs?.value case final there?) {
       _put(collection, key, {
-        for (final field in mine.unsent)
-          if (value.containsKey(field)) field: value[field],
+        if (_decor.contains(collection)) ..._lacking(collection, value, there),
+        if (mine.changedAt > theirs!.changedAt)
+          for (final field in mine.unsent)
+            if (value.containsKey(field)) field: value[field],
       });
+    } else {
+      _put(collection, key, value);
     }
   }
+
+  /// What of [mine] the account has nothing for. Fields that go together are
+  /// looked at together.
+  static Map<String, dynamic> _lacking(
+    DutyCollection collection,
+    Map<String, dynamic> mine,
+    Map<String, dynamic> theirs,
+  ) => {
+    for (final group in [
+      ...collection.setTogether,
+      for (final field in collection.fields)
+        if (!collection.setTogether.any((group) => group.contains(field)))
+          [field],
+    ])
+      if (group.every((field) => theirs[field] == null))
+        for (final field in group) field: ?mine[field],
+  };
 
   void _put(DutyCollection collection, String key, Map<String, dynamic> value) {
     if (_records.find(collection, key)?.value == null) {

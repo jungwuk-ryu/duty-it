@@ -56,6 +56,22 @@ enum DutyCollection {
       ['interviewOn', 'interviewUntil', 'interviewManual'],
       ['finalResultOn', 'finalResultManual'],
     ],
+  ),
+  decorDays(
+    'decorDays',
+    ['sticker', 'tapePattern', 'tapeDays', 'tapeText'],
+    setTogether: [
+      ['tapePattern', 'tapeDays', 'tapeText'],
+    ],
+  ),
+  decorMonths('decorMonths', ['title', 'titlePattern']),
+  decorSettings('decorSettings', ['paper', 'paperLight', 'handwriting']),
+  dDays(
+    'dDays',
+    ['date', 'name', 'image'],
+    setTogether: [
+      ['date', 'name', 'image'],
+    ],
   );
 
   const DutyCollection(this.code, this.fields, {this.setTogether = const []});
