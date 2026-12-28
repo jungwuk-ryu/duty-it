@@ -40,6 +40,9 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   List<dcp.Event> events = [];
   Map<String, String> names = {};
 
+  /// The calendars [names] does not tell enough of.
+  List<dcp.Calendar> calendars = [];
+
   /// The span that was looked at last.
   (DateTime, DateTime)? looked;
 
@@ -69,6 +72,7 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   Future<List<dcp.Calendar>> getCalendars() async => [
     for (final MapEntry(key: id, value: name) in names.entries)
       dcp.Calendar(id: id, name: name, readOnly: false),
+    ...calendars,
   ];
 
   @override

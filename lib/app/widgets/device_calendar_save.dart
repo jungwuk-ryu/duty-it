@@ -157,11 +157,7 @@ class _CalendarPickerState extends State<_CalendarPicker> {
   String? _accountLabel(device.Calendar calendar) {
     final name = calendar.accountName?.trim();
     if (name == null || name.isEmpty) return null;
-    if (name.toLowerCase() == 'local' ||
-        calendar.accountType?.toLowerCase() == 'local') {
-      return '이 기기에 저장';
-    }
-    return name;
+    return calendar.isOnlyHere ? '이 기기에 저장' : name;
   }
 
   String _date(DateTime utc) {

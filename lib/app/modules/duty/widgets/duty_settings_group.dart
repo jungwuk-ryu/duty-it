@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/calendar_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
@@ -84,6 +85,7 @@ class DutySettingsGroup extends StatelessWidget {
                 ),
               ),
             ),
+            const CalendarLinkTile(),
             if (DutySyncService.current case final sync?
                 when sync.status.value != DutySyncStatus.off)
               SettingsTile(

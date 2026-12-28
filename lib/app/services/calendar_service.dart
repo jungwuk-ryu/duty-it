@@ -12,6 +12,13 @@ class CalendarSaveResult {
   const CalendarSaveResult(this.eventId, {required this.created});
 }
 
+extension CalendarPlace on Calendar {
+  /// Whether it is on this device alone, and in nobody's account.
+  bool get isOnlyHere =>
+      accountName?.trim().toLowerCase() == 'local' ||
+      accountType?.toLowerCase() == 'local';
+}
+
 class CalendarService extends GetxService {
   static const String registeredEventsBoxName =
       'calendarServiceRegisteredEvents';

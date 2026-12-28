@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/calendar_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_invitation.dart';
@@ -475,6 +476,7 @@ void main() {
       ),
     ),
     ('layers', CalendarLayersSheet.show),
+    ('calendar link', CalendarLinkSheet.show),
     ('wage', (context) => WageSheet.show(context, december)),
     ('payslip', (context) => PayslipSheet.show(context, december)),
     ('quota', (context) => OffQuotaSheet.show(context, december)),

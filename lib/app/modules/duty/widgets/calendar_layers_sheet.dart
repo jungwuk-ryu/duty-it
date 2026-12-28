@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/calendar_link_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -92,6 +93,7 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
           onToggle: _deviceCalendar.toggle,
         ),
       ),
+      const CalendarLinkTile(),
     ];
     return ConditionSheet(
       title: '달력에 보일 것',

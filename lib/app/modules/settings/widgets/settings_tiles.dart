@@ -99,6 +99,7 @@ class SettingsTile extends StatelessWidget {
   const SettingsTile({
     super.key,
     required this.icon,
+    this.iconColor,
     required this.title,
     this.subtitle,
     this.trailing,
@@ -113,6 +114,9 @@ class SettingsTile extends StatelessWidget {
   static const textInset = _padding + IconTile.size + _iconGap;
 
   final IconData icon;
+
+  /// For a row that has a color of its own.
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -128,7 +132,7 @@ class SettingsTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 12),
         child: Row(
           children: [
-            IconTile(icon, enabled: enabled),
+            IconTile(icon, enabled: enabled, color: iconColor),
             const SizedBox(width: _iconGap),
             Expanded(
               child: Column(
@@ -223,6 +227,7 @@ class SettingsToggleTile extends StatefulWidget {
   const SettingsToggleTile({
     super.key,
     required this.icon,
+    this.iconColor,
     required this.title,
     this.subtitle,
     required this.checked,
@@ -231,6 +236,9 @@ class SettingsToggleTile extends StatefulWidget {
   });
 
   final IconData icon;
+
+  /// For a row that has a color of its own.
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final bool checked;
@@ -266,6 +274,7 @@ class _SettingsToggleTileState extends State<SettingsToggleTile> {
           onTap: widget.enabled ? _toggle : null,
           child: SettingsTile(
             icon: widget.icon,
+            iconColor: widget.iconColor,
             title: widget.title,
             subtitle: widget.subtitle,
             enabled: widget.enabled,
