@@ -20,6 +20,7 @@ class JobDetailApplication extends StatelessWidget {
     required this.phoneOwner,
     required this.fax,
     required this.onCall,
+    this.candidacy,
   });
 
   final JobApplication application;
@@ -44,6 +45,9 @@ class JobDetailApplication extends StatelessWidget {
   final String? phoneOwner;
   final String? fax;
   final ValueChanged<String> onCall;
+
+  /// Whether they apply, and the days that follow.
+  final Widget? candidacy;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +89,7 @@ class JobDetailApplication extends StatelessWidget {
             if (stepsText != null) ExpandableText(stepsText, lines: 4),
           ],
         ),
+      ?candidacy,
       if (documents.isNotEmpty || documentsText != null)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

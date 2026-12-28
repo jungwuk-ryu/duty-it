@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/company.dart';
@@ -6,7 +8,9 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/map_search.dart';
 import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -22,6 +26,10 @@ class JobDetailViewController extends GetxController {
 
   /// Whether the posting has been taken down since the page's copy of it.
   final RxBool isGone = false.obs;
+
+  /// Whether to ask if they applied: they were at the posting itself, which
+  /// tells nothing of what they did there.
+  final RxBool asksIfApplied = false.obs;
 
   late final Rx<JobPosting> jobRx;
   bool _hasJob = false;
@@ -106,6 +114,7 @@ class JobDetailViewController extends GetxController {
         jobRx.value = bookmarkTouched || result.guestFallback
             ? detail.copyWith(isBookmarked: job.isBookmarked)
             : detail;
+        CandidacyBook.current?.learn(job);
       } else if (result is RequestFail && result.response?.statusCode == 404) {
         isGone.value = true;
       } else {
@@ -136,6 +145,20 @@ class JobDetailViewController extends GetxController {
 
     if (!didLaunch) {
       AppUtils.showSnackBar('채용정보 링크를 열지 못했습니다.');
+      return;
+    }
+    if (isClosed) return;
+    final book = CandidacyBook.current;
+    asksIfApplied.value =
+        book != null &&
+        !job.isClosed &&
+        book.candidacies.value[job.id]?.hasApplied != true;
+  }
+
+  void answerIfApplied(bool hasApplied) {
+    asksIfApplied.value = false;
+    if (hasApplied) {
+      unawaited(CandidacyActions.add(job, hasApplied: true));
     }
   }
 
