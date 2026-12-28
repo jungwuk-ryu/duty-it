@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
 import 'package:duty_it/app/core/duty/capture/table_writing.dart';
 
@@ -17,6 +18,14 @@ class TableMark {
   /// How large it is in most cells.
   late double width;
   late double height;
+
+  /// Whether so few cells have it that it may be nothing but chance.
+  bool isRare = false;
+
+  /// Whether it is rare, and larger or smaller than what is printed otherwise.
+  /// That may be a word of its own, or what a pen left of several others.
+  bool isLarge = false;
+  bool isSmall = false;
   late double _tint;
 
   /// How far most of its cells are from that.
@@ -132,11 +141,13 @@ class _MarkSorter {
       marks.remove(mark);
     }
     for (final mark in marks) {
-      mark._settle();
+      mark
+        .._settle()
+        ..isRare = mark.cells.length <= _rare;
     }
     final common = [
       for (final mark in marks)
-        if (mark.cells.length > _rare) mark,
+        if (!mark.isRare) mark,
     ];
     for (final mark in marks) {
       for (final cell in mark.cells) {
@@ -149,9 +160,24 @@ class _MarkSorter {
           for (final other in common)
             if (other != mark && apart(other) * _clearly < cell.distance) other,
         ];
-        if (_distance(cell, mark) > 1.15 || _isTouched(cell, mark)) {
-          cell.isUnsure = true;
-        }
+        // What is left of a letter under a pen looks like another one, and like
+        // what is left of the next.
+        final isAsPrinted = cell.writing.isCrossed
+            ? mark.cells.length > _rare && _distance(cell, mark) < .5
+            : _distance(cell, mark) < 1.15;
+        if (!isAsPrinted || _isTouched(cell, mark)) cell.isUnsure = true;
+      }
+      // Another letter that is there once or twice hides among those that look
+      // a little like it.
+      if (mark.cells.length <= _rare * 3) {
+        mark
+          ..isLarge =
+              mark.width > _widest * 1.5 || mark.height > _tallest * 1.32 + 1
+          ..isSmall = mark.height < _lowest * .8;
+      }
+      final usual = medianOf([for (final cell in mark.cells) cell.distance]);
+      for (final cell in mark.cells) {
+        if (cell.distance > math.max(.025, usual * 5)) cell.isUnsure = true;
       }
     }
     return TableMarks._(sortedBy(marks, (mark) => -mark.cells.length));
@@ -163,8 +189,10 @@ class _MarkSorter {
   /// How much nearer a cell has to be to its own mark than to another one.
   static const _clearly = .4;
 
-  /// How high the writing of most cells gets.
+  /// How low, how high and how wide the writing of most cells gets.
+  late double _lowest;
   late double _tallest;
+  late double _widest;
 
   /// How far the writing of each row is from the colour it has in the others.
   /// A row that somebody highlighted is another one from end to end.
@@ -173,7 +201,11 @@ class _MarkSorter {
   /// Whether a pen went over [cell], which is said to have [mark]: it is larger
   /// then than what is printed, or in two colours.
   bool _isTouched(TableCell cell, TableMark mark) {
-    if (cell.writing.box.height > _tallest * 1.32 + 1) return true;
+    if (cell.writing.isRinged) return true;
+    final CaptureBox(:width, :height) = cell.writing.box;
+    // A longer word is wider, but no higher.
+    final high = width > _widest * 1.5 ? 1.2 : 1.32;
+    if (height > _tallest * high + 1) return true;
     final shift = cell.writing.tint - mark._tint;
     final most = math.max(.35, mark._tintSpread * 2);
     return shift.abs() > most && (shift - _shifts[cell.row]!).abs() > most;
@@ -183,11 +215,14 @@ class _MarkSorter {
   /// it. So a rare mark is one only if its cells are very much alike.
   List<TableMark> _parted(List<TableMark> marks) {
     final common = sortedBy(marks, (mark) => -mark.cells.length);
-    _tallest = 0;
+    _lowest = double.infinity;
+    _tallest = _widest = 0;
     var count = 0;
     for (final mark in common) {
       if (count > cells.length * .7) break;
+      _lowest = math.min(_lowest, mark.height);
       _tallest = math.max(_tallest, mark.height);
+      _widest = math.max(_widest, mark.width);
       count += mark.cells.length;
     }
     final shifts = <int, List<double>>{};
@@ -202,7 +237,7 @@ class _MarkSorter {
       for (final mark in marks)
         if (mark.cells.length > _rare ||
             mark.cells.every(
-              (cell) => !_isTouched(cell, mark) && _distance(cell, mark) < .5,
+              (cell) => !_isTouched(cell, mark) && _distance(cell, mark) < .3,
             ))
           mark
         else

@@ -7,7 +7,14 @@ import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
 
 /// What is written in a cell of a table.
 class TableWriting {
-  const TableWriting(this.box, this.shape, this.ink, {this.tint = 0});
+  const TableWriting(
+    this.box,
+    this.shape,
+    this.ink, {
+    this.tint = 0,
+    this.isRinged = false,
+    this.isCrossed = false,
+  });
 
   final CaptureBox box;
   final CaptureShape shape;
@@ -15,6 +22,13 @@ class TableWriting {
 
   /// How much of it is in a colour and not in black, up to 1.
   final double tint;
+
+  /// Whether somebody drew a ring around it.
+  final bool isRinged;
+
+  /// Whether something came into the cell from outside that is more than a line
+  /// of the table, and may have taken a part of the writing along.
+  final bool isCrossed;
 
   /// The lines of writing in [cell], from the top. A line of the table that
   /// reaches into it is none, nor are the specks of a photo.
@@ -46,14 +60,22 @@ class TableWriting {
   static TableWriting? inCell(CaptureImage image, CaptureBox cell) {
     final area = _inside(image, cell);
     if (area == null) return null;
-    return _read(image, area.parts.reduce(_around), area.ground);
+    return _read(
+      image,
+      area.parts.reduce(_around),
+      area.ground,
+      isRinged: area.isRinged,
+      isCrossed: area.isCrossed,
+    );
   }
 
   static TableWriting _read(
     CaptureImage image,
     CaptureBox box,
-    CaptureColor ground,
-  ) {
+    CaptureColor ground, {
+    bool isRinged = false,
+    bool isCrossed = false,
+  }) {
     final PatchWriting(box: own, :shape, :ink) = PatchWriting.on(
       image,
       box,
@@ -64,6 +86,8 @@ class TableWriting {
       shape,
       ink ?? ground,
       tint: _tintOf(image, own, ground),
+      isRinged: isRinged,
+      isCrossed: isCrossed,
     );
   }
 
@@ -105,10 +129,13 @@ class TableWriting {
     math.max(a.bottom, b.bottom),
   );
 
-  static ({List<CaptureBox> parts, CaptureColor ground})? _inside(
-    CaptureImage image,
-    CaptureBox cell,
-  ) {
+  static ({
+    List<CaptureBox> parts,
+    CaptureColor ground,
+    bool isRinged,
+    bool isCrossed,
+  })?
+  _inside(CaptureImage image, CaptureBox cell) {
     final box = CaptureBox(
       cell.left + _edge,
       cell.top + _edge,
@@ -123,8 +150,15 @@ class TableWriting {
     for (var i = 0; i < 3; i++) {
       final strongest = ink.strongest;
       if (strongest < math.max(8, light * .085)) return null;
-      final (:parts, :wasCleared) = ink.partsAbove(strongest * .4);
-      if (parts.isNotEmpty) return (parts: parts, ground: ground);
+      final (:parts, :isRinged, :wasCleared) = ink.partsAbove(strongest * .4);
+      if (parts.isNotEmpty) {
+        return (
+          parts: parts,
+          ground: ground,
+          isRinged: isRinged,
+          isCrossed: ink.wasCrossed,
+        );
+      }
       if (!wasCleared) return null;
     }
     return null;
@@ -156,6 +190,10 @@ class _Ink {
   final int _h;
   final Float32List _values;
 
+  /// Whether something came into the cell from outside that is more than a line
+  /// of the table.
+  bool wasCrossed = false;
+
   /// Taken over nine pixels each, as the grain of a photo is as strong as faint
   /// writing in one.
   double get strongest {
@@ -176,9 +214,12 @@ class _Ink {
 
   /// What is written, piece by piece. Clears away what came in from outside: a
   /// line of the table, or a pen's.
-  ({List<CaptureBox> parts, bool wasCleared}) partsAbove(double least) {
+  ({List<CaptureBox> parts, bool isRinged, bool wasCleared}) partsAbove(
+    double least,
+  ) {
     final isSeen = Uint8List(_w * _h);
     final parts = <CaptureBox>[];
+    final pieces = <List<int>>[];
     var wasCleared = false;
     for (var start = 0; start < _values.length; start++) {
       if (isSeen[start] != 0 || _values[start] < least) continue;
@@ -208,6 +249,7 @@ class _Ink {
               (bottom < _h * .3 || top > _h * .7);
       if (isFromOutside) {
         wasCleared = true;
+        if (right - left > _deep && bottom - top > _deep) wasCrossed = true;
         for (final at in piece) {
           _around(at, 2, (near) => _values[near] = 0);
         }
@@ -221,9 +263,42 @@ class _Ink {
           _box.top + bottom,
         ),
       );
+      pieces.add(piece);
     }
-    return (parts: parts, wasCleared: wasCleared);
+    return (
+      parts: parts,
+      isRinged: _hasRing(parts, pieces),
+      wasCleared: wasCleared,
+    );
   }
+
+  /// Whether one of [pieces] goes all the way around the others. No letter
+  /// does, but a ring somebody drew.
+  bool _hasRing(List<CaptureBox> parts, List<List<int>> pieces) {
+    if (parts.length < 2) return false;
+    final around = parts.reduce(TableWriting._around);
+    final outer = parts.indexWhere(
+      (part) => part.width == around.width && part.height == around.height,
+    );
+    if (outer < 0) return false;
+    for (final (i, part) in parts.indexed) {
+      if (i == outer) continue;
+      final x = (part.left + part.right) ~/ 2 - _box.left;
+      final y = (part.top + part.bottom) ~/ 2 - _box.top;
+      var sides = 0;
+      for (final at in pieces[outer]) {
+        final (u, v) = (at % _w, at ~/ _w);
+        if (v == y) sides |= u < x ? 1 : 2;
+        if (u == x) sides |= v < y ? 4 : 8;
+      }
+      if (sides != 15) return false;
+    }
+    return true;
+  }
+
+  /// How far into the cell a line of the table may reach where the paper is
+  /// bent.
+  static const _deep = 7;
 
   void _around(int at, int reach, void Function(int near) use) {
     final x = at % _w;

@@ -152,6 +152,14 @@ class WardTable {
     final marks = TableMarks.of([
       for (final row in rows) ...row._cells.nonNulls,
     ]);
+    // Specks of a photo are like nothing else in the table.
+    rows.removeWhere((row) {
+      final written = row._cells.nonNulls;
+      return written.length < _surelyWritten &&
+          written.where((cell) => !cell.mark.isRare && !cell.isUnsure).length <
+              _leastWritten;
+    });
+    if (rows.isEmpty) return null;
     final (places, guesses) = _named(
       marks.marks,
       CaptureNames(glyphs, meanings),
@@ -174,6 +182,9 @@ class WardTable {
 
   /// A row with less than this is a gap between two teams.
   static const _leastWritten = 4;
+
+  /// Nor are there ever as many specks in one as this.
+  static const _surelyWritten = 12;
 
   static TableLattice? _latticeOf(CaptureImage photo) {
     final CaptureImage(:bytes, :width, :height) = photo;
@@ -246,10 +257,11 @@ class WardTable {
       if (title.year == null && !isRecent(months.first)) continue;
       return (months: _asLong(months), isSure: true);
     }
-    final months = [...monthsFor(const CaptureTitle()).where(isRecent)];
+    final months = monthsFor(const CaptureTitle());
     return (
       months: _asLong(
-        months.isNotEmpty
+        // Rather that day of the week was misread than that it is so old.
+        months.any(isRecent)
             ? months
             : monthsFor(const CaptureTitle(), isAnyWeekday: true),
       ),
@@ -257,7 +269,7 @@ class WardTable {
     );
   }
 
-  /// Nobody brings in a roster that is older than this without saying so.
+  /// Hardly anybody brings in a roster that is older than this, by months.
   static const _oldest = 14;
 
   /// Those of [months] that have as many days as the first.
@@ -274,7 +286,7 @@ class WardTable {
     final places = <TableMark, int>{};
     final known = <({MarkLook look, CaptureGuess? guess})>[];
     for (final (i, mark) in marks.indexed) {
-      final guess = guesses[i];
+      final guess = mark.isSmall ? guesses[i]?.unsure() : guesses[i];
       final same = known.indexWhere((other) {
         final its = other.guess;
         if (guess == null || its == null || its.meaning != guess.meaning) {
@@ -304,14 +316,20 @@ class WardTable {
 
   /// Whether [cell] may as well have a mark that stands for something else.
   bool _isUnsure(TableCell cell) {
-    if (cell.isUnsure) return true;
-    CaptureMeaning? meaningOf(TableMark mark) =>
-        _guesses[_marks[mark]!].guess?.meaning;
-    final own = meaningOf(cell.mark);
-    return cell.rivals.any(
-      (rival) => _marks[rival] != _marks[cell.mark] && meaningOf(rival) != own,
-    );
+    final own = _guessOf(cell.mark);
+    if (cell.isUnsure || cell.mark.isLarge && !(own?.isSure ?? false)) {
+      return true;
+    }
+    return cell.rivals.any((rival) {
+      if (_marks[rival] == _marks[cell.mark]) return false;
+      final its = _guessOf(rival);
+      if (own?.meaning != its?.meaning) return true;
+      // The two are not known to be the same, so they have to look so.
+      return rival.shape.likeness(cell.mark.shape) < .972;
+    });
   }
+
+  CaptureGuess? _guessOf(TableMark mark) => _guesses[_marks[mark]!].guess;
 
   // ---------- One row ----------
 
