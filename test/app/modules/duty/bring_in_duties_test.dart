@@ -129,7 +129,7 @@ void main() {
     await tester.tap(find.text('이어하기'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyImportView), findsOneWidget);
-    expect(find.text('11월 5일 (목)'), findsOneWidget);
+    expect(findText('11월 5일 (목)'), findsOneWidget);
     await tester.tap(find.text('29칸 옮기기'));
     await tester.pumpAndSettle();
     expect(duty.dutyOn('2026-11-01'), 'D');
