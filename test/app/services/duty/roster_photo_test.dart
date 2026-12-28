@@ -166,6 +166,48 @@ void main() {
     image.dispose();
   });
 
+  test('hands out what everybody has, and where', () async {
+    final rows = ward(31);
+    final table = (await read(DrawnRoster(2027, 1, rows)))!;
+    for (final (index, row) in table.rows.indexed) {
+      final entries = table.entriesOf(row);
+      expect(
+        [
+          for (final entry in entries)
+            table.signs[entry!.sign].guess?.meaning.typeId,
+        ].join(),
+        rows[index],
+      );
+      expect(entries.where((entry) => entry!.isUnsure), isEmpty);
+    }
+
+    final cell = table.cellOf(table.rows[3], 31);
+    expect(cell.right, table.picture.width);
+    expect(cell.width, closeTo(table.dayWidth, 1));
+    expect(
+      (cell.top, cell.bottom),
+      (table.rows[3].box.top, table.rows[3].box.bottom),
+    );
+    expect(table.names.width, table.namesWidth);
+    expect(table.names.height, table.picture.height);
+  });
+
+  test('keeps what is left of names the edge of the photo cuts off', () async {
+    final table = (await read(
+      DrawnRoster(
+        2027,
+        1,
+        ward(31),
+        look: RosterLook.capture,
+        hasNumbers: true,
+        beyond: 1.4,
+      ),
+    ))!;
+    // Three days wide are the numbers, and before them the rest of the names.
+    expect(table.namesWidth / table.dayWidth, closeTo(4.6, .7));
+    expect(table.rows, hasLength(12));
+  });
+
   test('finds no roster where there is none', () async {
     for (final picture in [
       await drawSomethingElse(),
@@ -180,6 +222,19 @@ void main() {
         isNull,
       );
     }
+  });
+
+  test('cuts a piece out of a picture', () {
+    final piece = CaptureImage(
+      _pixels([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+      width: 3,
+      height: 3,
+    ).cut(const CaptureBox(1, 0, 3, 2));
+    expect((piece.width, piece.height), (2, 2));
+    expect(
+      [for (var at = 0; at < piece.bytes.length; at += 4) piece.bytes[at]],
+      [2, 3, 5, 6],
+    );
   });
 
   test('turns a picture by quarters', () {

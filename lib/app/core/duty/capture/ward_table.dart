@@ -33,13 +33,23 @@ class WardRow {
 
 /// A day of a row: whether something is written on it, and what that stands for
 /// where nobody has to be asked.
-typedef WardDay = ({bool isWritten, CaptureMeaning? meaning});
+typedef RowDay = ({bool isWritten, CaptureMeaning? meaning});
 
 /// The month of one row, with a picture of nothing but that.
-typedef WardMonth = ({CaptureReading reading, CaptureImage picture});
+typedef RowMonth = ({CaptureReading reading, CaptureImage picture});
+
+/// A sign of the table: what it looks like, and what that most likely stands
+/// for.
+typedef TableSign = ({MarkLook look, CaptureGuess? guess});
+
+/// What is written in a cell: the place of its sign in [WardTable.signs], how
+/// far it is from what that mostly looks like, and whether it may as well be
+/// another one.
+typedef TableEntry = ({int sign, double distance, bool isUnsure});
 
 /// The roster of a ward on a photo: a row for everyone, a column for each day.
-/// Only the row somebody says is theirs is read out of it.
+/// Somebody takes the row that is theirs out of it, or all of them for the
+/// whole ward.
 class WardTable {
   WardTable._(
     this._photo,
@@ -49,7 +59,7 @@ class WardTable {
     this.namesWidth,
     this.rows,
     this._marks,
-    this._guesses, {
+    this.signs, {
     required this.months,
     required this.isMonthWritten,
     required this.length,
@@ -73,7 +83,9 @@ class WardTable {
   final List<WardRow> rows;
 
   final Map<TableMark, int> _marks;
-  final List<({MarkLook look, CaptureGuess? guess})> _guesses;
+
+  /// Everything that is written in it, no two of which are the same.
+  final List<TableSign> signs;
 
   /// The months it may be, by their first days, the likeliest first.
   final List<DateTime> months;
@@ -204,10 +216,7 @@ class WardTable {
               _leastWritten;
     });
     if (rows.isEmpty) return null;
-    final (places, guesses) = _named(
-      marks.marks,
-      CaptureNames(glyphs, meanings),
-    );
+    final (places, signs) = _named(marks.marks, CaptureNames(glyphs, meanings));
     return WardTable._(
       photo,
       lattice,
@@ -216,7 +225,7 @@ class WardTable {
       flat.columns.first,
       rows,
       places,
-      guesses,
+      signs,
       months: months,
       isMonthWritten: isSure,
       length: length,
@@ -324,11 +333,13 @@ class WardTable {
 
   /// What each of [marks] looks like and most likely stands for. Two that
   /// surely say the same are one.
-  static (Map<TableMark, int>, List<({MarkLook look, CaptureGuess? guess})>)
-  _named(List<TableMark> marks, CaptureNames names) {
+  static (Map<TableMark, int>, List<TableSign>) _named(
+    List<TableMark> marks,
+    CaptureNames names,
+  ) {
     final guesses = names.ofMonth([for (final mark in marks) mark.shape]);
     final places = <TableMark, int>{};
-    final known = <({MarkLook look, CaptureGuess? guess})>[];
+    final known = <TableSign>[];
     for (final (i, mark) in marks.indexed) {
       final guess = mark.isSmall ? guesses[i]?.unsure() : guesses[i];
       final same = known.indexWhere((other) {
@@ -373,10 +384,38 @@ class WardTable {
     });
   }
 
-  CaptureGuess? _guessOf(TableMark mark) => _guesses[_marks[mark]!].guess;
+  CaptureGuess? _guessOf(TableMark mark) => signs[_marks[mark]!].guess;
+
+  // ---------- All rows ----------
+
+  /// What is written on each day of [row] that is on the photo. Null for
+  /// nothing.
+  List<TableEntry?> entriesOf(WardRow row) => [
+    for (final cell in row._cells)
+      if (cell == null)
+        null
+      else
+        (
+          sign: _marks[cell.mark]!,
+          distance: cell.distance,
+          isUnsure: _isUnsure(cell),
+        ),
+  ];
+
+  /// Where [day] of [row] is on the [picture].
+  CaptureBox cellOf(WardRow row, int day) => CaptureBox(
+    (namesWidth + (day - 1) * dayWidth).round(),
+    row.box.top,
+    (namesWidth + day * dayWidth).round(),
+    row.box.bottom,
+  );
+
+  /// Nothing but what stands beside the days, to look for names in.
+  CaptureImage get names =>
+      picture.cut(CaptureBox(0, 0, namesWidth, picture.height));
 
   /// The days of [row] in short, to know it by.
-  List<WardDay> previewOf(WardRow row) => [
+  List<RowDay> previewOf(WardRow row) => [
     for (final cell in row._cells)
       (
         isWritten: cell != null,
@@ -394,7 +433,7 @@ class WardTable {
 
   /// The month of [row], and a picture of it laid out in weeks. Nobody else's
   /// duties are on that.
-  WardMonth monthOf(WardRow row) {
+  RowMonth monthOf(WardRow row) {
     final page = _Page(
       length: length,
       firstWeekday: _header.firstWeekday ?? months.first.weekday % 7,
@@ -453,13 +492,13 @@ class WardTable {
               ).first;
               return CaptureMark(
                 days: days,
-                look: _guesses[mark].look,
+                look: signs[mark].look,
                 box: page.dutyOf(sample),
                 sample: sample,
               );
             }(),
         ],
-        guesses: [for (final mark in used) _guesses[mark].guess],
+        guesses: [for (final mark in used) signs[mark].guess],
         ground: page.ground,
       ),
       picture: page.finish(),

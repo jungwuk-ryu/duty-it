@@ -291,6 +291,13 @@ class TableLattice {
       ], (at) => at(middle));
       // With no line on the left it goes on for as long as a name is.
       if (others.isEmpty) others.add((y) => _columns[from].at(y) - gap * 4);
+      // The edge of the photo may cut off the names, and the line before them
+      // with that. The rows begin there all the same.
+      final outermost = others.first;
+      final more = outermost(middle) - _beginningOf(top, bottom);
+      if (more > gap * 1.2) {
+        others.insert(0, (y) => outermost(y) - math.min(more, gap * 6));
+      }
       for (final (i, at) in others.indexed) {
         columns.add(at);
         final next = i + 1 < others.length ? others[i + 1] : _columns[from].at;
@@ -326,6 +333,12 @@ class TableLattice {
       rows: [for (final height in heights) height.round()],
     );
   }
+
+  /// How far from the left the rows [top] up to [bottom] begin on the photo.
+  double _beginningOf(int top, int bottom) => medianOf([
+    for (final row in _rows.sublist(math.max(0, top), bottom + 1))
+      row._line.left,
+  ]);
 
   /// What is above the [row]th line, [width] pixels wide and up to [height]
   /// high. Null where nothing of it is on the photo. It is somewhat wider than

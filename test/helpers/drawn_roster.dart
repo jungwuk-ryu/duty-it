@@ -35,6 +35,8 @@ class DrawnRoster {
     this.hasWeekdays = true,
     this.quarters = 0,
     this.struck = const {},
+    this.hasNumbers = false,
+    this.beyond = 0,
     this.width = 2400,
   });
 
@@ -57,6 +59,12 @@ class DrawnRoster {
 
   /// The days somebody struck out with a pen, by row.
   final Set<(int row, int day)> struck;
+
+  /// Whether everybody's number stands between their name and the days.
+  final bool hasNumbers;
+
+  /// How much of the names is beyond the left edge, in days.
+  final double beyond;
   final int width;
 
   static const _ink = Color(0xFF20232B);
@@ -65,6 +73,7 @@ class DrawnRoster {
   double get _row => width / 48;
   double get _day => width * .84 / 34;
   double get _names => _day * 3;
+  double get _beside => _names + (hasNumbers ? _day * 3 : 0);
   int get _days => rows.first.length;
 
   Future<Uint8List> toPng() async {
@@ -112,9 +121,9 @@ class DrawnRoster {
 
   void _drawTable(Canvas canvas, int height) {
     final heads = hasWeekdays ? 2 : 1;
-    final wide = _names + _day * _days;
+    final wide = _beside + _day * _days;
     final high = _row * (rows.length + heads);
-    final left = (width - wide) / 2;
+    final left = beyond > 0 ? -_day * beyond : (width - wide) / 2;
     final top = (height - high) / 2 + _row;
     if (look == RosterLook.photo) {
       canvas.drawRect(
@@ -129,12 +138,12 @@ class DrawnRoster {
     final first = DateTime.utc(year, month).weekday % 7;
     const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
     Offset centerOf(int row, int day) =>
-        Offset(left + _names + (day - .5) * _day, top + (row + .5) * _row);
+        Offset(left + _beside + (day - .5) * _day, top + (row + .5) * _row);
     for (var day = 1; day <= _days; day++) {
       final weekday = (first + day - 1) % 7;
       if (weekday == 0 || weekday == 6) {
         canvas.drawRect(
-          Rect.fromLTWH(left + _names + (day - 1) * _day, top, _day, high),
+          Rect.fromLTWH(left + _beside + (day - 1) * _day, top, _day, high),
           Paint()..color = const Color(0xFFE6E3DA),
         );
       }
@@ -150,6 +159,14 @@ class DrawnRoster {
         Offset(left + _names / 2, top + (index + heads + .5) * _row),
         _row * .42,
       );
+      if (hasNumbers) {
+        _write(
+          canvas,
+          '${2101 + index * 37}',
+          Offset(left + _names + _day * 1.5, top + (index + heads + .5) * _row),
+          _row * .42,
+        );
+      }
       for (final (at, duty) in duties.split('').indexed) {
         final center = centerOf(index + heads, at + 1);
         if (duty != '.') _write(canvas, words[duty]!, center, _row * .44);
@@ -173,8 +190,11 @@ class DrawnRoster {
       final y = top + row * _row;
       canvas.drawLine(Offset(left, y), Offset(left + wide, y), line);
     }
-    for (var day = -1; day <= _days; day++) {
-      final x = day < 0 ? left : left + _names + day * _day;
+    for (final x in [
+      left,
+      if (hasNumbers) left + _names,
+      for (var day = 0; day <= _days; day++) left + _beside + day * _day,
+    ]) {
       canvas.drawLine(Offset(x, top), Offset(x, top + high), line);
     }
   }

@@ -138,6 +138,17 @@ class CaptureImage {
   final int width;
   final int height;
 
+  /// Nothing but what is in [box].
+  CaptureImage cut(CaptureBox box) {
+    final out = Uint8List(box.width * box.height * 4);
+    final line = box.width * 4;
+    for (var y = 0; y < box.height; y++) {
+      final from = ((box.top + y) * width + box.left) * 4;
+      out.setRange(y * line, (y + 1) * line, bytes, from);
+    }
+    return CaptureImage(out, width: box.width, height: box.height);
+  }
+
   /// The picture turned to the right by [quarters] of a whole turn.
   CaptureImage turned(int quarters) {
     if (quarters % 4 == 0) return this;
