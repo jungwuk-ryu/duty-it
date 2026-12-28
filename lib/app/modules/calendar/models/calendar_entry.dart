@@ -13,6 +13,7 @@ enum CalendarTone { application, deadline, event, opening, neutral }
 
 /// The kinds of dates the calendar marks, in the order a day lists them.
 enum CalendarEntryType {
+  firstDay('첫 출근', CalendarTone.application),
   application('전형 일정', CalendarTone.application),
   recruitmentEnd('모집 마감', CalendarTone.deadline),
   eventDays('행사', CalendarTone.event),
@@ -28,9 +29,12 @@ enum CalendarEntryType {
 
   bool get isJob => this == jobDeadline || this == jobPosted;
 
+  /// Whether it is known without loading the month.
+  bool get isKnown => this == firstDay || this == application;
+
   /// Whether it is there for this person alone, whatever is turned off above
   /// the calendar.
-  bool get isOwn => this == application || this == device;
+  bool get isOwn => isKnown || this == device;
 }
 
 /// The job an entry follows from applying for, and what of it.
@@ -46,7 +50,8 @@ typedef CalendarApplication = ({
 
 /// One date on the calendar: the days an event runs, the moment its
 /// applications open or close, a job posting going up or closing, what comes
-/// after applying for a job, or an event of the device's own calendar.
+/// after applying for a job, the first day at it, or an event of the device's
+/// own calendar.
 class CalendarEntry {
   CalendarEntry({
     required this.type,
@@ -56,6 +61,7 @@ class CalendarEntry {
     this.event,
     this.job,
     this.application,
+    this.gathering,
     this.note,
     this.deviceEventId,
   });
@@ -76,7 +82,10 @@ class CalendarEntry {
   final JobPosting? job;
   final CalendarApplication? application;
 
-  /// What else there is to say of an application's.
+  /// The friends who know of a first day, by the ID of their group.
+  final int? gathering;
+
+  /// What else there is to say of one's own.
   final String? note;
 
   /// The ID its device calendar shows it by: of this one of a repeating
@@ -213,6 +222,20 @@ class CalendarEntry {
           note: note,
         ),
   ];
+
+  /// The first day at work, as told to the friends of [gathering].
+  static CalendarEntry forFirstDay(
+    DateTime day, {
+    required int gathering,
+    String? note,
+  }) => CalendarEntry(
+    type: CalendarEntryType.firstDay,
+    title: CalendarEntryType.firstDay.label,
+    startDate: day,
+    endDate: day,
+    gathering: gathering,
+    note: note,
+  );
 
   /// An event of the device's calendar. An all-day event there ends at the
   /// midnight after its last day.

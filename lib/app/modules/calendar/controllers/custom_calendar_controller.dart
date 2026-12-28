@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
+import 'package:duty_it/app/core/friends/gathering.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
@@ -9,9 +10,14 @@ import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
+import 'package:duty_it/app/services/friends/friend_book.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+/// A day I start to work on, and the group of friends who know of it.
+typedef _FirstDay = ({DateTime day, int gathering, String? note});
 
 /// One month of the calendar: what it marks, and which of its days is
 /// selected.
@@ -54,8 +60,7 @@ class CustomCalendarController {
   bool get isLoading {
     final loaded = data.value;
     return loaded == null ||
-        (!loaded.settled &&
-            entries.every((e) => e.type == CalendarEntryType.application));
+        (!loaded.settled && entries.every((e) => e.type.isKnown));
   }
 
   DateTime get selectedDay => _calendar.selectedDayIn(calendarMonth);
@@ -123,6 +128,11 @@ class CustomCalendarController {
         book.postings.listen((_) => _rebuild()),
         book.examNumbers.listen((_) => _rebuild()),
       ],
+      if (FriendService.current case final service?)
+        service.book.stream
+            .map(_firstDaysIn)
+            .distinct(listEquals)
+            .listen((_) => _rebuild()),
     ]);
   }
 
@@ -169,24 +179,55 @@ class CustomCalendarController {
     ];
   }
 
+  /// When I start to work, as far as I told friends who do so too.
+  static List<_FirstDay> _firstDaysIn(FriendBook book) {
+    final days = <DateTime, ({int gathering, Set<int> friends})>{};
+    for (final group in Gathering.among(book.groups)) {
+      if (group.startOn case final day?) {
+        (days[day] ??= (gathering: group.id, friends: {})).friends.addAll([
+          for (final MapEntry(key: id, value: theirs)
+              in group.startDates.entries)
+            if (theirs == day) id,
+        ]);
+      }
+    }
+    return [
+      for (final MapEntry(key: day, value: (:gathering, :friends))
+          in days.entries)
+        (
+          day: day,
+          gathering: gathering,
+          note: Gathering.alongside([
+            for (final id in friends) ?book.friend(id)?.name,
+          ]),
+        ),
+    ];
+  }
+
   void _rebuild() {
     final loaded = data.value;
     _repeated = _repeats?.call(loaded?.deviceEvents ?? const []) ?? const {};
     final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
     final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
-    final applications = [
-      for (final entry in _applications())
+    final friends = FriendService.current?.book.value;
+    final known = [
+      for (final entry in [
+        if (friends != null)
+          for (final (:day, :gathering, :note) in _firstDaysIn(friends))
+            CalendarEntry.forFirstDay(day, gathering: gathering, note: note),
+        ..._applications(),
+      ])
         if (!entry.startDay.isAfter(last) && !entry.endDay.isBefore(first))
           entry,
     ];
     // Whoever is getting ready to apply has that day marked as theirs.
     final deadlines = {
-      for (final entry in applications)
+      for (final entry in known)
         if (entry.application case (:final posting, step: null, place: _))
           posting,
     };
     final all = [
-      ...applications,
+      ...known,
       if (loaded != null)
         for (final entry in _calendar.entriesFor(loaded))
           if (!_repeated.contains(entry.deviceEventId) &&

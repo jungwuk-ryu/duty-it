@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/gathering_sheet.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
@@ -83,6 +84,8 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
       place: _,
     )) {
       unawaited(CandidacySheet.show(context, posting));
+    } else if (widget.entry.gathering case final id?) {
+      unawaited(GatheringSheet.show(context, id));
     }
   }
 
@@ -273,6 +276,7 @@ String entryDetailText(CalendarEntry entry) {
         job.closeLabel,
     ],
     CalendarEntryType.jobDeadline => const <String>[],
+    CalendarEntryType.firstDay => [?entry.note],
     // Which of the days is theirs, nobody but the place can tell.
     CalendarEntryType.application => [
       if (entry.dayCount > 1) '${_date(at)} ~ ${_date(entry.endDate)}',

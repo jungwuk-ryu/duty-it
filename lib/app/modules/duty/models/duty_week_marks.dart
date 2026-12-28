@@ -93,7 +93,7 @@ class DutyWeekMarks {
   }
 
   static int _rank(CalendarEntryType type) => switch (type) {
-    CalendarEntryType.application => 0,
+    CalendarEntryType.firstDay || CalendarEntryType.application => 0,
     CalendarEntryType.device => 1,
     _ => 2,
   };
