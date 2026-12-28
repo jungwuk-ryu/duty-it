@@ -223,7 +223,7 @@ class _ImportCheckState extends State<ImportCheck> {
                 )
               : _controller.openCount > 0
               ? _Note(
-                  '확인할 칸 ${_controller.openCount}개는 비워 둘게요. '
+                  '확인할 칸 ${_controller.openCount}개는 그대로 둘게요. '
                   '나중에 채워도 돼요',
                 )
               : const SizedBox(width: double.infinity),

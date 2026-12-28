@@ -315,6 +315,32 @@ void main() {
     expect(read.openDays(month, roster: own), [3, 7]);
   });
 
+  test('asks for days it cannot read where the roster is out of date', () {
+    // Nothing known on 1, a mark of its own on 25, and nothing on 6.
+    final read = import([
+      readingOf(
+        december,
+        full
+            .replaceRange(0, 1, '?')
+            .replaceRange(5, 6, '.')
+            .replaceAll('V', 'x'),
+        unsure: {1},
+      ),
+    ]);
+    final month = read.months.single;
+    final same = dutyRoster('2026-12-01', full.split('').join(' '));
+    expect(read.openDays(month, roster: same), isEmpty);
+
+    // Another duty on the 2nd: who knows what else is no longer so.
+    final other = dutyRoster(
+      '2026-12-01',
+      full.replaceRange(1, 2, 'E').split('').join(' '),
+    );
+    expect(read.openDays(month, roster: other), [1, 6, 25]);
+    month.keepsRoster = true;
+    expect(read.openDays(month, roster: other), isEmpty);
+  });
+
   group('next to the roster', () {
     final own = dutyRoster('2026-12-01', 'D D E O O O O');
 

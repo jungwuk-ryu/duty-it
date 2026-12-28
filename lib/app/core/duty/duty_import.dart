@@ -502,23 +502,27 @@ class DutyImport {
   /// The days of [month] somebody should look at: signs that were hard to
   /// read, and the few days without one in a month that is otherwise full.
   /// Those the [roster] knows already are left out, unless the sign seems to
-  /// say something else.
+  /// say something else, or says nothing while other days are to change.
   List<int> openDays(ImportMonth month, {DutyRoster? roster}) {
     final bare = bareDays(month).length;
     final isNearlyFull = bare <= _few && bare <= month.length * .4;
+    final isOutdated =
+        roster != null &&
+        !month.keepsRoster &&
+        differenceFrom(roster, month).changed.isNotEmpty;
     bool isOpen(int day) {
       if (month.isCorrected(day) || !month._covers(day)) return false;
-      if (roster?.dayOf(month.dateOf(day)).typeId case final known?) {
-        final guess = guessOn(month, day);
-        return month.isUnsure(day) &&
-            !month.keepsRoster &&
-            guess != null &&
-            guess != known;
-      }
-      if (month.isUnsure(day)) return true;
-      return _isBare(month, day)
-          ? isNearlyFull
-          : signOn(month, day)!.answer == null;
+      final isUnsure = month.isUnsure(day);
+      final isUnclear =
+          isUnsure ||
+          (_isBare(month, day)
+              ? isNearlyFull
+              : signOn(month, day)!.answer == null);
+      final known = roster?.dayOf(month.dateOf(day)).typeId;
+      if (!isUnclear || known == null) return isUnclear;
+      if (month.keepsRoster) return false;
+      final guess = isUnsure ? guessOn(month, day) : null;
+      return guess == null ? isOutdated : guess != known;
     }
 
     return [

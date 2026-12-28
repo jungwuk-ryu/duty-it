@@ -220,7 +220,7 @@ void main() {
     await tester.tap(cell('11월 12일 \\(목\\), 근무 없음'));
     await tester.pumpAndSettle();
     expect(controller.openDay.value, isNull);
-    expect(findText('확인할 칸 1개는 비워 둘게요. 나중에 채워도 돼요'), findsOneWidget);
+    expect(findText('확인할 칸 1개는 그대로 둘게요. 나중에 채워도 돼요'), findsOneWidget);
     await tester.tap(button('29칸 옮기기'));
     await tester.pumpAndSettle();
     expect(duty.dutyOn('2026-11-05'), 'N');

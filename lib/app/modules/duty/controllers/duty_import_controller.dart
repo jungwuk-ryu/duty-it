@@ -514,7 +514,12 @@ class DutyImportController extends GetxController {
     final import = _import.value!;
     final duties = this.duties;
     if (duties.isNotEmpty) {
-      final left = openCount;
+      final roster = this.roster;
+      final left = [
+        for (final month in import.months)
+          for (final day in openDaysOf(month))
+            if (roster.dayOf(month.dateOf(day)).typeId == null) day,
+      ].length;
       final months = {
         for (final day in duties.keys) DateTime.utc(day.year, day.month),
       };
