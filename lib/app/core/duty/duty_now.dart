@@ -109,6 +109,16 @@ class DutyNow {
     return seconds <= 0 ? 0 : (seconds + 59) ~/ 60;
   }
 
+  /// For this long after a shift, how it ended is still to be written down.
+  static const justEnded = Duration(hours: 2);
+
+  /// How long before it starts [shift] is the next thing on one's mind: half a
+  /// day for a morning, longer for a later start.
+  static Duration closeTo(DutyShift shift) => switch (shift.type.kind) {
+    DutyKind.day || DutyKind.education => const Duration(hours: 11),
+    _ => const Duration(hours: 16),
+  };
+
   /// The last coffee of a night: it keeps one up for some six hours, and the
   /// sleep after a night starts an hour after it ends.
   static DateTime lastCoffeeFor(DutyShift night) =>
@@ -135,8 +145,7 @@ class _DutyNowReader {
   /// when it really did.
   late final DutyShift? endedJustNow = switch (previous) {
     final shift?
-        when current == null &&
-            now.difference(shift.end) < const Duration(hours: 2) =>
+        when current == null && now.difference(shift.end) < DutyNow.justEnded =>
       shift,
     _ => null,
   };
@@ -158,15 +167,9 @@ class _DutyNowReader {
   bool _startsBeforeWaking(DutyShift night) =>
       next != null && next!.start.isBefore(timing.sleepAfter(night).to);
 
-  /// Half a day ahead is close for a morning, longer for a later start.
-  bool _isClose(DutyShift shift) {
-    final hours = switch (shift.type.kind) {
-      DutyKind.day || DutyKind.education => 11,
-      _ => 16,
-    };
-    return shift.day == today ||
-        shift.start.difference(now) <= Duration(hours: hours);
-  }
+  bool _isClose(DutyShift shift) =>
+      shift.day == today ||
+      shift.start.difference(now) <= DutyNow.closeTo(shift);
 
   /// `나이트 3연속 중 1일차`, or the date with the holiday it is.
   String _place(DutyShift shift) {

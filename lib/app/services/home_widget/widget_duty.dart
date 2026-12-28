@@ -1,0 +1,242 @@
+import 'package:duty_it/app/core/duty/duty_month_summary.dart';
+import 'package:duty_it/app/core/duty/duty_now.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_timing.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_holidays.dart';
+
+/// What the next-duty widget says at one moment.
+typedef WidgetDutyCard = ({
+  String title,
+  String detail,
+
+  /// What [to] is counted down to, with the duty named in [line].
+  String? label,
+  String? line,
+  DateTime? to,
+
+  /// Nothing for the day and nothing to come: a tap leads to putting it in.
+  bool isEmpty,
+});
+
+/// What the roster widgets get from the app.
+///
+/// They have to stay right for as long as the roster reaches, whether or not
+/// the app is opened again. So the app works out ahead what its own card will
+/// say at every moment to come, and a widget only looks up the one it is.
+abstract final class WidgetDuty {
+  static const version = 1;
+
+  /// How many months from this one on fit in the file.
+  static const _monthsAhead = 6;
+
+  /// The card is worked out for this many days at most.
+  static const _daysAhead = 62;
+
+  /// The last month's duties, this month's and those to come. It stays the
+  /// same all through [today] unless the roster changes.
+  static Map<String, Object?> of(
+    DutyRoster roster, {
+    required DateTime today,
+    DutyTiming timing = const DutyTiming(),
+  }) {
+    final shown = forHomeScreen(roster);
+    final day = AppUtils.calendarDay(today);
+    return {
+      'version': version,
+      'days': _days(shown, day),
+      'moments': _moments(shown, timing, day),
+      'months': _months(shown, day),
+    };
+  }
+
+  /// Anyone may look at a home screen. A leave that says why someone is away,
+  /// such as sick leave, is only a day away there.
+  static DutyRoster forHomeScreen(DutyRoster roster) => DutyRoster(
+    types: {
+      for (final MapEntry(key: id, value: type) in roster.types.entries)
+        id: _saysWhy(type)
+            ? DutyType(id: id, letter: '휴', name: '휴가', kind: DutyKind.leave)
+            : type,
+    },
+    days: roster.days,
+  );
+
+  /// Leave out of the yearly days, or earned by nights, says nothing.
+  static bool _saysWhy(DutyType type) =>
+      type.kind == DutyKind.leave &&
+      type.leaveQuarters == 0 &&
+      type.sleepLeaveNights == null &&
+      type.id != 'sl';
+
+  static DateTime _firstMonth(DateTime today) =>
+      DateTime.utc(today.year, today.month - 1);
+
+  /// The last day there is something to say about.
+  static DateTime _lastDay(DutyRoster roster, DateTime today) {
+    final last = roster.lastDay;
+    if (last == null || last.isBefore(today)) return today;
+    final limit = DateTime.utc(today.year, today.month + _monthsAhead, 0);
+    return last.isAfter(limit) ? limit : last;
+  }
+
+  /// Every day with a duty or a holiday, from the week the first month starts
+  /// in to the end of the month after the last duty: that one shows as empty.
+  static List<Map<String, Object?>> _days(DutyRoster roster, DateTime today) {
+    final month = _firstMonth(today);
+    final from = DutyRoster.dayAfter(month, -(month.weekday % 7));
+    final lastDuty = _lastDay(roster, today);
+    final to = DateTime.utc(lastDuty.year, lastDuty.month + 2, 6);
+    final days = <Map<String, Object?>>[];
+    for (var day = from; !day.isAfter(to); day = DutyRoster.dayAfter(day)) {
+      final type = day.isAfter(lastDuty) ? null : roster.typeOn(day);
+      final isHoliday = KoreanHolidays.isHoliday(day);
+      if (type == null && !isHoliday) continue;
+      final shift = roster.shiftOn(day);
+      days.add({
+        'day': AppUtils.formatIsoDate(day),
+        if (type != null) ...{
+          'letter': type.letter,
+          'name': type.name,
+          'kind': type.kind.name,
+          if (shift != null) ...{
+            'start': _time(shift.start),
+            'end': _time(shift.end),
+          },
+          // A day off to oneself: not one a night is slept away on.
+          if (type.isOff && !roster.isRecovery(day)) 'isFree': true,
+        },
+        if (isHoliday) 'isHoliday': true,
+      });
+    }
+    return days;
+  }
+
+  /// What the card on top of the roster says from each moment on, the first
+  /// of them last midnight.
+  static List<Map<String, Object?>> _moments(
+    DutyRoster roster,
+    DutyTiming timing,
+    DateTime today,
+  ) {
+    final limit = DutyRoster.dayAfter(today, _daysAhead);
+    final runsOut = DutyRoster.dayAfter(_lastDay(roster, today), 2);
+    final isCut = runsOut.isAfter(limit);
+    final end = isCut ? limit : runsOut;
+    final times =
+        <DateTime>{
+              for (
+                var day = today;
+                !day.isAfter(end);
+                day = DutyRoster.dayAfter(day)
+              )
+                day,
+              for (final shift in roster.shifts) ...[
+                shift.start,
+                shift.end,
+                // Until when it is asked how the shift ended, the day's sleep
+                // after a night, and when to leave for the next one.
+                shift.end.add(DutyNow.justEnded),
+                timing.sleepAfter(shift).to,
+                ?timing.leaveFor(shift),
+                shift.start.subtract(DutyNow.closeTo(shift)),
+              ],
+            }
+            .where((time) => !time.isBefore(today) && !time.isAfter(end))
+            .toList()
+          ..sort();
+    final moments = <Map<String, Object?>>[];
+    WidgetDutyCard? last;
+    for (final time in times) {
+      final card = isCut && time == end
+          ? _notice('듀잇을 한 번 열어 주세요', '근무를 이어서 보여드려요')
+          : cardAt(time, roster, timing: timing);
+      if (card == last) continue;
+      last = card;
+      moments.add({
+        'from': _time(time),
+        'title': card.title,
+        'detail': card.detail,
+        if (card.to case final to?) ...{
+          'label': card.label,
+          'line': card.line,
+          'to': _time(to),
+        },
+        if (card.isEmpty) 'isEmpty': true,
+      });
+    }
+    return moments;
+  }
+
+  static WidgetDutyCard _notice(
+    String title,
+    String detail, {
+    bool isEmpty = false,
+  }) => (
+    title: title,
+    detail: detail,
+    label: null,
+    line: null,
+    to: null,
+    isEmpty: isEmpty,
+  );
+
+  /// What the app's own card says of [roster] at [now], in fewer words.
+  static WidgetDutyCard cardAt(
+    DateTime now,
+    DutyRoster roster, {
+    DutyTiming timing = const DutyTiming(),
+  }) {
+    final state = DutyNow.at(now, roster, timing: timing);
+    if (state.countdownTo == null) {
+      if (state.type != null) return _notice(state.title, state.shortDetail);
+      return roster.firstDay == null
+          ? _notice('근무표를 넣어 주세요', '다음 근무가 여기 보여요', isEmpty: true)
+          : _notice('다음 근무표를 기다려요', '나왔으면 눌러서 넣어요', isEmpty: true);
+    }
+    return (
+      title: state.title,
+      detail: state.shortDetail,
+      label: state.countdownLabel,
+      // On one line, as over the clock of a locked phone.
+      line: switch (state.moment) {
+        DutyMoment.working ||
+        DutyMoment.beforeShift => '${state.type!.name} ${state.countdownLabel}',
+        DutyMoment.sleeping || DutyMoment.free => state.countdownLabel,
+      },
+      to: state.countdownTo,
+      isEmpty: false,
+    );
+  }
+
+  static List<Map<String, Object?>> _months(DutyRoster roster, DateTime today) {
+    final last = _lastDay(roster, today);
+    return [
+      for (
+        var month = _firstMonth(today);
+        !month.isAfter(last);
+        month = DateTime.utc(month.year, month.month + 1)
+      )
+        if (noteOn(month, roster) case final note?)
+          {
+            'month': AppUtils.formatIsoDate(month).substring(0, 7),
+            'note': note,
+          },
+    ];
+  }
+
+  /// What [month] adds up to, as the records say it, once all of it is in.
+  static String? noteOn(DateTime month, DutyRoster roster) {
+    final summary = DutyMonthSummary.of(roster, month);
+    if (summary.knownDays < summary.days) return null;
+    final nights = summary.countOfKind(DutyKind.night);
+    return [
+      if (nights > 0) '나이트 $nights',
+      '쉬는 날 ${summary.restDays}',
+    ].join(' · ');
+  }
+
+  /// `2026-12-28T23:00`: without an offset, a time is Korea's.
+  static String _time(DateTime time) => time.toIso8601String().substring(0, 16);
+}
