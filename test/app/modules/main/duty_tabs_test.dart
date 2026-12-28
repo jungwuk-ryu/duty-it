@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/fake_friend_server.dart';
+import '../../../helpers/friend_line.dart';
 
 /// The real tabs, over empty pages.
 class _Main extends MainViewController {
@@ -164,6 +166,64 @@ void main() {
     expect(find.byKey(const ValueKey('/home')), findsOneWidget);
     expect(find.text('채용'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('friends', () {
+    late FriendLine line;
+
+    Future<(DutySpaceFixture, MainViewController)> openWithFriends() async {
+      final duty = await DutySpaceFixture.open(
+        ids: 'D D E',
+        friends: (now) {
+          final server = FakeFriendServer(now: now);
+          return line = FriendLine(server, me: server.add('나'));
+        },
+      );
+      Get.delete<MainViewController>(force: true);
+      final main = Get.put<MainViewController>(_Main())
+        ..changeTab(MainViewController.calendar);
+      return (duty, main);
+    }
+
+    testWidgets('have a tab where the server knows of them', (tester) async {
+      final (_, main) = await openWithFriends();
+      await pumpDutyPage(tester, const MainView());
+      await tester.tap(find.text('함께'));
+      await tester.pumpAndSettle();
+      expect(main.pageIndex.value, MainViewController.dutyFriends);
+      expect(find.byKey(const ValueKey('/duty/friends')), findsOneWidget);
+
+      // Records keep their place behind it.
+      await tester.tap(find.text('기록'));
+      await tester.pumpAndSettle();
+      expect(main.pageIndex.value, MainViewController.dutyRecords);
+      closeDutySpace();
+    });
+
+    testWidgets('leave no tab behind when it no longer does', (tester) async {
+      final (duty, main) = await openWithFriends();
+      await pumpDutyPage(tester, const MainView());
+      await tester.tap(find.text('함께'));
+      await tester.pumpAndSettle();
+      line.trouble = 404;
+      await duty.friends.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('함께'), findsNothing);
+      expect(main.pageIndex.value, MainViewController.dutyCalendar);
+      expect(find.text('기록'), findsOneWidget);
+      closeDutySpace();
+    });
+
+    testWidgets('have none without a word from the server', (tester) async {
+      final (_, main) = await open(role: DutyRole.nurse);
+      await pumpDutyPage(tester, const MainView());
+      expect(find.text('캘린더'), findsOneWidget);
+      expect(find.text('함께'), findsNothing);
+      expect(main.dutyPages, [
+        MainViewController.dutyCalendar,
+        MainViewController.dutyRecords,
+      ]);
+    });
   });
 
   testWidgets('back ends painting first, then leaves the roster', (

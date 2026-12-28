@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
+import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
 import 'package:duty_it/app/modules/duty/views/duty_records_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/views/home_view.dart';
@@ -18,6 +19,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
@@ -34,6 +36,7 @@ class MainViewController extends GetxController {
   /// where the calendar tab leads, with tabs of its own.
   static const dutyCalendar = 4;
   static const dutyRecords = 5;
+  static const dutyFriends = 6;
 
   RxInt pageIndex = 0.obs;
   late final List<Widget> pages;
@@ -44,6 +47,7 @@ class MainViewController extends GetxController {
     '/calendar',
     '/duty',
     '/duty/records',
+    '/duty/friends',
   ];
 
   /// The tab the duty space was entered from, to go back to.
@@ -54,6 +58,7 @@ class MainViewController extends GetxController {
   bool _openedInDuty = false;
   StreamSubscription<DutySpaceSettings>? _settingsChanges;
   StreamSubscription<SessionEnd?>? _sessionEnds;
+  StreamSubscription<bool>? _friendsOffered;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   get scaffoldKey => _scaffoldKey;
@@ -67,6 +72,7 @@ class MainViewController extends GetxController {
       CalendarView(key: ValueKey('calendar')),
       DutyCalendarView(key: ValueKey('duty')),
       DutyRecordsView(key: ValueKey('duty-records')),
+      DutyFriendsView(key: ValueKey('duty-friends')),
     ];
   }
 
@@ -76,6 +82,14 @@ class MainViewController extends GetxController {
   bool get _isNurse => _duty?.settings.value.role == DutyRole.nurse;
 
   bool get isInDutySpace => pageIndex.value >= dutyCalendar;
+
+  /// The tabs of the duty space in their order. Friends are one of them where
+  /// the server knows of friends.
+  List<int> get dutyPages => [
+    dutyCalendar,
+    if (FriendService.current?.isOffered.value ?? false) dutyFriends,
+    dutyRecords,
+  ];
 
   /// Whether the system's back button has somewhere to go inside the app.
   bool get canGoBackInDuty => isInDutySpace && !_openedInDuty;
@@ -96,12 +110,16 @@ class MainViewController extends GetxController {
       if (_isNurse && pageIndex.value == calendar) changeTab(calendar);
       if (!_isNurse && isInDutySpace) _show(calendar);
     });
+    _friendsOffered = FriendService.current?.isOffered.listen((isOffered) {
+      if (!isOffered && pageIndex.value == dutyFriends) _show(dutyCalendar);
+    });
   }
 
   @override
   void onClose() {
     unawaited(_settingsChanges?.cancel());
     unawaited(_sessionEnds?.cancel());
+    unawaited(_friendsOffered?.cancel());
     super.onClose();
   }
 

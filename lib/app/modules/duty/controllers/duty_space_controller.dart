@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
+import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_notices.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
@@ -58,6 +59,8 @@ class DutySpaceController extends GetxController {
 
   /// Brings the page back to its top.
   VoidCallback? scrollToTop;
+
+  final friends = FriendsLook();
 
   // ---------- Records ----------
 

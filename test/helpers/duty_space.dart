@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
@@ -17,6 +18,8 @@ import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/friends/friend_api.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +30,7 @@ import 'duty_rosters.dart';
 import 'fake_app_settings.dart';
 import 'fake_device_calendar.dart';
 import 'fake_firebase_auth.dart';
+import 'friend_line.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
 class FakePhoneCalendar extends GetxService implements CalendarService {
@@ -149,17 +153,22 @@ class DutySpaceFixture {
   /// There for a fixture opened with an account.
   late final DutySyncService sync;
 
+  /// There for a fixture opened with friends.
+  late final FriendService friends;
+
   /// Why the server is silent, for whoever looks.
   ServerOutage outage = const ServerOutage.offline();
 
   /// Opens the space at [now] for the roster [ids] stand for from [first] on.
-  /// With [account] the phone is signed in there.
+  /// With [account] the phone is signed in there, and with [friends] it has the
+  /// line to a server that knows of friends.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
     String ids = '',
     List<DutyType> types = const [],
     FakeDutyApi Function(DateTime Function() now)? account,
+    FriendLine Function(DateTime Function() now)? friends,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -202,6 +211,25 @@ class DutySpaceFixture {
       ),
     );
     fixture.space = Get.put(DutySpaceController(clock: clock));
+    if (friends != null) {
+      final line = friends(() => fixture.now);
+      fixture.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+      fixture.friends = Get.put(
+        FriendService(
+          store: fixture.store,
+          api: FriendApi(line),
+          isOffered: () => true,
+          currentUid: () => line.me == null ? null : 'A',
+          authChanges: const Stream.empty(),
+          now: clock,
+          box: LocalBox.open(LocalBox.storageFactory(FriendService.boxName)),
+        ),
+      );
+      // Its first look at the server.
+      for (var i = 0; i < 50; i++) {
+        await null;
+      }
+    }
     return fixture;
   }
 

@@ -13,6 +13,7 @@ abstract class Routes {
   static const JOB_FILTER = _Paths.JOB_FILTER;
   static const JOB_DETAIL = _Paths.JOB_DETAIL;
   static const DUTY_IMPORT = _Paths.DUTY_IMPORT;
+  static const FRIENDS = _Paths.FRIENDS;
   static const SETTINGS = _Paths.SETTINGS;
   static const NOTIFICATION_SETTINGS = _Paths.NOTIFICATION_SETTINGS;
   static const NOTIFICATION_FILTER = _Paths.NOTIFICATION_FILTER;
@@ -36,6 +37,7 @@ abstract class _Paths {
   static const JOB_FILTER = '/job-filter';
   static const JOB_DETAIL = '/job-detail';
   static const DUTY_IMPORT = '/duty-import';
+  static const FRIENDS = '/friends';
   static const SETTINGS = '/settings';
   static const NOTIFICATION_SETTINGS = '/notification-settings';
   static const NOTIFICATION_FILTER = '/notification-filter';

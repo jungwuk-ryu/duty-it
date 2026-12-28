@@ -207,13 +207,15 @@ class MainView extends GetView<MainViewController> {
     onSelected: controller.changeTab,
   );
 
-  Widget _dutyTabs(Axis axis) => MainTabBar(
-    axis: axis,
-    tabs: dutyTabs,
-    selectedIndex: controller.pageIndex.value - MainViewController.dutyCalendar,
-    onSelected: (index) =>
-        controller.changeTab(MainViewController.dutyCalendar + index),
-  );
+  Widget _dutyTabs(Axis axis) {
+    final pages = controller.dutyPages;
+    return MainTabBar(
+      axis: axis,
+      tabs: [for (final page in pages) dutyTabs[page]!],
+      selectedIndex: math.max(0, pages.indexOf(controller.pageIndex.value)),
+      onSelected: (index) => controller.changeTab(pages[index]),
+    );
+  }
 
   /// Where the assistant opens from on the main screen: the tab showing.
   AssistantVisit _assistantVisit() {

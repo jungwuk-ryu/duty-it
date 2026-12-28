@@ -9,6 +9,7 @@ import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
 import '../modules/duty/bindings/duty_import_binding.dart';
 import '../modules/duty/views/duty_import_view.dart';
+import '../modules/duty/views/friend_list_view.dart';
 import '../modules/home_widget/views/home_widget_settings_view.dart';
 import '../modules/job/bindings/job_filter_binding.dart';
 import '../modules/job/views/job_detail_view.dart';
@@ -87,6 +88,7 @@ class AppPages {
           page: () => const DutyImportView(),
           binding: DutyImportBinding(),
         ),
+        GetPage(name: _Paths.FRIENDS, page: () => const FriendListView()),
         GetPage(
           name: _Paths.VOLUNTEER_FILTER,
           page: () => const VolunteerFilterView(),

@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
@@ -13,11 +14,21 @@ import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The tabs of the duty space.
-final dutyTabs = [
-  MainTab(label: '캘린더', icon: Assets.icons.calendar.path),
-  const MainTab(label: '기록', symbol: Icons.bar_chart_rounded),
-];
+/// The tabs of the duty space, by the page each leads to.
+final dutyTabs = {
+  MainViewController.dutyCalendar: MainTab(
+    label: '캘린더',
+    icon: Assets.icons.calendar.path,
+  ),
+  MainViewController.dutyFriends: const MainTab(
+    label: '함께',
+    symbol: Icons.group_outlined,
+  ),
+  MainViewController.dutyRecords: const MainTab(
+    label: '기록',
+    symbol: Icons.bar_chart_rounded,
+  ),
+};
 
 /// A round glass button as tall as the tab bar beside it.
 class DutyRoundButton extends StatelessWidget {
