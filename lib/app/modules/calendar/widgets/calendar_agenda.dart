@@ -372,26 +372,35 @@ class _FreeDay extends StatelessWidget {
     final next = this.next;
     return _Panel(
       padding: EdgeInsets.fromLTRB(16, 8, next == null ? 16 : 4, 8),
-      child: Row(
+      // The largest text takes two lines.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          ExcludeSemantics(
-            child: Icon(
-              Icons.event_available_outlined,
-              size: 20,
-              color: colors.muted,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '일정 없음',
-              style: TextStyle(
-                color: colors.muted,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                height: 1.40,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.event_available_outlined,
+                  size: 20,
+                  color: colors.muted,
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  '일정 없음',
+                  style: TextStyle(
+                    color: colors.muted,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    height: 1.40,
+                  ),
+                ),
+              ),
+            ],
           ),
           if (next != null)
             TextButton(
@@ -410,9 +419,11 @@ class _FreeDay extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '다음 일정 ${next.day}일 '
-                    '(${AppUtils.weekDay2Text(next.weekday)})',
+                  Flexible(
+                    child: Text(
+                      '다음 일정 ${next.day}일 '
+                      '(${AppUtils.weekDay2Text(next.weekday)})',
+                    ),
                   ),
                   const Icon(Icons.chevron_right_rounded, size: 18),
                 ],
