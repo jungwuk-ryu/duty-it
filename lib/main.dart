@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_system_ui.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:duty_it/app/core/utils/app_orientation.dart';
@@ -14,6 +15,7 @@ import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/splash/views/app_startup.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -250,6 +252,11 @@ Future<void> _handleUri(Uri uri) async {
       uri.scheme == 'dutyit' &&
       uri.host == 'push') {
     return _openPushData(uri.queryParameters);
+  }
+
+  if (AppLink.fromUri(uri) case final link?) {
+    AppLinkService.ensureRegistered().open(link);
+    return;
   }
 
   final link = eventLink(uri);

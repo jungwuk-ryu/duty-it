@@ -1,0 +1,118 @@
+import 'dart:async';
+
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/blocked_people_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/invitation_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
+
+/// Opens the pages of the app that alarms lead to, and what friends sent as a
+/// link, once the main screen is there.
+class AppLinkService extends GetxService {
+  AppLinkService({Future<void> Function(AppLink link)? open})
+    : _open = open ?? _openInApp;
+
+  final Future<void> Function(AppLink link) _open;
+  bool _navigationReady = false;
+  AppLink? _pending;
+
+  // Auth resets force-delete Get services without restarting the link stream.
+  static AppLinkService ensureRegistered() => Get.isRegistered<AppLinkService>()
+      ? Get.find<AppLinkService>()
+      : Get.put(AppLinkService(), permanent: true);
+
+  void markNavigationReady() {
+    _navigationReady = true;
+    final pending = _pending;
+    _pending = null;
+    if (pending != null) open(pending);
+  }
+
+  void open(AppLink link) {
+    if (_navigationReady) {
+      unawaited(_open(link));
+    } else {
+      _pending = link;
+    }
+  }
+
+  static Future<void> _openInApp(AppLink link) => switch (link) {
+    InviteLink(:final token) => ReceivedLinkSheet.show(Get.context!, token),
+    RoomLink(:final token) => FriendRoomSheet.show(Get.context!, token: token),
+    _ => _openFriends(link),
+  };
+
+  static Future<void> _openFriends(AppLink link) async {
+    final service = FriendService.current;
+    if (service == null) return;
+    // What an alarm tells is newer than what is here. Where nothing is yet,
+    // there is no tab before the answer either.
+    final arriving = service.refresh();
+    if (!service.isOffered.value) await arriving;
+    if (!service.isOffered.value) return;
+
+    final isNurse = Get.find<DutyStore>().settings.value.role == DutyRole.nurse;
+    if (isNurse) {
+      Get.find<DutySpaceController>().friends.open(FriendScope.everyone);
+      MainViewController.showTab(MainViewController.dutyFriends);
+    }
+    final place = _place;
+
+    /// Whether [isThere], now or once the answer came. It is not where the
+    /// person went on in the meantime.
+    Future<bool> has(bool Function() isThere) async {
+      if (isThere()) return true;
+      await arriving;
+      return isThere() && _place == place;
+    }
+
+    switch (link) {
+      case FriendPageLink(:final id):
+        if (await has(() => service.book.value.friend(id) != null)) {
+          await FriendSheet.show(Get.context!, id);
+        }
+      case MeetupLink(:final day, :final isMine):
+        bool hosts() =>
+            service.book.value.meetups.hosting.any((it) => it.day == day);
+        bool isInvited() =>
+            service.book.value.meetups.invited.any((it) => it.day == day);
+        if (!await has(isMine ? hosts : () => isInvited() || hosts())) return;
+        await (isMine || !isInvited()
+            ? MeetupSheet.show(Get.context!, day)
+            : InvitationSheet.show(Get.context!, day));
+      case BlockedPeopleLink():
+        await BlockedPeopleSheet.show(Get.context!);
+      case _ when !isNurse:
+        // Friends have their page beside the roster.
+        await DutyRoleSheet.show(Get.context!);
+      case _:
+        break;
+    }
+  }
+
+  /// What is on the screen: the page or sheet on top, and the tab.
+  static (Route<dynamic>?, int?) get _place {
+    Route<dynamic>? top;
+    Get.key.currentState?.popUntil((route) {
+      top = route;
+      return true; // Only looks.
+    });
+    return (
+      top,
+      Get.isRegistered<MainViewController>()
+          ? Get.find<MainViewController>().pageIndex.value
+          : null,
+    );
+  }
+}

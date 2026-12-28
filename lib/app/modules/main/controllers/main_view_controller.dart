@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/home/views/home_view.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -130,6 +131,7 @@ class MainViewController extends GetxController {
     PushNavigationService.ensureRegistered().markNavigationReady();
     SiriBridgeService.ensureRegistered().markNavigationReady();
     HomeWidgetService.ensureRegistered().markNavigationReady();
+    AppLinkService.ensureRegistered().markNavigationReady();
 
     // Where the app started over after a sign-in had ended.
     if (Get.arguments case final SessionEnd end) {

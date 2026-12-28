@@ -1,0 +1,73 @@
+import 'package:duty_it/app/core/utils/app_link.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('reads where an alarm leads', () {
+    expect(AppLink.of('/friends/requests'), const FriendsLink());
+    expect(AppLink.of('/friends'), const FriendsLink());
+    expect(AppLink.of('/friends/12'), const FriendPageLink(12));
+    expect(AppLink.of('/friends/blocked'), const BlockedPeopleLink());
+    expect(
+      AppLink.of('/meetups/2026-12-30', type: 'MEETUP_INVITED'),
+      MeetupLink(DateTime.utc(2026, 12, 30)),
+    );
+    // Pushes write their kind in small letters.
+    for (final type in ['MEETUP_ANSWERED', 'meetup_answered']) {
+      expect(
+        AppLink.of('/meetups/2026-12-30', type: type),
+        MeetupLink(DateTime.utc(2026, 12, 30), isMine: true),
+      );
+    }
+  });
+
+  test('knows no page behind anything else', () {
+    for (final path in [
+      null,
+      7,
+      '',
+      'friends/12',
+      '/',
+      '/friends/0',
+      '/friends/-1',
+      '/friends/0x1F',
+      '/friends/12/13',
+      '/friends/99999999999999999999',
+      '/meetups',
+      '/meetups/2026-11-31',
+      '/meetups/2026-1-3',
+      '/friends/%ff',
+      '/something/new',
+      'https://www.dutyit.net/friends/12',
+    ]) {
+      expect(AppLink.of(path), isNull, reason: '$path');
+    }
+  });
+
+  test('reads what a friend sent', () {
+    AppLink? read(String url) => AppLink.fromUri(Uri.parse(url));
+    const token = 'Zm9vYmFyYmF6cXV4MTIz_-';
+    expect(read('https://www.dutyit.net/f/$token'), const InviteLink(token));
+    expect(
+      read('https://www.dutyit.net/f/$token/?utm_source=x#y'),
+      const InviteLink(token),
+    );
+    expect(read('https://www.dutyit.net/r/$token'), const RoomLink(token));
+    for (final other in [
+      'http://www.dutyit.net/f/$token',
+      'https://dutyit.net.example.com/f/$token',
+      'https://me@www.dutyit.net/f/$token',
+      'https://www.dutyit.net:8080/f/$token',
+      'https://www.dutyit.net/f/',
+      'https://www.dutyit.net/f/a b',
+      'https://www.dutyit.net/f/..%2F..%2Fadmin',
+      'https://www.dutyit.net/f/%ff%fe',
+      // These two are for a browser, with the app or without.
+      'https://www.dutyit.net/o/$token',
+      'https://www.dutyit.net/d/$token',
+      'https://www.dutyit.net/events/7',
+      'dutyit://f/$token',
+    ]) {
+      expect(read(other), isNull, reason: other);
+    }
+  });
+}

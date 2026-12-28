@@ -1,0 +1,142 @@
+import 'package:flutter/foundation.dart';
+
+/// A page of the app as the server writes it on an alarm, or a link people
+/// send each other.
+@immutable
+sealed class AppLink {
+  const AppLink();
+
+  /// Whether it leads to friends, who may have changed with it.
+  bool get isOfFriends => switch (this) {
+    FriendsLink() ||
+    FriendPageLink() ||
+    BlockedPeopleLink() ||
+    MeetupLink() => true,
+    InviteLink() || RoomLink() => false,
+  };
+
+  static final _token = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
+  static final _number = RegExp(r'^[1-9]\d{0,17}$');
+  static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  /// The page an alarm of [type] leads to, null for one this version has none
+  /// for.
+  static AppLink? of(Object? path, {Object? type}) {
+    if (path is! String || !path.startsWith('/')) return null;
+    final segments = _segmentsOf(Uri.tryParse(path));
+    return switch (segments) {
+      ['friends'] || ['friends', 'requests'] => const FriendsLink(),
+      ['friends', 'blocked'] => const BlockedPeopleLink(),
+      ['friends', final id] when _number.hasMatch(id) => FriendPageLink(
+        int.parse(id),
+      ),
+      ['meetups', final date] when _date.hasMatch(date) => switch (_dayOf(
+        date,
+      )) {
+        final day? => MeetupLink(
+          day,
+          isMine: '$type'.toUpperCase() == 'MEETUP_ANSWERED',
+        ),
+        null => null,
+      },
+      _ => null,
+    };
+  }
+
+  /// What a friend sent, as an address of the website.
+  static AppLink? fromUri(Uri uri) {
+    if (uri.scheme != 'https' ||
+        uri.host.toLowerCase() != 'www.dutyit.net' ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort && uri.port != 443) {
+      return null;
+    }
+    return switch (_segmentsOf(uri)) {
+      ['f', final token] when _token.hasMatch(token) => InviteLink(token),
+      ['r', final token] when _token.hasMatch(token) => RoomLink(token),
+      _ => null,
+    };
+  }
+
+  static List<String> _segmentsOf(Uri? uri) {
+    try {
+      return [...?uri?.pathSegments.where((segment) => segment.isNotEmpty)];
+    } on FormatException {
+      // Bytes that are no text.
+      return const [];
+    } on ArgumentError {
+      return const [];
+    }
+  }
+
+  static DateTime? _dayOf(String date) {
+    final day = DateTime.tryParse('${date}T00:00:00Z');
+    // The 31st of November reads as the first of December.
+    return day != null && day.toIso8601String().startsWith(date) ? day : null;
+  }
+}
+
+/// Friends, with what waits for an answer on top.
+final class FriendsLink extends AppLink {
+  const FriendsLink();
+}
+
+final class FriendPageLink extends AppLink {
+  const FriendPageLink(this.id);
+
+  final int id;
+
+  @override
+  bool operator ==(Object other) => other is FriendPageLink && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(FriendPageLink, id);
+}
+
+final class BlockedPeopleLink extends AppLink {
+  const BlockedPeopleLink();
+}
+
+/// A day I meet friends on, or was asked about.
+final class MeetupLink extends AppLink {
+  const MeetupLink(this.day, {this.isMine = false});
+
+  final DateTime day;
+
+  /// It is about what I asked, not what others asked me. Both may be there on
+  /// one day.
+  final bool isMine;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MeetupLink && other.day == day && other.isMine == isMine;
+
+  @override
+  int get hashCode => Object.hash(MeetupLink, day, isMine);
+}
+
+/// Somebody who wants to be friends, by the link or code they gave me.
+final class InviteLink extends AppLink {
+  const InviteLink(this.token);
+
+  final String token;
+
+  @override
+  bool operator ==(Object other) => other is InviteLink && other.token == token;
+
+  @override
+  int get hashCode => Object.hash(InviteLink, token);
+}
+
+/// A room in which everybody becomes friends.
+final class RoomLink extends AppLink {
+  const RoomLink(this.token);
+
+  final String token;
+
+  @override
+  bool operator ==(Object other) => other is RoomLink && other.token == token;
+
+  @override
+  int get hashCode => Object.hash(RoomLink, token);
+}
