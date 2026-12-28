@@ -1,17 +1,8 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/friends/server_value.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:flutter/foundation.dart';
-
-DateTime _day(Object? iso) => DateTime.parse('${iso as String}T00:00:00Z');
-
-/// Korea's wall clock, which the server writes without an offset, in the UTC
-/// fields every time of the duty space is kept in.
-DateTime _time(Object? iso) => DateTime.parse('${iso as String}Z');
-
-List<T> _list<T>(Object? raw, T Function(Map<String, dynamic>) read) => [
-  for (final item in (raw as List).cast<Map<String, dynamic>>()) read(item),
-];
 
 /// What can be shown to a friend, each for itself. One's own appointments are
 /// none of them: nobody ever sees those.
@@ -87,7 +78,7 @@ class Friend {
     sharesWithMe: Sharing.fromValue(
       value['sharesWithMe'] as Map<String, dynamic>,
     ),
-    visibleFrom: _day(value['visibleFrom']),
+    visibleFrom: ServerValue.day(value['visibleFrom']),
     status: value['status'] as String?,
   );
 
@@ -152,11 +143,13 @@ class FriendGroup {
     name: value['name'] as String,
     friendIds: [...(value['friendIds'] as List).cast<int>()],
     isGathering: value['gathering'] as bool,
-    startOn: value['startOn'] == null ? null : _day(value['startOn']),
+    startOn: value['startOn'] == null
+        ? null
+        : ServerValue.day(value['startOn']),
     startDates: {
       for (final date
           in (value['startDates'] as List).cast<Map<String, dynamic>>())
-        date['friendId'] as int: _day(date['startOn']),
+        date['friendId'] as int: ServerValue.day(date['startOn']),
     },
   );
 
@@ -209,7 +202,7 @@ class FriendRequest {
   factory FriendRequest.fromValue(Map<String, dynamic> value) => FriendRequest(
     id: value['id'] as int,
     name: value['name'] as String,
-    requestedAt: _time(value['requestedAt']),
+    requestedAt: ServerValue.time(value['requestedAt']),
   );
 
   final int id;
@@ -223,8 +216,8 @@ class FriendRequests {
 
   factory FriendRequests.fromValue(Map<String, dynamic> value) =>
       FriendRequests(
-        received: _list(value['received'], FriendRequest.fromValue),
-        sent: _list(value['sent'], FriendRequest.fromValue),
+        received: ServerValue.list(value['received'], FriendRequest.fromValue),
+        sent: ServerValue.list(value['sent'], FriendRequest.fromValue),
       );
 
   final List<FriendRequest> received;
@@ -281,8 +274,8 @@ class FriendLink {
     id: value['id'] as int,
     kind: FriendLinkKind.fromCode(value['kind']),
     url: value['url'] as String,
-    instantUntil: _time(value['instantUntil']),
-    expiresAt: _time(value['expiresAt']),
+    instantUntil: ServerValue.time(value['instantUntil']),
+    expiresAt: ServerValue.time(value['expiresAt']),
   );
 
   final int id;
@@ -381,9 +374,9 @@ class FriendRoom {
     status: FriendRoomStatus.fromCode(value['status']),
     code: value['code'] as String,
     url: value['url'] as String,
-    expiresAt: _time(value['expiresAt']),
+    expiresAt: ServerValue.time(value['expiresAt']),
     isHosting: value['hosting'] as bool,
-    members: _list(value['members'], FriendRoomMember.fromValue),
+    members: ServerValue.list(value['members'], FriendRoomMember.fromValue),
     groupId: value['groupId'] as int?,
   );
 
@@ -440,7 +433,7 @@ class FriendRoomPreview {
         memberNames: [...(value['memberNames'] as List).cast<String>()],
         memberCount: value['memberCount'] as int,
         isJoined: value['joined'] as bool,
-        expiresAt: _time(value['expiresAt']),
+        expiresAt: ServerValue.time(value['expiresAt']),
       );
 
   final String token;
@@ -501,11 +494,11 @@ class Meetup {
   });
 
   factory Meetup.fromValue(Map<String, dynamic> value) => Meetup(
-    day: _day(value['date']),
+    day: ServerValue.day(value['date']),
     isSettled: value['settled'] as bool,
     freeFrom: value['freeFromMinute'] as int?,
     freeUntil: value['freeUntilMinute'] as int?,
-    guests: _list(value['guests'], MeetupGuest.fromValue),
+    guests: ServerValue.list(value['guests'], MeetupGuest.fromValue),
   );
 
   final DateTime day;
@@ -544,7 +537,7 @@ class Invitation {
 
   factory Invitation.fromValue(Map<String, dynamic> value) => Invitation(
     id: value['id'] as int,
-    day: _day(value['date']),
+    day: ServerValue.day(value['date']),
     isSettled: value['settled'] as bool,
     freeFrom: value['freeFromMinute'] as int?,
     freeUntil: value['freeUntilMinute'] as int?,
@@ -593,8 +586,8 @@ class Meetups {
   const Meetups({this.hosting = const [], this.invited = const []});
 
   factory Meetups.fromValue(Map<String, dynamic> value) => Meetups(
-    hosting: _list(value['hosting'], Meetup.fromValue),
-    invited: _list(value['invited'], Invitation.fromValue),
+    hosting: ServerValue.list(value['hosting'], Meetup.fromValue),
+    invited: ServerValue.list(value['invited'], Invitation.fromValue),
   );
 
   final List<Meetup> hosting;
@@ -620,7 +613,7 @@ class BlockedPerson {
   factory BlockedPerson.fromValue(Map<String, dynamic> value) => BlockedPerson(
     id: value['id'] as int,
     name: value['name'] as String,
-    blockedAt: _time(value['blockedAt']),
+    blockedAt: ServerValue.time(value['blockedAt']),
   );
 
   final int id;
