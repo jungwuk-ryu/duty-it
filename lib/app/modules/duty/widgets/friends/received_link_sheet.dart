@@ -213,7 +213,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
     required bool isSignedIn,
     required bool asksName,
   }) => ConditionSheet(
-    leading: FriendFace(name: link.ownerName, id: link.ownerName.hashCode),
+    leading: FriendFace(name: link.ownerName),
     title: '${link.ownerName}님이 근무를 같이 보자고 해요',
     note: link.isInstant
         ? '친구가 되면 서로 근무와 쉬는 날이 보여요'

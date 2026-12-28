@@ -157,7 +157,7 @@ class _Cards extends StatelessWidget {
         for (final (friend, now) in friends)
           _PersonCard(
             name: friend.name,
-            face: FriendFace(name: friend.name, id: friend.id, size: 34),
+            face: FriendFace(name: friend.name, size: 34),
             now: now,
             onTap: () => unawaited(FriendSheet.show(context, friend.id)),
           ),
@@ -350,7 +350,7 @@ class _Faces extends StatelessWidget {
             now.title,
             if (now.note.isNotEmpty) now.note,
           ].join(', '),
-          face: FriendFace(name: friend.name, id: friend.id, size: 46),
+          face: FriendFace(name: friend.name, size: 46),
           onTap: () => unawaited(FriendSheet.show(context, friend.id)),
         ),
       if (isCut)

@@ -181,7 +181,7 @@ class _MeetupSheetState extends State<MeetupSheet> {
     ];
 
     FriendRow row(Friend friend, String note) => FriendRow(
-      face: FriendFace(name: friend.name, id: friend.id),
+      face: FriendFace(name: friend.name),
       name: friend.name,
       note: note,
       isChecked: _picked.contains(friend.id),
@@ -255,7 +255,7 @@ class _MeetupSheetState extends State<MeetupSheet> {
           RowsHeading(isSettled ? '만나기로 한 친구' : '물어본 친구', count: asked.length),
           for (final guest in asked.values)
             FriendRow(
-              face: FriendFace(name: guest.name, id: guest.friendId),
+              face: FriendFace(name: guest.name),
               name: guest.name,
               note: switch (guest.comes) {
                 true => '좋아요',

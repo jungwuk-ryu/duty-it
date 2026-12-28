@@ -150,7 +150,7 @@ class _GroupSheetState extends State<GroupSheet> {
       rowBuilder: (context, index) {
         final friend = friends[index];
         return FriendRow(
-          face: FriendFace(name: friend.name, id: friend.id),
+          face: FriendFace(name: friend.name),
           name: friend.name,
           isChecked: _picked.contains(friend.id),
           onTap: () => setState(

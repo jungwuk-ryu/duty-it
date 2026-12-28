@@ -79,11 +79,7 @@ class _Asked extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            FriendFace(
-              name: invitation.name,
-              id: invitation.friendId,
-              size: 44,
-            ),
+            FriendFace(name: invitation.name, size: 44),
             Expanded(
               child: MergeSemantics(
                 child: RecordHeadline(

@@ -378,7 +378,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
           FriendRow(
             face: member.isMe
                 ? const FriendFace.me()
-                : FriendFace(name: member.name, id: member.id),
+                : FriendFace(name: member.name),
             name: member.isMe ? '${member.name} (나)' : member.name,
             note: member.isHost ? '방을 열었어요' : null,
             trailing: room.isHosting && !member.isMe
@@ -491,10 +491,10 @@ class _WayInState extends State<_WayIn> {
     final number = _BigCode(widget.room.code);
     if (!_isThere) return number;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_showsCode)
           Container(
-            width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
               color: colors.mutedSurface,
@@ -519,10 +519,12 @@ class _WayInState extends State<_WayIn> {
         else
           number,
         const SizedBox(height: 8),
-        DutyCardButton(
-          icon: _showsCode ? Icons.dialpad_rounded : Icons.qr_code_2_rounded,
-          label: _showsCode ? '번호로 보기' : 'QR로 보기',
-          onTap: () => setState(() => _showsCode = !_showsCode),
+        Center(
+          child: DutyCardButton(
+            icon: _showsCode ? Icons.dialpad_rounded : Icons.qr_code_2_rounded,
+            label: _showsCode ? '번호로 보기' : 'QR로 보기',
+            onTap: () => setState(() => _showsCode = !_showsCode),
+          ),
         ),
       ],
     );
@@ -594,7 +596,7 @@ class _FoundRoom extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: FriendRow(
-        face: FriendFace(name: room.hostName, id: room.name.hashCode),
+        face: FriendFace(name: room.hostName),
         name: '‘${room.name}’ 방',
         note: '${room.hostName}님이 열었어요 · ${room.memberCount}명',
       ),

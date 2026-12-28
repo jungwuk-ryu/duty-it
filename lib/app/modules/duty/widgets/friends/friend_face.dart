@@ -4,31 +4,26 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:flutter/material.dart';
 
-/// Somebody's name in short on a color of their own. Whoever shows it says the
-/// name beside it.
+/// Somebody's name in short, on a color it always has. Whoever shows it says
+/// the name beside it.
 class FriendFace extends StatelessWidget {
-  const FriendFace({
-    super.key,
-    required this.name,
-    required int this.id,
-    this.size = 40,
-  }) : icon = null;
+  const FriendFace({super.key, required this.name, this.size = 40})
+    : isMe = false,
+      icon = null;
 
   /// Me among my friends.
   const FriendFace.me({super.key, this.size = 40})
     : name = '나',
-      id = null,
+      isMe = true,
       icon = null;
 
   /// Something that is no person, in a row with some who are.
   const FriendFace.icon(IconData this.icon, {super.key, this.size = 40})
     : name = '',
-      id = null;
+      isMe = false;
 
   final String name;
-
-  /// Settles the color.
-  final int? id;
+  final bool isMe;
   final double size;
   final IconData? icon;
 
@@ -48,6 +43,17 @@ class FriendFace extends StatelessWidget {
     (Color(0xFF8971BA), Color(0xFF654B9E)),
   ];
 
+  /// The name settles it: somebody in a room, asking me and among my friends
+  /// has another number each time.
+  static (Color, Color) _toneOf(String name) {
+    final sum = name.trim().codeUnits.fold(
+      7,
+      (sum, unit) => (sum * 31 + unit) & 0xFFFFFF,
+    );
+    // Without the higher bits, names that end alike would look alike.
+    return _tones[(sum ^ sum >> 9) % _tones.length];
+  }
+
   static final _koreanName = RegExp(r'^[가-힣]{2,3}$');
 
   /// 박지수 is 지수 where two letters fit and 지 where one does. Of any other
@@ -66,10 +72,9 @@ class FriendFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final icon = this.icon;
-    final id = this.id;
-    final (top, bottom) = id == null
+    final (top, bottom) = isMe
         ? (AppColors.main, AppColors.main)
-        : _tones[id % _tones.length];
+        : _toneOf(name);
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -89,7 +94,7 @@ class FriendFace extends StatelessWidget {
         child: icon != null
             ? Icon(icon, size: size * .5, color: colors.secondaryText)
             : Text(
-                id == null ? name : shortOf(name, isOneLetter: size < 34),
+                isMe ? name : shortOf(name, isOneLetter: size < 34),
                 maxLines: 1,
                 softWrap: false,
                 // The circle does not grow, so neither does it.

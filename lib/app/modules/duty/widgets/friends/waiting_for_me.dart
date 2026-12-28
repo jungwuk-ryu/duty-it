@@ -73,7 +73,7 @@ class _RequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Card(
-    face: FriendFace(name: request.name, id: request.id),
+    face: FriendFace(name: request.name),
     title: '${request.name}님이 친구가 되고 싶어 해요',
     lines: const ['받으면 근무와 쉬는 날이 서로 보여요'],
     trailing: IconButton(
@@ -100,7 +100,7 @@ class _InvitationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Card(
-    face: FriendFace(name: invitation.name, id: invitation.friendId),
+    face: FriendFace(name: invitation.name),
     title: '${DutyWords.dateWithWeekday(invitation.day)}에 볼래요?',
     lines: InvitationWords.linesOf(invitation, together),
     no: '어려워요',

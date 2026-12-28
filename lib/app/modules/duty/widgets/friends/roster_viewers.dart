@@ -71,7 +71,7 @@ class _RosterViewersState extends State<RosterViewers> {
       if (friends.length <= _few)
         for (final friend in friends)
           _row(
-            face: FriendFace(name: friend.name, id: friend.id, size: 36),
+            face: FriendFace(name: friend.name, size: 36),
             name: friend.name,
             note: FriendWords.sharing(friend.shares),
             onTap: () => unawaited(SharingSheet.show(context, [friend.id])),

@@ -106,7 +106,7 @@ class _FriendSheetState extends State<FriendSheet> {
       );
       final groups = [for (final group in book.groupsOf(friend.id)) group.name];
       return ConditionSheet(
-        leading: FriendFace(name: friend.name, id: friend.id, size: 48),
+        leading: FriendFace(name: friend.name, size: 48),
         title: friend.name,
         note: friend.role?.label,
         trailing: IconButton(

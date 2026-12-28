@@ -68,11 +68,7 @@ class OverlapWeeks extends StatelessWidget {
                     isOn: !leftOut.contains(friend.id),
                     leading: Opacity(
                       opacity: leftOut.contains(friend.id) ? .4 : 1,
-                      child: FriendFace(
-                        name: friend.name,
-                        id: friend.id,
-                        size: 20,
-                      ),
+                      child: FriendFace(name: friend.name, size: 20),
                     ),
                     onTap: () => onToggle(friend.id),
                   ),

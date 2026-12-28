@@ -153,7 +153,7 @@ class _FriendListViewState extends State<FriendListView> {
         final state = states[friend.id]!;
         return FriendRow(
           key: ValueKey(friend.id),
-          face: FriendFace(name: friend.name, id: friend.id),
+          face: FriendFace(name: friend.name),
           name: friend.name,
           note: [...groups, state.title].join(' · '),
           trailing: picked != null

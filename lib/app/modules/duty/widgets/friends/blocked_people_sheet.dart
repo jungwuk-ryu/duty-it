@@ -96,7 +96,7 @@ class _BlockedPeopleSheetState extends State<BlockedPeopleSheet> {
             children: [
               Expanded(
                 child: FriendRow(
-                  face: FriendFace(name: person.name, id: person.id),
+                  face: FriendFace(name: person.name),
                   name: person.name,
                   note: '${DutyWords.date(person.blockedAt)}에 차단했어요',
                 ),

@@ -534,7 +534,7 @@ class _People extends StatelessWidget {
             for (final (friend, note) in shown)
               pill(
                 [
-                  FriendFace(name: friend.name, id: friend.id, size: 20),
+                  FriendFace(name: friend.name, size: 20),
                   Flexible(
                     child: Text(
                       [friend.name, ?note].join(' · '),
