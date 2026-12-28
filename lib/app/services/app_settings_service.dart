@@ -8,6 +8,9 @@ class AppSettingsService extends GetxService {
 
   late final LocalBox _box = LocalBox(storageBoxName);
   late final AppSetting<bool> includeDeviceEvents;
+
+  /// The ids of the phone's calendars that stay out of the calendar here.
+  late final AppSetting<List<dynamic>> hiddenDeviceCalendars;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;
   late final AppSetting<String> volunteerSortingType;
@@ -45,6 +48,11 @@ class AppSettingsService extends GetxService {
       key: deviceEventsKey,
       box: _box,
       defaultValue: _box.isAvailable && !_box.keys.contains(deviceEventsKey),
+    );
+    hiddenDeviceCalendars = AppSetting(
+      key: 'hidden_device_calendars',
+      box: _box,
+      defaultValue: const [],
     );
     eventSortingType = AppSetting(
       key: 'event_sorting_type',

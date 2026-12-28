@@ -16,6 +16,19 @@ class DeviceCalendarSwitch {
 
   bool get isOn => _settings.includeDeviceEvents.value && _access.value;
 
+  /// Whether what is in the calendar [id] shows, where the phone's do at all.
+  bool shows(String id) => !_settings.hiddenDeviceCalendars.value.contains(id);
+
+  void toggleCalendar(String id) {
+    final setting = _settings.hiddenDeviceCalendars;
+    setting.value = shows(id)
+        ? [...setting.value, id]
+        : [
+            for (final hidden in setting.value)
+              if (hidden != id) hidden,
+          ];
+  }
+
   Future<void> toggle() async {
     if (_closed || _requesting) return;
     _revision++;

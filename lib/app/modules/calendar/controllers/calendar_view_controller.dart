@@ -417,12 +417,17 @@ class CalendarViewController extends GetxController {
       if (!await deviceCalendar.checkPermission().timeout(_deviceReadTimeout)) {
         return const [];
       }
-      return await deviceCalendar
+      final events = await deviceCalendar
           .retrieveEvents(
             AppUtils.startOfMonth(month),
             DateUtils.addMonthsToMonthDate(month, 1),
           )
           .timeout(_deviceReadTimeout);
+      final hidden = _settings.hiddenDeviceCalendars.value;
+      return [
+        for (final event in events)
+          if (!hidden.contains(event.calendarId)) event,
+      ];
     } catch (e, st) {
       unawaited(reportError(e, st));
       return const [];

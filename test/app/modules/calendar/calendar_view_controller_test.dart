@@ -83,10 +83,14 @@ class _Api extends ApiClient {
   }
 }
 
-dcp.Event _deviceEvent(String id, String title) => dcp.Event(
+dcp.Event _deviceEvent(
+  String id,
+  String title, {
+  String calendarId = 'personal',
+}) => dcp.Event(
   eventId: id,
   instanceId: '$id@0',
-  calendarId: 'personal',
+  calendarId: calendarId,
   title: title,
   startDate: DateTime(2026, 11, 9, 10),
   endDate: DateTime(2026, 11, 9, 11),
@@ -402,6 +406,23 @@ void main() {
       expect(afterRevocation.expand((row) => row.deviceEvents), isEmpty);
     },
   );
+
+  test('a calendar of the phone can be left out', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    device
+      ..granted = true
+      ..events = [
+        _deviceEvent('mine', '치과'),
+        _deviceEvent('shared', '회식', calendarId: 'ward'),
+      ];
+    Future<List<String?>> titles() async => [
+      for (final event in (await calendar.loadMonth(month).last).deviceEvents)
+        event.title,
+    ];
+    expect(await titles(), ['치과', '회식']);
+    settings.hiddenDeviceCalendars.value = ['ward', 'gone'];
+    expect(await titles(), ['치과']);
+  });
 
   test(
     'contests without an event period are marked by their recruitment dates',
