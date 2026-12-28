@@ -12,41 +12,53 @@ import 'package:duty_it/app/modules/settings/models/notification_subscription.da
 import 'package:duty_it/app/modules/settings/models/subscription_keyword.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 
-/// Why an alarm was sent: a date of a bookmarked event or volunteer program,
-/// or a new posting that matched one of the user's conditions.
+/// Why an alarm was sent: a date of something bookmarked, a change to it, or
+/// a new posting that matched one of the user's conditions.
 enum NotificationKind {
   eventStart('행사 시작'),
   recruitmentStart('모집 시작'),
   recruitmentEnd('모집 마감'),
+  eventChanged('마감일 변경'),
   eventKeyword('새 행사'),
   eventHost('새 행사'),
   eventType('새 행사'),
   jobKeyword('새 채용공고'),
   jobCompany('새 채용공고'),
+  jobRecruitmentStart('접수 시작'),
+  jobRecruitmentEnd('접수 마감'),
+  jobChanged('공고 변경'),
   volunteerOrganization('새 봉사'),
   volunteerKeyword('새 봉사'),
   volunteerRegion('새 봉사'),
   volunteerRecruitmentEnd('모집 마감'),
-  volunteerRecruitmentStart('모집 재개'),
+  volunteerRecruitmentStart('모집 시작'),
+  volunteerRecruitmentReopened('모집 재개'),
   unknown('새 알림');
 
   const NotificationKind(this.label);
 
   final String label;
 
-  static NotificationKind of(String type) => switch (type) {
+  static NotificationKind of(AppNotification alarm) => switch (alarm.type) {
     'EVENT_START' => eventStart,
     'RECRUITMENT_START' => recruitmentStart,
     'RECRUITMENT_END' => recruitmentEnd,
+    'EVENT_CHANGED' => eventChanged,
     'EVENT_SUBSCRIPTION_KEYWORD' => eventKeyword,
     'EVENT_SUBSCRIPTION_HOST' => eventHost,
     'EVENT_SUBSCRIPTION_TYPE' => eventType,
     'JOB_SUBSCRIPTION_KEYWORD' => jobKeyword,
     'JOB_SUBSCRIPTION_COMPANY' => jobCompany,
+    'JOB_RECRUITMENT_START' => jobRecruitmentStart,
+    'JOB_RECRUITMENT_END' => jobRecruitmentEnd,
+    'JOB_CHANGED' => jobChanged,
     'VOLUNTEER_SUBSCRIPTION_ORGANIZATION' => volunteerOrganization,
     'VOLUNTEER_SUBSCRIPTION_KEYWORD' => volunteerKeyword,
     'VOLUNTEER_SUBSCRIPTION_REGION' => volunteerRegion,
     'VOLUNTEER_RECRUITMENT_END' => volunteerRecruitmentEnd,
+    // Only one that opens for the first time comes with words of its own.
+    'VOLUNTEER_RECRUITMENT_START' when alarm.title == null =>
+      volunteerRecruitmentReopened,
     'VOLUNTEER_RECRUITMENT_START' => volunteerRecruitmentStart,
     _ => unknown,
   };
@@ -91,6 +103,7 @@ class NotificationSummary {
     required this.title,
     required this.facts,
     required this.time,
+    this.isMessage = false,
   });
 
   /// The time the list reads its dates against. Tests set it.
@@ -102,7 +115,20 @@ class NotificationSummary {
     DateTime? now,
   }) {
     now ??= clock();
-    final kind = NotificationKind.of(notification.type);
+    final kind = NotificationKind.of(notification);
+    final time = sentTimeText(notification.createdAt, now);
+    if (notification.title case final title?
+        when kind == NotificationKind.unknown) {
+      final body = notification.body?.trim() ?? '';
+      return NotificationSummary._(
+        kind: kind,
+        reason: '',
+        title: title,
+        facts: [if (body.isNotEmpty) _fact(body)],
+        time: time,
+        isMessage: true,
+      );
+    }
     final event = notification.event;
     final job = notification.jobPosting;
     final program = notification.volunteerProgram;
@@ -114,8 +140,8 @@ class NotificationSummary {
       title: event?.title ?? job?.title ?? program?.title ?? '새 알림이 있어요',
       facts: program != null && event == null && job == null
           ? _programFacts(kind, program, now)
-          : _factsOf(kind, event, job, now),
-      time: sentTimeText(notification.createdAt, now),
+          : _factsOf(kind, event, job, _changeOf(notification), now),
+      time: time,
     );
   }
 
@@ -129,6 +155,9 @@ class NotificationSummary {
 
   /// When it was sent, as briefly as its day group allows.
   final String time;
+
+  /// Whether it is told in the server's words, a sentence rather than facts.
+  final bool isMessage;
 
   /// The line above the title: what happened, and why the user got it.
   String get headline =>
@@ -194,7 +223,8 @@ class NotificationSummary {
   ) => switch (kind) {
     NotificationKind.eventStart ||
     NotificationKind.recruitmentStart ||
-    NotificationKind.recruitmentEnd => '북마크한 행사',
+    NotificationKind.recruitmentEnd ||
+    NotificationKind.eventChanged => '북마크한 행사',
     NotificationKind.eventKeyword =>
       _keyword(subscriptions, NotificationSubscriptionType.eventKeyword, [
             event?.title,
@@ -213,8 +243,12 @@ class NotificationSummary {
           ]) ??
           '맞춤 키워드',
     NotificationKind.jobCompany => _named(job?.companyName) ?? '구독한 곳',
+    NotificationKind.jobRecruitmentStart ||
+    NotificationKind.jobRecruitmentEnd ||
+    NotificationKind.jobChanged => '북마크한 채용공고',
     NotificationKind.volunteerRecruitmentEnd ||
-    NotificationKind.volunteerRecruitmentStart => '북마크한 봉사',
+    NotificationKind.volunteerRecruitmentStart ||
+    NotificationKind.volunteerRecruitmentReopened => '북마크한 봉사',
     NotificationKind.volunteerOrganization =>
       _named(program?.organization.name) ?? '구독한 기관',
     // The server matches the title, the organization and the place.
@@ -253,15 +287,28 @@ class NotificationSummary {
     return trimmed.isEmpty || trimmed == '?' ? null : trimmed;
   }
 
+  /// What changed, as the server says it: from one deadline to another, or in
+  /// a sentence.
+  static String? _changeOf(AppNotification alarm) {
+    final body = alarm.body ?? '';
+    if (!body.contains('→')) return alarm.title;
+    return body.startsWith('마감일') ? body : '마감일 $body';
+  }
+
   static List<NotificationFact> _factsOf(
     NotificationKind kind,
     Event? event,
     JobPosting? job,
+    String? change,
     DateTime now,
   ) {
     if (event != null) {
       final host = _named(event.host.name);
       return switch (kind) {
+        NotificationKind.eventChanged => [
+          if (change != null) _fact(change),
+          ..._closing(event, now).where(_isPressing),
+        ],
         NotificationKind.recruitmentEnd => _closing(event, now),
         NotificationKind.recruitmentStart => _opening(event, now),
         NotificationKind.eventStart => _starting(event, now),
@@ -277,10 +324,21 @@ class NotificationSummary {
                 ? null
                 : JobListSummary.location(job.locationText))
           : _named(job.companyName);
+      if (kind == NotificationKind.jobChanged) {
+        return [
+          if (change != null) _fact(change),
+          ...[_deadline(job)].where(_isPressing),
+          if (where != null) _fact(where),
+        ];
+      }
       return [if (where != null) _fact(where), _deadline(job)];
     }
     return [_fact('앱을 업데이트하면 자세히 볼 수 있어요')];
   }
+
+  /// Whether a date says more than the change to it does.
+  static bool _isPressing(NotificationFact fact) =>
+      fact.tone != null || fact.past;
 
   /// Where a program's applications stand, then who runs it, or where it is
   /// when the organization is the reason.

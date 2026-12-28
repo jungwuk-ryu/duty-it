@@ -23,6 +23,8 @@ _AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>
         _readVolunteerProgram(json, 'volunteerProgram'),
       ),
       subscriptionLabel: json['subscriptionLabel'] as String?,
+      title: json['title'] as String?,
+      body: json['body'] as String?,
       createdAt: json['createdAt'] == null
           ? null
           : DateTime.parse(json['createdAt'] as String),
@@ -36,5 +38,7 @@ Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
       'event': instance.event?.toJson(),
       'jobPosting': instance.jobPosting?.toJson(),
       'subscriptionLabel': instance.subscriptionLabel,
+      'title': instance.title,
+      'body': instance.body,
       'createdAt': instance.createdAt?.toIso8601String(),
     };

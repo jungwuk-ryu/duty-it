@@ -282,7 +282,9 @@ class _Text extends StatelessWidget {
                       style: TextStyle(color: colors.disabled),
                     ),
                   TextSpan(
-                    text: fact.text,
+                    text: summary.isMessage
+                        ? AppUtils.keepWords(fact.text)
+                        : fact.text,
                     style: TextStyle(
                       color: fact.past ? colors.muted : colors.secondaryText,
                     ),
@@ -290,7 +292,7 @@ class _Text extends StatelessWidget {
                 ],
               ],
             ),
-            maxLines: 1,
+            maxLines: summary.isMessage ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 13,

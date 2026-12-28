@@ -412,7 +412,10 @@ class ApiClient extends GetConnect {
           'size': '$size',
           'sortDirection': 'DESC',
           'field': 'ID',
-          // Alarms about volunteer programs come only to apps that open them.
+          // Alarms of every kind come only to apps that can show one they do
+          // not know. A server from before that leaves them out, and those
+          // about volunteer programs unless they are asked for.
+          'includeAll': 'true',
           'includeVolunteer': 'true',
         },
       ),
