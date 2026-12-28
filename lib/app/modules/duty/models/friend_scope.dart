@@ -83,7 +83,19 @@ class FriendsLook {
   /// Everybody in the ward has their line, however many there are.
   final showsWholeWard = false.obs;
 
+  /// The page has yet to be moved to [wardMonth], which somebody came for.
+  bool isWardMonthDue = false;
+
+  /// Goes to the ward, and there to its roster of a [month] if that is what
+  /// it is about.
+  void openWard({DateTime? month}) {
+    open(FriendScope.ward);
+    wardMonth.value = month;
+    isWardMonthDue = month != null;
+  }
+
   void open(FriendScope next) {
+    isWardMonthDue = false;
     scope.value = next;
     day.value = null;
     rows.value = firstRows;

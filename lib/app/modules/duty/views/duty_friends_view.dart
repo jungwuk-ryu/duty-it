@@ -72,6 +72,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
   @override
   void dispose() {
     if (_space.scrollToTop == _scrollToTop) _space.scrollToTop = null;
+    // Who went on elsewhere is not brought there when they come back.
+    _space.friends.isWardMonthDue = false;
     _scroll.dispose();
     super.dispose();
   }

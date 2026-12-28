@@ -440,6 +440,10 @@ void main() {
       ('MEETUP_INVITED', '만나는 날'),
       ('MEETUP_CANCELLED', '만나는 날'),
       ('USER_REPORT_RESULT', '신고 결과'),
+      ('WARD_JOIN_REQUEST', '병동 요청'),
+      ('WARD_JOINED', '병동'),
+      ('WARD_ROSTER', '병동 근무표'),
+      ('WARD_OWNER', '병동'),
     ]) {
       final message = _summary(_alarm(type, title: '하은님이에요', body: '한 줄'));
       expect(message.headline, headline);

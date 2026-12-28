@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/invitation_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
@@ -50,6 +51,10 @@ class AppLinkService extends GetxService {
   static Future<void> _openInApp(AppLink link) => switch (link) {
     InviteLink(:final token) => ReceivedLinkSheet.show(Get.context!, token),
     RoomLink(:final token) => FriendRoomSheet.show(Get.context!, token: token),
+    WardInviteLink(:final token) => WardJoinSheet.show(
+      Get.context!,
+      token: token,
+    ),
     _ => _openFriends(link),
   };
 
@@ -64,7 +69,13 @@ class AppLinkService extends GetxService {
 
     final isNurse = Get.find<DutyStore>().settings.value.role == DutyRole.nurse;
     if (isNurse) {
-      Get.find<DutySpaceController>().friends.open(FriendScope.everyone);
+      final look = Get.find<DutySpaceController>().friends;
+      switch (link) {
+        case WardLink(:final month):
+          look.openWard(month: month);
+        case _:
+          look.open(FriendScope.everyone);
+      }
       MainViewController.showTab(MainViewController.dutyFriends);
     }
     final place = _place;

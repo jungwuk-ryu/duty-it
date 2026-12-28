@@ -8,6 +8,9 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/invitation_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_month_section.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_page.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -16,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../helpers/friend_space.dart';
+import '../../helpers/ward_space.dart';
 
 void main() {
   tearDown(Get.reset);
@@ -146,6 +150,86 @@ void main() {
       expect(space.duty.tabs.opened, isEmpty);
       expect(find.byType(DutyRoleSheet), findsOneWidget);
       await closeFriends(tester);
+    });
+
+    group('the ward', () {
+      late WardSpace space;
+
+      /// Small enough for the month to be further down.
+      Future<void> start(
+        WidgetTester tester, {
+        bool isIn = true,
+        int friends = 2,
+      }) async {
+        space = await WardSpace.open(isIn: isIn, friends: friends);
+        await pumpWard(
+          tester,
+          space,
+          size: const Size(390, 800),
+          opensWard: false,
+        );
+      }
+
+      Finder month(String title) => find.text(title).hitTestable();
+
+      testWidgets('is shown whatever was looked at before', (tester) async {
+        await start(tester);
+        expect(find.byType(WardPage), findsNothing);
+        await open(tester, const WardLink());
+        expect(space.duty.tabs.opened, [MainViewController.dutyFriends]);
+        expect(find.byType(WardPage), findsOneWidget);
+        expect(find.text('오늘 누가 일해요').hitTestable(), findsOneWidget);
+        expect(month('12월 근무표'), findsNothing);
+        await closeFriends(tester);
+      });
+
+      testWidgets('comes with the month that was put in', (tester) async {
+        await start(tester);
+        space.wards.upload(
+          space.ward,
+          space.people['박지수']!,
+          '2027-01',
+          WardSpace.rows,
+        );
+        await open(tester, WardLink(month: DateTime.utc(2027)));
+        expect(month('1월 근무표'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.byType(WardMonthSection)).dy,
+          lessThan(200),
+        );
+        // It is not gone back to once somebody looks elsewhere.
+        await tester.drag(find.byType(WardMonthSection), const Offset(0, 900));
+        await tester.pumpAndSettle();
+        await space.service.refresh();
+        await tester.pumpAndSettle();
+        expect(month('1월 근무표'), findsNothing);
+        await closeFriends(tester);
+      });
+
+      testWidgets('is waited for by whoever came in just now', (tester) async {
+        await start(tester, isIn: false);
+        space.wards.enter(space.ward, space.me, name: WardSpace.myName);
+        await open(tester, const WardLink());
+        expect(find.byType(WardPage), findsOneWidget);
+        await closeFriends(tester);
+      });
+
+      testWidgets('that I am not in any more is not', (tester) async {
+        await start(tester, isIn: false);
+        await open(tester, WardLink(month: DateTime.utc(2026, 12)));
+        expect(space.duty.tabs.opened, [MainViewController.dutyFriends]);
+        expect(find.byType(WardPage), findsNothing);
+        expect(find.text('전체 2'), findsOneWidget);
+        await closeFriends(tester);
+      });
+
+      testWidgets('lets in whoever has a link to it', (tester) async {
+        await start(tester, isIn: false);
+        await open(tester, WardInviteLink(space.ward.token));
+        expect(find.byType(WardJoinSheet), findsOneWidget);
+        expect(find.text('72병동에 초대받았어요'), findsOneWidget);
+        await closeFriends(tester);
+      });
     });
 
     testWidgets('the others open what they name', (tester) async {

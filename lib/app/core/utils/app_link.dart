@@ -6,18 +6,20 @@ import 'package:flutter/foundation.dart';
 sealed class AppLink {
   const AppLink();
 
-  /// Whether it leads to friends, who may have changed with it.
+  /// Whether it leads to friends or the ward, who may have changed with it.
   bool get isOfFriends => switch (this) {
     FriendsLink() ||
     FriendPageLink() ||
     BlockedPeopleLink() ||
-    MeetupLink() => true,
-    InviteLink() || RoomLink() => false,
+    MeetupLink() ||
+    WardLink() => true,
+    InviteLink() || RoomLink() || WardInviteLink() => false,
   };
 
   static final _token = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
   static final _number = RegExp(r'^[1-9]\d{0,17}$');
   static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static final _month = RegExp(r'^\d{4}-\d{2}$');
 
   /// The page an alarm of [type] leads to, null for one this version has none
   /// for.
@@ -39,6 +41,10 @@ sealed class AppLink {
         ),
         null => null,
       },
+      ['ward'] => const WardLink(),
+      ['ward', 'rosters', final month] when _month.hasMatch(month) => WardLink(
+        month: _dayOf('$month-01'),
+      ),
       _ => null,
     };
   }
@@ -54,6 +60,7 @@ sealed class AppLink {
     return switch (_segmentsOf(uri)) {
       ['f', final token] when _token.hasMatch(token) => InviteLink(token),
       ['r', final token] when _token.hasMatch(token) => RoomLink(token),
+      ['w', final token] when _token.hasMatch(token) => WardInviteLink(token),
       _ => null,
     };
   }
@@ -115,6 +122,19 @@ final class MeetupLink extends AppLink {
   int get hashCode => Object.hash(MeetupLink, day, isMine);
 }
 
+/// The ward I am in, and its roster of a [month] by the first day of it.
+final class WardLink extends AppLink {
+  const WardLink({this.month});
+
+  final DateTime? month;
+
+  @override
+  bool operator ==(Object other) => other is WardLink && other.month == month;
+
+  @override
+  int get hashCode => Object.hash(WardLink, month);
+}
+
 /// Somebody who wants to be friends, by the link or code they gave me.
 final class InviteLink extends AppLink {
   const InviteLink(this.token);
@@ -139,4 +159,18 @@ final class RoomLink extends AppLink {
 
   @override
   int get hashCode => Object.hash(RoomLink, token);
+}
+
+/// A ward somebody would like me to come into.
+final class WardInviteLink extends AppLink {
+  const WardInviteLink(this.token);
+
+  final String token;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WardInviteLink && other.token == token;
+
+  @override
+  int get hashCode => Object.hash(WardInviteLink, token);
 }

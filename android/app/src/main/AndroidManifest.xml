@@ -46,6 +46,8 @@
                 <!-- 친구가 보낸 링크와 QR, 여럿이 친구가 되는 방 -->
                 <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/f/" />
                 <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/r/" />
+                <!-- 병동 초대 -->
+                <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/w/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -37,6 +37,9 @@ enum NotificationKind {
   friendAdded('새 친구'),
   meetup('만나는 날'),
   reportResult('신고 결과'),
+  ward('병동'),
+  wardRequest('병동 요청'),
+  wardRoster('병동 근무표'),
   unknown('새 알림');
 
   const NotificationKind(this.label);
@@ -46,7 +49,14 @@ enum NotificationKind {
   /// Whether the server tells what happened: it is about people rather than a
   /// posting to read it from.
   bool get isMessage => switch (this) {
-    friendRequest || friendAdded || meetup || reportResult || unknown => true,
+    friendRequest ||
+    friendAdded ||
+    meetup ||
+    reportResult ||
+    ward ||
+    wardRequest ||
+    wardRoster ||
+    unknown => true,
     _ => false,
   };
 
@@ -78,6 +88,9 @@ enum NotificationKind {
     'MEETUP_CANCELLED' ||
     'MEETUP_ANSWERED' => meetup,
     'USER_REPORT_RESULT' => reportResult,
+    'WARD_JOINED' || 'WARD_OWNER' => ward,
+    'WARD_JOIN_REQUEST' => wardRequest,
+    'WARD_ROSTER' => wardRoster,
     _ => unknown,
   };
 }
@@ -282,6 +295,9 @@ class NotificationSummary {
     NotificationKind.friendAdded ||
     NotificationKind.meetup ||
     NotificationKind.reportResult ||
+    NotificationKind.ward ||
+    NotificationKind.wardRequest ||
+    NotificationKind.wardRoster ||
     NotificationKind.unknown => '',
   };
 

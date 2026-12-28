@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/duty/widgets/comes_into_sight.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_board.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_differences.dart';
@@ -70,13 +71,21 @@ class WardPage extends StatelessWidget {
             picked: look.wardDay.value,
             onPick: (day) => look.wardDay.value = day,
           ),
-          WardMonthSection(
-            ward: ward,
-            now: now,
-            picked: look.wardMonth.value,
-            onPick: (month) => look.wardMonth.value = month,
-            isWhole: look.showsWholeWard.value,
-            onWhole: () => look.showsWholeWard.value = true,
+          ComesIntoSight(
+            isDue:
+                look.isWardMonthDue &&
+                keeper.rosters.value.containsKey(look.wardMonth.value),
+            onDone: () => look.isWardMonthDue = false,
+            child: WardMonthSection(
+              ward: ward,
+              now: now,
+              picked: look.wardMonth.value,
+              onPick: (month) => look
+                ..isWardMonthDue = false
+                ..wardMonth.value = month,
+              isWhole: look.showsWholeWard.value,
+              onWhole: () => look.showsWholeWard.value = true,
+            ),
           ),
         ],
       ],

@@ -20,6 +20,16 @@ void main() {
     }
   });
 
+  test('knows the ward and its months', () {
+    expect(AppLink.of('/ward', type: 'WARD_JOINED'), const WardLink());
+    expect(
+      AppLink.of('/ward/rosters/2027-01'),
+      WardLink(month: DateTime.utc(2027)),
+    );
+    expect(const WardLink().isOfFriends, isTrue);
+    expect(const WardInviteLink('abcdefgh').isOfFriends, isFalse);
+  });
+
   test('knows no page behind anything else', () {
     for (final path in [
       null,
@@ -36,6 +46,10 @@ void main() {
       '/meetups/2026-11-31',
       '/meetups/2026-1-3',
       '/friends/%ff',
+      '/ward/rosters',
+      '/ward/rosters/2027-1',
+      '/ward/rosters/2027-01/3',
+      '/ward/members/7',
       '/something/new',
       'https://www.dutyit.net/friends/12',
     ]) {
@@ -52,6 +66,10 @@ void main() {
       const InviteLink(token),
     );
     expect(read('https://www.dutyit.net/r/$token'), const RoomLink(token));
+    expect(
+      read('https://www.dutyit.net/w/$token'),
+      const WardInviteLink(token),
+    );
     for (final other in [
       'http://www.dutyit.net/f/$token',
       'https://dutyit.net.example.com/f/$token',
