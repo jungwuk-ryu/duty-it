@@ -5,27 +5,32 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/together.dart';
+import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/answer_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/leave_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_request_card.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// What others are waiting to hear from me: whether to be friends, and whether
-/// I can come on a day. Each goes as soon as it is answered.
+/// What others are waiting to hear from me: whether they may come into my
+/// [ward], whether to be friends, and whether I can come on a day. Each goes as
+/// soon as it is answered.
 class WaitingForMe extends StatelessWidget {
   const WaitingForMe({
     super.key,
+    this.ward,
     required this.requests,
     required this.invitations,
     required this.together,
   });
 
+  final Ward? ward;
   final List<FriendRequest> requests;
   final List<Invitation> invitations;
   final Together together;
@@ -34,6 +39,9 @@ class WaitingForMe extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (ward case final ward?)
+        for (final request in ward.requests)
+          WardRequestCard(ward, request, key: ValueKey(('ward', request.id))),
       for (final request in requests)
         _RequestCard(request, key: ValueKey(('request', request.id))),
       for (final invitation in invitations)

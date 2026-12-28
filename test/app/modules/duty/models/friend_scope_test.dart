@@ -49,16 +49,27 @@ void main() {
       FriendScope.everyone,
     );
     expect(FriendScope.favorites.within(book()), FriendScope.favorites);
+    expect(FriendScope.ward.within(book()), FriendScope.everyone);
+    expect(FriendScope.ward.within(book(), hasWard: true), FriendScope.ward);
+    expect(namesIn(FriendScope.ward, book()), isEmpty);
   });
 
   test('looks afresh at what is opened next', () {
     final look = FriendsLook()
       ..day.value = dutyDate('2026-12-13')
       ..rows.value = 40
+      ..wardDay.value = dutyDate('2026-12-13')
+      ..wardMonth.value = dutyDate('2027-01-01')
+      ..showsWholeWard.value = true
       ..leftOut.add(2);
+    expect(look.scope.value, isNull);
     look.open(const FriendScope.group(7));
+    expect(look.scope.value, const FriendScope.group(7));
     expect(look.day.value, isNull);
     expect(look.rows.value, FriendsLook.firstRows);
+    expect(look.wardDay.value, isNull);
+    expect(look.wardMonth.value, isNull);
+    expect(look.showsWholeWard.value, isFalse);
     expect(look.leftOut, {2});
   });
 }

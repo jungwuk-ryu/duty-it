@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
+import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
@@ -19,11 +20,17 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friends_now.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/group_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meeting_days.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetups_section.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/new_group_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/overlap_weeks.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/roster_viewers.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_create_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_door.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_head.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_page.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -171,20 +178,47 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       for (final invitation in book.meetups.invited)
         if (invitation.comes == null && !invitation.isSettled) invitation,
     ];
-    final isWaited = requests.isNotEmpty || invitations.isNotEmpty;
+    final mine = _service.ward.isOffered.value
+        ? _service.ward.mine.value
+        : null;
+    final ward = mine?.ward;
+    final isWaited =
+        requests.isNotEmpty ||
+        invitations.isNotEmpty ||
+        (ward?.requests.isNotEmpty ?? false);
     final look = _space.friends;
-    final scope = look.scope.value.within(book);
+    final scope =
+        (look.scope.value ??
+                (book.friends.isEmpty && ward != null
+                    ? FriendScope.ward
+                    : FriendScope.everyone))
+            .within(book, hasWard: ward != null);
     final friends = scope.friendsIn(book);
     return [
-      if (_service.isBehind.value) _Behind(at: book.at!, now: now),
+      if (scope.isWard) ...[
+        if (_service.ward.isBehind.value)
+          _Behind('병동 근무표는', at: _service.ward.at, now: now),
+      ] else if (_service.isBehind.value)
+        _Behind('친구 근무는', at: book.at, now: now),
       if (isWaited)
         WaitingForMe(
+          ward: ward,
           requests: requests,
           invitations: invitations,
           together: together,
         ),
       if (isWaited) const SizedBox(height: 10),
-      if (book.friends.isEmpty) ...[
+      if (book.friends.length > 1 || book.groups.isNotEmpty || ward != null)
+        _Scopes(
+          book: book,
+          ward: ward,
+          canOpenWard: mine != null && ward == null,
+          scope: scope,
+          onPick: look.open,
+        ),
+      if (ward != null && scope.isWard)
+        WardPage(ward: ward, now: now, look: look)
+      else if (book.friends.isEmpty) ...[
         FirstFriend(
           together: together,
           title: isWaited ? '친구가 되면 같이 쉬는 날이 보여요' : '첫 친구를 불러 볼까요?',
@@ -198,8 +232,6 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
             child: RecordNote('${sent.length}명의 답을 기다리고 있어요.', top: 12),
           ),
       ] else ...[
-        if (book.friends.length > 1 || book.groups.isNotEmpty)
-          _Scopes(book: book, scope: scope, onPick: look.open),
         if (scope.groupId case final id?)
           _GroupHead(book.group(id)!, count: friends.length),
         if (friends.isNotEmpty) ...[
@@ -240,6 +272,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
           RosterViewers(book: book, scope: scope),
         ],
       ],
+      if (mine != null && ward == null && scope.isEveryone)
+        WardDoor(mine.application),
     ];
   }
 }
@@ -307,20 +341,44 @@ class _Head extends StatelessWidget {
   }
 }
 
-/// Everyone, the favorites, or one of the groups.
+/// Everyone, the favorites, the ward, or one of the groups.
 class _Scopes extends StatelessWidget {
   const _Scopes({
     required this.book,
+    required this.ward,
+    required this.canOpenWard,
     required this.scope,
     required this.onPick,
   });
 
   final FriendBook book;
+  final Ward? ward;
+
+  /// I am in none yet, and the server has them.
+  final bool canOpenWard;
   final FriendScope scope;
   final ValueChanged<FriendScope> onPick;
 
   /// With fewer the favorites are the first of the list anyway.
   static const _many = 12;
+
+  Future<void> _add(BuildContext context) async {
+    final kind = canOpenWard
+        ? await NewGroupSheet.show(context)
+        : NewGroup.friends;
+    if (!context.mounted) return;
+    switch (kind) {
+      case NewGroup.ward:
+        await WardCreateSheet.show(context);
+      case NewGroup.code:
+        await WardJoinSheet.show(context);
+      case NewGroup.friends:
+        final id = await GroupSheet.show(context);
+        if (id != null) onPick(FriendScope.group(id));
+      case null:
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -332,9 +390,14 @@ class _Scopes extends StatelessWidget {
         spacing: 6,
         children: [
           for (final (choice, name, count) in [
-            (FriendScope.everyone, '전체', book.friends.length),
+            if (book.friends.isEmpty)
+              (FriendScope.everyone, '친구', null)
+            else
+              (FriendScope.everyone, '전체', book.friends.length),
             if (book.friends.length > _many && favorites > 0)
               (FriendScope.favorites, '즐겨찾기', favorites),
+            if (ward case final ward?)
+              (FriendScope.ward, ward.name, ward.members.length),
             for (final group in book.groups)
               (
                 FriendScope.group(group.id),
@@ -344,20 +407,19 @@ class _Scopes extends StatelessWidget {
           ])
             CategoryTag(
               compact: true,
-              name: '$name $count',
+              name: [name, ?count].join(' '),
+              leading: choice.isWard ? const Icon(WardHead.icon) : null,
               isSelected: choice == scope,
               onTap: () => onPick(choice),
             ),
-          CategoryTag(
-            compact: true,
-            name: '그룹',
-            leading: const Icon(Icons.add_rounded),
-            isSelected: false,
-            onTap: () async {
-              final id = await GroupSheet.show(context);
-              if (id != null) onPick(FriendScope.group(id));
-            },
-          ),
+          if (book.friends.isNotEmpty || canOpenWard)
+            CategoryTag(
+              compact: true,
+              name: '그룹',
+              leading: const Icon(Icons.add_rounded),
+              isSelected: false,
+              onTap: () => unawaited(_add(context)),
+            ),
         ],
       ),
     );
@@ -406,14 +468,17 @@ class _GroupHead extends StatelessWidget {
 
 /// Until when what is shown was so, while the server cannot be asked.
 class _Behind extends StatelessWidget {
-  const _Behind({required this.at, required this.now});
+  const _Behind(this.what, {required this.at, required this.now});
 
-  final DateTime at;
+  /// `친구 근무는`.
+  final String what;
+  final DateTime? at;
   final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    final time = at.toUtc().seoulWallTime;
+    final time = at?.toUtc().seoulWallTime;
+    if (time == null) return const SizedBox.shrink();
     final isToday = AppUtils.isSameDay(time, now);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
@@ -423,7 +488,7 @@ class _Behind extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: RecordNote(
-              '친구 근무는 ${isToday ? '' : '${DutyWords.date(time)} '}'
+              '$what ${isToday ? '' : '${DutyWords.date(time)} '}'
               '${DutyWords.clockOf(time)}까지 받은 거예요',
               top: 0,
             ),

@@ -1,0 +1,111 @@
+import 'dart:async';
+
+import 'package:duty_it/app/core/friends/ward.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
+import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_board.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_differences.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_head.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_month_section.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_upload.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+/// The ward I am in: its people, who of them works when, and its rosters.
+class WardPage extends StatelessWidget {
+  const WardPage({
+    super.key,
+    required this.ward,
+    required this.now,
+    required this.look,
+  });
+
+  final Ward ward;
+  final DateTime now;
+  final FriendsLook look;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final keeper = Get.find<FriendService>().ward;
+    final differences = keeper.openDifferences;
+    // What others wrote in their own calendars shows without a roster.
+    final isEmpty =
+        ward.months.isEmpty &&
+        keeper.rosters.value.values.every(
+          (roster) => roster.people.every(
+            (person) => person.memberId == ward.me.id || person.roster.isEmpty,
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        WardHead(ward),
+        if (ward.months.isNotEmpty && !ward.me.isInRoster)
+          DutyCard(
+            title: '근무표에서 내 이름을 못 찾았어요',
+            note:
+                '‘${ward.me.name}’${KoreanParticle.by(ward.me.name)} 들어왔어요. '
+                '근무표에 적힌 이름과 같아야 내 달력이 채워져요.',
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: DutyCardButton(
+                icon: Icons.badge_outlined,
+                label: '이름 고치기',
+                onTap: () => unawaited(WardNameSheet.show(context)),
+              ),
+            ),
+          ),
+        if (differences.isNotEmpty) WardDifferencesCard(differences),
+        if (isEmpty)
+          _FirstRoster(ward, month: AppUtils.calendarDay(now))
+        else ...[
+          WardBoard(
+            ward: ward,
+            now: now,
+            picked: look.wardDay.value,
+            onPick: (day) => look.wardDay.value = day,
+          ),
+          WardMonthSection(
+            ward: ward,
+            now: now,
+            picked: look.wardMonth.value,
+            onPick: (month) => look.wardMonth.value = month,
+            isWhole: look.showsWholeWard.value,
+            onWhole: () => look.showsWholeWard.value = true,
+          ),
+        ],
+      ],
+    );
+  });
+}
+
+/// There is no roster yet, nor anything else to be seen of the others.
+class _FirstRoster extends StatelessWidget {
+  const _FirstRoster(this.ward, {required this.month});
+
+  final Ward ward;
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context) => DutyCard(
+    title: '근무표가 아직 없어요',
+    note: ward.me.canUpload
+        ? '한 장만 찍으면 누가 언제 일하는지 모두에게 보여요.'
+        : WardWords.whoUploads(ward),
+    child: ward.me.canUpload
+        ? Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: DutyCardButton(
+              icon: Icons.photo_camera_outlined,
+              label: '근무표 올리기',
+              onTap: () => unawaited(uploadWardRoster(month)),
+            ),
+          )
+        : const SizedBox.shrink(),
+  );
+}

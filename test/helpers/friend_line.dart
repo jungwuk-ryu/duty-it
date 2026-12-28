@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/models/company.dart';
 import 'package:get/get.dart';
 
 import 'fake_friend_server.dart';
@@ -32,6 +33,32 @@ class FriendLine extends GetxService implements ApiClient {
 
   Future<bool> isOnWeb(String url) async =>
       pages.contains(Uri.parse(url).pathSegments.first);
+
+  /// The hospitals there are, by name with their address.
+  final hospitals = <String, String>{};
+
+  @override
+  Future<RequestResult<CompanyPage>> searchCompanies({
+    String? keyword,
+    int page = 0,
+    int size = 20,
+  }) async {
+    asked.add('GET /v1/companies?keyword=$keyword');
+    if (trouble case final trouble?) return _fail(trouble, null);
+    final found = [
+      for (final (id, MapEntry(key: name, value: address))
+          in hospitals.entries.indexed)
+        if (name.contains(keyword ?? ''))
+          Company(id: id + 1, name: name, address: address),
+    ];
+    return RequestSuccess(
+      CompanyPage(
+        companies: found.take(size).toList(),
+        hasNext: false,
+        total: found.length,
+      ),
+    );
+  }
 
   /// Tells who is signed in from now on.
   final signIns = StreamController<String?>.broadcast(sync: true);
