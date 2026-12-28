@@ -78,6 +78,7 @@ class _Phone {
     int batchSize = 1000,
     int pageSize = 1000,
     List<DutyOverruled>? overruled,
+    DutyPictureSend? sendPicture,
   }) {
     this.now = now;
     var waiting = whileWaiting;
@@ -85,6 +86,7 @@ class _Phone {
       records,
       now: _clock,
       batchSize: batchSize,
+      sendPicture: sendPicture,
       send: (request) async {
         final answer = server.sync(id, request, now: now, pageSize: pageSize);
         waiting?.call();
@@ -328,5 +330,95 @@ void main() {
     await phone.start();
     expect(phone.records.unsentCount, 1);
     expect(phone.records.cursor, isNull);
+  });
+
+  group('a record that names a picture', () {
+    late FakeDutyServer server;
+    late _Phone phone;
+    late List<String> pictures;
+
+    void make(String id, String image) => phone.records.create(
+      DutyCollection.myItems,
+      id,
+      {'name': '고양이', 'look': 'so', 'image': image, 'madeAt': start},
+    );
+
+    setUp(() async {
+      server = FakeDutyServer();
+      phone = await _phone(server, 1);
+      pictures = [];
+      make('myAAAAAAAAAA', 'aa');
+      make('myBBBBBBBBBB', 'bb');
+      phone.edit('2026-12-01', {'typeId': 'D'});
+    });
+
+    /// Takes the pictures, and [refused] ones not.
+    DutyPictureSend takes({String? refused, DutySyncFailure? otherwise}) =>
+        (hash) async {
+          // None of what names it is there before it is.
+          expect(
+            server.of('myItems').values.nonNulls.map((item) => item['image']),
+            isNot(contains(hash)),
+          );
+          pictures.add(hash);
+          return hash == refused ? otherwise : null;
+        };
+
+    test('goes after it', () async {
+      expect(await phone.sync(start, sendPicture: takes()), isNull);
+      expect(pictures, ['aa', 'bb']);
+      expect(server.of('myItems'), hasLength(2));
+      expect(phone.records.hasUnsent, isFalse);
+      // Another name is no other picture.
+      phone.records.edit(DutyCollection.myItems, 'myAAAAAAAAAA', {
+        'name': '나비',
+      }, initial: const {});
+      expect(await phone.sync(start + 1, sendPicture: takes()), isNull);
+      expect(pictures, hasLength(2));
+      expect(server.of('myItems')['myAAAAAAAAAA']!['name'], '나비');
+    });
+
+    test('stays here where the account does not take it', () async {
+      expect(
+        await phone.sync(
+          start,
+          sendPicture: takes(refused: 'aa', otherwise: DutySyncFailure.refused),
+        ),
+        isNull,
+      );
+      expect(server.of('myItems').keys, ['myBBBBBBBBBB']);
+      expect(server.of('dutyDays'), hasLength(1));
+      bool isOnlyHere(String id) =>
+          phone.records.isTurnedDown(DutyCollection.myItems, id);
+      expect(isOnlyHere('myAAAAAAAAAA'), isTrue);
+      expect(isOnlyHere('myBBBBBBBBBB'), isFalse);
+      // It is no reason to say that something waits to be saved.
+      expect(phone.records.hasUnsent, isFalse);
+      expect(phone.records.valuesOf(DutyCollection.myItems), hasLength(2));
+    });
+
+    test('waits with everything else for a server that is away', () async {
+      expect(
+        await phone.sync(
+          start,
+          sendPicture: takes(
+            refused: 'aa',
+            otherwise: DutySyncFailure.unreachable,
+          ),
+        ),
+        DutySyncFailure.unreachable,
+      );
+      expect(server.of('myItems'), isEmpty);
+      expect(phone.records.unsentCount, 3);
+      expect(await phone.sync(start + 1, sendPicture: takes()), isNull);
+      expect(server.of('myItems'), hasLength(2));
+      expect(phone.records.hasUnsent, isFalse);
+    });
+
+    test('goes without it once it is thrown away', () async {
+      phone.records.delete(DutyCollection.myItems, 'myAAAAAAAAAA');
+      expect(await phone.sync(start, sendPicture: takes()), isNull);
+      expect(pictures, ['bb']);
+    });
   });
 }

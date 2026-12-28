@@ -359,6 +359,27 @@ void main() {
       });
     });
 
+    test('has the items made on either side', () async {
+      void make(_Phone on, String id) => on.records.create(
+        DutyCollection.myItems,
+        id,
+        {'name': id, 'look': 'so', 'image': id, 'madeAt': _start},
+      );
+      final other = await another(9);
+      make(other, 'myAAAAAAAAAA');
+      await other.sync();
+      make(phone, 'myBBBBBBBBBB');
+      final met = await phone.meet();
+      expect(met.needsAnswer, isFalse);
+      met.settle(met.plain);
+      expect(phone.records.valuesOf(DutyCollection.myItems).keys, {
+        'myAAAAAAAAAA',
+        'myBBBBBBBBBB',
+      });
+      await phone.sync();
+      expect(server.of('myItems'), hasLength(2));
+    });
+
     test('counts down to one day only', () async {
       void count(_Phone on, String date, String? name) => on.records.edit(
         DutyCollection.dDays,

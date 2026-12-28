@@ -24,6 +24,7 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
+import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:get/get.dart';
@@ -53,10 +54,13 @@ class MainBinding extends Bindings {
     AssistantService.ensureRegistered();
     // Before the tabs too, which a nurse's roster comes first of.
     final duty = Get.put<DutyStore>(DutyStore());
-    Get.put<DutySyncService>(DutySyncService.firebase(duty));
+    final pictures = Get.put<PrivatePictures>(PrivatePictures.firebase());
+    Get.put<DutySyncService>(
+      DutySyncService.firebase(duty, sendPicture: pictures.send),
+    );
     Get.put<FriendService>(FriendService.firebase(duty));
     Get.put<CandidacyBook>(CandidacyBook.firebase(duty));
-    Get.put<DecorBook>(DecorBook(store: duty));
+    Get.put<DecorBook>(DecorBook(store: duty, pictures: pictures));
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
     Get.put<DutySpaceController>(DutySpaceController());

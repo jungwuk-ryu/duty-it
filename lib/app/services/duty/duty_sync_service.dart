@@ -75,12 +75,16 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     required this._isOffered,
     required this._currentUid,
     required this._authChanges,
+    this._sendPicture,
     this._findOutage = ServerOutage.find,
     this._now = DateTime.now,
     Random? random,
   }) : _random = random ?? Random();
 
-  factory DutySyncService.firebase(DutyStore store) {
+  factory DutySyncService.firebase(
+    DutyStore store, {
+    required DutyPictureSend sendPicture,
+  }) {
     final auth = FirebaseAuth.instance;
     return DutySyncService(
       store: store,
@@ -88,6 +92,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
       isOffered: () => Get.find<AuthService>().listsDevices,
       currentUid: () => auth.currentUser?.uid,
       authChanges: auth.authStateChanges().map((user) => user?.uid),
+      sendPicture: sendPicture,
     );
   }
 
@@ -99,6 +104,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   final bool Function() _isOffered;
   final String? Function() _currentUid;
   final Stream<String?> _authChanges;
+  final DutyPictureSend? _sendPicture;
   final Future<ServerOutage> Function() _findOutage;
   final DateTime Function() _now;
   final Random _random;
@@ -325,6 +331,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
           _records,
           now: _now,
           send: (request) => _send(uid, request),
+          sendPicture: _sendPicture,
         ).run(
           opened: opened,
           onNews: _store.refreshFromRecords,

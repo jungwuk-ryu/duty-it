@@ -24,6 +24,9 @@ typedef DutySyncSend =
       Map<String, dynamic> request,
     );
 
+/// Has the account take the picture of a hash. Gives null once it is there.
+typedef DutyPictureSend = Future<DutySyncFailure?> Function(String hash);
+
 /// An edit made here that gave way to a later one from another phone. The other
 /// way round there is nothing to tell: what is on this screen stayed.
 class DutyOverruled {
@@ -48,12 +51,14 @@ class DutySyncEngine {
   DutySyncEngine(
     this._records, {
     required this._send,
+    this._sendPicture,
     this._now = DateTime.now,
     this._batchSize = 1000,
   });
 
   final DutyRecords _records;
   final DutySyncSend _send;
+  final DutyPictureSend? _sendPicture;
   final DateTime Function() _now;
   final int _batchSize;
 
@@ -71,17 +76,20 @@ class DutySyncEngine {
       final waiting = _records.unsentCount;
       final sending = _records.startSending(limit: _batchSize);
       final more = waiting > sending.length;
+      final (:without, failure: trouble) = await _sendPictures(sending);
+      if (trouble != null) return trouble;
       final (:answer, :failure) = await _send({
         'cursor': asked,
         'sentAt': _now().millisecondsSinceEpoch,
         'opened': opened && round == 0,
         'more': more,
-        'changes': _changes(sending),
+        'changes': _changes(sending, without: without),
       });
       if (answer == null) return failure ?? DutySyncFailure.unreachable;
 
       var isNews = false;
       final rejected = <DutyRecordKey>{
+        ...without,
         for (final item in _items(answer['rejected']))
           if (_keyOf(item) case final at?) at,
       };
@@ -126,6 +134,29 @@ class DutySyncEngine {
     return null;
   }
 
+  /// The pictures go before the records that name them. A record stays here
+  /// [without] a picture the account does not take: on the other phones there
+  /// would be nothing to see.
+  Future<({Set<DutyRecordKey> without, DutySyncFailure? failure})>
+  _sendPictures(Map<DutyRecordKey, DutyRecord> sending) async {
+    final without = <DutyRecordKey>{};
+    for (final MapEntry(key: at, value: record) in sending.entries) {
+      final hash = record.value?[DutyCollection.image];
+      if (hash is! String || !record.unsent.contains(DutyCollection.image)) {
+        continue;
+      }
+      switch (await _sendPicture?.call(hash)) {
+        case null:
+          break;
+        case DutySyncFailure.refused || DutySyncFailure.notOffered:
+          without.add(at);
+        case final failure:
+          return (without: without, failure: failure);
+      }
+    }
+    return (without: without, failure: null);
+  }
+
   Future<void> _save() async {
     try {
       await _records.save();
@@ -135,9 +166,13 @@ class DutySyncEngine {
     }
   }
 
-  static Map<String, dynamic> _changes(Map<DutyRecordKey, DutyRecord> sending) {
+  static Map<String, dynamic> _changes(
+    Map<DutyRecordKey, DutyRecord> sending, {
+    required Set<DutyRecordKey> without,
+  }) {
     final changes = <String, List<Map<String, dynamic>>>{};
     for (final MapEntry(key: at, value: record) in sending.entries) {
+      if (without.contains(at)) continue;
       (changes[at.collection.code] ??= []).add({
         'key': at.key,
         'changedAt': record.changedAt,
