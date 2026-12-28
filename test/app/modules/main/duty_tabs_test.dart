@@ -9,54 +9,17 @@ import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
-import 'package:firebase_core/firebase_core.dart';
-// ignore: depend_on_referenced_packages
-import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/duty_space.dart';
 import '../../../helpers/fake_friend_server.dart';
 import '../../../helpers/friend_line.dart';
-
-/// The real tabs, over empty pages.
-class _Main extends MainViewController {
-  @override
-  List<Widget> get pages => [
-    for (final name in pageNames) SizedBox.expand(key: ValueKey(name)),
-  ];
-
-  @override
-  // Leaves the links of the system alone.
-  // ignore: must_call_super
-  void onReady() {}
-}
+import '../../../helpers/main_tabs.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  const analytics = MethodChannel('plugins.flutter.io/firebase_analytics');
-  const logEvent =
-      'dev.flutter.pigeon.firebase_analytics_platform_interface.FirebaseAnalyticsHostApi.logEvent';
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-
-  setUpAll(() async {
-    setupFirebaseCoreMocks();
-    await Firebase.initializeApp();
-    messenger
-      ..setMockMethodCallHandler(analytics, (_) async => null)
-      ..setMockMessageHandler(
-        logEvent,
-        (_) async => const StandardMessageCodec().encodeMessage([null]),
-      );
-  });
-  tearDownAll(
-    () => messenger
-      ..setMockMethodCallHandler(analytics, null)
-      ..setMockMessageHandler(logEvent, null),
-  );
+  mockAnalytics();
   tearDown(closeDutySpace);
 
   Future<(DutySpaceFixture, MainViewController)> open({
@@ -69,7 +32,7 @@ void main() {
       DutySpaceSettings(role: role, opensFirst: opensFirst),
     );
     Get.delete<MainViewController>(force: true);
-    return (duty, Get.put<MainViewController>(_Main()));
+    return (duty, Get.put<MainViewController>(MainTabs()));
   }
 
   group('starts', () {
@@ -181,7 +144,7 @@ void main() {
         },
       );
       Get.delete<MainViewController>(force: true);
-      final main = Get.put<MainViewController>(_Main())
+      final main = Get.put<MainViewController>(MainTabs())
         ..changeTab(MainViewController.calendar);
       return (duty, main);
     }

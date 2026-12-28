@@ -201,3 +201,29 @@ List<List<CalendarSegment>> layOutCalendarWeek(
     for (var row = 0; row < rows; row++) segments(grid[row], row == rows - 1),
   ];
 }
+
+/// The same for a week of [month], whose neighbours' days get no marks.
+List<List<CalendarSegment>> layOutWeekOf(
+  DateTime month,
+  Iterable<CalendarChip> chips, {
+  required DateTime weekStart,
+  required int rows,
+}) {
+  bool isIn(int column) {
+    final day = weekStart.add(Duration(days: column));
+    return day.year == month.year && day.month == month.month;
+  }
+
+  final columns = [
+    for (var column = 0; column < 7; column++)
+      if (isIn(column)) column,
+  ];
+  if (columns.isEmpty) return const [];
+  return layOutCalendarWeek(
+    chips,
+    weekStart: weekStart,
+    rows: rows,
+    firstColumn: columns.first,
+    lastColumn: columns.last,
+  );
+}

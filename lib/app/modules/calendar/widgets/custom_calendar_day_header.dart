@@ -19,6 +19,8 @@ class DayHeader extends StatelessWidget {
     required this.count,
     required this.onTap,
     this.tones,
+    this.hasItem = false,
+    this.notes = const [],
   });
 
   final DateTime date;
@@ -36,6 +38,12 @@ class DayHeader extends StatelessWidget {
   /// The kinds of dates on the day, for a compact month; null for a month
   /// that marks them in full.
   final List<CalendarTone>? tones;
+
+  /// Whether something stands beside the number, which makes way for it.
+  final bool hasItem;
+
+  /// What else a screen reader is to tell of the day.
+  final List<String> notes;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +63,15 @@ class DayHeader extends StatelessWidget {
       ),
     };
     final emphasized = isSelected || isToday;
+    // After the last day of the week there is only the edge of the page, and a
+    // filled number is wider.
+    final aside = !hasItem
+        ? 0.0
+        : date.weekday == DateTime.saturday
+        ? 10.0
+        : emphasized
+        ? 6.0
+        : 0.0;
     final number = Container(
       width: metrics.diameter,
       height: metrics.diameter,
@@ -77,6 +94,7 @@ class DayHeader extends StatelessWidget {
         '${date.year}년 ${date.month}월 ${date.day}일',
         if (isToday) '오늘',
         if (count > 0) '일정 $count개',
+        ...notes,
       ].join(', '),
       button: true,
       selected: isSelected,
@@ -84,7 +102,7 @@ class DayHeader extends StatelessWidget {
       child: ExcludeSemantics(
         child: tones == null
             ? Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 1),
+                padding: EdgeInsets.only(top: 2, bottom: 1, right: aside),
                 child: Center(child: number),
               )
             : SizedBox(
@@ -92,8 +110,11 @@ class DayHeader extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    number,
-                    const SizedBox(height: 3),
+                    Padding(
+                      padding: EdgeInsets.only(right: aside),
+                      child: number,
+                    ),
+                    const SizedBox(height: CalendarGridMetrics.dotsHeight - 4),
                     SizedBox(
                       height: 4,
                       child: Row(

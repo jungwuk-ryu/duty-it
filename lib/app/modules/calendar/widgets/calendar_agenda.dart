@@ -6,6 +6,8 @@ import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_section.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
@@ -98,13 +100,23 @@ class CalendarAgenda extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: _padding),
               sliver: Obx(() => _body()),
             ),
+            if (DecorController.current != null)
+              SliverPadding(
+                // The cards bring the rest of the padding along.
+                padding: const EdgeInsets.symmetric(horizontal: _padding - 16),
+                sliver: SliverToBoxAdapter(
+                  child: DDayCard(
+                    month: controller.calendarMonth,
+                    onDay: controller.selectDay,
+                  ),
+                ),
+              ),
             const SliverToBoxAdapter(
               child: CandidacySection(
                 margin: EdgeInsets.fromLTRB(_padding, 20, _padding, 0),
               ),
             ),
             const SliverPadding(
-              // The cards bring the rest of the padding along.
               padding: EdgeInsets.symmetric(horizontal: _padding - 16),
               sliver: SliverToBoxAdapter(child: WaitingSection()),
             ),

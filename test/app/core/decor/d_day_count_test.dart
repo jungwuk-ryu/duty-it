@@ -110,4 +110,26 @@ void main() {
     expect(two.steps[3].kind, DDayStepKind.nothing);
     expect(student({}).note, '12월 29일');
   });
+
+  test('does not ask what is due on the way to a day far off', () {
+    final asked = <DateTime>[];
+    DDayCount until(String date) => DDayCount.onPlans(
+      _to(date),
+      now: dutyTime('2026-12-07 12:00'),
+      deadlinesOn: (day) {
+        asked.add(day);
+        return 1;
+      },
+    );
+    final near = until('2027-01-11');
+    expect(asked, hasLength(DDayCount.mostSteps));
+    expect(near.deadlines, DDayCount.mostSteps);
+    asked.clear();
+    final far = until('2027-01-12');
+    expect(asked, isEmpty);
+    expect(far.deadlines, 0);
+    expect(far.days, 36);
+    expect(far.headline, '까지 36일');
+    expect(far.note, '1월 12일');
+  });
 }

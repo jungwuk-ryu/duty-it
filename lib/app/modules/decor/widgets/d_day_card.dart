@@ -19,9 +19,12 @@ import 'package:get/get.dart';
 /// How far it is to the day somebody counts down to, under their calendar. A
 /// bar for each day at work until then says it at a glance.
 class DDayCard extends StatefulWidget {
-  const DDayCard({super.key, required this.onDay});
+  const DDayCard({super.key, required this.onDay, this.month});
 
   final ValueChanged<DateTime> onDay;
+
+  /// The month it goes with, where each has its own page.
+  final DateTime? month;
 
   @override
   State<DDayCard> createState() => _DDayCardState();
@@ -54,18 +57,20 @@ class _DDayCardState extends State<DDayCard> {
         return const SizedBox.shrink();
       }
       final dDay = decor.dDay;
+      // Pages turn over each other, and only one can have it.
+      final key = widget.month == null ? decor.countKey : null;
       if (dDay == null) {
         return isOn && decor.tool.value == DecorTool.dDay
-            ? _EmptyCard(key: decor.countKey)
+            ? _EmptyCard(key: key)
             : const SizedBox.shrink();
       }
       // In the months on the way there.
-      final month = _months0(decor.month);
+      final month = _months0(widget.month ?? decor.month);
       if (month < _months0(decor.today) || month > _months0(dDay.date)) {
         return const SizedBox.shrink();
       }
       return _Card(
-        key: decor.countKey,
+        key: key,
         dDay: dDay,
         count: decor.countOf(dDay, months: _months),
         duty: decor.isNurse

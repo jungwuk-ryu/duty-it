@@ -64,13 +64,17 @@ class DDayCount {
     ],
   );
 
-  /// Counts the days, and what is to be sent in before then.
+  /// Counts the days, and what is to be sent in before then. Not on the way to
+  /// a day far off: nobody knows yet what there will be.
   factory DDayCount.onPlans(
     DDay dDay, {
     required DateTime now,
     required int Function(DateTime day) deadlinesOn,
   }) {
-    final counts = _daysUntil(dDay.date, now).map(deadlinesOn).toList();
+    final days = _daysUntil(dDay.date, now);
+    final counts = [
+      for (final day in days) days.length > mostSteps ? 0 : deadlinesOn(day),
+    ];
     return DDayCount._(
       date: dDay.date,
       hasRoster: false,

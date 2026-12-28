@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.dart';
+import 'package:duty_it/app/modules/decor/models/month_decor.dart';
 import 'package:flutter/widgets.dart';
 
 /// The sizes of the month grid, which grow with the text.
@@ -29,12 +30,26 @@ class CalendarGridMetrics {
 
   double get rowExtent => chipHeight + 2;
 
+  /// How much larger than usual what lies on the month is.
+  double get decorScale => (_scaler.scale(12) / 12).clamp(1.0, 1.5);
+
   /// A week with only its numbers and dots.
   double get compactWeek => math.max(40, dayRow + 12);
 
   /// A week with [rows] rows of marks, or a compact one for none.
   double weekHeight(int rows) =>
       rows == 0 ? compactWeek : dayRow + 2 + rows * rowExtent + 1;
+
+  /// Where the marks of a row begin, from the top of the week.
+  double markTop(int row) => dayRow + 2 + row * rowExtent;
+
+  /// How far down the number of a day reaches, in a compact week too.
+  double numberFoot({required bool isCompact}) =>
+      isCompact ? (compactWeek + diameter - dotsHeight) / 2 : dayRow - 1;
+
+  /// The dots under the number of a day in a compact week, and the room to
+  /// it.
+  static const dotsHeight = 7.0;
 
   /// The rows of marks a week of [height] has room for.
   int rowsFor(double height) =>
@@ -55,6 +70,9 @@ class CustomCalendarWeekCell extends StatelessWidget {
     required this.selectedDay,
     required this.today,
     required this.onSelect,
+    this.decor,
+    this.tapeRoom = 0,
+    this.isOnScene = false,
   });
 
   /// Its Sunday, as a calendar day.
@@ -69,6 +87,15 @@ class CustomCalendarWeekCell extends StatelessWidget {
   final DateTime selectedDay;
   final DateTime today;
   final ValueChanged<DateTime> onSelect;
+
+  /// What lies on the month's days, if anything does.
+  final MonthDecor? decor;
+
+  /// What the week is higher by for a tape under its marks.
+  final double tapeRoom;
+
+  /// Whether a picture is behind it, which the marks have to stand out from.
+  final bool isOnScene;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +113,7 @@ class CustomCalendarWeekCell extends StatelessWidget {
       ],
     );
     return SizedBox(
-      height: height,
+      height: height + tapeRoom,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columnWidth = constraints.maxWidth / 7;
@@ -105,7 +132,7 @@ class CustomCalendarWeekCell extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       Positioned(top: 0, left: 0, right: 0, child: header),
-                      ..._marks(rows, columnWidth, inMonth),
+                      ..._marks(rows, columnWidth),
                     ],
                   ),
           );
@@ -123,6 +150,8 @@ class CustomCalendarWeekCell extends StatelessWidget {
       isSelected: inMonth && day == selectedDay,
       isToday: day == today,
       count: entries.length,
+      hasItem: decor?.hasItem(day) ?? false,
+      notes: decor?.spokenOn(day) ?? const [],
       onTap: () => onSelect(day),
       tones: compact
           ? [
@@ -136,28 +165,16 @@ class CustomCalendarWeekCell extends StatelessWidget {
     );
   }
 
-  Iterable<Widget> _marks(
-    int rows,
-    double columnWidth,
-    List<bool> inMonth,
-  ) sync* {
-    final first = inMonth.indexOf(true);
-    if (first < 0) return;
-    final layout = layOutCalendarWeek(
-      chips,
-      weekStart: weekStart,
-      rows: rows,
-      firstColumn: first,
-      lastColumn: inMonth.lastIndexOf(true),
-    );
+  Iterable<Widget> _marks(int rows, double columnWidth) sync* {
+    final layout = layOutWeekOf(month, chips, weekStart: weekStart, rows: rows);
     for (final (row, segments) in layout.indexed) {
       for (final segment in segments) {
         yield Positioned(
           left: segment.first * columnWidth,
           width: (segment.last - segment.first + 1) * columnWidth,
-          top: metrics.dayRow + 2 + row * metrics.rowExtent,
+          top: metrics.markTop(row),
           height: metrics.chipHeight,
-          child: ExcludeSemantics(child: _Mark(segment)),
+          child: ExcludeSemantics(child: _Mark(segment, isOutlined: isOnScene)),
         );
       }
     }
@@ -167,9 +184,10 @@ class CustomCalendarWeekCell extends StatelessWidget {
 /// A mark over one or more days, or the count of those a day has no room
 /// for.
 class _Mark extends StatelessWidget {
-  const _Mark(this.segment);
+  const _Mark(this.segment, {required this.isOutlined});
 
   final CalendarSegment segment;
+  final bool isOutlined;
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +218,9 @@ class _Mark extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.toneFill(tone),
+          border: isOutlined
+              ? Border.all(color: colors.text.withValues(alpha: .16))
+              : null,
           borderRadius: BorderRadius.horizontal(
             left: segment.startsHere ? radius : Radius.zero,
             right: segment.endsHere ? radius : Radius.zero,

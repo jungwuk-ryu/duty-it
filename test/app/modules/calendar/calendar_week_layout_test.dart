@@ -176,4 +176,29 @@ void main() {
       expect(layOutCalendarWeek(chips, weekStart: _sunday, rows: 0), isEmpty);
     });
   });
+
+  test('a week of two months has marks on the days of one of them', () {
+    final chips = [
+      _chip(
+        CalendarEntryType.eventDays,
+        '학술대회',
+        DateTime.utc(2026, 11, 29),
+        DateTime.utc(2026, 12, 2),
+      ),
+      _chip(CalendarEntryType.device, '치과', DateTime.utc(2026, 11, 30)),
+      _chip(CalendarEntryType.device, '시험', _dec(3)),
+    ];
+    final first = DateTime.utc(2026, 11, 29);
+    List<List<String>> of(DateTime month) =>
+        _rows(layOutWeekOf(month, chips, weekStart: first, rows: 2));
+    expect(of(DateTime(2026, 12)).expand((row) => row), [
+      '<학술대회 2-3]',
+      '[시험 4-4]',
+    ]);
+    expect(of(DateTime(2026, 11)).expand((row) => row), [
+      '[학술대회 0-1>',
+      '[치과 1-1]',
+    ]);
+    expect(of(DateTime(2027)), isEmpty);
+  });
 }
