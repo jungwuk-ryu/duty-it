@@ -129,6 +129,7 @@ class DutyMonthGrid extends StatelessWidget {
     this.selectedDay,
     this.isPainting = false,
     this.preview,
+    this.sharedOff,
   });
 
   final DateTime month;
@@ -150,6 +151,10 @@ class DutyMonthGrid extends StatelessWidget {
   /// For a [roster] that is only about to be like this. What follows from it,
   /// such as a rest that is too short, is not of interest yet.
   final DutyPreview? preview;
+
+  /// For somebody else's [roster]: the days they have off together with me,
+  /// each with a ring. How short their rests are is nobody else's business.
+  final Set<DateTime>? sharedOff;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -196,7 +201,8 @@ class _Week extends StatelessWidget {
                 ],
               ),
               if (metrics.lines > 0) ..._marks(context, days, width),
-              if (grid.preview == null) ..._restPills(context, days, width),
+              if (grid.preview == null && grid.sharedOff == null)
+                ..._restPills(context, days, width),
             ],
           );
         },
@@ -393,6 +399,7 @@ class _Day extends StatelessWidget {
     final duty = DutyColors.of(context);
     final type = grid.roster.typeOn(day);
     final isToday = day == grid.today;
+    final isSharedOff = grid.sharedOff?.contains(day) ?? false;
     final red = day.weekday == DateTime.sunday || KoreanHolidays.isHoliday(day);
     final dateColor = isToday
         ? AppColors.white
@@ -483,13 +490,16 @@ class _Day extends StatelessWidget {
                 height: 8 * metrics.scale,
                 child: _dots(context),
               ),
-            if (day == grid.selectedDay)
+            if (day == grid.selectedDay || isSharedOff)
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.all(1),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      border: Border.all(color: colors.text, width: 2),
+                      border: Border.all(
+                        color: day == grid.selectedDay ? colors.text : duty.ok,
+                        width: 2,
+                      ),
                       borderRadius: BorderRadius.circular(15),
                     ),
                   ),
@@ -597,7 +607,8 @@ class _Day extends StatelessWidget {
       if (grid.preview?.before[day] case final before?) '지금은 ${before.name}',
       if (called > 0 && !type!.countsWholeStandby) '불려 나감 $called번',
       if (roster.isRecovery(day)) '나이트 회복일',
-      if (gap != null && grid.preview == null)
+      if (grid.sharedOff?.contains(day) ?? false) '같이 쉬는 날',
+      if (gap != null && grid.preview == null && grid.sharedOff == null)
         '앞 근무와 휴식 ${DutyWords.length(gap.rest.inMinutes)}',
       if (wished)
         type == null

@@ -58,7 +58,7 @@ class DutyTextField extends StatelessWidget {
     super.key,
     required this.label,
     required this.controller,
-    required this.onChanged,
+    this.onChanged,
     this.focusNode,
     this.hint,
     this.maxLength,
@@ -70,7 +70,7 @@ class DutyTextField extends StatelessWidget {
   /// What a screen reader calls it.
   final String label;
   final TextEditingController controller;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
   final String? hint;
   final int? maxLength;

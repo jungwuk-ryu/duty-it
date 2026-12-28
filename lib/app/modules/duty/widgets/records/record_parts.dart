@@ -16,6 +16,8 @@ class RecordSection extends StatelessWidget {
     required this.children,
     this.aside,
     this.onAside,
+    this.trailing,
+    this.padding = const EdgeInsets.all(18),
   });
 
   final String title;
@@ -23,59 +25,89 @@ class RecordSection extends StatelessWidget {
 
   /// Changes what [aside] says.
   final VoidCallback? onAside;
+
+  /// Stands in for [aside].
+  final Widget? trailing;
+
+  /// Around what is on the card.
+  final EdgeInsets padding;
   final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      RecordHeading(
+        title: title,
+        aside: aside,
+        onAside: onAside,
+        trailing: trailing,
+      ),
+      DutyCardFrame(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ],
+  );
+}
+
+/// What stands over a card, with a few words or a control aside.
+class RecordHeading extends StatelessWidget {
+  const RecordHeading({
+    super.key,
+    required this.title,
+    this.aside,
+    this.onAside,
+    this.trailing,
+  });
+
+  final String title;
+  final String? aside;
+  final VoidCallback? onAside;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final aside = this.aside;
     return Padding(
-      padding: const EdgeInsets.only(top: 26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: colors.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.4,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                if (aside != null && onAside != null)
-                  _AsideButton(label: aside, onTap: onAside!)
-                else if (aside != null)
-                  Text(
-                    aside,
-                    style: TextStyle(
-                      color: colors.muted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      height: 1.5,
-                    ),
-                  ),
-              ],
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.4,
+                height: 1.4,
+              ),
             ),
           ),
-          DutyCardFrame(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+          if (trailing case final trailing?)
+            trailing
+          else if (aside != null && onAside != null)
+            _AsideButton(label: aside, onTap: onAside!)
+          else if (aside != null)
+            Text(
+              aside,
+              style: TextStyle(
+                color: colors.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                height: 1.5,
+              ),
             ),
-          ),
         ],
       ),
     );

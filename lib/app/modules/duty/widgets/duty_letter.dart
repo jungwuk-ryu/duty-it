@@ -79,26 +79,36 @@ class DutyFill extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: CustomPaint(
-        painter: _HatchPainter(tone.top, tone.bottom),
+        painter: HatchPainter(base: tone.top, line: tone.bottom),
         child: child,
       ),
     );
   }
 }
 
-class _HatchPainter extends CustomPainter {
-  const _HatchPainter(this.base, this.line);
+/// Slanted stripes, for what is only partly so.
+class HatchPainter extends CustomPainter {
+  const HatchPainter({
+    required this.base,
+    required this.line,
+    this.width = 4,
+    this.step = 11.3,
+  });
 
   final Color base;
   final Color line;
+  final double width;
+
+  /// From one stripe to the next, along the edge.
+  final double step;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = base);
     final stripe = Paint()
       ..color = line
-      ..strokeWidth = 4;
-    for (var x = -size.height; x < size.width + 4; x += 11.3) {
+      ..strokeWidth = width;
+    for (var x = -size.height; x < size.width + 4; x += step) {
       canvas.drawLine(
         Offset(x, size.height + 2),
         Offset(x + size.height + 4, -2),
@@ -108,8 +118,11 @@ class _HatchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HatchPainter oldDelegate) =>
-      base != oldDelegate.base || line != oldDelegate.line;
+  bool shouldRepaint(HatchPainter oldDelegate) =>
+      base != oldDelegate.base ||
+      line != oldDelegate.line ||
+      width != oldDelegate.width ||
+      step != oldDelegate.step;
 }
 
 /// A rounded outline in dashes, for a day nothing is known of.
