@@ -206,7 +206,7 @@ void main() {
       readingOf(_november, _full, unsure: {5, 12}),
     ]);
     await read(tester);
-    expect(find.text('11월 5일 (목)'), findsOneWidget);
+    expect(findText('11월 5일 (목)'), findsOneWidget);
     expect(findText('나이트처럼 보이는데 확실하지 않아요'), findsOneWidget);
     expect(cell('11월 5일 \\(목\\), 근무 없음, 확인 필요'), findsOneWidget);
     expect(button('28칸 옮기기'), findsOneWidget);
@@ -214,7 +214,7 @@ void main() {
     // One answer leads to the next day.
     await tester.tap(choice('나이트').last);
     await tester.pumpAndSettle();
-    expect(find.text('11월 12일 (목)'), findsOneWidget);
+    expect(findText('11월 12일 (목)'), findsOneWidget);
     expect(button('29칸 옮기기'), findsOneWidget);
     // Which can be left alone.
     await tester.tap(cell('11월 12일 \\(목\\), 근무 없음'));
@@ -395,7 +395,7 @@ void main() {
     controllerFor([]);
     Get.to<void>(() => const DutyImportView());
     await tester.pumpAndSettle();
-    expect(find.text('11월 5일 (목)'), findsOneWidget);
+    expect(findText('11월 5일 (목)'), findsOneWidget);
   });
 
   testWidgets('stops reading when somebody goes back', (tester) async {

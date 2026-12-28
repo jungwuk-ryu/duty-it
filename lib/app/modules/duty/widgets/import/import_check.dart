@@ -17,6 +17,7 @@ import 'package:duty_it/app/modules/duty/widgets/import/import_day_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/kept_in_sight.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -41,10 +42,6 @@ class ImportCheck extends StatefulWidget {
 class _ImportCheckState extends State<ImportCheck> {
   final _scroll = ScrollController();
   final _grid = GlobalKey();
-  late final StreamSubscription<Object?> _opened;
-
-  /// How much of the page is in sight.
-  double? _sight;
 
   /// Whether the picture is shown in place of the month read from it.
   bool _showsPicture = false;
@@ -55,48 +52,28 @@ class _ImportCheckState extends State<ImportCheck> {
   DutyImportController get _controller => widget.controller;
 
   @override
-  void initState() {
-    super.initState();
-    _opened = _controller.openDay.listen((_) => _bringUp());
-    _bringUp();
-  }
-
-  @override
   void dispose() {
-    unawaited(_opened.cancel());
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Keeps the week in sight while the card of its day takes its room.
-  bool _onMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth != 0) return false;
-    final sight = notification.metrics.viewportDimension;
-    if (_sight case final before? when sight < before) {
-      _bringUp(duration: Duration.zero);
-    }
-    _sight = sight;
-    return false;
-  }
-
   /// Brings the week of the day that is being looked at into sight.
-  void _bringUp({Duration? duration}) =>
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final day = _controller.openDay.value;
-        final month = _controller.month?.month;
-        if (!mounted || day == null || month == null) return;
-        final grid = _grid.currentContext?.findRenderObject();
-        if (grid is! RenderBox || !grid.hasSize) return;
-        final week = (month.weekday % 7 + day - 1) ~/ 7;
-        final height = grid.size.height / dutyWeeksOf(month).length;
-        grid.showOnScreen(
-          rect: Rect.fromLTWH(0, week * height, grid.size.width, height)
-              // Along with the weeks around it.
-              .inflate(height * .6),
-          duration: duration ?? DuoMotion.durationOf(context),
-          curve: Curves.easeOutCubic,
-        );
-      });
+  void _bringUp(Duration duration) {
+    final day = _controller.openDay.value;
+    final month = _controller.month?.month;
+    if (day == null || month == null) return;
+    final grid = _grid.currentContext?.findRenderObject();
+    if (grid is! RenderBox || !grid.hasSize) return;
+    final week = (month.weekday % 7 + day - 1) ~/ 7;
+    final height = grid.size.height / dutyWeeksOf(month).length;
+    grid.showOnScreen(
+      rect: Rect.fromLTWH(0, week * height, grid.size.width, height)
+          // Along with the weeks around it.
+          .inflate(height * .6),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   void _show(ImportMonth month) {
     HapticFeedback.selectionClick();
@@ -133,15 +110,19 @@ class _ImportCheckState extends State<ImportCheck> {
       if (import.months.length > 1)
         _Months(controller: _controller, import: import, onShow: _show),
       if (month.isMonthSure)
-        _MonthHead(
-          month: month,
-          isMovable: import.choicesFor(month).length > 1,
-          choosesMonth: _choosesMonth,
-          showsPicture: _showsPicture,
-          onChoose: () => setState(() => _choosesMonth = !_choosesMonth),
-          onPicture: () => setState(() => _showsPicture = !_showsPicture),
-          origin: import.source.origin,
-          choices: _choices(import, month),
+        MonthHead(
+          month: month.month,
+          choices: import.choicesFor(month).length > 1
+              ? _choices(import, month)
+              : null,
+          isOpen: _choosesMonth,
+          onOpen: () => setState(() => _choosesMonth = !_choosesMonth),
+          other: month.picture == null
+              ? null
+              : _showsPicture
+              ? '달력 보기'
+              : '${import.source.origin} 보기',
+          onOther: () => setState(() => _showsPicture = !_showsPicture),
         )
       else
         MonthQuestion(
@@ -188,8 +169,9 @@ class _ImportCheckState extends State<ImportCheck> {
           ],
         ),
     ];
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: _onMetrics,
+    return KeptInSight(
+      what: _controller.openDay,
+      bringUp: _bringUp,
       child: QuestionPage(
         title: '이렇게 옮길게요',
         question: '이렇게 옮길게요',
@@ -257,6 +239,7 @@ class _ImportCheckState extends State<ImportCheck> {
         ),
         // Beside the days it is about.
         outcomeAt: above.length,
+        isOutcomeAsking: day != null,
         button: _button(import, duties),
         onBack: _controller.back,
       ),
@@ -305,21 +288,13 @@ class _ImportCheckState extends State<ImportCheck> {
         },
       );
 
-  Widget _choices(DutyImport import, ImportMonth month) => Wrap(
-    spacing: 7,
-    runSpacing: 7,
-    children: [
-      for (final choice in import.choicesFor(month))
-        DutyChoice(
-          label: '${choice.year}년 ${choice.month}월',
-          isSelected: month.isMonthSure && choice == month.month,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            _controller.decideMonth(choice);
-            setState(() => _choosesMonth = false);
-          },
-        ),
-    ],
+  Widget _choices(DutyImport import, ImportMonth month) => MonthChoices(
+    import.choicesFor(month),
+    chosen: month.isMonthSure ? month.month : null,
+    onChosen: (choice) {
+      _controller.decideMonth(choice);
+      setState(() => _choosesMonth = false);
+    },
   );
 
   static Widget? _leftOut(DutyImport import) {
@@ -370,7 +345,9 @@ class _Months extends StatelessWidget {
                     isSelected: month == controller.month,
                     onTap: () => onShow(month),
                     leading: needsLook
-                        ? _Count(month.isMonthSure ? '$open' : '?')
+                        ? month.isMonthSure
+                              ? LookBadge('$open', label: '$open칸 확인 필요')
+                              : const LookBadge('?', label: '달 확인 필요')
                         : Icon(
                             Icons.check_circle_rounded,
                             size: 18,
@@ -387,11 +364,14 @@ class _Months extends StatelessWidget {
   }
 }
 
-/// How much there is to look at.
-class _Count extends StatelessWidget {
-  const _Count(this.text);
+/// Marks what somebody should look at, or how much of that there is.
+class LookBadge extends StatelessWidget {
+  const LookBadge(this.text, {super.key, required this.label});
 
   final String text;
+
+  /// What a screen reader says.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -399,48 +379,53 @@ class _Count extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
       padding: const EdgeInsets.symmetric(horizontal: 5),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: duty.warn,
         borderRadius: BorderRadius.circular(9),
       ),
-      child: Text(
-        text,
-        semanticsLabel: text == '?' ? '달 확인 필요' : '$text칸 확인 필요',
-        textScaler: TextScaler.noScaling,
-        style: TextStyle(
-          color: duty.warnInk,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w800,
-          height: 1.2,
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          text,
+          semanticsLabel: label,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            color: duty.warnInk,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            height: 1.2,
+          ),
         ),
       ),
     );
   }
 }
 
-class _MonthHead extends StatelessWidget {
-  const _MonthHead({
+/// Which month was read, with another way to look at it, and others it may be.
+class MonthHead extends StatelessWidget {
+  const MonthHead({
+    super.key,
     required this.month,
-    required this.isMovable,
-    required this.choosesMonth,
-    required this.showsPicture,
-    required this.onChoose,
-    required this.onPicture,
-    required this.origin,
-    required this.choices,
+    this.choices,
+    required this.isOpen,
+    required this.onOpen,
+    this.other,
+    required this.onOther,
   });
 
-  final ImportMonth month;
-  final bool isMovable;
-  final bool choosesMonth;
-  final bool showsPicture;
-  final VoidCallback onChoose;
-  final VoidCallback onPicture;
+  final DateTime month;
 
-  /// What it was read from.
-  final String origin;
-  final Widget choices;
+  /// The months to choose from. Null where it can be no other.
+  final Widget? choices;
+
+  /// Whether they are in sight.
+  final bool isOpen;
+  final VoidCallback onOpen;
+
+  /// What there is to look at instead.
+  final String? other;
+  final VoidCallback onOther;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -453,7 +438,7 @@ class _MonthHead extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              '${month.month.year}년 ${month.month.month}월',
+              '${month.year}년 ${month.month}월',
               style: TextStyle(
                 color: context.colors.text,
                 fontSize: 18,
@@ -465,30 +450,26 @@ class _MonthHead extends StatelessWidget {
           ),
           Wrap(
             children: [
-              if (isMovable)
-                _HeadButton(
-                  label: '다른 달이에요',
-                  isOpen: choosesMonth,
-                  onTap: onChoose,
-                ),
-              if (month.picture != null)
-                _HeadButton(
-                  label: showsPicture ? '달력 보기' : '$origin 보기',
-                  onTap: onPicture,
-                ),
+              if (choices != null)
+                _HeadButton(label: '다른 달이에요', isOpen: isOpen, onTap: onOpen),
+              if (other case final other?)
+                _HeadButton(label: other, onTap: onOther),
             ],
           ),
         ],
       ),
       AppAnimatedSize(
-        child: !choosesMonth || !isMovable
+        child: !isOpen || choices == null
             ? const SizedBox(width: double.infinity)
             : Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 9,
-                  children: [choices, const _Note('같은 요일에 시작하고 날수가 같은 달만 보여요')],
+                  children: [
+                    ?choices,
+                    const _Note('같은 요일에 시작하고 날수가 같은 달만 보여요'),
+                  ],
                 ),
               ),
       ),
@@ -525,6 +506,39 @@ class _HeadButton extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// The months a picture may be of.
+class MonthChoices extends StatelessWidget {
+  const MonthChoices(
+    this.months, {
+    super.key,
+    required this.chosen,
+    required this.onChosen,
+  });
+
+  final List<DateTime> months;
+
+  /// Null as long as nobody knows.
+  final DateTime? chosen;
+  final ValueChanged<DateTime> onChosen;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 7,
+    runSpacing: 7,
+    children: [
+      for (final month in months)
+        DutyChoice(
+          label: '${month.year}년 ${month.month}월',
+          isSelected: month == chosen,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onChosen(month);
+          },
+        ),
+    ],
   );
 }
 

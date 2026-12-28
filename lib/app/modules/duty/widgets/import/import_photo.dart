@@ -41,7 +41,7 @@ class ImportPhoto extends StatelessWidget {
           ImportProblem(problem, icon: Icons.image_search_rounded),
         if (import != null)
           ImportResume(import: import, onTap: controller.resume),
-        ImportScene(month: controller.currentMonth, isRoster: true),
+        ImportScene(month: controller.currentMonth, of: SceneOf.row),
         const ImportSteps(_steps),
         ImportOtherWays(controller: controller, than: ImportSource.photo),
         const RecordNote(_promise, top: 0),

@@ -45,7 +45,8 @@ class DayToSettle extends StatelessWidget {
                 spacing: 1,
                 children: [
                   Text(
-                    title,
+                    AppUtils.keepWords(title),
+                    semanticsLabel: title,
                     style: TextStyle(
                       color: context.colors.text,
                       fontSize: 17,

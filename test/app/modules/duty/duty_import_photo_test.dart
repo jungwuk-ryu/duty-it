@@ -214,7 +214,7 @@ void main() {
     await choose(tester, 5);
     await tester.tap(button('이 줄로 계속하기'));
     await tester.pumpAndSettle();
-    expect(find.text('1월 9일 (토)'), findsOneWidget);
+    expect(findText('1월 9일 (토)'), findsOneWidget);
     expect(button('30칸 옮기기'), findsOneWidget);
     await tester.tap(find.text('사진 보기'));
     await tester.pumpAndSettle();

@@ -48,7 +48,7 @@ class CapturePiece extends StatelessWidget {
     super.key,
     required this.image,
     required this.box,
-    required this.ground,
+    this.ground,
     this.width = CaptureImage.captureWidth,
     this.margin = 0,
     this.radius = 10,
@@ -60,8 +60,8 @@ class CapturePiece extends StatelessWidget {
   /// Where the reader found it.
   final CaptureBox box;
 
-  /// The colour of the calendar around it.
-  final CaptureColor ground;
+  /// The colour of the calendar around it. Null for that of the page.
+  final CaptureColor? ground;
 
   /// How wide the picture was then.
   final int width;
@@ -80,7 +80,7 @@ class CapturePiece extends StatelessWidget {
     child: ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: ColoredBox(
-        color: ground.toColor(),
+        color: ground?.toColor() ?? context.colors.surface,
         child: switch (image) {
           null => const SizedBox.expand(),
           final image => HeldImage(

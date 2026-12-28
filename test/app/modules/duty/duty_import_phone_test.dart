@@ -212,7 +212,7 @@ void main() {
       phoneEvent('E', DateTime(2026, 12, 8)),
     ];
     await search(tester);
-    expect(find.text('12월 8일 (화)'), findsOneWidget);
+    expect(findText('12월 8일 (화)'), findsOneWidget);
     expect(findText('근무가 여러 개 적혀 있어요. 어느 쪽이 맞아요?'), findsOneWidget);
     expect(button('30칸 옮기기'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp(r'^이브닝$')).last);

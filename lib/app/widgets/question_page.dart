@@ -17,6 +17,7 @@ class QuestionPage extends StatefulWidget {
     this.sectionGap = 32,
     this.outcome,
     this.outcomeAt,
+    this.isOutcomeAsking = false,
     required this.button,
     this.actions,
     this.onBack = AppUtils.back,
@@ -29,6 +30,9 @@ class QuestionPage extends StatefulWidget {
 
   /// A line under the [question].
   final String? note;
+
+  /// One with a [LocalKey] stays what it is where others come before it: a
+  /// field in it keeps what somebody is writing.
   final List<Widget> sections;
 
   /// How far each section is from what is above it.
@@ -40,6 +44,10 @@ class QuestionPage extends StatefulWidget {
   /// Which of the [sections] the [outcome] comes before without that room;
   /// null for after all of them.
   final int? outcomeAt;
+
+  /// Whether the [outcome] is something to answer about what is in sight. It
+  /// takes the place of the [button] then, where there is no room for both.
+  final bool isOutcomeAsking;
   final Widget button;
   final Widget? actions;
   final VoidCallback onBack;
@@ -103,13 +111,19 @@ class _QuestionPageState extends State<QuestionPage> {
             final keepsOutcome =
                 constraints.maxHeight >=
                 MediaQuery.textScalerOf(context).scale(480);
+            final isAlone =
+                !keepsOutcome &&
+                widget.outcome != null &&
+                widget.isOutcomeAsking;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   child: NotificationListener<ScrollNotification>(
                     onNotification: _onScroll,
-                    child: inPane(_answers(hasOutcome: !keepsOutcome)),
+                    child: inPane(
+                      _answers(hasOutcome: !keepsOutcome && !isAlone),
+                    ),
                   ),
                 ),
                 DecoratedBox(
@@ -124,14 +138,23 @@ class _QuestionPageState extends State<QuestionPage> {
                     child: inPane(
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 12,
-                          children: [
-                            if (keepsOutcome) ?widget.outcome,
-                            widget.button,
-                          ],
-                        ),
+                        child: isAlone
+                            ? ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: constraints.maxHeight * .6,
+                                ),
+                                child: SingleChildScrollView(
+                                  child: widget.outcome,
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 12,
+                                children: [
+                                  if (keepsOutcome) ?widget.outcome,
+                                  widget.button,
+                                ],
+                              ),
                       ),
                     ),
                   ),
@@ -183,6 +206,10 @@ class _QuestionPageState extends State<QuestionPage> {
           ...widget.sections.skip(outcomeAt),
         ])
           Padding(
+            key: switch (section.key) {
+              final LocalKey key => key,
+              _ => null,
+            },
             padding: EdgeInsets.only(top: widget.sectionGap),
             child: section,
           ),

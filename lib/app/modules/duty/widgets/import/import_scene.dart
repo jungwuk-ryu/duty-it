@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
@@ -7,14 +5,25 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 
-/// What somebody has now turning into one month of the calendar: captures of
-/// three different calendars, or a row of the ward's roster.
+/// What somebody has now, and what is made of it.
+enum SceneOf {
+  /// Captures of three different calendars, for one month in the calendar.
+  captures,
+
+  /// Their own row of the ward's roster, for the same.
+  row,
+
+  /// The whole of that, for everybody.
+  ward,
+}
+
+/// Something turning into a month of duties.
 class ImportScene extends StatelessWidget {
-  const ImportScene({super.key, required this.month, this.isRoster = false});
+  const ImportScene({super.key, required this.month, required this.of});
 
   /// Shown with its real days.
   final DateTime month;
-  final bool isRoster;
+  final SceneOf of;
 
   /// A month like many, a letter for each day.
   static const _duties = 'DDEENNOODDEOONNOODDDEEOONNOODDE';
@@ -27,6 +36,10 @@ class ImportScene extends StatelessWidget {
   };
 
   static DutyKind _kindOn(int day) => _kinds[_duties[day % _duties.length]]!;
+
+  /// What somebody else does on a day.
+  static DutyKind _kindOf(int row, int day) =>
+      _kindOn((row - 3) % 31 * 5 + day);
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +61,8 @@ class ImportScene extends StatelessWidget {
               SizedBox(
                 width: 156,
                 height: 164,
-                child: isRoster
-                    ? const _Roster()
+                child: of != SceneOf.captures
+                    ? _Roster(own: of == SceneOf.row ? 3 : null)
                     : Stack(
                         alignment: Alignment.center,
                         children: [
@@ -80,7 +93,22 @@ class ImportScene extends StatelessWidget {
                   color: colors.canvas,
                 ),
               ),
-              _Month(month: month),
+              of == SceneOf.ward
+                  ? _Filling(
+                      month: month,
+                      height: _WardPainter.height,
+                      painterOf: (progress) =>
+                          _WardPainter(DutyColors.of(context), progress),
+                    )
+                  : _Filling(
+                      month: month,
+                      height: _MonthPainter.heightOf(month),
+                      painterOf: (progress) => _MonthPainter(
+                        month,
+                        DutyColors.of(context),
+                        progress,
+                      ),
+                    ),
             ],
           ),
         ),
@@ -181,9 +209,13 @@ class _CapturePainter extends CustomPainter {
       month != oldDelegate.month || look != oldDelegate.look;
 }
 
-/// A ward's roster on paper, with one row of it lifted out.
+/// A ward's roster on paper, with one row of it lifted out, or all of it
+/// marked.
 class _Roster extends StatelessWidget {
-  const _Roster();
+  const _Roster({required this.own});
+
+  /// The row that is lifted out.
+  final int? own;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -203,22 +235,22 @@ class _Roster extends StatelessWidget {
             ),
           ],
         ),
-        child: CustomPaint(painter: _RosterPainter(DutyColors.of(context))),
+        child: CustomPaint(
+          painter: _RosterPainter(DutyColors.of(context), own),
+        ),
       ),
     ),
   );
 }
 
 class _RosterPainter extends CustomPainter {
-  const _RosterPainter(this.colors);
+  const _RosterPainter(this.colors, this.own);
 
   final DutyColors colors;
+  final int? own;
 
   static const _rows = 7;
   static const _days = 10;
-
-  /// The one that is lifted out.
-  static const _own = 3;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -251,7 +283,7 @@ class _RosterPainter extends CustomPainter {
     for (var index = 0; index < _rows; index++) {
       final area = rowAt(index);
       canvas.drawLine(area.topLeft, area.topRight, line);
-      if (index == _own) continue;
+      if (index == own || own == null) continue;
       bar(Offset(margin + 9, area.center.dy), 15 + index % 3 * 2, 3, ink);
       for (var at = 0; at < _days; at++) {
         bar(
@@ -263,8 +295,10 @@ class _RosterPainter extends CustomPainter {
       }
     }
 
-    final own = rowAt(_own).inflate(4);
-    final strip = RRect.fromRectAndRadius(own, const Radius.circular(6));
+    final taken = own == null
+        ? rowAt(0).expandToInclude(rowAt(_rows - 1)).inflate(3)
+        : rowAt(own!).inflate(4);
+    final strip = RRect.fromRectAndRadius(taken, const Radius.circular(6));
     canvas
       ..drawShadow(Path()..addRRect(strip), const Color(0xFF141C28), 4, false)
       ..drawRRect(strip, Paint()..color = AppColors.white)
@@ -275,36 +309,41 @@ class _RosterPainter extends CustomPainter {
           ..strokeWidth = 2
           ..color = AppColors.main,
       );
-    bar(
-      Offset(margin + 10, own.center.dy),
-      17,
-      4,
-      Paint()..color = const Color(0xFF3B4250),
-    );
-    for (var at = 0; at < _days; at++) {
-      final cell = Rect.fromCenter(
-        center: Offset(margin + names + (at + .5) * day, own.center.dy),
-        width: day - 1.6,
-        height: row - 1,
-      );
-      final tone = colors.toneOf(ImportScene._kindOn(at));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(cell, const Radius.circular(2.6)),
-        Paint()..shader = tone.fill.createShader(cell),
-      );
+    final name = Paint()..color = const Color(0xFF3B4250);
+    for (final index in own == null ? List.generate(_rows, (i) => i) : [own!]) {
+      final center = rowAt(index).center.dy;
+      bar(Offset(margin + 10, center), 17 - index % 3 * 1.5, 4, name);
+      for (var at = 0; at < _days; at++) {
+        final cell = Rect.fromCenter(
+          center: Offset(margin + names + (at + .5) * day, center),
+          width: day - 1.6,
+          height: row - (own == null ? 2.4 : 1),
+        );
+        final tone = colors.toneOf(ImportScene._kindOf(own ?? index, at));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(cell, const Radius.circular(2.6)),
+          Paint()..shader = tone.fill.createShader(cell),
+        );
+      }
     }
   }
 
   @override
   bool shouldRepaint(_RosterPainter oldDelegate) =>
-      colors != oldDelegate.colors;
+      colors != oldDelegate.colors || own != oldDelegate.own;
 }
 
-/// The month in the calendar, filling up day by day once.
-class _Month extends StatelessWidget {
-  const _Month({required this.month});
+/// The month in the app, filling up day by day once.
+class _Filling extends StatelessWidget {
+  const _Filling({
+    required this.month,
+    required this.height,
+    required this.painterOf,
+  });
 
   final DateTime month;
+  final double height;
+  final CustomPainter Function(double progress) painterOf;
 
   @override
   Widget build(BuildContext context) {
@@ -345,14 +384,90 @@ class _Month extends StatelessWidget {
                 ? Duration.zero
                 : const Duration(milliseconds: 1400),
             builder: (context, progress, _) => CustomPaint(
-              size: Size(double.infinity, _MonthPainter.heightOf(month)),
-              painter: _MonthPainter(month, DutyColors.of(context), progress),
+              size: Size(double.infinity, height),
+              painter: painterOf(progress),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// How far a cell is on its way in, which it begins at [start] of the whole.
+double _arrivalOf(double progress, double start) =>
+    ((progress - .25 - .55 * start) / .2).clamp(0.0, 1.0);
+
+void _paintCell(
+  Canvas canvas,
+  Rect area,
+  double arrival, {
+  required DutyTone tone,
+  required Color outline,
+}) {
+  if (arrival < 1) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(area.deflate(.5), const Radius.circular(3.5)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = outline,
+    );
+  }
+  if (arrival == 0) return;
+  final size = .4 + .6 * Curves.easeOut.transform(arrival);
+  final shown = Rect.fromCenter(
+    center: area.center,
+    width: area.width * size,
+    height: area.height * size,
+  );
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(shown, const Radius.circular(4)),
+    Paint()..shader = tone.fill.createShader(shown),
+  );
+}
+
+/// Everybody's days, one under the other.
+class _WardPainter extends CustomPainter {
+  const _WardPainter(this.colors, this.progress);
+
+  final DutyColors colors;
+  final double progress;
+
+  static const _rows = 6;
+  static const _days = 6;
+  static const _cell = 11.0;
+  static const _gap = 3.0;
+  static const _names = 20.0;
+  static const height = _rows * (_cell + _gap) - _gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = (size.width - _names + _gap) / _days;
+    final name = Paint()..color = colors.outline;
+    for (var row = 0; row < _rows; row++) {
+      final top = row * (_cell + _gap);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, top + 3.5, 14 - row % 3 * 2, 4),
+          const Radius.circular(2),
+        ),
+        name,
+      );
+      for (var day = 0; day < _days; day++) {
+        _paintCell(
+          canvas,
+          Rect.fromLTWH(_names + day * step, top, step - _gap, _cell),
+          _arrivalOf(progress, (row * _days + day) / (_rows * _days)),
+          tone: colors.toneOf(ImportScene._kindOf(row, day)),
+          outline: colors.outline,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WardPainter oldDelegate) =>
+      progress != oldDelegate.progress || colors != oldDelegate.colors;
 }
 
 class _MonthPainter extends CustomPainter {
@@ -376,32 +491,17 @@ class _MonthPainter extends CustomPainter {
     final days = DutyRoster.daysIn(month);
     final step = (size.width + _gap) / 7;
     for (var day = 0; day < days; day++) {
-      final t = ((progress - .25 - .55 * day / days) / .2).clamp(0.0, 1.0);
-      final area = Rect.fromLTWH(
-        (lead + day) % 7 * step,
-        (lead + day) ~/ 7 * (_cell + _gap),
-        step - _gap,
-        _cell,
-      );
-      final tone = colors.toneOf(ImportScene._kindOn(day));
-      if (t < 1) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(area.deflate(.5), const Radius.circular(3.5)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..color = colors.outline,
-        );
-      }
-      if (t == 0) continue;
-      final shown = Rect.fromCenter(
-        center: area.center,
-        width: area.width * math.min(1, .4 + .6 * Curves.easeOut.transform(t)),
-        height:
-            area.height * math.min(1, .4 + .6 * Curves.easeOut.transform(t)),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(shown, const Radius.circular(4)),
-        Paint()..shader = tone.fill.createShader(shown),
+      _paintCell(
+        canvas,
+        Rect.fromLTWH(
+          (lead + day) % 7 * step,
+          (lead + day) ~/ 7 * (_cell + _gap),
+          step - _gap,
+          _cell,
+        ),
+        _arrivalOf(progress, day / days),
+        tone: colors.toneOf(ImportScene._kindOn(day)),
+        outline: colors.outline,
       );
     }
   }

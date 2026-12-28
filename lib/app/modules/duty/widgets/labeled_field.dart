@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -32,7 +33,12 @@ class LabeledField extends StatelessWidget {
 }
 
 /// How a field of the duty space looks, with a rim while it is typed in.
-InputDecoration dutyFieldDecoration(BuildContext context, {String? hint}) {
+InputDecoration dutyFieldDecoration(
+  BuildContext context, {
+  String? hint,
+  Widget? suffix,
+  bool isDoubtful = false,
+}) {
   final colors = context.colors;
   OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
@@ -42,12 +48,17 @@ InputDecoration dutyFieldDecoration(BuildContext context, {String? hint}) {
     hintText: hint,
     hintStyle: TextStyle(color: colors.muted, fontWeight: FontWeight.w500),
     counterText: '',
+    suffixIcon: suffix,
+    // As small as it is, and not as high as a button.
+    suffixIconConstraints: const BoxConstraints(),
     isDense: true,
     filled: true,
     fillColor: colors.mutedSurface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     border: border(Colors.transparent, 1),
-    enabledBorder: border(Colors.transparent, 1),
+    enabledBorder: isDoubtful
+        ? border(DutyColors.of(context).warn, 2)
+        : border(Colors.transparent, 1),
     focusedBorder: border(colors.text, 1.5),
   );
 }
@@ -65,6 +76,9 @@ class DutyTextField extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.keyboardType,
     this.inputFormatters,
+    this.onNext,
+    this.suffix,
+    this.isDoubtful = false,
   });
 
   /// What a screen reader calls it.
@@ -77,6 +91,15 @@ class DutyTextField extends StatelessWidget {
   final TextAlign textAlign;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+
+  /// Leads on to the next field from the keyboard. Null for the last one.
+  final VoidCallback? onNext;
+
+  /// At the end of the line.
+  final Widget? suffix;
+
+  /// Whether somebody should have a look at what is in it.
+  final bool isDoubtful;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -91,14 +114,22 @@ class DutyTextField extends StatelessWidget {
       inputFormatters: inputFormatters,
       autocorrect: false,
       enableSuggestions: false,
-      textInputAction: TextInputAction.done,
+      textInputAction: onNext == null
+          ? TextInputAction.done
+          : TextInputAction.next,
+      onEditingComplete: onNext,
       onTapUpOutside: (_) => FocusScope.of(context).unfocus(),
       style: TextStyle(
         color: context.colors.text,
         fontSize: 17,
         fontWeight: FontWeight.w600,
       ),
-      decoration: dutyFieldDecoration(context, hint: hint),
+      decoration: dutyFieldDecoration(
+        context,
+        hint: hint,
+        suffix: suffix,
+        isDoubtful: isDoubtful,
+      ),
     ),
   );
 }

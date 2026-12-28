@@ -51,7 +51,33 @@ class ImportProblem extends StatelessWidget {
   }
 }
 
-/// Leads back to what was read before, which is there as long as the page is.
+/// Leads back to what was read before.
+class ResumeTile extends StatelessWidget {
+  const ResumeTile({
+    super.key,
+    required this.title,
+    required this.note,
+    required this.onTap,
+  });
+
+  final String title;
+  final String note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SettingsCard(
+    child: SettingsTile(
+      icon: Icons.event_available_rounded,
+      title: title,
+      subtitle: note,
+      trailing: const SettingsChevron(),
+      onTap: onTap,
+    ),
+  );
+}
+
+/// Leads back to the duties that were read, which are there as long as the page
+/// is.
 class ImportResume extends StatelessWidget {
   const ImportResume({super.key, required this.import, required this.onTap});
 
@@ -64,18 +90,14 @@ class ImportResume extends StatelessWidget {
     final span = names.length == 1
         ? names.single
         : '${names.first}–${names.last}';
-    return SettingsCard(
-      child: SettingsTile(
-        icon: Icons.event_available_rounded,
-        title: switch (import.source) {
-          ImportSource.captures => '읽어 둔 달력이 있어요',
-          ImportSource.photo => '읽어 둔 근무표가 있어요',
-          ImportSource.phone => '찾아 둔 근무가 있어요',
-        },
-        subtitle: '$span · 이어서 확인해요',
-        trailing: const SettingsChevron(),
-        onTap: onTap,
-      ),
+    return ResumeTile(
+      title: switch (import.source) {
+        ImportSource.captures => '읽어 둔 달력이 있어요',
+        ImportSource.photo => '읽어 둔 근무표가 있어요',
+        ImportSource.phone => '찾아 둔 근무가 있어요',
+      },
+      note: '$span · 이어서 확인해요',
+      onTap: onTap,
     );
   }
 }
