@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 const _profile = AppUser(id: 1, nickname: '듀잇', email: 'duit@example.test');
 
 class _Auth extends AuthService {
@@ -202,7 +204,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '듀ㅇㆍ');
     await done(tester);
     await tester.pump();
-    expect(find.text('닉네임은 한글·영문·숫자만 쓸 수 있어요'), findsOneWidget);
+    expect(findText('닉네임은 한글·영문·숫자만 쓸 수 있어요'), findsOneWidget);
     expect(api.checked, isEmpty);
     await settle(tester);
     expect(sheet, findsOneWidget);
@@ -258,7 +260,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '듀잇이');
     await done(tester);
     await tester.pump();
-    expect(find.text('네트워크 연결을 확인해 주세요.'), findsOneWidget);
+    expect(findText('네트워크 연결을 확인해 주세요.'), findsOneWidget);
     await settle(tester);
     expect(api.changed, isEmpty);
     expect(sheet, findsOneWidget);

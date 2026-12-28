@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/fake_device_calendar.dart';
+import '../../../helpers/shown_text.dart';
 
 const _host = {'id': 1, 'name': '대한간호협회'};
 
@@ -240,7 +241,7 @@ void main() {
 
     await tester.tap(find.text('치과'));
     await tester.pump();
-    expect(find.textContaining('일정을 열지 못했어요'), findsOneWidget);
+    expect(findTextContaining('일정을 열지 못했어요'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

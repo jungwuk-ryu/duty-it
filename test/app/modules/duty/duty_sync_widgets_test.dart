@@ -107,7 +107,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OutageSheet), findsNothing);
       expect(find.byType(DutySyncChip), findsNothing);
-      expect(find.text('연결됐어요 · 기다리던 1개를 보냈어요'), findsOneWidget);
+      expect(findText('연결됐어요 · 기다리던 1개를 보냈어요'), findsOneWidget);
       expect(api.account.of('dutyDays')['2026-12-20']?['typeId'], 'D');
       await tester.pumpAndSettle(const Duration(seconds: 4));
     });
@@ -160,7 +160,7 @@ void main() {
       );
       await pumpDutyPage(tester, const DutyCalendarView());
       expect(fixture.sync.status.value, DutySyncStatus.undecided);
-      expect(find.text('계정에도 근무표가 있어요'), findsOneWidget);
+      expect(findText('계정에도 근무표가 있어요'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 7));
 
       await tester.tap(find.byType(DutySyncChip));
@@ -185,7 +185,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(fixture.dutyOn('2026-12-02'), 'D');
       expect(fixture.dutyOn('2026-12-20'), 'E');
-      expect(find.text('근무표를 하나로 합쳤어요'), findsOneWidget);
+      expect(findText('근무표를 하나로 합쳤어요'), findsOneWidget);
 
       await tester.tap(find.text('되돌리기'));
       await tester.pumpAndSettle();
@@ -203,7 +203,7 @@ void main() {
       api.uid = 'B';
       fixture.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.text('이 기기에 다른 계정의 근무표가 있어요'), findsOneWidget);
+      expect(findText('이 기기에 다른 계정의 근무표가 있어요'), findsOneWidget);
       await tester.tap(find.text('고르기'));
       await tester.pumpAndSettle();
       expect(find.text('다른 계정의 근무표가 있어요'), findsOneWidget);
@@ -213,7 +213,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('이대로 저장하기'));
       await tester.pumpAndSettle();
-      expect(find.text('이 계정으로 가져왔어요'), findsOneWidget);
+      expect(findText('이 계정으로 가져왔어요'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 8));
       expect(api.account.of('dutyDays')['2026-12-01']?['typeId'], 'D');
       expect(fixture.sync.status.value, DutySyncStatus.saved);
@@ -258,7 +258,7 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       expect(fixture.dutyOn('2026-12-26'), 'N');
-      expect(find.textContaining('12월 26–27일은 나중에 고친'), findsOneWidget);
+      expect(findTextContaining('12월 26–27일은 나중에 고친'), findsOneWidget);
 
       fixture.now = fixture.now.add(const Duration(minutes: 1));
       await tester.tap(find.text('되돌리기'));
@@ -274,10 +274,10 @@ void main() {
       await pumpDutyPage(tester, const SizedBox());
       fixture.sync.onNews!(const DutyReconnected(3));
       await tester.pumpAndSettle();
-      expect(find.textContaining('연결됐어요'), findsNothing);
+      expect(findTextContaining('연결됐어요'), findsNothing);
       fixture.sync.onNews!(const DutyRosterArrived());
       await tester.pumpAndSettle();
-      expect(find.text('계정에 저장해 둔 근무표를 가져왔어요'), findsOneWidget);
+      expect(findText('계정에 저장해 둔 근무표를 가져왔어요'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 4));
     });
   });

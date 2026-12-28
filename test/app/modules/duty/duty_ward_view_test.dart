@@ -264,7 +264,7 @@ void main() {
       expect(visits.single.month, DateTime.utc(2027));
       await tester.tap(find.text('올렸다 치기'));
       await tester.pumpAndSettle();
-      expect(find.text('1월 근무표를 올렸어요'), findsOneWidget);
+      expect(findText('1월 근무표를 올렸어요'), findsOneWidget);
       // There are others here already.
       expect(find.text('초대하기'), findsNothing);
       expect(space.duty.space.friends.wardMonth.value, DateTime.utc(2027));
@@ -340,7 +340,7 @@ void main() {
       visits.single.uploaded = DateTime.utc(2026, 12);
       Get.back<void>();
       await tester.pumpAndSettle();
-      expect(find.text('12월 근무표를 올렸어요'), findsOneWidget);
+      expect(findText('12월 근무표를 올렸어요'), findsOneWidget);
       await tester.tap(find.text('초대하기'));
       await tester.pumpAndSettle();
       expect(find.text('72병동에 초대하기'), findsOneWidget);
@@ -428,7 +428,7 @@ void main() {
       expect(find.text('2일 근무표대로 바꾸기'), findsOneWidget);
       await _tap(tester, find.text('이브닝 → 데이'));
       await _tap(tester, find.text('1일 근무표대로 바꾸기'));
-      expect(find.text('1일을 근무표대로 바꿨어요'), findsOneWidget);
+      expect(findText('1일을 근무표대로 바꿨어요'), findsOneWidget);
       expect(space.duty.dutyOn('2026-12-10'), 'O');
       expect(space.duty.dutyOn('2026-12-12'), 'E');
       // The other one was looked at, and is still to be found.
@@ -445,7 +445,7 @@ void main() {
       final space = await open(tester);
       await _tap(tester, find.text('견줘 보기'));
       await _tap(tester, find.text('내 달력 그대로 두기'));
-      expect(find.text('내 달력 그대로 둘게요'), findsOneWidget);
+      expect(findText('내 달력 그대로 둘게요'), findsOneWidget);
       expect(find.text('견줘 보기'), findsNothing);
       expect(space.duty.dutyOn('2026-12-10'), 'D');
       await _tap(tester, find.text('내 달력과 다른 날 2일 보기'));
@@ -466,7 +466,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '김하린');
     await tester.pumpAndSettle();
     await _tap(tester, find.text('이 이름으로 찾기'));
-    expect(find.text('‘김하린’의 근무로 달력을 채웠어요'), findsOneWidget);
+    expect(findText('‘김하린’의 근무로 달력을 채웠어요'), findsOneWidget);
     expect(find.text('근무표에서 내 이름을 못 찾았어요'), findsNothing);
     await closeFriends(tester);
   });
@@ -495,7 +495,7 @@ void main() {
       expect(findText('근무표에 있는 이름이에요'), findsOneWidget);
       expect(findText('초대 없이 병동 이름으로 찾아왔어요'), findsOneWidget);
       await _tap(tester, find.text('들어오게 하기'));
-      expect(find.text('배나은님이 72병동에 들어왔어요'), findsOneWidget);
+      expect(findText('배나은님이 72병동에 들어왔어요'), findsOneWidget);
       expect(find.text('72병동 11'), findsOneWidget);
       expect(findText('1명은 아직이에요'), findsOneWidget);
       expect(space.ward.memberOf(space.people['배나은']!.id), isNotNull);
@@ -517,7 +517,7 @@ void main() {
       final space = await open(tester);
       space.ward.requests.clear();
       await _tap(tester, find.text('들어오게 하기'));
-      expect(find.text('배나은님이 72병동에 들어왔어요'), findsNothing);
+      expect(findText('배나은님이 72병동에 들어왔어요'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       await closeFriends(tester);
     });

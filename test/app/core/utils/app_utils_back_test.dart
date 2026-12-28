@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Auth extends AuthService {
   @override
   // ignore: must_call_super
@@ -70,7 +72,7 @@ void main() {
 
     expect(result, 7);
     expect(find.text('목록'), findsOneWidget);
-    expect(find.text('불러오지 못했어요'), findsOneWidget);
+    expect(findText('불러오지 못했어요'), findsOneWidget);
     await waitOutSnackbar(tester);
   });
 
@@ -104,7 +106,7 @@ void main() {
     AppUtils.showSnackBar('저장했어요');
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('저장했어요'), findsOneWidget);
+    expect(findText('저장했어요'), findsOneWidget);
     await waitOutSnackbar(tester);
   });
 
@@ -131,7 +133,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('목록'), findsOneWidget);
-      expect(find.text(message), findsOneWidget);
+      expect(findText(message), findsOneWidget);
       await waitOutSnackbar(tester);
     });
   }

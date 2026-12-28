@@ -63,7 +63,7 @@ void main() {
     await tester.tap(find.text('좋아요'));
     await tester.pumpAndSettle();
     expect(space.takeTold(), [contains('"answer":"YES"')]);
-    expect(find.text('김서연님에게 알렸어요'), findsOneWidget);
+    expect(findText('김서연님에게 알렸어요'), findsOneWidget);
     expect(find.text('캘린더에 저장'), findsOneWidget);
     expect(find.text('약속'), findsOneWidget);
     expect(findText('김서연님에게 좋다고 했어요'), findsOneWidget);

@@ -16,6 +16,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Api extends ApiClient {
   _Api(this.alarms, [this.older = const []]);
 
@@ -336,7 +338,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.deleted, [2]);
     expect(_title('행사 2'), findsOneWidget);
-    expect(find.text('알림을 삭제하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(findText('알림을 삭제하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
@@ -345,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_title('행사 2'), findsNothing);
     expect(_title('행사 1'), findsOneWidget);
-    expect(find.textContaining('삭제하지 못했어요'), findsNothing);
+    expect(findTextContaining('삭제하지 못했어요'), findsNothing);
   });
 
   testWidgets('screen readers hear an unread alarm and can delete it', (

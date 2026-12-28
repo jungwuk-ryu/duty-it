@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('30칸 옮기기'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyImportView), findsNothing);
-    expect(find.text('30칸을 옮겼어요'), findsOneWidget);
+    expect(findText('30칸을 옮겼어요'), findsOneWidget);
     expect(duty.tabs.opened, [MainViewController.calendar]);
     expect(duty.calendar.currentDate.month, 11);
     expect(duty.dutyOn('2026-11-05'), 'N');
@@ -90,7 +90,7 @@ void main() {
     await tester.tap(find.text('되돌리기'));
     await tester.pumpAndSettle();
     expect(duty.dutyOn('2026-11-05'), isNull);
-    expect(find.text('옮기기 전으로 되돌렸어요'), findsOneWidget);
+    expect(findText('옮기기 전으로 되돌렸어요'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   });
@@ -105,7 +105,7 @@ void main() {
     await read(tester);
     await tester.tap(find.text('28칸 옮기기'));
     await tester.pumpAndSettle();
-    expect(find.text('28칸을 옮겼어요 · 빈칸 2개'), findsOneWidget);
+    expect(findText('28칸을 옮겼어요 · 빈칸 2개'), findsOneWidget);
     await tester.pump(const Duration(seconds: 8));
     await tester.pumpAndSettle();
   });
@@ -123,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.byType(DutyImportView), findsNothing);
-    expect(find.text('읽은 근무를 아직 옮기지 않았어요'), findsOneWidget);
+    expect(findText('읽은 근무를 아직 옮기지 않았어요'), findsOneWidget);
     expect(duty.dutyOn('2026-11-01'), isNull);
 
     await tester.tap(find.text('이어하기'));

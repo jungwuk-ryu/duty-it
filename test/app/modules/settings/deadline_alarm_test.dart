@@ -207,7 +207,7 @@ void main() {
     await settings.changeDeadlines(_usual.copyWith(hour: 12));
     await tester.pump();
     expect(settings.deadlines.value, _usual);
-    expect(find.text('마감 알림을 바꾸지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(findText('마감 알림을 바꾸지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   });

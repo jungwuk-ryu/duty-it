@@ -140,7 +140,8 @@ class AppUtils {
         snackPosition: SnackPosition.BOTTOM,
         messageText: Center(
           child: Text(
-            content,
+            keepWords(content),
+            semanticsLabel: content,
             style: TextStyle(
               color: dark ? colors.text : AppColors.white,
               fontSize: 15,

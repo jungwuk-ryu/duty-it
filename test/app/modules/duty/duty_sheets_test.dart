@@ -81,7 +81,7 @@ void main() {
       expect(duty.store.settings.value.opensFirst, isTrue);
       expect(duty.tabs.opened, [MainViewController.calendar]);
       expect(findTextContaining('병원에서 일하세요?'), findsNothing);
-      expect(find.text('캘린더에 근무표가 들어왔어요'), findsOneWidget);
+      expect(findText('캘린더에 근무표가 들어왔어요'), findsOneWidget);
 
       await tester.tap(find.text('되돌리기'));
       await tester.pumpAndSettle();

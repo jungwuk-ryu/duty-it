@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('근무 내보내기'));
     await tester.pumpAndSettle();
     expect(duty.duties.isOn, isTrue);
-    expect(find.text('‘듀잇 근무’ 캘린더를 만들어 넣었어요'), findsOneWidget);
+    expect(findText('‘듀잇 근무’ 캘린더를 만들어 넣었어요'), findsOneWidget);
     expect(duty.phone.events, hasLength(12));
     // Sunday to Saturday: N N N O O E D.
     expect(onStage('나이트'), findsNWidgets(3));
@@ -130,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(duty.duties.isOn, isFalse);
     expect(duty.phone.events, isEmpty);
-    expect(find.text('‘듀잇 근무’ 캘린더만 지웠어요. 다른 일정은 그대로예요'), findsOneWidget);
+    expect(findText('‘듀잇 근무’ 캘린더만 지웠어요. 다른 일정은 그대로예요'), findsOneWidget);
     expect(find.text('근무 이름'), findsNothing);
     await settle(tester);
   });
@@ -145,7 +145,7 @@ void main() {
     await tester.tap(find.text('근무 내보내기'));
     await tester.pumpAndSettle();
     expect(duty.duties.isOn, isFalse);
-    expect(find.text('캘린더 접근을 허용해야 넣을 수 있어요'), findsOneWidget);
+    expect(findText('캘린더 접근을 허용해야 넣을 수 있어요'), findsOneWidget);
     expect(find.text('설정 열기'), findsOneWidget);
     await settle(tester);
 

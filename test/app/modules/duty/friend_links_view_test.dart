@@ -207,7 +207,7 @@ void main() {
       await _open(tester, SendLinkSheet.show);
       space.line.trouble = 0;
       await _tap(tester, find.text('링크 복사'));
-      expect(find.text('링크를 만들지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
+      expect(findText('링크를 만들지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
       expect(phone.copied, isEmpty);
       await closeFriends(tester);
     });
