@@ -1,7 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/friends/server_value.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/utils/server_value.dart';
 
 /// The server's side of a ward: who is in it, coming in, and its rosters.
 class WardApi {

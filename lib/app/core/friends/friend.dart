@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
-import 'package:duty_it/app/core/friends/server_value.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:flutter/foundation.dart';
 
 /// What can be shown to a friend, each for itself. One's own appointments are

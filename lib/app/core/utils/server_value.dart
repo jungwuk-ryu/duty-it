@@ -1,6 +1,6 @@
 import 'package:duty_it/app/core/utils/app_utils.dart';
 
-/// Reads and writes what every answer about friends and wards is made of.
+/// Reads and writes what every answer about the duty space is made of.
 abstract final class ServerValue {
   static DateTime day(Object? iso) =>
       DateTime.parse('${iso as String}T00:00:00Z');

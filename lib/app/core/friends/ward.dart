@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/duty/duty_type.dart';
-import 'package:duty_it/app/core/friends/server_value.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:flutter/foundation.dart';
 
 /// From when on my duties are to be seen in the ward.
