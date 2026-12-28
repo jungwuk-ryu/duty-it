@@ -1,4 +1,3 @@
-import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/candidacy/candidacy.dart';
 import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
@@ -9,22 +8,18 @@ import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 
-import '../../../helpers/duty_account.dart';
 import '../../../helpers/duty_rosters.dart';
+import '../../../helpers/job_line.dart';
 import '../../../helpers/memory_box.dart';
 
 const _document = SelectionStep.documentResult;
 const _interview = SelectionStep.interview;
 
-SelectionDays _on(String first, [String? last]) =>
-    SelectionDays(dutyDate(first), last == null ? null : dutyDate(last));
-
-final _schedule = SelectionSchedule({
-  _document: _on('2027-01-08'),
-  _interview: _on('2027-01-14', '2027-01-15'),
-});
+final _schedule = scheduleOf(
+  documents: daysFrom('2027-01-08'),
+  interview: daysFrom('2027-01-14', '2027-01-15'),
+);
 
 JobPosting _posting(int id, {SelectionSchedule? schedule}) => JobPosting(
   id: id,
@@ -35,44 +30,12 @@ JobPosting _posting(int id, {SelectionSchedule? schedule}) => JobPosting(
   selectionSchedule: schedule ?? _schedule,
 );
 
-/// The server as far as postings go.
-class _Api extends GetxService implements ApiClient {
-  /// What each posting says when it is asked for by itself.
-  final postings = <int, JobPosting>{};
-
-  /// The answer to the list, null where the server has none.
-  List<JobPosting>? listed;
-  bool isSilent = false;
-  final asked = <String>[];
-
-  @override
-  Future<RequestResult<List<JobPosting>>> getAppliedPostings() async {
-    asked.add('list');
-    if (isSilent) return FakeDutyApi.fail(503);
-    final listed = this.listed;
-    return listed == null ? FakeDutyApi.fail(404) : RequestSuccess(listed);
-  }
-
-  @override
-  Future<RequestResult<JobPosting>> getJobPostingDetail(int id) async {
-    asked.add('$id');
-    if (isSilent) return FakeDutyApi.fail(503);
-    final posting = postings[id];
-    return posting == null ? FakeDutyApi.fail(404) : RequestSuccess(posting);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _Phone {
   _Phone(this.api, {MemoryStorage? storage})
     : storage = storage ?? MemoryStorage();
 
-  final _Api api;
+  final JobLine api;
   final MemoryStorage storage;
-  String? uid;
-  bool isOffered = true;
 
   /// Korea's wall clock.
   DateTime now = dutyTime('2026-12-29 12:00');
@@ -91,8 +54,8 @@ class _Phone {
         CandidacyBook(
             store: store,
             api: api,
-            isOffered: () => isOffered,
-            currentUid: () => uid,
+            isOffered: () => api.isOffered,
+            currentUid: () => api.uid,
             now: clock,
           )
           ..onInit()
@@ -117,11 +80,11 @@ class _Phone {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late _Api api;
+  late JobLine api;
   late _Phone phone;
 
   setUp(() async {
-    api = _Api();
+    api = JobLine();
     phone = _Phone(api);
     await phone.open();
     addTearDown(() => phone.book.onClose());
@@ -216,11 +179,11 @@ void main() {
     test('this phone goes along with days that change', () async {
       phone.book.add(_posting(7), hasApplied: true);
       phone.book.save(
-        phone.of(7)!.on(_document, _on('2027-01-07'), isOwn: true),
+        phone.of(7)!.on(_document, daysFrom('2027-01-07'), isOwn: true),
       );
       final moved = _schedule
-          .on(_document, _on('2027-01-10'))
-          .on(_interview, _on('2027-01-18'));
+          .on(_document, daysFrom('2027-01-10'))
+          .on(_interview, daysFrom('2027-01-18'));
       api.postings[7] = _posting(7, schedule: moved);
 
       phone.now = dutyTime('2026-12-30 07:00');
@@ -229,8 +192,8 @@ void main() {
       phone.now = dutyTime('2026-12-30 12:00');
       await phone.book.check();
       expect(api.asked, ['7']);
-      expect(phone.of(7)!.schedule[_document], _on('2027-01-07'));
-      expect(phone.of(7)!.schedule[_interview], _on('2027-01-18'));
+      expect(phone.of(7)!.schedule[_document], daysFrom('2027-01-07'));
+      expect(phone.of(7)!.schedule[_interview], daysFrom('2027-01-18'));
       expect(phone.news, [
         [7],
       ]);
@@ -267,7 +230,7 @@ void main() {
   });
 
   group('with an account', () {
-    setUp(() => phone.uid = 'A');
+    setUp(() => api.uid = 'A');
 
     test('the server follows the postings, and tells their names', () async {
       phone.book.add(_posting(7), hasApplied: true);
@@ -277,7 +240,7 @@ void main() {
           companyName: '가나대학교병원',
           title: '2027년 신규 간호사 채용',
           expiresAt: DateTime(2027, 1, 6, 23, 59),
-          selectionSchedule: _schedule.on(_interview, _on('2027-01-18')),
+          selectionSchedule: _schedule.on(_interview, daysFrom('2027-01-18')),
         ),
       ];
       phone.now = dutyTime('2026-12-29 19:00');
@@ -324,12 +287,12 @@ void main() {
       phone.book.add(_posting(7), hasApplied: true);
       api.postings[7] = _posting(
         7,
-        schedule: _schedule.on(_interview, _on('2027-01-18')),
+        schedule: _schedule.on(_interview, daysFrom('2027-01-18')),
       );
       phone.now = dutyTime('2026-12-30 12:00');
       await phone.book.check();
       expect(api.asked, ['list', '7']);
-      expect(phone.of(7)!.schedule[_interview], _on('2027-01-18'));
+      expect(phone.of(7)!.schedule[_interview], daysFrom('2027-01-18'));
       phone.now = dutyTime('2026-12-31 12:00');
       await phone.book.check();
       expect(api.asked, ['list', '7', '7']);
@@ -337,7 +300,7 @@ void main() {
   });
 
   test('how a posting ends stays known', () async {
-    phone.uid = 'A';
+    api.uid = 'A';
     phone.book.add(
       const JobPosting(id: 7, title: '간호사', receiptCloseDt: '채용시까지'),
       hasApplied: false,

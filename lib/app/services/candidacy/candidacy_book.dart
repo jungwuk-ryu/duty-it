@@ -159,6 +159,34 @@ class CandidacyBook extends GetxService with WidgetsBindingObserver {
     return listing.employer.isEmpty ? listing.title : listing.employer;
   }
 
+  /// What the posting is called beside who hires, where that is not all there
+  /// is to it.
+  String? titleOf(int id) {
+    final posting = postings.value[id];
+    if (posting == null) return null;
+    final title = JobListing.of(posting).title;
+    return title.isEmpty || title == nameOf(id) ? null : title;
+  }
+
+  /// The same in a few letters, for a mark in the month: `가나대`.
+  /// Empty where only the posting's title is known.
+  String shortNameOf(int id) {
+    final posting = postings.value[id];
+    final name = posting == null ? '' : JobListing.of(posting).employer;
+    // 가나대학교 다라병원 is known as 다라병원.
+    final words = name.replaceFirst(RegExp(r'\s*\(.*$'), '').split(' ');
+    final place = words.lastWhere(
+      RegExp(r'^(?!부속|부설).+(병원|의원)$').hasMatch,
+      orElse: () => words.first,
+    );
+    final short = place.replaceFirst(
+      RegExp(r'학교(병원)?$|(종합|요양|재활|어린이|아동|여성)?병원$|의원$'),
+      '',
+    );
+    // 차병원 would not be known by the rest.
+    return short.length < 2 ? place : short;
+  }
+
   // ---------- Edits ----------
 
   /// Puts [posting] on the list with the days it tells of. One that is there

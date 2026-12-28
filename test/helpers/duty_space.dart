@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -32,6 +33,7 @@ import 'fake_device_calendar.dart';
 import 'fake_firebase_auth.dart';
 import 'fake_friend_server.dart';
 import 'friend_line.dart';
+import 'job_line.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
 class FakePhoneCalendar extends GetxService implements CalendarService {
@@ -165,6 +167,9 @@ class DutySpaceFixture {
   /// There for a fixture opened with friends.
   late final FriendService friends;
 
+  /// There for a fixture opened with a line to the postings.
+  late final CandidacyBook book;
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -179,8 +184,8 @@ class DutySpaceFixture {
   ServerOutage outage = const ServerOutage.offline();
 
   /// Opens the space at [now] for the roster [ids] stand for from [first] on.
-  /// With [account] the phone is signed in there, and with [friends] it has the
-  /// line to a server that knows of friends.
+  /// With [account] the phone is signed in there, with [friends] it has the line
+  /// to a server that knows of friends, and with [jobs] to one of postings.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
@@ -188,6 +193,7 @@ class DutySpaceFixture {
     List<DutyType> types = const [],
     FakeDutyApi Function(DateTime Function() now)? account,
     FriendLine Function(DateTime Function() now)? friends,
+    JobLine? jobs,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -219,6 +225,17 @@ class DutySpaceFixture {
           findOutage: () async => fixture.outage,
           now: clock,
           random: Random(1),
+        ),
+      );
+    }
+    if (jobs != null) {
+      fixture.book = Get.put(
+        CandidacyBook(
+          store: fixture.store,
+          api: jobs,
+          isOffered: () => jobs.isOffered,
+          currentUid: () => jobs.uid,
+          now: clock,
         ),
       );
     }
