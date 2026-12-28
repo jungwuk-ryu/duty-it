@@ -75,8 +75,6 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   final isSignedIn = false.obs;
   final book = const FriendBook().obs;
 
-  final isLoading = false.obs;
-
   /// The server could not be asked the last time. What is there is from before.
   final isBehind = false.obs;
 
@@ -220,10 +218,8 @@ class FriendService extends GetxService with WidgetsBindingObserver {
       final uid = _uid;
       if (uid == null || !_isOffered()) return;
       final changes = _changes;
-      isLoading.value = true;
       final next = await _read();
       if (isClosed) return;
-      isLoading.value = false;
       // An answer from before a change would undo it on the screen.
       if (uid != _uid || changes != _changes) continue;
       if (next == null) return;
