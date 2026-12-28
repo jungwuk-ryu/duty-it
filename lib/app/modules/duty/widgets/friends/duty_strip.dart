@@ -155,26 +155,29 @@ class StripDate extends StatelessWidget {
         Container(
           constraints: BoxConstraints(minWidth: scaler.scale(size) * 1.6),
           padding: const EdgeInsets.symmetric(vertical: 2),
-          alignment: Alignment.center,
           decoration: isToday
               ? BoxDecoration(
                   color: AppColors.main,
                   borderRadius: BorderRadius.circular(size),
                 )
               : null,
-          child: Text(
-            '${day.day}',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            textScaler: scaler,
-            style: TextStyle(
-              color: isToday ? AppColors.white : ink,
-              fontSize: size,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -.3,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              height: 1.25,
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              '${day.day}',
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              textScaler: scaler,
+              style: TextStyle(
+                color: isToday ? AppColors.white : ink,
+                fontSize: size,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.3,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1.25,
+              ),
             ),
           ),
         ),

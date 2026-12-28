@@ -191,7 +191,8 @@ class _DayCell extends StatelessWidget {
       onTap();
     }
 
-    final face = Padding(
+    final face = Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         children: [
@@ -207,26 +208,29 @@ class _DayCell extends StatelessWidget {
           ),
           Container(
             constraints: BoxConstraints(minWidth: scaler.scale(13) * 1.7),
-            alignment: Alignment.center,
             decoration: isToday
                 ? BoxDecoration(
                     color: AppColors.main,
                     borderRadius: BorderRadius.circular(10),
                   )
                 : null,
-            child: Text(
-              '${day.day}',
-              textScaler: scaler,
-              style: TextStyle(
-                color: isToday
-                    ? AppColors.white
-                    : ink == colors.text
-                    ? colors.secondaryText
-                    : ink,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                height: 1.35,
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                '${day.day}',
+                textScaler: scaler,
+                style: TextStyle(
+                  color: isToday
+                      ? AppColors.white
+                      : ink == colors.text
+                      ? colors.secondaryText
+                      : ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  height: 1.35,
+                ),
               ),
             ),
           ),
