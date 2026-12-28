@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -9,10 +10,12 @@ import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_months.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -246,6 +249,80 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
       await tester.pumpAndSettle();
       expect(card('크리스마스'), findsNothing);
+    });
+  });
+
+  group('the sheet of a day', () {
+    Future<void> openDay(WidgetTester tester, int of) async {
+      await tester.tap(dayCell(of));
+      await tester.pumpAndSettle();
+    }
+
+    Finder cell(DecorItem item) => find.byWidgetPredicate(
+      (widget) => widget is ItemCell && widget.item == item,
+    );
+
+    testWidgets('puts an item there at once', (tester) async {
+      final duty = await openDecorated();
+      await pump(tester);
+      await openDay(tester, 11);
+      final offered = tester
+          .widgetList<ItemCell>(find.byType(ItemCell))
+          .map((cell) => cell.item)
+          .toList();
+      expect(offered, hasLength(3));
+      await tapDown(tester, cell(offered.last));
+      expect(duty.decor.itemOn(day(11)), offered.last);
+      expect(tester.widget<ItemCell>(cell(offered.last)).isOn, isTrue);
+      await tapDown(tester, cell(offered.last));
+      expect(duty.decor.itemOn(day(11)), isNull);
+    });
+
+    testWidgets('has what stands there among them', (tester) async {
+      final duty = await openDecorated();
+      duty.decorBook.putItem(day(11), 'pen3');
+      await pump(tester);
+      await openDay(tester, 11);
+      expect(find.byType(ItemCell), findsNWidgets(3));
+      expect(tester.widget<ItemCell>(cell(DecorItem.pen)).isOn, isTrue);
+    });
+
+    testWidgets('counts down to it', (tester) async {
+      final duty = await openDecorated();
+      await pump(tester);
+      await openDay(tester, 25);
+      await tapDown(tester, find.text('디데이로 세기'));
+      expect(duty.decor.dDay?.date, day(25));
+      expect(duty.decor.dDay?.name, '성탄절');
+      expect(findTextContaining('달력 아래에 보여요 · 근무'), findsOneWidget);
+      await tapDown(tester, find.text('디데이로 세기'));
+      expect(duty.decor.dDay, isNull);
+      // A day that is over counts nothing.
+      await tester.tap(find.text('디데이로 세기'), warnIfMissed: false);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester);
+      await openDay(tester, 7);
+      expect(find.text('디데이로 세기'), findsNothing);
+      expect(find.byType(ItemCell), findsNWidgets(3));
+    });
+
+    testWidgets('leads to everything else there is', (tester) async {
+      final duty = await openDecorated();
+      await pump(tester);
+      await openDay(tester, 11);
+      await tapDown(tester, find.text('더 꾸미기'));
+      expect(find.byType(DutyDaySheet), findsNothing);
+      expect(duty.decor.isOn.value, isTrue);
+      expect(duty.decor.day, day(11));
+      expect(duty.tabs.opened, isEmpty);
+      duty.decor.stop();
+      await tester.pumpAndSettle();
+      // From another tab it goes to the calendar first.
+      duty.tabs.pageIndex.value = MainViewController.dutyRecords;
+      await openDay(tester, 12);
+      await tapDown(tester, find.text('더 꾸미기'));
+      expect(duty.tabs.opened, [MainViewController.calendar]);
+      expect(duty.decor.day, day(12));
     });
   });
 }

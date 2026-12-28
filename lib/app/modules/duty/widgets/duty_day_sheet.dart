@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_agenda.dart';
+import 'package:duty_it/app/modules/decor/widgets/day_decor_section.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/call_out_section.dart';
@@ -180,6 +181,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
           const SizedBox(height: 18),
           ...entries,
         ],
+        DayDecorSection(key: ValueKey(('decor', _day)), day: _day),
       ],
     );
     return GestureDetector(
