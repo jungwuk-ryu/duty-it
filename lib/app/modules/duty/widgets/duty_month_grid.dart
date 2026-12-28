@@ -287,11 +287,14 @@ class _Week extends StatelessWidget {
           for (var c = mark.first; c <= mark.last; c++) {
             if (marks.hidden[c] == 0) continue;
             yield Positioned(
-              left: (c + 1) * width - 20 * metrics.scale,
-              width: 17 * metrics.scale,
+              left: c * width,
+              width: width - 3 * metrics.scale,
               top: metrics.marksTop + row * metrics.markStep,
               height: metrics.markHeight,
-              child: _HiddenCount(marks.hidden[c], scale: metrics.scale),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _HiddenCount(marks.hidden[c], scale: metrics.scale),
+              ),
             );
           }
         }
@@ -843,6 +846,7 @@ class _Name extends StatelessWidget {
   }
 }
 
+/// As wide as its number, which on a busy day has two digits.
 class _HiddenCount extends StatelessWidget {
   const _HiddenCount(this.count, {required this.scale});
 
@@ -852,21 +856,24 @@ class _HiddenCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
-      alignment: Alignment.center,
+      padding: EdgeInsets.symmetric(horizontal: 2 * scale),
       decoration: BoxDecoration(
-        color: context.colors.surface.withValues(alpha: .88),
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(
-        '+$count',
-        maxLines: 1,
-        softWrap: false,
-        textScaler: TextScaler.linear(scale),
-        style: TextStyle(
-          color: context.colors.secondaryText,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          height: 1.2,
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          '+$count',
+          maxLines: 1,
+          softWrap: false,
+          textScaler: TextScaler.linear(scale),
+          style: TextStyle(
+            color: context.colors.secondaryText,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
         ),
       ),
     ),

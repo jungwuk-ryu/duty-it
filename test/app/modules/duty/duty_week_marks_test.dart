@@ -1,7 +1,13 @@
+import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/duty_space.dart';
 
 /// December 2026 has a week from Sunday the 6th.
 CalendarChip _chip(
@@ -104,5 +110,39 @@ void main() {
       expect(shorten('국제간호학술대회', 4), '국제간호');
       expect(shorten('가', 0), '가');
     });
+  });
+
+  testWidgets('writes out how many a busy day leaves out', (tester) async {
+    final month = DateTime.utc(2026, 12);
+    await pumpDutyPage(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => DutyMonthGrid(
+            month: month,
+            metrics: DutyGridMetrics.of(context, lines: 1, month: month),
+            roster: DutyRoster.empty,
+            today: month,
+            chips: [
+              _chip('긴 행사', 7, 9),
+              _chip('공고', 8, 8, CalendarEntryType.jobDeadline, 144),
+              _chip('특강', 9),
+            ],
+            entriesOn: (_) => const [],
+            onDay: (_) {},
+          ),
+        ),
+      ),
+    );
+    for (final count in ['+144', '+1']) {
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(count), matching: find.byType(RichText)),
+      );
+      expect(
+        text.size.width,
+        greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity)),
+        reason: count,
+      );
+    }
   });
 }
