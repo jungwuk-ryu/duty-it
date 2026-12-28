@@ -13,11 +13,11 @@ import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/qr_view.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/friend_space.dart';
+import '../../../helpers/sharing_phone.dart';
 import '../../../helpers/shown_text.dart';
 
 /// Every page for links the website can have.
@@ -40,37 +40,6 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
-}
-
-/// What was shared, and what was copied.
-class _Phone {
-  _Phone(WidgetTester tester) {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger
-      ..setMockMethodCallHandler(_sharing, (call) async {
-        shared.add((call.arguments as Map)['text'] as String);
-        return takes ? 'com.example.chat' : '';
-      })
-      ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      });
-    addTearDown(() {
-      messenger
-        ..setMockMethodCallHandler(_sharing, null)
-        ..setMockMethodCallHandler(SystemChannels.platform, null);
-    });
-  }
-
-  static const _sharing = MethodChannel('dev.fluttercommunity.plus/share');
-
-  final shared = <String>[];
-  final copied = <String>[];
-
-  /// Whether an app is picked in the share sheet.
-  bool takes = true;
 }
 
 /// Has [name] make a link, and gives what stands at its end.
@@ -172,7 +141,7 @@ void main() {
 
   group('sending a link', () {
     testWidgets('gives each person one of their own', (tester) async {
-      final phone = _Phone(tester);
+      final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, SendLinkSheet.show);
       expect(find.text('나님이 근무를 같이 보자고 해요'), findsOneWidget);
@@ -197,7 +166,7 @@ void main() {
     testWidgets('keeps a link that did not go out for the next try', (
       tester,
     ) async {
-      final phone = _Phone(tester)..takes = false;
+      final phone = SharingPhone(tester)..takes = false;
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, SendLinkSheet.show);
       space.takeTold();
@@ -214,7 +183,7 @@ void main() {
     });
 
     testWidgets('shows the days off the others will see', (tester) async {
-      final phone = _Phone(tester);
+      final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, SendLinkSheet.show);
       await _tap(tester, find.text('다른 일 하는 친구'));
@@ -233,7 +202,7 @@ void main() {
     });
 
     testWidgets('says so when there is none to send', (tester) async {
-      final phone = _Phone(tester);
+      final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, SendLinkSheet.show);
       space.line.trouble = 0;
@@ -246,7 +215,7 @@ void main() {
 
   group('my roster on the web', () {
     testWidgets('is opened, changed and closed', (tester) async {
-      final phone = _Phone(tester);
+      final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, DutyLinkSheet.show);
       space.takeTold();
