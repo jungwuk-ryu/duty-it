@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 import Flutter
 import PhotosUI
 import UIKit
@@ -6,7 +7,7 @@ import UniformTypeIdentifiers
 import Vision
 import VisionKit
 
-/// Lets people pick pictures of the roster they have now, or take one, over
+/// Lets people pick pictures, or take one of the roster they have now, over
 /// `com.dutyit.app/pictures`. The system's own picker shows them their library and hands over only
 /// what they pick, so the app asks for no permission but the one for the camera, and for that only
 /// once somebody wants to take a photo. Nothing is written to a file.
@@ -36,7 +37,11 @@ final class DuitPictures: NSObject {
       picked = []
       result(nil)
     case "readText":
-      readText(call.arguments, result)
+      look(at: call.arguments, result) { DuitText.lines(on: $0)?.map(\.value) }
+    case "findThings":
+      look(at: call.arguments, result) { DuitThings.find(on: $0)?.map(\.value) }
+    case "isPaper":
+      look(at: call.arguments, result) { DuitThings.isPaper($0) }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -90,15 +95,17 @@ final class DuitPictures: NSObject {
     }
   }
 
-  /// Answers what is written on a picture that the app has laid straight. Null where the phone
-  /// cannot read Korean.
-  private func readText(_ arguments: Any?, _ result: @escaping FlutterResult) {
+  /// Answers what there is to say about a picture that the app has opened. Null where the phone
+  /// cannot tell.
+  private func look(
+    at arguments: Any?, _ result: @escaping FlutterResult, _ see: @escaping (CGImage) -> Any?
+  ) {
     guard let picture = (arguments as? [String: Any]).flatMap(DuitText.picture(from:)) else {
       return result(nil)
     }
     DispatchQueue.global(qos: .userInitiated).async {
-      let lines = DuitText.lines(on: picture)
-      DispatchQueue.main.async { result(lines?.map(\.value)) }
+      let answer = see(picture)
+      DispatchQueue.main.async { result(answer) }
     }
   }
 
@@ -165,6 +172,118 @@ enum DuitText {
           height: box.height * height),
         isSure: best.confidence > 0.4)
     }
+  }
+}
+
+/// Finds the things on a photo that somebody could cut out of it, and tells photos on which others
+/// could be read about. As with the names, the phone does that itself.
+enum DuitThings {
+  struct Thing {
+    /// How much of each pixel of the photo is the thing, line by line from the top.
+    let mask: Data
+    /// What it may be, in Vision's words, the likeliest first.
+    let names: [String]
+
+    var value: [String: Any] { ["mask": FlutterStandardTypedData(bytes: mask), "names": names] }
+  }
+
+  /// More would only be specks.
+  private static let most = 8
+
+  /// The largest first. Null where the phone cannot find any, as before iOS 17.
+  static func find(on picture: CGImage) -> [Thing]? {
+    guard #available(iOS 17.0, *) else { return nil }
+    let request = VNGenerateForegroundInstanceMaskRequest()
+    let handler = VNImageRequestHandler(cgImage: picture)
+    guard (try? handler.perform([request])) != nil else { return nil }
+    guard let found = request.results?.first else { return [] }
+    let masks = found.allInstances.compactMap { instance in
+      (try? found.generateScaledMaskForImage(forInstances: [instance], from: handler))
+        .flatMap(Mask.init)
+    }
+    return masks.sorted { $0.size > $1.size }.prefix(most).map { mask in
+      Thing(mask: mask.parts, names: names(in: mask.box, handler))
+    }
+  }
+
+  private struct Mask {
+    let parts: Data
+    let size: Int
+    /// In parts of the photo, from its left bottom corner.
+    let box: CGRect
+
+    init?(_ buffer: CVPixelBuffer) {
+      CVPixelBufferLockBaseAddress(buffer, .readOnly)
+      defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+      let (width, height) = (CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer))
+      guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_OneComponent32Float,
+        let start = CVPixelBufferGetBaseAddress(buffer)
+      else { return nil }
+      var from = vImage_Buffer(
+        data: start, height: vImagePixelCount(height), width: vImagePixelCount(width),
+        rowBytes: CVPixelBufferGetBytesPerRow(buffer))
+      var parts = Data(count: width * height)
+      var (left, right, top, bottom, size) = (width, 0, height, 0, 0)
+      parts.withUnsafeMutableBytes { bytes in
+        var to = vImage_Buffer(
+          data: bytes.baseAddress, height: from.height, width: from.width, rowBytes: width)
+        vImageConvert_PlanarFtoPlanar8(&from, &to, 1, 0, vImage_Flags(kvImageNoFlags))
+        for y in 0..<height {
+          for x in 0..<width where bytes[y * width + x] > 127 {
+            left = min(left, x)
+            right = max(right, x + 1)
+            top = min(top, y)
+            bottom = y + 1
+            size += 1
+          }
+        }
+      }
+      guard size > 0 else { return nil }
+      self.parts = parts
+      self.size = size
+      let (w, h) = (CGFloat(width), CGFloat(height))
+      box = CGRect(
+        x: CGFloat(left) / w, y: CGFloat(height - bottom) / h, width: CGFloat(right - left) / w,
+        height: CGFloat(bottom - top) / h)
+    }
+  }
+
+  private static func names(in box: CGRect, _ handler: VNImageRequestHandler) -> [String] {
+    let request = VNClassifyImageRequest()
+    // With a little of what is around it, as on the photos the phone learned from.
+    request.regionOfInterest = box.insetBy(dx: -box.width * 0.06, dy: -box.height * 0.06)
+      .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    try? handler.perform([request])
+    return (request.results ?? [])
+      .filter { $0.confidence > 0.5 && $0.hasMinimumRecall(0.01, forPrecision: 0.8) }
+      .sorted { $0.confidence > $1.confidence }
+      .map(\.identifier)
+  }
+
+  private static let papers: Set = [
+    "document", "printed_page", "screenshot", "handwriting", "receipt", "whiteboard", "chart",
+    "diagram", "newspaper",
+  ]
+  private static let screens: Set = ["computer_monitor", "laptop", "computer", "television"]
+
+  /// Whether [picture] shows a screen or a sheet of paper, where a patient could be read about.
+  /// Null where the phone cannot tell, as in the simulator.
+  static func isPaper(_ picture: CGImage) -> Bool? {
+    let handler = VNImageRequestHandler(cgImage: picture)
+    let request = VNClassifyImageRequest()
+    guard (try? handler.perform([request])) != nil, let results = request.results else {
+      return nil
+    }
+    func most(_ names: Set<String>) -> Float {
+      results.filter { names.contains($0.identifier) }.map(\.confidence).max() ?? 0
+    }
+    let paper = most(papers)
+    if paper > 0.2 { return true }
+    guard paper > 0.1 || most(screens) > 0.3 else { return false }
+    // What is less clear is known by its lines.
+    let text = VNDetectTextRectanglesRequest()
+    try? handler.perform([text])
+    return (text.results ?? []).count >= 5
   }
 }
 
