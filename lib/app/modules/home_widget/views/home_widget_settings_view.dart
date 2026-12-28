@@ -1,11 +1,15 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/app_segmented_control.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -23,6 +27,10 @@ class HomeWidgetSettingsView extends StatelessWidget {
     return SettingsPageScaffold(
       title: '홈 화면 위젯',
       children: [
+        if (service.hasDuties) ...[
+          _DutyWidgetCard(service: service),
+          const SizedBox(height: 20),
+        ],
         _WidgetCard(
           offer: const HomeWidgetOffer(HomeWidgetKind.schedule),
           description: '북마크한 행사와 공고가 며칠 남았는지 보여요.',
@@ -59,16 +67,53 @@ class HomeWidgetSettingsView extends StatelessWidget {
   }
 }
 
+/// The roster, which shows something else at each size.
+class _DutyWidgetCard extends StatefulWidget {
+  const _DutyWidgetCard({required this.service});
+
+  final HomeWidgetService service;
+
+  @override
+  State<_DutyWidgetCard> createState() => _DutyWidgetCardState();
+}
+
+class _DutyWidgetCardState extends State<_DutyWidgetCard> {
+  HomeWidgetSize _size = HomeWidgetSize.small;
+
+  @override
+  Widget build(BuildContext context) => _WidgetCard(
+    offer: HomeWidgetOffer(HomeWidgetKind.duty, size: _size),
+    choice: AppSegmentedControl(
+      segments: const [
+        AppSegment(value: HomeWidgetSize.small, label: '다음 근무'),
+        AppSegment(value: HomeWidgetSize.medium, label: '2주'),
+        AppSegment(value: HomeWidgetSize.large, label: '한 달'),
+      ],
+      selected: _size,
+      onSelected: (size) => setState(() => _size = size),
+    ),
+    description: [
+      if (defaultTargetPlatform == TargetPlatform.iOS) '잠금 화면에도 놓을 수 있어요.',
+      '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
+    ].join(' '),
+    service: widget.service,
+  );
+}
+
 class _WidgetCard extends StatelessWidget {
   const _WidgetCard({
     required this.offer,
     required this.description,
     required this.service,
+    this.choice,
   });
 
   final HomeWidgetOffer offer;
   final String description;
   final HomeWidgetService service;
+
+  /// Between what it can look like.
+  final Widget? choice;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +124,12 @@ class _WidgetCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            HomeWidgetPreviewStage(offer: offer),
+            // Above the preview, which changes its height with it.
+            if (choice case final choice?) ...[
+              choice,
+              const SizedBox(height: 12),
+            ],
+            AppAnimatedSize(child: HomeWidgetPreviewStage(offer: offer)),
             const SizedBox(height: 16),
             Text(
               offer.kind.displayName,
@@ -92,7 +142,8 @@ class _WidgetCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              description,
+              AppUtils.keepWords(description),
+              semanticsLabel: description,
               style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
             ),
             const SizedBox(height: 14),

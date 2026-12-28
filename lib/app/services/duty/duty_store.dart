@@ -319,6 +319,10 @@ class DutyStore extends GetxService {
     _keep(_cardFoldedKey, folded);
   }
 
+  /// Somebody came for what the card says. Next time it is again as they left
+  /// it.
+  void unfoldCard() => cardFolded.value = false;
+
   void saveNameLines(int lines) {
     nameLines.value = lines;
     _keep(_nameLinesKey, lines);

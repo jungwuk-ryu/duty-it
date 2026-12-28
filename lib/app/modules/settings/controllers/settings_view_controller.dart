@@ -9,6 +9,7 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
@@ -56,6 +57,14 @@ class SettingsViewController extends GetxController {
 
   /// Whether this system can have the app's home-screen widgets.
   bool get hasHomeWidgets => HomeWidgetService.current?.isAvailable ?? false;
+
+  /// Those there is something to show on.
+  String get homeWidgetNames => [
+    for (final kind in HomeWidgetKind.values)
+      if (kind != HomeWidgetKind.duty ||
+          (HomeWidgetService.current?.hasDuties ?? false))
+        kind.displayName,
+  ].join(', ');
 
   void openHomeWidgetSettings() => Get.toNamed(Routes.HOME_WIDGETS);
 

@@ -45,6 +45,24 @@ void main() {
     );
   });
 
+  test('opens the roster, a day of it, or the way to put one in', () {
+    (DateTime?, bool) duty(String link) {
+      final duty = parse(link)! as WidgetDutyLink;
+      return (duty.day, duty.adds);
+    }
+
+    expect(duty('dutyit://duty?from=duty_small'), (null, false));
+    expect(
+      duty('dutyit://duty?date=2027-01-02&from=duty_medium'),
+      (DateTime.utc(2027, 1, 2), false),
+    );
+    expect(duty('dutyit://duty?add=1'), (null, true));
+    expect(
+      duty('dutyit://duty?date=2027-02-01&add=1'),
+      (DateTime.utc(2027, 2), true),
+    );
+  });
+
   test('takes nothing it does not know', () {
     for (final link in [
       'dutyit://jobs/0',
@@ -64,6 +82,9 @@ void main() {
       'dutyit://calendar?date=%FF&bookmarks=1',
       'dutyit://user@jobs/12',
       'dutyit://jobs:80/12',
+      'dutyit://duty/12',
+      'dutyit://duty?add=yes',
+      'dutyit://duty?date=2026-02-30',
       'dutyit://settings',
       'https://jobs/12',
     ]) {
@@ -75,6 +96,8 @@ void main() {
     String? source(String link) => WidgetLink.source(Uri.parse(link));
     expect(source('dutyit://jobs/34?from=new_jobs_medium'), 'new_jobs_medium');
     expect(source('dutyit://events/12?from=schedule_lock'), 'schedule_lock');
+    expect(source('dutyit://duty?from=duty_large'), 'duty_large');
+    expect(source('dutyit://duty?from=schedule_large'), isNull);
     expect(source('dutyit://events/12?from=hq@example.com'), isNull);
     expect(source('dutyit://events/12?from=%FF'), isNull);
     expect(source('dutyit://jobs/34?from=%E0'), isNull);

@@ -1,11 +1,15 @@
 import 'dart:io';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
@@ -81,17 +85,26 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
   );
 
   List<Widget> _introduction() {
-    final isSchedule = _offer.kind == HomeWidgetKind.schedule;
+    final (title, message) = switch (_offer.kind) {
+      HomeWidgetKind.duty => (
+        '이 근무표, 홈 화면에서도 볼까요?',
+        '앱을 열지 않아도 다음 근무와 쉬는 날이 보여요.',
+      ),
+      HomeWidgetKind.schedule => (
+        '이 마감, 홈 화면에서도 볼까요?',
+        '앱을 열지 않아도 며칠 남았는지 보여요.',
+      ),
+      HomeWidgetKind.newJobs => (
+        '새 공고, 홈 화면에서도 볼까요?',
+        '${WidgetText.conditions(_offer.regions, _offer.facilities)}의 새 공고가 몇 건인지 세어 드려요.',
+      ),
+    };
     return [
       HomeWidgetPreviewStage(offer: _offer),
       const SizedBox(height: 24),
-      _title(isSchedule ? '이 마감, 홈 화면에서도 볼까요?' : '새 공고, 홈 화면에서도 볼까요?'),
+      _title(title),
       const SizedBox(height: 8),
-      _message(
-        isSchedule
-            ? '앱을 열지 않아도 며칠 남았는지 보여요.'
-            : '${WidgetText.conditions(_offer.regions, _offer.facilities)}의 새 공고가 몇 건인지 세어 드려요.',
-      ),
+      _message(message),
       const SizedBox(height: 24),
       AppNormalButton(text: '홈 화면에 추가하기', onTap: _add),
       const SizedBox(height: 4),
@@ -113,7 +126,10 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
     const SizedBox(height: 8),
     _title('‘${_offer.kind.displayName}’ 위젯 추가하기'),
     const SizedBox(height: 24),
-    for (final (index, step) in HomeWidgetGuide.steps(_offer.kind).indexed) ...[
+    for (final (index, step) in HomeWidgetGuide.steps(
+      _offer.kind,
+      size: _offer.size,
+    ).indexed) ...[
       _GuideStep(number: index + 1, text: step),
       const SizedBox(height: 16),
     ],
@@ -185,7 +201,15 @@ class HomeWidgetPreviewStage extends StatelessWidget {
             child: Obx(() {
               final service = HomeWidgetService.current;
               final hidesNames = service?.hidesNames.value ?? false;
+              final duties = Get.isRegistered<DutyStore>()
+                  ? Get.find<DutyStore>()
+                  : null;
               return switch (offer.kind) {
+                HomeWidgetKind.duty => DutyWidgetPreview(
+                  roster: duties?.roster.value ?? DutyRoster.empty,
+                  timing: duties?.timing.value ?? const DutyTiming(),
+                  size: offer.size ?? HomeWidgetSize.small,
+                ),
                 HomeWidgetKind.schedule => ScheduleWidgetPreview(
                   schedule: service?.schedule.value,
                   hidesNames: hidesNames,
@@ -260,6 +284,7 @@ class _GuideStep extends StatelessWidget {
 abstract final class HomeWidgetGuide {
   static List<String> steps(
     HomeWidgetKind kind, {
+    HomeWidgetSize? size,
     TargetPlatform? platform,
     String? systemVersion,
   }) {
@@ -270,15 +295,32 @@ abstract final class HomeWidgetGuide {
         _iosVersion(systemVersion ?? Platform.operatingSystemVersion) >= 18
             ? '왼쪽 위 ‘편집’에서 ‘위젯 추가’를 눌러요.'
             : '왼쪽 위 + 버튼을 눌러요.',
-        '‘듀잇’을 찾아 ‘${kind.displayName}’ 위젯을 추가해요.',
+        if (size == null)
+          '‘듀잇’을 찾아 ‘${kind.displayName}’ 위젯을 추가해요.'
+        else
+          '‘듀잇’을 찾아 ‘${kind.displayName}’에서 ${_iosNames[size]} 크기를 골라요.',
       ];
     }
     return [
       '홈 화면의 빈 곳을 길게 눌러요.',
       '‘위젯’을 눌러요.',
-      '‘듀잇’에서 ‘${kind.displayName}’ 위젯을 끌어다 놓아요.',
+      '‘듀잇’에서 ‘${size == null ? kind.displayName : androidNames[size]}’ 위젯을 끌어다 놓아요.',
     ];
   }
+
+  static const _iosNames = {
+    HomeWidgetSize.small: '작은',
+    HomeWidgetSize.medium: '중간',
+    HomeWidgetSize.large: '큰',
+  };
+
+  /// There each size of the roster is a widget of its own, by these names.
+  @visibleForTesting
+  static const androidNames = {
+    HomeWidgetSize.small: '다음 근무',
+    HomeWidgetSize.medium: '2주 근무표',
+    HomeWidgetSize.large: '한 달 근무표',
+  };
 
   /// "Version 18.2 (Build 22C152)".
   static int _iosVersion(String text) =>

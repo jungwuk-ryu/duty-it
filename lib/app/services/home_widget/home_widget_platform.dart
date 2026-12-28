@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 /// The home-screen widgets the app has.
 enum HomeWidgetKind {
+  duty('duty', '내 근무'),
   schedule('schedule', '내 일정'),
   newJobs('new_jobs', '새 공고');
 
@@ -24,14 +25,17 @@ enum HomeWidgetKind {
   }
 }
 
+/// How large a widget is, for a kind that says something else at each size.
+enum HomeWidgetSize { small, medium, large }
+
 /// A widget on the home screen: which, and at what size.
 typedef InstalledWidget = ({HomeWidgetKind kind, String size});
 
 /// The native side of the home-screen widgets.
 ///
-/// Widgets run without the app, so it leaves them files: the bookmarks to
-/// count down to, and the settings they load postings with. No file holds a
-/// login or anything that leads to one.
+/// Widgets run without the app, so it leaves them files: the duties and the
+/// bookmarks to count down to, and the settings they load postings with. No
+/// file holds a login or anything that leads to one.
 class HomeWidgetPlatform {
   HomeWidgetPlatform({
     MethodChannel? channel,
@@ -58,6 +62,8 @@ class HomeWidgetPlatform {
 
   Future<bool> saveSettings(Map<String, Object?> settings) =>
       _save('settings', settings);
+
+  Future<bool> saveDuties(Map<String, Object?> duties) => _save('duty', duties);
 
   /// iOS keeps the files where only native code can find them. On Android
   /// the job that runs without the app has no channel of ours, so Dart
@@ -136,11 +142,13 @@ class HomeWidgetPlatform {
   /// Asks the system to add a widget; it shows the person its own dialog.
   Future<bool> pin(
     HomeWidgetKind kind, {
+    HomeWidgetSize? size,
     String regions = '',
     String facilities = '',
   }) async =>
       await _send<bool>('pin', {
         'kind': kind.code,
+        'size': ?size?.name,
         'regions': regions,
         'facilities': facilities,
       }) ??

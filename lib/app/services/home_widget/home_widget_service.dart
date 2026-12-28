@@ -1,19 +1,29 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/duty/duty_month_summary.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_link.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
@@ -40,6 +50,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     void Function(WidgetLink link)? open,
     Future<void> Function(HomeWidgetOffer offer)? presentOffer,
     bool Function()? canPresent,
+    bool Function()? isRosterOpen,
     void Function(String name, Map<String, Object> parameters)? logEvent,
     DateTime Function()? now,
   }) : platform = platform ?? HomeWidgetPlatform(),
@@ -49,6 +60,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
        _open = open ?? _openInApp,
        _presentOffer = presentOffer ?? HomeWidgetOfferSheet.show,
        _canPresent = canPresent ?? isScreenFree,
+       _isRosterOpen = isRosterOpen ?? _isRosterOnScreen,
        _logEvent = logEvent ?? _logAnalytics,
        _now = now ?? DateTime.now;
 
@@ -74,6 +86,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   final void Function(WidgetLink link) _open;
   final Future<void> Function(HomeWidgetOffer offer) _presentOffer;
   final bool Function() _canPresent;
+  final bool Function() _isRosterOpen;
   final void Function(String name, Map<String, Object> parameters) _logEvent;
   final DateTime Function() _now;
 
@@ -88,6 +101,14 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   Worker? _jobFilterWorker;
   Timer? _refreshTimer;
   Timer? _offerTimer;
+
+  final _dutiesLock = Lock();
+  List<StreamSubscription<Object?>> _dutyChanges = const [];
+  Timer? _dutiesTimer;
+  Timer? _dutyOfferTimer;
+
+  /// The roster as the widgets last got it.
+  String? _savedDuties;
   String? _uid;
   int _revision = 0;
 
@@ -158,13 +179,20 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _jobFilterWorker?.dispose();
     _refreshTimer?.cancel();
     _offerTimer?.cancel();
+    _stopFollowingDuties();
     _navigationReady = false;
     super.onClose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !_navigationReady) return;
+    if (state != AppLifecycleState.resumed) {
+      // A duty just put in is on the home screen before its owner is.
+      if (_dutiesTimer?.isActive ?? false) unawaited(refreshDuties());
+      return;
+    }
+    if (!_navigationReady) return;
+    unawaited(refreshDuties());
     unawaited(refreshSchedule(olderThan: _resumeAge));
     unawaited(refreshInstalled());
   }
@@ -185,9 +213,74 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         time: const Duration(milliseconds: 500),
       );
     }
+    _followDuties();
     unawaited(_saveSettings());
     unawaited(refreshSchedule());
     unawaited(refreshInstalled());
+  }
+
+  // ---------- Duties ----------
+
+  static DutyStore? get _dutyStore =>
+      Get.isRegistered<DutyStore>() ? Get.find<DutyStore>() : null;
+
+  /// Whether there are duties to show, or a nurse to put them in.
+  bool get hasDuties =>
+      _dutyStore?.settings.value.role == DutyRole.nurse ||
+      _dutyStore?.roster.value.firstDay != null;
+
+  /// The app starts over with another store when the account changes. The
+  /// roster itself belongs to the phone, and stays on its home screen.
+  void _followDuties() {
+    _stopFollowingDuties();
+    final store = _dutyStore;
+    if (store == null) return;
+    void onChange(Object? _) {
+      // A brush changes many days in a row.
+      _dutiesTimer?.cancel();
+      _dutiesTimer = Timer(
+        const Duration(milliseconds: 500),
+        () => unawaited(refreshDuties()),
+      );
+    }
+
+    _dutyChanges = [
+      store.roster.listen((roster) {
+        onChange(roster);
+        _planDutyOffer();
+      }),
+      store.timing.listen(onChange),
+    ];
+    unawaited(refreshDuties());
+  }
+
+  void _stopFollowingDuties() {
+    for (final changes in _dutyChanges) {
+      unawaited(changes.cancel());
+    }
+    _dutyChanges = const [];
+    _dutiesTimer?.cancel();
+    _dutyOfferTimer?.cancel();
+  }
+
+  /// Hands the roster to the widgets, unless they have it as it is.
+  Future<void> refreshDuties() async {
+    _dutiesTimer?.cancel();
+    if (!isSupported) return;
+    await _dutiesLock.synchronized(() async {
+      final store = _dutyStore;
+      // One that could not be read this time is still there, and so is what
+      // the widgets have of it.
+      if (isClosed || store == null || !store.isReadable) return;
+      final duties = WidgetDuty.of(
+        store.roster.value,
+        today: _now().toUtc().seoulWallTime,
+        timing: store.timing.value,
+      );
+      final text = jsonEncode(duties);
+      if (text == _savedDuties) return;
+      if (await platform.saveDuties(duties)) _savedDuties = text;
+    });
   }
 
   // ---------- Schedule ----------
@@ -386,10 +479,48 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
           Get.find<DutySpaceController>().requestedDay.value =
               AppUtils.calendarDay(day);
         }
+      case WidgetDutyLink(:final day, :final adds):
+        _openRoster(day: day, adds: adds);
       case WidgetBookmarksLink():
         MainViewController.showTab(2);
         if (!Get.isRegistered<BookmarkViewController>()) return;
         Get.find<BookmarkViewController>().selectedTab = BookmarkContentTab.job;
+    }
+  }
+
+  static void _openRoster({required DateTime? day, required bool adds}) {
+    MainViewController.showTab(MainViewController.calendar);
+    final store = _dutyStore;
+    if (store == null || !Get.isRegistered<CalendarViewController>()) return;
+    final calendar = Get.find<CalendarViewController>();
+    if (!Get.find<MainViewController>().isInDutySpace) {
+      // Anyone can take the widget, and it stays when the role changes. A
+      // link does not decide that somebody is a nurse.
+      if (adds) {
+        unawaited(DutyRoleSheet.show(Get.context!));
+      } else {
+        calendar.showDay(day ?? DateTime.now(), animate: false);
+      }
+    } else if (adds) {
+      var first = day ?? kstToday();
+      while (store.roster.value.typeOn(first) != null) {
+        first = DutyRoster.dayAfter(first);
+      }
+      calendar.showDay(first, animate: false);
+      unawaited(
+        DutyAddSheet.show(
+          Get.context!,
+          visit: const AssistantVisit(screen: 'CALENDAR'),
+        ),
+      );
+    } else if (day != null) {
+      calendar.showDay(day, animate: false);
+      Get.find<DutySpaceController>().requestedDay.value = AppUtils.calendarDay(
+        day,
+      );
+    } else {
+      calendar.showToday(animate: false);
+      store.unfoldCard();
     }
   }
 
@@ -473,6 +604,45 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     });
   }
 
+  /// Once a whole month is in, it can be seen from the home screen too. By
+  /// then whatever was said about the change is gone.
+  void _planDutyOffer() {
+    _dutyOfferTimer?.cancel();
+    _dutyOfferTimer = Timer(const Duration(seconds: 9), () async {
+      await _ready.future;
+      if (isClosed || _offers.wasOffered(HomeWidgetKind.duty, _uid)) return;
+      if (_isPainting) return _planDutyOffer();
+      final roster = _dutyStore?.roster.value;
+      final now = _now().toUtc().seoulWallTime;
+      if (roster == null ||
+          !_isRosterOpen() ||
+          _askedForReview ||
+          !_mayOffer(HomeWidgetKind.duty) ||
+          ![now.month, now.month + 1].any((month) {
+            final summary = DutyMonthSummary.of(
+              roster,
+              DateTime.utc(now.year, month),
+            );
+            return summary.knownDays == summary.days;
+          })) {
+        return;
+      }
+      await _offer(
+        const HomeWidgetOffer(HomeWidgetKind.duty, size: HomeWidgetSize.medium),
+      );
+    });
+  }
+
+  static bool get _isPainting =>
+      Get.isRegistered<DutySpaceController>() &&
+      Get.find<DutySpaceController>().isPainting.value;
+
+  /// The duty space, with no page over it.
+  static bool _isRosterOnScreen() =>
+      Get.isRegistered<MainViewController>() &&
+      Get.find<MainViewController>().isInDutySpace &&
+      !(Get.key.currentState?.canPop() ?? true);
+
   /// From the bookmark tab's banner.
   Future<void> openBannerOffer() =>
       _offer(const HomeWidgetOffer(HomeWidgetKind.schedule));
@@ -499,6 +669,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     return await platform.canPin() &&
         await platform.pin(
           offer.kind,
+          size: offer.size,
           regions: WidgetRegions.codes(offer.regions),
           facilities: WidgetText.facilityCodes(offer.facilities),
         );
@@ -554,11 +725,15 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 class HomeWidgetOffer {
   const HomeWidgetOffer(
     this.kind, {
+    this.size,
     this.regions = const {},
     this.facilities = const {},
   });
 
   final HomeWidgetKind kind;
+
+  /// How large, where that decides what the widget says.
+  final HomeWidgetSize? size;
   final Set<WorkRegion> regions;
   final Set<FacilityType> facilities;
 }

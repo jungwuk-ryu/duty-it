@@ -38,6 +38,8 @@ sealed class WidgetLink {
         return _jobList(uri);
       case 'calendar' when segments.isEmpty:
         return _calendar(uri);
+      case 'duty' when segments.isEmpty:
+        return _duty(uri);
       case 'bookmarks' when segments.isEmpty:
         return const WidgetBookmarksLink();
     }
@@ -70,6 +72,18 @@ sealed class WidgetLink {
     };
     if ((date != null && day == null) || bookmarks == null) return null;
     return WidgetCalendarLink(day: day, bookmarksOnly: bookmarks);
+  }
+
+  static WidgetLink? _duty(Uri uri) {
+    final date = uri.queryParameters['date'];
+    final day = date == null ? null : _day(date);
+    final adds = switch (uri.queryParameters['add']) {
+      null => false,
+      '1' => true,
+      _ => null,
+    };
+    if ((date != null && day == null) || adds == null) return null;
+    return WidgetDutyLink(day: day, adds: adds);
   }
 
   /// The comma-separated codes of [name]; empty without it, null if one is
@@ -105,7 +119,8 @@ sealed class WidgetLink {
   }
 
   static final _source = RegExp(
-    r'^(?:schedule|new_jobs)_(?:small|medium|lock)$',
+    r'^(?:(?:schedule|new_jobs)_(?:small|medium|lock)|'
+    r'duty_(?:small|medium|large|lock))$',
   );
 
   /// Which widget, at which size, opened the app: `schedule_small`.
@@ -151,6 +166,17 @@ final class WidgetCalendarLink extends WidgetLink {
   /// The day to select, at UTC midnight; today without one.
   final DateTime? day;
   final bool bookmarksOnly;
+}
+
+/// The roster, on [day] or on the next duty.
+final class WidgetDutyLink extends WidgetLink {
+  const WidgetDutyLink({required this.day, required this.adds});
+
+  /// At UTC midnight.
+  final DateTime? day;
+
+  /// To put duties in where there are none yet, from [day] on.
+  final bool adds;
 }
 
 /// The bookmarked postings, to see whether those without a deadline are

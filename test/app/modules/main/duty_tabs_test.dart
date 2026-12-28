@@ -1,9 +1,12 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 // ignore: depend_on_referenced_packages
@@ -185,13 +188,18 @@ void main() {
     expect(main.pageIndex.value, 0);
   });
 
+  /// Only opens what is tapped: no system here has room for widgets.
+  HomeWidgetService widgetLinks() => HomeWidgetService(
+    platform: HomeWidgetPlatform(platform: TargetPlatform.macOS),
+    logEvent: (_, _) {},
+  )..markNavigationReady();
+
   testWidgets('a home-screen widget opens its day over the roster', (
     tester,
   ) async {
     final (duty, main) = await open(role: DutyRole.nurse, opensFirst: false);
     await pumpDutyPage(tester, const MainView());
-    final widgets = HomeWidgetService(logEvent: (_, _) {})
-      ..markNavigationReady();
+    final widgets = widgetLinks();
     expect(
       widgets.handleLink(
         Uri.parse(
@@ -214,6 +222,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(main.pageIndex.value, MainViewController.calendar);
     expect(duty.space.requestedDay.value, isNull);
+  });
+
+  testWidgets('the roster\'s own widget opens what it shows', (tester) async {
+    final (duty, main) = await open(role: DutyRole.nurse, opensFirst: false);
+    await pumpDutyPage(tester, const MainView());
+    final widgets = widgetLinks();
+    Future<void> tap(String link) async {
+      widgets.handleLink(Uri.parse(link));
+      await tester.pumpAndSettle();
+    }
+
+    // The next duty is today's card, with all there is to say of it.
+    duty.calendar.showMonth(DateTime(2027, 3));
+    await tap('dutyit://duty?from=duty_small');
+    expect(main.pageIndex.value, MainViewController.dutyCalendar);
+    expect(duty.calendar.currentDate.month, 12);
+    expect(duty.store.cardFolded.value, isFalse);
+    expect(duty.space.requestedDay.value, isNull);
+
+    await tap('dutyit://duty?date=2027-01-02&from=duty_medium');
+    expect(duty.space.requestedDay.value, DateTime.utc(2027, 1, 2));
+    duty.space.requestedDay.value = null;
+
+    // An empty month leads to the first day without a duty: the third of
+    // December has one, and January none.
+    await tap('dutyit://duty?date=2026-12-01&add=1');
+    expect(find.byType(DutyAddSheet), findsOneWidget);
+    expect(duty.calendar.currentDate.month, 12);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    await tap('dutyit://duty?date=2027-01-01&add=1');
+    expect(find.byType(DutyAddSheet), findsOneWidget);
+    expect(duty.calendar.currentDate.month, 1);
+  });
+
+  testWidgets('the roster\'s widget makes nobody a nurse', (tester) async {
+    final (duty, main) = await open();
+    await pumpDutyPage(tester, const MainView());
+    final widgets = widgetLinks();
+
+    widgets.handleLink(Uri.parse('dutyit://duty?date=2026-12-17'));
+    await tester.pumpAndSettle();
+    expect(main.pageIndex.value, MainViewController.calendar);
+    expect(duty.calendar.selectedDay.day, 17);
+    expect(duty.space.requestedDay.value, isNull);
+
+    // Putting a roster in starts with who is asking.
+    widgets.handleLink(Uri.parse('dutyit://duty?add=1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DutyRoleSheet), findsOneWidget);
+    expect(duty.store.settings.value.role, isNull);
+    expect(main.pageIndex.value, MainViewController.calendar);
   });
 
   testWidgets('another tab ends painting', (tester) async {

@@ -86,7 +86,7 @@ class SettingsView extends GetView<SettingsViewController> {
                 SettingsTile(
                   icon: Icons.widgets_outlined,
                   title: '홈 화면 위젯',
-                  subtitle: '내 일정, 새 공고',
+                  subtitle: controller.homeWidgetNames,
                   trailing: const SettingsChevron(),
                   onTap: controller.openHomeWidgetSettings,
                 ),
