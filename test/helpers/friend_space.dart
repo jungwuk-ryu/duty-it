@@ -32,12 +32,14 @@ class FriendSpace {
   ];
 
   /// [before] sets the scene on the server while the phone has not seen it.
+  /// The website has [pages] for links, such as `f`.
   static Future<FriendSpace> open({
     List<String> names = const ['김서연', '박지우'],
     String ids = _mine,
     String now = '2026-12-08 12:00',
     bool isSignedIn = true,
     bool isSilent = false,
+    Set<String> pages = const {},
     void Function(FriendSpace space)? before,
   }) async {
     // Whatever became of the test, the next one starts afresh.
@@ -57,11 +59,15 @@ class FriendSpace {
         }
         before?.call(space);
         return space.line = FriendLine(server, me: isSignedIn ? space.me : null)
-          ..trouble = isSilent ? 0 : null;
+          ..trouble = isSilent ? 0 : null
+          ..pages.addAll(pages);
       },
     );
     return space;
   }
+
+  /// Signs me in, as the login page does before it closes.
+  void signIn() => duty.signIn(line, me);
 
   /// Somebody else on the server, who is no friend yet.
   FakePerson meet(String name) => people[name] = server.add(name);

@@ -14,6 +14,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
+import 'package:duty_it/app/services/friends/friend_links.dart';
 import 'package:duty_it/app/services/friends/friend_room_visit.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
@@ -33,6 +34,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     required this._authChanges,
     this._now = DateTime.now,
     LocalBox? box,
+    this._isOnWeb,
   }) : _box = box ?? LocalBox(boxName);
 
   factory FriendService.firebase(DutyStore store) {
@@ -64,6 +66,9 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   final DateTime Function() _now;
   final LocalBox _box;
 
+  /// Whether the website has a page at an address, for tests to say.
+  final Future<bool> Function(String url)? _isOnWeb;
+
   /// The server has friends, as far as it is known. Nothing of them is on the
   /// screen before.
   final isOffered = false.obs;
@@ -79,6 +84,14 @@ class FriendService extends GetxService with WidgetsBindingObserver {
 
   /// The room I am in, while everybody in one place becomes friends.
   late final room = FriendRoomVisit(api: api, onFriends: _again);
+
+  /// The ways to me over the web.
+  late final links = FriendLinks(
+    api: api,
+    box: _box,
+    now: _now,
+    isThere: _isOnWeb,
+  );
 
   /// The name friends see, once it was asked for.
   final profile = Rxn<MyProfile>();
@@ -119,6 +132,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     await _box.initStorage;
     if (isClosed) return;
     _isMissing = _box.read<bool>(_missingKey) ?? false;
+    links.recall();
     _recall();
     await check();
   }
@@ -158,6 +172,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     _changes++;
     profile.value = null;
     room.leaveBehind();
+    links.forget();
     _recall();
     unawaited(check());
   }
@@ -360,6 +375,23 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     );
   }
 
+  /// Brings in those who became friends since the last look, as with a code
+  /// that was scanned a moment ago.
+  Future<void> lookForNew() async {
+    final uid = _uid;
+    final known = {
+      for (final friend in book.value.friends) friend.id,
+      ..._leaving,
+    };
+    final result = await api.getFriends();
+    if (isClosed || uid != _uid || result is! RequestSuccess<List<Friend>>) {
+      return;
+    }
+    if (result.data.any((friend) => !known.contains(friend.id))) {
+      await _again();
+    }
+  }
+
   void _keep() {
     final uid = _uid;
     if (uid == null || book.value.at == null) return;
@@ -383,6 +415,14 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     if (!isClosed && uid == _uid && result is RequestSuccess<MyProfile>) {
       profile.value = result.data;
     }
+    return result;
+  }
+
+  /// Says yes to the link behind [token]. Gives the number of the new friend,
+  /// or null while they still have to say yes to me.
+  Future<RequestResult<int?>> acceptLink(String token) async {
+    final result = await api.acceptLink(token);
+    if (result is RequestSuccess<int?> && result.data != null) await _again();
     return result;
   }
 

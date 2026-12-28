@@ -27,6 +27,15 @@ class FriendLine extends GetxService implements ApiClient {
 
   Iterable<String> get told => asked.where((line) => !line.startsWith('GET'));
 
+  /// The pages the website has, such as `f`.
+  final pages = <String>{};
+
+  Future<bool> isOnWeb(String url) async =>
+      pages.contains(Uri.parse(url).pathSegments.first);
+
+  /// Tells who is signed in from now on.
+  final signIns = StreamController<String?>.broadcast(sync: true);
+
   Future<(int, Object?)> _ask(
     String method,
     String path, {
@@ -58,14 +67,17 @@ class FriendLine extends GetxService implements ApiClient {
   static RequestFail _fail(int status, Object? body) => RequestFail(
     Response(
       statusCode: status,
-      bodyString: jsonEncode(
-        body ??
-            {
-              'code': 'ERROR',
-              'message': 'ERROR',
-              'timestamp': '2026-12-28T08:00:00',
-            },
-      ),
+      // Nobody answered, so there is nothing to read.
+      bodyString: status == 0
+          ? null
+          : jsonEncode(
+              body ??
+                  {
+                    'code': 'ERROR',
+                    'message': 'ERROR',
+                    'timestamp': '2026-12-28T08:00:00',
+                  },
+            ),
     ),
   );
 

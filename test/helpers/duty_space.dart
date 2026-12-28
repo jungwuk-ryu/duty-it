@@ -30,6 +30,7 @@ import 'duty_rosters.dart';
 import 'fake_app_settings.dart';
 import 'fake_device_calendar.dart';
 import 'fake_firebase_auth.dart';
+import 'fake_friend_server.dart';
 import 'friend_line.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
@@ -91,7 +92,13 @@ class FakeTabs extends GetxController implements MainViewController {
   bool isInDutySpace = true;
 
   @override
-  void changeTab(int index) => opened.add(index);
+  RxInt pageIndex = MainViewController.dutyCalendar.obs;
+
+  @override
+  void changeTab(int index) {
+    opened.add(index);
+    pageIndex.value = index;
+  }
 
   @override
   void closeEndDrawer() {}
@@ -116,8 +123,10 @@ class FakeMonths extends CalendarViewController {
 }
 
 class _Guest extends GetxService implements AuthService {
+  bool isIn = false;
+
   @override
-  bool isLoggined() => false;
+  bool isLoggined() => isIn;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -156,6 +165,16 @@ class DutySpaceFixture {
   /// There for a fixture opened with friends.
   late final FriendService friends;
 
+  final _auth = _Guest();
+
+  /// Signs a guest in, as the login page does before it closes.
+  void signIn(FriendLine line, FakePerson person) {
+    line
+      ..me = person
+      ..signIns.add('A');
+    _auth.isIn = true;
+  }
+
   /// Why the server is silent, for whoever looks.
   ServerOutage outage = const ServerOutage.offline();
 
@@ -179,7 +198,7 @@ class DutySpaceFixture {
     Get
       ..put<AppSettingsService>(fixture.settings)
       ..put<CalendarService>(fixture.phoneCalendar)
-      ..put<AuthService>(_Guest())
+      ..put<AuthService>(fixture._auth)
       ..put<HomeViewController>(_Home())
       ..put<MainViewController>(fixture.tabs);
     fixture.calendar = FakeMonths(fixture.now);
@@ -220,7 +239,8 @@ class DutySpaceFixture {
           api: FriendApi(line),
           isOffered: () => true,
           currentUid: () => line.me == null ? null : 'A',
-          authChanges: const Stream.empty(),
+          authChanges: line.signIns.stream,
+          isOnWeb: line.isOnWeb,
           now: clock,
           box: LocalBox.open(LocalBox.storageFactory(FriendService.boxName)),
         ),
