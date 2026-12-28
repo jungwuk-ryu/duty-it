@@ -109,6 +109,7 @@ class ApiClient extends GetConnect {
         path.endsWith('/v1/devices') ||
         path.contains('/v1/assistant/') ||
         path.contains('/v1/deadline-alarms/') ||
+        path.contains('/v1/job-applications/') ||
         // What a link leads to is there for everybody.
         (path.contains(_friendPath) && !path.contains('/open/')) ||
         url.queryParameters['bookmarked'] == 'true';
@@ -1076,6 +1077,16 @@ class ApiClient extends GetConnect {
           JobPosting.fromJson(_record(_jsonBody(rp), expectedId: jobPostingId)),
     );
   }
+
+  /// The postings of the jobs this account applies for, closed ones too
+  /// (/v1/job-applications/postings) - GET
+  Future<RequestResult<List<JobPosting>>> getAppliedPostings() => _send(
+    () => get('/v1/job-applications/postings'),
+    map: (rp) => [
+      for (final item in (_jsonBody(rp) as List).cast<Map<String, dynamic>>())
+        JobPosting.fromJson(item),
+    ],
+  );
 
   Future<RequestResult<bool>> toggleJobBookmark(int jobPostingId) async {
     return _send(
