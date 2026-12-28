@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/utils/perceived_color.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +11,7 @@ void main() {
         // The quietest letters on it.
         final ink = Color.alphaBlend(sky.ink.withValues(alpha: .84), color);
         expect(
-          DutySky.contrastBetween(ink, color),
+          PerceivedColor.contrast(ink, color),
           greaterThanOrEqualTo(4.5),
           reason: 'at minute $minute over $color',
         );
@@ -22,7 +23,7 @@ void main() {
   test('buttons in the ink turned around read as well', () {
     for (var minute = 0; minute < 24 * 60; minute += 5) {
       final sky = DutySky.atMinute(minute);
-      expect(DutySky.contrastBetween(sky.ink, sky.inverse), greaterThan(12));
+      expect(PerceivedColor.contrast(sky.ink, sky.inverse), greaterThan(12));
     }
   });
 

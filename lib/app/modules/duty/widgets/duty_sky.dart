@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/utils/perceived_color.dart';
 import 'package:flutter/material.dart';
 
 /// The sky over the card at one minute of the day: its colors, what hangs in
@@ -92,28 +93,25 @@ class DutySky {
 
   static const contrast = 4.6;
 
-  static double contrastBetween(Color a, Color b) {
-    final la = a.computeLuminance();
-    final lb = b.computeLuminance();
-    return (math.max(la, lb) + .05) / (math.min(la, lb) + .05);
-  }
-
   static bool _reads(Color sky, bool isLight) {
     Color over(Color ink, double alpha) =>
         Color.alphaBlend(ink.withValues(alpha: alpha), sky);
-    if (isLight) return contrastBetween(over(_darkInk, .84), sky) >= contrast;
-    return contrastBetween(_whiteInk, over(_whiteInk, .16)) >= contrast &&
-        contrastBetween(over(_whiteInk, .84), sky) >= contrast;
+    if (isLight) {
+      return PerceivedColor.contrast(over(_darkInk, .84), sky) >= contrast;
+    }
+    return PerceivedColor.contrast(_whiteInk, over(_whiteInk, .16)) >=
+            contrast &&
+        PerceivedColor.contrast(over(_whiteInk, .84), sky) >= contrast;
   }
 
   /// Dusk and dawn put a pale band under white letters: a color is made only
   /// as much darker, or lighter under dark letters, as they need to read.
   static Color _legible(Color sky, bool isLight) {
     if (_reads(sky, isLight)) return sky;
-    final (l, c, h) = _toOklch(sky);
+    final (l, c, h) = PerceivedColor.toLch(sky);
     // Darker colors take on more chroma, so that a peach glow turns to deep
     // amber and not to brown.
-    Color at(double lightness) => _fromOklch(
+    Color at(double lightness) => PerceivedColor.fromLch(
       lightness,
       isLight ? c : c * (1 + 1.2 * (l - lightness) / math.max(l, .01)),
       h,
@@ -129,45 +127,6 @@ class DutySky {
       }
     }
     return at(isLight ? high : low);
-  }
-
-  static double _linear(double v) =>
-      v <= .04045 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
-  static double _gamma(double v) => v <= .0031308
-      ? v * 12.92
-      : 1.055 * math.pow(v, 1 / 2.4).toDouble() - .055;
-
-  static (double, double, double) _toOklch(Color color) {
-    final r = _linear(color.r);
-    final g = _linear(color.g);
-    final b = _linear(color.b);
-    double root(double v) => math.pow(math.max(0, v), 1 / 3).toDouble();
-    final l = root(.4122214708 * r + .5363325363 * g + .0514459929 * b);
-    final m = root(.2119034982 * r + .6806995451 * g + .1073969566 * b);
-    final s = root(.0883024619 * r + .2817188376 * g + .6299787005 * b);
-    final a = 1.9779984951 * l - 2.4285922050 * m + .4505937099 * s;
-    final bb = .0259040371 * l + .7827717662 * m - .8086757660 * s;
-    return (
-      .2104542553 * l + .7936177850 * m - .0040720468 * s,
-      math.sqrt(a * a + bb * bb),
-      math.atan2(bb, a),
-    );
-  }
-
-  static Color _fromOklch(double lightness, double chroma, double hue) {
-    final a = chroma * math.cos(hue);
-    final b = chroma * math.sin(hue);
-    double cube(double v) => v * v * v;
-    final l = cube(lightness + .3963377774 * a + .2158037573 * b);
-    final m = cube(lightness - .1055613458 * a - .0638541728 * b);
-    final s = cube(lightness - .0894841775 * a - 1.2914855480 * b);
-    double channel(double v) => _gamma(v.clamp(0.0, 1.0)).clamp(0.0, 1.0);
-    return Color.from(
-      alpha: 1,
-      red: channel(4.0767416621 * l - 3.3077115913 * m + .2309699292 * s),
-      green: channel(-1.2684380046 * l + 2.6097574011 * m - .3413193965 * s),
-      blue: channel(-.0041960863 * l - .7034186147 * m + 1.7076147010 * s),
-    );
   }
 
   @override
