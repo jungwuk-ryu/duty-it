@@ -1,8 +1,11 @@
 import 'dart:convert';
 
+import 'fake_ward_server.dart';
+
 typedef FakeAnswer = (int status, Object? body);
 
-typedef _Type = ({
+/// What a duty is, as the server tells it.
+typedef FakeType = ({
   String kind,
   String letter,
   String name,
@@ -20,8 +23,14 @@ class FakePerson {
   String? role;
   bool hasChosen;
 
-  /// The types of duty by day, by the ids they have from the start.
+  /// The types of duty by day, by their ids.
   final duties = <String, String>{};
+
+  /// Types they made themselves, or got with a roster.
+  final types = <String, FakeType>{};
+
+  FakeType? typeOn(String day) =>
+      types[duties[day]] ?? FakeFriendServer.types[duties[day]];
 
   /// Puts duties in from [first] on, `-` where there is none.
   void works(String first, String ids) {
@@ -35,7 +44,7 @@ class FakePerson {
 
 String isoDay(DateTime day) => day.toIso8601String().split('T').first;
 
-String _isoTime(DateTime at) =>
+String isoTime(DateTime at) =>
     at.toIso8601String().replaceAll('Z', '').split('.').first;
 
 /// One's own side of a friendship: the friend, and what is shown to them.
@@ -128,16 +137,17 @@ class _Meetup {
   final guests = <int, ({int id, String? answer})>{};
 }
 
-class _Refusal implements Exception {
-  const _Refusal(this.status, this.code);
+/// The server says no.
+class FakeRefusal implements Exception {
+  const FakeRefusal(this.status, this.code);
+
+  static const gone = FakeRefusal(404, 'NOT_FOUND');
+  static const wrong = FakeRefusal(400, 'INVALID_REQUEST');
+  static const conflict = FakeRefusal(409, 'CONFLICT');
 
   final int status;
   final String code;
 }
-
-const _gone = _Refusal(404, 'NOT_FOUND');
-const _wrong = _Refusal(400, 'INVALID_REQUEST');
-const _conflict = _Refusal(409, 'CONFLICT');
 
 /// Friends as the server keeps them, for everybody at once. It answers what
 /// the app asks for as one person, in the words of the real one.
@@ -157,6 +167,9 @@ class FakeFriendServer {
   final _blocks = <int, ({int owner, int other, DateTime at})>{};
   final _dutyLinks = <int, ({String token, bool hidesPast, bool showsSleep})>{};
 
+  /// The wards these people work in. A server from before has none.
+  late FakeWardServer? wards = FakeWardServer(this);
+
   /// Who reported whom, and why.
   final reports = <(int who, int whom, String reason)>[];
 
@@ -165,7 +178,7 @@ class FakeFriendServer {
   var _last = 0;
   int get _next => ++_last;
 
-  static const _types = <String, _Type>{
+  static const types = <String, FakeType>{
     'D': (
       kind: 'DAY',
       letter: 'D',
@@ -279,6 +292,15 @@ class FakeFriendServer {
   bool areFriends(FakePerson a, FakePerson b) =>
       _friendshipOf(a.id, b.id) != null;
 
+  /// The number [owner] has for [other] as a friend.
+  int? friendIdOf(int owner, int other) => _friendshipOf(owner, other)?.id;
+
+  /// The request by which [from] would like to be friends with [to].
+  int? requestIdOf(int from, int to) => _requests.values
+      .where((request) => request.from == from && request.to == to)
+      .firstOrNull
+      ?.id;
+
   bool hasBlocked(FakePerson a, FakePerson b) => _hasBlocked(a.id, b.id);
 
   _Friendship? _friendshipOf(int owner, int other) => _friendships.values
@@ -315,7 +337,7 @@ class FakeFriendServer {
 
   // ---------- What is shown of a roster ----------
 
-  static ({int start, int end})? _hours(_Type? type, {required int later}) {
+  static ({int start, int end})? _hours(FakeType? type, {required int later}) {
     if (type == null || type.start == null) return null;
     final end = type.end! > type.start! ? type.end! : type.end! + 1440;
     return (start: type.start! - later * 1440, end: end - later * 1440);
@@ -326,15 +348,19 @@ class FakeFriendServer {
   );
 
   /// The hours slept after a night that ends on [day].
-  static ({int start, int end})? _sleep(FakePerson owner, String day) {
-    final before = _types[owner.duties[_dayBefore(day)]];
+  static ({int start, int end})? _sleep(
+    FakeType? Function(String day) typeOn,
+    String day,
+  ) {
+    final before = typeOn(_dayBefore(day));
     if (before?.kind != 'NIGHT') return null;
     final end = _hours(before, later: 1)!.end;
     return (start: end, end: end + 420);
   }
 
-  static Map<String, Object> _shared(
-    FakePerson owner,
+  /// What others are told of a roster.
+  static Map<String, Object> shared(
+    FakeType? Function(String day) typeOn,
     Map<String, bool> shares, {
     required String visibleFrom,
     required String from,
@@ -350,8 +376,8 @@ class FakeFriendServer {
 
     var day = visibleFrom.compareTo(from) > 0 ? visibleFrom : from;
     while (day.compareTo(to) <= 0) {
-      final type = _types[owner.duties[day]];
-      final sleep = _sleep(owner, day);
+      final type = typeOn(day);
+      final sleep = _sleep(typeOn, day);
       if (type != null) {
         final isOff = type.kind == 'OFF' || type.kind == 'LEAVE';
         if (isOff && shares['daysOff']!) {
@@ -395,15 +421,15 @@ class FakeFriendServer {
     final time = now();
     final today = isoDay(time);
     final minute = time.hour * 60 + time.minute;
-    final type = _types[owner.duties[today]];
-    final before = _types[owner.duties[_dayBefore(today)]];
+    final type = owner.typeOn(today);
+    final before = owner.typeOn(_dayBefore(today));
     for (final (duty, later) in [(before, 1), (type, 0)]) {
       final hours = _hours(duty, later: later);
       if (hours != null && minute >= hours.start && minute < hours.end) {
         return duty!.kind == 'CALL' ? 'ON_CALL' : 'WORKING';
       }
     }
-    final sleep = _sleep(owner, today);
+    final sleep = _sleep(owner.typeOn, today);
     if (sleep != null && minute >= sleep.start && minute < sleep.end) {
       return 'SLEEPING';
     }
@@ -435,13 +461,13 @@ class FakeFriendServer {
         sent,
       );
       return (status, value == null ? null : jsonDecode(jsonEncode(value)));
-    } on _Refusal catch (refusal) {
+    } on FakeRefusal catch (refusal) {
       return (
         refusal.status,
         {
           'code': refusal.code,
           'message': refusal.code,
-          'timestamp': _isoTime(now()),
+          'timestamp': isoTime(now()),
         },
       );
     }
@@ -454,14 +480,23 @@ class FakeFriendServer {
     Map<String, String> query,
     Map<String, dynamic> body,
   ) {
-    int id([int at = 1]) => int.tryParse(path[at]) ?? (throw _wrong);
+    int id([int at = 1]) => int.tryParse(path[at]) ?? (throw FakeRefusal.wrong);
+    if (path case ['ward' || 'wards', ...]) {
+      return (wards ?? (throw FakeRefusal.gone)).answer(
+        me,
+        method,
+        path,
+        query,
+        body,
+      );
+    }
     if (path case [final area, 'open', final token] when method == 'GET') {
       if (area == 'friend-links') return (200, _linkPreview(me, token));
       if (area == 'friend-rooms') {
         return (200, _roomPreview(_openRoom(token: token, viewer: me), me));
       }
     }
-    if (me == null) throw const _Refusal(401, 'UNAUTHORIZED');
+    if (me == null) throw const FakeRefusal(401, 'UNAUTHORIZED');
     return switch ((method, path)) {
       ('GET', ['friends']) => (
         200,
@@ -528,7 +563,7 @@ class FakeFriendServer {
               {
                 'id': id,
                 'name': people[block.other]!.name,
-                'blockedAt': _isoTime(block.at),
+                'blockedAt': isoTime(block.at),
               },
         ],
       ),
@@ -567,7 +602,7 @@ class FakeFriendServer {
       ('GET', ['duty-link']) => (200, _dutyLink(me)),
       ('PUT', ['duty-link']) => (200, _openDutyLink(me, body)),
       ('DELETE', ['duty-link']) => (204, _nothing(() => _dutyLinks.remove(me))),
-      _ => throw _gone,
+      _ => throw FakeRefusal.gone,
     };
   }
 
@@ -599,18 +634,20 @@ class FakeFriendServer {
   }
 
   List<Object> _friendDuties(int me, Map<String, String> query) {
-    final from = query['from'] ?? (throw _wrong);
-    final to = query['to'] ?? (throw _wrong);
+    final from = query['from'] ?? (throw FakeRefusal.wrong);
+    final to = query['to'] ?? (throw FakeRefusal.wrong);
     final ids = query['friendIds']?.split(',').map(int.parse).toSet();
     final rows = _mine(me).where((row) => ids?.contains(row.id) ?? true);
     final days = DateTime.parse(to).difference(DateTime.parse(from)).inDays + 1;
-    if (days < 1 || days > 366 || days * rows.length > 36600) throw _wrong;
+    if (days < 1 || days > 366 || days * rows.length > 36600) {
+      throw FakeRefusal.wrong;
+    }
     return [
       for (final row in rows)
         {
           'friendId': row.id,
-          ..._shared(
-            people[row.other]!,
+          ...shared(
+            people[row.other]!.typeOn,
             _friendshipOf(row.other, me)!.shares,
             visibleFrom: row.visibleFrom,
             from: from,
@@ -622,7 +659,7 @@ class FakeFriendServer {
 
   Object? _updateFriends(int me, Map<String, dynamic> body) {
     final ids = (body['friendIds'] as List).cast<int>().toSet();
-    if (ids.isEmpty) throw _wrong;
+    if (ids.isEmpty) throw FakeRefusal.wrong;
     for (final row in _mine(me)) {
       if (!ids.contains(row.id)) continue;
       row.favorite = body['favorite'] as bool? ?? row.favorite;
@@ -658,7 +695,7 @@ class FakeFriendServer {
 
   Map<String, Object?> _saveGroup(int me, int? id, Map<String, dynamic> body) {
     final name = (body['name'] as String).trim();
-    if (name.isEmpty) throw _wrong;
+    if (name.isEmpty) throw FakeRefusal.wrong;
     final ids = (body['friendIds'] as List).cast<int>();
     final friends = [
       for (final row in _mine(me))
@@ -669,7 +706,7 @@ class FakeFriendServer {
       group = _Group(_next, me, name, friends);
       _groups[group.id] = group;
     } else {
-      group = _groups[id]?.owner == me ? _groups[id]! : throw _gone;
+      group = _groups[id]?.owner == me ? _groups[id]! : throw FakeRefusal.gone;
       group
         ..name = name
         ..friendships = friends;
@@ -678,8 +715,10 @@ class FakeFriendServer {
   }
 
   Object? _saveStart(int me, int id, String? day) {
-    final group = _groups[id]?.owner == me ? _groups[id]! : throw _gone;
-    if (group.gathering == null) throw _conflict;
+    final group = _groups[id]?.owner == me
+        ? _groups[id]!
+        : throw FakeRefusal.gone;
+    if (group.gathering == null) throw FakeRefusal.conflict;
     group.startOn = day;
     return null;
   }
@@ -696,7 +735,7 @@ class FakeFriendServer {
           {
             'id': request.id,
             'name': people[who(request)]!.name,
-            'requestedAt': _isoTime(request.at),
+            'requestedAt': isoTime(request.at),
           },
     ];
     return {
@@ -707,7 +746,7 @@ class FakeFriendServer {
 
   Map<String, Object?> _accept(int me, int id) {
     final request = _requests[id];
-    if (request?.to != me || request!.isDeclined) throw _gone;
+    if (request?.to != me || request!.isDeclined) throw FakeRefusal.gone;
     return {'friendId': connect(people[me]!, people[request.from]!)};
   }
 
@@ -741,8 +780,8 @@ class FakeFriendServer {
       'url':
           'https://www.dutyit.net/'
           '${link.kind.startsWith('DAYS_OFF') ? 'o' : 'f'}/${link.token}',
-      'instantUntil': _isoTime(link.instantUntil),
-      'expiresAt': _isoTime(link.expiresAt),
+      'instantUntil': isoTime(link.instantUntil),
+      'expiresAt': isoTime(link.expiresAt),
     };
   }
 
@@ -752,7 +791,7 @@ class FakeFriendServer {
         link.isClosed ||
         !now().isBefore(link.expiresAt) ||
         (me != null && _hasBlocked(link.owner, me))) {
-      throw _gone;
+      throw FakeRefusal.gone;
     }
     return link;
   }
@@ -767,8 +806,8 @@ class FakeFriendServer {
       'instant': now().isBefore(link.instantUntil),
       'mine': me == owner.id,
       'duties': link.kind == 'ONE' || link.kind == 'MANY'
-          ? _shared(
-              owner,
+          ? shared(
+              owner.typeOn,
               const {'duty': true, 'daysOff': true, 'sleep': false},
               visibleFrom: today,
               from: today,
@@ -783,12 +822,12 @@ class FakeFriendServer {
         .where((link) => link.token == token)
         .firstOrNull
         ?.owner;
-    if (owner == null) throw _gone;
-    if (owner == me) throw _wrong;
+    if (owner == null) throw FakeRefusal.gone;
+    if (owner == me) throw FakeRefusal.wrong;
     if (_friendshipOf(me, owner) case final known?) return known.id;
     final link = _openLink(me, token);
-    if (link.kind.startsWith('DAYS_OFF')) throw _gone;
-    if (_hasBlocked(me, owner)) throw _conflict;
+    if (link.kind.startsWith('DAYS_OFF')) throw FakeRefusal.gone;
+    if (_hasBlocked(me, owner)) throw FakeRefusal.conflict;
     if (!now().isBefore(link.instantUntil)) {
       if (!_requests.values.any((r) => r.from == me && r.to == owner)) {
         request(people[me]!, people[owner]!);
@@ -803,7 +842,7 @@ class FakeFriendServer {
 
   Map<String, Object?> _createRoom(int me, Map<String, dynamic> body) {
     final name = (body['name'] as String).trim();
-    if (name.isEmpty) throw _wrong;
+    if (name.isEmpty) throw FakeRefusal.wrong;
     for (final room in _rooms.values) {
       if (room.host == me && !room.isCompleted) room.isClosed = true;
     }
@@ -837,11 +876,11 @@ class FakeFriendServer {
                 (viewer == null || !_hasBlocked(room.host, viewer)),
           )
           .firstOrNull ??
-      (throw _gone);
+      (throw FakeRefusal.gone);
 
   _Room _roomOf(int me, int id) {
     final room = _rooms[id];
-    if (room == null || !room.members.containsValue(me)) throw _gone;
+    if (room == null || !room.members.containsValue(me)) throw FakeRefusal.gone;
     return room;
   }
 
@@ -851,7 +890,7 @@ class FakeFriendServer {
     'status': _roomStatus(room),
     'code': room.code,
     'url': 'https://www.dutyit.net/r/${room.token}',
-    'expiresAt': _isoTime(room.expiresAt),
+    'expiresAt': isoTime(room.expiresAt),
     'hosting': room.host == me,
     'members': [
       for (final MapEntry(key: id, value: person) in room.members.entries)
@@ -879,18 +918,18 @@ class FakeFriendServer {
     ],
     'memberCount': room.members.length,
     'joined': room.members.containsValue(me),
-    'expiresAt': _isoTime(room.expiresAt),
+    'expiresAt': isoTime(room.expiresAt),
   };
 
   Map<String, Object?> _findRoom(int me, Object? code) {
     if ((_tries[me] ?? 0) >= 5) {
-      throw const _Refusal(429, 'TOO_MANY_ATTEMPTS');
+      throw const FakeRefusal(429, 'TOO_MANY_ATTEMPTS');
     }
     try {
       final room = _openRoom(code: code! as String, viewer: me);
       _tries.remove(me);
       return _roomPreview(room, me);
-    } on _Refusal {
+    } on FakeRefusal {
       _tries[me] = (_tries[me] ?? 0) + 1;
       rethrow;
     }
@@ -899,11 +938,11 @@ class FakeFriendServer {
   Map<String, Object?> _join(int me, String token) {
     final room =
         _rooms.values.where((room) => room.token == token).firstOrNull ??
-        (throw _gone);
+        (throw FakeRefusal.gone);
     if (!room.members.containsValue(me)) {
       _openRoom(token: token, viewer: me);
       if (_hasBlocked(me, room.host) || room.members.length >= 50) {
-        throw _conflict;
+        throw FakeRefusal.conflict;
       }
       room.members[_next] = me;
     }
@@ -920,10 +959,10 @@ class FakeFriendServer {
 
   Map<String, Object?> _complete(int me, int roomId, Set<int> seen) {
     final room = _rooms[roomId];
-    if (room == null || room.host != me) throw _gone;
+    if (room == null || room.host != me) throw FakeRefusal.gone;
     if (_roomStatus(room) == 'OPEN') {
       if (!room.members.keys.every(seen.contains) || room.members.length < 2) {
-        throw _conflict;
+        throw FakeRefusal.conflict;
       }
       final here = room.members.values.toList();
       for (final a in here) {
@@ -951,7 +990,7 @@ class FakeFriendServer {
       }
       room.isCompleted = true;
     }
-    if (!room.isCompleted) throw _gone;
+    if (!room.isCompleted) throw FakeRefusal.gone;
     return _roomValue(room, me);
   }
 
@@ -964,7 +1003,7 @@ class FakeFriendServer {
 
   Map<String, Object?> _rename(int me, String name) {
     final tidy = name.trim();
-    if (tidy.isEmpty || tidy.length > 20) throw _wrong;
+    if (tidy.isEmpty || tidy.length > 20) throw FakeRefusal.wrong;
     people[me]!
       ..name = tidy
       ..hasChosen = true;
@@ -979,7 +1018,7 @@ class FakeFriendServer {
         when request.to == me) {
       return request.from;
     }
-    throw _gone;
+    throw FakeRefusal.gone;
   }
 
   // ---------- Meeting ----------
@@ -1034,19 +1073,21 @@ class FakeFriendServer {
   ) {
     final today = isoDay(now());
     final last = '${int.parse(today.substring(0, 4)) + 1}${today.substring(4)}';
-    if (day.compareTo(today) < 0 || day.compareTo(last) > 0) throw _wrong;
+    if (day.compareTo(today) < 0 || day.compareTo(last) > 0) {
+      throw FakeRefusal.wrong;
+    }
     final from = body['freeFromMinute'] as int?;
     final until = body['freeUntilMinute'] as int?;
     bool fits(int? minute) => minute == null || (minute >= 0 && minute < 1440);
     if (!fits(from) || !fits(until) || (until ?? 1440) <= (from ?? 0)) {
-      throw _wrong;
+      throw FakeRefusal.wrong;
     }
     final ids = (body['friendIds'] as List).cast<int>().toSet();
     final friends = [
       for (final row in _mine(me))
         if (ids.contains(row.id)) row.id,
     ];
-    if (friends.isEmpty) throw _conflict;
+    if (friends.isEmpty) throw FakeRefusal.conflict;
     var meetup = _meetups
         .where((meetup) => meetup.host == me && meetup.day == day)
         .firstOrNull;
@@ -1071,7 +1112,7 @@ class FakeFriendServer {
         return null;
       }
     }
-    throw _gone;
+    throw FakeRefusal.gone;
   }
 
   // ---------- The roster without the app ----------

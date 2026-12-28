@@ -88,16 +88,19 @@ class ApiClient extends GetConnect {
   static bool _signsIn(Uri url) =>
       url.path.contains('/v1/auth/') || url.path.contains('/v2/auth/');
 
-  /// Friends, their groups and rooms, and meeting them.
+  /// Friends, their groups and rooms, meeting them, and the ward.
   static final _friendPath = RegExp(
-    '/v1/(friend|meetups|my-profile|user-blocks|duty-link)',
+    '/v1/(friend|meetups|my-profile|user-blocks|duty-link|ward)',
   );
 
   // Public browsing and view counts still work when login is unavailable.
   // All other mutations, and the member's private lists, need a bearer.
   static bool _requiresAccount(String method, Uri url) {
     final path = url.path;
-    if (method.toLowerCase() != 'get') return !path.contains('/v1/views/');
+    if (method.toLowerCase() != 'get') {
+      // Whoever was given the code of a ward may look at it.
+      return !path.contains('/v1/views/') && !path.endsWith('/v1/wards/find');
+    }
     return path.endsWith('/v1/users/me') ||
         path.endsWith('/v1/companies/bookmarked') ||
         path.endsWith('/v1/volunteer-bookmarks') ||
