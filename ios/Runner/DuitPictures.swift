@@ -3,6 +3,7 @@ import Flutter
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
+import Vision
 import VisionKit
 
 /// Lets people pick pictures of the roster they have now, or take one, over
@@ -34,6 +35,8 @@ final class DuitPictures: NSObject {
     case "forget":
       picked = []
       result(nil)
+    case "readText":
+      readText(call.arguments, result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -87,12 +90,81 @@ final class DuitPictures: NSObject {
     }
   }
 
+  /// Answers what is written on a picture that the app has laid straight. Null where the phone
+  /// cannot read Korean.
+  private func readText(_ arguments: Any?, _ result: @escaping FlutterResult) {
+    guard let picture = (arguments as? [String: Any]).flatMap(DuitText.picture(from:)) else {
+      return result(nil)
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let lines = DuitText.lines(on: picture)
+      DispatchQueue.main.async { result(lines?.map(\.value)) }
+    }
+  }
+
   private static var frontmost: UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     var screen = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
     while let next = screen?.presentedViewController { screen = next }
     return screen
+  }
+}
+
+/// Reads the names beside the rows of a roster. The phone does that itself: neither the picture nor
+/// a name on it goes anywhere.
+enum DuitText {
+  struct Line: Equatable {
+    let text: String
+    /// In pixels from the top left.
+    let box: CGRect
+    let isSure: Bool
+
+    var value: [String: Any] {
+      [
+        "text": text, "left": box.minX, "top": box.minY, "right": box.maxX, "bottom": box.maxY,
+        "sure": isSure,
+      ]
+    }
+  }
+
+  static func picture(from arguments: [String: Any]) -> CGImage? {
+    guard let pixels = (arguments["pixels"] as? FlutterStandardTypedData)?.data,
+      let width = arguments["width"] as? Int, let height = arguments["height"] as? Int,
+      width > 0, height > 0, pixels.count == width * height * 4,
+      let provider = CGDataProvider(data: pixels as CFData)
+    else { return nil }
+    return CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+  }
+
+  /// Null where the phone does not know Korean, as before iOS 16.
+  static func lines(on picture: CGImage) -> [Line]? {
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    guard (try? request.supportedRecognitionLanguages())?.contains("ko-KR") == true else {
+      return nil
+    }
+    request.recognitionLanguages = ["ko-KR", "en-US"]
+    // Names are in no dictionary: correcting them makes words of them.
+    request.usesLanguageCorrection = false
+    guard (try? VNImageRequestHandler(cgImage: picture).perform([request])) != nil else {
+      return nil
+    }
+    let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
+    return (request.results ?? []).compactMap { found in
+      guard let best = found.topCandidates(1).first else { return nil }
+      let box = found.boundingBox
+      return Line(
+        text: best.string,
+        box: CGRect(
+          x: box.minX * width, y: (1 - box.maxY) * height, width: box.width * width,
+          height: box.height * height),
+        isSure: best.confidence > 0.4)
+    }
   }
 }
 

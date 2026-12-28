@@ -4,11 +4,13 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
+import 'package:duty_it/app/core/duty/capture/table_names.dart';
 import 'package:duty_it/app/core/duty/capture/ward_table.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/services/duty/capture_service.dart';
 import 'package:duty_it/app/services/duty/picture_picker.dart';
 import 'package:duty_it/app/services/duty/sign_memory.dart';
+import 'package:duty_it/app/services/duty/text_reader.dart';
 
 /// Picks as many pictures as [picks] says, one entry for each time it is asked.
 /// Each picture is nothing but its number.
@@ -103,6 +105,17 @@ class FakeCaptures implements CaptureService {
     required List<CaptureMeaning> meanings,
     required DateTime now,
   }) async => tables.elementAtOrNull(encoded.single);
+}
+
+/// Finds [texts] on whatever picture it is given. Null for a phone that cannot
+/// read.
+class FakeTexts implements TextReader {
+  FakeTexts([this.texts]);
+
+  List<FoundText>? texts;
+
+  @override
+  Future<List<FoundText>?> read(CaptureImage picture) async => texts;
 }
 
 /// Remembers signs for as long as the test takes.
