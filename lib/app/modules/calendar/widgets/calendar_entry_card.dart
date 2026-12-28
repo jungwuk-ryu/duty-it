@@ -264,6 +264,11 @@ String entryDetailText(CalendarEntry entry) {
         job.closeLabel,
     ],
     CalendarEntryType.jobDeadline => const <String>[],
+    // Which of the days is theirs, nobody but the place can tell.
+    CalendarEntryType.application => [
+      if (entry.dayCount > 1) '${_date(at)} ~ ${_date(entry.endDate)}',
+      ?entry.note,
+    ],
   };
   final host = event?.host.name;
   final who = job?.companyName ?? (host == '?' ? null : host);

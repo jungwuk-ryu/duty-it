@@ -39,7 +39,7 @@ class CalendarLayers {
     CalendarEntryType.recruitmentStart ||
     CalendarEntryType.recruitmentEnd => recruitment,
     CalendarEntryType.jobDeadline || CalendarEntryType.jobPosted => jobs,
-    CalendarEntryType.device => true,
+    CalendarEntryType.application || CalendarEntryType.device => true,
   };
 }
 

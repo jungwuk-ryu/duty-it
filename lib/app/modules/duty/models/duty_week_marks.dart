@@ -84,13 +84,19 @@ class DutyWeekMarks {
   }
 
   static int _byWeight(CalendarChip a, CalendarChip b) {
-    final isOwn = a.type == CalendarEntryType.device;
-    if (isOwn != (b.type == CalendarEntryType.device)) return isOwn ? -1 : 1;
+    final byOwner = _rank(a.type).compareTo(_rank(b.type));
+    if (byOwner != 0) return byOwner;
     final byLength = b.dayCount.compareTo(a.dayCount);
     if (byLength != 0) return byLength;
     final byType = a.type.index.compareTo(b.type.index);
     return byType != 0 ? byType : a.time.compareTo(b.time);
   }
+
+  static int _rank(CalendarEntryType type) => switch (type) {
+    CalendarEntryType.application => 0,
+    CalendarEntryType.device => 1,
+    _ => 2,
+  };
 
   /// The names of each line, from left to right.
   final List<List<DutyWeekMark>> rows;

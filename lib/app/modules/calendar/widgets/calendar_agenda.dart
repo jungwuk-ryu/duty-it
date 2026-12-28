@@ -124,8 +124,7 @@ class CalendarAgenda extends StatelessWidget {
         action: '모두 보기',
         onPressed: calendar.showAllLayers,
       );
-    } else if (data.failed &&
-        controller.entries.every((e) => e.type == CalendarEntryType.device)) {
+    } else if (data.failed && controller.entries.every((e) => e.type.isOwn)) {
       child = _Notice(
         title: '일정을 불러오지 못했어요',
         message: '연결을 확인하고 다시 시도해 주세요.',

@@ -897,7 +897,7 @@ class _Name extends StatelessWidget {
     final ink = colors.toneInk(tone);
     final style = TextStyle(
       fontFamily: FontFamily.pretendard,
-      color: isPast ? colors.muted : colors.toneText(tone),
+      color: isPast ? colors.toneQuiet(tone) : colors.toneText(tone),
       fontSize: 10.5,
       fontWeight: FontWeight.w700,
       letterSpacing: -.45,
@@ -930,7 +930,7 @@ class _Name extends StatelessWidget {
             child: Text(
               '+$more',
               textScaler: scaler,
-              style: style.copyWith(color: colors.muted),
+              style: style.copyWith(color: colors.toneQuiet(tone)),
             ),
           )
         : null;

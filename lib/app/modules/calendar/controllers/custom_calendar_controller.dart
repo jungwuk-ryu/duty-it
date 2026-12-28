@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -52,7 +53,9 @@ class CustomCalendarController {
   /// cache has already filled the month.
   bool get isLoading {
     final loaded = data.value;
-    return loaded == null || (!loaded.settled && entries.isEmpty);
+    return loaded == null ||
+        (!loaded.settled &&
+            entries.every((e) => e.type == CalendarEntryType.application));
   }
 
   DateTime get selectedDay => _calendar.selectedDayIn(calendarMonth);
@@ -115,6 +118,11 @@ class CustomCalendarController {
       _settings.calendarEventDays.rxValue.listen((_) => _rebuild()),
       _settings.calendarRecruitment.rxValue.listen((_) => _rebuild()),
       _calendar.selectedDayChanges.listen((_) => expanded.clear()),
+      if (CandidacyBook.current case final book?) ...[
+        book.candidacies.listen((_) => _rebuild()),
+        book.postings.listen((_) => _rebuild()),
+        book.examNumbers.listen((_) => _rebuild()),
+      ],
     ]);
   }
 
@@ -142,16 +150,50 @@ class CustomCalendarController {
     });
   }
 
+  static List<CalendarEntry> _applications() {
+    final book = CandidacyBook.current;
+    if (book == null) return const [];
+    return [
+      for (final MapEntry(key: id, value: candidacy)
+          in book.candidacies.value.entries)
+        ...CalendarEntry.forCandidacy(
+          candidacy,
+          name: book.nameOf(id),
+          place: book.shortNameOf(id),
+          deadline: book.deadlineOf(id),
+          note: [
+            if (book.examNumbers.value[id] case final number?) '수험번호 $number',
+            ?book.titleOf(id),
+          ].join(' · '),
+        ),
+    ];
+  }
+
   void _rebuild() {
     final loaded = data.value;
     _repeated = _repeats?.call(loaded?.deviceEvents ?? const []) ?? const {};
-    final all = [
-      if (loaded != null)
-        for (final entry in _calendar.entriesFor(loaded))
-          if (!_repeated.contains(entry.deviceEventId)) entry,
-    ];
     final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
     final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
+    final applications = [
+      for (final entry in _applications())
+        if (!entry.startDay.isAfter(last) && !entry.endDay.isBefore(first))
+          entry,
+    ];
+    // Whoever is getting ready to apply has that day marked as theirs.
+    final deadlines = {
+      for (final entry in applications)
+        if (entry.application case (:final posting, step: null, place: _))
+          posting,
+    };
+    final all = [
+      ...applications,
+      if (loaded != null)
+        for (final entry in _calendar.entriesFor(loaded))
+          if (!_repeated.contains(entry.deviceEventId) &&
+              !(entry.type == CalendarEntryType.jobDeadline &&
+                  deadlines.contains(entry.job?.id)))
+            entry,
+    ];
     final days = <DateTime, List<CalendarEntry>>{};
     for (final entry in all) {
       var day = entry.startDay.isBefore(first) ? first : entry.startDay;

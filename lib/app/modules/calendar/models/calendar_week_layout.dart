@@ -29,7 +29,8 @@ class CalendarChip {
 
   /// The month's marks for [entries]. A single posting goes by its company,
   /// which is shorter and better known than its title; several are counted
-  /// as deadlines or as new postings.
+  /// as deadlines or as new postings. What follows from an application goes by
+  /// what it is, and by the place as well where it runs over several days.
   static List<CalendarChip> forEntries(Iterable<CalendarEntry> entries) {
     final chips = <CalendarChip>[];
     final jobs = <(DateTime, CalendarEntryType), List<CalendarEntry>>{};
@@ -41,7 +42,13 @@ class CalendarChip {
       chips.add(
         CalendarChip(
           type: entry.type,
-          label: entry.title,
+          label: switch (entry.application) {
+            (:final step, :final place, posting: _) => [
+              if (entry.dayCount > 1 && place.isNotEmpty) place,
+              step?.shortLabel ?? '마감',
+            ].join(' '),
+            null => entry.title,
+          },
           firstDay: entry.startDay,
           lastDay: entry.lastDrawnDay,
           time: entry.startDate,
