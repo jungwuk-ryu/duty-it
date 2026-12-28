@@ -19,10 +19,19 @@ import io.flutter.plugin.common.MethodChannel
 internal class WidgetBridge(private val context: Context) : MethodChannel.MethodCallHandler {
     /** Null on a phone that has no room for widgets at all. */
     private val manager: AppWidgetManager? = AppWidgetManager.getInstance(context)
-    private val kinds = mapOf(
-        "schedule" to ComponentName(context, DuitScheduleWidget::class.java),
-        "new_jobs" to ComponentName(context, DuitNewJobsWidget::class.java),
+
+    /** Those of one kind by the size they are added at. */
+    private val kinds: Map<String, Map<String, ComponentName>> = mapOf(
+        "duty" to mapOf(
+            "small" to provider(DuitDutyWidget::class.java),
+            "medium" to provider(DuitDutyWeeksWidget::class.java),
+            "large" to provider(DuitDutyMonthWidget::class.java),
+        ),
+        "schedule" to mapOf("small" to provider(DuitScheduleWidget::class.java)),
+        "new_jobs" to mapOf("small" to provider(DuitNewJobsWidget::class.java)),
     )
+
+    private fun provider(widget: Class<out DuitWidget>) = ComponentName(context, widget)
 
     fun attach(messenger: BinaryMessenger) =
         MethodChannel(messenger, "com.dutyit.app/widgets").setMethodCallHandler(this)
@@ -30,7 +39,7 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "reload" -> {
-                Widgets(context).refresh(hurries = true)
+                Widgets.later(context) { refresh(hurries = true) }
                 result.success(null)
             }
             "jobsSeen" -> {
@@ -41,15 +50,15 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
                             Facility.parse(call.argument("facilities")), at = it,
                         ),
                     )
-                    Widgets(context).refresh(hurries = true)
+                    Widgets.later(context) { refresh(hurries = true) }
                 }
                 result.success(null)
             }
             "installed" -> result.success(
                 manager?.let {
-                    kinds.flatMap { (kind, provider) ->
-                        it.getAppWidgetIds(provider)
-                            .map { id -> mapOf("kind" to kind, "size" to size(it.getAppWidgetOptions(id))) }
+                    kinds.flatMap { (kind, providers) ->
+                        providers.values.flatMap { provider -> it.getAppWidgetIds(provider).asList() }
+                            .map { id -> mapOf("kind" to kind, "size" to size(kind, it.getAppWidgetOptions(id))) }
                     }
                 },
             )
@@ -59,9 +68,12 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
         }
     }
 
-    private fun size(options: Bundle): String {
+    private fun size(kind: String, options: Bundle): String {
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        return if (width >= WidgetViews.WIDE) "medium" else "small"
+        if (kind == "duty") {
+            return DutyViews.size(width, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+        }
+        return if (width >= WidgetDrawing.WIDE) "medium" else "small"
     }
 
     private val canPin: Boolean
@@ -71,7 +83,8 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
     /** Asks the launcher to add a widget; it asks the person. */
     private fun pin(call: MethodCall): Boolean {
         val kind = call.argument<String>("kind")
-        val provider = kinds[kind] ?: return false
+        val providers = kinds[kind] ?: return false
+        val provider = providers[call.argument<String>("size")] ?: providers.values.first()
         if (manager == null || !canPin || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val added = Intent(context, WidgetAdded::class.java)
             .putExtra(WidgetAdded.REGIONS, call.argument<String>("regions"))
@@ -100,7 +113,7 @@ class WidgetAdded : BroadcastReceiver() {
                 Facility.parse(intent.getStringExtra(FACILITIES)) - Facility.OTHER,
             ),
         )
-        Widgets(context).refresh(hurries = true)
+        draws(context) { refresh(hurries = true) }
     }
 
     companion object {

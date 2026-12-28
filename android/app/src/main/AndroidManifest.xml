@@ -79,6 +79,39 @@
 
         <!-- Home-screen widgets. Renaming one takes it off every home screen that has it. -->
         <receiver
+            android:name=".widgets.DuitDutyWidget"
+            android:exported="false"
+            android:label="@string/widget_duty">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DuitDutyWeeksWidget"
+            android:exported="false"
+            android:label="@string/widget_duty_weeks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty_weeks" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DuitDutyMonthWidget"
+            android:exported="false"
+            android:label="@string/widget_duty_month">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty_month" />
+        </receiver>
+        <receiver
             android:name=".widgets.DuitScheduleWidget"
             android:exported="false"
             android:label="@string/widget_schedule">
@@ -109,6 +142,9 @@
         </receiver>
         <receiver
             android:name=".widgets.WidgetAdded"
+            android:exported="false" />
+        <receiver
+            android:name=".widgets.DutyMonthTurned"
             android:exported="false" />
         <service
             android:name=".widgets.WidgetLoadJob"

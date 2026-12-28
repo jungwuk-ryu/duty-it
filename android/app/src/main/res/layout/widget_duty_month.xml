@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:layoutDirection="ltr"
+    android:orientation="vertical"
+    android:paddingLeft="13dp"
+    android:paddingTop="10dp"
+    android:paddingRight="13dp"
+    android:paddingBottom="9dp"
+    tools:ignore="HardcodedText">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="4dp">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/DuitWidget"
+            android:textSize="20dp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/note"
+            style="@style/DuitDuty.Note"
+            android:layout_width="0dp"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="4dp"
+            android:layout_weight="1"
+            android:gravity="end" />
+
+        <ImageView
+            android:id="@+id/previous"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/duty_button"
+            android:contentDescription="이전 달"
+            android:scaleType="center"
+            android:src="@drawable/duty_previous" />
+
+        <ImageView
+            android:id="@+id/next"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/duty_button"
+            android:contentDescription="다음 달"
+            android:scaleType="center"
+            android:src="@drawable/duty_next" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:layout_marginBottom="4dp"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/DuitDuty.Weekday.Sunday"
+            android:text="일" />
+
+        <TextView
+            style="@style/DuitDuty.Weekday"
+            android:text="월" />
+
+        <TextView
+            style="@style/DuitDuty.Weekday"
+            android:text="화" />
+
+        <TextView
+            style="@style/DuitDuty.Weekday"
+            android:text="수" />
+
+        <TextView
+            style="@style/DuitDuty.Weekday"
+            android:text="목" />
+
+        <TextView
+            style="@style/DuitDuty.Weekday"
+            android:text="금" />
+
+        <TextView
+            style="@style/DuitDuty.Weekday.Saturday"
+            android:text="토" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/weeks"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical" />
+
+        <!-- In the middle of a month with nothing in it. -->
+        <LinearLayout
+            android:id="@+id/empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/empty_title"
+                style="@style/DuitWidget"
+                android:textSize="15dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/add"
+                style="@style/DuitWidget"
+                android:layout_height="40dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/duty_add"
+                android:gravity="center"
+                android:paddingLeft="18dp"
+                android:paddingRight="18dp"
+                android:text="근무표 넣기"
+                android:textColor="#FFFFFF"
+                android:textSize="14dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The next duty under the sky of the hour. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/duty_sky_night">
+
+    <ImageView
+        android:id="@+id/orb"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|right"
+        android:importantForAccessibility="no"
+        android:src="@drawable/duty_moon" />
+
+    <LinearLayout
+        android:id="@+id/words"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingTop="14dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="13dp">
+
+        <TextView
+            android:id="@+id/state"
+            style="@style/DuitWidget.Header"
+            android:layout_marginBottom="3dp" />
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/DuitWidget"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/text"
+            style="@style/DuitWidget"
+            android:layout_marginTop="2dp"
+            android:textSize="13sp" />
+
+        <Chronometer
+            android:id="@+id/clock"
+            style="@style/DuitWidget.Figure"
+            android:layout_marginTop="8dp"
+            android:fontFeatureSettings="tnum" />
+
+        <TextView
+            android:id="@+id/figure"
+            style="@style/DuitWidget.Figure"
+            android:layout_marginTop="8dp" />
+
+        <TextView
+            android:id="@+id/caption"
+            style="@style/DuitWidget.Caption"
+            android:layout_marginTop="1dp" />
+    </LinearLayout>
+</FrameLayout>

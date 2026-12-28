@@ -180,4 +180,38 @@ void main() {
       }
     }
   });
+
+  test('Android wears the app\'s colours', () {
+    Map<String, String> read(String folder) => {
+      for (final color
+          in RegExp(r'<color name="(\w+)">#(\w{6})</color>').allMatches(
+            File('android/app/src/main/res/$folder/colors.xml')
+                .readAsStringSync(),
+          ))
+        color[1]!: color[2]!,
+    };
+    final names = [
+      for (final kind in [
+        'day',
+        'evening',
+        'night',
+        'off',
+        'leave',
+        'education',
+      ])
+        for (final part in ['top', 'bottom', 'ink']) 'duty_${kind}_$part',
+      'duty_sunday',
+      'duty_saturday',
+      'duty_outline',
+    ];
+    final light = read('values');
+    // What is not there is the same by night.
+    final dark = {...light, ...read('values-night')};
+    for (final (palette, values) in [
+      (DutyColors.light, light),
+      (DutyColors.dark, dark),
+    ]) {
+      expect(names.map((name) => values[name]), colors(palette));
+    }
+  });
 }

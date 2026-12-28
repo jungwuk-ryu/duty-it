@@ -65,6 +65,6 @@ class MainActivity : FlutterActivity() {
         super.onStop()
         // On the way to the home screen. The phone may have held back an update to save power, and
         // says nothing to a closed app about a new text size.
-        Widgets(applicationContext).refresh()
+        Widgets.later(this) { refresh() }
     }
 }

@@ -178,7 +178,7 @@
     {"name": "dusk", "from": "17:20", "sample": "18:00", "colors": ["1B2460", "463E80", "7D4B73"], "isLight": false}
   ],
   "duty": {
-    "about": "A roster, the file the app makes of it for the widgets, and what each of them reads there. A day in a row is its number, its letter and ! on a holiday; days in brackets are faded, and - joins those that share a bar.",
+    "about": "A roster, the file the app makes of it for the widgets, and what each of them reads there. A day in a row is its number, its letter and ! on a holiday; days in brackets are faded, and - joins those that share a bar. nexts are what Android says in the smaller sizes.",
     "today": "2026-12-28",
     "commuteMinutes": 40,
     "types": [
@@ -272,6 +272,21 @@
       {"now": "2026-12-31T22:59", "title": "오늘은 오프", "detail": "내일 이브닝 15:00", "line": "다음 근무까지", "to": "2027-01-01T15:00"},
       {"now": "2027-01-04T12:00", "title": "오늘은 오프", "detail": "다음 근무 미정", "line": "", "to": null},
       {"now": "2027-03-01T12:00", "title": "다음 근무표를 기다려요", "detail": "나왔으면 눌러서 넣어요", "line": "", "to": null, "isEmpty": true}
+    ],
+    "nexts": [
+      {"now": "2026-12-28T09:00", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "출발까지", "to": "2026-12-28T22:20"},
+      {"now": "2026-12-28T22:09", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "출발까지", "to": "2026-12-28T22:20"},
+      {"now": "2026-12-28T22:10", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "곧", "caption": "나설 시간이에요", "to": null},
+      {"now": "2026-12-28T22:20", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "시작까지", "to": "2026-12-28T23:00"},
+      {"now": "2026-12-28T22:50", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "곧", "caption": "시작해요", "to": null},
+      {"now": "2026-12-28T23:00", "state": "근무 중", "date": "", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "퇴근까지", "to": "2026-12-29T07:00"},
+      {"now": "2026-12-29T06:50", "state": "근무 중", "date": "", "title": "나이트", "text": "23:00 – 07:00", "figure": "곧", "caption": "끝나요", "to": null},
+      {"now": "2026-12-29T07:00", "state": "다음 근무", "date": "12.29 화", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "시작까지", "to": "2026-12-29T23:00"},
+      {"now": "2026-12-30T10:00", "state": "다음 근무", "date": "", "title": "이브닝", "text": "15:00 – 23:00", "figure": "1.1 금", "caption": "", "to": null},
+      {"now": "2026-12-31T14:59", "state": "다음 근무", "date": "", "title": "이브닝", "text": "15:00 – 23:00", "figure": "1.1 금", "caption": "", "to": null},
+      {"now": "2026-12-31T15:00", "state": "다음 근무", "date": "1.1 금", "title": "이브닝", "text": "15:00 – 23:00", "figure": "", "caption": "시작까지", "to": "2027-01-01T15:00"},
+      {"now": "2027-01-04T12:00", "state": "", "date": "", "title": "다음 근무 미정", "text": "근무표가 나왔으면 눌러서 넣어요", "figure": "", "caption": "", "to": null, "adds": true},
+      {"now": "2027-03-01T12:00", "state": "", "date": "", "title": "다음 근무표를 기다려요", "text": "나왔으면 눌러서 넣어요", "figure": "", "caption": "", "to": null, "adds": true}
     ],
     "rings": [
       {"now": "2026-12-28T06:59", "letter": "N", "note": "나이트", "from": null, "to": null},

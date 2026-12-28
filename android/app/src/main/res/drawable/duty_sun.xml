@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sun, cut off where the widget's corner is. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="66dp"
+    android:height="55dp"
+    android:viewportWidth="66"
+    android:viewportHeight="55">
+
+    <path android:pathData="M0.16,55A51,51 0,0 1,66 2.26V33A22,22 0,0 1,44 55Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="35.7"
+                android:centerY="29.58"
+                android:gradientRadius="78.54"
+                android:type="radial">
+                <item android:color="#FFF6D8" android:offset="0" />
+                <item android:color="#FFC95C" android:offset="0.46" />
+                <item android:color="#F09A2B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

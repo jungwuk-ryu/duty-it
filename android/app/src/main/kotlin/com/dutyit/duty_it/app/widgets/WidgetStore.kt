@@ -35,12 +35,18 @@ internal data class WidgetSettings(
 
 /**
  * The files the app and its widgets share, in a folder that stays out of backups. None holds a
- * login, or anything that leads to one. `home_widget_platform.dart` writes the first two.
+ * login, or anything that leads to one. `home_widget_platform.dart` writes those from the app.
  */
 internal class WidgetStore(private val directory: File) {
     private enum class Name(val file: String) {
         /** Written by the app: the bookmarks to count down to. */
         SCHEDULE("schedule"),
+
+        /** Written by the app: the roster, and what to say of it when. */
+        DUTY("duty"),
+
+        /** Which month each roster widget was turned to. */
+        DUTY_PAGES("duty_pages"),
 
         /** Written by the app: the server and what to hide. */
         SETTINGS("settings"),
@@ -83,6 +89,7 @@ internal class WidgetStore(private val directory: File) {
     }
 
     val schedule: Schedule? get() = Schedule.of(read(Name.SCHEDULE))
+    val duty: DutyFile? get() = DutyFile.of(read(Name.DUTY))
     val settings: WidgetSettings? get() = WidgetSettings.of(read(Name.SETTINGS))
 
     val events: WeekEvents? get() = WeekEvents.of(read(Name.EVENTS))
@@ -111,6 +118,20 @@ internal class WidgetStore(private val directory: File) {
         if (same.any { it.at >= new.at }) return
         val kept = (others + new).sortedByDescending { it.at }.take(MAX_SEEN)
         write(Name.SEEN, JSONObject().put("lists", kept.toJson(JobsSeen::toJson)))
+    }
+
+    /** How many months from now widget [id] is turned to. It comes back at midnight. */
+    fun dutyPage(id: Int, now: Long): Int = read(Name.DUTY_PAGES)?.child("$id")?.let {
+        DutyPage(it.number("offset")?.toInt() ?: 0, it.time("day") ?: 0).offset(now)
+    } ?: 0
+
+    fun turnDutyPage(id: Int, offset: Int, now: Long): Boolean = synchronized(lock) {
+        val pages = read(Name.DUTY_PAGES) ?: JSONObject()
+        // Those of days gone by, and of widgets since removed, count for nothing.
+        val today = SeoulTime.isoDate(now)
+        pages.keys().asSequence().toList().filter { pages.child(it)?.text("day") != today }
+            .forEach(pages::remove)
+        write(Name.DUTY_PAGES, pages.put("$id", JSONObject().put("offset", offset).put("day", today)))
     }
 
     // The widgets on the home screen.

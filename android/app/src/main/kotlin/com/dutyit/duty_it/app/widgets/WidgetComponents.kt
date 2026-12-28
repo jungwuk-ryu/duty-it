@@ -1,5 +1,6 @@
 package com.dutyit.app.widgets
 
+import android.app.PendingIntent
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.appwidget.AppWidgetManager
@@ -32,21 +33,63 @@ class DuitNewJobsWidget : DuitWidget() {
     }
 }
 
+// 내 근무: the roster, in three to choose from. They show the same at the same size. Renaming one of
+// these classes takes the widget off every home screen that has it.
+
+/** 다음 근무: how long it is until the next duty. */
+class DuitDutyWidget : DuitWidget()
+
+/** 2주 근무표: this week and the next. */
+class DuitDutyWeeksWidget : DuitWidget()
+
+/** 한 달 근무표: a month, and the way to those beside it. */
+class DuitDutyMonthWidget : DuitWidget()
+
 abstract class DuitWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
-        Widgets(context).refresh()
+        draws(context) { refresh() }
 
     override fun onAppWidgetOptionsChanged(
         context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
-    ) = Widgets(context).refresh()
+    ) = draws(context) { refresh() }
 
     /** Stops what the last widget needed. */
-    override fun onDeleted(context: Context, ids: IntArray) = Widgets(context).refresh()
+    override fun onDeleted(context: Context, ids: IntArray) = draws(context) { refresh() }
 }
 
-/** Draws the widgets at midnight, when a date passes, and when the clock is set. */
+/** Lets the system know that the app is still at it until [work] is done. */
+internal fun BroadcastReceiver.draws(context: Context, work: Widgets.() -> Unit) {
+    val broadcast: BroadcastReceiver.PendingResult? = goAsync()
+    Widgets.later(context, then = { broadcast?.finish() }, work = work)
+}
+
+/** Draws the widgets at midnight, when a date or a duty passes, and when the clock is set. */
 class WidgetClock : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Widgets(context).refresh()
+    override fun onReceive(context: Context, intent: Intent) = draws(context) { refresh() }
+}
+
+/** Turns a roster widget to the month before or after. */
+class DutyMonthTurned : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        draws(context) { turn(id, intent.getIntExtra(OFFSET, 0)) }
+    }
+
+    companion object {
+        private const val OFFSET = "offset"
+
+        /** For [button] of widget [id], to show the month [offset] months from now. */
+        internal fun intent(context: Context, id: Int, button: Int, offset: Int): PendingIntent =
+            PendingIntent.getBroadcast(
+                context, id,
+                // Extras do not tell one intent from another; the button's name does.
+                Intent(context.resources.getResourceEntryName(button), null, context, DutyMonthTurned::class.java)
+                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra(OFFSET, offset),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+    }
 }
 
 /** Loads what the widgets lack, once there is a network. */
@@ -59,7 +102,7 @@ class WidgetLoadJob : JobService() {
                 isRunning = false
                 jobFinished(params, !isDone)
                 // If there is more to load after all, it was asked for meanwhile.
-                Widgets(applicationContext).refresh(hurries = isDone)
+                Widgets.later(applicationContext) { refresh(hurries = isDone) }
             }
         }
         return true
@@ -69,7 +112,8 @@ class WidgetLoadJob : JobService() {
     override fun onStopJob(params: JobParameters): Boolean = true
 
     companion object {
-        /** Read and written on the main thread. */
+        /** Written on the main thread. */
+        @Volatile
         internal var isRunning = false
             private set
     }

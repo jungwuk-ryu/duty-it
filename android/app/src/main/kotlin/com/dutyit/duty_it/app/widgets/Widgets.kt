@@ -1,5 +1,6 @@
 package com.dutyit.app.widgets
 
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
@@ -9,7 +10,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
 import android.widget.RemoteViews
 
 /** The widgets on the home screen: draws them, and sees that they are drawn again in time. */
@@ -25,6 +29,15 @@ internal class Widgets(private val context: Context) {
     private val scheduleIds get() = ids(DuitScheduleWidget::class.java)
     private val newJobsIds get() = ids(DuitNewJobsWidget::class.java)
 
+    /** Each with the size it is drawn for until it is placed. */
+    private val dutyIds: List<Pair<Int, Pair<Int, Int>>>
+        get() = DUTY_SIZES.flatMap { (provider, size) -> ids(provider).map { it to size } }
+
+    /** Whether alarms come while the app is closed. A person may rule that out to save the battery. */
+    private val isTimely: Boolean
+        get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
+            context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted != true
+
     /** What a new-postings widget follows; until told, the app's regions and hospitals. */
     fun conditions(id: Int): JobConditions =
         store.chosen(id) ?: JobConditions(store.settings?.jobRegions.orEmpty(), setOf(Facility.HOSPITAL))
@@ -38,6 +51,9 @@ internal class Widgets(private val context: Context) {
     /** Draws them, and loads what they lack; without delay if the person is here to see it. */
     fun refresh(hurries: Boolean = false, now: Long = System.currentTimeMillis()) {
         val (scheduleIds, newJobsIds) = scheduleIds to newJobsIds
+        val dutyIds = dutyIds
+        val roster = if (dutyIds.isEmpty()) null else store.duty
+        drawDuties(dutyIds, roster, now)
         if (scheduleIds.isNotEmpty()) {
             val face = scheduleFace(now)
             for (id in scheduleIds) draw(id) { WidgetViews(context).schedule(face, it) }
@@ -47,8 +63,20 @@ internal class Widgets(private val context: Context) {
             val face = newJobsFace(conditions(id), now)
             draw(id) { WidgetViews(context).newJobs(face, it) }
         }
-        setAlarm(now, scheduleIds, newJobsIds)
+        val rosterChanges = if (dutyIds.isEmpty()) null else rosterChanges(roster, now)
+        setAlarm(now, scheduleIds, newJobsIds, rosterChanges)
         if (needsLoad(now)) startLoad(hurries)
+    }
+
+    private fun drawDuties(ids: List<Pair<Int, Pair<Int, Int>>>, roster: DutyFile?, now: Long) {
+        val views = DutyViews(context, roster, now, isTimely)
+        for ((id, size) in ids) draw(id) { views.draw(id, store.dutyPage(id, now), it, size) }
+    }
+
+    /** Turns roster widget [id], and no other, to the month [offset] months from now. */
+    fun turn(id: Int, offset: Int, now: Long = System.currentTimeMillis()) {
+        store.turnDutyPage(id, offset, now)
+        drawDuties(dutyIds.filter { it.first == id }, store.duty, now)
     }
 
     private fun draw(id: Int, views: (Bundle) -> RemoteViews) {
@@ -96,16 +124,24 @@ internal class Widgets(private val context: Context) {
 
     // When to draw again.
 
-    /** The next moment something changes: midnight, a deadline, or a time to load. */
-    private fun setAlarm(now: Long, scheduleIds: IntArray, newJobsIds: IntArray) {
+    /** When the next duty is told in other words, and when the sky behind it changes. */
+    private fun rosterChanges(roster: DutyFile?, now: Long): List<Long> =
+        roster?.changes.orEmpty() + listOfNotNull(DutySky.nextChange(now))
+
+    /**
+     * The next moment something changes: midnight, a deadline, a duty, or a time to load. Without a
+     * roster widget there are no [rosterChanges].
+     */
+    private fun setAlarm(now: Long, scheduleIds: IntArray, newJobsIds: IntArray, rosterChanges: List<Long>?) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val alarm = PendingIntent.getBroadcast(
             context, 0, Intent(context, WidgetClock::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (scheduleIds.isEmpty() && newJobsIds.isEmpty()) return alarms.cancel(alarm)
+        if (scheduleIds.isEmpty() && newJobsIds.isEmpty() && rosterChanges == null) return alarms.cancel(alarm)
 
         val moments = mutableListOf(SeoulTime.midnight(now, 1))
+        moments += rosterChanges.orEmpty()
         if (scheduleIds.isNotEmpty()) {
             moments += store.schedule?.changes.orEmpty() + store.events?.changes.orEmpty() +
                 loader.eventsAt(now)
@@ -120,7 +156,28 @@ internal class Widgets(private val context: Context) {
         /** "DUIT", so as not to meet the numbers plugins give their jobs. */
         private const val LOAD_JOB = 0x44554954
 
+        private val DUTY_SIZES = mapOf(
+            DuitDutyWidget::class.java to (150 to 150),
+            DuitDutyWeeksWidget::class.java to (320 to 170),
+            DuitDutyMonthWidget::class.java to (320 to 340),
+        )
+
         /** The shortest the system allows. */
         private const val ALARM_WINDOW = 10 * SeoulTime.MINUTE
+
+        /** All days of a month take too long to draw for the thread that the app itself is drawn on. */
+        private val drawing by lazy { Handler(HandlerThread("duit-widget-drawing").apply { start() }.looper) }
+
+        /** Does [work] once what was asked for before is drawn, and [then] says that it is done. */
+        fun later(context: Context, then: () -> Unit = {}, work: Widgets.() -> Unit) {
+            val widgets = Widgets(context.applicationContext)
+            drawing.post {
+                try {
+                    widgets.work()
+                } finally {
+                    then()
+                }
+            }
+        }
     }
 }

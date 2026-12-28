@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the launcher shows the widget before it is added. Made up. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/duty_sky_night">
+
+    <ImageView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|right"
+        android:importantForAccessibility="no"
+        android:src="@drawable/duty_moon_small" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingTop="14dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="13dp">
+
+        <TextView
+            style="@style/DuitWidget.Header"
+            android:layout_marginBottom="3dp"
+            android:text="다음 근무 · 12.18 금"
+            android:textColor="#DBFFFFFF" />
+
+        <TextView
+            style="@style/DuitWidget"
+            android:text="나이트"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/DuitWidget"
+            android:layout_marginTop="2dp"
+            android:text="23:00 – 07:00"
+            android:textColor="#DBFFFFFF"
+            android:textSize="13sp" />
+
+        <TextView
+            style="@style/DuitWidget.Figure"
+            android:layout_marginTop="8dp"
+            android:text="3:20:00"
+            android:textColor="#FFFFFF"
+            android:textSize="28dp" />
+
+        <TextView
+            style="@style/DuitWidget.Caption"
+            android:layout_marginTop="1dp"
+            android:text="시작까지"
+            android:textColor="#DBFFFFFF" />
+    </LinearLayout>
+</FrameLayout>

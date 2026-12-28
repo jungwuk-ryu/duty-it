@@ -4,4 +4,27 @@
     <color name="widget_text">#F3F4F6</color>
     <color name="widget_muted">#B5B1AE</color>
     <color name="widget_accent">#FF9286</color>
+
+    <color name="duty_day_top">#4A3A12</color>
+    <color name="duty_day_bottom">#5E4612</color>
+    <color name="duty_day_ink">#FFD675</color>
+    <color name="duty_evening_top">#4D2219</color>
+    <color name="duty_evening_bottom">#61281C</color>
+    <color name="duty_evening_ink">#FFAD98</color>
+    <color name="duty_night_top">#555BF0</color>
+    <color name="duty_night_bottom">#363CC4</color>
+    <color name="duty_off_top">#123A31</color>
+    <color name="duty_off_bottom">#164638</color>
+    <color name="duty_off_ink">#74E6C6</color>
+    <color name="duty_leave_top">#16304F</color>
+    <color name="duty_leave_bottom">#1A3A63</color>
+    <color name="duty_leave_ink">#9CC4FF</color>
+    <color name="duty_education_top">#272B34</color>
+    <color name="duty_education_bottom">#2F343F</color>
+    <color name="duty_education_ink">#CBD1DC</color>
+    <color name="duty_outline">#454852</color>
+    <color name="duty_sunday">#FF7A7D</color>
+    <color name="duty_saturday">#7FA8FF</color>
+    <color name="duty_button">#2C2C30</color>
+    <color name="duty_veil">#991C1C1E</color>
 </resources>

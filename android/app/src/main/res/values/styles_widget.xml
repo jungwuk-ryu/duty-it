@@ -39,6 +39,59 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- The roster's days. How large they are follows from the widget, not from the text size. -->
+    <style name="DuitDuty.Date" parent="DuitWidget">
+        <item name="android:layout_height">14dp</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">21dp</item>
+        <item name="android:textSize">11dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DuitDuty.Date.Red">
+        <item name="android:textColor">@color/duty_sunday</item>
+    </style>
+
+    <style name="DuitDuty.Date.Saturday">
+        <item name="android:textColor">@color/duty_saturday</item>
+    </style>
+
+    <style name="DuitDuty.Date.Today">
+        <item name="android:background">@drawable/duty_today</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <style name="DuitDuty.Letter" parent="DuitWidget">
+        <item name="android:layout_gravity">center</item>
+        <item name="android:ellipsize">none</item>
+        <item name="android:textSize">12dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DuitDuty.Note" parent="DuitWidget">
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize">13dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DuitDuty.Weekday" parent="DuitWidget">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize">11dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DuitDuty.Weekday.Sunday">
+        <item name="android:textColor">@color/duty_sunday</item>
+    </style>
+
+    <style name="DuitDuty.Weekday.Saturday">
+        <item name="android:textColor">@color/duty_saturday</item>
+    </style>
+
     <!-- The settings of 새 공고. -->
     <style name="WidgetSettings" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/widget_accent</item>

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The app names these three when it explains how to add one. -->
+    <string name="widget_duty">다음 근무</string>
+    <string name="widget_duty_about">다음 근무까지 얼마나 남았는지 보여요.</string>
+    <string name="widget_duty_weeks">2주 근무표</string>
+    <string name="widget_duty_weeks_about">이번 주와 다음 주 근무를 보여요. 줄이면 7일, 늘리면 한 달이 보여요.</string>
+    <string name="widget_duty_month">한 달 근무표</string>
+    <string name="widget_duty_month_about">한 달 근무표를 보고, 화살표로 다른 달로 넘겨요.</string>
     <string name="widget_schedule">내 일정</string>
     <string name="widget_schedule_about">북마크한 행사와 공고가 며칠 남았는지 보여요.</string>
     <string name="widget_new_jobs">새 공고</string>

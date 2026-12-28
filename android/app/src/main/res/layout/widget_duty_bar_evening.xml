@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The part of a bar one day has. Its colours are the launcher's to choose, light or dark. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/fill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/duty_fill_evening" />
+
+    <TextView
+        android:id="@+id/letter"
+        style="@style/DuitDuty.Letter"
+        android:textColor="@color/duty_evening_ink" />
+</FrameLayout>

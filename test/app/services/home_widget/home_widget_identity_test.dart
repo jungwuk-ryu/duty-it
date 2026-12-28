@@ -33,7 +33,13 @@ void main() {
       'WidgetComponents.kt',
     );
     expect(code, startsWith('package com.dutyit.app.widgets\n'));
-    for (final name in ['DuitScheduleWidget', 'DuitNewJobsWidget']) {
+    for (final name in [
+      'DuitScheduleWidget',
+      'DuitNewJobsWidget',
+      'DuitDutyWidget',
+      'DuitDutyWeeksWidget',
+      'DuitDutyMonthWidget',
+    ]) {
       expect(manifest, contains('android:name=".widgets.$name"'));
       expect(code, contains('\nclass $name : DuitWidget()'));
     }
