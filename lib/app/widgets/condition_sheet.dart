@@ -14,11 +14,15 @@ class ConditionSheet extends StatelessWidget {
     required this.title,
     required this.children,
     this.note,
+    this.leading,
     this.trailing,
+    this.rowCount = 0,
+    this.rowBuilder,
     this.onApply,
     this.applyLabel = '적용하기',
     this.canApply = true,
     this.isBusy = false,
+    this.footer,
   });
 
   static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
@@ -36,8 +40,15 @@ class ConditionSheet extends StatelessWidget {
   /// A line under the title on what the choices bring.
   final String? note;
 
+  /// A picture of what the title names.
+  final Widget? leading;
+
   /// Controls beside the title.
   final Widget? trailing;
+
+  /// More rows under [children] than are worth building at once.
+  final int rowCount;
+  final IndexedWidgetBuilder? rowBuilder;
 
   /// Null while a choice applies itself.
   final VoidCallback? onApply;
@@ -49,6 +60,9 @@ class ConditionSheet extends StatelessWidget {
   /// The button waits for what it started.
   final bool isBusy;
 
+  /// Stays in reach above the button.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -59,54 +73,12 @@ class ConditionSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AppBottomSheetHandle(),
-        Flexible(
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                color: context.colors.text,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -.3,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                          if (note case final note?)
-                            Text(
-                              note,
-                              style: TextStyle(
-                                color: context.colors.muted,
-                                fontSize: 14,
-                                height: 1.45,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    ?trailing,
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ...children,
-              ],
-            ),
+        Flexible(child: _body(context)),
+        if (footer case final footer?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: footer,
           ),
-        ),
         if (onApply case final onApply?)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -120,6 +92,82 @@ class ConditionSheet extends StatelessWidget {
       ],
     ),
   );
+
+  Widget _body(BuildContext context) {
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: leading == null
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            if (leading case final leading?) ...[
+              leading,
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: context.colors.text,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.3,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  if (note case final note?)
+                    Text(
+                      note,
+                      style: TextStyle(
+                        color: context.colors.muted,
+                        fontSize: 14,
+                        height: 1.45,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+        const SizedBox(height: 10),
+        ...children,
+      ],
+    );
+    final rowBuilder = this.rowBuilder;
+    if (rowBuilder == null) {
+      return SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: head,
+      );
+    }
+    return CustomScrollView(
+      primary: false,
+      shrinkWrap: true,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverToBoxAdapter(child: head),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          sliver: SliverList.builder(
+            itemCount: rowCount,
+            itemBuilder: rowBuilder,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// A choice in words, with a line on what it brings.
@@ -127,7 +175,7 @@ class ConditionOption extends StatelessWidget {
   const ConditionOption({
     super.key,
     required this.title,
-    required this.note,
+    this.note,
     required this.isSelected,
     required this.onTap,
     this.isExclusive = true,
@@ -135,7 +183,7 @@ class ConditionOption extends StatelessWidget {
   });
 
   final String title;
-  final String note;
+  final String? note;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -173,14 +221,15 @@ class ConditionOption extends StatelessWidget {
                       height: 1.4,
                     ),
                   ),
-                  Text(
-                    note,
-                    style: TextStyle(
-                      color: colors.muted,
-                      fontSize: 13,
-                      height: 1.45,
+                  if (note case final note?)
+                    Text(
+                      note,
+                      style: TextStyle(
+                        color: colors.muted,
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
