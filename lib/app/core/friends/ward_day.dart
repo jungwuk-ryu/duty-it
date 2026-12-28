@@ -98,6 +98,19 @@ class WardDay {
 
   bool get isEmpty => shifts.isEmpty && off.isEmpty;
 
+  /// Whether the day has gone by at [now].
+  bool isPastAt(DateTime now) =>
+      !now.isBefore(DateTime.utc(day.year, day.month, day.day + 1));
+
+  /// Whether what I had to do on it is over at [now]: a shift ends before the
+  /// day does, or after it.
+  bool isOverAt(DateTime now) => switch (mine) {
+    final mine? when mine.isShift && mine.hasTimes => !now.isBefore(
+      day.add(Duration(minutes: mine.startMinute! + mine.length)),
+    ),
+    _ => isPastAt(now),
+  };
+
   /// The day whose people are at work at [now]. Until seven in the morning
   /// those are the ones who came the evening before.
   static DateTime at(DateTime now) {

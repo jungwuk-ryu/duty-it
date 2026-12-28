@@ -14,22 +14,29 @@ abstract final class WardWords {
   ///
   /// That I am alone is only said of a roster that has everybody in it, and
   /// of a shift: nobody misses company in a course.
-  static String myDay(WardDay day, {required bool isWhole}) =>
-      switch (day.mine) {
-        null => '이날 내 근무는 아직 없어요',
-        final mine when mine.isOff => '나는 쉬는 날이에요',
-        final mine => switch (day.withMe) {
-          []
-              when isWhole &&
-                  day.unknown.isEmpty &&
-                  mine.kind != DutyKind.education =>
-            '${mine.name}${KoreanParticle.topic(mine.name)} 나 혼자예요',
-          [] => '나는 ${mine.name}${KoreanParticle.isA(mine.name)}',
-          final others =>
-            '${FriendWords.names([for (final it in others) it.name])}과 함께 '
-                '${mine.name}${KoreanParticle.isA(mine.name)}',
-        },
-      };
+  static String myDay(
+    WardDay day, {
+    required bool isWhole,
+    required DateTime now,
+  }) {
+    final mine = day.mine;
+    final isOver = day.isOverAt(now);
+    String isA(String noun) =>
+        '$noun${isOver ? KoreanParticle.wasA(noun) : KoreanParticle.isA(noun)}';
+    if (mine == null) return isOver ? '이날 내 근무는 없어요' : '이날 내 근무는 아직 없어요';
+    if (mine.isOff) return '나는 ${isA('쉬는 날')}';
+    return switch (day.withMe) {
+      []
+          when isWhole &&
+              day.unknown.isEmpty &&
+              mine.kind != DutyKind.education =>
+        '${mine.name}${KoreanParticle.topic(mine.name)} ${isA('나 혼자')}',
+      [] => '나는 ${isA(mine.name)}',
+      final others =>
+        '${FriendWords.names([for (final it in others) it.name])}과 함께 '
+            '${isA(mine.name)}',
+    };
+  }
 
   /// `10명이 들어왔어요`, and who is missing.
   static (String, String?) whoIsIn(Ward ward) {

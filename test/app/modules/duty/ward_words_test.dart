@@ -23,6 +23,7 @@ void main() {
     String? typeId, {
     Map<String, String?> others = const {},
     bool isWhole = true,
+    String now = '2026-12-08 12:00',
   }) => WardWords.myDay(
     WardDay.of(day, [
       person(1, '김하린', typeId),
@@ -30,6 +31,7 @@ void main() {
         person(name.hashCode, name, typeId),
     ], me: 1),
     isWhole: isWhole,
+    now: dutyTime(now),
   );
 
   test('says what a day of the ward is to me', () {
@@ -48,6 +50,20 @@ void main() {
     expect(mine('E', others: {'박서윤': null}), '나는 이브닝이에요');
     // Nobody has company in a course.
     expect(mine('T'), '나는 교육이에요');
+  });
+
+  test('speaks of a shift that is over as of one', () {
+    String at(String now, String? typeId, {String? other}) =>
+        mine(typeId, others: {'박서윤': ?other}, now: now);
+    expect(at('2026-12-08 22:59', 'E'), '이브닝은 나 혼자예요');
+    expect(at('2026-12-08 23:00', 'E'), '이브닝은 나 혼자였어요');
+    expect(at('2026-12-09 03:20', 'E', other: 'E'), '박서윤님과 함께 이브닝이었어요');
+    // Those of the night are still there.
+    expect(at('2026-12-09 03:20', 'N', other: 'N'), '박서윤님과 함께 나이트예요');
+    expect(at('2026-12-09 07:00', 'N', other: 'N'), '박서윤님과 함께 나이트였어요');
+    expect(at('2026-12-08 23:59', 'O'), '나는 쉬는 날이에요');
+    expect(at('2026-12-09 00:00', 'O'), '나는 쉬는 날이었어요');
+    expect(at('2026-12-09 00:00', null), '이날 내 근무는 없어요');
   });
 
   Ward ward({

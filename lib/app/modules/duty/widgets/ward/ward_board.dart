@@ -124,7 +124,7 @@ class _Day extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RecordHeadline(WardWords.myDay(day, isWhole: isWhole)),
+        RecordHeadline(WardWords.myDay(day, isWhole: isWhole, now: now)),
         const SizedBox(height: 14),
         for (final (index, (type, name, people, isOn)) in [
           for (final shift in day.shifts)
@@ -134,7 +134,8 @@ class _Day extends StatelessWidget {
               shift.people,
               shift.isOnAt(now, day: day.day),
             ),
-          if (day.off.isNotEmpty) (_off, '쉬어요', day.off, false),
+          if (day.off.isNotEmpty)
+            (_off, day.isPastAt(now) ? '쉬었어요' : '쉬어요', day.off, false),
         ].indexed) ...[
           if (index > 0) const RecordDivider(space: 12),
           _Shift(
