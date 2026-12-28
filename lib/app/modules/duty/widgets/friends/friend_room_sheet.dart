@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/way_in.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -21,7 +22,6 @@ import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
-import 'package:duty_it/app/widgets/qr_view.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -300,7 +300,14 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
           const SizedBox(height: 18),
         ],
         if (_joins) ...[
-          if (widget.token == null) _CodeField(_code),
+          if (widget.token == null)
+            CodeField(
+              controller: _code,
+              length: 4,
+              hint: '0000',
+              keyboardType: TextInputType.number,
+              formatter: FilteringTextInputFormatter.digitsOnly,
+            ),
           if (_problem case final problem?)
             Semantics(
               liveRegion: true,
@@ -369,7 +376,13 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
         ),
       ),
       children: [
-        if (room.isHosting) _WayIn(room),
+        if (room.isHosting)
+          WayIn(
+            code: BigCode(label: '방 번호', code: room.code),
+            codeLabel: '번호로 보기',
+            url: room.url,
+            qrLabel: '방에 들어오는 QR',
+          ),
         Semantics(
           liveRegion: true,
           child: RowsHeading('들어온 사람', count: room.members.length),
@@ -419,166 +432,6 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
     },
     children: const [SizedBox(height: 4)],
   );
-}
-
-/// The four digits, large enough to read while somebody calls them out.
-class _CodeField extends StatelessWidget {
-  const _CodeField(this.controller);
-
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return TextField(
-      controller: controller,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.center,
-      maxLength: 4,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: TextStyle(
-        color: colors.text,
-        fontSize: 34,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 14,
-        fontFeatures: const [FontFeature.tabularFigures()],
-        height: 1.3,
-      ),
-      decoration: dutyFieldDecoration(context, hint: '0000').copyWith(
-        counterText: '',
-        labelText: null,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 14,
-        ),
-      ),
-    );
-  }
-}
-
-/// How others get into my room: the number to be called out, or a code to
-/// scan for those who stand close.
-class _WayIn extends StatefulWidget {
-  const _WayIn(this.room);
-
-  final FriendRoom room;
-
-  @override
-  State<_WayIn> createState() => _WayInState();
-}
-
-class _WayInState extends State<_WayIn> {
-  bool _isThere = false;
-  bool _showsCode = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_look());
-  }
-
-  Future<void> _look() async {
-    final isThere = await Get.find<FriendService>().links.leads(
-      widget.room.url,
-    );
-    if (mounted) setState(() => _isThere = isThere);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final number = _BigCode(widget.room.code);
-    if (!_isThere) return number;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_showsCode)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              color: colors.mutedSurface,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                QrView(widget.room.url, label: '방에 들어오는 QR'),
-                const SizedBox(height: 10),
-                Text(
-                  '휴대폰 카메라로 비추면 들어와요',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: colors.secondaryText,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          number,
-        const SizedBox(height: 8),
-        Center(
-          child: DutyCardButton(
-            icon: _showsCode ? Icons.dialpad_rounded : Icons.qr_code_2_rounded,
-            label: _showsCode ? '번호로 보기' : 'QR로 보기',
-            onTap: () => setState(() => _showsCode = !_showsCode),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The number of an open room, to be called out.
-class _BigCode extends StatelessWidget {
-  const _BigCode(this.code);
-
-  final String code;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Semantics(
-      container: true,
-      label: '방 번호 ${code.split('').join(' ')}',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: colors.mutedSurface,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '방 번호',
-              style: TextStyle(
-                color: colors.secondaryText,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-              ),
-            ),
-            FittedBox(
-              child: Text(
-                code,
-                style: TextStyle(
-                  color: colors.text,
-                  fontSize: 52,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 12,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  height: 1.25,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _FoundRoom extends StatelessWidget {

@@ -2,28 +2,23 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/duty_day.dart';
-import 'package:duty_it/app/core/duty/duty_roster.dart';
-import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/group_pick_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/leave_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/person_months.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/sharing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/time_together_card.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
-import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
@@ -48,10 +43,6 @@ class _FriendSheetState extends State<FriendSheet> {
   final _service = Get.find<FriendService>();
   final _store = Get.find<DutyStore>();
 
-  /// The next month rather than this one.
-  bool _isNext = false;
-  DateTime? _day;
-
   Future<void> _toggleFavorite(Friend friend) async {
     HapticFeedback.selectionClick();
     final result = await _service.setFavorite(
@@ -67,15 +58,6 @@ class _FriendSheetState extends State<FriendSheet> {
     final isGone = await LeaveFriendSheet.show(context, friend);
     if (isGone && mounted) Navigator.of(context).pop();
   }
-
-  /// A friend's month the way the calendar draws one's own.
-  static DutyRoster _rosterOf(SharedRoster shown) => DutyRoster(
-    types: {for (final day in shown.days.values) day.type.id: day.type},
-    days: {
-      for (final MapEntry(key: day, value: shared) in shown.days.entries)
-        day: DutyDay(typeId: shared.type.id),
-    },
-  );
 
   @override
   Widget build(BuildContext context) => DutyClock(
@@ -95,15 +77,6 @@ class _FriendSheetState extends State<FriendSheet> {
         roster: _store.roster.value,
         rosters: book.rosters,
       );
-      final today = together.today;
-      final months = [
-        DateTime.utc(today.year, today.month),
-        DateTime.utc(today.year, today.month + 1),
-      ];
-      final month = months[_isNext ? 1 : 0];
-      final hasMonth = shown.days.keys.any(
-        (day) => DateUtils.isSameMonth(day, month),
-      );
       final groups = [for (final group in book.groupsOf(friend.id)) group.name];
       return ConditionSheet(
         leading: FriendFace(name: friend.name, size: 48),
@@ -122,46 +95,11 @@ class _FriendSheetState extends State<FriendSheet> {
         children: [
           _Now(PersonNow.at(now, shown, status: friend.status), friend),
           const SizedBox(height: 14),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  '${month.month}월 근무',
-                  style: TextStyle(
-                    color: context.colors.text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.3,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              IntrinsicWidth(
-                child: AppSegmentedControl<bool>(
-                  isCompact: true,
-                  segments: [
-                    AppSegment(value: false, label: '${months.first.month}월'),
-                    AppSegment(value: true, label: '${months.last.month}월'),
-                  ],
-                  selected: _isNext,
-                  onSelected: (isNext) => setState(() {
-                    _isNext = isNext;
-                    _day = null;
-                  }),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (hasMonth)
-            ..._month(friend, shown, together, month)
-          else
-            TimeTogetherCard(
+          PersonMonths(
+            id: friend.id,
+            name: friend.name,
+            together: together,
+            emptyOf: (month) => TimeTogetherCard(
               title: friend.sharesWithMe.hidesRoster
                   ? '근무를 보여 주지 않는 친구예요'
                   : '${month.month}월 근무표가 아직 없어요',
@@ -170,6 +108,11 @@ class _FriendSheetState extends State<FriendSheet> {
                   : '친구가 근무표를 넣으면 여기에 나와요',
               isFound: false,
             ),
+            actionOn: (day) => (
+              book.meetups.on(day) == null ? '약속 잡기' : '약속 보기',
+              () => unawaited(MeetupSheet.show(context, day, chosen: [friend])),
+            ),
+          ),
           const SizedBox(height: 18),
           SettingsCard(
             child: Column(
@@ -236,112 +179,6 @@ class _FriendSheetState extends State<FriendSheet> {
       );
     }),
   );
-
-  List<Widget> _month(
-    Friend friend,
-    SharedRoster shown,
-    Together together,
-    DateTime month,
-  ) {
-    final meetups = _service.book.value.meetups;
-    final whole = <DateTime>[];
-    final part = <DateTime>[];
-    for (var i = 0; i < DutyRoster.daysIn(month); i++) {
-      final day = DutyRoster.dayAfter(month, i);
-      if (day.isBefore(together.today)) continue;
-      switch (together.on(day, [friend.id]).time) {
-        case final time?:
-          (time.isWholeDay ? whole : part).add(day);
-        case null:
-          break;
-      }
-    }
-    void open(DateTime day) =>
-        unawaited(MeetupSheet.show(context, day, chosen: [friend]));
-    String actionOf(DateTime day) =>
-        meetups.on(day) == null ? '약속 잡기' : '약속 보기';
-
-    return [
-      const DutyWeekdays(),
-      DutyMonthGrid(
-        month: month,
-        metrics: DutyGridMetrics.dutiesOnly(context, month),
-        roster: _rosterOf(shown),
-        today: together.today,
-        chips: const [],
-        entriesOn: (_) => const [],
-        sharedOff: whole.toSet(),
-        selectedDay: _day,
-        onDay: (day) {
-          if (!DateUtils.isSameMonth(day, month)) return;
-          HapticFeedback.selectionClick();
-          setState(() => _day = day == _day ? null : day);
-        },
-      ),
-      const SizedBox(height: 12),
-      if (_day case final day?)
-        _dayCard(friend, shown, together, day, actionOf(day), () => open(day))
-      else if (whole.isNotEmpty)
-        TimeTogetherCard(
-          eyebrow: '같이 쉬는 날 ${whole.length}일',
-          title: DutyWords.dayList(whole),
-          note: '날짜를 누르면 그날을 자세히 보여드려요',
-          action: actionOf(whole.first),
-          onAction: () => open(whole.first),
-        )
-      else if (part.isNotEmpty)
-        TimeTogetherCard(
-          eyebrow: '몇 시간 볼 수 있는 날 ${part.length}일',
-          title: DutyWords.dayList(part),
-          note: '종일 같이 쉬는 날은 없어요',
-          action: actionOf(part.first),
-          onAction: () => open(part.first),
-        )
-      else
-        TimeTogetherCard(
-          title: _store.roster.value.hasMonth(month)
-              ? '남은 날 중에는 같이 비는 때가 없어요'
-              : '내 ${month.month}월 근무표를 넣으면 같이 쉬는 날을 찾아드려요',
-          isFound: false,
-        ),
-    ];
-  }
-
-  /// What the two of us do on [day].
-  Widget _dayCard(
-    Friend friend,
-    SharedRoster shown,
-    Together together,
-    DateTime day,
-    String action,
-    VoidCallback onAction,
-  ) {
-    String of(SharedRoster roster) => switch (roster.typeOn(day)) {
-      final type? => [
-        type.name,
-        if (!type.isOff) ?DutyWords.hours(type),
-      ].join(' '),
-      null => '아직 몰라요',
-    };
-    final freedom = together.on(day, [friend.id]);
-    final time = day.isBefore(together.today) ? null : freedom.time;
-    return TimeTogetherCard(
-      eyebrow: DutyWords.dateWithWeekday(day),
-      title: switch (time) {
-        final time? when time.isWholeDay => '종일 같이 쉬어요',
-        final time? => '${FriendWords.free(time)} 같이 비어요',
-        null when day.isBefore(together.today) => '지난 날이에요',
-        null when freedom.isKnown => '같이 비는 때가 없어요',
-        null => '같이 비는지 아직 몰라요',
-      },
-      note:
-          '${friend.name} ${of(shown)} · '
-          '나 ${of(SharedRoster.of(_store.roster.value, from: day, to: day))}',
-      isFound: time != null,
-      action: time == null ? null : action,
-      onAction: onAction,
-    );
-  }
 }
 
 /// How their day stands, in a line.

@@ -2,22 +2,20 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/free_time.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/time_together_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
-import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
@@ -129,16 +127,9 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
 
   void _close() => Navigator.of(context).pop();
 
-  Future<void> _seeTogether() async {
-    bool isNurse() =>
-        Get.find<DutyStore>().settings.value.role == DutyRole.nurse;
+  void _seeTogether() {
     _close();
-    // Friends have their page beside the roster, and a link does not decide
-    // that somebody is a nurse.
-    if (!isNurse()) await DutyRoleSheet.show(Get.context!);
-    if (isNurse()) {
-      MainViewController.showTab(MainViewController.dutyFriends);
-    }
+    unawaited(seeTogether());
   }
 
   @override
@@ -185,7 +176,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
         final friendId? => FriendsMade(
           names: [data.ownerName],
           friendIds: [friendId],
-          onDone: () => unawaited(_seeTogether()),
+          onDone: _seeTogether,
         ),
         null when _accepted != null => ConditionSheet(
           title: '친구 요청을 보냈어요',
