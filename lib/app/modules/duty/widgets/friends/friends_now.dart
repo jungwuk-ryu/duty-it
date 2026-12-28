@@ -112,7 +112,7 @@ extension on PersonState {
     PersonState.free when now.hour < 8 => '아직 이른 시간이에요. 급하지 않으면 조금 뒤에 보내요.',
     PersonState.free => '지금 연락해도 괜찮아요.',
     PersonState.beforeWork => '오늘 출근하는 친구예요. 이름 아래에 출근 시각이 있어요.',
-    PersonState.working => '근무 중이라 답이 늦을 수 있어요.',
+    PersonState.working => '근무 중이라 답이 늦을 수 있어요. 이름 아래에 퇴근 시각이 있어요.',
     PersonState.sleeping => '나이트를 마치고 쉬고 있어요. 연락은 오후에 하는 게 좋아요.',
     PersonState.unknown => '근무표가 아직 없거나, 근무를 보여 주지 않는 친구예요.',
   };
@@ -391,8 +391,9 @@ class _Faces extends StatelessWidget {
         _ => '퇴근함',
       },
       PersonState.unknown => now.type?.name ?? '모름',
-      // 나이트 · 07:00 퇴근 is told by its second part.
-      _ => now.note.split(' · ').last,
+      // Of 나이트 · 07:00 퇴근 the time is enough: which one it is stands over
+      // the faces.
+      _ => now.note.split(' · ').last.split(' ').first,
     };
   }
 }
