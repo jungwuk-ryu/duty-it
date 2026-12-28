@@ -16,6 +16,7 @@ import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
+import 'package:duty_it/app/modules/settings/models/deadline_alarm.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -597,6 +598,33 @@ class ApiClient extends GetConnect {
   /// Ends the sign-in of this phone (/devices/current) - DELETE
   Future<RequestResult<bool>> signOutThisDevice() =>
       _delete('/v1/devices/current');
+
+  // ---------- Deadline alarms ----------
+
+  static DeadlineAlarmSettings _deadlineAlarms(Response rp) =>
+      DeadlineAlarmSettings.fromJson(_jsonBody(rp) as Map<String, dynamic>);
+
+  /// When bookmarked deadlines are told (/deadline-alarms/settings) - GET
+  Future<RequestResult<DeadlineAlarmSettings>> getDeadlineAlarms() =>
+      _send(() => get('/v1/deadline-alarms/settings'), map: _deadlineAlarms);
+
+  /// Replaces them (/deadline-alarms/settings) - PUT
+  Future<RequestResult<DeadlineAlarmSettings>> saveDeadlineAlarms(
+    DeadlineAlarmSettings settings,
+  ) => _send(
+    () => put('/v1/deadline-alarms/settings', settings.toJson()),
+    map: _deadlineAlarms,
+  );
+
+  /// What will be told next (/deadline-alarms/upcoming) - GET
+  Future<RequestResult<List<UpcomingDeadlineAlarm>>>
+  getUpcomingDeadlineAlarms() => _send(
+    () => get('/v1/deadline-alarms/upcoming', query: {'size': '5'}),
+    map: (rp) => [
+      for (final item in (_jsonBody(rp) as List).cast<Map<String, dynamic>>())
+        UpcomingDeadlineAlarm.fromJson(item),
+    ],
+  );
 
   // ---------- Duty roster ----------
 

@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
+import 'package:duty_it/app/modules/settings/models/deadline_alarm.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -22,6 +23,17 @@ class NotificationSettingsController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxList<NotificationSubscription> subscriptions =
       <NotificationSubscription>[].obs;
+
+  /// When bookmarked deadlines are told. Null until it is known, and with a
+  /// server that has no say in it yet.
+  final Rxn<DeadlineAlarmSettings> deadlines = Rxn();
+
+  /// What comes next by them, or null while that is not known.
+  final Rxn<List<UpcomingDeadlineAlarm>> upcoming = Rxn();
+  (String?, int?)? _deadlinesOwner;
+  DeadlineAlarmSettings? _savedDeadlines;
+  bool _isSavingDeadlines = false;
+  int _upcomingRevision = 0;
   (String?, int?)? _subscriptionsOwner;
   int _readRevision = 0;
   int _permissionRevision = 0;
@@ -89,6 +101,10 @@ class NotificationSettingsController extends GetxController {
     if (isClosed || _removing) return;
     final account = _account;
     if (_subscriptionsOwner != account) subscriptions.clear();
+    if (_deadlinesOwner != account) {
+      _deadlinesOwner = account;
+      deadlines.value = _savedDeadlines = null;
+    }
     isLoading.value = true;
     try {
       // A permission plugin upgrade must not hide the server's subscriptions.
@@ -101,10 +117,65 @@ class NotificationSettingsController extends GetxController {
       final user = await _ensureAppUserLoaded();
       if (user == null || !_current(account)) return;
 
-      await _fetchSubscriptions();
+      await Future.wait([_fetchSubscriptions(), _fetchDeadlines()]);
     } finally {
       if (!isClosed) isLoading.value = false;
     }
+  }
+
+  // ---------- Deadlines ----------
+
+  Future<void> _fetchDeadlines() async {
+    final account = _account;
+    final before = _savedDeadlines;
+    final result = await api.getDeadlineAlarms();
+    // One changed meanwhile is newer than this answer.
+    if (!_current(account) ||
+        _isSavingDeadlines ||
+        !identical(before, _savedDeadlines)) {
+      return;
+    }
+    if (result is RequestSuccess<DeadlineAlarmSettings>) {
+      deadlines.value = _savedDeadlines = result.data;
+    }
+  }
+
+  /// Shows [next] at once and saves it. Changes made meanwhile are saved
+  /// together after it, and what cannot be saved goes back.
+  Future<void> changeDeadlines(DeadlineAlarmSettings next) async {
+    HapticFeedback.selectionClick();
+    deadlines.value = next;
+    if (_isSavingDeadlines) return;
+    final account = _account;
+    _isSavingDeadlines = true;
+    try {
+      while (true) {
+        final wanted = deadlines.value;
+        if (wanted == null || wanted == _savedDeadlines) break;
+        final result = await api.saveDeadlineAlarms(wanted);
+        if (!_current(account)) return;
+        if (result is! RequestSuccess<DeadlineAlarmSettings>) {
+          deadlines.value = _savedDeadlines;
+          AppUtils.showSnackBar('마감 알림을 바꾸지 못했어요. 다시 시도해 주세요.');
+          return;
+        }
+        _savedDeadlines = result.data;
+        if (deadlines.value == wanted) deadlines.value = result.data;
+      }
+    } finally {
+      _isSavingDeadlines = false;
+    }
+    await fetchUpcoming();
+  }
+
+  Future<void> fetchUpcoming() async {
+    final account = _account;
+    final revision = ++_upcomingRevision;
+    final result = await api.getUpcomingDeadlineAlarms();
+    if (!_current(account) || revision != _upcomingRevision) return;
+    upcoming.value = result is RequestSuccess<List<UpcomingDeadlineAlarm>>
+        ? result.data
+        : null;
   }
 
   Future<void> togglePushNoti() async {
