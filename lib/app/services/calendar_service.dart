@@ -97,6 +97,7 @@ class CalendarService extends GetxService {
     required DateTime endDate,
     required String id,
     String? description,
+    bool isAllDay = false,
   }) => _saveLock.synchronized(() async {
     final existing = await _findRegisteredEventId(id);
     if (existing != null) return CalendarSaveResult(existing, created: false);
@@ -106,8 +107,10 @@ class CalendarService extends GetxService {
       title: title,
       startDate: startDate,
       endDate: endDate,
+      isAllDay: isAllDay,
       description: description,
-      timeZone: 'Asia/Seoul',
+      // A day is the same one wherever the phone is.
+      timeZone: isAllDay ? null : 'Asia/Seoul',
       availability: EventAvailability.busy,
     );
     if (eventId.trim().isEmpty) {
