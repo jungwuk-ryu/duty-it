@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
@@ -330,6 +331,31 @@ void main() {
       expect(onHireJob.closeLabel, '채용시 마감');
       expect(onHireJob.closing, JobCloseType.onHire);
     });
+  });
+
+  test('the days that follow come through and back', () {
+    final job = JobPosting.fromJson({
+      'id': 42,
+      'companyName': '가나대학교병원',
+      'title': '2027년 신규 간호사 채용',
+      'applicationStartOn': '2026-12-21',
+      'checkedAt': '2026-12-28T10:30:00',
+      'selectionSchedule': {
+        'documentResultOn': '2027-01-08',
+        'interviewOn': '2027-01-14',
+        'interviewUntil': '2027-01-15',
+        'finalResultOn': null,
+      },
+    });
+    expect(job.applicationStartOn, DateTime(2026, 12, 21));
+    expect(job.checkedAt, DateTime(2026, 12, 28, 10, 30));
+    expect(
+      job.selectionSchedule![SelectionStep.interview],
+      SelectionDays(DateTime.utc(2027, 1, 14), DateTime.utc(2027, 1, 15)),
+    );
+    expect(job.selectionSchedule![SelectionStep.finalResult], isNull);
+    expect(JobPosting.fromJson(job.toJson()), job);
+    expect(JobPosting.fromJson({'id': 42}).selectionSchedule, isNull);
   });
 
   test('a posting open in several regions has no one address', () {

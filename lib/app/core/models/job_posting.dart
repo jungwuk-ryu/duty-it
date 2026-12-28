@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
 import 'package:duty_it/app/core/enums/job_close_type.dart';
 import 'package:duty_it/app/core/enums/job_education_level.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
@@ -104,6 +105,17 @@ abstract class JobPosting with _$JobPosting {
     @JsonKey(readValue: _readCompanyEmployeeCount) int? companyEmployeeCount,
     DateTime? createdAt,
     DateTime? updatedAt,
+
+    /// The day applications open, when the posting names one.
+    DateTime? applicationStartOn,
+
+    /// The days it names for what follows, as far as the server is sure of
+    /// them. Only the detail knows.
+    SelectionSchedule? selectionSchedule,
+
+    /// When its source was last seen to still have it up. Null for one that has
+    /// been taken down.
+    DateTime? checkedAt,
 
     /// How far the workplace is from where the phone was, in km rounded
     /// down to 0.1, when the list was asked for near it. With the posting's
