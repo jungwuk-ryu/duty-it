@@ -420,16 +420,18 @@ class _Day extends StatelessWidget {
               borderRadius: BorderRadius.circular(metrics.dateHeight / 2),
             )
           : null,
-      alignment: Alignment.center,
-      child: Text(
-        '${day.day}',
-        textScaler: TextScaler.linear(metrics.scale),
-        style: TextStyle(
-          color: dateColor,
-          fontSize: 12,
-          fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-          fontFeatures: const [FontFeature.tabularFigures()],
-          height: 1.2,
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          '${day.day}',
+          textScaler: TextScaler.linear(metrics.scale),
+          style: TextStyle(
+            color: dateColor,
+            fontSize: 12,
+            fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            height: 1.2,
+          ),
         ),
       ),
     );
