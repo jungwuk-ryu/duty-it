@@ -11,10 +11,9 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/leave_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
+import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -243,64 +242,9 @@ class _Card extends StatelessWidget {
               ?trailing,
             ],
           ),
-          TwoAnswers(no: no, onNo: onNo, yes: yes, onYes: onYes),
+          TwoButtons(quiet: no, onQuiet: onNo, main: yes, onMain: onYes),
         ],
       ),
     );
-  }
-}
-
-/// No and yes, side by side where they fit.
-class TwoAnswers extends StatelessWidget {
-  const TwoAnswers({
-    super.key,
-    required this.no,
-    required this.onNo,
-    required this.yes,
-    required this.onYes,
-  });
-
-  final String no;
-  final VoidCallback onNo;
-  final String yes;
-  final VoidCallback onYes;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    ButtonStyle style(Color ink, Color ground) => TextButton.styleFrom(
-      foregroundColor: ink,
-      backgroundColor: ground,
-      minimumSize: const Size.fromHeight(44),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(
-        // A button's own style replaces the theme's font.
-        fontFamily: FontFamily.pretendard,
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    final buttons = [
-      TextButton(
-        onPressed: onNo,
-        style: style(colors.text, colors.mutedSurface),
-        child: Text(no),
-      ),
-      TextButton(
-        onPressed: onYes,
-        style: style(AppColors.white, AppColors.main),
-        child: Text(yes),
-      ),
-    ];
-    return stacksForText(context)
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: buttons.reversed.toList(),
-          )
-        : Row(
-            spacing: 8,
-            children: [for (final button in buttons) Expanded(child: button)],
-          );
   }
 }

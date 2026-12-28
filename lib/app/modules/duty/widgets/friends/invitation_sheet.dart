@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
@@ -99,11 +100,11 @@ class _Asked extends StatelessWidget {
           ],
         ),
         if (comes == null)
-          TwoAnswers(
-            no: '어려워요',
-            onNo: () => answer(comes: false),
-            yes: '좋아요',
-            onYes: () => answer(comes: true),
+          TwoButtons(
+            quiet: '어려워요',
+            onQuiet: () => answer(comes: false),
+            main: '좋아요',
+            onMain: () => answer(comes: true),
           )
         else
           AppSegmentedControl<bool>(
