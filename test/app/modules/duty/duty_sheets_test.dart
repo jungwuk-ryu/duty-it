@@ -377,6 +377,7 @@ void main() {
     tester,
   ) async {
     final duty = await DutySpaceFixture.open();
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
     await open(tester, CalendarLayersSheet.show);
     await tester.tap(find.text('점만'));
     await tester.pumpAndSettle();
@@ -385,7 +386,10 @@ void main() {
     final jobs = duty.calendar.layers.contains(CalendarLayer.jobs);
     await tapDown(tester, find.text(CalendarLayer.jobs.label));
     expect(duty.calendar.layers.contains(CalendarLayer.jobs), !jobs);
-    expect(find.text('로그인하면 북마크만 볼 수 있어요'), findsOneWidget);
+    // Without an account as well, a roster is not buried under everything.
+    expect(duty.calendar.showsBookmarksOnly, isTrue);
+    await tapDown(tester, find.text('북마크만 보기'));
+    expect(duty.calendar.showsBookmarksOnly, isFalse);
   });
 
   group('the settings', () {

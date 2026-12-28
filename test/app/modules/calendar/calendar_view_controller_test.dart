@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -12,6 +13,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -19,6 +21,7 @@ import 'package:get/get.dart';
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_crashlytics.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/memory_box.dart';
 
 class _Calendar extends CalendarService {
   bool granted = false;
@@ -568,6 +571,28 @@ void main() {
       ('events', 2026, 11, false),
       ('jobs', 2026, 11, false),
     ]);
+  });
+
+  test('a nurse without an account asks for everything first', () async {
+    auth.signInAs(null);
+    final box = LocalBox.open(MemoryStorage());
+    await box.initStorage;
+    Get.put(DutyStore(box: box))
+        .saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    final calendar = Get.put(CalendarViewController(auth: auth));
+
+    expect(calendar.showsBookmarksOnly, isTrue);
+    final loaded = await calendar.loadMonth(month).toList();
+    expect(loaded.last.settled, isTrue);
+    expect(loaded.last.failed, isFalse);
+    expect(api.requests, isEmpty);
+
+    final page = await open(month);
+    calendar.toggleBookmarksOnly();
+    expect(calendar.showsBookmarksOnly, isFalse);
+    await _until(() => api.eventRequests.isNotEmpty);
+    expect(api.eventRequests.last, ('events', 2026, 11, false));
+    expect(page.entries, isEmpty);
   });
 
   test(

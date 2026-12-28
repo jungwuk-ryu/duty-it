@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 
 /// A name written under the duties of a week: one entry over its days.
@@ -19,10 +20,10 @@ typedef DutyWeekMark = ({
 class DutyWeekMarks {
   const DutyWeekMarks._(this.rows, this.hidden);
 
-  /// Lays the [chips] of the week from [weekStart] into [rows] lines, the
-  /// longest first so that they stay on one line. Whatever finds no room is
-  /// counted on its day: the name that fits stays readable, with the count
-  /// after it.
+  /// Lays the [chips] of the week from [weekStart] into [rows] lines: first
+  /// what the person wrote down themself, then the longest, so that they stay
+  /// on one line. Whatever finds no room is counted on its day: the name that
+  /// fits stays readable, with the count after it.
   factory DutyWeekMarks.of(
     Iterable<CalendarChip> chips, {
     required DateTime weekStart,
@@ -83,6 +84,8 @@ class DutyWeekMarks {
   }
 
   static int _byWeight(CalendarChip a, CalendarChip b) {
+    final isOwn = a.type == CalendarEntryType.device;
+    if (isOwn != (b.type == CalendarEntryType.device)) return isOwn ? -1 : 1;
     final byLength = b.dayCount.compareTo(a.dayCount);
     if (byLength != 0) return byLength;
     final byType = a.type.index.compareTo(b.type.index);

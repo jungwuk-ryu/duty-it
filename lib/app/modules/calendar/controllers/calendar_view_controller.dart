@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -14,6 +15,7 @@ import 'package:duty_it/app/modules/calendar/widgets/date_selection_bottom_modal
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -97,8 +99,18 @@ class CalendarViewController extends GetxController {
   bool get _wantsBookmarksOnly =>
       _openedForBookmarks.value ?? _settings.calendarBookmarkedOnly.value;
 
-  /// Whether the calendar shows only bookmarks, which need an account.
-  bool get showsBookmarksOnly => isSignedIn && _wantsBookmarksOnly;
+  /// Whether the calendar shows only bookmarks.
+  bool get showsBookmarksOnly => _keepsToBookmarks(_uid.value);
+
+  /// Bookmarks need an account. Without one the calendar shows everything
+  /// instead, though not under a roster: dozens of events a day would bury
+  /// the duties, so there it shows none until everything is asked for.
+  bool _keepsToBookmarks(String? uid) =>
+      _wantsBookmarksOnly && (uid != null || _isUnderRoster);
+
+  bool get _isUnderRoster =>
+      Get.isRegistered<DutyStore>() &&
+      Get.find<DutyStore>().settings.value.role == DutyRole.nurse;
 
   /// Shows [day], or today, with bookmarks only or with everything for now.
   void openFor({required bool bookmarksOnly, DateTime? day}) {
@@ -115,8 +127,7 @@ class CalendarViewController extends GetxController {
   /// events up while the next loads.
   String get scope {
     final uid = _auth.currentUser?.uid;
-    final bookmarks = uid != null && _wantsBookmarksOnly;
-    return '${uid ?? '-'}|${bookmarks ? 'bookmarks' : 'all'}';
+    return '${uid ?? '-'}|${_keepsToBookmarks(uid) ? 'bookmarks' : 'all'}';
   }
 
   CalendarLayers get layers => CalendarLayers(
@@ -128,7 +139,7 @@ class CalendarViewController extends GetxController {
   /// Switches between bookmarks and everything; without an account, offers
   /// to sign in instead, since bookmarks need one.
   void toggleBookmarksOnly() {
-    if (!isSignedIn) {
+    if (!isSignedIn && !_isUnderRoster) {
       Get.toNamed(Routes.LOGIN);
       return;
     }
@@ -234,7 +245,7 @@ class CalendarViewController extends GetxController {
   Stream<CalendarMonthData> loadMonth(DateTime month) async* {
     final uid = _auth.currentUser?.uid;
     final revision = _sessionRevision.value;
-    final bookmarks = uid != null && _wantsBookmarksOnly;
+    final bookmarks = _keepsToBookmarks(uid);
     final withJobs = _settings.calendarJobs.value;
     bool isCurrentSession() =>
         !isClosed &&
@@ -243,7 +254,7 @@ class CalendarViewController extends GetxController {
 
     final memoryKey = '$scope|${_monthKey(month)}';
     var cached = _memory[memoryKey];
-    if (cached == null && bookmarks) {
+    if (cached == null && bookmarks && uid != null) {
       cached = await _readStoredMonth(uid, month);
       if (!isCurrentSession()) return;
     }
@@ -262,6 +273,11 @@ class CalendarViewController extends GetxController {
 
     deviceEvents = await _readDeviceEvents(month);
     if (!isCurrentSession()) return;
+    if (bookmarks && uid == null) {
+      // There are no bookmarks to ask for.
+      yield shown(settled: true);
+      return;
+    }
     // On first launch after 1.6 the old month has no trustworthy account.
     // Even without a cache, show device events before waiting on the server.
     if (deviceEvents.isNotEmpty) yield shown();
@@ -298,7 +314,7 @@ class CalendarViewController extends GetxController {
         jobs: jobs ?? cached?.jobs,
       );
       _remember(memoryKey, cached);
-      if (bookmarks) {
+      if (bookmarks && uid != null) {
         // Only replace layers the server actually returned.
         await _storeMonth(uid, month, events, jobs, isCurrentSession);
         if (!isCurrentSession()) return;

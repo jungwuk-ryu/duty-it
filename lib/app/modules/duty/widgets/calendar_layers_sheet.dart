@@ -69,16 +69,9 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
         () => SettingsToggleTile(
           icon: Icons.bookmark_border_rounded,
           title: '북마크만 보기',
-          subtitle: _calendar.isSignedIn
-              ? '끄면 모든 행사와 공고가 들어와요'
-              : '로그인하면 북마크만 볼 수 있어요',
+          subtitle: '끄면 모든 행사와 공고가 들어와요',
           checked: _calendar.showsBookmarksOnly,
-          onToggle: () async {
-            // Without an account it leads to sign-in, which this sheet would
-            // lie over.
-            if (!_calendar.isSignedIn) Navigator.of(context).pop();
-            _calendar.toggleBookmarksOnly();
-          },
+          onToggle: () async => _calendar.toggleBookmarksOnly(),
         ),
       ),
       layer(CalendarLayer.recruitment, Icons.flag_outlined, '모집 시작과 마감'),

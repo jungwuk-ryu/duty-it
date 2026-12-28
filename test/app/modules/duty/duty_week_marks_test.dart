@@ -66,6 +66,20 @@ void main() {
     expect(marks.hidden, [0, 0, 13, 0, 0, 0, 0]);
   });
 
+  test('puts the person’s own first', () {
+    final marks = _marks([
+      _chip('긴 행사', 7, 9),
+      _chip('엄마 생신', 8, 8, CalendarEntryType.device),
+      _chip('특강', 10),
+      _chip('제주 여행', 10, 11, CalendarEntryType.device),
+    ]);
+    expect(
+      [for (final mark in marks.rows.single) mark.chip.label],
+      ['엄마 생신', '제주 여행'],
+    );
+    expect(marks.hidden, [0, 1, 1, 1, 1, 0, 0]);
+  });
+
   test('uses the lines it has', () {
     final marks = _marks([
       _chip('긴 행사', 7, 9),
