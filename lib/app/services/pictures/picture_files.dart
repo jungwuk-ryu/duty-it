@@ -5,6 +5,8 @@ import 'package:path_provider/path_provider.dart';
 
 /// Where pictures lie on this phone, each under a name of its own.
 abstract interface class PictureFiles {
+  Future<bool> has(String name);
+
   /// Null where there is none of that name.
   Future<Uint8List?> read(String name);
   Future<void> write(String name, Uint8List file);
@@ -28,6 +30,9 @@ class PictureFolder implements PictureFiles {
 
   Future<File> _file(String name) async =>
       File('${(await _folder).path}/$name');
+
+  @override
+  Future<bool> has(String name) async => (await _file(name)).exists();
 
   @override
   Future<Uint8List?> read(String name) async {

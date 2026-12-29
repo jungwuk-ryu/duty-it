@@ -69,6 +69,17 @@ class DiaryPhotos {
     return hash;
   }
 
+  /// Keeps the photo of [hash] that came from another phone. It is made ready
+  /// only where somebody has looked for it: there may be hundreds.
+  Future<void> bring(String hash, Uint8List file) async {
+    await _files.write(hash, file);
+    if (_asked.contains(hash) && !_ready.containsKey(hash)) {
+      await _show(hash, file);
+    }
+  }
+
+  Future<bool> has(String hash) => _files.has(hash);
+
   /// The file of [hash], to be locked.
   Future<Uint8List?> read(String hash) => _files.read(hash);
 

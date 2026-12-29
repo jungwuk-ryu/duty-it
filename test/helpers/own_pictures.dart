@@ -33,6 +33,9 @@ class MemoryPictures implements PictureFiles {
   Set<String>? kept;
 
   @override
+  Future<bool> has(String name) async => files.containsKey(name);
+
+  @override
   Future<Uint8List?> read(String name) async => files[name];
 
   @override

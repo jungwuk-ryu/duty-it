@@ -197,19 +197,19 @@ void main() {
     );
   });
 
-  test('a photo is the same envelope each time, and opens', () {
+  test('a photo is the same envelope each time, and opens', () async {
     final it = cipher();
     final file = Uint8List.fromList([for (var i = 0; i < 999; i++) i % 251]);
     final nonce = it.newPhotoNonce();
-    final locked = it.lockPhoto(file, nonce: nonce);
+    final locked = await it.lockPhoto(file, nonce: nonce);
     expect(locked, hasLength(file.length + DiaryEnvelope.overhead));
     expect(DiaryEnvelope.nonceOf(locked), nonce);
-    expect(it.openPhoto(locked), file);
+    expect(await it.openPhoto(locked), file);
     expect(
-      sha256.convert(cipher().lockPhoto(file, nonce: nonce)),
+      sha256.convert(await cipher().lockPhoto(file, nonce: nonce)),
       sha256.convert(locked),
     );
-    expect(cipher(vaultId: 'another').openPhoto(locked), isNull);
+    expect(await cipher(vaultId: 'another').openPhoto(locked), isNull);
   });
 
   test('each diary has a name and a key of its own', () {

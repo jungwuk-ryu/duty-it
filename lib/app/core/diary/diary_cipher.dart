@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -84,10 +85,19 @@ class DiaryCipher {
 
   Uint8List newPhotoNonce() => DiaryEnvelope.newNonce(_random);
 
-  /// The same [nonce] gives the same envelope, so it need not be kept.
-  Uint8List lockPhoto(Uint8List file, {required Uint8List nonce}) =>
-      DiaryEnvelope.lock(file, key: key, bond: _photoBond, nonce: nonce);
+  /// The same [nonce] gives the same envelope, so it need not be kept. Photos
+  /// are heavy enough to be locked beside what is on the screen.
+  Future<Uint8List> lockPhoto(Uint8List file, {required Uint8List nonce}) {
+    final (key, bond) = (this.key, _photoBond);
+    return Isolate.run(
+      () => DiaryEnvelope.lock(file, key: key, bond: bond, nonce: nonce),
+    );
+  }
 
-  Uint8List? openPhoto(Uint8List envelope) =>
-      DiaryEnvelope.open(envelope, key: key, bond: _photoBond);
+  Future<Uint8List?> openPhoto(Uint8List envelope) {
+    final (key, bond) = (this.key, _photoBond);
+    return Isolate.run(
+      () => DiaryEnvelope.open(envelope, key: key, bond: bond),
+    );
+  }
 }

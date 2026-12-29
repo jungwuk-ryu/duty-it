@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/services/diary/diary_photos.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 /// The diary of whoever holds this phone: a page a day, for the days they want
@@ -30,6 +31,7 @@ class DiaryBook extends GetxService {
   /// Apart from the roster, whose box goes to the account.
   static const boxName = 'diary';
   static const _prefix = 'page/';
+  static const _otherPrefix = 'otherPhoto/';
 
   final DutyStore _store;
   final LocalBox _box;
@@ -42,32 +44,56 @@ class DiaryBook extends GetxService {
   /// Every page there is.
   final pages = Rx(const <DiaryDay, DiaryPage>{});
 
+  /// The photos of this phone on whose pages there is one from another phone
+  /// now, until the person has said which one stays.
+  final otherPhotos = Rx(const <DiaryDay, String>{});
+
+  /// Hears of every page that somebody wrote on or took out here.
+  void Function(DiaryDay at)? onEdit;
+
+  /// Done once it is known what there is.
+  late final Future<void> ready;
+
   @override
   void onInit() {
     super.onInit();
-    unawaited(_open());
+    ready = _open();
   }
 
   Future<void> _open() async {
     await _box.initStorage;
     if (isClosed) return;
-    pages.value = {
+    final found = {
       for (final key in _box.keys)
         if (key.startsWith(_prefix))
           if (DiaryPage.fromValue(_box.read<Map<String, dynamic>>(key))
               case final page?)
             page.at: page,
     };
+    pages.value = found;
+    otherPhotos.value = {
+      for (final at in found.keys)
+        at: ?_box.read<String>('$_otherPrefix${_nameOf(at)}'),
+    };
     isReadable.value = _box.isAvailable;
     if (_box.isAvailable) {
       unawaited(
-        photos.keepOnly({for (final page in pages.value.values) ?page.photo}),
+        photos.keepOnly({
+          for (final page in found.values) ?page.photo,
+          ...otherPhotos.value.values,
+        }),
       );
     }
   }
 
-  static String _keyOf(DiaryDay at) =>
-      '$_prefix${at.role.code}/${AppUtils.formatIsoDate(at.day)}';
+  static String _nameOf(DiaryDay at) =>
+      '${at.role.code}/${AppUtils.formatIsoDate(at.day)}';
+
+  void _write(String key, Object? value) => unawaited(
+    (value == null ? _box.remove(key) : _box.write(key, value)).catchError(
+      (_) {},
+    ),
+  );
 
   /// Whose pages there are to see and to write, going by what the person does
   /// now; null for nobody's.
@@ -112,14 +138,49 @@ class DiaryBook extends GetxService {
 
   /// Has [page] be the one of its day.
   void put(DiaryPage page) {
-    pages.value = {...pages.value, page.at: page};
-    unawaited(_box.write(_keyOf(page.at), page.value).catchError((_) {}));
+    receive({page.at: page});
+    onEdit?.call(page.at);
   }
 
   void remove(DiaryDay at) {
     if (find(at) == null) return;
-    pages.value = {...pages.value}..remove(at);
-    unawaited(_box.remove(_keyOf(at)).catchError((_) {}));
+    receive({at: null});
+    onEdit?.call(at);
+  }
+
+  /// Takes in pages that were put together with those of another phone, or
+  /// taken out there. In [otherPhotos] are those of this phone that gave way.
+  void receive(
+    Map<DiaryDay, DiaryPage?> changes, {
+    Map<DiaryDay, String> otherPhotos = const {},
+  }) {
+    if (changes.isEmpty) return;
+    final next = {...pages.value};
+    final others = {...this.otherPhotos.value, ...otherPhotos};
+    for (final MapEntry(key: at, value: page) in changes.entries) {
+      if (page == null) {
+        next.remove(at);
+      } else {
+        next[at] = page;
+      }
+      if (page?.photo == null || page?.photo == others[at]) others.remove(at);
+      _write('$_prefix${_nameOf(at)}', page?.value);
+      _write('$_otherPrefix${_nameOf(at)}', others[at]);
+    }
+    pages.value = next;
+    if (!mapEquals(others, this.otherPhotos.value)) {
+      this.otherPhotos.value = others;
+    }
+  }
+
+  /// Says which of the two photos of a day stays: the one on the page, or the
+  /// other one.
+  void choosePhoto(DiaryDay at, {required bool takesOther}) {
+    final other = otherPhotos.value[at];
+    if (other == null) return;
+    otherPhotos.value = {...otherPhotos.value}..remove(at);
+    _write('$_otherPrefix${_nameOf(at)}', null);
+    if (takesOther) edit(at, {DiaryPage.photoField: other});
   }
 
   /// Where the practice before [day] was. It is mostly the same one for weeks.
