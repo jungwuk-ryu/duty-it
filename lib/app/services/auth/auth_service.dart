@@ -16,6 +16,7 @@ import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/push_token_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -244,6 +245,7 @@ class AuthService extends GetxService {
     if (!_isCurrent(uid)) throw StateError('Account changed before logout');
     await DutySyncService.current?.finish();
     await FriendService.current?.finish();
+    await WakeHelp.current?.finish();
     await DiaryVault.current?.finish();
     if (!_isCurrent(uid)) throw StateError('Account changed during logout');
     await _unregisterDeviceSafely();
@@ -307,6 +309,7 @@ class AuthService extends GetxService {
     api.invalidateSession();
     await DutySyncService.current?.forgetAccount();
     DiaryVault.current?.forgetAccount();
+    WakeHelp.current?.forgetAccount();
     await _deleteFirebaseUserSafely(user, memberId);
     if (stillConfirmed()) {
       // The server already removed this account. Do not offer to delete

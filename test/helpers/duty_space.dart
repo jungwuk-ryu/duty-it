@@ -34,6 +34,8 @@ import 'package:duty_it/app/services/pictures/picture_files.dart';
 import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
+import 'package:duty_it/app/services/wake/wake_api.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -188,6 +190,9 @@ class DutySpaceFixture {
 
   /// There for a fixture opened with friends.
   late final FriendService friends;
+
+  /// There for one whose server also knows of waking each other.
+  late final WakeHelp help;
 
   /// There for a fixture opened with a line to the postings.
   late final CandidacyBook book;
@@ -422,7 +427,19 @@ class DutySpaceFixture {
           box: LocalBox.open(LocalBox.storageFactory(FriendService.boxName)),
         ),
       );
-      // Its first look at the server.
+      if (line.server.wake != null) {
+        fixture.help = Get.put(
+          WakeHelp(
+            store: fixture.store,
+            api: WakeApi(line),
+            isOffered: () => true,
+            currentUid: () => line.me == null ? null : 'A',
+            authChanges: line.signIns.stream,
+            now: clock,
+          ),
+        );
+      }
+      // Their first look at the server.
       for (var i = 0; i < 50; i++) {
         await null;
       }

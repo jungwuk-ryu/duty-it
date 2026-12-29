@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 
 import 'duty_space.dart';
 import 'fake_friend_server.dart';
+import 'fake_wake_phone.dart';
 import 'friend_line.dart';
 
 /// The duty space of somebody with friends, at noon of the 8th of December
@@ -32,7 +33,8 @@ class FriendSpace {
   ];
 
   /// [before] sets the scene on the server while the phone has not seen it.
-  /// The website has [pages] for links, such as `f`.
+  /// The website has [pages] for links, such as `f`. The [wake] phone is there
+  /// to ring for my duties.
   static Future<FriendSpace> open({
     List<String> names = const ['김서연', '박지우'],
     String ids = _mine,
@@ -40,6 +42,7 @@ class FriendSpace {
     bool isSignedIn = true,
     bool isSilent = false,
     Set<String> pages = const {},
+    FakeWakePhone? wake,
     void Function(FriendSpace space)? before,
   }) async {
     // Whatever became of the test, the next one starts afresh.
@@ -49,6 +52,7 @@ class FriendSpace {
       now: now,
       first: '2026-12-08',
       ids: ids,
+      wake: wake,
       friends: (clock) {
         final server = space.server = FakeFriendServer(now: clock);
         space.me = server.add('나');

@@ -31,6 +31,7 @@ import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:get/get.dart';
@@ -65,6 +66,7 @@ class MainBinding extends Bindings {
       DutySyncService.firebase(duty, sendPicture: pictures.send),
     );
     Get.put<FriendService>(FriendService.firebase(duty));
+    Get.put<WakeHelp>(WakeHelp.firebase(duty));
     Get.put<CandidacyBook>(CandidacyBook.firebase(duty));
     Get.put<PlusService>(PlusService.firebase());
     Get.put<DecorBook>(DecorBook(store: duty, pictures: pictures));
