@@ -54,8 +54,8 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
           title: '일정 이름',
           subtitle: switch (_store.nameLines.value) {
             0 => '점으로만 보여요',
-            1 => '근무 아래 한 줄로 보여요',
-            _ => '하루에 세 개까지 보여요',
+            1 => '달력을 두 손가락으로 벌려도 늘어나요',
+            _ => '달력을 두 손가락으로 모아도 줄어들어요',
           },
           segments: const [
             AppSegment(value: 0, label: '점만'),

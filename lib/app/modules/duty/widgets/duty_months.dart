@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -17,12 +18,15 @@ import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/eager_pan_recognizer.dart';
+import 'package:duty_it/app/widgets/pinch_recognizer.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// The months of the roster, one to a page. The height follows the weeks of
 /// the month that comes in, so that what is below never jumps. While the
-/// roster is painted a finger paints instead of turning the page.
+/// roster is painted a finger paints instead of turning the page. Two fingers
+/// that move apart make room for more names.
 class DutyMonths extends StatefulWidget {
   const DutyMonths({super.key, required this.today, required this.onDay});
 
@@ -33,26 +37,56 @@ class DutyMonths extends StatefulWidget {
   State<DutyMonths> createState() => _DutyMonthsState();
 }
 
-class _DutyMonthsState extends State<DutyMonths> {
+class _DutyMonthsState extends State<DutyMonths>
+    with SingleTickerProviderStateMixin {
+  /// The sizes of a day, by how many names it has room for.
+  static const _sizes = [0, 1, 3];
+
   final _calendar = Get.find<CalendarViewController>();
   final _space = Get.find<DutySpaceController>();
   final _store = Get.find<DutyStore>();
   late final PageController _pages = _calendar.openPages();
 
+  /// Where among the [_sizes] the days are, or between which.
+  late final AnimationController _size;
+  late final Listenable _shape;
+  late final Worker _choices;
+  _Pinch? _pinch;
+
+  @override
+  void initState() {
+    super.initState();
+    _size = AnimationController(
+      vsync: this,
+      upperBound: _sizes.length - 1.0,
+      value: _chosenSize.toDouble(),
+    )..addListener(() => _pinch?.hold(_height(null)));
+    _shape = Listenable.merge([_pages, _size]);
+    _choices = ever(_store.nameLines, (_) => _settle());
+  }
+
   @override
   void dispose() {
+    _choices.dispose();
+    _size.dispose();
     _calendar.closePages(_pages);
     super.dispose();
   }
 
+  int get _chosenSize => math.max(0, _sizes.indexOf(_store.nameLines.value));
+
   /// A friend's days take one line, whatever the names would.
-  DutyGridMetrics _metrics(DateTime month) => DutyGridMetrics.of(
-    context,
-    lines: !_space.isPainting.value && friendBesideMe() != null
-        ? 1
-        : _store.nameLines.value,
-    month: month,
+  DutyGridMetrics _metrics(DateTime month) => _metricsAt(
+    !_space.isPainting.value && friendBesideMe() != null ? 1 : _size.value,
+    month,
   );
+
+  DutyGridMetrics _metricsAt(double size, DateTime month) {
+    DutyGridMetrics of(int size) =>
+        DutyGridMetrics.of(context, lines: _sizes[size], month: month);
+    final step = size.floor();
+    return DutyGridMetrics.lerp(of(step), of(size.ceil()), size - step);
+  }
 
   double _height(Decor? decor) {
     final page = _pages.hasClients && _pages.position.haveDimensions
@@ -74,51 +108,164 @@ class _DutyMonthsState extends State<DutyMonths> {
     )!;
   }
 
+  void _startPinch(Offset between) {
+    _size.stop();
+    final months = context.findRenderObject()! as RenderBox;
+    _pinch = _Pinch(
+      size: _size.value,
+      height: _height(null),
+      at: (months.globalToLocal(between).dy / months.size.height).clamp(0, 1),
+      page: Scrollable.maybeOf(context)?.position,
+    );
+  }
+
+  /// The weeks grow as far as the fingers move apart. Moved together, they
+  /// leave one name to a day.
+  void _pinchTo(double ratio) {
+    final start = _pinch!.size;
+    final month = _calendar.currentDate;
+    double heightAt(double size) => _metricsAt(size, month).weekHeight;
+    final wanted = heightAt(start) * ratio;
+    var size = start < 1 ? 0.0 : 1.0;
+    while (size < _size.upperBound) {
+      final low = heightAt(size);
+      final high = heightAt(size + 1);
+      if (wanted < high) {
+        size += math.max<double>(0, (wanted - low) / (high - low));
+        break;
+      }
+      size++;
+    }
+    _size.value = size;
+  }
+
+  void _endPinch() {
+    final way = _size.value - _chosenSize;
+    // Two fifths of the way to a size are meant for it.
+    final steps = (way.abs() + .6).floor();
+    final lines = _sizes[_chosenSize + (way < 0 ? -steps : steps)];
+    if (lines == _store.nameLines.value) {
+      unawaited(_settle());
+    } else {
+      unawaited(HapticFeedback.selectionClick());
+      _store.saveNameLines(lines);
+    }
+  }
+
+  /// Goes on to the size that is chosen.
+  Future<void> _settle() async {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _size.value = _chosenSize.toDouble();
+    } else {
+      await _size.animateTo(
+        _chosenSize.toDouble(),
+        duration: const Duration(milliseconds: 320),
+        curve: const Cubic(.32, .72, 0, 1),
+      );
+    }
+    _pinch = null;
+  }
+
   @override
   Widget build(BuildContext context) => Obx(() {
     final painting = _space.isPainting.value;
-    // Read here, since the height follows them from outside of the pages.
-    _store.nameLines.value;
-    friendBesideMe();
+    // Read here, since the height follows it from outside of the pages.
+    final isBesideFriend = friendBesideMe() != null;
     final decorating = DecorController.current;
     final decor = decorating != null && decorating.isShown
         ? decorating.decor
         : null;
+    final canPinch =
+        !painting && !isBesideFriend && !(decorating?.isOn.value ?? false);
     return AnimatedBuilder(
-      animation: _pages,
+      animation: _shape,
       builder: (context, child) =>
           SizedBox(height: _height(decor), child: child),
-      child: ClipRect(
-        clipper: const _PaperEdges(),
-        clipBehavior: CalendarPaper.isUnder(context)
-            ? Clip.hardEdge
-            : Clip.none,
-        child: PageView.builder(
-          controller: _pages,
-          physics: painting ? const NeverScrollableScrollPhysics() : null,
-          clipBehavior: Clip.none,
-          onPageChanged: _calendar.onPageChanged,
-          itemBuilder: (context, page) {
-            final month = _calendar.monthForPage(page);
-            return OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: 0,
-              maxHeight: double.infinity,
-              child: _Month(
-                key: ValueKey(month),
-                month: month,
-                metrics: _metrics(month),
-                today: widget.today,
-                painting: painting,
-                decor: decor,
-                onDay: widget.onDay,
-              ),
-            );
-          },
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.translucent,
+        // The size can be chosen in a sheet as well.
+        excludeFromSemantics: true,
+        gestures: {
+          if (canPinch)
+            PinchRecognizer:
+                GestureRecognizerFactoryWithHandlers<PinchRecognizer>(
+                  PinchRecognizer.new,
+                  (recognizer) => recognizer
+                    ..onStart = _startPinch
+                    ..onUpdate = _pinchTo
+                    ..onEnd = _endPinch,
+                ),
+        },
+        child: ClipRect(
+          clipper: const _PaperEdges(),
+          clipBehavior: CalendarPaper.isUnder(context)
+              ? Clip.hardEdge
+              : Clip.none,
+          child: PageView.builder(
+            controller: _pages,
+            physics: painting ? const NeverScrollableScrollPhysics() : null,
+            clipBehavior: Clip.none,
+            onPageChanged: _calendar.onPageChanged,
+            itemBuilder: (context, page) {
+              final month = _calendar.monthForPage(page);
+              return OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: 0,
+                maxHeight: double.infinity,
+                child: AnimatedBuilder(
+                  animation: _size,
+                  builder: (context, _) => _Month(
+                    key: ValueKey(month),
+                    month: month,
+                    metrics: _metrics(month),
+                    today: widget.today,
+                    painting: painting,
+                    decor: decor,
+                    onDay: widget.onDay,
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   });
+}
+
+/// How things were when two fingers came down on the months.
+class _Pinch {
+  _Pinch({
+    required this.size,
+    required this.height,
+    required this.at,
+    required this.page,
+  }) : offset = page?.pixels ?? 0,
+       farthest = page?.maxScrollExtent ?? 0;
+
+  final double size;
+  final double height;
+
+  /// The place between the fingers, from 0 at the top of the months to 1 at
+  /// their foot.
+  final double at;
+
+  /// The page the months are on, and how far it was and could be scrolled.
+  final ScrollPosition? page;
+  final double offset;
+  final double farthest;
+
+  /// Keeps the days between the fingers in their place as the months take on
+  /// another [height].
+  void hold(double height) {
+    final page = this.page;
+    if (page == null) return;
+    final grown = height - this.height;
+    final least = page.minScrollExtent;
+    page.jumpTo(
+      (offset + grown * at).clamp(least, math.max(least, farthest + grown)),
+    );
+  }
 }
 
 /// The months come and go at the sides of the paper. Above and below, what
