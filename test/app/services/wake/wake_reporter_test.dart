@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/services/auth/login_device.dart';
+import 'package:duty_it/app/services/auth/signed_in_device.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -224,6 +225,97 @@ void main() {
     expect(line.told, isEmpty);
     expect(reporter.account.value!.phone!.name, 'iPhone 17e');
     expect(reporter.account.value!.alarms.single.key, '2026-12-09:WAKE');
+  });
+
+  test('a tablet has those from the last time without a line', () async {
+    await open('O D', on: FakeWakePhone()..isTablet = true, isTurnedOn: false);
+    server.wake!
+      ..isPhone = false
+      ..rings(me, '2026-12-08', '2026-12-08 05:20')
+      ..rings(me, '2026-12-09', '2026-12-09 05:20');
+    final there = server.wake!.phones[me.id]!
+      ..alarms['2026-12-08:WAKE']!.awakeAt = FakeWakeServer.instantOf(
+        '2026-12-08 05:22',
+      )
+      ..check = {
+        'checkedAt': server.wake!.now,
+        'items': [
+          {'name': 'LEAVE', 'ok': false},
+          {'name': 'BATTERY', 'ok': true, 'value': 48, 'max': 100},
+        ],
+      };
+    await sync();
+    await pumpEventQueue();
+    final seen = reporter.account.value!.toValue();
+
+    void restart() {
+      Get.delete<WakeReporter>(force: true);
+      duty.wake.reports = false;
+      start();
+    }
+
+    line.trouble = 0;
+    restart();
+    expect(reporter.account.value!.toValue(), seen);
+    expect(reporter.account.value!.alarms.first.awakeAt, isNotNull);
+    expect(duty.wake.reports, isTrue);
+    final ringer = WakeReporter.ringer!;
+    expect((ringer.name, ringer.isSilent), (there.name, true));
+    expect(ringer.check.headline, '1가지만 더 하면 돼요');
+
+    // They are nobody else's business.
+    account.uid = 'B';
+    restart();
+    expect(reporter.account.value, isNull);
+    expect(WakeReporter.ringer, isNull);
+    await pumpEventQueue();
+    expect(disk.saved.keys, isNot(contains('local/wakeAccount')));
+  });
+
+  test('a phone turned off rings for no tablet', () async {
+    await open('O D', on: FakeWakePhone()..isTablet = true, isTurnedOn: false);
+    // It handed in an empty list, and was not looked over for that.
+    server.wake!
+      ..isPhone = false
+      ..rings(me, '2026-12-09', '2026-12-09 05:20');
+    server.wake!.phones[me.id]!.alarms.clear();
+    await sync();
+    expect(reporter.account.value!.phone!.name, 'iPhone 17e');
+    expect(WakeReporter.ringer, isNull);
+  });
+
+  test('knows of a tablet once somebody wants to know', () async {
+    await open('O D');
+    await sync();
+    // This phone rings itself.
+    expect(WakeReporter.ringer, isNull);
+    expect(asked('GET /v1/devices'), isEmpty);
+    expect(reporter.hasTablet.value, isNull);
+    await reporter.findTablet();
+    expect(reporter.hasTablet.value, isFalse);
+    line.devices.add(
+      SignedInDevice(
+        id: 2,
+        name: 'iPad',
+        isTablet: true,
+        isCurrent: false,
+        openedAt: DateTime.utc(2026, 12, 8, 9),
+      ),
+    );
+    await reporter.findTablet();
+    expect(reporter.hasTablet.value, isTrue);
+    // Nobody said that it is gone.
+    line
+      ..devices.clear()
+      ..trouble = 0;
+    await reporter.findTablet();
+    expect(reporter.hasTablet.value, isTrue);
+    account.uid = null;
+    auth.add(null);
+    expect(reporter.hasTablet.value, isNull);
+    line.asked.clear();
+    await reporter.findTablet();
+    expect(line.asked, isEmpty);
   });
 
   test('a tablet that rang tells that they got up', () async {

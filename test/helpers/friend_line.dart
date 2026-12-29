@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/services/auth/signed_in_device.dart';
 import 'package:get/get.dart';
 
 import 'fake_friend_server.dart';
@@ -58,6 +59,18 @@ class FriendLine extends GetxService implements ApiClient {
         total: found.length,
       ),
     );
+  }
+
+  /// The devices signed in to my account.
+  final devices = <SignedInDevice>[];
+
+  @override
+  Future<RequestResult<List<SignedInDevice>>> getSignedInDevices() async {
+    asked.add('GET /v1/devices');
+    final trouble = this.trouble;
+    return trouble == null
+        ? RequestSuccess([...devices])
+        : _fail(trouble, null);
   }
 
   /// Tells who is signed in from now on.

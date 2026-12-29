@@ -53,6 +53,15 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
   static WakeReporter? get current =>
       Get.isRegistered<WakeReporter>() ? Get.find<WakeReporter>() : null;
 
+  /// The phone that rings for this device, which never does by itself, such as
+  /// a tablet. Null where none does, and on a phone. To be read in an `Obx`.
+  static AccountPhone? get ringer {
+    final reporter = current;
+    if (reporter?._keeper.standing != WakeStanding.timesOnly) return null;
+    final phone = reporter!.account.value?.phone;
+    return phone != null && phone.isOn ? phone : null;
+  }
+
   final DutyStore _store;
   final WakeKeeper _keeper;
   final DutySyncService _sync;
@@ -63,10 +72,16 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
   final Future<LoginDevice?> Function() _readDevice;
   final DateTime Function() _now;
 
-  /// What the account knows, as far as this device has asked.
+  /// What the account knows, as far as this device has asked. A tablet also
+  /// has it from the last time, for when there is no line.
   final account = Rxn<AccountAlarms>();
 
+  /// Whether they have a tablet that could ring where their phone gets no
+  /// answer. Null while nobody has looked.
+  final hasTablet = RxnBool();
+
   static const _key = 'local/wakeLine';
+  static const _accountKey = 'local/wakeAccount';
 
   /// The server takes no more at once, and none further ahead than 62 days by
   /// its own clock. It turns down the whole list for a single one.
@@ -152,7 +167,6 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
     _failures = 0;
     _retry?.cancel();
     _forget();
-    account.value = null;
   }
 
   void _recall() {
@@ -171,7 +185,18 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
     } else if (kept != null) {
       _forget();
     }
-    _keeper.reports = _told != null;
+    final seen = _store.box.read<Map<String, dynamic>>(_accountKey);
+    if (seen
+        case {
+          'owner': final String owner,
+          'account': final Map<String, dynamic> alarms,
+        }
+        when owner == _uid) {
+      account.value = AccountAlarms.fromValue(alarms);
+    } else if (seen != null) {
+      _forget();
+    }
+    _keeper.reports = _told != null || account.value != null;
   }
 
   void _forget() {
@@ -179,8 +204,12 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
     _toldAlarms = null;
     _toldItems = null;
     _answered.clear();
+    account.value = null;
+    hasTablet.value = null;
     _keeper.reports = false;
-    unawaited(_store.box.remove(_key).catchError((_) {}));
+    for (final key in const [_key, _accountKey]) {
+      unawaited(_store.box.remove(key).catchError((_) {}));
+    }
   }
 
   void _remember(String uid, AlarmReport report) {
@@ -394,7 +423,14 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
     switch (result) {
       case RequestSuccess(:final data):
         account.value = data;
-        if (_keeper.standing == WakeStanding.timesOnly) _keeper.reports = true;
+        if (_keeper.standing == WakeStanding.timesOnly) {
+          _keeper.reports = true;
+          unawaited(
+            _store.box
+                .write(_accountKey, {'owner': uid, 'account': data.toValue()})
+                .catchError((_) {}),
+          );
+        }
         for (final alarm in data.alarms) {
           if (alarm.awakeAt != null && _ringsHere(alarm)) {
             await _keeper.watch.phone.off(alarm.key, isKnown: true);
@@ -402,6 +438,17 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
         }
       case final RequestFail failure:
         if (WakeApi.isUnknown(failure)) _giveUp();
+    }
+  }
+
+  /// Looks for a tablet among the devices of the account.
+  Future<void> findTablet() async {
+    final uid = _uid;
+    if (uid == null || !_canAsk) return;
+    final result = await _api.devices();
+    if (isClosed || _uid != uid) return;
+    if (result case RequestSuccess(:final data)) {
+      hasTablet.value = data.any((device) => device.isTablet);
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/core/wake/account_alarms.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
+import 'package:duty_it/app/services/auth/signed_in_device.dart';
 
 /// Leads to the server as whoever is signed in, once the app has come that
 /// far: an alarm that rings does not wait for it. Null where nobody is.
@@ -43,12 +44,14 @@ class WakeApi {
   Future<RequestResult<bool>> answer(AccountAlarm alarm) => _client.ask(
     'POST',
     '/v1/wake/awake',
-    body: {
-      ...alarm.toValue(),
-      'awakeAt': ?alarm.awakeAt?.millisecondsSinceEpoch,
-    },
+    body: alarm.toAnswer(),
     read: ServerAnswer.none,
   );
+
+  /// The devices signed in to the account, one of which may ring in place of
+  /// the phone.
+  Future<RequestResult<List<SignedInDevice>>> devices() =>
+      _client.getSignedInDevices();
 
   static final _helper = ServerAnswer.one(
     (value) => switch (value['helper']) {
