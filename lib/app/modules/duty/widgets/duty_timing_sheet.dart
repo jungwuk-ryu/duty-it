@@ -3,7 +3,7 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_timing_rows.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
@@ -23,38 +23,26 @@ class DutyTimingSheet extends StatefulWidget {
 
 class _DutyTimingSheetState extends State<DutyTimingSheet> {
   final _store = Get.find<DutyStore>();
-  late int _commute = _store.timing.value.commuteMinutes ?? 40;
-  late int _prepare = _store.timing.value.prepareMinutes;
-  late int _early = _store.timing.value.earlyMinutes;
-
-  static String _length(int? minutes) => DutyWords.length(minutes ?? 0);
+  late DutyTiming _timing = switch (_store.timing.value) {
+    final timing when timing.knowsCommute => timing,
+    final timing => timing.copyWith(commuteMinutes: 40),
+  };
 
   void _save() {
     _store.saveTiming(
-      commuteMinutes: _commute,
-      prepareMinutes: _prepare,
-      earlyMinutes: _early,
+      commuteMinutes: _timing.commuteMinutes!,
+      prepareMinutes: _timing.prepareMinutes,
+      earlyMinutes: _timing.earlyMinutes,
     );
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final timing = DutyTiming(
-      commuteMinutes: _commute,
-      prepareMinutes: _prepare,
-      earlyMinutes: _early,
-    );
     // A day shift as the ward has it, the one worth getting up early for.
     final type = _store.roster.value.types['D']!;
-    final day = DateTime.utc(2026);
     final shift = type.hasTimes
-        ? DutyShift(
-            day: day,
-            type: type,
-            start: day.add(Duration(minutes: type.startMinute!)),
-            end: day.add(Duration(minutes: type.startMinute! + type.length)),
-          )
+        ? DutyShift.timed(DateTime.utc(2026), type)
         : null;
     return ConditionSheet(
       title: '출발 시각 맞추기',
@@ -62,26 +50,9 @@ class _DutyTimingSheetState extends State<DutyTimingSheet> {
       applyLabel: '이대로 쓰기',
       onApply: _save,
       children: [
-        StepperRow(
-          title: '집에서 병원까지',
-          value: _commute,
-          words: _length,
-          onChanged: (value) => setState(() => _commute = value),
-        ),
-        StepperRow(
-          title: '일어나서 준비',
-          note: '씻고 먹고 나서기까지',
-          value: _prepare,
-          words: _length,
-          onChanged: (value) => setState(() => _prepare = value),
-        ),
-        StepperRow(
-          title: '먼저 도착',
-          note: '인계 전에 준비하는 시간',
-          value: _early,
-          words: (minutes) => minutes == 0 ? '없음' : _length(minutes),
-          max: 120,
-          onChanged: (value) => setState(() => _early = value),
+        DutyTimingRows(
+          timing: _timing,
+          onChange: (change) => setState(() => _timing = change(_timing)),
         ),
         if (shift != null) ...[
           const SizedBox(height: 10),
@@ -94,8 +65,8 @@ class _DutyTimingSheetState extends State<DutyTimingSheet> {
             child: Text(
               AppUtils.keepWords(
                 '${type.name} 날에는 '
-                '${DutyWords.clockOf(timing.wakeFor(shift)!)}에 일어나 '
-                '${DutyWords.clockOf(timing.leaveFor(shift)!)}에 나서요',
+                '${DutyWords.clockOf(_timing.wakeFor(shift)!)}에 일어나 '
+                '${DutyWords.clockOf(_timing.leaveFor(shift)!)}에 나서요',
               ),
               style: TextStyle(
                 color: context.colors.text,
