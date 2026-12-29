@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
+import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/answer_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
@@ -64,8 +65,8 @@ class WaitingForMe extends StatelessWidget {
   final Together together;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => CardColumns(
+    least: 360,
     children: [
       // Somebody may be late for work.
       for (final (request, contact) in wakes)

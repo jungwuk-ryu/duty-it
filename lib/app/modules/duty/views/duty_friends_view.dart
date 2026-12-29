@@ -12,6 +12,7 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
+import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
@@ -100,6 +101,9 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
   Widget build(BuildContext context) => DutyClock(
     builder: (context, now) => Obx(() {
       final isSignedIn = _service.isSignedIn.value;
+      final book = isSignedIn ? _service.book.value : null;
+      final hasPeople =
+          book != null && (book.friends.isNotEmpty || _ward != null);
       return RefreshIndicator(
         // The spinner comes in below the app bar, not behind it.
         edgeOffset: DuitTopAppBarSliver.extentOf(context),
@@ -119,12 +123,13 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
             ),
             SliverToBoxAdapter(
               child: AdaptiveContent(
-                maxWidth: 640,
+                // Rosters fill whatever room there is.
+                maxWidth: hasPeople ? 1280 : 640,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 4),
-                    _Head(book: isSignedIn ? _service.book.value : null),
+                    _Head(book: book),
                     ...isSignedIn ? _friends(now) : [_signedOut(now)],
                   ],
                 ),
@@ -140,6 +145,10 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       );
     }),
   );
+
+  /// The one I am in, if the server has them.
+  Ward? get _ward =>
+      _service.ward.isOffered.value ? _service.ward.mine.value?.ward : null;
 
   /// Why friends need an account, before anybody is asked for one.
   Widget _signedOut(DateTime now) => FirstFriend(
@@ -186,7 +195,7 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
     final mine = _service.ward.isOffered.value
         ? _service.ward.mine.value
         : null;
-    final ward = mine?.ward;
+    final ward = _ward;
     final wakes = WakeHelp.current?.waitingAt(now.seoulInstant) ?? const [];
     final isWaited =
         wakes.isNotEmpty ||
@@ -228,62 +237,70 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       if (ward != null && scope.isWard)
         WardPage(ward: ward, now: now, look: look)
       else if (book.friends.isEmpty) ...[
-        FirstFriend(
-          together: together,
-          title: isWaited ? '친구가 되면 같이 쉬는 날이 보여요' : '첫 친구를 불러 볼까요?',
-          note: '서로 근무와 쉬는 날만 보이고, 개인 일정은 보이지 않아요.',
-          action: '친구 추가',
-          onAction: () => unawaited(AddFriendSheet.show(context)),
+        AdaptiveContent(
+          maxWidth: 640,
+          avoidFold: false,
+          child: FirstFriend(
+            together: together,
+            title: isWaited ? '친구가 되면 같이 쉬는 날이 보여요' : '첫 친구를 불러 볼까요?',
+            note: '서로 근무와 쉬는 날만 보이고, 개인 일정은 보이지 않아요.',
+            action: '친구 추가',
+            onAction: () => unawaited(AddFriendSheet.show(context)),
+          ),
         ),
         if (book.requests.sent case final sent when sent.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: RecordNote('${sent.length}명의 답을 기다리고 있어요.', top: 12),
           ),
-      ] else ...[
-        if (scope.groupId case final id?)
-          _GroupHead(book.group(id)!, count: friends.length),
-        if (friends.isNotEmpty) ...[
-          FriendsNow(
-            now: now,
-            me: PersonNow.at(now, together.mine),
-            friends: [
-              for (final friend in friends)
-                (
-                  friend,
-                  PersonNow.at(
-                    now,
-                    together.rosterOf(friend.id),
-                    status: friend.status,
+      ] else if (scope.groupId case final id?)
+        _GroupHead(book.group(id)!, count: friends.length),
+      CardColumns(
+        // The two weeks of everybody take the wider one.
+        leftShare: .4,
+        children: [
+          if (friends.isNotEmpty) ...[
+            FriendsNow(
+              now: now,
+              me: PersonNow.at(now, together.mine),
+              friends: [
+                for (final friend in friends)
+                  (
+                    friend,
+                    PersonNow.at(
+                      now,
+                      together.rosterOf(friend.id),
+                      status: friend.status,
+                    ),
                   ),
-                ),
-            ],
-          ),
-          if (scope.isEveryone && MeetupsSection.hasAny(book.meetups))
-            MeetupsSection(meetups: book.meetups, today: together.today),
-          if (friends.length <= _few)
-            OverlapWeeks(
-              together: together,
-              friends: friends,
-              leftOut: look.leftOut.toSet(),
-              onToggle: (id) => look.leftOut.contains(id)
-                  ? look.leftOut.remove(id)
-                  : look.leftOut.add(id),
-              meetups: book.meetups,
-            )
-          else
-            MeetingDays(
-              together: together,
-              friends: friends,
-              look: look,
-              meetups: book.meetups,
+              ],
             ),
-          RosterViewers(book: book, scope: scope),
+            if (scope.isEveryone && MeetupsSection.hasAny(book.meetups))
+              MeetupsSection(meetups: book.meetups, today: together.today),
+            if (friends.length <= _few)
+              OverlapWeeks(
+                together: together,
+                friends: friends,
+                leftOut: look.leftOut.toSet(),
+                onToggle: (id) => look.leftOut.contains(id)
+                    ? look.leftOut.remove(id)
+                    : look.leftOut.add(id),
+                meetups: book.meetups,
+              )
+            else
+              MeetingDays(
+                together: together,
+                friends: friends,
+                look: look,
+                meetups: book.meetups,
+              ),
+            RosterViewers(book: book, scope: scope),
+          ],
+          WakePromises(now: now),
+          if (mine != null && ward == null && scope.isEveryone)
+            WardDoor(mine.application),
         ],
-      ],
-      WakePromises(now: now),
-      if (mine != null && ward == null && scope.isEveryone)
-        WardDoor(mine.application),
+      ),
     ];
   }
 }

@@ -97,7 +97,7 @@ class OverlapWeeks extends StatelessWidget {
     LayoutBuilder(
       builder: (context, room) {
         // Beside each other where there is room for all of them.
-        final across = room.maxWidth < 540 ? 7 : Together.daysAhead;
+        final across = room.maxWidth < 480 ? 7 : Together.daysAhead;
         return Column(
           spacing: 14,
           children: [

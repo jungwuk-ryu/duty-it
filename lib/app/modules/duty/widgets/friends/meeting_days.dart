@@ -63,7 +63,14 @@ class MeetingDays extends StatelessWidget {
             together: together,
             friends: friends,
             sortsByDuty: look.sortsByDuty.value,
-            rows: look.rows.value,
+            rows:
+                look.rows.value -
+                FriendsLook.firstRows +
+                DutyStrip.linesIn(
+                  context,
+                  usual: FriendsLook.firstRows,
+                  height: 30,
+                ),
             look: look,
           )
         else if (!together.knowsMine)
@@ -610,7 +617,9 @@ class _Rosters extends StatelessWidget {
     final colors = context.colors;
     final nameWidth = DutyStrip.nameWidthOf(context) + 6;
     final sorted = _sorted;
-    final rest = friends.length - rows;
+    // Nobody has to ask for one or two more.
+    final shown = friends.length <= rows + 2 ? friends.length : rows;
+    final rest = friends.length - shown;
     Widget row(
       String name,
       DutyType? Function(DateTime) typeOn, {
@@ -705,7 +714,7 @@ class _Rosters extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         row('나', together.mine.typeOn),
-        for (final friend in sorted.take(rows))
+        for (final friend in sorted.take(shown))
           row(
             friend.name,
             together.rosterOf(friend.id).typeOn,

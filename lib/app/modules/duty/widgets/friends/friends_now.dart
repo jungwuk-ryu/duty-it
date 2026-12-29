@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/even_rows.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
@@ -162,11 +163,16 @@ class _Cards extends StatelessWidget {
             onTap: () => unawaited(FriendSheet.show(context, friend.id)),
           ),
       ];
-      final across = stacksForText(context)
-          ? 1
-          : room.maxWidth < 520
-          ? 2
-          : 3;
+      final across = perRow(
+        cards.length,
+        most: stacksForText(context)
+            ? 1
+            : room.maxWidth < 520
+            ? 2
+            : room.maxWidth < 680
+            ? 3
+            : 4,
+      );
       return Column(
         spacing: _gap,
         children: [

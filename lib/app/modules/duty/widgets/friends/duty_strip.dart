@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:flutter/material.dart';
 
 /// Days in a line, each with what [cell] has for it, after a name.
@@ -20,6 +23,20 @@ class DutyStrip extends StatelessWidget {
   final Widget Function(DateTime day) cell;
   final Widget? name;
   final double nameWidth;
+
+  /// How many lines of [height] stand under one another before more are asked
+  /// for: [usual] on a phone, and what a window that shows more at once has
+  /// room for.
+  static int linesIn(
+    BuildContext context, {
+    required int usual,
+    required double height,
+  }) {
+    if (!AdaptiveLayout.isWideWindow(context)) return usual;
+    // The rest is for what stands around them.
+    final room = MediaQuery.sizeOf(context).height - 430;
+    return math.max(usual, room ~/ height);
+  }
 
   /// Wide enough for three Korean letters.
   static double nameWidthOf(BuildContext context) =>
