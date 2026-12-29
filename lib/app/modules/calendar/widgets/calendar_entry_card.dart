@@ -9,13 +9,17 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/gathering_sheet.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/plans/own_days.dart';
+import 'package:duty_it/app/modules/plans/widgets/event_fit_line.dart';
 import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -111,6 +115,18 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
     }
   }
 
+  /// Tells the duty that is in its way, to somebody who has any.
+  Widget _besideDuties(Widget Function(String? clash) builder) =>
+      DutyStore.current == null
+      ? builder(null)
+      : Obx(() {
+          final clash = OwnDays.clashOf(
+            widget.entry,
+            isBookmarked: _event?.value.isBookmarked,
+          );
+          return builder(clash?.words);
+        });
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -152,16 +168,23 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        button: true,
-                        label: [
-                          widget.kind ?? entry.type.label,
-                          entry.title,
-                          if (detail.isNotEmpty) detail,
-                        ].join(', '),
-                        onTap: _open,
-                        excludeSemantics: true,
-                        child: _Text(title: entry.title, detail: detail),
+                      child: _besideDuties(
+                        (clash) => Semantics(
+                          button: true,
+                          label: [
+                            widget.kind ?? entry.type.label,
+                            entry.title,
+                            if (detail.isNotEmpty) detail,
+                            ?clash,
+                          ].join(', '),
+                          onTap: _open,
+                          excludeSemantics: true,
+                          child: _Text(
+                            title: entry.title,
+                            detail: detail,
+                            clash: clash,
+                          ),
+                        ),
                       ),
                     ),
                     if (hasBookmark)
@@ -206,14 +229,16 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
 }
 
 class _Text extends StatelessWidget {
-  const _Text({required this.title, required this.detail});
+  const _Text({required this.title, required this.detail, this.clash});
 
   final String title;
   final String detail;
+  final String? clash;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final duty = DutyColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -242,6 +267,15 @@ class _Text extends StatelessWidget {
               fontWeight: FontWeight.w500,
               height: 1.40,
             ),
+          ),
+        ],
+        if (clash case final clash?) ...[
+          const SizedBox(height: 6),
+          FitWords(
+            clash,
+            icon: Icons.event_busy_rounded,
+            ink: duty.warnSurfaceInk,
+            surface: duty.warnSurface,
           ),
         ],
       ],

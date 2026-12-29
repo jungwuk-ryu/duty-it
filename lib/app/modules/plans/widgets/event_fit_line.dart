@@ -50,9 +50,6 @@ class EventFitLine extends StatelessWidget {
 
   final EventFit fit;
 
-  static const _size = 12.0;
-  static const _lineHeight = 1.4;
-
   /// What a list says of [fit], null where nothing is worth it.
   static String? wordsOf(EventFit? fit) =>
       fit == null || fit.kind == EventFitKind.open
@@ -63,12 +60,40 @@ class EventFitLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = wordsOf(fit);
     if (words == null) return const SizedBox.shrink();
-    final isFree = fit.kind == EventFitKind.free;
     final (:icon, :surface, :ink) = fit.kind.lookIn(context);
-    final color = switch (fit.kind) {
-      EventFitKind.free || EventFitKind.wished => ink,
-      _ => context.colors.secondaryText,
-    };
+    return FitWords(
+      words,
+      icon: icon,
+      ink: switch (fit.kind) {
+        EventFitKind.free || EventFitKind.wished => ink,
+        _ => context.colors.secondaryText,
+      },
+      surface: fit.kind == EventFitKind.free ? surface : null,
+    );
+  }
+}
+
+/// A few words on how something goes with the duties. With a [surface] they
+/// stand out.
+class FitWords extends StatelessWidget {
+  const FitWords(
+    this.words, {
+    super.key,
+    required this.icon,
+    required this.ink,
+    this.surface,
+  });
+
+  final String words;
+  final IconData icon;
+  final Color ink;
+  final Color? surface;
+
+  static const _size = 12.0;
+  static const _lineHeight = 1.4;
+
+  @override
+  Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final line = Row(
       mainAxisSize: MainAxisSize.min,
@@ -77,7 +102,7 @@ class EventFitLine extends StatelessWidget {
         // In the middle of the first line, however large that is.
         SizedBox(
           height: scaler.scale(_size) * _lineHeight,
-          child: Icon(icon, size: math.min(scaler.scale(14), 20), color: color),
+          child: Icon(icon, size: math.min(scaler.scale(14), 20), color: ink),
         ),
         const SizedBox(width: 4),
         Flexible(
@@ -86,9 +111,9 @@ class EventFitLine extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: color,
+              color: ink,
               fontSize: _size,
-              fontWeight: isFree ? FontWeight.w700 : FontWeight.w600,
+              fontWeight: surface == null ? FontWeight.w600 : FontWeight.w700,
               letterSpacing: -.2,
               height: _lineHeight,
             ),
@@ -96,15 +121,15 @@ class EventFitLine extends StatelessWidget {
         ),
       ],
     );
-    return isFree
-        ? Container(
+    return surface == null
+        ? line
+        : Container(
             padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
             decoration: BoxDecoration(
               color: surface,
               borderRadius: BorderRadius.circular(8),
             ),
             child: line,
-          )
-        : line;
+          );
   }
 }

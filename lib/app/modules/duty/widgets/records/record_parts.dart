@@ -517,14 +517,18 @@ class RecordButton extends StatelessWidget {
 class RecordLink extends StatelessWidget {
   const RecordLink({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.title,
     required this.note,
     required this.onTap,
     this.needsCare = false,
-  });
+  }) : assert(icon != null || leading != null, 'It begins with a picture');
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Stands in the place of the [icon].
+  final Widget? leading;
   final String title;
   final String note;
   final VoidCallback onTap;
@@ -545,7 +549,7 @@ class RecordLink extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
-                IconTile(icon),
+                leading ?? IconTile(icon!),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -553,6 +557,8 @@ class RecordLink extends StatelessWidget {
                     children: [
                       Text(
                         title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: colors.text,
                           fontSize: 15,
