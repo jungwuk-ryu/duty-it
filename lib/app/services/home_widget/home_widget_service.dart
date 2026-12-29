@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -51,7 +50,6 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     void Function(WidgetLink link)? open,
     Future<void> Function(HomeWidgetOffer offer)? presentOffer,
     bool Function()? canPresent,
-    bool Function()? isRosterOpen,
     void Function(String name, Map<String, Object> parameters)? logEvent,
     DateTime Function()? now,
   }) : platform = platform ?? HomeWidgetPlatform(),
@@ -61,7 +59,6 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
        _open = open ?? _openInApp,
        _presentOffer = presentOffer ?? HomeWidgetOfferSheet.show,
        _canPresent = canPresent ?? isScreenFree,
-       _isRosterOpen = isRosterOpen ?? _isRosterOnScreen,
        _logEvent = logEvent ?? _logAnalytics,
        _now = now ?? DateTime.now;
 
@@ -87,7 +84,6 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   final void Function(WidgetLink link) _open;
   final Future<void> Function(HomeWidgetOffer offer) _presentOffer;
   final bool Function() _canPresent;
-  final bool Function() _isRosterOpen;
   final void Function(String name, Map<String, Object> parameters) _logEvent;
   final DateTime Function() _now;
 
@@ -106,7 +102,6 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   final _dutiesLock = Lock();
   List<StreamSubscription<Object?>> _dutyChanges = const [];
   Timer? _dutiesTimer;
-  Timer? _dutyOfferTimer;
 
   /// The roster as the widgets last got it.
   String? _savedDuties;
@@ -244,10 +239,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     }
 
     _dutyChanges = [
-      store.roster.listen((roster) {
-        onChange(roster);
-        _planDutyOffer();
-      }),
+      store.roster.listen(onChange),
       store.timing.listen(onChange),
     ];
     unawaited(refreshDuties());
@@ -259,7 +251,6 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     }
     _dutyChanges = const [];
     _dutiesTimer?.cancel();
-    _dutyOfferTimer?.cancel();
   }
 
   /// Hands the roster to the widgets, unless they have it as it is.
@@ -604,45 +595,6 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       );
     });
   }
-
-  /// Once a whole month is in, it can be seen from the home screen too. By
-  /// then whatever was said about the change is gone.
-  void _planDutyOffer() {
-    _dutyOfferTimer?.cancel();
-    _dutyOfferTimer = Timer(const Duration(seconds: 9), () async {
-      await _ready.future;
-      if (isClosed || _offers.wasOffered(HomeWidgetKind.duty, _uid)) return;
-      if (_isPainting) return _planDutyOffer();
-      final roster = DutyStore.current?.roster.value;
-      final now = _now().toUtc().seoulWallTime;
-      if (roster == null ||
-          !_isRosterOpen() ||
-          _askedForReview ||
-          !_mayOffer(HomeWidgetKind.duty) ||
-          ![now.month, now.month + 1].any((month) {
-            final summary = DutyMonthSummary.of(
-              roster,
-              DateTime.utc(now.year, month),
-            );
-            return summary.knownDays == summary.days;
-          })) {
-        return;
-      }
-      await _offer(
-        const HomeWidgetOffer(HomeWidgetKind.duty, size: HomeWidgetSize.medium),
-      );
-    });
-  }
-
-  static bool get _isPainting =>
-      Get.isRegistered<DutySpaceController>() &&
-      Get.find<DutySpaceController>().isPainting.value;
-
-  /// The duty space, with no page over it.
-  static bool _isRosterOnScreen() =>
-      Get.isRegistered<MainViewController>() &&
-      Get.find<MainViewController>().isInDutySpace &&
-      !(Get.key.currentState?.canPop() ?? true);
 
   /// From the bookmark tab's banner.
   Future<void> openBannerOffer() =>

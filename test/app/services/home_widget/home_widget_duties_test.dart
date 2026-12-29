@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/settings/controllers/settings_view_controller.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
-import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
@@ -23,8 +22,7 @@ const _channel = MethodChannel('test/duty_widgets');
 const _december =
     'D D E E O O N N O O D D E O D D E E O O N N N O D D N N O O E';
 
-/// The roster on its way to the widgets of the home screen, and the one time
-/// they are offered.
+/// The roster on its way to the widgets of the home screen.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
@@ -35,17 +33,13 @@ void main() {
   late FakeFirebaseAuth auth;
   late HomeWidgetService service;
   late List<MethodCall> sent;
-  late List<HomeWidgetOffer> offers;
   late List<Object?> installed;
   late bool failsToSave;
-  late bool isRosterOpen;
 
   setUp(() {
     sent = [];
-    offers = [];
     installed = [];
     failsToSave = false;
-    isRosterOpen = true;
     messenger.setMockMethodCallHandler(_channel, (call) async {
       sent.add(call);
       return switch (call.method) {
@@ -96,9 +90,7 @@ void main() {
         auth: auth,
         box: box,
         loadSchedule: (_) async => null,
-        presentOffer: (offer) async => offers.add(offer),
         canPresent: () => true,
-        isRosterOpen: () => isRosterOpen,
         logEvent: (_, _) {},
         now: () => duty.now.subtract(const Duration(hours: 9)),
       ),
@@ -213,99 +205,6 @@ void main() {
       duty.fill('2026-12-28', 'D');
       expect(service.hasDuties, isTrue);
       expect(settings.homeWidgetNames, '내 근무, 내 일정, 새 공고');
-    });
-  });
-
-  group('the widget is offered', () {
-    const offered = Duration(seconds: 10);
-
-    Future<void> ready(WidgetTester tester) async {
-      service.markNavigationReady();
-      await tester.pump();
-    }
-
-    start('once a whole month is in, after what is said of it', (tester) async {
-      await ready(tester);
-      duty.fill('2026-12-01', _december);
-      await tester.pump(const Duration(seconds: 8));
-      expect(offers, isEmpty);
-      await tester.pump(const Duration(seconds: 2));
-      expect(offers.single.kind, HomeWidgetKind.duty);
-      expect(offers.single.size, HomeWidgetSize.medium);
-
-      // However it closed, it does not come again.
-      duty.now = dutyTime('2026-12-30 12:00');
-      duty.fill('2027-01-01', _december);
-      await tester.pump(offered);
-      expect(offers, hasLength(1));
-    });
-
-    start('for the month to come as well', (tester) async {
-      await ready(tester);
-      duty.fill('2027-01-01', _december);
-      await tester.pump(offered);
-      expect(offers, hasLength(1));
-    });
-
-    start('not for part of a month, nor for a month gone by', (tester) async {
-      await ready(tester);
-      duty.fill('2026-10-01', _december);
-      await tester.pump(offered);
-      duty.fill('2026-12-02', _december);
-      await tester.pump(offered);
-      expect(offers, isEmpty);
-    });
-
-    start('not for a roster that was there before', (tester) async {
-      await ready(tester);
-      await tester.pump(offered);
-      expect(offers, isEmpty);
-    }, ids: _december);
-
-    start('not while the brush is out', (tester) async {
-      await ready(tester);
-      duty.space.startPainting();
-      duty.fill('2026-12-01', _december);
-      await tester.pump(offered);
-      expect(offers, isEmpty);
-      duty.space.stopPainting();
-      await tester.pump(offered);
-      expect(offers, hasLength(1));
-    });
-
-    start('not away from the roster', (tester) async {
-      await ready(tester);
-      isRosterOpen = false;
-      duty.fill('2026-12-01', _december);
-      await tester.pump(offered);
-      expect(offers, isEmpty);
-    });
-
-    start('not to somebody who has it', (tester) async {
-      installed = [
-        {'kind': 'duty', 'size': 'large'},
-      ];
-      await ready(tester);
-      duty.fill('2026-12-01', _december);
-      await tester.pump(offered);
-      expect(offers, isEmpty);
-    });
-
-    start('not on the day of another introduction', (tester) async {
-      await HomeWidgetOffers(
-        box: box,
-        now: () => duty.now.subtract(const Duration(hours: 9)),
-      ).markIntroduced();
-      await ready(tester);
-      duty.fill('2026-12-01', _december);
-      await tester.pump(offered);
-      expect(offers, isEmpty);
-
-      duty
-        ..now = dutyTime('2026-12-29 12:00')
-        ..store.setDuties({dutyDate('2026-12-31'): 'D'});
-      await tester.pump(offered);
-      expect(offers, hasLength(1));
     });
   });
 
