@@ -23,7 +23,8 @@ class ConditionSheet extends StatelessWidget {
     this.canApply = true,
     this.isBusy = false,
     this.footer,
-  });
+    this.reachesEdges = false,
+  }) : assert(rowBuilder == null || !reachesEdges);
 
   static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
       showDuitBottomSheet<T>(
@@ -63,6 +64,10 @@ class ConditionSheet extends StatelessWidget {
   /// Stays in reach above the button.
   final Widget? footer;
 
+  /// Whether the [children] keep from the sides themselves. A row that scrolls
+  /// sideways can run on to the edges then.
+  final bool reachesEdges;
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -93,50 +98,55 @@ class ConditionSheet extends StatelessWidget {
     ),
   );
 
+  static const _sides = EdgeInsets.symmetric(horizontal: 20);
+
   Widget _body(BuildContext context) {
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: leading == null
-              ? CrossAxisAlignment.start
-              : CrossAxisAlignment.center,
-          children: [
-            if (leading case final leading?) ...[
-              leading,
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: context.colors.text,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.3,
-                        height: 1.4,
+        Padding(
+          padding: reachesEdges ? _sides : EdgeInsets.zero,
+          child: Row(
+            crossAxisAlignment: leading == null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              if (leading case final leading?) ...[
+                leading,
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          color: context.colors.text,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.3,
+                          height: 1.4,
+                        ),
                       ),
                     ),
-                  ),
-                  if (note case final note?)
-                    Text(
-                      note,
-                      style: TextStyle(
-                        color: context.colors.muted,
-                        fontSize: 14,
-                        height: 1.45,
+                    if (note case final note?)
+                      Text(
+                        note,
+                        style: TextStyle(
+                          color: context.colors.muted,
+                          fontSize: 14,
+                          height: 1.45,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            ?trailing,
-          ],
+              ?trailing,
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         ...children,
@@ -146,7 +156,9 @@ class ConditionSheet extends StatelessWidget {
     if (rowBuilder == null) {
       return SingleChildScrollView(
         primary: false,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: reachesEdges
+            ? const EdgeInsets.only(bottom: 12)
+            : const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: head,
       );
     }
