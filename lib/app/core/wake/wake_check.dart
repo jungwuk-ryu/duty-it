@@ -340,7 +340,7 @@ class WakeCheck {
         return const WakePoint(
           WakePointKind.volume,
           title,
-          '앱이 볼 수 없어요. 한 번 울려서 들어 보세요',
+          '앱이 볼 수 없어서 들어 봐야 해요',
           isOpen: true,
           fix: WakeFix.tryOut,
         );

@@ -172,7 +172,7 @@ void main() {
         records: records,
       ).points.singleWhere((it) => it.kind == WakePointKind.volume),
     );
-    const never = '벨소리 크기 / 앱이 볼 수 없어요. 한 번 울려서 들어 보세요 / 울려 보기';
+    const never = '벨소리 크기 / 앱이 볼 수 없어서 들어 봐야 해요 / 울려 보기';
     expect(heard([]), never);
     expect(heard([_heard(0)]), '벨소리 크기 / 방금 귀로 확인했어요');
     // The day is Korea's: one in the morning there is the day before in
