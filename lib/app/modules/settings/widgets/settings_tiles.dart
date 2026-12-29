@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -152,7 +153,8 @@ class SettingsTile extends StatelessWidget {
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      subtitle!,
+                      AppUtils.keepWords(subtitle!),
+                      semanticsLabel: subtitle,
                       style: TextStyle(
                         color: enabled ? colors.muted : colors.disabled,
                         fontSize: 13,

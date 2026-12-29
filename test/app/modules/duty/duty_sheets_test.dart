@@ -198,13 +198,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(duty.store.roster.value.wishes, {dutyDate('2027-01-09')});
 
-    expect(find.text('정해 두면 며칠 남았는지 보여요'), findsOneWidget);
+    expect(findText('정해 두면 며칠 남았는지 보여요'), findsOneWidget);
     await tapDown(tester, find.text('신청 마감일'));
     await tester.tap(find.text('20').last);
     await tester.tap(find.text('선택'));
     await tester.pumpAndSettle();
     expect(duty.store.wishDeadlines[january], dutyDate('2026-12-20'));
-    expect(find.text('12월 20일 (일)'), findsOneWidget);
+    expect(findText('12월 20일 (일)'), findsOneWidget);
     await tapDown(tester, find.byTooltip('마감일 지우기'));
     expect(duty.store.wishDeadlines, isEmpty);
   });
@@ -382,7 +382,7 @@ void main() {
     await tester.tap(find.text('점만'));
     await tester.pumpAndSettle();
     expect(duty.store.nameLines.value, 0);
-    expect(find.text('점으로만 보여요'), findsOneWidget);
+    expect(findText('점으로만 보여요'), findsOneWidget);
     final jobs = duty.calendar.layers.contains(CalendarLayer.jobs);
     await tapDown(tester, find.text(CalendarLayer.jobs.label));
     expect(duty.calendar.layers.contains(CalendarLayer.jobs), !jobs);
@@ -408,14 +408,14 @@ void main() {
       await tester.tap(find.text('병원에서 일해요'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.role, DutyRole.nurse);
-      expect(find.text('근무표를 넣은 뒤부터 그렇게 열려요'), findsOneWidget);
+      expect(findText('근무표를 넣은 뒤부터 그렇게 열려요'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       await tester.tap(find.text('앱을 열면 근무표부터'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.opensFirst, isFalse);
       expect(duty.store.settings.value.role, DutyRole.nurse);
-      expect(find.text('지금은 행사 탭에서 시작해요'), findsOneWidget);
+      expect(findText('지금은 행사 탭에서 시작해요'), findsOneWidget);
     });
   });
 

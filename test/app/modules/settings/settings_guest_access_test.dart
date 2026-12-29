@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Auth extends AuthService {
   bool signedIn = false;
   final profile = Rxn<AppUser>();
@@ -195,7 +197,7 @@ void main() {
       expect(find.text('개인정보 처리방침'), findsOneWidget);
       expect(find.text('오픈소스 라이선스'), findsOneWidget);
       expect(find.text('문의하기'), findsOneWidget);
-      expect(find.text('contact@dutyit.net'), findsOneWidget);
+      expect(findText('contact@dutyit.net'), findsOneWidget);
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
@@ -260,7 +262,7 @@ void main() {
 
     // A fresh install follows the system, which is light under test.
     expect(themeMode.mode, ThemeMode.system);
-    expect(find.text('기기 설정에 맞춰 바뀌어요'), findsOneWidget);
+    expect(findText('기기 설정에 맞춰 바뀌어요'), findsOneWidget);
     expect(brightness(), Brightness.light);
 
     // Each choice reads as one of a group of radio buttons.
@@ -281,7 +283,7 @@ void main() {
     await tester.tap(find.text('다크'));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
-    expect(find.text('항상 어두운 화면으로 보여요'), findsOneWidget);
+    expect(findText('항상 어두운 화면으로 보여요'), findsOneWidget);
     expect(
       tester.getSemantics(find.text('다크')),
       matchesSemantics(

@@ -234,23 +234,23 @@ void main() {
     tester,
   ) async {
     final duty = await open(tester);
-    expect(find.text('발표 날 아침, 면접 전날 저녁에'), findsOneWidget);
+    expect(findText('발표 날 아침, 면접 전날 저녁에'), findsOneWidget);
     await tester.tap(find.text('발표와 면접 알림'));
     await tester.pumpAndSettle();
     expect(of(duty).alarm, isFalse);
-    expect(find.text('꺼져 있어요'), findsOneWidget);
+    expect(findText('꺼져 있어요'), findsOneWidget);
     closeDutySpace();
     await tester.pumpWidget(const SizedBox());
 
     await open(tester, letsAlarmsIn: false);
-    expect(find.text('기기 설정에서 알림을 허용해야 와요'), findsOneWidget);
+    expect(findText('기기 설정에서 알림을 허용해야 와요'), findsOneWidget);
   });
 
   testWidgets('without an account the alarms lead to the login', (
     tester,
   ) async {
     await open(tester, uid: null);
-    expect(find.text('로그인하면 알려드려요'), findsOneWidget);
+    expect(findText('로그인하면 알려드려요'), findsOneWidget);
     await tester.tap(find.text('발표와 면접 알림'));
     await tester.pumpAndSettle();
     expect(find.text('로그인 화면'), findsOneWidget);

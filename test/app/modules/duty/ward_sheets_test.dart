@@ -100,7 +100,7 @@ void main() {
     testWidgets('has their month beside mine', (tester) async {
       await open(tester, '강예린');
       expect(_inSheet(find.text('강예린')), findsWidgets);
-      expect(find.text('병동을 맡고 있어요'), findsOneWidget);
+      expect(findText('병동을 맡고 있어요'), findsOneWidget);
       // The 11th of December, and the 25th.
       expect(findTextContaining('같이 쉬'), findsWidgets);
       expect(find.text('병동에서 내보내기'), findsNothing);
@@ -114,7 +114,7 @@ void main() {
         before: (space) => space.me.hasChosen = false,
       );
       expect(find.text('친구 되기'), findsOneWidget);
-      expect(find.text('‘김하린’ 이름으로 요청해요'), findsOneWidget);
+      expect(findText('‘김하린’ 이름으로 요청해요'), findsOneWidget);
       await _tap(tester, find.text('친구 되기'));
       expect(space.takeTold(), [
         allOf(startsWith('PUT'), contains('김하린')),
@@ -172,11 +172,11 @@ void main() {
       );
       await _tap(tester, find.text('근무표 올리기 맡기기'));
       expect(space.ward.memberOf(space.people['박지수']!.id)!.isUploader, isTrue);
-      expect(find.text('근무표를 올려 주는 사람이에요'), findsOneWidget);
+      expect(findText('근무표를 올려 주는 사람이에요'), findsOneWidget);
       space.line.trouble = 500;
       await _tap(tester, find.text('근무표 올리기 맡기기'));
       expect(findText('바꾸지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
-      expect(find.text('근무표를 올려 주는 사람이에요'), findsOneWidget);
+      expect(findText('근무표를 올려 주는 사람이에요'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -195,7 +195,7 @@ void main() {
       final space = await WardSpace.open();
       await _open(tester, space, WardSettingsSheet.show);
       expect(find.text('72병동 설정'), findsOneWidget);
-      expect(find.text('가나대학교병원 · 강예린님이 맡고 있어요'), findsOneWidget);
+      expect(findText('가나대학교병원 · 강예린님이 맡고 있어요'), findsOneWidget);
       // What holds for everybody is not mine to change.
       expect(find.text('들어올 때 내가 확인하기'), findsNothing);
       expect(findTextContaining('퇴사하거나'), findsNothing);
@@ -217,7 +217,7 @@ void main() {
       await _tap(tester, find.text('누구나 근무표 올리기'));
       expect(space.ward.asksFirst, isFalse);
       expect(space.ward.isOpenToUploads, isFalse);
-      expect(find.text('지금은 나와 맡긴 사람만 올려요'), findsOneWidget);
+      expect(findText('지금은 나와 맡긴 사람만 올려요'), findsOneWidget);
       await _tap(tester, _inSheet(find.text('윤채원')));
       expect(find.byType(WardMemberSheet), findsOneWidget);
       await closeFriends(tester);
@@ -244,7 +244,7 @@ void main() {
     testWidgets('have no name to look for before a roster', (tester) async {
       final space = await WardSpace.open(hasRoster: false);
       await _open(tester, space, WardSettingsSheet.show);
-      expect(find.text('김하린 · 근무표가 올라오면 찾아요'), findsOneWidget);
+      expect(findText('김하린 · 근무표가 올라오면 찾아요'), findsOneWidget);
       await _tap(tester, find.text('근무표에 적힌 내 이름'));
       expect(find.byType(WardNameSheet), findsNothing);
       await closeFriends(tester);

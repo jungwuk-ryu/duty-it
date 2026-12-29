@@ -435,7 +435,7 @@ void main() {
       await _tap(tester, find.widgetWithText(FriendRow, '이하은'));
       await _tap(tester, find.text('보이는 것'));
       space.takeTold();
-      await _tap(tester, find.text('데이, 이브닝, 나이트와 시각'));
+      await _tap(tester, findText('데이, 이브닝, 나이트와 시각'));
       expect(space.takeTold(), hasLength(1));
       expect(
         [

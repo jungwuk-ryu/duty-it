@@ -195,7 +195,7 @@ void main() {
     expect(findText('쉬는 날만 보여요'), findsOneWidget);
     await tester.tap(find.widgetWithText(FriendRow, '박지우'));
     await tester.pumpAndSettle();
-    expect(find.text('박지우님 근무가 보여요'), findsOneWidget);
+    expect(findText('박지우님 근무가 보여요'), findsOneWidget);
 
     // Nobody hears why somebody is not there any more.
     space.server.share(space.people['박지우']!, space.me, {'daysOff': false});

@@ -242,19 +242,19 @@ void main() {
     api.stored = null;
     await open(tester);
     expect(find.text('마감 알림'), findsNothing);
-    expect(find.text('북마크한 행사·봉사의 일정과 마감 안내'), findsOneWidget);
+    expect(findText('북마크한 행사·봉사의 일정과 마감 안내'), findsOneWidget);
   });
 
   testWidgets('the row says when, and waits for bookmark alarms', (
     tester,
   ) async {
     await open(tester);
-    expect(find.text('북마크한 행사·채용공고·봉사의 일정과 마감 안내'), findsOneWidget);
-    expect(find.text('3일 전·하루 전 아침 9시'), findsOneWidget);
+    expect(findText('북마크한 행사·채용공고·봉사의 일정과 마감 안내'), findsOneWidget);
+    expect(findText('3일 전·하루 전 아침 9시'), findsOneWidget);
 
     settings.bookmarks.value = false;
     await tester.pumpAndSettle();
-    expect(find.text('북마크 알림을 켜면 알려드려요'), findsOneWidget);
+    expect(findText('북마크 알림을 켜면 알려드려요'), findsOneWidget);
     await tester.tap(find.text('마감 알림'));
     await tester.pumpAndSettle();
     expect(find.text('언제 알려줄까요'), findsNothing);

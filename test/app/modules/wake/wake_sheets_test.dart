@@ -307,7 +307,7 @@ void main() {
       await tap(tester, find.text('넣기'));
       final (_, given) = phone.calls.firstWhere((call) => call.$1 == 'clock');
       expect(given, {'minute': 5 * 60 + 25, 'label': '데이 기상'});
-      expect(find.text('05:25에 넣었어요'), findsOneWidget);
+      expect(findText('05:25에 넣었어요'), findsOneWidget);
       expect(find.text('넣기'), findsNothing);
     });
 

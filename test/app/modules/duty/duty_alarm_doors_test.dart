@@ -270,7 +270,7 @@ void main() {
     door('have the alarms and when the next one is', (tester) async {
       await open(tester, on: FakeWakePhone(), page: group);
       expect(find.text('출발 시각'), findsNothing);
-      expect(find.text('다음은 내일 05:20'), findsOneWidget);
+      expect(findText('다음은 내일 05:20'), findsOneWidget);
       await tester.tap(find.text('근무별 알람'));
       await tester.pumpAndSettle();
       expect(find.byType(WakeSheet), findsOneWidget);
@@ -278,7 +278,7 @@ void main() {
 
     door('say what is wrong instead', (tester) async {
       await open(tester, on: FakeWakePhone(isAllowed: false), page: group);
-      expect(find.text('알람 권한이 꺼졌어요'), findsOneWidget);
+      expect(findText('알람 권한이 꺼졌어요'), findsOneWidget);
     });
 
     door('have the times alone on a tablet', (tester) async {

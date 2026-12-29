@@ -223,7 +223,7 @@ void main() {
     await tester.tap(findText('근무 · 쉬는 날').first);
     await tester.pumpAndSettle();
     space.takeTold();
-    await tester.tap(find.text('데이, 이브닝, 나이트와 시각'));
+    await tester.tap(findText('데이, 이브닝, 나이트와 시각'));
     await tester.pumpAndSettle();
     expect(space.takeTold(), hasLength(1));
     expect(

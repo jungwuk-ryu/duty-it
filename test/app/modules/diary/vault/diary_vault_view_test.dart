@@ -540,13 +540,13 @@ void main() {
       await turnOn(tester);
       line.server.opened[2] = duty.safe.key!.vaultId;
       await tap(tester, find.text('설정'));
-      expect(find.text('이 기기 · 일지가 열려 있어요'), findsOneWidget);
+      expect(findText('이 기기 · 일지가 열려 있어요'), findsOneWidget);
       await tap(tester, find.text('잠그기'));
       expect(findText('iPad의 일지를 잠글까요?'), findsOneWidget);
       await tap(tester, find.text('잠그기').last);
       expect(line.server.isOpenOn(2), isFalse);
       expect(line.server.isOpenOn(1), isTrue);
-      expect(find.text('비밀번호를 넣으면 열려요'), findsOneWidget);
+      expect(findText('비밀번호를 넣으면 열려요'), findsOneWidget);
       expect(find.text('잠그기'), findsNothing);
       await end(tester);
     });

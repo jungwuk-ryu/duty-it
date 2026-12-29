@@ -122,7 +122,7 @@ void main() {
     await tester.tap(find.text('시간에 맞춰 넣기'));
     await tester.pumpAndSettle();
     expect(onStage('23시'), findsNWidgets(3));
-    expect(find.text('출근부터 퇴근까지로 들어가요'), findsOneWidget);
+    expect(findText('출근부터 퇴근까지로 들어가요'), findsOneWidget);
     await settle(tester);
     expect(duty.phone.events, hasLength(9));
 
@@ -163,8 +163,8 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('이 기기에만 있어요 · 12월에 2개'), findsOneWidget);
-    expect(find.text('iCloud · 12월에 1개'), findsOneWidget);
+    expect(findText('이 기기에만 있어요 · 12월에 2개'), findsOneWidget);
+    expect(findText('iCloud · 12월에 1개'), findsOneWidget);
     // Both weeks have it, on each of its days.
     expect(onStage('여행'), findsNWidgets(4));
 
