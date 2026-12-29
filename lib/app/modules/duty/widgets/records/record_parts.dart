@@ -393,7 +393,8 @@ class _FigureTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    figure.label,
+                    AppUtils.keepWords(figure.label),
+                    semanticsLabel: figure.label,
                     style: TextStyle(
                       color: colors.secondaryText,
                       fontSize: 12,
@@ -403,7 +404,8 @@ class _FigureTile extends StatelessWidget {
                   ),
                   if (figure.note case final note?)
                     Text(
-                      note,
+                      AppUtils.keepWords(note),
+                      semanticsLabel: note,
                       style: TextStyle(
                         color: colors.muted,
                         fontSize: 12,

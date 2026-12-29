@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_month.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_bar.dart';
@@ -89,7 +90,7 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
           ),
           SliverToBoxAdapter(
             child: AdaptiveContent(
-              maxWidth: 640,
+              maxWidth: 1280,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -109,7 +110,7 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
                       onFill: _fill,
                     )
                   else
-                    ..._month(now, today),
+                    _month(now, today),
                 ],
               ),
             ),
@@ -124,32 +125,42 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
     }),
   );
 
-  List<Widget> _month(DateTime now, DateTime today) {
+  Widget _month(DateTime now, DateTime today) {
     final month = AppUtils.calendarDay(
       DateUtils.dateOnly(_calendar.currentDate).copyWith(day: 1),
     );
     final summary = DutyMonthSummary.of(_store.roster.value, month);
-    // Two days say nothing about a month.
-    if (!summary.isStarted) {
-      return [
-        const SizedBox(height: 8),
-        DutyCard(
-          title: summary.isEmpty
-              ? '${month.month}월 근무표가 아직 없어요'
-              : '${month.month}월은 아직 ${summary.knownDays}일만 채웠어요',
-          note: '근무표를 넣으면 한 달 리듬과 쉬는 날, 회복 시간을 돌아볼 수 있어요',
-          child: MonthFillers(isAhead: month.isAfter(today), onPaint: _fill),
-        ),
+    return CardColumns(
+      key: ValueKey(month),
+      children: [
+        // Two days say nothing about a month.
+        if (!summary.isStarted)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: DutyCard(
+              title: summary.isEmpty
+                  ? '${month.month}월 근무표가 아직 없어요'
+                  : '${month.month}월은 아직 ${summary.knownDays}일만 채웠어요',
+              note: '근무표를 넣으면 한 달 리듬과 쉬는 날, 회복 시간을 돌아볼 수 있어요',
+              child: MonthFillers(
+                isAhead: month.isAfter(today),
+                onPaint: _fill,
+              ),
+            ),
+          )
+        else ...[
+          MonthRhythm(month: month, today: today),
+          MonthRest(month: month),
+          RestGuard(month: month, now: now),
+        ],
         DiaryMonth(month: month, now: now),
-      ];
-    }
-    return [
-      MonthRhythm(month: month, today: today),
-      MonthRest(month: month),
-      RestGuard(month: month, now: now),
-      DiaryMonth(month: month, now: now),
-      ExportCard(from: month, to: DateTime.utc(month.year, month.month + 1, 0)),
-    ];
+        if (summary.isStarted)
+          ExportCard(
+            from: month,
+            to: DateTime.utc(month.year, month.month + 1, 0),
+          ),
+      ],
+    );
   }
 }
 

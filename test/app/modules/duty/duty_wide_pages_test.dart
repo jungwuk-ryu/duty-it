@@ -1,7 +1,12 @@
+import 'package:duty_it/app/modules/duty/models/record_views.dart';
+import 'package:duty_it/app/modules/duty/views/duty_records_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_now.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meeting_days.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/overlap_weeks.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/roster_viewers.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/month_rest.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/month_rhythm.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/year_map.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/roster_table.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_board.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_door.dart';
@@ -10,6 +15,7 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/duty_space.dart';
 import '../../../helpers/friend_space.dart';
 import '../../../helpers/shown_text.dart';
 import '../../../helpers/ward_space.dart';
@@ -177,6 +183,45 @@ void main() {
       expect(person.right, greaterThan(at('이브닝').left));
       expect(person.top, greaterThan(at('이브닝').bottom));
       await closeFriends(tester);
+    });
+  });
+
+  group('the records', () {
+    Future<DutySpaceFixture> open(WidgetTester tester, Size size) async {
+      final duty = await DutySpaceFixture.open(
+        now: '2026-12-28 12:00',
+        ids: 'D D E E O O D D D E N N N O O E E E O O D D D N N O O E E D O',
+      );
+      await pumpDutyPage(tester, const DutyRecordsView(), size: size);
+      return duty;
+    }
+
+    testWidgets('of a month stand in two columns', (tester) async {
+      await open(tester, _portrait);
+      final rhythm = of(tester, MonthRhythm);
+      final rest = of(tester, MonthRest);
+      expect(rest.top, rhythm.top);
+      expect(rest.width, rhythm.width);
+      expect(rest.right - rhythm.left, _portrait.width);
+      closeDutySpace();
+    });
+
+    testWidgets('of a month stand below each other on a phone', (tester) async {
+      await open(tester, const Size(390, 3000));
+      expect(of(tester, MonthRest).top, of(tester, MonthRhythm).bottom);
+      closeDutySpace();
+    });
+
+    testWidgets('of a year have the map beside what it tells', (tester) async {
+      final duty = await open(tester, _landscape);
+      duty.space.isYearly.value = true;
+      await tester.pumpAndSettle();
+      expect(YearFocus.values, contains(duty.space.yearFocus.value));
+      final map = of(tester, YearMap);
+      final account = tester.getRect(find.text('오프 통장'));
+      expect(account.left, greaterThan(map.right));
+      expect(account.top, lessThan(map.bottom));
+      closeDutySpace();
     });
   });
 }

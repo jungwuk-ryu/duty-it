@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
+import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/export_sheet.dart';
@@ -63,23 +64,28 @@ class YearRecords extends StatelessWidget {
               focus: focus,
               onChanged: (value) => space.yearFocus.value = value,
             ),
-          _MapCard(
-            roster: roster,
-            year: summary,
-            focus: focus,
-            today: today,
-            onFill: onFill,
+          CardColumns(
+            key: ValueKey(year),
+            children: [
+              _MapCard(
+                roster: roster,
+                year: summary,
+                focus: focus,
+                today: today,
+                onFill: onFill,
+              ),
+              if (!summary.isEmpty) ...[
+                if (summary.complete.isNotEmpty) _OffAccount(year: summary),
+                _Holidays(roster: roster, year: summary),
+                _Longest(year: summary),
+                if (summary.knownDays >= 28) _Weekdays(year: summary),
+                ExportCard(
+                  from: DateTime.utc(year),
+                  to: DateTime.utc(year, 12, 31),
+                ),
+              ],
+            ],
           ),
-          if (!summary.isEmpty) ...[
-            if (summary.complete.isNotEmpty) _OffAccount(year: summary),
-            _Holidays(roster: roster, year: summary),
-            _Longest(year: summary),
-            if (summary.knownDays >= 28) _Weekdays(year: summary),
-            ExportCard(
-              from: DateTime.utc(year),
-              to: DateTime.utc(year, 12, 31),
-            ),
-          ],
         ],
       );
     });
@@ -206,7 +212,6 @@ class _MapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final kinds = {
       for (final day in roster.days.keys)
         // The legend names only what is colored in.
@@ -248,10 +253,10 @@ class _MapCard extends StatelessWidget {
             YearMapLegend(focus: focus, kinds: kinds),
             const SizedBox(height: 14),
             PayRecords.year(roster: roster, months: year.filled, today: today),
-            Text(
+            RecordNote(
               '달을 누르면 그 달이 열려요'
               '${isPlanned ? '. ${today.month}월은 근무표대로 셌어요' : ''}',
-              style: TextStyle(color: colors.muted, fontSize: 13, height: 2.2),
+              top: 4,
             ),
           ],
         ],

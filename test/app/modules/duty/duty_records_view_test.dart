@@ -69,7 +69,7 @@ void main() {
       expect(spoken('^나이트 5번\$'), findsOneWidget);
       // Twenty-two shifts of eight hours.
       expect(find.text('176시간'), findsOneWidget);
-      expect(find.text('초과 기록 없음'), findsOneWidget);
+      expect(findText('초과 기록 없음'), findsOneWidget);
     });
 
     testWidgets('has the time worked from standby in its hours', (
@@ -133,7 +133,7 @@ void main() {
     ) async {
       final duty = await open(tester);
       expect(find.text('43시간'), findsOneWidget);
-      expect(find.text('휴일 8시간'), findsOneWidget);
+      expect(findText('휴일 8시간'), findsOneWidget);
       await tapDown(tester, find.text('시급 넣기'));
       expect(find.byType(WageSheet), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '3344000');
