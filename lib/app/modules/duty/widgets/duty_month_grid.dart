@@ -37,6 +37,7 @@ class DutyGridMetrics {
     this.lines,
     this.isSixWeeks, {
     this.hasMarks = true,
+    this.hasDuties = true,
   });
 
   factory DutyGridMetrics.of(
@@ -59,6 +60,18 @@ class DutyGridMetrics {
     return DutyGridMetrics._(scale, 0, isSixWeeks, hasMarks: false);
   }
 
+  /// For one week on its own, which somebody without duties has as well.
+  factory DutyGridMetrics.week(
+    BuildContext context, {
+    required int lines,
+    required bool hasDuties,
+  }) => DutyGridMetrics._(
+    (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, maxScale),
+    lines,
+    false,
+    hasDuties: hasDuties,
+  );
+
   static const maxScale = 1.5;
 
   final double scale;
@@ -72,6 +85,9 @@ class DutyGridMetrics {
   /// Whether there is room for names or dots at all.
   final bool hasMarks;
 
+  /// Whether there is a row for the duties.
+  final bool hasDuties;
+
   double _pick(double dots, double five, double six) =>
       (lines == 0
           ? dots
@@ -82,8 +98,9 @@ class DutyGridMetrics {
 
   double get dateHeight => 18 * scale;
   double get capsuleTop => _pick(22, 20.5, 19);
-  double get capsuleHeight => _pick(28, 27, 26);
-  double get marksTop => _pick(53, 49.5, 46.5);
+  double get capsuleHeight => hasDuties ? _pick(28, 27, 26) : 0;
+  double get marksTop =>
+      hasDuties ? _pick(53, 49.5, 46.5) : capsuleTop + 3 * scale;
   double get markHeight => 15 * scale;
   double get markStep => 18 * scale;
   double get weekHeight => switch (lines) {
@@ -100,10 +117,12 @@ class DutyGridMetrics {
       other.scale == scale &&
       other.lines == lines &&
       other.isSixWeeks == isSixWeeks &&
-      other.hasMarks == hasMarks;
+      other.hasMarks == hasMarks &&
+      other.hasDuties == hasDuties;
 
   @override
-  int get hashCode => Object.hash(scale, lines, isSixWeeks, hasMarks);
+  int get hashCode =>
+      Object.hash(scale, lines, isSixWeeks, hasMarks, hasDuties);
 }
 
 /// What to look at in a month that is not in the roster yet.
@@ -134,6 +153,9 @@ class DutyBeside {
   final Set<DateTime> sharedOff;
 }
 
+/// Something about to be put in, over the days from [first] to [last].
+typedef DutyAddition = ({DateTime first, DateTime last, String name});
+
 /// One month of the roster. Days alike run together in one capsule, and what
 /// else a day holds is written under its duty.
 class DutyMonthGrid extends StatelessWidget {
@@ -152,9 +174,31 @@ class DutyMonthGrid extends StatelessWidget {
     this.sharedOff,
     this.beside,
     this.decor,
-  });
+  }) : week = null,
+       addition = null;
+
+  /// The week from the Sunday [week] alone, whatever months its days are in.
+  /// The last line of names is that of the [addition].
+  const DutyMonthGrid.week(
+    DateTime this.week, {
+    super.key,
+    required this.metrics,
+    required this.roster,
+    required this.today,
+    required this.chips,
+    required this.entriesOn,
+    required this.onDay,
+    required DutyAddition this.addition,
+  }) : month = week,
+       selectedDay = null,
+       isPainting = false,
+       preview = null,
+       sharedOff = null,
+       beside = null,
+       decor = null;
 
   final DateTime month;
+  final DateTime? week;
   final DutyGridMetrics metrics;
   final DutyRoster roster;
   final DateTime today;
@@ -185,10 +229,17 @@ class DutyMonthGrid extends StatelessWidget {
   /// What lies on the month, which the weeks leave room for.
   final MonthDecor? decor;
 
+  /// What the days have a line around for.
+  final DutyAddition? addition;
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final week in dutyWeeksOf(month)) _Week(grid: this, start: week),
+      for (final start in switch (week) {
+        final week? => [week],
+        null => dutyWeeksOf(month),
+      })
+        _Week(grid: this, start: start),
     ],
   );
 }
@@ -205,6 +256,7 @@ class _Week extends StatelessWidget {
   static const _radius = 14.0;
 
   bool _inMonth(DateTime day) =>
+      grid.week != null ||
       day.month == grid.month.month && day.year == grid.month.year;
 
   @override
@@ -237,6 +289,8 @@ class _Week extends StatelessWidget {
                 ..._beside(context, beside, days, width)
               else if (metrics.lines > 0)
                 ..._marks(context, days, width),
+              if (grid.addition case final addition?)
+                ..._addition(addition, width),
               if (grid.preview == null && grid.sharedOff == null)
                 ..._restPills(context, days, width),
             ],
@@ -378,7 +432,7 @@ class _Week extends StatelessWidget {
     final marks = DutyWeekMarks.of(
       grid.chips,
       weekStart: start,
-      rows: metrics.lines,
+      rows: metrics.lines - (grid.addition == null ? 0 : 1),
       firstColumn: first,
       lastColumn: days.lastIndexWhere(_inMonth),
     );
@@ -443,6 +497,63 @@ class _Week extends StatelessWidget {
         ),
       );
     }
+  }
+
+  /// The new name below the others, and a line around its days. Both move
+  /// along as it is given another day.
+  Iterable<Widget> _addition(DutyAddition addition, double width) sync* {
+    final metrics = grid.metrics;
+    final (:first, :last, :name) = addition;
+    final from = first.difference(start).inDays;
+    final to = last.difference(start).inDays;
+    if (to < 0 || from > 6) return;
+    final mark = (
+      chip: CalendarChip(
+        type: CalendarEntryType.device,
+        label: name,
+        firstDay: first,
+        lastDay: last,
+        time: first,
+      ),
+      first: math.max(0, from),
+      last: math.min(6, to),
+      fromBefore: from < 0,
+      goesOn: to > 6,
+    );
+    // It runs out of the week where it does not begin or end in it.
+    final left = mark.first * width - (mark.fromBefore ? _radius * 2 : 0);
+    final right = (mark.last + 1) * width + (mark.goesOn ? _radius * 2 : 0);
+    const duration = Duration(milliseconds: 240);
+    yield AnimatedPositioned(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      left: left,
+      width: right - left,
+      top: 0,
+      bottom: 0,
+      child: const _Rim(),
+    );
+    yield AnimatedPositioned(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      left: mark.first * width + (mark.fromBefore ? 0 : 4),
+      width:
+          (mark.last - mark.first + 1) * width -
+          (mark.fromBefore ? 0 : 4) -
+          (mark.goesOn ? 0 : 4),
+      top: metrics.marksTop + (metrics.lines - 1) * metrics.markStep,
+      height: metrics.markHeight,
+      child: IgnorePointer(
+        child: _Name(
+          mark: mark,
+          scale: metrics.scale,
+          isPast: false,
+          isNew: true,
+          signs: const [],
+          more: 0,
+        ),
+      ),
+    );
   }
 
   List<Widget> _signsOf(DateTime day) => _inMonth(day)
@@ -571,7 +682,13 @@ class _Day extends StatelessWidget {
           );
     return Semantics(
       button: true,
-      selected: day == grid.selectedDay,
+      selected:
+          day == grid.selectedDay ||
+          switch (grid.addition) {
+            (:final first, :final last, name: _) =>
+              !day.isBefore(first) && !day.isAfter(last),
+            null => false,
+          },
       label: _spoken(type, isToday: isToday),
       onTap: () => grid.onDay(day),
       excludeSemantics: true,
@@ -616,7 +733,7 @@ class _Day extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (type == null && inMonth)
+                  if (type == null && inMonth && metrics.hasDuties)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: CustomPaint(
@@ -643,18 +760,7 @@ class _Day extends StatelessWidget {
               ),
             if (day == grid.selectedDay || isSharedOff)
               Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.all(1),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: day == grid.selectedDay ? colors.text : duty.ok,
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                ),
+                child: _Rim(color: day == grid.selectedDay ? null : duty.ok),
               ),
           ],
         ),
@@ -743,7 +849,7 @@ class _Day extends StatelessWidget {
       [DutyWords.dateWithWeekday(day), ?KoreanHolidays.nameOf(day)].join(' '),
       if (isToday) '오늘',
       if (type == null)
-        '근무 없음'
+        ?(grid.metrics.hasDuties ? '근무 없음' : null)
       else if (type.kind == DutyKind.unknown)
         '${type.letter}, 아직 모르는 근무'
       else
@@ -773,6 +879,27 @@ class _Day extends StatelessWidget {
       ...?grid.decor?.spokenOn(day),
     ].join(', ');
   }
+}
+
+/// The line around days that are open or were picked.
+class _Rim extends StatelessWidget {
+  const _Rim({this.color});
+
+  /// That of the text without one.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Padding(
+      padding: const EdgeInsets.all(1),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: color ?? context.colors.text, width: 2),
+          borderRadius: BorderRadius.circular(15),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Stands for something a day holds.
@@ -903,11 +1030,15 @@ class _Name extends StatelessWidget {
     required this.isPast,
     required this.signs,
     required this.more,
+    this.isNew = false,
   });
 
   final DutyWeekMark mark;
   final double scale;
   final bool isPast;
+
+  /// Not in the calendar yet.
+  final bool isNew;
   final List<Widget> signs;
 
   /// How many entries of the same day it stands in front of.
@@ -922,7 +1053,11 @@ class _Name extends StatelessWidget {
     final ink = colors.toneInk(tone);
     final style = TextStyle(
       fontFamily: FontFamily.pretendard,
-      color: isPast ? colors.toneQuiet(tone) : colors.toneText(tone),
+      color: isNew
+          ? AppColors.white
+          : isPast
+          ? colors.toneQuiet(tone)
+          : colors.toneText(tone),
       fontSize: 10.5,
       fontWeight: FontWeight.w700,
       letterSpacing: -.45,
@@ -969,10 +1104,10 @@ class _Name extends StatelessWidget {
             right: mark.goesOn ? Radius.zero : radius,
           ),
           child: ColoredBox(
-            color: colors.toneFill(tone),
+            color: isNew ? AppColors.main : colors.toneFill(tone),
             child: Row(
               children: [
-                if (!mark.fromBefore)
+                if (!mark.fromBefore && !isNew)
                   SizedBox(
                     width: _stripe,
                     height: double.infinity,
