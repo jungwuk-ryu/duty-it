@@ -18,11 +18,18 @@ class MonthsInUse {
   }
 
   /// What of it is the person's own business.
-  List<DayPlan> plansOn(DateTime day) => EntryPlans.on(
-    day,
-    entriesOn(day),
-    keepsToBookmarks: _calendar.showsBookmarksOnly,
-  );
+  List<DayPlan> plansOn(DateTime day) => _plans(day, entriesOn(day));
+
+  /// Those of [plansOn] that begin on [day], as the first day of a trip does.
+  List<DayPlan> plansFrom(DateTime day) =>
+      _plans(day, entriesOn(day).where((entry) => entry.startDay == day));
+
+  List<DayPlan> _plans(DateTime day, Iterable<CalendarEntry> entries) =>
+      EntryPlans.on(
+        day,
+        entries,
+        keepsToBookmarks: _calendar.showsBookmarksOnly,
+      );
 
   void close() {
     for (final controller in _open.values) {

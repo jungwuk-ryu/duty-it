@@ -434,17 +434,16 @@ class DecorController extends GetxController {
 
   /// What there is on [day] to call it by.
   String nameFor(DateTime day, {MonthsInUse? months}) {
-    final name =
-        (months ?? _months).plansOn(day).firstOrNull?.title ??
-        KoreanHolidays.nameOf(day) ??
-        '';
+    final MonthsInUse(:plansFrom, :plansOn) = months ?? _months;
+    final plan = plansFrom(day).firstOrNull ?? plansOn(day).firstOrNull;
+    final name = plan?.title ?? KoreanHolidays.nameOf(day) ?? '';
     return name.characters.take(DDay.maxName).toString().trim();
   }
 
   /// How many days are offered to count to.
   static const _mostPicks = 8;
 
-  /// The next days with something on them, until the end of the next month.
+  /// The next days on which something begins, until the end of the next month.
   List<DateTime> get picks {
     final today = this.today;
     final last = DateTime.utc(today.year, today.month + 2, 0);
@@ -454,7 +453,7 @@ class DecorController extends GetxController {
       !day.isAfter(last) && days.length < _mostPicks;
       day = DutyRoster.dayAfter(day)
     ) {
-      if (_months.plansOn(day).isNotEmpty) days.add(day);
+      if (_months.plansFrom(day).isNotEmpty) days.add(day);
     }
     if (dDay case final dDay? when !days.contains(dDay.date)) {
       days

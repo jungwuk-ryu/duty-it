@@ -264,13 +264,17 @@ void main() {
     duty.calendar.data = CalendarMonthData(
       settled: true,
       deviceEvents: [
-        phoneEvent('강릉 여행', DateTime(2026, 12, 18), hours: '10:00-11:00'),
+        phoneEvent('강릉 여행', DateTime(2026, 12, 18), to: DateTime(2026, 12, 20)),
+        phoneEvent('치과', DateTime(2026, 12, 20), hours: '10:00-11:00'),
       ],
     );
     await pump(tester);
     duty.decor.start(tool: DecorTool.dDay, day: day(10));
     await tester.pumpAndSettle();
     expect(findText('달력에서 날을 누르거나 위에서 골라요'), findsOneWidget);
+    // A trip is offered for the day it begins, not for each of its days.
+    expect(inTray(find.textContaining('강릉 여행')), findsOneWidget);
+    expect(inTray(find.text('치과 12/20')), findsOneWidget);
     await tap(tester, inTray(find.text('강릉 여행 12/18')));
     expect(duty.decor.dDay?.date, day(18));
     expect(inTray(find.text('12월 18일 (금)')), findsOneWidget);
