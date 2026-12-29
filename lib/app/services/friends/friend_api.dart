@@ -2,6 +2,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/services/friends/ward_api.dart';
 
 /// The server's side of friends: who they are, what they show, and meeting
@@ -13,30 +14,16 @@ class FriendApi {
 
   WardApi get ward => WardApi(_client);
 
-  static T Function(Object? answer) _one<T>(
-    T Function(Map<String, dynamic>) read,
-  ) =>
-      (answer) => read(answer as Map<String, dynamic>);
-
-  static List<T> Function(Object? answer) _many<T>(
-    T Function(Map<String, dynamic>) read,
-  ) =>
-      (answer) => [
-        for (final item in (answer as List).cast<Map<String, dynamic>>())
-          read(item),
-      ];
-
-  // Any answer but an empty one is not from the server that did it.
-  static bool _done(Object? answer) =>
-      answer == null || (throw const FormatException('Expected nothing'));
-
   /// How many friends, each by the days asked for, one answer holds.
   static const maxFriendDays = 36600;
 
   // ---------- Friends ----------
 
-  Future<RequestResult<List<Friend>>> getFriends() =>
-      _client.ask('GET', '/v1/friends', read: _many(Friend.fromValue));
+  Future<RequestResult<List<Friend>>> getFriends() => _client.ask(
+    'GET',
+    '/v1/friends',
+    read: ServerAnswer.many(Friend.fromValue),
+  );
 
   /// Changes what is given for all of [ids], and leaves the rest as it is.
   Future<RequestResult<bool>> updateFriends(
@@ -55,7 +42,7 @@ class FriendApi {
             part.field: isShown,
         },
     },
-    read: _done,
+    read: ServerAnswer.none,
   );
 
   Future<RequestResult<bool>> endFriendship(int id) =>
@@ -86,7 +73,7 @@ class FriendApi {
   Future<RequestResult<List<FriendGroup>>> getGroups() => _client.ask(
     'GET',
     '/v1/friend-groups',
-    read: _many(FriendGroup.fromValue),
+    read: ServerAnswer.many(FriendGroup.fromValue),
   );
 
   /// Makes a group, or replaces the one with [id].
@@ -98,7 +85,7 @@ class FriendApi {
     id == null ? 'POST' : 'PUT',
     id == null ? '/v1/friend-groups' : '/v1/friend-groups/$id',
     body: {'name': name, 'friendIds': friendIds.toList()},
-    read: _one(FriendGroup.fromValue),
+    read: ServerAnswer.one(FriendGroup.fromValue),
   );
 
   Future<RequestResult<bool>> deleteGroup(int id) =>
@@ -109,7 +96,7 @@ class FriendApi {
         'PUT',
         '/v1/friend-groups/$groupId/start-date',
         body: {'startOn': day == null ? null : AppUtils.formatIsoDate(day)},
-        read: _done,
+        read: ServerAnswer.none,
       );
 
   // ---------- Becoming friends ----------
@@ -120,7 +107,7 @@ class FriendApi {
   Future<RequestResult<FriendRequests>> getRequests() => _client.ask(
     'GET',
     '/v1/friend-requests',
-    read: _one(FriendRequests.fromValue),
+    read: ServerAnswer.one(FriendRequests.fromValue),
   );
 
   /// Who that makes a friend, by their number as one.
@@ -136,7 +123,7 @@ class FriendApi {
         'POST',
         '/v1/friend-links',
         body: {'kind': kind.code},
-        read: _one(FriendLink.fromValue),
+        read: ServerAnswer.one(FriendLink.fromValue),
       );
 
   Future<RequestResult<bool>> closeLink(int id) =>
@@ -146,7 +133,7 @@ class FriendApi {
       _client.ask(
         'GET',
         '/v1/friend-links/open/${Uri.encodeComponent(token)}',
-        read: _one(FriendLinkPreview.fromValue),
+        read: ServerAnswer.one(FriendLinkPreview.fromValue),
       );
 
   /// Null while the one who made the link still has to say yes.
@@ -164,33 +151,33 @@ class FriendApi {
         'POST',
         '/v1/friend-rooms',
         body: {'name': name, 'groupId': groupId},
-        read: _one(FriendRoom.fromValue),
+        read: ServerAnswer.one(FriendRoom.fromValue),
       );
 
   Future<RequestResult<FriendRoom>> getRoom(int id) => _client.ask(
     'GET',
     '/v1/friend-rooms/$id',
-    read: _one(FriendRoom.fromValue),
+    read: ServerAnswer.one(FriendRoom.fromValue),
   );
 
   Future<RequestResult<FriendRoomPreview>> findRoom(String code) => _client.ask(
     'POST',
     '/v1/friend-rooms/find',
     body: {'code': code},
-    read: _one(FriendRoomPreview.fromValue),
+    read: ServerAnswer.one(FriendRoomPreview.fromValue),
   );
 
   Future<RequestResult<FriendRoomPreview>> openRoomLink(String token) =>
       _client.ask(
         'GET',
         '/v1/friend-rooms/open/${Uri.encodeComponent(token)}',
-        read: _one(FriendRoomPreview.fromValue),
+        read: ServerAnswer.one(FriendRoomPreview.fromValue),
       );
 
   Future<RequestResult<FriendRoom>> joinRoom(String token) => _client.ask(
     'POST',
     '/v1/friend-rooms/open/${Uri.encodeComponent(token)}/join',
-    read: _one(FriendRoom.fromValue),
+    read: ServerAnswer.one(FriendRoom.fromValue),
   );
 
   /// Leaves the room, or puts somebody out of one's own.
@@ -206,13 +193,16 @@ class FriendApi {
     'POST',
     '/v1/friend-rooms/$id/complete',
     body: {'memberIds': memberIds.toList()},
-    read: _one(FriendRoom.fromValue),
+    read: ServerAnswer.one(FriendRoom.fromValue),
   );
 
   // ---------- Meeting ----------
 
-  Future<RequestResult<Meetups>> getMeetups() =>
-      _client.ask('GET', '/v1/meetups', read: _one(Meetups.fromValue));
+  Future<RequestResult<Meetups>> getMeetups() => _client.ask(
+    'GET',
+    '/v1/meetups',
+    read: ServerAnswer.one(Meetups.fromValue),
+  );
 
   /// Asks friends about a day or puts it down with them, as [meetup] says.
   /// Sent again it changes nothing.
@@ -225,7 +215,7 @@ class FriendApi {
       'freeFromMinute': meetup.freeFrom,
       'freeUntilMinute': meetup.freeUntil,
     },
-    read: _one(Meetup.fromValue),
+    read: ServerAnswer.one(Meetup.fromValue),
   );
 
   Future<RequestResult<bool>> cancelMeetup(DateTime day) =>
@@ -236,25 +226,28 @@ class FriendApi {
         'PUT',
         '/v1/meetups/invitations/$id/answer',
         body: {'answer': comes ? 'YES' : 'NO'},
-        read: _done,
+        read: ServerAnswer.none,
       );
 
   // ---------- Oneself, and people to stay away from ----------
 
-  Future<RequestResult<MyProfile>> getMyProfile() =>
-      _client.ask('GET', '/v1/my-profile', read: _one(MyProfile.fromValue));
+  Future<RequestResult<MyProfile>> getMyProfile() => _client.ask(
+    'GET',
+    '/v1/my-profile',
+    read: ServerAnswer.one(MyProfile.fromValue),
+  );
 
   Future<RequestResult<MyProfile>> saveMyName(String name) => _client.ask(
     'PUT',
     '/v1/my-profile',
     body: {'name': name},
-    read: _one(MyProfile.fromValue),
+    read: ServerAnswer.one(MyProfile.fromValue),
   );
 
   Future<RequestResult<List<BlockedPerson>>> getBlocked() => _client.ask(
     'GET',
     '/v1/user-blocks',
-    read: _many(BlockedPerson.fromValue),
+    read: ServerAnswer.many(BlockedPerson.fromValue),
   );
 
   static Map<String, dynamic> _person(int? friendId, int? requestId) => {
@@ -267,7 +260,7 @@ class FriendApi {
         'POST',
         '/v1/user-blocks',
         body: _person(friendId, requestId),
-        read: _done,
+        read: ServerAnswer.none,
       );
 
   Future<RequestResult<bool>> unblock(int id) =>
@@ -282,13 +275,16 @@ class FriendApi {
     'POST',
     '/v1/user-reports',
     body: {'person': _person(friendId, requestId), 'reason': reason.code},
-    read: _done,
+    read: ServerAnswer.none,
   );
 
   // ---------- The roster without the app ----------
 
-  Future<RequestResult<DutyLink>> getDutyLink() =>
-      _client.ask('GET', '/v1/duty-link', read: _one(DutyLink.fromValue));
+  Future<RequestResult<DutyLink>> getDutyLink() => _client.ask(
+    'GET',
+    '/v1/duty-link',
+    read: ServerAnswer.one(DutyLink.fromValue),
+  );
 
   Future<RequestResult<DutyLink>> openDutyLink({
     required bool hidesPast,
@@ -297,7 +293,7 @@ class FriendApi {
     'PUT',
     '/v1/duty-link',
     body: {'hidesPast': hidesPast, 'showsSleep': showsSleep},
-    read: _one(DutyLink.fromValue),
+    read: ServerAnswer.one(DutyLink.fromValue),
   );
 
   Future<RequestResult<bool>> closeDutyLink() => _client.drop('/v1/duty-link');

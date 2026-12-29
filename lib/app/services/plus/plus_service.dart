@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/plus/plus.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -142,10 +143,18 @@ class PlusService extends GetxService with WidgetsBindingObserver {
     while (!isClosed && _isOffered()) {
       final uid = _uid.value;
       final (offer, own) = await (
-        _api.ask('GET', '/v1/plus/plans', read: _one(PlusPlans.fromValue)),
+        _api.ask(
+          'GET',
+          '/v1/plus/plans',
+          read: ServerAnswer.one(PlusPlans.fromValue),
+        ),
         uid == null
             ? Future.value(null)
-            : _api.ask('GET', '/v1/plus', read: _one(MyPlus.fromValue)),
+            : _api.ask(
+                'GET',
+                '/v1/plus',
+                read: ServerAnswer.one(MyPlus.fromValue),
+              ),
       ).wait;
       if (isClosed) return;
       if (uid != _uid.value) continue;
@@ -167,9 +176,4 @@ class PlusService extends GetxService with WidgetsBindingObserver {
       return;
     }
   }
-
-  static T Function(Object? answer) _one<T>(
-    T Function(Map<String, dynamic>) read,
-  ) =>
-      (answer) => read(answer as Map<String, dynamic>);
 }

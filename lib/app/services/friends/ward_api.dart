@@ -1,6 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/models/company.dart';
+import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 
 /// The server's side of a ward: who is in it, coming in, and its rosters.
@@ -9,16 +10,7 @@ class WardApi {
 
   final ApiClient _client;
 
-  static T Function(Object? answer) _one<T>(
-    T Function(Map<String, dynamic>) read,
-  ) =>
-      (answer) => read(answer as Map<String, dynamic>);
-
-  static final _mine = _one(MyWard.fromValue);
-
-  // Any answer but an empty one is not from the server that did it.
-  static bool _done(Object? answer) =>
-      answer == null || (throw const FormatException('Expected nothing'));
+  static final _mine = ServerAnswer.one(MyWard.fromValue);
 
   // ---------- My ward ----------
 
@@ -67,7 +59,7 @@ class WardApi {
     'POST',
     '/v1/ward/leave',
     body: {'successorId': successorId},
-    read: _done,
+    read: ServerAnswer.none,
   );
 
   /// Asks a member to be friends. Gives their number as one if they are now:
@@ -75,19 +67,22 @@ class WardApi {
   Future<RequestResult<int?>> befriend(int memberId) => _client.ask(
     'POST',
     '/v1/ward/members/$memberId/friend-request',
-    read: _one((answer) => answer['friendId'] as int?),
+    read: ServerAnswer.one((answer) => answer['friendId'] as int?),
   );
 
   // ---------- Coming in ----------
 
-  Future<RequestResult<WardInvite>> getInvite() =>
-      _client.ask('GET', '/v1/ward/invite', read: _one(WardInvite.fromValue));
+  Future<RequestResult<WardInvite>> getInvite() => _client.ask(
+    'GET',
+    '/v1/ward/invite',
+    read: ServerAnswer.one(WardInvite.fromValue),
+  );
 
   /// Makes another one. Whoever has the one before cannot use it any more.
   Future<RequestResult<WardInvite>> renewInvite() => _client.ask(
     'POST',
     '/v1/ward/invite/renew',
-    read: _one(WardInvite.fromValue),
+    read: ServerAnswer.one(WardInvite.fromValue),
   );
 
   Future<RequestResult<MyWard>> acceptRequest(int id) =>
@@ -114,7 +109,7 @@ class WardApi {
         'GET',
         '/v1/wards/lookup',
         query: {'hospital': hospital, 'name': name},
-        read: _one(WardLookup.fromValue),
+        read: ServerAnswer.one(WardLookup.fromValue),
       );
 
   /// Opens a ward that I look after. Sent again it changes nothing.
@@ -161,14 +156,17 @@ class WardApi {
     'POST',
     '/v1/wards/find',
     body: {'code': code},
-    read: _one(WardPreview.fromValue),
+    read: ServerAnswer.one(WardPreview.fromValue),
   );
 
   static String _invitation(String token) =>
       '/v1/wards/open/${Uri.encodeComponent(token)}';
 
-  Future<RequestResult<WardPreview>> open(String token) =>
-      _client.ask('GET', _invitation(token), read: _one(WardPreview.fromValue));
+  Future<RequestResult<WardPreview>> open(String token) => _client.ask(
+    'GET',
+    _invitation(token),
+    read: ServerAnswer.one(WardPreview.fromValue),
+  );
 
   /// Looks into the rosters of a ward for what I would get by coming in.
   Future<RequestResult<WardNameFound>> findName(String token, String name) =>
@@ -176,7 +174,7 @@ class WardApi {
         'POST',
         '${_invitation(token)}/roster-name',
         body: {'name': name},
-        read: _one(WardNameFound.fromValue),
+        read: ServerAnswer.one(WardNameFound.fromValue),
       );
 
   /// I am in when the answer has the ward, and wait for its owner when it has
@@ -197,15 +195,18 @@ class WardApi {
   static String _month(DateTime month) =>
       '/v1/ward/rosters/${ServerValue.writeMonth(month)}';
 
-  Future<RequestResult<WardRoster>> getRoster(DateTime month) =>
-      _client.ask('GET', _month(month), read: _one(WardRoster.fromValue));
+  Future<RequestResult<WardRoster>> getRoster(DateTime month) => _client.ask(
+    'GET',
+    _month(month),
+    read: ServerAnswer.one(WardRoster.fromValue),
+  );
 
   /// Puts a month in, in place of the one that was there.
   Future<RequestResult<WardRoster>> saveRoster(WardSheet sheet) => _client.ask(
     'PUT',
     _month(sheet.month),
     body: sheet.toValue(),
-    read: _one(WardRoster.fromValue),
+    read: ServerAnswer.one(WardRoster.fromValue),
   );
 
   Future<RequestResult<bool>> deleteRoster(DateTime month) =>
