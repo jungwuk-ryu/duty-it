@@ -1,7 +1,9 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/host_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/plans/event_fit.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/plans/widgets/event_fit_line.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/event_poster_image.dart';
@@ -14,12 +16,16 @@ class EventTile extends StatelessWidget {
   final VoidCallback onBookmarkTap;
   final Object? posterHeroTag;
 
+  /// How it goes with the duties of whoever looks at it, if they have any.
+  final EventFit? fit;
+
   const EventTile({
     super.key,
     required this.event,
     required this.onTap,
     required this.onBookmarkTap,
     this.posterHeroTag,
+    this.fit,
   });
 
   @override
@@ -36,7 +42,12 @@ class EventTile extends StatelessWidget {
     return Semantics(
       button: true,
       explicitChildNodes: true,
-      label: [category, event.title, ?host].join(', '),
+      label: [
+        category,
+        event.title,
+        ?host,
+        ?EventFitLine.wordsOf(fit),
+      ].join(', '),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -125,6 +136,10 @@ class EventTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: context.colors.muted, fontSize: 12),
               ),
+            ],
+            if (fit case final fit? when EventFitLine.wordsOf(fit) != null) ...[
+              const SizedBox(height: 9),
+              EventFitLine(fit),
             ],
           ],
         ),
