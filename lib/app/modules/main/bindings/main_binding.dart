@@ -31,6 +31,7 @@ import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:get/get.dart';
 
 import '../controllers/main_view_controller.dart';
@@ -71,6 +72,7 @@ class MainBinding extends Bindings {
     Get.put<DiaryVault>(DiaryVault.firebase(diary));
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
+    if (WakeKeeper.isBuiltIn) Get.put<WakeKeeper>(WakeKeeper(store: duty));
     Get.put<DutySpaceController>(DutySpaceController());
     Get.put<DecorController>(DecorController());
     Get.put<MainViewController>(MainViewController());

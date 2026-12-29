@@ -32,6 +32,10 @@ extension EventTime on DateTime {
   /// The actual instant to pass to the native calendar.
   DateTime get eventInstantUtc =>
       isUtc ? this : seoulWallTime.subtract(_seoulOffset);
+
+  /// The instant at which a clock in Korea shows this time, for a wall time
+  /// kept in UTC fields.
+  DateTime get seoulInstant => subtract(_seoulOffset);
 }
 
 /// Today in Korea, as a calendar day held at midnight UTC.

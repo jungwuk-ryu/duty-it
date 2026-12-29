@@ -169,6 +169,8 @@ class WakePlan {
     return WakePlan._(alarms);
   }
 
+  static final empty = WakePlan._(const []);
+
   /// In the order they ring, those turned off this once among them.
   final List<WakeAlarm> alarms;
 

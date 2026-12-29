@@ -34,9 +34,11 @@ import 'package:duty_it/app/services/pictures/picture_files.dart';
 import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'diary_keys.dart';
 import 'duty_account.dart';
@@ -45,6 +47,7 @@ import 'fake_app_settings.dart';
 import 'fake_device_calendar.dart';
 import 'fake_firebase_auth.dart';
 import 'fake_friend_server.dart';
+import 'fake_wake_phone.dart';
 import 'friend_line.dart';
 import 'job_line.dart';
 import 'memory_box.dart';
@@ -207,6 +210,9 @@ class DutySpaceFixture {
   late final DiaryVault vault;
   final safe = FakeSafe();
 
+  /// There for one opened with a phone that rings.
+  late final WakeKeeper wake;
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -241,6 +247,7 @@ class DutySpaceFixture {
   /// to a server that knows of friends, with [jobs] to one of postings, and with
   /// [plus] to one that takes items made of photos, whose [pictures] it keeps.
   /// A [diary] keeps its photos there, and goes to the account over a [vault].
+  /// The [wake] phone is there to ring, which it does not before it is turned on.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
@@ -254,6 +261,7 @@ class DutySpaceFixture {
     PictureFiles? diary,
     PhoneLock? phoneLock,
     VaultLine? vault,
+    FakeWakePhone? wake,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -385,6 +393,17 @@ class DutySpaceFixture {
       for (var i = 0; i < 50; i++) {
         await null;
       }
+    }
+    if (wake != null) {
+      fixture.wake = Get.put(
+        WakeKeeper(
+          store: fixture.store,
+          watch: wake.watch,
+          now: clock,
+          askForNotices: () async => PermissionStatus.granted,
+        ),
+      );
+      await fixture.wake.handIn();
     }
     fixture.space = Get.put(DutySpaceController(clock: clock));
     fixture.decor = Get.put(DecorController());
