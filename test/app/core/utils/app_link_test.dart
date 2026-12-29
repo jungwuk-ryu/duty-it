@@ -38,6 +38,12 @@ void main() {
     expect(const CandidacyLink(77).isOfFriends, isFalse);
   });
 
+  test('knows the alarms of the phone', () {
+    final link = AppLink.of('/wake/alarms', type: 'wake_alarm_unconfirmed');
+    expect(link, const WakeAlarmsLink());
+    expect(link!.isOfFriends, isFalse);
+  });
+
   test('knows no page behind anything else', () {
     for (final path in [
       null,

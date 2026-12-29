@@ -147,6 +147,7 @@ class WakeCall {
     required this.page,
     this.task,
     this.softFor = Duration.zero,
+    this.checksAt,
   });
 
   /// What the phone kept of it, or null where that makes no alarm.
@@ -204,6 +205,7 @@ class WakeCall {
       softFor: settings.vibratesFirst
           ? const Duration(minutes: 3)
           : Duration.zero,
+      checksAt: settings.checksEvening ? alarm.checksAt.seoulInstant : null,
       page: page,
     );
   }
@@ -247,6 +249,10 @@ class WakeCall {
 
   /// How long the first ring only buzzes.
   final Duration softFor;
+
+  /// When an Android phone looks once more whether it is going to be heard, as
+  /// an instant. It says something only where it may not.
+  final DateTime? checksAt;
   final WakePage page;
 
   /// Some time after the last ring nobody waits for an answer any more.
@@ -294,6 +300,7 @@ class WakeCall {
     'text': text,
     'task': ?task,
     if (softFor > Duration.zero) 'softMillis': softFor.inMilliseconds,
+    'checksAt': ?checksAt?.millisecondsSinceEpoch,
     'page': jsonEncode(page),
   };
 

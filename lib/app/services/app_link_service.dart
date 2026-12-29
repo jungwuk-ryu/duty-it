@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
+import 'package:duty_it/app/core/wake/wake_phone_state.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
@@ -15,11 +16,14 @@ import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -61,6 +65,7 @@ class AppLinkService extends GetxService {
       token: token,
     ),
     CandidacyLink(:final posting) => _openCandidacy(posting),
+    WakeAlarmsLink() => _openAlarms(),
     _ => _openFriends(link),
   };
 
@@ -82,6 +87,21 @@ class AppLinkService extends GetxService {
         'jobPostingId': posting,
       });
     }
+  }
+
+  static Future<void> _openAlarms() async {
+    final keeper = WakeKeeper.current;
+    if (keeper == null) return;
+    // Right after the start the phone has not told yet how it is doing. It may
+    // be about to, and is not asked for less in the meantime.
+    if (keeper.standing == null) await keeper.handIn();
+    final standing = keeper.standing;
+    if (standing == null) return;
+    MainViewController.showTab(MainViewController.calendar);
+    // The phone is the one that rings.
+    await (standing == WakeStanding.timesOnly
+        ? WakeSheet.show(Get.context!)
+        : WakeCheckSheet.show(Get.context!));
   }
 
   static Future<void> _openFriends(AppLink link) async {

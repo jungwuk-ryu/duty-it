@@ -1,5 +1,6 @@
 package com.dutyit.app.wake
 
+import com.dutyit.app.widgets.child
 import com.dutyit.app.widgets.children
 import com.dutyit.app.widgets.flag
 import com.dutyit.app.widgets.number
@@ -11,7 +12,8 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-// The iPhone keeps the same book in `DuitWakeBook.swift`: what changes here changes there.
+// The iPhone keeps the same book in `DuitWakeBook.swift`: what changes here changes there. Only what
+// was missed, and the look at the phone before they go to sleep, are for Android alone.
 
 /**
  * An alarm as the app hands it in: all it takes to ring and to say what for, with neither the app
@@ -30,6 +32,8 @@ internal data class WakeAlarm(
     val softMillis: Long = 0,
     /** What the page over the lock screen shows, which only the app reads. */
     val page: String? = null,
+    /** When to look whether the phone is going to be heard: before they go to sleep. */
+    val checksAt: Long? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("key", key)
@@ -39,6 +43,7 @@ internal data class WakeAlarm(
         .put("task", task)
         .put("softMillis", softMillis)
         .put("page", page)
+        .put("checksAt", checksAt)
 
     companion object {
         fun read(json: JSONObject): WakeAlarm? {
@@ -52,6 +57,7 @@ internal data class WakeAlarm(
                 task = json.text("task"),
                 softMillis = json.number("softMillis") ?: 0,
                 page = json.text("page"),
+                checksAt = json.number("checksAt"),
             )
         }
 
@@ -126,6 +132,8 @@ internal data class WakeBook(
     val reports: Boolean = false,
     /** When the app gave the [alarms] in. */
     val handedAt: Long = 0,
+    /** How many evenings in a row they were told what may keep the phone from being heard. */
+    val told: Map<WakeWorry, Int> = emptyMap(),
 ) {
     fun find(key: String?): WakeAlarm? = (extras + alarms).firstOrNull { it.key == key }
 
@@ -139,6 +147,28 @@ internal data class WakeBook(
         .flatMap { alarm -> alarm.rings.indices.map { WakeRing(alarm, it) } }
         .filter { it.at > now }
         .sortedBy(WakeRing::at)
+
+    /** When to look at the phone next. */
+    fun checkAfter(now: Long): Long? =
+        alarms.filterNot(::isAnswered).mapNotNull(WakeAlarm::checksAt).filter { it > now }.minOrNull()
+
+    /** The one to look at the phone for at [now]: the next to ring, if its time to do so has come. */
+    fun checkedAt(now: Long): WakeAlarm? = alarms
+        .filter { it.rings.first() > now && !isAnswered(it) }
+        .minByOrNull { it.rings.first() }
+        ?.takeIf { it.checksAt != null && it.checksAt <= now }
+
+    /**
+     * Of [worries] those to tell them of tonight. Who left one as it is for three evenings knows
+     * about it, and hears of it again only once it has been gone.
+     */
+    fun toTell(worries: List<WakeWorry>): List<WakeWorry> =
+        worries.filter { (told[it] ?: 0) < MOST_TIMES }
+
+    fun told(worries: List<WakeWorry>): WakeBook = copy(
+        told = worries.filter(WakeWorry::lasts)
+            .associateWith { minOf((told[it] ?: 0) + 1, MOST_TIMES) },
+    )
 
     /**
      * Nothing but an answer keeps one that is ringing from its backups. What was to ring since the
@@ -193,10 +223,12 @@ internal data class WakeBook(
         .put("records", records.toJson(WakeRecord::toJson))
         .put("reports", reports)
         .put("handedAt", handedAt)
+        .put("told", JSONObject(told.mapKeys { it.key.name }))
         .toString()
 
     companion object {
         private const val MOST_RECORDS = 60
+        private const val MOST_TIMES = 3
 
         /** The system may be a little late with it. */
         private const val MOMENT = 60_000L
@@ -209,6 +241,11 @@ internal data class WakeBook(
                 records = json.children("records").mapNotNull(WakeRecord::read),
                 reports = json.flag("reports") == true,
                 handedAt = json.number("handedAt") ?: 0,
+                told = json.child("told")?.let { told ->
+                    WakeWorry.entries.mapNotNull { worry ->
+                        told.number(worry.name)?.let { worry to it.toInt() }
+                    }.toMap()
+                }.orEmpty(),
             )
         }
     }

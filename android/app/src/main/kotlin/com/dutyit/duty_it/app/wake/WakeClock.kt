@@ -51,6 +51,44 @@ internal class WakeClock(context: Context) {
             if (startsOver || address !in before || find(address) == null) set(address, ring)
         }
         if (before != after.keys) kept.edit().putStringSet(SET, HashSet(after.keys)).commit()
+        followCheck(now, startsOver)
+    }
+
+    /**
+     * Sets when to look at the phone next: to the minute, as who has gone to sleep is not to hear
+     * of it any more. One that is due and has not come yet is not passed over for that of tomorrow.
+     */
+    private fun followCheck(now: Long, startsOver: Boolean) {
+        val before = kept.getLong(CHECK, 0)
+        val next = if (before in now - MOST_LATE..now) before else book.checkAfter(now) ?: 0
+        if (next == before && !startsOver) return
+        val operation = PendingIntent.getBroadcast(
+            context, 0, Intent(context, WakeReceiver::class.java).setAction(WakeReceiver.CHECK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (next == 0L) {
+            alarms.cancel(operation)
+        } else {
+            setExactly(next, operation) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
+            }
+        }
+        kept.edit().putLong(CHECK, next).commit()
+    }
+
+    /**
+     * Looks whether the phone is going to be heard, as it is before they go to sleep, and says so
+     * only where it may not.
+     */
+    fun check(now: Long = System.currentTimeMillis()) {
+        kept.edit().remove(CHECK).commit()
+        followCheck(now, startsOver = false)
+        val alarm = book.checkedAt(now) ?: return
+        val state = WakeState.of(context)
+        val worries = state.worries
+        val news = book.toTell(worries)
+        change(now) { it.told(worries) }
+        if (news.isNotEmpty()) WakeNotices(context).worry(alarm, news.map(state::words), now)
     }
 
     /** The times the system has in its hands. Those of an app that was stopped by force are gone. */
@@ -62,18 +100,22 @@ internal class WakeClock(context: Context) {
             context, 0, ringIntent(address, ring),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (!isExact) {
-            return alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ring.at, operation)
-        }
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        try {
+        setExactly(ring.at, operation) {
             alarms.setAlarmClock(AlarmManager.AlarmClockInfo(ring.at, open), operation)
-        } catch (_: SecurityException) {
-            // The leave was taken away this very moment.
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ring.at, operation)
         }
+    }
+
+    /** Some time after [at] will have to do where there is no leave for [exactly]. */
+    private fun setExactly(at: Long, operation: PendingIntent, exactly: () -> Unit) {
+        try {
+            if (isExact) return exactly()
+        } catch (_: SecurityException) {
+            // It was taken away this very moment.
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
     }
 
     private fun find(address: String): PendingIntent? = PendingIntent.getBroadcast(
@@ -95,6 +137,8 @@ internal class WakeClock(context: Context) {
     private companion object {
         const val BOOK = "book"
         const val SET = "set"
+        const val CHECK = "check"
+        const val MOST_LATE = 2 * 60 * 60_000L
 
         /** The system takes five hundred of one app. */
         const val MOST_RINGS = 400

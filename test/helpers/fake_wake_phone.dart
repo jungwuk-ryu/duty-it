@@ -35,7 +35,7 @@ class FakeWakePhone {
   /// Whether what it has for a mission works right now.
   bool canSense = true;
 
-  /// What it does before it says what rings.
+  /// What it does before it says what rings, or how it is doing.
   Future<void>? isBusy;
 
   /// Whatever else it tells of its state.
@@ -61,6 +61,7 @@ class FakeWakePhone {
     final arguments = call.arguments;
     switch (call.method) {
       case 'state':
+        await isBusy;
         return {
           'canRing': canRing,
           'isTablet': isTablet,

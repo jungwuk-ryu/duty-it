@@ -45,14 +45,33 @@ void main() {
   test('is handed over in the words both phones read', () {
     final call = calls('D N N O D')['2026-12-12:WAKE']!;
     final json = jsonDecode(jsonEncode(call)) as Map<String, dynamic>;
-    expect(json.keys, ['key', 'rings', 'title', 'text', 'task', 'page']);
+    expect(json.keys, [
+      'key',
+      'rings',
+      'title',
+      'text',
+      'task',
+      'checksAt',
+      'page',
+    ]);
     expect(json['rings'], [
       DateTime.utc(2026, 12, 11, 20, 20).millisecondsSinceEpoch,
       DateTime.utc(2026, 12, 11, 20, 25).millisecondsSinceEpoch,
       DateTime.utc(2026, 12, 11, 20, 32).millisecondsSinceEpoch,
     ]);
+    expect(
+      json['checksAt'],
+      DateTime.utc(2026, 12, 11, 12).millisecondsSinceEpoch,
+    );
     // Kept as it is, and read by nobody but the page.
     expect(json['page'], isA<String>());
+  });
+
+  test('has the phone look itself over only for who wants that', () {
+    const settings = WakeSettings(checksEvening: false);
+    final call = calls('D', settings: settings).values.single;
+    expect(call.checksAt, isNull);
+    expect(call.toJson().keys, isNot(contains('checksAt')));
   });
 
   test('comes back with all its page shows', () {

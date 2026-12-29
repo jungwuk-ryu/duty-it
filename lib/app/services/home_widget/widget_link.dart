@@ -42,6 +42,8 @@ sealed class WidgetLink {
         return _duty(uri);
       case 'bookmarks' when segments.isEmpty:
         return const WidgetBookmarksLink();
+      case 'wake' when segments.length == 1 && segments.single == 'alarms':
+        return const WidgetWakeLink();
     }
     return null;
   }
@@ -183,4 +185,10 @@ final class WidgetDutyLink extends WidgetLink {
 /// still open.
 final class WidgetBookmarksLink extends WidgetLink {
   const WidgetBookmarksLink();
+}
+
+/// The phone looked over for its alarms. A notice of the phone itself leads
+/// here: see `WakeNotices.kt`.
+final class WidgetWakeLink extends WidgetLink {
+  const WidgetWakeLink();
 }

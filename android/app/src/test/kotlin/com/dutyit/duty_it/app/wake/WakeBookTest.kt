@@ -117,8 +117,11 @@ class WakeBookTest {
 
     @Test
     fun isReadAgainAsItWasKept() {
-        val soft = alarm().copy(task = "근무 고르기", softMillis = 180_000, page = "{\"kind\":\"WAKE\"}")
+        val soft = alarm().copy(
+            task = "근무 고르기", softMillis = 180_000, page = "{\"kind\":\"WAKE\"}", checksAt = first - 500 * minute,
+        )
         val book = WakeBook(alarms = listOf(soft), reports = true, handedAt = first - 1)
+            .told(listOf(WakeWorry.EMPTY, WakeWorry.FAINT))
             .add(alarm("TEST", first + minute), first)
             .rang(soft, first)
             .off(soft, first + 1)
@@ -129,6 +132,63 @@ class WakeBookTest {
         assertEquals(WakeBook(), WakeBook.read("nonsense"))
         assertEquals(listOf(soft), WakeAlarm.readAll("[${soft.toJson()}, {}]"))
         assertEquals(emptyList<WakeAlarm>(), WakeAlarm.readAll("{"))
+    }
+
+    @Test
+    fun looksAtThePhoneBeforeTheNextAlarmOnly() {
+        val day = 24 * 60 * minute
+        val today = alarm().copy(checksAt = first - 500 * minute)
+        val tomorrow = alarm("2026-12-29:WAKE", first + day).copy(checksAt = first + day - 500 * minute)
+        val book = WakeBook(alarms = listOf(tomorrow, today))
+        val evening = first - 500 * minute
+        assertEquals(evening, book.checkAfter(evening - 1))
+        assertEquals(evening + day, book.checkAfter(evening))
+        assertNull(book.checkedAt(evening - 1))
+        assertEquals(today, book.checkedAt(evening))
+        assertEquals(today, book.checkedAt(evening + 60 * minute))
+        // It has rung, and only its backups are left.
+        assertNull(book.checkedAt(first))
+        assertNull(book.off(today, first).checkedAt(first + minute))
+        // Up and about already, or not to be woken after all.
+        assertEquals(evening + day, book.off(today, evening - 1).checkAfter(evening - 1))
+        assertNull(WakeBook(alarms = listOf(alarm())).checkAfter(0))
+        // One tried out in between is no reason to look, nor to look away.
+        assertEquals(today, book.add(alarm("TEST", evening + minute), evening).checkedAt(evening))
+    }
+
+    @Test
+    fun saysWhatMayKeepItFromBeingHeard() {
+        fun worries(change: WakeState.() -> WakeState) = WakeState().change().worries
+        assertEquals(emptyList<WakeWorry>(), worries { this })
+        assertEquals(listOf(WakeWorry.MUTE), worries { copy(volume = 0) })
+        assertEquals(listOf(WakeWorry.FAINT), worries { copy(volume = 2) })
+        assertEquals(emptyList<WakeWorry>(), worries { copy(volume = 3) })
+        assertEquals(emptyList<WakeWorry>(), worries { copy(volume = 5, maxVolume = 15) })
+        assertEquals(listOf(WakeWorry.EMPTY), worries { copy(battery = 19) })
+        assertEquals(emptyList<WakeWorry>(), worries { copy(battery = 20) })
+        assertEquals(emptyList<WakeWorry>(), worries { copy(battery = 3, isCharging = true) })
+        assertEquals(
+            listOf(WakeWorry.EMPTY, WakeWorry.BLOCKED, WakeWorry.MUTE, WakeWorry.LATE),
+            worries { copy(battery = 3, blocksAlarms = true, volume = 0, isExact = false) },
+        )
+        // These two do not keep it from ringing.
+        assertEquals(emptyList<WakeWorry>(), worries { copy(isLeftAlone = false, isOverLock = false) })
+        assertEquals("배터리가 3%예요. 자기 전에 충전기에 꽂아 주세요", WakeState(battery = 3).words(WakeWorry.EMPTY))
+    }
+
+    @Test
+    fun saysThreeTimesWhatStaysAsItIs() {
+        val worries = listOf(WakeWorry.EMPTY, WakeWorry.FAINT)
+        var book = WakeBook()
+        repeat(3) {
+            assertEquals(worries, book.toTell(worries))
+            book = book.told(worries)
+        }
+        assertEquals(listOf(WakeWorry.EMPTY), book.toTell(worries))
+        book = book.told(worries)
+        assertEquals(listOf(WakeWorry.EMPTY, WakeWorry.MUTE), book.toTell(listOf(WakeWorry.EMPTY, WakeWorry.MUTE)))
+        // One evening without it, and it is news again.
+        assertEquals(worries, book.told(emptyList()).toTell(worries))
     }
 
     @Test

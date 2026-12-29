@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.UserManager
 import com.dutyit.app.MainActivity
@@ -64,7 +65,7 @@ internal class WakeNotices(private val context: Context) {
     /** All that is left where the system lets no alarm ring by itself. */
     fun ringOnce(alarm: WakeAlarm) = notify(
         alarm,
-        builder(LATE, "늦게 온 기상 알람", NotificationManager.IMPORTANCE_HIGH, isLoud = true)
+        builder(LATE, "늦게 온 기상 알람", NotificationManager.IMPORTANCE_HIGH, RingtoneManager.TYPE_ALARM)
             .setContentTitle(alarm.title)
             .setContentText(alarm.text)
             .setCategory(Notification.CATEGORY_ALARM)
@@ -74,6 +75,22 @@ internal class WakeNotices(private val context: Context) {
             .build(),
     )
 
+    /** Before they go to sleep: what may keep [alarm] from being heard. It is over once that rings. */
+    fun worry(alarm: WakeAlarm, words: List<String>, now: Long) {
+        val at = alarm.rings.first()
+        val builder = builder(
+            CHECKS, "자기 전 알람 점검", NotificationManager.IMPORTANCE_DEFAULT, RingtoneManager.TYPE_NOTIFICATION,
+        )
+            .setContentTitle("${if (isTomorrow(at, now)) "내일 " else ""}${clockOf(at)} 알람을 확인해 주세요")
+            .setContentText(words.joinToString(" · "))
+            .setStyle(Notification.BigTextStyle().bigText(words.joinToString("\n")))
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(app("dutyit://wake/alarms"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setTimeoutAfter(at - now)
+        notify(alarm, builder.build())
+    }
+
     private fun notify(alarm: WakeAlarm, notification: Notification) =
         manager.notify("wake-${alarm.key}", 0, notification)
 
@@ -81,17 +98,24 @@ internal class WakeNotices(private val context: Context) {
 
     private fun quiet() = builder(TELLS, "알람 안내", NotificationManager.IMPORTANCE_LOW)
 
+    /** [sound] is the kind of ringtone it comes with, null for one without. */
     private fun builder(
-        channel: String, name: String, importance: Int, isLoud: Boolean = false,
+        channel: String, name: String, importance: Int, sound: Int? = null,
     ): Notification.Builder {
-        val tone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).takeIf { isLoud }
-        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+        val tone = sound?.let(RingtoneManager::getDefaultUri)
+        val attributes = AudioAttributes.Builder().setUsage(
+            if (sound == RingtoneManager.TYPE_NOTIFICATION) AudioAttributes.USAGE_NOTIFICATION
+            else AudioAttributes.USAGE_ALARM,
+        ).build()
         val builder = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
                 .setPriority(
-                    if (importance == NotificationManager.IMPORTANCE_LOW) Notification.PRIORITY_LOW
-                    else Notification.PRIORITY_MAX,
+                    when (importance) {
+                        NotificationManager.IMPORTANCE_LOW -> Notification.PRIORITY_LOW
+                        NotificationManager.IMPORTANCE_DEFAULT -> Notification.PRIORITY_DEFAULT
+                        else -> Notification.PRIORITY_MAX
+                    },
                 )
                 .setSound(tone, attributes)
         } else {
@@ -99,7 +123,7 @@ internal class WakeNotices(private val context: Context) {
                 NotificationChannel(channel, name, importance).apply {
                     // The service sounds and buzzes by itself, for longer than a notification may.
                     setSound(tone, attributes)
-                    enableVibration(isLoud)
+                    enableVibration(tone != null)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
             )
@@ -121,10 +145,11 @@ internal class WakeNotices(private val context: Context) {
         )
     }
 
-    private fun app(): PendingIntent = PendingIntent.getActivity(
-        context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        PendingIntent.FLAG_IMMUTABLE,
-    )
+    private fun app(link: String? = null): PendingIntent {
+        val app = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (link != null) app.setAction(Intent.ACTION_VIEW).data = Uri.parse(link)
+        return PendingIntent.getActivity(context, 0, app, PendingIntent.FLAG_IMMUTABLE)
+    }
 
     private fun service(action: String): PendingIntent = PendingIntent.getService(
         context, 0, Intent(context, WakeService::class.java).setAction(action),
@@ -138,8 +163,12 @@ internal class WakeNotices(private val context: Context) {
         private const val RINGS = "wake"
         private const val LATE = "wake_late"
         private const val TELLS = "wake_note"
+        private const val CHECKS = "wake_check"
 
         /** By the clock of the phone, which is the one people look at when it rings. */
         fun clockOf(time: Long): String = SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(time))
+
+        private fun isTomorrow(time: Long, now: Long): Boolean =
+            SimpleDateFormat("yyyyMMdd", Locale.KOREA).run { format(Date(time)) != format(Date(now)) }
     }
 }

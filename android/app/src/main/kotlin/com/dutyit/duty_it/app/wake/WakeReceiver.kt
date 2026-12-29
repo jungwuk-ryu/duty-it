@@ -13,6 +13,7 @@ class WakeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             RING -> ring(context, intent)
+            CHECK -> WakeClock(context).check()
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -50,6 +51,7 @@ class WakeReceiver : BroadcastReceiver() {
 
     companion object {
         const val RING = "com.dutyit.app.wake.RING"
+        const val CHECK = "com.dutyit.app.wake.CHECK"
         const val KEY = "key"
         const val INDEX = "index"
         private const val START = 20_000L

@@ -34,6 +34,7 @@ class WakeAlarm {
     required this.shift,
     required this.kind,
     required this.ringsAt,
+    required this.checksAt,
     this.leavesAt,
     this.hard,
     this.mission,
@@ -43,6 +44,10 @@ class WakeAlarm {
   final DutyShift shift;
   final WakeKind kind;
   final DateTime ringsAt;
+
+  /// When to look once more whether the phone is going to ring: before they go
+  /// to sleep.
+  final DateTime checksAt;
 
   /// When to leave for [shift], null while the way there is unknown.
   final DateTime? leavesAt;
@@ -81,6 +86,7 @@ class WakeAlarm {
       other is WakeAlarm &&
       other.key == key &&
       other.ringsAt == ringsAt &&
+      other.checksAt == checksAt &&
       other.leavesAt == leavesAt &&
       other.shift.start == shift.start &&
       other.shift.end == shift.end &&
@@ -117,6 +123,7 @@ class WakePlan {
     for (final (index, shift) in shifts.indexed) {
       if (shift.day.isBefore(from) || !shift.day.isBefore(to)) continue;
       if (!settings.ringsFor(shift.type.kind)) continue;
+      final before = index == 0 ? null : shifts[index - 1];
       final next = shifts.elementAtOrNull(index + 1);
       final skips = days[shift.day] ?? WakeDay.none;
       final leave = timing.leaveFor(shift);
@@ -130,6 +137,11 @@ class WakePlan {
             shift: shift,
             kind: kind,
             ringsAt: at,
+            checksAt: switch (kind) {
+              WakeKind.wake => _eveningBefore(at, before),
+              WakeKind.nap => at.subtract(const Duration(hours: 2)),
+              WakeKind.afterNight => shift.end,
+            },
             leavesAt: leave,
             hard: hard,
             mission: kind == WakeKind.wake
@@ -185,6 +197,18 @@ class WakePlan {
   /// Those of the duty on [day].
   Iterable<WakeAlarm> on(DateTime day) =>
       alarms.where((alarm) => alarm.day == day);
+
+  /// Nine in the evening, or sooner where the night is short. Who is at work
+  /// then looks at the phone when the shift [before] is over.
+  static DateTime _eveningBefore(DateTime ring, DutyShift? before) {
+    final nine = AppUtils.calendarDay(ring).subtract(const Duration(hours: 3));
+    final sooner = ring.subtract(const Duration(hours: 8));
+    final evening = sooner.isBefore(nine) ? sooner : nine;
+    final home = before?.end;
+    return home != null && home.isAfter(evening) && home.isBefore(ring)
+        ? home
+        : evening;
+  }
 
   /// Nobody sleeps through the middle of a shift.
   static bool _isAtWork(DateTime at, DutyRoster roster) => roster.work.any(

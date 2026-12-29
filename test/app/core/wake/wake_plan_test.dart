@@ -67,6 +67,27 @@ void main() {
     );
   });
 
+  test('has the phone looked over before they go to sleep', () {
+    Map<String, DateTime> checks(String ids) => {
+      for (final alarm in _plan(ids).alarms) alarm.key: alarm.checksAt,
+    };
+    expect(checks('O D D'), {
+      '2026-12-08:WAKE': dutyTime('2026-12-07 21:00'),
+      '2026-12-09:WAKE': dutyTime('2026-12-08 21:00'),
+    });
+    // Off work at eleven, they look at the phone then.
+    expect(checks('E D'), {'2026-12-08:WAKE': dutyTime('2026-12-07 23:00')});
+    expect(checks('N N O'), {
+      '2026-12-07:NAP': dutyTime('2026-12-07 17:30'),
+      '2026-12-07:AFTER_NIGHT': dutyTime('2026-12-08 07:00'),
+      '2026-12-08:AFTER_NIGHT': dutyTime('2026-12-09 07:00'),
+    });
+    // A long way to work makes for a short night.
+    final far = _plan('D', timing: const DutyTiming(commuteMinutes: 120));
+    expect(far.alarms.single.ringsAt, dutyTime('2026-12-07 04:00'));
+    expect(far.alarms.single.checksAt, dutyTime('2026-12-06 20:00'));
+  });
+
   test('never lets one sleep past the time to leave', () {
     const timing = DutyTiming(
       commuteMinutes: 40,

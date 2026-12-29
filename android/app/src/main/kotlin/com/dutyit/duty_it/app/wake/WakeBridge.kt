@@ -1,16 +1,11 @@
 package com.dutyit.app.wake
 
-import android.app.ActivityManager
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
-import android.os.BatteryManager
 import android.os.Build
-import android.os.PowerManager
 import android.provider.AlarmClock
 import android.provider.Settings
 import com.dutyit.app.isTablet
@@ -123,48 +118,22 @@ internal class WakeBridge(
             .toString()
     }
 
-    /** All the phone tells about whether an alarm can be heard. */
     private fun state(): Map<String, Any?> {
-        val audio = context.getSystemService(AudioManager::class.java)
-        val notices = context.getSystemService(NotificationManager::class.java)
-        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val charge = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val full = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val state = WakeState.of(context)
         return mapOf(
             "isTablet" to context.isTablet,
-            "isAllowed" to clock.isExact,
-            "notifies" to notices.areNotificationsEnabled(),
-            "isOverLock" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                notices.canUseFullScreenIntent()),
-            "isLeftAlone" to isLeftAlone(),
-            "volume" to audio.getStreamVolume(AudioManager.STREAM_ALARM),
-            "maxVolume" to audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),
-            "blocksAlarms" to blocksAlarms(notices),
-            "battery" to if (charge < 0 || full <= 0) null else charge * 100 / full,
-            "isCharging" to ((battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0),
+            "isAllowed" to state.isExact,
+            "notifies" to state.notifies,
+            "isOverLock" to state.isOverLock,
+            "isLeftAlone" to state.isLeftAlone,
+            "volume" to state.volume,
+            "maxVolume" to state.maxVolume,
+            "blocksAlarms" to state.blocksAlarms,
+            "battery" to state.battery,
+            "isCharging" to state.isCharging,
             "senses" to senses.known,
             "set" to clock.timesSet(),
         )
-    }
-
-    /** Whether the phone lets the app be, where others are put to sleep to save the battery. */
-    private fun isLeftAlone(): Boolean {
-        val isRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-            context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
-        return !isRestricted &&
-            context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
-    }
-
-    private fun blocksAlarms(notices: NotificationManager): Boolean = when (notices.currentInterruptionFilter) {
-        NotificationManager.INTERRUPTION_FILTER_NONE -> true
-        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> try {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                notices.consolidatedNotificationPolicy.priorityCategories and
-                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS == 0
-        } catch (_: SecurityException) {
-            false
-        }
-        else -> false
     }
 
     /** The page where the phone keeps what [name] says, or the next best. */

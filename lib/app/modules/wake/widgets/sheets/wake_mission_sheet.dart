@@ -284,6 +284,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
       ringsAt:
           timing.wakeFor(shift) ??
           shift.start.subtract(const Duration(minutes: 100)),
+      checksAt: now,
       leavesAt: timing.leaveFor(shift),
       mission: missions.contains(_settings.mission)
           ? _settings.mission

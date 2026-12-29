@@ -17,6 +17,8 @@ void main() {
       isA<WidgetJobLink>().having((link) => link.jobPostingId, 'id', 34),
     );
     expect(parse('dutyit://bookmarks'), isA<WidgetBookmarksLink>());
+    expect(parse('dutyit://wake/alarms'), isA<WidgetWakeLink>());
+    expect(parse('dutyit://wake'), isNull);
   });
 
   test('opens the job list under the widget\'s conditions', () {

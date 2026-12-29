@@ -13,7 +13,11 @@ sealed class AppLink {
     BlockedPeopleLink() ||
     MeetupLink() ||
     WardLink() => true,
-    InviteLink() || RoomLink() || WardInviteLink() || CandidacyLink() => false,
+    InviteLink() ||
+    RoomLink() ||
+    WardInviteLink() ||
+    CandidacyLink() ||
+    WakeAlarmsLink() => false,
   };
 
   static final _token = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
@@ -48,6 +52,7 @@ sealed class AppLink {
       ['job-applications', final id] when _number.hasMatch(id) => CandidacyLink(
         int.parse(id),
       ),
+      ['wake', 'alarms'] => const WakeAlarmsLink(),
       _ => null,
     };
   }
@@ -150,6 +155,11 @@ final class CandidacyLink extends AppLink {
 
   @override
   int get hashCode => Object.hash(CandidacyLink, posting);
+}
+
+/// Whether this phone is going to ring by the roster.
+final class WakeAlarmsLink extends AppLink {
+  const WakeAlarmsLink();
 }
 
 /// Somebody who wants to be friends, by the link or code they gave me.

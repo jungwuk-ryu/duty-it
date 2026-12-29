@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
@@ -19,6 +20,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
@@ -485,6 +487,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         MainViewController.showTab(2);
         if (!Get.isRegistered<BookmarkViewController>()) return;
         Get.find<BookmarkViewController>().selectedTab = BookmarkContentTab.job;
+      case WidgetWakeLink():
+        AppLinkService.ensureRegistered().open(const WakeAlarmsLink());
     }
   }
 

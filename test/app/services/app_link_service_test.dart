@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
@@ -14,6 +16,8 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_month_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_page.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
@@ -24,6 +28,7 @@ import 'package:get/get.dart';
 
 import '../../helpers/candidacy_space.dart';
 import '../../helpers/duty_space.dart';
+import '../../helpers/fake_wake_phone.dart';
 import '../../helpers/friend_space.dart';
 import '../../helpers/ward_space.dart';
 
@@ -81,6 +86,70 @@ void main() {
       expect(find.byType(CandidacySheet), findsNothing);
       expect(find.text('공고 화면'), findsOneWidget);
       closeDutySpace();
+    });
+  });
+
+  group('the alarms', () {
+    Future<DutySpaceFixture> open(
+      WidgetTester tester,
+      FakeWakePhone on, {
+      Future<void>? answer,
+    }) async {
+      final duty = await DutySpaceFixture.open(
+        now: '2026-12-08 12:00',
+        first: '2026-12-01',
+        ids: 'D D D E E O O N N N O O D D D',
+        wake: on,
+      );
+      duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+      await pumpDutyPage(tester, const Scaffold());
+      if (answer != null) {
+        // The app has just started, and is about to ask how the phone is.
+        duty.wake.phone.value = null;
+        on.isBusy = answer;
+        unawaited(duty.wake.handIn());
+      }
+      AppLinkService.ensureRegistered()
+        ..markNavigationReady()
+        ..open(const WakeAlarmsLink());
+      await tester.pumpAndSettle();
+      return duty;
+    }
+
+    testWidgets('are looked over on the phone that rings', (tester) async {
+      final duty = await open(tester, FakeWakePhone());
+      expect(duty.tabs.opened, [MainViewController.calendar]);
+      expect(find.byType(WakeCheckSheet), findsOneWidget);
+      closeDutySpace();
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('are looked over once the phone has told how it is', (
+      tester,
+    ) async {
+      final answer = Completer<void>();
+      await open(tester, FakeWakePhone(), answer: answer.future);
+      expect(find.byType(WakeCheckSheet), findsNothing);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(WakeCheckSheet), findsOneWidget);
+      closeDutySpace();
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('are only times on a tablet', (tester) async {
+      await open(tester, FakeWakePhone()..isTablet = true);
+      expect(find.byType(WakeSheet), findsOneWidget);
+      closeDutySpace();
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('are not there on an old iPhone', (tester) async {
+      final duty = await open(tester, FakeWakePhone(canRing: false));
+      expect(find.byType(WakeSheet), findsOneWidget);
+      closeDutySpace();
+      await tester.pumpWidget(const SizedBox());
+      expect(duty.tabs.opened, [MainViewController.calendar]);
     });
   });
 
