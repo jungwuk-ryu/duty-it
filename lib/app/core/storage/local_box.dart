@@ -56,6 +56,26 @@ class LocalBox {
     }
   }
 
+  /// Takes in what another engine of the app has written since this one read
+  /// the box. Changes of this one that are not written yet stay.
+  Future<void> refresh() => _lock.synchronized(() async {
+    if (!isAvailable) return;
+    try {
+      final saved = await _storage.load();
+      if (_cleared) return;
+      _data
+        ..removeWhere(
+          (key, _) => !saved.containsKey(key) && !_dirty.contains(key),
+        )
+        ..addAll({
+          for (final MapEntry(:key, :value) in saved.entries)
+            if (!_dirty.contains(key)) key: value,
+        });
+    } catch (error, stack) {
+      _report('refresh', error, stack);
+    }
+  });
+
   T? read<T>(String key) {
     final value = _data[key];
     return value is T ? value : null;

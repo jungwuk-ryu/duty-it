@@ -254,4 +254,40 @@ void main() {
       }
     },
   );
+
+  test(
+    'takes in what another engine wrote, and keeps its own changes',
+    () async {
+      final (app, courier) = (open(), open());
+      await Future.wait([app.initStorage, courier.initStorage]);
+      await app.write('roster', 'old');
+      await app.write('mine', 1);
+      await app.write('gone', true);
+      await courier.refresh();
+      expect(courier.read<String>('roster'), 'old');
+
+      await courier.write('roster', 'new');
+      await courier.remove('gone');
+      expect(app.read<String>('roster'), 'old');
+      app.writeInMemory('mine', 2);
+      await app.refresh();
+      expect(app.read<String>('roster'), 'new');
+      expect(app.hasData('gone'), isFalse);
+      expect(app.read<int>('mine'), 2);
+      await app.save();
+      await courier.refresh();
+      expect(courier.read<int>('mine'), 2);
+      expect(courier.read<String>('roster'), 'new');
+    },
+  );
+
+  test('keeps what it has where the files cannot be read any more', () async {
+    final box = open();
+    await box.initStorage;
+    await box.write('roster', 'mine');
+    await file('gs').writeAsString('{"roster":');
+    await file('bak').writeAsString('{"roster":');
+    await box.refresh();
+    expect(box.read<String>('roster'), 'mine');
+  });
 }
