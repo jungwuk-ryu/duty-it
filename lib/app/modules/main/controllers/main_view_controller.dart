@@ -82,7 +82,8 @@ class MainViewController extends GetxController {
 
   DutyStore? get _duty => DutyStore.current;
 
-  bool get _isNurse => _duty?.isNurse ?? false;
+  /// Whose calendar is the duty space.
+  bool get isNurse => _duty?.isNurse ?? false;
 
   bool get isInDutySpace => pageIndex.value >= dutyCalendar;
 
@@ -102,14 +103,14 @@ class MainViewController extends GetxController {
     super.onInit();
     final duty = _duty;
     if (duty == null) return;
-    if (_isNurse && duty.settings.value.opensFirst && duty.hasDuties) {
+    if (isNurse && duty.settings.value.opensFirst && duty.hasDuties) {
       pageIndex.value = dutyCalendar;
       _openedInDuty = true;
     }
     // The role may change here or on another phone.
     _settingsChanges = duty.settings.listen((_) {
-      if (_isNurse && pageIndex.value == calendar) changeTab(calendar);
-      if (!_isNurse && isInDutySpace) _show(calendar);
+      if (isNurse && pageIndex.value == calendar) changeTab(calendar);
+      if (!isNurse && isInDutySpace) _show(calendar);
     });
     _friendsOffered = FriendService.current?.isOffered.listen((isOffered) {
       if (!isOffered && pageIndex.value == dutyFriends) _show(dutyCalendar);
@@ -183,7 +184,7 @@ class MainViewController extends GetxController {
       return;
     }
     // Whatever asks for the calendar gets a nurse's own.
-    if (index == calendar && _isNurse) index = dutyCalendar;
+    if (index == calendar && isNurse) index = dutyCalendar;
 
     if (pageIndex.value == index) {
       var resetToPrimaryTab = false;

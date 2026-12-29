@@ -342,21 +342,83 @@ void main() {
     expect(duty.decor.isOn.value, isFalse);
   });
 
-  testWidgets('a wide window has both rows of tabs beside the page', (
-    tester,
-  ) async {
-    final (duty, main) = await open(role: DutyRole.nurse);
-    await pumpDutyPage(tester, const MainView(), size: const Size(1000, 700));
-    expect(find.byType(MainTabBar), findsNWidgets(2));
-    expect(find.text('채용'), findsOneWidget);
-    expect(find.text('기록'), findsOneWidget);
-    duty.space.startPainting();
-    await tester.pumpAndSettle();
-    expect(find.byType(PaintTray), findsOneWidget);
-    duty.space.stopPainting();
-    main.changeTab(1);
-    await tester.pumpAndSettle();
-    expect(find.byType(MainTabBar), findsOneWidget);
-    expect(tester.takeException(), isNull);
+  group('a wide window', () {
+    const size = Size(1000, 700);
+
+    MainTabBar bar(WidgetTester tester) =>
+        tester.widget<MainTabBar>(find.byType(MainTabBar));
+
+    testWidgets('has a nurse\'s places after everybody\'s', (tester) async {
+      final (duty, main) = await open(role: DutyRole.nurse);
+      await pumpDutyPage(tester, const MainView(), size: size);
+      expect(bar(tester).tabs.map((tab) => tab.label), [
+        '행사',
+        '채용',
+        '북마크',
+        '캘린더',
+        '기록',
+      ]);
+      expect(bar(tester).secondGroup, 3);
+      expect(bar(tester).selectedIndex, 3);
+      expect(find.byType(DutyAddButton), findsOneWidget);
+
+      // From the roster to the jobs and to the records, each in one step.
+      await tester.tap(find.text('채용'));
+      await tester.pumpAndSettle();
+      expect(main.pageIndex.value, MainViewController.jobs);
+      expect(bar(tester).selectedIndex, 1);
+      expect(find.byType(DutyAddButton), findsOneWidget);
+      await tester.tap(find.text('기록'));
+      await tester.pumpAndSettle();
+      expect(main.pageIndex.value, MainViewController.dutyRecords);
+      expect(bar(tester).selectedIndex, 4);
+
+      main.changeTab(MainViewController.dutyCalendar);
+      duty.space.startPainting();
+      await tester.pumpAndSettle();
+      expect(find.byType(PaintTray), findsOneWidget);
+      expect(find.byType(MainTabBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('has room for the friends once there are any', (tester) async {
+      late FriendLine line;
+      final duty = await DutySpaceFixture.open(
+        ids: 'D D E',
+        friends: (now) {
+          final server = FakeFriendServer(now: now);
+          return line = FriendLine(server, me: server.add('나'));
+        },
+      );
+      Get.delete<MainViewController>(force: true);
+      final main = Get.put<MainViewController>(MainTabs());
+      await pumpDutyPage(tester, const MainView(), size: size);
+      await tester.tap(find.text('기록'));
+      await tester.pumpAndSettle();
+      expect(bar(tester).tabs, hasLength(6));
+      expect(bar(tester).selectedIndex, 5);
+      expect(main.pageIndex.value, MainViewController.dutyRecords);
+
+      line.trouble = 404;
+      await duty.friends.refresh();
+      await tester.pumpAndSettle();
+      expect(bar(tester).tabs, hasLength(5));
+      expect(bar(tester).selectedIndex, 4);
+      closeDutySpace();
+    });
+
+    testWidgets('has the four places for everybody else', (tester) async {
+      final (duty, _) = await open(role: DutyRole.student);
+      await pumpDutyPage(tester, const MainView(), size: size);
+      expect(bar(tester).tabs, hasLength(4));
+      expect(bar(tester).secondGroup, isNull);
+      expect(find.byType(DutyAddButton), findsNothing);
+
+      // Whoever begins to work in the meantime has them at once.
+      duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+      await tester.pumpAndSettle();
+      expect(bar(tester).tabs, hasLength(5));
+      expect(find.byType(DutyAddButton), findsOneWidget);
+    });
   });
 }

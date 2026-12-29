@@ -25,6 +25,9 @@ import '../controllers/main_view_controller.dart';
 class MainView extends GetView<MainViewController> {
   const MainView({super.key});
 
+  /// Of the places beside the page in a wide window, with the room around.
+  static const _railWidth = 94.0;
+
   @override
   Widget build(BuildContext context) {
     final layout = DuoLayoutData.of(context);
@@ -35,7 +38,7 @@ class MainView extends GetView<MainViewController> {
     final hasSideBar = edge != null;
     final sideWidth = layout.verticalBarEdge != null
         ? layout.sideBarWidth(media)
-        : 80.0;
+        : _railWidth;
     final controlsTop = layout.sideControlsTop(media);
     final main = DuitSidebar(
       key: controller.sidebarKey,
@@ -176,9 +179,7 @@ class MainView extends GetView<MainViewController> {
               child: _backButton(),
             ),
           ),
-          Expanded(
-            child: inDuty ? _dutyTabs(Axis.horizontal) : _tabs(Axis.horizontal),
-          ),
+          Expanded(child: inDuty ? _dutyTabs() : _tabs(Axis.horizontal)),
           BarSlot(
             isOpen: inDuty,
             child: Padding(
@@ -211,13 +212,33 @@ class MainView extends GetView<MainViewController> {
     onSelected: controller.changeTab,
   );
 
-  Widget _dutyTabs(Axis axis) {
+  Widget _dutyTabs() {
     final pages = controller.dutyPages;
     return MainTabBar(
-      axis: axis,
       tabs: [for (final page in pages) dutyTabs[page]!],
       selectedIndex: math.max(0, pages.indexOf(controller.pageIndex.value)),
       onSelected: (index) => controller.changeTab(pages[index]),
+    );
+  }
+
+  /// Every place at once, where a column has room for them. A nurse's own come
+  /// after a line instead of in turn with the others.
+  Widget _places(int page) {
+    if (!controller.isNurse) return _tabs(Axis.vertical);
+    const first = MainViewController.calendar;
+    final pages = controller.dutyPages;
+    return MainTabBar(
+      axis: Axis.vertical,
+      tabs: [
+        ...mainTabs.take(first),
+        for (final page in pages) dutyTabs[page]!,
+      ],
+      secondGroup: first,
+      selectedIndex: page < first
+          ? page
+          : first + math.max(0, pages.indexOf(page)),
+      onSelected: (index) =>
+          controller.changeTab(index < first ? index : pages[index - first]),
     );
   }
 
@@ -247,7 +268,12 @@ class MainView extends GetView<MainViewController> {
     return SizedBox(
       width: width,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(8, top + 8, 8, 8 + bottom),
+        padding: EdgeInsets.fromLTRB(
+          showActions ? 8 : 16,
+          top + 8,
+          showActions ? 8 : 10,
+          8 + bottom,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Scroll if the keyboard or Split View leaves too little vertical room.
@@ -268,33 +294,24 @@ class MainView extends GetView<MainViewController> {
                         ),
                       const SizedBox(height: 16),
                       const Spacer(),
-                      Obx(() {
-                        final inDuty = controller.isInDutySpace;
-                        return Column(
+                      Obx(
+                        () => Column(
                           children: [
-                            _tabs(Axis.vertical),
+                            _places(controller.pageIndex.value),
+                            AssistantEntrySlot(
+                              axis: Axis.vertical,
+                              visit: _assistantVisit,
+                            ),
                             BarSlot(
                               axis: Axis.vertical,
-                              isOpen: inDuty,
-                              child: !inDuty
-                                  ? const SizedBox.shrink()
-                                  : Padding(
-                                      padding: const EdgeInsets.only(top: 10),
-                                      child: Column(
-                                        spacing: 10,
-                                        children: [
-                                          _dutyTabs(Axis.vertical),
-                                          DutyAddButton(visit: _assistantVisit),
-                                        ],
-                                      ),
-                                    ),
+                              isOpen: controller.isNurse,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: DutyAddButton(visit: _assistantVisit),
+                              ),
                             ),
                           ],
-                        );
-                      }),
-                      AssistantEntrySlot(
-                        axis: Axis.vertical,
-                        visit: _assistantVisit,
+                        ),
                       ),
                       if (!showActions) const Spacer(),
                     ],

@@ -211,6 +211,52 @@ void main() {
     expect(calls, [3]);
   });
 
+  testWidgets('a line sets the second group of a column apart', (tester) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 68,
+            child: StatefulBuilder(
+              builder: (_, update) => Column(
+                children: [
+                  MainTabBar(
+                    axis: Axis.vertical,
+                    tabs: [...mainTabs, ...mainTabs.take(2)],
+                    secondGroup: 3,
+                    selectedIndex: selected,
+                    onSelected: (i) => update(() => selected = i),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final tabs = find.byType(InkWell);
+    // The same height for each, with the line in between.
+    for (var i = 0; i < 6; i++) {
+      expect(tester.getSize(tabs.at(i)).height, 64);
+      if (i == 0) continue;
+      expect(
+        tester.getTopLeft(tabs.at(i)).dy -
+            tester.getBottomLeft(tabs.at(i - 1)).dy,
+        closeTo(i == 3 ? 9 : 0, .01),
+      );
+    }
+    for (final i in [2, 3, 5, 0]) {
+      await tester.tap(tabs.at(i));
+      await tester.pumpAndSettle();
+      expect(selected, i);
+      final lens = tester.getRect(find.byType(FractionallySizedBox));
+      expect(lens.top, closeTo(tester.getTopLeft(tabs.at(i)).dy, .01));
+      expect(lens.height, closeTo(64, .01));
+    }
+  });
+
   testWidgets('drag previews a tab and commits only on release', (
     tester,
   ) async {

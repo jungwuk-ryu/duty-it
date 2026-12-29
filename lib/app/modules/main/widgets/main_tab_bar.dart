@@ -44,10 +44,15 @@ class MainTabBar extends StatefulWidget {
     required this.onSelected,
     this.axis = Axis.horizontal,
     List<MainTab>? tabs,
-  }) : tabs = tabs ?? mainTabs;
+    this.secondGroup,
+  }) : tabs = tabs ?? mainTabs,
+       assert(secondGroup == null || axis == Axis.vertical);
 
   /// The app's own four, or the ones of a place inside it.
   final List<MainTab> tabs;
+
+  /// The first tab after a line, where a vertical bar holds two groups.
+  final int? secondGroup;
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -62,6 +67,15 @@ class _MainTabBarState extends State<MainTabBar> {
   double? _dragPosition;
 
   int get _count => widget.tabs.length;
+
+  /// Between two groups, with their line in the middle.
+  static const _groupGap = 9.0;
+
+  double get _gap => widget.secondGroup == null ? 0 : _groupGap;
+
+  /// How far down a vertical bar the tab at [position] begins.
+  double _topOf(int position, double slot) =>
+      position * slot + (position >= (widget.secondGroup ?? _count) ? _gap : 0);
 
   @override
   void didUpdateWidget(MainTabBar oldWidget) {
@@ -148,6 +162,7 @@ class _MainTabBarState extends State<MainTabBar> {
                       Positioned.fill(
                         child: _selectionLens(
                           position: position,
+                          height: constraints.maxHeight,
                           touching: touching,
                           travel: _dragPosition == null
                               ? duration
@@ -163,7 +178,8 @@ class _MainTabBarState extends State<MainTabBar> {
                               ? CrossAxisAlignment.stretch
                               : CrossAxisAlignment.center,
                           children: [
-                            for (var i = 0; i < _count; i++)
+                            for (var i = 0; i < _count; i++) ...[
+                              if (i == widget.secondGroup) const _GroupLine(),
                               Expanded(
                                 child: _tab(
                                   context,
@@ -173,6 +189,7 @@ class _MainTabBarState extends State<MainTabBar> {
                                   feedback: feedbackDuration,
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -192,34 +209,42 @@ class _MainTabBarState extends State<MainTabBar> {
           64.0,
           double.infinity,
         );
-    return SizedBox(height: slotHeight * _count + 8, child: bar);
+    return SizedBox(height: slotHeight * _count + _gap + 8, child: bar);
   }
 
   Widget _selectionLens({
     required double position,
+    required double height,
     required bool touching,
     required Duration travel,
     required Duration feedback,
-  }) => AnimatedAlign(
-    duration: travel,
-    curve: Curves.easeOutCubic,
-    alignment: widget.axis == Axis.vertical
-        ? Alignment(0, 2 * position / (_count - 1) - 1)
-        : AlignmentDirectional(2 * position / (_count - 1) - 1, 0),
-    child: FractionallySizedBox(
-      widthFactor: widget.axis == Axis.vertical ? 1 : 1 / _count,
-      heightFactor: widget.axis == Axis.vertical ? 1 / _count : 1,
-      child: AnimatedScale(
-        scale: touching && feedback != Duration.zero ? 1.035 : 1,
-        duration: feedback,
-        child: const DuitGlass(
-          style: DuitGlassStyle.selection,
-          showShadow: false,
-          child: SizedBox.expand(),
+  }) {
+    final vertical = widget.axis == Axis.vertical;
+    final slot = (height - _gap) / _count;
+    return AnimatedAlign(
+      duration: travel,
+      curve: Curves.easeOutCubic,
+      alignment: vertical
+          ? Alignment(
+              0,
+              2 * _topOf(position.round(), slot) / (height - slot) - 1,
+            )
+          : AlignmentDirectional(2 * position / (_count - 1) - 1, 0),
+      child: FractionallySizedBox(
+        widthFactor: vertical ? 1 : 1 / _count,
+        heightFactor: vertical ? slot / height : 1,
+        child: AnimatedScale(
+          scale: touching && feedback != Duration.zero ? 1.035 : 1,
+          duration: feedback,
+          child: const DuitGlass(
+            style: DuitGlassStyle.selection,
+            showShadow: false,
+            child: SizedBox.expand(),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _tab(
     BuildContext context,
@@ -281,6 +306,23 @@ class _MainTabBarState extends State<MainTabBar> {
             ),
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// Sets one group of tabs apart from the next.
+class _GroupLine extends StatelessWidget {
+  const _GroupLine();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: _MainTabBarState._groupGap,
+    child: Center(
+      child: Container(
+        height: 1,
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        color: context.colors.text.withValues(alpha: .12),
       ),
     ),
   );

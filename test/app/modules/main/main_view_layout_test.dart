@@ -40,6 +40,8 @@ class _Main extends _ControllerStub implements MainViewController {
   @override
   bool get isInDutySpace => pageIndex.value >= MainViewController.dutyCalendar;
   @override
+  bool get isNurse => false;
+  @override
   bool get canGoBackInDuty => false;
 }
 
@@ -154,7 +156,7 @@ void main() {
           addTearDown(tester.view.resetDevicePixelRatio);
           final controller = Get.put<MainViewController>(_Main());
           final effectiveEdge = edge ?? (width >= 600 ? 'left' : null);
-          final railWidth = edge == null ? 80.0 : 72.0;
+          final railWidth = edge == null ? 94.0 : 72.0;
           final safe = EdgeInsets.fromLTRB(
             edge == 'left' ? 72 : 0,
             24,
