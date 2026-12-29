@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_differences.dart';
@@ -41,9 +42,6 @@ class WardMonthSection extends StatelessWidget {
   /// Everybody has their line, however many there are.
   final bool isWhole;
   final VoidCallback onWhole;
-
-  /// So many lines stand there before more are asked for.
-  static const _firstRows = 12;
 
   /// From this day on the roster of the next month may be out.
   static const _nextIsOutFrom = 15;
@@ -98,9 +96,10 @@ class WardMonthSection extends StatelessWidget {
     // Those the roster does not have: they came from another ward, or help
     // out.
     final missing = roster.people.length - known.length;
-    final rows = isWhole || known.length <= _firstRows + 2
+    final first = DutyStrip.linesIn(context, usual: 12, height: 34);
+    final rows = isWhole || known.length <= first + 2
         ? known
-        : known.take(_firstRows).toList();
+        : known.take(first).toList();
     final asksForNext =
         month.isBefore(next) &&
         roster.isUploaded &&

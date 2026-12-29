@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
@@ -7,6 +8,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/friends/ward_day.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/even_rows.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
@@ -118,40 +120,103 @@ class _Day extends StatelessWidget {
 
   static final _off = DutyType.builtInById['O']!;
 
+  /// So wide a shift is good to read beside another.
+  static const _width = 200.0;
+
   @override
   Widget build(BuildContext context) {
     if (day.isEmpty) return const RecordNote('이날 근무표는 아직 없어요.', top: 0);
+    final shifts = [
+      for (final shift in day.shifts)
+        (
+          shift.type,
+          shift.type.name,
+          shift.people,
+          shift.isOnAt(now, day: day.day),
+        ),
+      if (day.off.isNotEmpty)
+        (_off, day.isPastAt(now) ? '쉬었어요' : '쉬어요', day.off, false),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         RecordHeadline(WardWords.myDay(day, isWhole: isWhole, now: now)),
         const SizedBox(height: 14),
-        for (final (index, (type, name, people, isOn)) in [
-          for (final shift in day.shifts)
-            (
-              shift.type,
-              shift.type.name,
-              shift.people,
-              shift.isOnAt(now, day: day.day),
-            ),
-          if (day.off.isNotEmpty)
-            (_off, day.isPastAt(now) ? '쉬었어요' : '쉬어요', day.off, false),
-        ].indexed) ...[
-          if (index > 0) const RecordDivider(space: 12),
-          _Shift(
-            type: type,
-            name: name,
-            hours: WardWords.hours(type),
-            isOn: isOn,
-            people: people,
-            me: me,
-          ),
-        ],
+        LayoutBuilder(
+          builder: (context, room) {
+            final isBeside =
+                room.maxWidth >= _width * 3 && !stacksForText(context);
+            final parts = [
+              for (final (type, name, people, isOn) in shifts)
+                _Shift(
+                  type: type,
+                  name: name,
+                  hours: WardWords.hours(type),
+                  isOn: isOn,
+                  people: people,
+                  me: me,
+                  isStacked: isBeside || stacksForText(context),
+                ),
+            ];
+            return isBeside
+                ? _beside(
+                    context,
+                    parts,
+                    perRow(
+                      parts.length,
+                      most: math.min(4, room.maxWidth ~/ _width),
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, part) in parts.indexed) ...[
+                        if (index > 0) const RecordDivider(space: 12),
+                        part,
+                      ],
+                    ],
+                  );
+          },
+        ),
         if (day.unknown.isNotEmpty)
           RecordNote('${day.unknown.length}명은 이날 근무가 아직 없어요.', top: 14),
       ],
     );
   }
+
+  /// The shifts as the columns of a board, [across] of them in a row.
+  Widget _beside(BuildContext context, List<Widget> parts, int across) =>
+      Column(
+        spacing: _gap,
+        children: [
+          for (var i = 0; i < parts.length; i += across)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: _gap,
+                children: [
+                  for (var j = i; j < i + across; j++)
+                    Expanded(
+                      child: j < parts.length
+                          ? Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: context.colors.border,
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: parts[j],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+
+  static const _gap = 8.0;
 }
 
 /// A shift with everybody who has it.
@@ -163,6 +228,7 @@ class _Shift extends StatelessWidget {
     required this.isOn,
     required this.people,
     required this.me,
+    required this.isStacked,
   });
 
   final DutyType type;
@@ -171,6 +237,9 @@ class _Shift extends StatelessWidget {
   final bool isOn;
   final List<WardPerson> people;
   final int me;
+
+  /// The people stand under the shift rather than beside it.
+  final bool isStacked;
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +306,7 @@ class _Shift extends StatelessWidget {
           ),
       ],
     );
-    if (stacksForText(context)) {
+    if (isStacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,

@@ -14,6 +14,8 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_name_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_upload.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -64,33 +66,40 @@ class WardPage extends StatelessWidget {
         if (differences.isNotEmpty) WardDifferencesCard(differences),
         if (isEmpty)
           _FirstRoster(ward, month: AppUtils.calendarDay(now))
-        else ...[
-          WardBoard(
-            ward: ward,
-            now: now,
-            picked: look.wardDay.value,
-            onPick: (day) => look.wardDay.value = day,
-          ),
-          ComesIntoSight(
-            isDue:
-                look.isWardMonthDue &&
-                keeper.rosters.value.containsKey(look.wardMonth.value),
-            onDone: () => look.isWardMonthDue = false,
-            child: WardMonthSection(
-              ward: ward,
-              now: now,
-              picked: look.wardMonth.value,
-              onPick: (month) => look
-                ..isWardMonthDue = false
-                ..wardMonth.value = month,
-              isWhole: look.showsWholeWard.value,
-              onWhole: () => look.showsWholeWard.value = true,
-            ),
-          ),
-        ],
+        else
+          // A whole month of everybody in one sight comes first.
+          ...AdaptiveLayout.isWideWindow(context)
+              ? [_month(keeper), _day()]
+              : [_day(), _month(keeper)],
       ],
     );
   });
+
+  Widget _day() => WardBoard(
+    key: const ValueKey('day'),
+    ward: ward,
+    now: now,
+    picked: look.wardDay.value,
+    onPick: (day) => look.wardDay.value = day,
+  );
+
+  Widget _month(WardKeeper keeper) => ComesIntoSight(
+    key: const ValueKey('month'),
+    isDue:
+        look.isWardMonthDue &&
+        keeper.rosters.value.containsKey(look.wardMonth.value),
+    onDone: () => look.isWardMonthDue = false,
+    child: WardMonthSection(
+      ward: ward,
+      now: now,
+      picked: look.wardMonth.value,
+      onPick: (month) => look
+        ..isWardMonthDue = false
+        ..wardMonth.value = month,
+      isWhole: look.showsWholeWard.value,
+      onWhole: () => look.showsWholeWard.value = true,
+    ),
+  );
 }
 
 /// There is no roster yet, nor anything else to be seen of the others.

@@ -2,12 +2,17 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friends_now.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meeting_days.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/overlap_weeks.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/roster_viewers.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/roster_table.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_board.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_door.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_head.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/friend_space.dart';
 import '../../../helpers/shown_text.dart';
+import '../../../helpers/ward_space.dart';
 
 const _landscape = Size(1086, 820);
 const _portrait = Size(726, 1180);
@@ -91,6 +96,86 @@ void main() {
       // One or two more are not worth a button.
       expect(await lines(_portrait), 22);
       expect(findTextContaining('더 보기'), findsNothing);
+      await closeFriends(tester);
+    });
+  });
+
+  group('the ward', () {
+    ScrollPosition days(WidgetTester tester) => tester
+        .stateList<ScrollableState>(
+          within(RosterTable, find.byType(Scrollable)),
+        )
+        .firstWhere((it) => it.position.axis == Axis.horizontal)
+        .position;
+
+    testWidgets('has its whole month in sight, and first', (tester) async {
+      final space = await WardSpace.open(friends: 1);
+      for (final size in const [_landscape, _portrait]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpWard(tester, space, size: size);
+        expect(days(tester).maxScrollExtent, 0, reason: '$size');
+        final last = within(RosterTable, find.text('31'));
+        expect(
+          tester.getRect(last).right,
+          lessThan(of(tester, RosterTable).right),
+        );
+        await tester.dragUntilVisible(
+          find.byType(WardBoard),
+          find.byType(CustomScrollView).first,
+          const Offset(0, -200),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          of(tester, WardBoard).top,
+          greaterThan(of(tester, RosterTable).bottom),
+        );
+      }
+      await closeFriends(tester);
+    });
+
+    testWidgets('has today first where the month does not fit', (tester) async {
+      final space = await WardSpace.open(friends: 1);
+      await pumpWard(tester, space);
+      expect(days(tester).maxScrollExtent, greaterThan(300));
+      expect(
+        of(tester, WardBoard).bottom,
+        lessThan(of(tester, RosterTable).top),
+      );
+      await closeFriends(tester);
+    });
+
+    testWidgets('is named in one line', (tester) async {
+      final space = await WardSpace.open(friends: 1);
+      Rect at(String text) => tester.getRect(within(WardHead, findText(text)));
+      await pumpWard(tester, space, size: _landscape);
+      expect(at('초대').center.dy, greaterThan(at('72병동').top));
+      expect(at('초대').center.dy, lessThan(at('가나대학교병원').bottom));
+      expect(
+        at('10명이 들어왔어요').left,
+        greaterThan(of(tester, WardHead).center.dx),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pumpWard(tester, space);
+      expect(at('초대').top, greaterThan(at('가나대학교병원').bottom));
+      await closeFriends(tester);
+    });
+
+    testWidgets('has the shifts of a day beside each other', (tester) async {
+      final space = await WardSpace.open(friends: 1);
+      await pumpWard(tester, space, size: const Size(1086, 1600));
+      Rect at(String shift) =>
+          tester.getRect(within(WardBoard, find.text(shift)));
+      expect({
+        for (final shift in ['데이', '이브닝', '나이트', '쉬어요']) at(shift).top,
+      }, hasLength(1));
+      expect(at('이브닝').left, greaterThan(at('데이').right));
+      // Whoever works stands under the shift.
+      final person = tester.getRect(
+        find.byWidgetPredicate((it) => it is WardPill && it.name == '강예린'),
+      );
+      expect(person.left, lessThan(at('나이트').left));
+      expect(person.right, greaterThan(at('이브닝').left));
+      expect(person.top, greaterThan(at('이브닝').bottom));
       await closeFriends(tester);
     });
   });

@@ -23,7 +23,13 @@ class WardHead extends StatelessWidget {
   final Ward ward;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, room) => _card(context, room.maxWidth));
+
+  /// In one line where there is room.
+  Widget _card(BuildContext context, double width) {
+    final isStacked = stacksForText(context);
+    final isWide = width >= 640 && !isStacked;
     final colors = context.colors;
     final duty = DutyColors.of(context);
     final (title, note) = WardWords.whoIsIn(ward);
@@ -33,10 +39,12 @@ class WardHead extends StatelessWidget {
       onTap: () => unawaited(WardInviteSheet.show(context)),
     );
     final people = Row(
+      mainAxisSize: isWide ? MainAxisSize.min : MainAxisSize.max,
       children: [
         _Faces(ward),
         const SizedBox(width: 12),
-        Expanded(
+        Flexible(
+          fit: isWide ? FlexFit.loose : FlexFit.tight,
           child: MergeSemantics(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,7 +78,9 @@ class WardHead extends StatelessWidget {
     );
     return DutyCardFrame(
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: isWide
+          ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
+          : const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
@@ -106,6 +116,19 @@ class WardHead extends StatelessWidget {
                   ),
                 ),
               ),
+              if (isWide) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: people,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                invite,
+                const SizedBox(width: 4),
+              ],
               IconButton(
                 tooltip: '병동 설정',
                 onPressed: () => unawaited(WardSettingsSheet.show(context)),
@@ -113,10 +136,8 @@ class WardHead extends StatelessWidget {
               ),
             ],
           ),
-          if (stacksForText(context)) ...[
-            people,
-            invite,
-          ] else
+          if (isStacked) ...[people, invite],
+          if (!isWide && !isStacked)
             Row(
               spacing: 10,
               children: [

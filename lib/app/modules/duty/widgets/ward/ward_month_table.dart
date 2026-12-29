@@ -48,8 +48,8 @@ class WardMonthTable extends StatelessWidget {
       today: today,
       firstDay: isThisMonth ? math.max(1, today.day - _before) : 1,
       name: (row) => _name(people[row], isThisMonth ? today : month),
-      cell: (row, day, height) =>
-          StripDuty(people[row].roster.typeOn(day), height: height - 4, gap: 1),
+      cell: (row, day, size) =>
+          StripDuty.cell(people[row].roster.typeOn(day), size),
       onCell: (row, _) => _tapOn(people[row])?.call(),
     );
   }

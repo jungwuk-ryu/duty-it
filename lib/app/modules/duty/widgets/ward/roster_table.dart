@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -6,7 +8,7 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 
 /// A month of several people: names that stay in place, and the days beside
-/// them, which are pushed along.
+/// them, which are pushed along where they do not all fit.
 class RosterTable extends StatefulWidget {
   const RosterTable({
     super.key,
@@ -16,6 +18,7 @@ class RosterTable extends StatefulWidget {
     required this.cell,
     required this.today,
     this.firstDay = 1,
+    this.leastDay = 17,
     this.onCell,
   });
 
@@ -28,12 +31,15 @@ class RosterTable extends StatefulWidget {
   /// Who has the row, counted from 0.
   final Widget Function(int row) name;
 
-  /// What they do on a day, in a cell of the given height.
-  final Widget Function(int row, DateTime day, double height) cell;
+  /// What they do on a day, in a cell of the given size.
+  final Widget Function(int row, DateTime day, Size size) cell;
   final DateTime today;
 
   /// The day that stands beside the names at first.
   final int firstDay;
+
+  /// How narrow the days may get for a whole month to be in sight.
+  final double leastDay;
   final void Function(int row, int day)? onCell;
 
   @override
@@ -42,6 +48,9 @@ class RosterTable extends StatefulWidget {
 
 class RosterTableState extends State<RosterTable> {
   static const _dayWidth = 33.0;
+
+  /// After the last day.
+  static const _end = 12.0;
   static const _rowHeight = 34.0;
   static const _headHeight = 46.0;
 
@@ -57,10 +66,12 @@ class RosterTableState extends State<RosterTable> {
     super.dispose();
   }
 
-  /// How wide each of [count] days is in [room]. The last one in sight is cut
-  /// in half, so that it shows that there are more.
-  static double _widthIn(double room, int count) {
-    if (room >= count * _dayWidth) return _dayWidth;
+  /// How wide each of [count] days is in [room]. Where not all of them can be
+  /// in sight, the last one that is gets cut in half, so that it shows that
+  /// there are more.
+  static double _widthIn(double room, int count, {required double least}) {
+    final even = (room - _end) / count;
+    if (even >= least) return even;
     final whole = (room / _dayWidth - .5).floor();
     return whole < 1 ? _dayWidth : room / (whole + .5);
   }
@@ -123,16 +134,24 @@ class RosterTableState extends State<RosterTable> {
             child: ExcludeSemantics(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  _day = _widthIn(constraints.maxWidth, days.length);
+                  final room = constraints.maxWidth;
+                  _day = _widthIn(
+                    room,
+                    days.length,
+                    least: scaler.scale(widget.leastDay),
+                  );
                   final controller = _days ??= ScrollController(
-                    initialScrollOffset: _day * (widget.firstDay - 1),
+                    initialScrollOffset: math.min(
+                      _day * (widget.firstDay - 1),
+                      math.max(0, _day * days.length + _end - room),
+                    ),
                   );
                   return GestureDetector(
                     onTapUp: widget.onCell == null ? null : _onTap,
                     child: ListView.builder(
                       controller: controller,
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.only(right: 12),
+                      padding: const EdgeInsets.only(right: _end),
                       itemExtent: _day,
                       itemCount: days.length,
                       itemBuilder: (context, index) => _column(days[index]),
@@ -167,10 +186,19 @@ class RosterTableState extends State<RosterTable> {
       children: [
         SizedBox(
           height: _head,
-          child: Center(child: StripDate(day, today: widget.today, size: 13)),
+          child: Center(
+            child: StripDate(
+              day,
+              today: widget.today,
+              size: math.min(13, _day * .62),
+            ),
+          ),
         ),
         for (var row = 0; row < widget.rows; row++)
-          SizedBox(height: _row, child: widget.cell(row, day, _row)),
+          SizedBox(
+            height: _row,
+            child: widget.cell(row, day, Size(_day, _row)),
+          ),
       ],
     ),
   );

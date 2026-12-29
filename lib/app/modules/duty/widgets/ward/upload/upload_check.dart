@@ -223,6 +223,8 @@ class _UploadCheckState extends State<UploadCheck> {
       month: month,
       rows: people.length,
       today: _controller.today,
+      // Each cell can be tapped.
+      leastDay: 30,
       name: (index) {
         final name = draft.nameOf(people[index]);
         final left = open.where((cell) => cell.row == people[index]).length;
@@ -232,11 +234,11 @@ class _UploadCheckState extends State<UploadCheck> {
           label: left == 0 ? name : '$name, 확인할 칸 $left개',
         );
       },
-      cell: (index, day, height) {
+      cell: (index, day, size) {
         final cell = (row: people[index], day: day.day);
         return _Cell(
           roster.types[draft.dutyAt(cell)],
-          height: height,
+          size: size,
           isOpen: asked.contains(cell),
           isPicked: cell == picked,
         );
@@ -308,13 +310,13 @@ class _Photo extends StatelessWidget {
 class _Cell extends StatelessWidget {
   const _Cell(
     this.type, {
-    required this.height,
+    required this.size,
     required this.isOpen,
     required this.isPicked,
   });
 
   final DutyType? type;
-  final double height;
+  final Size size;
 
   /// Whether nobody could tell yet what is in it.
   final bool isOpen;
@@ -323,10 +325,11 @@ class _Cell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duty = DutyColors.of(context);
+    final height = size.height;
     final inner = height - 4;
     final radius = BorderRadius.circular(inner * .32);
     final cell = !isOpen
-        ? StripDuty(type, height: inner, gap: 1)
+        ? StripDuty.cell(type, size)
         : Container(
             height: inner,
             margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),

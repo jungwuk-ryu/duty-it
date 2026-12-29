@@ -107,13 +107,30 @@ class StripName extends StatelessWidget {
 
 /// The duty of a day in a [DutyStrip], a dash where it is not known.
 class StripDuty extends StatelessWidget {
-  const StripDuty(this.type, {super.key, this.height = 28, this.gap = 1.5});
+  const StripDuty(
+    this.type, {
+    super.key,
+    this.height = 28,
+    this.gap = 1.5,
+    double? radius,
+  }) : radius = radius ?? height * .32;
+
+  /// Fills a cell of a table.
+  StripDuty.cell(DutyType? type, Size size, {Key? key})
+    : this(
+        type,
+        key: key,
+        height: size.height - 4,
+        gap: size.width < 24 ? .5 : 1,
+        radius: math.min(size.height - 4, size.width) * .32,
+      );
 
   final DutyType? type;
   final double height;
 
   /// On either side.
   final double gap;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +148,7 @@ class StripDuty extends StatelessWidget {
             )
           : DutyFill(
               kind: type.kind,
-              radius: height * .32,
+              radius: radius,
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
