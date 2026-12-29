@@ -6,7 +6,11 @@ import 'package:duty_it/app/core/wake/wake_people.dart';
 import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
 import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_helper_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_mission_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_request_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_requests_sheet.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -208,6 +212,87 @@ void main() {
       await _open(tester, WakeHelperSheet.show, names: const []);
       expect(findText('부탁할 사람이 아직 없어요'), findsOneWidget);
       expect(find.text('친구 추가하기'), findsOneWidget);
+      await closeFriends(tester);
+    });
+  });
+
+  group('getting up with others', () {
+    void sameDuties(FriendSpace space, FakeWakeServer waking) {
+      _person(space, '김서연').works('2026-12-08', 'E D D');
+      _person(space, '최유나').works('2026-12-08', 'O D E');
+    }
+
+    Finder row(String title) => find.widgetWithText(SettingsTile, title);
+
+    testWidgets('says with whom, and who is to call', (tester) async {
+      final space = await _open(
+        tester,
+        WakeMissionSheet.show,
+        before: sameDuties,
+      );
+      expect(findText('9일 데이는 김서연 · 최유나님과 같아요'), findsOneWidget);
+      expect(findText('10분 동안 답이 없으면 전화를 부탁해요'), findsOneWidget);
+      await _tap(tester, row('깨워 줄 사람'));
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(WakeHelperSheet),
+          matching: find.widgetWithText(FriendRow, '박지우'),
+        ),
+      );
+      await _tap(tester, find.text('부탁 보내기'));
+      expect(findText('박지우님이 부탁을 받으면 켜져요'), findsOneWidget);
+      space.server.wake!.ask(space.me, _person(space, '박지우'), isAccepted: true);
+      await space.duty.help.refresh();
+      await tester.pumpAndSettle();
+      expect(findText('박지우님이 깨워 주기로 했어요'), findsOneWidget);
+
+      await _tap(tester, row('같이 일어나기'));
+      expect(space.duty.store.wake.value.wakesTogether, isFalse);
+      // Nobody is told of then.
+      expect(findTextContaining('같아요'), findsNothing);
+      await closeFriends(tester);
+    });
+
+    testWidgets('takes an account for whom to get up with', (tester) async {
+      await _open(tester, WakeMissionSheet.show, isSignedIn: false);
+      expect(row('같이 일어나기'), findsNothing);
+      await _tap(tester, row('깨워 줄 사람'));
+      expect(find.text('로그인하고 고르기'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('is not there where the server knows nothing of it', (
+      tester,
+    ) async {
+      final space = await _open(tester, WakeMissionSheet.show);
+      expect(find.text('사람과 같이'), findsOneWidget);
+      space.duty.help.isOffered.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('사람과 같이'), findsNothing);
+      await closeFriends(tester);
+    });
+
+    testWidgets('is where a phone that is off is spoken of', (tester) async {
+      final space = await _open(
+        tester,
+        WakeCheckSheet.show,
+        before: (space, waking) =>
+            waking.ask(space.me, _person(space, '박지우'), isAccepted: true),
+      );
+      final link = find.widgetWithText(RecordLink, '깨워 줄 사람');
+      expect(
+        tester.getTopLeft(link).dy,
+        greaterThan(tester.getTopLeft(find.text('폰이 꺼져 있을 때')).dy),
+      );
+      expect(findText('박지우님이 깨워 주기로 했어요'), findsOneWidget);
+      await _tap(tester, link);
+      expect(find.byType(WakeHelperSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(WakeHelperSheet))).pop();
+      space.duty.help.isOffered.value = false;
+      await tester.pumpAndSettle();
+      expect(link, findsNothing);
+      await tester.pumpWidget(const SizedBox());
       await closeFriends(tester);
     });
   });

@@ -13,8 +13,11 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/help_words.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_care.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_helper_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/filter_section.dart';
@@ -28,8 +31,10 @@ import 'package:get/get.dart';
 class WakeCheckSheet extends StatefulWidget {
   const WakeCheckSheet({super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WakeCheckSheet());
+  static Future<void> show(BuildContext context) {
+    unawaited(WakeHelp.current?.refreshIfOld());
+    return ConditionSheet.show(context, (_) => const WakeCheckSheet());
+  }
 
   @override
   State<WakeCheckSheet> createState() => _WakeCheckSheetState();
@@ -102,6 +107,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> {
       final settings = _store.wake.value;
       final plan = _keeper.plan.value;
       final isIPhone = WakeKeeper.isIPhone;
+      final help = WakeHelp.current;
       final ahead = [
         if (_keeper.isOn.value)
           for (final alarm in plan.alarms)
@@ -175,6 +181,16 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> {
                         index ==
                         WakeCheck.casesFor(isIPhone: isIPhone).length - 1,
                   ),
+                // For when it does not ring at all.
+                if (help != null && help.isOffered.value) ...[
+                  const SizedBox(height: 4),
+                  RecordLink(
+                    icon: Icons.call_outlined,
+                    title: '깨워 줄 사람',
+                    note: HelpWords.of(help.helper.value),
+                    onTap: () => unawaited(WakeHelperSheet.show(context)),
+                  ),
+                ],
               ],
             ),
           ),

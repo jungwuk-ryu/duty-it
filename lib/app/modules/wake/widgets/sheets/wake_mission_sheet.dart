@@ -17,8 +17,11 @@ import 'package:duty_it/app/modules/wake/controllers/wake_session.dart';
 import 'package:duty_it/app/modules/wake/views/wake_view.dart';
 import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/door_picture.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_people_section.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_thing_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/choice_cards.dart';
@@ -33,8 +36,11 @@ import 'package:get/get.dart';
 class WakeMissionSheet extends StatefulWidget {
   const WakeMissionSheet({super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WakeMissionSheet());
+  static Future<void> show(BuildContext context) {
+    unawaited(WakeHelp.current?.refreshIfOld());
+    unawaited(FriendService.current?.refreshIfOld());
+    return ConditionSheet.show(context, (_) => const WakeMissionSheet());
+  }
 
   @override
   State<WakeMissionSheet> createState() => _WakeMissionSheetState();
@@ -141,6 +147,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
               ),
             ),
           ],
+          WakePeopleSection(now: now),
           const SizedBox(height: 8),
         ],
       );

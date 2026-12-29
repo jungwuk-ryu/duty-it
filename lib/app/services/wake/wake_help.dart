@@ -3,13 +3,18 @@ import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:duty_it/app/core/utils/undo_window.dart';
+import 'package:duty_it/app/core/wake/wake_candidate.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_book.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -92,6 +97,27 @@ class WakeHelp extends GetxService with WidgetsBindingObserver {
     for (final it in requests.value)
       if (!it.isAccepted || it.isUrgentAt(now)) (it, contacts.value[it.id]),
   ];
+
+  /// Whom I could ask at [now], by the clock in Korea: those first who are the
+  /// most likely to be up on the next early morning.
+  List<WakeCandidate> candidatesAt(DateTime now) {
+    final friends = FriendService.current;
+    final book = friends?.book.value ?? const FriendBook();
+    final alarm = WakeKeeper.current?.plan.value.nextMorning(now);
+    final months = friends?.ward.rosters.value;
+    return WakeCandidate.among(
+      today: AppUtils.calendarDay(now),
+      alarm: alarm,
+      friends: book.friends,
+      rosters: book.rosters,
+      groups: book.groups,
+      ward: friends?.ward.mine.value?.ward,
+      wardPeople: [
+        if (alarm != null)
+          ...?months?[DateTime.utc(alarm.day.year, alarm.day.month)]?.people,
+      ],
+    );
+  }
 
   final undo = UndoWindow();
 

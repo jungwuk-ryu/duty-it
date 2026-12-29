@@ -13,10 +13,8 @@ import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/help_words.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/wake/wake_help.dart';
-import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:flutter/material.dart';
@@ -94,30 +92,16 @@ class _WakeHelperSheetState extends State<WakeHelperSheet> {
   Widget build(BuildContext context) => DutyClock(
     builder: (context, now) => Obx(() {
       if (!_help.isSignedIn.value) return _signedOut();
-      final friends = FriendService.current;
-      final book = friends?.book.value ?? const FriendBook();
-      final ward = friends?.ward.mine.value?.ward;
-      final rosters = friends?.ward.rosters.value ?? const {};
-      final alarm = WakeKeeper.current?.plan.value.nextMorning(now);
-      final all = WakeCandidate.among(
-        today: AppUtils.calendarDay(now),
-        alarm: alarm,
-        friends: book.friends,
-        rosters: book.rosters,
-        groups: book.groups,
-        ward: ward,
-        wardPeople: [
-          if (alarm != null)
-            ...?rosters[DateTime.utc(alarm.day.year, alarm.day.month)]?.people,
-        ],
-      );
+      final all = _help.candidatesAt(now);
       final helper = _help.helper.value;
       if (all.isEmpty && helper == null) {
+        final friends = FriendService.current;
+        final knowsFriends = friends?.book.value.at != null;
         return _nobodyYet(
           isBehind:
-              book.at == null && (friends?.isBehind.value ?? true) ||
+              !knowsFriends && (friends?.isBehind.value ?? true) ||
               _help.at.value == null && _help.isBehind.value,
-          isKnown: book.at != null && _help.at.value != null,
+          isKnown: knowsFriends && _help.at.value != null,
         );
       }
       return _choices(all, helper, isKnown: _help.at.value != null);
