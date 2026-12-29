@@ -146,6 +146,9 @@ class DutySky {
   int get hashCode => Object.hash(progress, isSunUp, colors[0], colors[2]);
 }
 
+/// Where on the screen a card with a sky is.
+typedef SkyPlace = ({Rect rect, double radius, bool isFolded});
+
 /// Paints a [DutySky]. Folded to one line, its sun or moon comes down to stand
 /// at the left like an icon.
 class DutySkyPainter extends CustomPainter {

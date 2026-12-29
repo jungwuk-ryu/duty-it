@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_news.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_notices.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
@@ -65,6 +66,9 @@ class DutySpaceController extends GetxController {
 
   /// Brings the page back to its top.
   VoidCallback? scrollToTop;
+
+  /// Finds the card with the next duty, null where it is not on the screen.
+  SkyPlace? Function()? findCard;
 
   final friends = FriendsLook();
 

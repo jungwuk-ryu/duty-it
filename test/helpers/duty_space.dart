@@ -258,6 +258,8 @@ class _Home extends GetxController implements HomeViewController {
   @override
   bool get hasNewNotification => _notification.value;
   @override
+  void scrollUpEventList() {}
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -338,6 +340,12 @@ class DutySpaceFixture {
     line
       ..uid = 'A'
       ..signIns.add('A');
+    _auth.isIn = true;
+  }
+
+  /// The same for one whose roster goes with the account.
+  void signInWithRoster(FakeDutyApi line) {
+    line.uid = 'A';
     _auth.isIn = true;
   }
 
@@ -577,8 +585,8 @@ Future<void> tapDown(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-/// Shows [page] on a phone's screen, with no motion to wait for. It can lead to
-/// the [routes].
+/// Shows [page] on a phone's screen, with no motion to wait for unless it
+/// [moves]. It can lead to the [routes].
 Future<void> pumpDutyPage(
   WidgetTester tester,
   Widget page, {
@@ -586,6 +594,7 @@ Future<void> pumpDutyPage(
   double textScale = 1,
   bool isDark = false,
   bool settles = true,
+  bool moves = false,
   List<GetPage<dynamic>>? routes,
 }) async {
   tester.view.physicalSize = size;
@@ -601,7 +610,7 @@ Future<void> pumpDutyPage(
       // As in main.dart: the snack bars sit on an overlay above the navigator.
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          disableAnimations: true,
+          disableAnimations: !moves,
           textScaler: TextScaler.linear(textScale),
         ),
         child: Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),

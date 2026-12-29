@@ -49,6 +49,9 @@ class NextDutyCard extends StatefulWidget {
   final ValueChanged<DutyHint> onHint;
   final FillAction? fill;
 
+  /// How round its corners are, [fold] of the way to the one line.
+  static double radiusAt(double fold) => 32 - 5 * fold;
+
   @override
   State<NextDutyCard> createState() => _NextDutyCardState();
 }
@@ -95,7 +98,9 @@ class _NextDutyCardState extends State<NextDutyCard>
     return AnimatedBuilder(
       animation: Listenable.merge([_fold, _line]),
       builder: (context, child) {
-        final radius = BorderRadius.circular(32 - 5 * _fold.value);
+        final radius = BorderRadius.circular(
+          NextDutyCard.radiusAt(_fold.value),
+        );
         return DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,

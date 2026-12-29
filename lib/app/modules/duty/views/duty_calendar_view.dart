@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/duty/widgets/duty_calendar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/month_cards.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
@@ -57,7 +58,9 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   @override
   void initState() {
     super.initState();
-    _space.scrollToTop = _scrollToTop;
+    _space
+      ..scrollToTop = _scrollToTop
+      ..findCard = _findCard;
     _space.isCardAway.value = false;
     _scroll.addListener(_noticeCard);
     _listening = [
@@ -85,6 +88,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   @override
   void dispose() {
     if (_space.scrollToTop == _scrollToTop) _space.scrollToTop = null;
+    if (_space.findCard == _findCard) _space.findCard = null;
     for (final subscription in _listening) {
       unawaited(subscription.cancel());
     }
@@ -95,6 +99,21 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   void _noticeCard() {
     final away = _scroll.offset > _cardTop + _cardHeight - 12;
     if (_space.isCardAway.value != away) _space.isCardAway.value = away;
+  }
+
+  final _cardKey = GlobalKey();
+
+  SkyPlace? _findCard() {
+    final box = _cardKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || _space.isCardAway.value) {
+      return null;
+    }
+    final isFolded = _store.cardFolded.value;
+    return (
+      rect: box.localToGlobal(Offset.zero) & box.size,
+      radius: NextDutyCard.radiusAt(isFolded ? 1 : 0),
+      isFolded: isFolded,
+    );
   }
 
   void _scrollToTop() {
@@ -267,6 +286,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                       _cardBottom,
                     ),
                     child: SizeReporter(
+                      key: _cardKey,
                       onHeight: (height) => _cardHeight = height,
                       child: NextDutyCard(
                         now: now,

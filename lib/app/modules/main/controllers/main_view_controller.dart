@@ -31,6 +31,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class MainViewController extends GetxController {
+  static const events = 0;
+  static const jobs = 1;
   static const bookmarks = 2;
   static const calendar = 3;
 
