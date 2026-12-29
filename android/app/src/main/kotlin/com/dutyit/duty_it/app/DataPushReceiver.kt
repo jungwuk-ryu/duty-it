@@ -11,8 +11,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.dutyit.app.wake.WakeCourier
 import com.dutyit.app.wake.WakeNudge
+import com.dutyit.app.widgets.child
+import com.dutyit.app.widgets.text
 import java.io.File
 import java.io.IOException
 import org.json.JSONException
@@ -33,11 +36,16 @@ class DataPushReceiver : BroadcastReceiver() {
         if (isOnScreen(context)) return
         if (texts["type"] == "awake") return WakeCourier.hear(context)
         if (push == null) return
-        val number = push.application?.let { ExamNumbers.read(context, it) }
-        show(context, push.withExamNumber(number))
+        val kept = (push.application ?: push.request)?.let { DutyBox.read(context) }
+        show(
+            context,
+            push.withExamNumber(push.application?.let { kept?.examNumber(it) }),
+            push.request?.let { kept?.phoneNumber(it) },
+        )
     }
 
-    private fun show(context: Context, push: DataPush) {
+    /** With a [number] it has a button to call there. */
+    private fun show(context: Context, push: DataPush, number: String?) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val link = Uri.Builder().scheme("dutyit").authority("push")
         push.data.forEach(link::appendQueryParameter)
@@ -48,8 +56,24 @@ class DataPushReceiver : BroadcastReceiver() {
                 @Suppress("DEPRECATION")
                 Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
             } else {
-                Notification.Builder(context, channel(context, manager))
+                Notification.Builder(
+                    context,
+                    if (push.request != null) callChannel(manager) else channel(context, manager),
+                )
             }
+        if (number != null) {
+            val dial = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            builder.addAction(
+                Notification.Action.Builder(
+                    null, "전화하기",
+                    PendingIntent.getActivity(
+                        context, push.tag.hashCode(), dial,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ).build(),
+            )
+        }
         manager.notify(
             push.tag,
             0,
@@ -88,6 +112,16 @@ class DataPushReceiver : BroadcastReceiver() {
         return id
     }
 
+    /** One of its own for whoever does not get up: it comes over what is on the screen. */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun callChannel(manager: NotificationManager): String {
+        val id = "wake_help"
+        manager.createNotificationChannel(
+            NotificationChannel(id, "깨워 주기", NotificationManager.IMPORTANCE_HIGH),
+        )
+        return id
+    }
+
     /** By the rule firebase_messaging hands a push to the open app by, so that one of us shows it. */
     private fun isOnScreen(context: Context): Boolean {
         if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) {
@@ -109,6 +143,10 @@ internal data class DataPush(val title: String?, val body: String?, val data: Ma
     /** The posting it is about, for one that tells of a job applied for. */
     val application: String?
         get() = data["link"]?.let { APPLICATION.matchEntire(it)?.groupValues?.get(1) }
+
+    /** What somebody asked for who does not get up now. */
+    val request: String?
+        get() = data["requestId"]?.takeIf { data["type"] == "wake_no_answer" }
 
     /** With what the results are looked up by, which the server is never told. */
     fun withExamNumber(number: String?): DataPush =
@@ -136,30 +174,36 @@ internal data class DataPush(val title: String?, val body: String?, val data: Ma
     }
 }
 
-/** The numbers someone wrote down for the jobs they applied for, as the app keeps them. */
-internal object ExamNumbers {
-    private const val MAX_BYTES = 16L * 1024 * 1024
+/** What the app keeps on the phone alone, and only it writes. */
+internal class DutyBox(text: String) {
+    private val kept = JSONObject(text)
 
-    fun read(context: Context, posting: String): String? = try {
-        // Where Flutter has the documents of an app.
-        val file = File(context.getDir("flutter", Context.MODE_PRIVATE), "dutySpace.gs")
-        if (file.length() in 1..MAX_BYTES) of(file.readText(), posting) else null
-    } catch (_: IOException) {
-        null
+    /** What the results of a [posting] are looked up by. */
+    fun examNumber(posting: String): String? {
+        val number = kept.child("local/examNumber/$posting") ?: return null
+        val (its, owner) = number.text("o") to kept.text("owner")
+        // Not one of somebody else who was signed in here.
+        return number.text("n").takeIf { its == null || owner == null || its == owner }
     }
 
-    /** Null for a number of somebody else who was signed in here. */
-    fun of(box: String, posting: String): String? = try {
-        val kept = JSONObject(box)
-        val number = kept.optJSONObject("local/examNumber/$posting")
-        val its = number?.text("o")
-        val owner = kept.text("owner")
-        number?.text("n")?.takeIf { its == null || owner == null || its == owner }
-    } catch (_: JSONException) {
-        null
+    /** Where to call whoever asked for it with a [request]. */
+    fun phoneNumber(request: String): String? {
+        val contact = kept.child("local/wakeContact/$request") ?: return null
+        val owner = kept.child("local/wakePeople")?.text("owner")
+        return contact.text("t").takeIf { contact.text("o") == owner }
     }
 
-    /** Android reads a null as the word for it. */
-    private fun JSONObject.text(name: String): String? =
-        if (isNull(name)) null else optString(name).takeIf(String::isNotBlank)
+    companion object {
+        private const val MAX_BYTES = 16L * 1024 * 1024
+
+        fun read(context: Context): DutyBox? = try {
+            // Where Flutter has the documents of an app.
+            val file = File(context.getDir("flutter", Context.MODE_PRIVATE), "dutySpace.gs")
+            if (file.length() in 1..MAX_BYTES) DutyBox(file.readText()) else null
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+    }
 }

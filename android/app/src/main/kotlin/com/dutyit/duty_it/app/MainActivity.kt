@@ -19,6 +19,7 @@ import kotlin.math.roundToInt
 class MainActivity : FlutterActivity() {
     private val pictures by lazy { PictureBridge(this) }
     private val lock by lazy { LockBridge(this) }
+    private val contacts by lazy { ContactBridge(this) }
     private var wake: WakeBridge? = null
     private val showRinging = {
         if (WakeService.ringing?.phase == WakePhase.SOUNDING) WakeActivity.show(this)
@@ -39,6 +40,7 @@ class MainActivity : FlutterActivity() {
         SafeBridge(applicationContext).attach(messenger)
         pictures.attach(messenger)
         lock.attach(messenger)
+        contacts.attach(messenger)
         wake = WakeBridge(this, isApp = true).also { it.attach(messenger) }
         MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -86,6 +88,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (pictures.onActivityResult(requestCode, resultCode, data)) return
         if (lock.onActivityResult(requestCode, resultCode)) return
+        if (contacts.onActivityResult(requestCode, resultCode, data)) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 

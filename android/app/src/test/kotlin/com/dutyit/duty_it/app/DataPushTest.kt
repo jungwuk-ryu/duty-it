@@ -57,15 +57,38 @@ class DataPushTest {
 
     @Test
     fun readsTheNumberAsTheAppKeepsIt() {
-        val box = """{"owner":"A","dutyDays/2026-12-01":{"v":{}},
+        val box = DutyBox(
+            """{"owner":"A","dutyDays/2026-12-01":{"v":{}},
             "local/examNumber/77":{"n":"2027-0381","o":"A"},
             "local/examNumber/78":{"n":"9","o":"B"},
-            "local/examNumber/79":{"n":"5","o":null}}"""
-        assertEquals("2027-0381", ExamNumbers.of(box, "77"))
+            "local/examNumber/79":{"n":"5","o":null}}""",
+        )
+        assertEquals("2027-0381", box.examNumber("77"))
         // Written down by whoever was signed in before.
-        assertNull(ExamNumbers.of(box, "78"))
-        assertEquals("5", ExamNumbers.of(box, "79"))
-        assertNull(ExamNumbers.of(box, "80"))
-        assertNull(ExamNumbers.of("{", "77"))
+        assertNull(box.examNumber("78"))
+        assertEquals("5", box.examNumber("79"))
+        assertNull(box.examNumber("80"))
+    }
+
+    @Test
+    fun knowsWhomToCall() {
+        fun push(type: String) = DataPush.read(
+            travel + mapOf(
+                "title" to "김가나님이 아직 답이 없어요", "type" to type, "requestId" to "7",
+                "ringsAt" to "1798402800000", "link" to "/wake/requests", "alarmId" to "3",
+            ),
+        )!!
+        assertEquals("7", push("wake_no_answer").request)
+        assertNull(push("wake_help_request").request)
+
+        fun box(owner: String?) = DutyBox(
+            """{"owner":"B","local/wakePeople":{"owner":$owner,"requests":[]},
+            "local/wakeContact/7":{"n":"가나","p":"010-0000-0000","t":"01000000000","o":"A"}}""",
+        )
+        assertEquals("01000000000", box("\"A\"").phoneNumber("7"))
+        assertNull(box("\"A\"").phoneNumber("8"))
+        // Somebody else is signed in now, or nobody.
+        assertNull(box("\"B\"").phoneNumber("7"))
+        assertNull(box("null").phoneNumber("7"))
     }
 }
