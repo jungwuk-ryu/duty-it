@@ -448,6 +448,12 @@ void main() {
       ('JOB_INTERVIEW', '면접'),
       ('JOB_FINAL_RESULT', '최종 발표'),
       ('JOB_APPLICATION_CHANGED', '전형 일정'),
+      ('WAKE_HELP_REQUEST', '깨워 주기'),
+      ('WAKE_NO_ANSWER', '깨워 주기'),
+      ('WAKE_ANSWERED', '깨워 주기'),
+      ('WAKE_HELP_ACCEPTED', '깨워 줄 사람'),
+      ('WAKE_HELP_ENDED', '깨워 줄 사람'),
+      ('WAKE_ALARM_UNCONFIRMED', '알람 점검'),
     ]) {
       final message = _summary(_alarm(type, title: '하은님이에요', body: '한 줄'));
       expect(message.headline, headline);

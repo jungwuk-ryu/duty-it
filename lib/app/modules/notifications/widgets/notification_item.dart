@@ -144,6 +144,9 @@ class _Thumbnail extends StatelessWidget {
       NotificationKind.interview ||
       NotificationKind.finalResult ||
       NotificationKind.applicationChanged => Icons.event_note_outlined,
+      NotificationKind.wakeOthers => Icons.call_outlined,
+      NotificationKind.wakeHelper ||
+      NotificationKind.wakeAlarm => Icons.alarm_rounded,
       _ when program != null => Icons.volunteer_activism_outlined,
       _ => null,
     };

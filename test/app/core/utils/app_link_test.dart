@@ -44,6 +44,16 @@ void main() {
     expect(link!.isOfFriends, isFalse);
   });
 
+  test('knows who wakes whom', () {
+    for (final (path, link) in [
+      ('/wake/requests', const WakeRequestsLink()),
+      ('/wake/helper', const WakeHelperLink()),
+    ]) {
+      expect(AppLink.of(path, type: 'wake_help_request'), link);
+      expect(link.isOfFriends, isFalse);
+    }
+  });
+
   test('knows no page behind anything else', () {
     for (final path in [
       null,

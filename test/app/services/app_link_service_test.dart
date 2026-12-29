@@ -17,6 +17,8 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_month_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_page.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_helper_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_requests_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
@@ -27,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../helpers/candidacy_space.dart';
+import '../../helpers/duty_rosters.dart';
 import '../../helpers/duty_space.dart';
 import '../../helpers/fake_wake_phone.dart';
 import '../../helpers/friend_space.dart';
@@ -150,6 +153,67 @@ void main() {
       closeDutySpace();
       await tester.pumpWidget(const SizedBox());
       expect(duty.tabs.opened, [MainViewController.calendar]);
+    });
+  });
+
+  group('who wakes whom', () {
+    Future<FriendSpace> open(
+      WidgetTester tester,
+      AppLink link, {
+      bool isKnown = true,
+    }) async {
+      final space = await FriendSpace.open(
+        before: (space) {
+          if (!isKnown) space.server.wake = null;
+          space.server.wake?.ask(space.people['김서연']!, space.me);
+        },
+      );
+      await pumpFriends(tester);
+      AppLinkService.ensureRegistered()
+        ..markNavigationReady()
+        ..open(link);
+      await tester.pumpAndSettle();
+      return space;
+    }
+
+    testWidgets('is shown over whatever is on the screen', (tester) async {
+      final space = await open(tester, const WakeRequestsLink());
+      expect(find.byType(WakeRequestsSheet), findsOneWidget);
+      expect(space.duty.tabs.opened, isEmpty);
+
+      // A second push brings no second one.
+      AppLinkService.ensureRegistered().open(const WakeRequestsLink());
+      await tester.pumpAndSettle();
+      expect(find.byType(WakeRequestsSheet), findsOneWidget);
+      Get.back<void>();
+      await tester.pumpAndSettle();
+
+      AppLinkService.ensureRegistered().open(const WakeHelperLink());
+      await tester.pumpAndSettle();
+      expect(find.byType(WakeHelperSheet), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('waits for a server that did not know it before', (
+      tester,
+    ) async {
+      final space = await open(tester, const WakeRequestsLink());
+      Get.back<void>();
+      await tester.pumpAndSettle();
+      space.duty.help.isOffered.value = false;
+      space.duty.now = dutyTime('2026-12-08 13:00');
+      AppLinkService.ensureRegistered().open(const WakeRequestsLink());
+      await tester.pumpAndSettle();
+      expect(find.byType(WakeRequestsSheet), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('is nowhere with a server that knows nothing of it', (
+      tester,
+    ) async {
+      await open(tester, const WakeRequestsLink(), isKnown: false);
+      expect(find.byType(ConditionSheet), findsNothing);
+      await closeFriends(tester);
     });
   });
 

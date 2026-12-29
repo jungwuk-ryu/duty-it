@@ -14,6 +14,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/in_app_push_banner.dart';
 import 'package:flutter/foundation.dart';
@@ -255,6 +256,7 @@ class PushNavigationService extends GetxService {
         _showNotifications(tab);
       case LinkPushTarget(:final link):
         _cancelPendingJob();
+        if (_isAboutHelp(link)) WakeHelp.current?.hear(data);
         _openLink(link);
       case WakePushTarget():
         _cancelPendingJob();
@@ -275,6 +277,8 @@ class PushNavigationService extends GetxService {
     _refreshIndicators();
     final isAboutFriends = target is LinkPushTarget && target.link.isOfFriends;
     if (isAboutFriends) unawaited(FriendService.current?.refresh());
+    final isAboutHelp = target is LinkPushTarget && _isAboutHelp(target.link);
+    if (isAboutHelp) WakeHelp.current?.hear(data);
     final posting = switch (target) {
       LinkPushTarget(link: CandidacyLink(:final posting)) => posting,
       _ => null,
@@ -293,6 +297,7 @@ class PushNavigationService extends GetxService {
         ].where((text) => text.isNotEmpty).join(' · '),
         kind: switch (target) {
           _ when isAboutFriends => InAppPushKind.friends,
+          _ when isAboutHelp || target == _alarms => InAppPushKind.wake,
           _ when posting != null => InAppPushKind.job,
           JobPushTarget() => InAppPushKind.job,
           EventPushTarget() => InAppPushKind.event,
@@ -307,6 +312,12 @@ class PushNavigationService extends GetxService {
       ),
     );
   }
+
+  static const _alarms = LinkPushTarget(WakeAlarmsLink());
+
+  /// Whether it is about who wakes whom.
+  static bool _isAboutHelp(AppLink link) =>
+      link is WakeRequestsLink || link is WakeHelperLink;
 
   Future<void> _markReadQuietly(int alarmId) async {
     try {

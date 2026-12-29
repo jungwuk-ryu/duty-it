@@ -17,7 +17,9 @@ sealed class AppLink {
     RoomLink() ||
     WardInviteLink() ||
     CandidacyLink() ||
-    WakeAlarmsLink() => false,
+    WakeAlarmsLink() ||
+    WakeRequestsLink() ||
+    WakeHelperLink() => false,
   };
 
   static final _token = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
@@ -53,6 +55,8 @@ sealed class AppLink {
         int.parse(id),
       ),
       ['wake', 'alarms'] => const WakeAlarmsLink(),
+      ['wake', 'requests'] => const WakeRequestsLink(),
+      ['wake', 'helper'] => const WakeHelperLink(),
       _ => null,
     };
   }
@@ -160,6 +164,16 @@ final class CandidacyLink extends AppLink {
 /// Whether this phone is going to ring by the roster.
 final class WakeAlarmsLink extends AppLink {
   const WakeAlarmsLink();
+}
+
+/// Those who asked me to call them when they do not get up.
+final class WakeRequestsLink extends AppLink {
+  const WakeRequestsLink();
+}
+
+/// Whom I asked the same of.
+final class WakeHelperLink extends AppLink {
+  const WakeHelperLink();
 }
 
 /// Somebody who wants to be friends, by the link or code they gave me.

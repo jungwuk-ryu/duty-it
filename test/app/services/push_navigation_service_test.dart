@@ -344,6 +344,36 @@ void main() {
     expect(app.links.last, const FriendPageLink(12));
   });
 
+  test('a push about waking somebody opens their page', () async {
+    final app = _App();
+    final service = app.service()..markNavigationReady();
+    const data = {
+      'type': 'wake_no_answer',
+      'link': '/wake/requests',
+      'requestId': '7',
+      'ringsAt': '1798402800000',
+      'alarmId': '9',
+    };
+    service.receiveInForeground(
+      title: '김가나님이 아직 답이 없어요',
+      body: '전화로 한 번 깨워 주세요',
+      data: data,
+    );
+    expect(app.banners.single.kind, InAppPushKind.wake);
+    expect(app.refreshes, 1);
+
+    await service.open(data);
+    await pumpEventQueue();
+    expect(app.links, [const WakeRequestsLink()]);
+    expect(app.read, [9]);
+
+    service.receiveInForeground(
+      title: '내일 알람을 확인하지 못했어요',
+      data: {'type': 'wake_alarm_unconfirmed', 'link': '/wake/alarms'},
+    );
+    expect(app.banners.last.kind, InAppPushKind.wake);
+  });
+
   test('a digest opens the alarm list on the tab it is about', () async {
     final app = _App();
     final service = app.service()..markNavigationReady();

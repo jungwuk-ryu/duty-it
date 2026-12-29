@@ -17,12 +17,15 @@ import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dar
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_join_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_helper_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_requests_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -66,6 +69,7 @@ class AppLinkService extends GetxService {
     ),
     CandidacyLink(:final posting) => _openCandidacy(posting),
     WakeAlarmsLink() => _openAlarms(),
+    WakeRequestsLink() || WakeHelperLink() => _openHelp(link),
     _ => _openFriends(link),
   };
 
@@ -102,6 +106,18 @@ class AppLinkService extends GetxService {
     await (standing == WakeStanding.timesOnly
         ? WakeSheet.show(Get.context!)
         : WakeCheckSheet.show(Get.context!));
+  }
+
+  /// Over whatever is on the screen: somebody may need a call right now.
+  static Future<void> _openHelp(AppLink link) async {
+    final help = WakeHelp.current;
+    if (help == null) return;
+    final arriving = help.refreshIfOld();
+    if (!help.isOffered.value) await arriving;
+    if (!help.isOffered.value) return;
+    await (link is WakeRequestsLink
+        ? WakeRequestsSheet.show(Get.context!)
+        : WakeHelperSheet.show(Get.context!));
   }
 
   static Future<void> _openFriends(AppLink link) async {

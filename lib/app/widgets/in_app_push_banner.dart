@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// What a push that came while the app is open is about.
-enum InAppPushKind { event, job, volunteer, friends, general }
+enum InAppPushKind { event, job, volunteer, friends, wake, general }
 
 /// A push to show inside the app, and what tapping it opens.
 class InAppPush {
@@ -260,6 +260,7 @@ class _KindTile extends StatelessWidget {
         InAppPushKind.job => asset(Assets.icons.job.path),
         InAppPushKind.volunteer => icon(Icons.volunteer_activism_outlined),
         InAppPushKind.friends => icon(Icons.group_outlined),
+        InAppPushKind.wake => icon(Icons.alarm_rounded),
         InAppPushKind.general => asset(Assets.icons.bell.path),
       },
     );

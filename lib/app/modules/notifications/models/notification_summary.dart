@@ -44,6 +44,9 @@ enum NotificationKind {
   interview('면접'),
   finalResult('최종 발표'),
   applicationChanged('전형 일정'),
+  wakeOthers('깨워 주기'),
+  wakeHelper('깨워 줄 사람'),
+  wakeAlarm('알람 점검'),
   unknown('새 알림');
 
   const NotificationKind(this.label);
@@ -64,6 +67,9 @@ enum NotificationKind {
     interview ||
     finalResult ||
     applicationChanged ||
+    wakeOthers ||
+    wakeHelper ||
+    wakeAlarm ||
     unknown => true,
     _ => false,
   };
@@ -103,6 +109,9 @@ enum NotificationKind {
     'JOB_INTERVIEW' => interview,
     'JOB_FINAL_RESULT' => finalResult,
     'JOB_APPLICATION_CHANGED' => applicationChanged,
+    'WAKE_HELP_REQUEST' || 'WAKE_NO_ANSWER' || 'WAKE_ANSWERED' => wakeOthers,
+    'WAKE_HELP_ACCEPTED' || 'WAKE_HELP_ENDED' => wakeHelper,
+    'WAKE_ALARM_UNCONFIRMED' => wakeAlarm,
     _ => unknown,
   };
 }
@@ -314,6 +323,9 @@ class NotificationSummary {
     NotificationKind.interview ||
     NotificationKind.finalResult ||
     NotificationKind.applicationChanged ||
+    NotificationKind.wakeOthers ||
+    NotificationKind.wakeHelper ||
+    NotificationKind.wakeAlarm ||
     NotificationKind.unknown => '',
   };
 
