@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
+import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,6 +14,7 @@ class FriendRow extends StatelessWidget {
     required this.name,
     this.note,
     this.isChecked,
+    this.isExclusive = false,
     this.trailing,
     this.onTap,
     this.spoken,
@@ -23,6 +25,9 @@ class FriendRow extends StatelessWidget {
   final String name;
   final String? note;
   final bool? isChecked;
+
+  /// Whether picking one lets go of the others.
+  final bool isExclusive;
 
   /// At the end of the row, before the check.
   final Widget? trailing;
@@ -40,10 +45,10 @@ class FriendRow extends StatelessWidget {
       onTap!();
     }
 
-    return Semantics(
+    final row = Semantics(
       container: true,
-      button: onTap != null,
-      checked: isChecked,
+      button: onTap != null && !isExclusive,
+      checked: isExclusive ? null : isChecked,
       enabled: onTap != null,
       label: [name, ?note, ?spoken].join(', '),
       hint: hint,
@@ -103,6 +108,11 @@ class FriendRow extends StatelessWidget {
         ),
       ),
     );
+    return isExclusive
+        ? MergeSemantics(
+            child: RadioSemantics(isChosen: isChecked ?? false, child: row),
+          )
+        : row;
   }
 }
 
