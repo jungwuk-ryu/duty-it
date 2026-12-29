@@ -106,11 +106,13 @@ class DiaryLock extends GetxService with WidgetsBindingObserver {
   }
 
   /// Whether the owner is there right now, even where the pages are open
-  /// already.
+  /// already. A phone without a lock knows no owner, and lets anybody.
   Future<bool> askForOwner() =>
       _asking ??= _ask().whenComplete(() => _asking = null);
 
   Future<bool> _ask() async {
+    if (!_isKnown.value) await _looking;
+    if (way.value == null) return isOpen.value = true;
     try {
       if (!await _phone.unlock('일지를 열려면 본인 확인이 필요해요')) return false;
       // Some phones ask on a page of their own. Being there is not being away.
@@ -123,6 +125,10 @@ class DiaryLock extends GetxService with WidgetsBindingObserver {
       return false;
     }
   }
+
+  /// Whoever has just given the password of the diary needs not say once more
+  /// who they are.
+  void passwordGiven() => isOpen.value = true;
 
   /// Turns it on or off, and tells whether it is as wanted. Only the owner
   /// turns it off.

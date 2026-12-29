@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:duty_it/app/core/diary/diary_cipher.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/diary/locked_key.dart';
 import 'package:duty_it/app/core/diary/recovery_code.dart';
@@ -14,7 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/diary_keys.dart';
-import '../../../helpers/diary_line.dart';
+import '../../../helpers/vault_line.dart';
 import '../../../helpers/fake_diary_server.dart';
 import '../../../helpers/memory_box.dart';
 import '../../../helpers/own_pictures.dart';
@@ -28,11 +30,12 @@ class _Phone {
     FakeDiaryServer server, {
     int device = 1,
     String? uid = 'A',
-  }) : line = DiaryLine(server, device: device, uid: uid);
+  }) : line = VaultLine(server, device: device, uid: uid);
 
   final WidgetTester tester;
-  final DiaryLine line;
+  final VaultLine line;
   final safe = FakeSafe();
+  final locker = QuickLocker();
   final storage = MemoryStorage();
   final files = MemoryPictures();
   final news = <DiaryNews>[];
@@ -59,12 +62,12 @@ class _Phone {
         currentUid: () => line.uid,
         files: line.files,
       ),
-      isOffered: () => isOffered,
+      serverKeeps: () => isOffered,
       currentUid: () => line.uid,
       authChanges: line.signIns.stream,
       box: box,
       safe: safe,
-      locker: const QuickLocker(),
+      locker: locker,
       appVersion: () async => '1',
       now: tester.binding.clock.now,
       random: Random(1),
@@ -353,6 +356,100 @@ void main() {
     await phone.close();
   });
 
+  testWidgets('another password after no answer is the one that counts', (
+    tester,
+  ) async {
+    final phone = _Phone(tester, server);
+    await phone.open();
+    phone.write(_on(18), '글');
+    final start = phone.vault.prepare(_password);
+    phone.line.travel = () => Travel.losesAnswer;
+    expect(await phone.vault.turnOn(start), DiaryTrouble.unreachable);
+    phone.line.travel = () => Travel.arrives;
+    // The code may be on paper already.
+    final next = phone.vault.prepare('second-thoughts-here', before: start);
+    expect(next.code, start.code);
+    expect(await phone.vault.turnOn(next), isNull);
+    await phone.wait(Duration.zero);
+    expect(phone.status, DiaryVaultStatus.open);
+    expect(server.count, 1);
+
+    final tablet = _Phone(tester, server, device: 2);
+    await tablet.open();
+    expect(await tablet.enter(_password), DiaryTrouble.wrongSecret);
+    final byCode = await tablet.vault.tryToOpen(
+      start.code,
+      way: DiarySecret.recovery,
+    );
+    expect(byCode.trouble, isNull);
+    expect(await tablet.enter('second-thoughts-here'), isNull);
+    await tablet.wait(Duration.zero);
+    expect(tablet.textOf(_on(18)), '글');
+
+    // Both have to open the same pages, whichever of them was sent first.
+    final another = _Phone(tester, server, device: 3);
+    await another.open();
+    final again = await another.vault.tryToOpen(
+      start.code,
+      way: DiarySecret.recovery,
+    );
+    expect(await another.vault.enter(again.opening!), isNull);
+    await another.wait(Duration.zero);
+    expect(another.textOf(_on(18)), '글');
+    await phone.close();
+    await tablet.close();
+    await another.close();
+  });
+
+  testWidgets('a phone out of memory says so, and tries again', (tester) async {
+    final phone = _Phone(tester, server);
+    await phone.open();
+    phone.write(_on(18), '글');
+    phone.locker.isOut = true;
+    final start = phone.vault.prepare(_password);
+    await phone.wait(Duration.zero);
+    expect(await phone.vault.turnOn(start), DiaryTrouble.refused);
+    expect(server.vault, isNull);
+    phone.locker.isOut = false;
+    expect(await phone.vault.turnOn(start), isNull);
+    await phone.wait(Duration.zero);
+
+    phone.locker.isOut = true;
+    expect(
+      await phone.vault.changeKeys(password: 'brand-new-password'),
+      DiaryTrouble.refused,
+    );
+    final tablet = _Phone(tester, server, device: 2)..locker.isOut = true;
+    await tablet.open();
+    expect(await tablet.enter(_password), DiaryTrouble.refused);
+    tablet.locker.isOut = false;
+    expect(await tablet.enter(_password), isNull);
+    await phone.close();
+    await tablet.close();
+  });
+
+  testWidgets('whoever signs in asks after the phone has looked for the key', (
+    tester,
+  ) async {
+    final phone = _Phone(tester, server);
+    await phone.open();
+    await phone.turnOn();
+    await phone.wait(Duration.zero);
+    final tablet = _Phone(tester, server, device: 2, uid: null);
+    await tablet.open();
+    expect(tablet.status, DiaryVaultStatus.off);
+
+    final slow = tablet.safe.holdsBack = Completer();
+    tablet.signIn('A');
+    final asking = tablet.vault.check();
+    await tablet.wait(Duration.zero);
+    slow.complete();
+    expect(await asking, isNull);
+    expect(tablet.status, DiaryVaultStatus.closed);
+    await phone.close();
+    await tablet.close();
+  });
+
   testWidgets('another phone may have been first', (tester) async {
     final phone = _Phone(tester, server);
     final tablet = _Phone(tester, server, device: 2);
@@ -417,6 +514,42 @@ void main() {
     expect(tablet.textOf(_on(18)), '폰에서');
     await phone.close();
     await tablet.close();
+  });
+
+  testWidgets('what only a later version can read is not thrown away', (
+    tester,
+  ) async {
+    final phone = _Phone(tester, server);
+    await phone.open();
+    phone.write(_on(17), '글');
+    await phone.turnOn();
+    await phone.wait(Duration.zero);
+    final (:vaultId, :bytes) = phone.safe.key!;
+    server.opened[2] = vaultId;
+    server.answer(
+      2,
+      'POST',
+      '/v1/diary/sync',
+      body: {
+        'vaultId': vaultId,
+        'cursor': null,
+        'changes': [
+          {
+            'id': DiaryCipher(vaultId: vaultId, key: bytes).idOf(_on(18)),
+            'baseVersion': 0,
+            'body': base64Encode([1, ...List.filled(40, 7)]),
+            'photoHash': null,
+          },
+        ],
+        'more': false,
+      },
+    );
+    expect(await phone.vault.turnOff(), DiaryTrouble.outdated);
+    expect(server.count, 2);
+    expect(phone.status, DiaryVaultStatus.open);
+    expect(phone.vault.refusalOf(_on(18)), contains('업데이트'));
+    expect(phone.vault.placeOf(_on(18)), DiaryPlace.refused);
+    await phone.close();
   });
 
   testWidgets('a closed phone can turn it off as well', (tester) async {
@@ -547,9 +680,19 @@ void main() {
     phone.line
       ..travel = (() => Travel.losesRequest)
       ..asked.clear();
+    // With nothing to send, nothing waits.
+    expect(await phone.vault.sync(), DiaryTrouble.unreachable);
+    expect(phone.vault.isWaiting, isFalse);
+    phone.line.travel = () => Travel.arrives;
+    await phone.vault.sync();
+    phone.line
+      ..travel = (() => Travel.losesRequest)
+      ..asked.clear();
     phone.write(_on(18), '지하 탈의실에서');
+    expect(phone.vault.isWaiting, isFalse);
     await phone.wait(const Duration(seconds: 1));
     expect(phone.vault.placeOf(_on(18)), DiaryPlace.waiting);
+    expect(phone.vault.isWaiting, isTrue);
     expect(phone.posts, hasLength(1));
     // More of it does not mean more attempts.
     phone.write(_on(18), '지하 탈의실에서 쓴다');
@@ -573,6 +716,7 @@ void main() {
     resume(tester);
     await phone.wait(Duration.zero);
     expect(phone.vault.placeOf(_on(18)), DiaryPlace.account);
+    expect(phone.vault.isWaiting, isFalse);
     expect(server.count, 1);
     await phone.close();
   });

@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../helpers/diary_line.dart';
+import '../../../helpers/vault_line.dart';
 import '../../../helpers/diary_phone.dart';
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/fake_diary_server.dart';

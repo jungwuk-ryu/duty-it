@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/diary/diary_cipher.dart';
@@ -17,6 +16,7 @@ import 'package:duty_it/app/services/diary/diary_ledger.dart';
 import 'package:duty_it/app/services/diary/diary_safe.dart';
 import 'package:duty_it/app/services/diary/key_locker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -96,10 +96,15 @@ final class DiaryLockedFromAfar extends DiaryNews {
   const DiaryLockedFromAfar();
 }
 
+typedef _LockedKeys = ({LockedKey password, LockedKey recovery});
+
 /// A locked diary that is about to be turned on. Its key and what opens it were
 /// drawn on this phone, and nothing but this knows them.
 class DiaryStart {
-  DiaryStart._(this._vaultId, this._key, this.code, this._locked);
+  DiaryStart._(this._vaultId, this._key, this.code, this._lock) {
+    // It takes a moment, which may as well pass while the code is written down.
+    _locked().ignore();
+  }
 
   final String _vaultId;
   final Uint8List _key;
@@ -107,7 +112,18 @@ class DiaryStart {
   /// What opens the diary when the password is forgotten. It is shown now or
   /// never.
   final String code;
-  final Future<({LockedKey password, LockedKey recovery})> _locked;
+  final Future<_LockedKeys> Function() _lock;
+  Future<_LockedKeys>? _locking;
+
+  Future<_LockedKeys> _locked() async {
+    try {
+      return await (_locking ??= _lock());
+    } catch (_) {
+      // Another attempt is to be one.
+      _locking = null;
+      rethrow;
+    }
+  }
 }
 
 /// The diary of the account, opened with a password or a recovery code. It is
@@ -128,7 +144,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   DiaryVault({
     required this._book,
     required this._account,
-    required this._isOffered,
+    required this._serverKeeps,
     required this._currentUid,
     required this._authChanges,
     LocalBox? box,
@@ -146,7 +162,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     return DiaryVault(
       book: book,
       account: DiaryAccount(api: Get.find<ApiClient>(), currentUid: currentUid),
-      isOffered: () => Get.find<AuthService>().listsDevices,
+      serverKeeps: () => Get.find<AuthService>().listsDevices,
       currentUid: currentUid,
       authChanges: auth.authStateChanges().map((user) => user?.uid),
     );
@@ -157,7 +173,9 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
 
   final DiaryBook _book;
   final DiaryAccount _account;
-  final bool Function() _isOffered;
+
+  /// Whether the server is new enough to keep locked diaries.
+  final bool Function() _serverKeeps;
   final String? Function() _currentUid;
   final Stream<String?> _authChanges;
   final DiaryLedger _ledger;
@@ -202,6 +220,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   DiaryCipher? _cipher;
   DiaryEngine? _engine;
   Future<void>? _starting;
+  Future<void>? _recalling;
   Future<DiaryTrouble?>? _checking;
   Future<DiaryTrouble?>? _running;
   bool _runsAgain = false;
@@ -222,8 +241,15 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
 
   bool get isSignedIn => _uid != null;
 
+  /// Whether there is anything to say about it here.
+  bool get isOffered => switch (status.value) {
+    null || DiaryVaultStatus.notOffered => false,
+    _ => true,
+  };
+
   /// A diary that was there once is spoken of even while the server is silent.
-  bool get _isOn => !_isTurnedAway && (_isOffered() || _ledger.vaultId != null);
+  bool get _isOn =>
+      !_isTurnedAway && (_serverKeeps() || _ledger.vaultId != null);
 
   static Future<String> _readAppVersion() async {
     final info = await PackageInfo.fromPlatform();
@@ -267,7 +293,9 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   // ---------- The key ----------
 
   /// Takes up the diary where this phone has the key to it.
-  Future<void> _recall() async {
+  Future<void> _recall() => _recalling = _readKey();
+
+  Future<void> _readKey() async {
     if (isClosed) return;
     final era = ++_era;
     final uid = _uid;
@@ -408,6 +436,12 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     };
   }
 
+  /// Whether something is on its way that the account cannot be reached for.
+  bool get isWaiting {
+    _changes.value;
+    return _failures > 0 && (_engine?.unsent.isNotEmpty ?? false);
+  }
+
   /// Why the account does not have the page of a day as it is here; null for
   /// one that it has, or will have.
   String? refusalOf(DiaryDay at) {
@@ -503,6 +537,8 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
       _checking ??= _check().whenComplete(() => _checking = null);
 
   Future<DiaryTrouble?> _check() async {
+    // After a sign-in the phone says first whether it has the key.
+    await _recalling;
     if (isClosed || !_isKnown || !_isOn) {
       _show();
       return DiaryTrouble.notOffered;
@@ -650,13 +686,27 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
 
   // ---------- What the person does ----------
 
+  /// Locking a key takes a good part of the phone, on purpose, and one short of
+  /// memory may not have that just now.
+  Future<DiaryTrouble?> _try(Future<DiaryTrouble?> Function() work) async {
+    try {
+      return await work();
+    } catch (error, stack) {
+      unawaited(
+        reportError('Diary key not locked (${error.runtimeType})', stack),
+      );
+      return DiaryTrouble.refused;
+    }
+  }
+
   /// Draws a new diary's key, and locks it with [password] and with a code
-  /// that opens it when the password is forgotten.
-  DiaryStart prepare(String password) {
-    final vaultId = DiaryCipher.newVaultId();
-    final key = DiaryCipher.newKey();
-    final code = RecoveryCode.make();
-    Future<({LockedKey password, LockedKey recovery})> lock() async => (
+  /// that opens it when the password is forgotten. Whoever thought better of
+  /// the password of [before] keeps the code: they may have written it down.
+  DiaryStart prepare(String password, {DiaryStart? before}) {
+    final vaultId = before?._vaultId ?? DiaryCipher.newVaultId();
+    final key = before?._key ?? DiaryCipher.newKey();
+    final code = before?.code ?? RecoveryCode.make();
+    Future<_LockedKeys> lock() async => (
       password: await _locker.lock(
         key,
         vaultId: vaultId,
@@ -670,15 +720,15 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
         secret: code,
       ),
     );
-    return DiaryStart._(vaultId, key, code, lock());
+    return DiaryStart._(vaultId, key, code, lock);
   }
 
   /// Turns the locked diary on, and has it open here. The same [start] can be
   /// tried again where no answer came. Returns why it is not on.
-  Future<DiaryTrouble?> turnOn(DiaryStart start) async {
+  Future<DiaryTrouble?> turnOn(DiaryStart start) => _try(() async {
     final uid = _uid;
     if (uid == null) return DiaryTrouble.signedOut;
-    final locked = await start._locked;
+    final locked = await start._locked();
     final (value: made, :trouble) = await _account.turnOn(
       vaultId: start._vaultId,
       passwordKey: locked.password,
@@ -691,6 +741,15 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
       _show();
       return trouble;
     }
+    // An earlier attempt got there without a word, and with another password.
+    if (!listEquals(made.passwordKey.salt, locked.password.salt)) {
+      final trouble = await _changeKeys(
+        start._vaultId,
+        password: locked.password,
+      );
+      if (_uid != uid || isClosed) return DiaryTrouble.signedOut;
+      if (trouble != null) return trouble;
+    }
     await _take(
       (vaultId: start._vaultId, bytes: start._key),
       uid: uid,
@@ -699,7 +758,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     _arrival = (isNew: true, count: 0);
     unawaited(sync());
     return null;
-  }
+  });
 
   /// Opens the diary of the account with [secret]. It stays closed on this
   /// phone until it is given to [enter].
@@ -717,75 +776,83 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     if (trouble != null) return not(trouble);
     if (found?.vaultId != _ledger.vaultId) _learn(found, uid: uid);
     if (found == null) return not(DiaryTrouble.changed);
-    final key = await _locker.open(
-      way == DiarySecret.password ? found.passwordKey : found.recoveryKey,
-      vaultId: found.vaultId,
-      way: way,
-      secret: secret,
-    );
+    Uint8List? key;
+    final failure = await _try(() async {
+      key = await _locker.open(
+        way == DiarySecret.password ? found.passwordKey : found.recoveryKey,
+        vaultId: found.vaultId,
+        way: way,
+        secret: secret,
+      );
+      return null;
+    });
     if (_uid != uid || isClosed) return not(DiaryTrouble.signedOut);
-    return key == null
-        ? not(DiaryTrouble.wrongSecret)
-        : (opening: DiaryOpening._(found, key), trouble: null);
+    if (failure != null) return not(failure);
+    return switch (key) {
+      null => not(DiaryTrouble.wrongSecret),
+      final key => (opening: DiaryOpening._(found, key), trouble: null),
+    };
   }
 
   /// Has the diary be open on this phone from now on, with a new [password]
   /// for one that was forgotten. Returns why it stays closed.
-  Future<DiaryTrouble?> enter(DiaryOpening opening, {String? password}) async {
-    final uid = _uid;
-    if (uid == null) return DiaryTrouble.signedOut;
-    final DiaryOpening(:_record, :_key) = opening;
-    final locked = password == null
-        ? null
-        : await _locker.lock(
-            _key,
-            vaultId: _record.vaultId,
-            way: DiarySecret.password,
-            secret: password,
-          );
-    var trouble = await _account.open(_record.vaultId);
-    if (trouble == null && locked != null) {
-      trouble = await _changeKeys(_record.vaultId, password: locked);
-    }
-    if (_uid != uid || isClosed) return DiaryTrouble.signedOut;
-    if (trouble == DiaryTrouble.changed) await check();
-    if (trouble != null) return trouble;
-    await _take(
-      (vaultId: _record.vaultId, bytes: _key),
-      uid: uid,
-      count: _record.count,
-    );
-    _arrival = (isNew: false, count: _record.count);
-    unawaited(sync());
-    return null;
-  }
+  Future<DiaryTrouble?> enter(DiaryOpening opening, {String? password}) =>
+      _try(() async {
+        final uid = _uid;
+        if (uid == null) return DiaryTrouble.signedOut;
+        final DiaryOpening(:_record, :_key) = opening;
+        final locked = password == null
+            ? null
+            : await _locker.lock(
+                _key,
+                vaultId: _record.vaultId,
+                way: DiarySecret.password,
+                secret: password,
+              );
+        var trouble = await _account.open(_record.vaultId);
+        if (trouble == null && locked != null) {
+          trouble = await _changeKeys(_record.vaultId, password: locked);
+        }
+        if (_uid != uid || isClosed) return DiaryTrouble.signedOut;
+        if (trouble == DiaryTrouble.changed) await check();
+        if (trouble != null) return trouble;
+        await _take(
+          (vaultId: _record.vaultId, bytes: _key),
+          uid: uid,
+          count: _record.count,
+        );
+        _arrival = (isNew: false, count: _record.count);
+        unawaited(sync());
+        return null;
+      });
 
   /// Has another [password] or recovery [code] open the diary from now on, on
   /// a phone where it is open. The old one opens it no longer. Returns why it
   /// still does.
-  Future<DiaryTrouble?> changeKeys({String? password, String? code}) async {
-    final cipher = _cipher;
-    if (cipher == null) return DiaryTrouble.locked;
-    Future<LockedKey?> lock(DiarySecret way, String? secret) async =>
-        secret == null
-        ? null
-        : _locker.lock(
-            cipher.key,
-            vaultId: cipher.vaultId,
-            way: way,
-            secret: secret,
-          );
-    final trouble = await _changeKeys(
-      cipher.vaultId,
-      password: await lock(DiarySecret.password, password),
-      recovery: await lock(DiarySecret.recovery, code),
-    );
-    // Closed or gone, which the next exchange makes known.
-    if (trouble case DiaryTrouble.locked || DiaryTrouble.changed) {
-      unawaited(sync());
-    }
-    return trouble;
-  }
+  Future<DiaryTrouble?> changeKeys({String? password, String? code}) =>
+      _try(() async {
+        final cipher = _cipher;
+        if (cipher == null) return DiaryTrouble.locked;
+        Future<LockedKey?> lock(DiarySecret way, String? secret) async =>
+            secret == null
+            ? null
+            : _locker.lock(
+                cipher.key,
+                vaultId: cipher.vaultId,
+                way: way,
+                secret: secret,
+              );
+        final trouble = await _changeKeys(
+          cipher.vaultId,
+          password: await lock(DiarySecret.password, password),
+          recovery: await lock(DiarySecret.recovery, code),
+        );
+        // Closed or gone, which the next exchange makes known.
+        if (trouble case DiaryTrouble.locked || DiaryTrouble.changed) {
+          unawaited(sync());
+        }
+        return trouble;
+      });
 
   Future<DiaryTrouble?> _changeKeys(
     String vaultId, {
@@ -822,6 +889,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   Future<DiaryTrouble?> turnOff() async {
     if (_engine != null) {
       if (await sync() case final trouble?) return trouble;
+      if (_ledger.unreadable.isNotEmpty) return DiaryTrouble.outdated;
     }
     final vaultId = _ledger.vaultId;
     if (vaultId == null) return null;

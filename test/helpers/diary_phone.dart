@@ -12,7 +12,7 @@ import 'package:duty_it/app/services/diary/diary_photos.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'diary_line.dart';
+import 'vault_line.dart';
 import 'fake_diary_server.dart';
 import 'memory_box.dart';
 import 'own_pictures.dart';
@@ -29,7 +29,7 @@ class DiaryPhone {
   }) async {
     server.opened[device] = cipher.vaultId;
     final phone = DiaryPhone._(
-      DiaryLine(server, device: device),
+      VaultLine(server, device: device),
       cipher,
       mostPages,
     );
@@ -51,7 +51,7 @@ class DiaryPhone {
     return (server, cipher);
   }
 
-  final DiaryLine line;
+  final VaultLine line;
   final DiaryCipher cipher;
   final int mostPages;
   final storage = MemoryStorage();

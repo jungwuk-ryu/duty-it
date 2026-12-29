@@ -5,7 +5,7 @@ import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/services/diary/diary_account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../helpers/diary_line.dart';
+import '../../../helpers/vault_line.dart';
 import '../../../helpers/diary_phone.dart';
 import '../../../helpers/fake_diary_server.dart';
 import '../../../helpers/own_pictures.dart';

@@ -113,6 +113,15 @@ void main() {
     expect(lock.isLocked, isTrue);
   });
 
+  test('a phone without a lock has no owner to ask for', () async {
+    phone
+      ..has = null
+      ..isOwner = false;
+    await start();
+    expect(await lock.askForOwner(), isTrue);
+    expect(phone.asked, 0);
+  });
+
   test('lies open on a phone without a lock, until it has one', () async {
     phone.has = null;
     await start();

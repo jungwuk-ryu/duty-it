@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:duty_it/app/core/diary/locked_key.dart';
@@ -15,9 +16,14 @@ class FakeSafe implements DiarySafe {
   /// Whether it takes nothing.
   bool isFull = false;
 
+  /// Holds back what it says until it is completed.
+  Completer<void>? holdsBack;
+
   @override
-  Future<DiaryKey?> read() async =>
-      isShut ? throw PlatformException(code: 'safe') : key;
+  Future<DiaryKey?> read() async {
+    await holdsBack?.future;
+    return isShut ? throw PlatformException(code: 'safe') : key;
+  }
 
   @override
   Future<void> keep(DiaryKey key) async =>
@@ -29,7 +35,10 @@ class FakeSafe implements DiarySafe {
 
 /// Locks keys as nobody should: at once, and with the secret beside them.
 class QuickLocker implements KeyLocker {
-  const QuickLocker();
+  QuickLocker();
+
+  /// Whether the phone has no memory left for it.
+  bool isOut = false;
 
   @override
   Future<LockedKey> lock(
@@ -37,13 +46,15 @@ class QuickLocker implements KeyLocker {
     required String vaultId,
     required DiarySecret way,
     required String secret,
-  }) async => LockedKey(
-    salt: utf8.encode('$vaultId/${way.name}/$secret'),
-    memoryKib: 65536,
-    iterations: 3,
-    parallelism: 1,
-    wrapped: key,
-  );
+  }) async => isOut
+      ? throw const OutOfMemoryError()
+      : LockedKey(
+          salt: utf8.encode('$vaultId/${way.name}/$secret'),
+          memoryKib: 65536,
+          iterations: 3,
+          parallelism: 1,
+          wrapped: key,
+        );
 
   @override
   Future<Uint8List?> open(
@@ -51,7 +62,9 @@ class QuickLocker implements KeyLocker {
     required String vaultId,
     required DiarySecret way,
     required String secret,
-  }) async => utf8.decode(locked.salt) == '$vaultId/${way.name}/$secret'
+  }) async => isOut
+      ? throw const OutOfMemoryError()
+      : utf8.decode(locked.salt) == '$vaultId/${way.name}/$secret'
       ? locked.wrapped
       : null;
 }

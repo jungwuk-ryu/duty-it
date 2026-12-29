@@ -38,7 +38,10 @@ enum DiaryTrouble {
   wrongSecret,
 
   /// This phone has no room for the photos.
-  full;
+  full,
+
+  /// A later version of the app wrote pages that this one cannot read.
+  outdated;
 
   static DiaryTrouble of(int? status, String? code) => switch ((status, code)) {
     (HttpStatus.conflict, 'DIARY_LOCKED') => locked,

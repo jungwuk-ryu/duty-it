@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
 import 'package:duty_it/app/modules/login/models/login_result.dart';
+import 'package:duty_it/app/services/auth/signed_in_device.dart';
 import 'package:duty_it/app/services/pictures/file_line.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -15,8 +16,8 @@ import 'fake_diary_server.dart';
 enum Travel { arrives, losesRequest, losesAnswer }
 
 /// One phone's line to the accounts' locked diaries.
-class DiaryLine extends GetxService implements ApiClient {
-  DiaryLine(this.server, {this.device = 1, this.uid = 'A'});
+class VaultLine extends GetxService implements ApiClient {
+  VaultLine(this.server, {this.device = 1, this.uid = 'A'});
 
   /// The diary of the account that is signed in.
   FakeDiaryServer server;
@@ -48,6 +49,12 @@ class DiaryLine extends GetxService implements ApiClient {
   /// Whether signing in again gives this phone a name.
   bool knowsDevices = true;
 
+  /// Whether the server is new enough to keep diaries.
+  bool keepsDiaries = true;
+
+  /// What the devices are called that are signed in to the account.
+  Map<int, String> names = const {};
+
   late final FileLine files = _Files(this);
 
   Future<DiaryServerAnswer> _ask(
@@ -70,6 +77,8 @@ class DiaryLine extends GetxService implements ApiClient {
                 'timestamp': '2026-12-28T08:00:00',
               },
             ),
+            // It is not the diary that is asked for.
+            null when url.path == '/v1/devices' => (200, null),
             null => server.answer(
               device,
               method,
@@ -106,6 +115,23 @@ class DiaryLine extends GetxService implements ApiClient {
   }
 
   @override
+  Future<RequestResult<List<SignedInDevice>>> getSignedInDevices() async => ask(
+    'GET',
+    '/v1/devices',
+    read: (_) => [
+      for (final MapEntry(key: id, value: name) in names.entries)
+        SignedInDevice(
+          id: id,
+          name: name,
+          isTablet: name.contains('iPad'),
+          isCurrent: id == device,
+          openedAt: DateTime.utc(2026, 12, 17),
+          hasDiaryOpen: server.vault != null && server.isOpenOn(id),
+        ),
+    ],
+  );
+
+  @override
   Future<RequestResult<LoginResult>> loginAndRefreshToken() async {
     asked.add('login');
     isSignedInAsDevice = knowsDevices;
@@ -124,7 +150,7 @@ class DiaryLine extends GetxService implements ApiClient {
 class _Files implements FileLine {
   _Files(this._line);
 
-  final DiaryLine _line;
+  final VaultLine _line;
 
   @override
   String? get account => _line.uid;
