@@ -2,19 +2,36 @@ import EventKit
 import Flutter
 import UIKit
 
-/// Makes the calendar that duties go into, over `com.dutyit.app/calendars`.
+/// Makes the calendar that duties go into, and has the phone remind of appointments, over
+/// `com.dutyit.app/calendars`.
 enum DuitCalendars {
   static func attach(to messenger: FlutterBinaryMessenger) {
     FlutterMethodChannel(name: "com.dutyit.app/calendars", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
-        guard call.method == "create", let name = (call.arguments as? [String: Any])?["name"] as? String
-        else { return result(FlutterMethodNotImplemented) }
+        let arguments = call.arguments as? [String: Any]
         do {
-          result(try create(name))
+          if call.method == "create", let name = arguments?["name"] as? String {
+            result(try create(name))
+          } else if call.method == "remind", let event = arguments?["event"] as? String,
+            let minutes = arguments?["minutes"] as? Int
+          {
+            result(try remind(of: event, before: minutes))
+          } else {
+            result(FlutterMethodNotImplemented)
+          }
         } catch {
           result(FlutterError(code: "OPERATION_FAILED", message: "\(error)", details: nil))
         }
       }
+  }
+
+  /// Returns whether the event is there.
+  private static func remind(of id: String, before minutes: Int) throws -> Bool {
+    let store = EKEventStore()
+    guard let event = store.event(withIdentifier: id) else { return false }
+    event.addAlarm(EKAlarm(relativeOffset: TimeInterval(-minutes * 60)))
+    try store.save(event, span: .thisEvent, commit: true)
+    return true
   }
 
   private static let color = CGColor(srgbRed: 0xC6 / 255, green: 0x3C / 255, blue: 0x33 / 255, alpha: 1)
