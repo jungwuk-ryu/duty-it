@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_stream_event.dart';
 import 'package:duty_it/app/modules/assistant/views/assistant_view.dart';
+import 'package:duty_it/app/modules/assistant/widgets/chat_composer.dart';
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -25,7 +27,8 @@ const _question = '이번 달 나이트 며칠이야?';
 class _Server implements AssistantBackend {
   _Server(this.part, {this.dutyAccess = true});
 
-  final TurnPart part;
+  /// Null while nothing was talked about yet.
+  final TurnPart? part;
   final bool? dutyAccess;
   final asked = <String>[];
 
@@ -48,14 +51,15 @@ class _Server implements AssistantBackend {
   }) async => RequestSuccess(
     AssistantHistoryPage(
       items: [
-        AssistantHistoryItem(
-          turnId: 1,
-          clientMessageId: 'c-1',
-          userText: _question,
-          status: 'COMPLETED',
-          parts: [part],
-          createdAt: DateTime(2026, 12, 8, 12),
-        ),
+        if (part case final part?)
+          AssistantHistoryItem(
+            turnId: 1,
+            clientMessageId: 'c-1',
+            userText: _question,
+            status: 'COMPLETED',
+            parts: [part],
+            createdAt: DateTime(2026, 12, 8, 12),
+          ),
       ],
       hasMore: false,
     ),
@@ -157,6 +161,32 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     closeDutySpace();
   }
+
+  testWidgets('tells a nurse that the roster can be asked about', (
+    tester,
+  ) async {
+    await open(tester, _Server(null));
+    expect(findTextContaining('근무표를 세고'), findsNothing);
+    expect(findText('채용과 행사, 공부를 물어봐요'), findsOneWidget);
+
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    await moments(tester);
+    expect(findTextContaining('근무표를 세고'), findsOneWidget);
+    expect(findText('근무표와 행사, 공부를 물어봐요'), findsOneWidget);
+    expect(find.text(ChatComposer.dutyHints.first), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('offers no roster where the server cannot read one', (
+    tester,
+  ) async {
+    await open(tester, _Server(null, dutyAccess: null));
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    await moments(tester);
+    expect(findTextContaining('근무표를 세고'), findsNothing);
+    expect(findText('채용과 행사, 공부를 물어봐요'), findsOneWidget);
+    await close(tester);
+  });
 
   testWidgets('opens the calendar where the days off begin', (tester) async {
     await open(

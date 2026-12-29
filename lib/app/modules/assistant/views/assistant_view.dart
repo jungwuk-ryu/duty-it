@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/duty/duty_import.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
@@ -478,7 +479,13 @@ class _AssistantViewState extends State<AssistantView> {
 
   // ---------- Building ----------
 
-  static String? _quotaLine(AssistantStatus? status) {
+  /// From here on the header counts down.
+  static const _fewLeft = 5;
+
+  /// How many questions there are today, as long as nobody knows, and once
+  /// few are left. In between it says what to ask.
+  String? _statusLine() {
+    final status = _service.status.value;
     if (status == null) return null;
     if (!status.available) {
       return status.switchedOff ? '지금은 쓸 수 없어요' : '잠시 쉬는 중이에요';
@@ -487,7 +494,10 @@ class _AssistantViewState extends State<AssistantView> {
     if (quota == null) return null;
     if (quota.exhausted) return '오늘 질문을 모두 썼어요';
     if (quota.used <= 0) return '오늘 ${quota.limit}번 물어볼 수 있어요';
-    return '오늘 ${quota.remaining}번 남았어요';
+    if (quota.remaining <= _fewLeft) return '오늘 ${quota.remaining}번 남았어요';
+    return _service.canAskAboutDuties
+        ? '근무표와 행사, 공부를 물어봐요'
+        : '채용과 행사, 공부를 물어봐요';
   }
 
   ChatOrigin? get _origin {
@@ -582,9 +592,7 @@ class _AssistantViewState extends State<AssistantView> {
                       title:
                           _service.status.value?.name ??
                           AssistantStatus.defaultName,
-                      subtitle: chat == null
-                          ? null
-                          : _quotaLine(_service.status.value),
+                      subtitle: chat == null ? null : _statusLine(),
                       onClose: _close,
                       onMore: chat == null ? null : _openMemory,
                     ),
@@ -683,21 +691,31 @@ class _AssistantViewState extends State<AssistantView> {
           quota != null &&
           quota.exhausted &&
           (resetsAt == null || resetsAt.isAfter(DateTime.now()));
-      return ListenableBuilder(
-        listenable: active ?? _never,
-        builder: (context, _) => ChatComposer(
-          controller: chat.composer,
-          focusNode: _focus,
-          onSend: _send,
-          onStop: chat.stop,
-          working: active?.running ?? false,
-          stopping: active?.stopRequested ?? false,
-          placeholder: waiting
-              ? '${DailyLimitCard.refillAt(resetsAt)} 다시 물어볼 수 있어요'
-              : ChatComposer.defaultPlaceholder,
-          hints: empty && !waiting ? ChatComposer.exampleHints : const [],
-          maxChars: maxChars,
-        ),
+      final hints = _service.canAskAboutDuties
+          ? ChatComposer.dutyHints
+          : ChatComposer.exampleHints;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListenableBuilder(
+            listenable: active ?? _never,
+            builder: (context, _) => ChatComposer(
+              controller: chat.composer,
+              focusNode: _focus,
+              onSend: _send,
+              onStop: chat.stop,
+              working: active?.running ?? false,
+              stopping: active?.stopRequested ?? false,
+              placeholder: waiting
+                  ? '${DailyLimitCard.refillAt(resetsAt)} 다시 물어볼 수 있어요'
+                  : ChatComposer.defaultPlaceholder,
+              hints: empty && !waiting ? hints : const [],
+              maxChars: maxChars,
+            ),
+          ),
+          const _MayBeWrong(),
+        ],
       );
     });
   }
@@ -766,6 +784,7 @@ class _AssistantViewState extends State<AssistantView> {
       (bottom) => Obx(
         () => ChatWelcome(
           suggestions: _service.status.value?.suggestions ?? const [],
+          countsDuties: _service.canAskAboutDuties,
           onAsk: _send,
           origin: _origin,
           notice: history == HistoryState.failed
@@ -940,6 +959,28 @@ class _TurnItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What to keep in mind about every answer.
+class _MayBeWrong extends StatelessWidget {
+  const _MayBeWrong();
+
+  static const _text = 'AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요';
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 7, 12, 0),
+    child: Text(
+      AppUtils.keepWords(_text),
+      semanticsLabel: _text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 11,
+        height: 1.4,
+        color: AssistantColors.of(context).muted,
+      ),
+    ),
+  );
 }
 
 /// Earlier turns being read, or a way to read them again.

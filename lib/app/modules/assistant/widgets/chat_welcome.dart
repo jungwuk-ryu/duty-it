@@ -21,6 +21,7 @@ class ChatWelcome extends StatelessWidget {
     super.key,
     required this.suggestions,
     required this.onAsk,
+    this.countsDuties = false,
     this.origin,
     this.notice,
     this.padding = EdgeInsets.zero,
@@ -37,6 +38,9 @@ class ChatWelcome extends StatelessWidget {
 
   final List<AssistantSuggestion> suggestions;
   final void Function(String text) onAsk;
+
+  /// The user has a roster to ask about.
+  final bool countsDuties;
   final ChatOrigin? origin;
 
   /// A note above the mark, such as that earlier questions did not load.
@@ -133,7 +137,11 @@ class ChatWelcome extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 300),
                   child: Text(
-                    AppUtils.keepWords('채용·행사·봉사 정보를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.'),
+                    AppUtils.keepWords(
+                      countsDuties
+                          ? '근무표를 세고, 채용과 행사를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.'
+                          : '채용·행사·봉사 정보를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
@@ -256,6 +264,24 @@ class _SuggestionCard extends StatelessWidget {
         icon(Icons.calculate_outlined, colors.success),
         colors.successSurface,
       );
+    }
+    // Postings are about nights and days off, too.
+    if (!has(['공고', '채용'])) {
+      if (has(['나이트'])) {
+        return (icon(Icons.nightlight_outlined, info), infoSurface);
+      }
+      if (has(['오프', '쉬는', '쉬어', '연차'])) {
+        return (
+          icon(Icons.weekend_outlined, colors.success),
+          colors.successSurface,
+        );
+      }
+      if (has(['근무'])) {
+        return (
+          icon(Icons.calendar_month_outlined, colors.accent),
+          colors.accentSurface,
+        );
+      }
     }
     if (has(['알림'])) {
       final (ink, surface) = colors.tone('warning');

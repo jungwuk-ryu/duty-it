@@ -39,6 +39,14 @@ class ChatComposer extends StatefulWidget {
     '국시 O/X 퀴즈 내줘',
   ];
 
+  /// Those for who has a roster to ask about.
+  static const dutyHints = [
+    '이번 달 나이트 며칠 남았어?',
+    '다음엔 언제 이틀 쉬어?',
+    '이번 주말 간호 세미나 있어?',
+    '수액 주입 속도 계산해줘',
+  ];
+
   /// Height of the field with one line in it.
   static const height = 54.0;
 

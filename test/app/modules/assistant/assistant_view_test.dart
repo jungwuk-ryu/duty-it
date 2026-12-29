@@ -148,6 +148,46 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
+  testWidgets('the header counts down only once few are left', (tester) async {
+    final header = find.byType(ChatHeader);
+    AssistantStatus used(int count) => AssistantStatus(
+      available: true,
+      quota: AssistantQuota(limit: 30, used: count, remaining: 30 - count),
+    );
+    server.statusResult = used(1);
+    await open(tester);
+    Future<void> shows(int count, String line) async {
+      Get.find<AssistantService>().status.value = used(count);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(
+        find.descendant(of: header, matching: findText(line)),
+        findsOneWidget,
+      );
+    }
+
+    await shows(1, '채용과 행사, 공부를 물어봐요');
+    await shows(24, '채용과 행사, 공부를 물어봐요');
+    await shows(25, '오늘 5번 남았어요');
+    await shows(29, '오늘 1번 남았어요');
+    await shows(30, '오늘 질문을 모두 썼어요');
+  });
+
+  testWidgets('below the field stands what to keep in mind', (tester) async {
+    await open(tester);
+    final note = findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요');
+    expect(
+      tester.getRect(note).top,
+      greaterThanOrEqualTo(tester.getRect(find.byType(ChatComposer)).bottom),
+    );
+
+    // Whatever is asked, and while it is answered.
+    await tester.tap(findText('수액 계산기'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(note, findsOneWidget);
+  });
+
   testWidgets('a suggestion left on its own takes the whole row', (
     tester,
   ) async {
