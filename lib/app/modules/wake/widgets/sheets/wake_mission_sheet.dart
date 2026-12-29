@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
+import 'package:duty_it/app/core/wake/account_alarms.dart';
 import 'package:duty_it/app/core/wake/wake_call.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
@@ -17,12 +18,14 @@ import 'package:duty_it/app/modules/wake/controllers/wake_session.dart';
 import 'package:duty_it/app/modules/wake/views/wake_view.dart';
 import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/door_picture.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/ringer_look.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_people_section.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_thing_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
+import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/choice_cards.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -46,7 +49,7 @@ class WakeMissionSheet extends StatefulWidget {
   State<WakeMissionSheet> createState() => _WakeMissionSheetState();
 }
 
-class _WakeMissionSheetState extends State<WakeMissionSheet> {
+class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
   final _keeper = WakeKeeper.current!;
   final _store = Get.find<DutyStore>();
 
@@ -58,14 +61,18 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
       final settings = _settings;
       final plan = _keeper.plan.value;
       final isUsed = settings.missionDays != MissionDays.never;
-      final offered = _keeper.offered;
       final mission = settings.mission;
-      final isAndroid = !WakeKeeper.isIPhone;
+      // What another phone asks for can only be chosen from here.
+      final ringer = WakeReporter.ringer;
+      final isAndroid = !(ringer?.isIPhone ?? WakeKeeper.isIPhone);
+      final offered = ringer == null
+          ? _keeper.offered
+          : WakeMission.on(isIPhone: ringer.isIPhone);
       return ConditionSheet(
         title: '일어나게 만들기',
         note: '끄려면 몸이나 머리를 한 번 써야 해요',
         applyLabel: '지금 해 보기',
-        onApply: isUsed ? () => _rehearse(now) : null,
+        onApply: isUsed && ringer == null ? () => _rehearse(now) : null,
         children: [
           const SizedBox(height: 4),
           AppSegmentedControl<MissionDays>(
@@ -88,7 +95,8 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
               note: offered.contains(mission)
                   ? null
                   : '‘${mission.label}’${KoreanParticle.topic(mission.label)} '
-                        '이 폰에서 할 수 없어서 오늘 근무로 물어봐요',
+                        '${ringer?.name ?? '이 폰'}에서 할 수 없어서 '
+                        '오늘 근무로 물어봐요',
               child: ChoiceCards<WakeMission>(
                 isExclusive: true,
                 choices: [
@@ -106,7 +114,20 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
             ),
             if (mission == WakeMission.scan && offered.contains(mission)) ...[
               const SizedBox(height: 22),
-              _things(settings.thing),
+              _things(settings.thing, ringer),
+            ],
+            if (mission == WakeMission.light &&
+                ringer == null &&
+                (_keeper.phone.value?.asksForCamera ?? false)) ...[
+              const SizedBox(height: 10),
+              // Chosen on another device, or before the app was installed anew.
+              RecordLink(
+                icon: Icons.photo_camera_outlined,
+                title: '카메라 허용하기',
+                note: '허용할 때까지는 오늘 근무로 물어봐요',
+                needsCare: true,
+                onTap: () => unawaited(_pick(mission)),
+              ),
             ],
           ],
           if (isUsed || isAndroid) ...[
@@ -173,15 +194,17 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
     ];
   }
 
-  Widget _things(WakeThing thing) {
+  Widget _things(WakeThing thing, AccountPhone? ringer) {
     final isKnown = _keeper.codes.containsKey(thing);
     final label = thing.label;
     return FilterSection(
       title: '찍을 물건',
       note: switch (thing) {
+        WakeThing.door => '뽑아서 현관에 붙여 두면 가방을 들고 끄게 돼요',
+        // The rest is to know where it is registered.
+        _ when ringer != null => null,
         WakeThing.badge => '바코드만 읽어서 이 폰에만 둬요. 사진은 남기지 않아요',
         WakeThing.bath => '샴푸처럼 늘 욕실에 있는 물건이면 돼요. 사진은 남기지 않아요',
-        WakeThing.door => '뽑아서 현관에 붙여 두면 가방을 들고 끄게 돼요',
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,13 +228,16 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
                 onTap: () => unawaited(DoorPicture.share(context)),
               ),
             ),
-          RecordLink(
-            icon: Icons.center_focus_strong_rounded,
-            title: isKnown ? '$label 다시 등록하기' : '$label 등록하기',
-            note: isKnown ? '등록해 뒀어요' : '등록할 때까지는 오늘 근무로 물어봐요',
-            needsCare: !isKnown,
-            onTap: () => unawaited(WakeThingSheet.show(context, thing)),
-          ),
+          if (ringer == null)
+            RecordLink(
+              icon: Icons.center_focus_strong_rounded,
+              title: isKnown ? '$label 다시 등록하기' : '$label 등록하기',
+              note: isKnown ? '등록해 뒀어요' : '등록할 때까지는 오늘 근무로 물어봐요',
+              needsCare: !isKnown,
+              onTap: () => unawaited(WakeThingSheet.show(context, thing)),
+            )
+          else
+            RecordNote('등록은 ${ringer.name}에서 해요. 그 전에는 오늘 근무로 물어봐요', top: 4),
         ],
       ),
     );
@@ -220,7 +246,9 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> {
   Future<void> _pick(WakeMission mission) async {
     // An iPhone sees by the camera whether it is light. Nobody is to be asked
     // for leave at five in the morning.
-    if (WakeKeeper.isIPhone && mission == WakeMission.light) {
+    if (WakeKeeper.isIPhone &&
+        mission == WakeMission.light &&
+        WakeReporter.ringer == null) {
       final phone = _keeper.watch.phone;
       final works = await phone.sense('light');
       unawaited(phone.sense(null));

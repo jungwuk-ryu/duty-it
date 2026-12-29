@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
+import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
@@ -18,7 +19,7 @@ class WakeAlarmCard extends StatelessWidget {
     required this.heading,
     required this.isLit,
     required this.foot,
-    this.hasMission = true,
+    this.mission,
   });
 
   final WakeAlarm alarm;
@@ -28,8 +29,8 @@ class WakeAlarmCard extends StatelessWidget {
   final String heading;
   final bool isLit;
 
-  /// Whether there is something here to be turned off.
-  final bool hasMission;
+  /// What has to be done to turn it off, as far as that is known here.
+  final WakeMission? mission;
 
   /// What can be done about it, on the [DutySky] or, once that is gone, on
   /// gray.
@@ -87,7 +88,6 @@ class WakeAlarmCard extends StatelessWidget {
 
   Widget _body(BuildContext context, Color ink, DutySky? sky) {
     final quiet = ink.withValues(alpha: ink.a * .86);
-    final mission = hasMission ? alarm.mission : null;
     final why = [?alarm.hard?.words, ?mission?.label].join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 15, 18, 16),

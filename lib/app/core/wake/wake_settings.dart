@@ -42,6 +42,14 @@ enum WakeMission {
 
   static WakeMission fromCode(Object? code) =>
       values.where((mission) => mission.code == code).firstOrNull ?? duty;
+
+  /// Those there are to choose from for a phone of that kind. Whether it has
+  /// all it takes, only that phone knows.
+  static List<WakeMission> on({required bool isIPhone}) => [
+    for (final mission in values)
+      // Android has nothing by which to read a code.
+      if (isIPhone || mission != scan) mission,
+  ];
 }
 
 /// What the camera has to see for [WakeMission.scan].

@@ -7,6 +7,9 @@ import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/wake/account_alarms.dart';
+import 'package:duty_it/app/core/wake/wake_check.dart';
 import 'package:duty_it/app/core/wake/wake_phone_state.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
@@ -21,12 +24,14 @@ import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/wide_button.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/ringer_look.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_alarm_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_care.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_mission_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
+import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
@@ -65,7 +70,7 @@ class WakeSheet extends StatefulWidget {
   State<WakeSheet> createState() => _WakeSheetState();
 }
 
-class _WakeSheetState extends State<WakeSheet> {
+class _WakeSheetState extends State<WakeSheet> with RingerLook {
   final _keeper = WakeKeeper.current!;
   final _store = Get.find<DutyStore>();
   late final DateTime _openedAt = Get.find<DutySpaceController>().readNow();
@@ -86,16 +91,20 @@ class _WakeSheetState extends State<WakeSheet> {
   @override
   Widget build(BuildContext context) => DutyClock(
     builder: (context, now) => Obx(() {
-      final phone = _keeper.phone.value;
       final standing = _keeper.standing;
+      final ringer = WakeReporter.ringer;
       final timing = _store.timing.value;
       final settings = _store.wake.value;
       final roster = _store.roster.value;
-      final rings = standing != WakeStanding.timesOnly;
+      final rings = standing != WakeStanding.timesOnly || ringer != null;
       final alarm = _shown(now, _keeper.plan.value);
       return ConditionSheet(
         title: rings ? '근무별 알람' : '근무별 기상 시각',
-        note: '출근 시각에서 거꾸로 계산해요',
+        note: ringer == null
+            ? '출근 시각에서 거꾸로 계산해요'
+            : settings.ringsOnTablet
+            ? '여기서 바꾸면 ${ringer.name}에서 울리는 알람이 바뀌어요'
+            : '여기서 바꾸면 알람도 바뀌고, 소리는 ${ringer.name}에서만 나요',
         children: [
           if (!timing.knowsCommute)
             _WayQuestion(
@@ -105,12 +114,12 @@ class _WakeSheetState extends State<WakeSheet> {
           // One thing at a time: first the question, then the alarms.
           if (alarm != null && (timing.knowsCommute || _keeper.isOn.value)) ...[
             if (!timing.knowsCommute) const SizedBox(height: 10),
-            _card(alarm, now, standing, isTablet: phone?.isTablet ?? false),
+            _card(alarm, now, standing, ringer),
           ] else if (timing.knowsCommute)
             _Nothing(hasWork: roster.shiftAfter(now) != null),
           if (rings) ...[
             const SizedBox(height: 14),
-            ..._links(settings, standing),
+            ..._links(settings, standing, ringer),
           ],
           const SizedBox(height: 22),
           _byKind(roster, timing, settings, rings: rings),
@@ -160,30 +169,60 @@ class _WakeSheetState extends State<WakeSheet> {
     return shown;
   }
 
+  /// Where [ringer] rings, it is that phone's alarm, changed from here.
   Widget _card(
     WakeAlarm alarm,
     DateTime now,
-    WakeStanding? standing, {
-    required bool isTablet,
-  }) {
+    WakeStanding? standing,
+    AccountPhone? ringer,
+  ) {
     final plan = _keeper.plan.value;
     final isPlanned = plan.alarms.any((it) => it.key == alarm.key);
     final rings = isPlanned && !alarm.isSkipped;
     final trouble = _keeper.trouble;
+    final isSilent = ringer?.isSilent ?? trouble?.isSilent ?? false;
+    final isTimeOnly = standing == WakeStanding.timesOnly && ringer == null;
+    final isTaken =
+        ringer == null || _isTaken(alarm.key, rings ? alarm.ringsAt : null);
+    final once = _OnceSwitch(
+      rings: rings,
+      words: switch ((rings, isTaken)) {
+        (true, true) => '끄면 이번만 안 울려요',
+        (true, false) => '폰에서 듀잇을 열면 이 시각에 울려요',
+        (false, false) => '폰에서 듀잇을 열면 꺼져요',
+        _ when isPlanned => '이번만 꺼 뒀어요. 다음부턴 다시 울려요',
+        _ => '${_nameOf(alarm.shift.type.kind)} 알람을 꺼 뒀어요',
+      },
+      onTap: () => _toggle(alarm, isPlanned: isPlanned),
+    );
     return WakeAlarmCard(
       alarm: alarm,
       now: now,
-      heading: standing == WakeStanding.timesOnly
+      heading: isTimeOnly
           ? '다음 기상'
           : plan.after(now)?.key == alarm.key
           ? '다음 알람'
           : '이 알람',
-      isLit: rings && !(trouble?.isSilent ?? false),
-      hasMission: standing != WakeStanding.timesOnly,
+      isLit: rings && !isSilent,
+      mission: isTimeOnly
+          ? null
+          : ringer == null
+          ? alarm.mission
+          : _missionOn(ringer, alarm),
       foot: (context, sky) => switch (standing) {
-        WakeStanding.timesOnly => _Line(
-          isTablet ? '알람은 폰에서만 울려요' : '알람은 iOS 26부터 울려요. 지금은 시각만 알려 드려요',
+        WakeStanding.timesOnly when isTimeOnly => _Line(
+          _keeper.phone.value?.isTablet ?? false
+              ? '알람은 폰에서만 울려요'
+              : '알람은 iOS 26부터 울려요. 지금은 시각만 알려 드려요',
         ),
+        WakeStanding.timesOnly when isSilent => WakeCare(
+          title: WakeTrouble.silent.title,
+          note: '폰에서 듀잇을 열고 알람 권한을 켜 주세요',
+          action: null,
+          onAction: () {},
+          isOnSky: true,
+        ),
+        WakeStanding.timesOnly || WakeStanding.on => once,
         WakeStanding.off || null => Align(
           alignment: Alignment.centerLeft,
           child: SkyButton(
@@ -200,17 +239,27 @@ class _WakeSheetState extends State<WakeSheet> {
           onAction: () => _keeper.mend(trouble.fix),
           isOnSky: true,
         ),
-        WakeStanding.on => _OnceSwitch(
-          rings: rings,
-          words: rings
-              ? '끄면 이번만 안 울려요'
-              : isPlanned
-              ? '이번만 꺼 뒀어요. 다음부턴 다시 울려요'
-              : '${_nameOf(alarm.shift.type.kind)} 알람을 꺼 뒀어요',
-          onTap: () => _toggle(alarm, isPlanned: isPlanned),
-        ),
       },
     );
+  }
+
+  /// Whether the phone that rings for this device already does so [at] that
+  /// time for the alarm of [key], or not at all for null.
+  bool _isTaken(String key, DateTime? at) {
+    final there = WakeReporter.current?.account.value?.timeOf(key);
+    return there == null
+        ? at == null
+        : at != null && there.isAtSameMomentAs(at.seoulInstant);
+  }
+
+  /// Which one another phone is going to ask for. Each day another one is
+  /// drawn from what that phone is able to give, which it does not tell.
+  WakeMission? _missionOn(AccountPhone ringer, WakeAlarm alarm) {
+    final mission = _store.wake.value.mission;
+    if (alarm.mission == null || mission == WakeMission.mix) return null;
+    return WakeMission.on(isIPhone: ringer.isIPhone).contains(mission)
+        ? mission
+        : WakeMission.duty;
   }
 
   static String _nameOf(DutyKind kind) => switch (kind) {
@@ -249,15 +298,23 @@ class _WakeSheetState extends State<WakeSheet> {
     );
   }
 
-  List<Widget> _links(WakeSettings settings, WakeStanding? standing) {
-    final check = _keeper.check;
+  List<Widget> _links(
+    WakeSettings settings,
+    WakeStanding? standing,
+    AccountPhone? ringer,
+  ) {
+    final check = ringer?.check ?? _keeper.check;
     return [
       if (check != null && standing != WakeStanding.off)
         RecordLink(
           icon: Icons.fact_check_outlined,
           title: '알람 점검',
-          note: check.headline,
-          needsCare: check.open.isNotEmpty,
+          note: ringer == null
+              ? check.headline
+              : ringer.isUpToDate
+              ? '${ringer.name} · ${check.headline}'
+              : '폰에서 듀잇을 열면 바뀐 알람이 들어가요',
+          needsCare: !check.isDone,
           onTap: () => unawaited(WakeCheckSheet.show(context)),
         ),
       RecordLink(
