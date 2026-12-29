@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
@@ -79,7 +80,9 @@ class DutyCard extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  title,
+                  // Only large text needs another line.
+                  stacksForText(context) ? AppUtils.keepWords(title) : title,
+                  semanticsLabel: title,
                   style: TextStyle(
                     color: colors.text,
                     fontSize: 17,
