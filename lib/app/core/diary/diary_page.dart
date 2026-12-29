@@ -99,7 +99,7 @@ class DiaryPage {
   static const itemField = 'item';
   static const paperField = 'paper';
   static const photoField = 'photo';
-  static const _writtenAt = 'writtenAt';
+  static const writtenAtField = 'writtenAt';
 
   /// So many letters go into an answer. Two answers that were put together may
   /// be longer.
@@ -159,7 +159,7 @@ class DiaryPage {
 
   /// Korea's wall clock at the first word. It stays whatever is written later,
   /// so that it can tell when somebody noted down what.
-  DateTime? get writtenAt => switch (_named(_writtenAt)) {
+  DateTime? get writtenAt => switch (_named(writtenAtField)) {
     final text? => DateTime.tryParse('${text}Z'),
     null => null,
   };
@@ -174,7 +174,7 @@ class DiaryPage {
   /// A page without anything on it is not kept.
   bool get isEmpty => value.entries.every(
     (entry) => switch (entry) {
-      MapEntry(key: _role || _date || _writtenAt) => true,
+      MapEntry(key: _role || _date || writtenAtField) => true,
       MapEntry(value: null) => true,
       MapEntry(value: final String text) => text.trim().isEmpty,
       _ => false,
@@ -196,7 +196,7 @@ class DiaryPage {
     final page = DiaryPage._(next, role: role, day: day);
     if (page.writtenAt == null &&
         (page.hasWords || page.mood != null || page.photo != null)) {
-      next[_writtenAt] = ServerValue.writeTime(
+      next[writtenAtField] = ServerValue.writeTime(
         now.copyWith(millisecond: 0, microsecond: 0),
       );
     }
