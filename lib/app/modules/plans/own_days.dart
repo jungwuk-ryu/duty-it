@@ -1,4 +1,5 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
+import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/plans/event_fit.dart';
@@ -10,9 +11,11 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/plans/duty_clash.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:get/get.dart';
 
 /// What else somebody has on a day, null where that is not known.
@@ -90,6 +93,72 @@ abstract final class OwnDays {
         ? PlanFit(now: _now(), others: others ?? _unknown)
         : fit(others: others ?? _unknown),
   );
+
+  /// The duty in the way of [entry], null where there is none, or where it is
+  /// nothing they mean to go to: an event is once they bookmark it, which
+  /// [isBookmarked] may know better than the entry, or have it in the phone's
+  /// calendar.
+  static DutyClash? clashOf(CalendarEntry entry, {bool? isBookmarked}) {
+    final store = _duties;
+    final plan = store == null
+        ? null
+        : _planOf(entry, isBookmarked: isBookmarked);
+    if (plan == null) return null;
+    final roster = store!.roster.value;
+    final fit = PlanFit(
+      now: _now(),
+      roster: roster,
+      timing: store.timing.value,
+    );
+    final verdict = EventFit.ofPlan(
+      plan,
+      fit,
+      isOnline: entry.event != null && EventFit.isOnline(entry.event!),
+    );
+    if (verdict?.kind != EventFitKind.clash) return null;
+    final (type, day, isAtWork) = switch (fit.placeOf(plan)) {
+      // Of several days, the first with a duty tells the most.
+      _ when plan.nights > 0 => (null, fit.daysOf(plan)!.taken.first, true),
+      AtWork(:final shift) ||
+      BeforeWork(:final shift) => (shift.type, plan.day, true),
+      Asleep() => (
+        roster.typeOn(DutyRoster.dayAfter(plan.day, -1)),
+        plan.day,
+        false,
+      ),
+      OnStandby(:final type) => (type, plan.day, false),
+      _ => (null, plan.day, true),
+    };
+    return DutyClash(
+      entry: entry,
+      plan: plan,
+      type: type ?? roster.typeOn(day)!,
+      day: day,
+      words: verdict!.title,
+      isAtWork: isAtWork,
+    );
+  }
+
+  static Plan? _planOf(CalendarEntry entry, {bool? isBookmarked}) {
+    if (entry.event case final event?) {
+      if (entry.type != CalendarEntryType.eventDays) return null;
+      final isWanted =
+          (isBookmarked ?? event.isBookmarked) ||
+          Get.find<CalendarService>().getRegisteredEventId('${event.id}') !=
+              null;
+      return isWanted ? EventFit.planOf(event) : null;
+    }
+    if (entry.planId case final id?) return PlanBook.current?.kept.value[id];
+    if (entry.deviceEventId == null || entry.isForeign) return null;
+    final plan = Plan.lasting(
+      entry.title,
+      from: _wallTime(entry, entry.startDate),
+      to: _wallTime(entry, entry.endDate),
+      isAllDay: entry.isAllDay,
+    );
+    // It is nothing they are at all the time.
+    return plan.nights > EventFit.mostNights ? null : plan;
+  }
 
   /// Those of [entries] that are one's own, as a [PlanFit] takes them. Unless
   /// [isAll], a day without any may well have one that is not known: nobody

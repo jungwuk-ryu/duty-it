@@ -56,13 +56,10 @@ class EventFit {
 
   /// Longer than a week, it is something one goes to now and then: no duty is
   /// in the way of all of it.
-  static const _mostNights = 6;
+  static const mostNights = 6;
 
   /// Hardly anything of a day takes longer, where nobody said how long it is.
   static const _longest = Duration(hours: 8);
-
-  /// What is over sooner belongs to the day it begins on, even past midnight.
-  static const _oneNight = Duration(hours: 12);
 
   /// The days and hours of [event], null for one that has none, or runs on for
   /// longer than a week.
@@ -79,10 +76,10 @@ class EventFit {
         !isDateOnly(start) ||
         end != null && !isDateOnly(end) && AppUtils.isSameDay(start, end);
     final isOneNight =
-        hasHours && end != null && end.difference(start) <= _oneNight;
+        hasHours && end != null && end.difference(start) <= Plan.oneNight;
     final last = end == null || isOneNight ? day : AppUtils.calendarDay(end);
     final nights = last.difference(day).inDays;
-    if (nights > _mostNights) return null;
+    if (nights > mostNights) return null;
     final saysEnd =
         hasHours &&
         end != null &&
@@ -99,23 +96,26 @@ class EventFit {
   /// What [fit] knows of the days of [event]: the duties and, where there are
   /// none, one's own appointments. Null where there is nothing to say, as for
   /// an event without a date or one that has begun.
-  static EventFit? of(Event event, PlanFit fit) {
-    final plan = planOf(event);
-    if (plan == null ||
-        (plan.isAllDay
-            ? plan.day.isBefore(fit.today)
-            : plan.from.isBefore(fit.now))) {
-      return null;
-    }
-    final roster = fit.roster;
-    if (roster == null) return _amongOthers(plan, fit);
-    return _Reader(
-      fit,
-      roster,
-      plan,
-      isOnline: event.eventTypeCode == EventType.WEBINAR.name,
-    ).read();
+  static EventFit? of(Event event, PlanFit fit) => switch (planOf(event)) {
+    final plan? => ofPlan(plan, fit, isOnline: isOnline(event)),
+    null => null,
+  };
+
+  /// The same for anything else one goes to.
+  static EventFit? ofPlan(Plan plan, PlanFit fit, {bool isOnline = false}) {
+    final hasBegun = plan.isAllDay
+        ? plan.day.isBefore(fit.today)
+        : plan.from.isBefore(fit.now);
+    if (hasBegun) return null;
+    return switch (fit.roster) {
+      final roster? => _Reader(fit, roster, plan, isOnline: isOnline).read(),
+      null => _amongOthers(plan, fit),
+    };
   }
+
+  /// Whether nobody has to go anywhere for [event].
+  static bool isOnline(Event event) =>
+      event.eventTypeCode == EventType.WEBINAR.name;
 
   static EventFit? _amongOthers(Plan plan, PlanFit fit) =>
       switch (fit.notesOn(plan)) {

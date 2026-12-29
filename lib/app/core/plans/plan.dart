@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:flutter/foundation.dart';
 
 /// An appointment of one's own, by Korea's wall clock.
@@ -11,6 +12,29 @@ class Plan {
     this.start,
     this.end,
   });
+
+  /// What a calendar has from one time to another, which are exact to the
+  /// minute there.
+  factory Plan.lasting(
+    String title, {
+    required DateTime from,
+    required DateTime to,
+    bool isAllDay = false,
+  }) {
+    final day = AppUtils.calendarDay(from);
+    // What is over at midnight has nothing to do with the day after.
+    final end = AppUtils.calendarDay(
+      to.isAfter(from) ? to.subtract(const Duration(minutes: 1)) : from,
+    );
+    final last = isAllDay || to.difference(from) > oneNight ? end : day;
+    return Plan(
+      title: title,
+      day: day,
+      nights: last.difference(day).inDays,
+      start: isAllDay ? null : from.difference(day).inMinutes,
+      end: isAllDay ? null : to.difference(last).inMinutes,
+    );
+  }
 
   /// Reads what [toValue] gave, null for anything else.
   static Plan? fromValue(Map<String, dynamic> value) {
@@ -48,6 +72,9 @@ class Plan {
 
   /// As many nights as it can go on for.
   static const maxNights = 14;
+
+  /// What is over sooner belongs to the day it begins on, even past midnight.
+  static const oneNight = Duration(hours: 12);
 
   bool get isAllDay => start == null;
 
