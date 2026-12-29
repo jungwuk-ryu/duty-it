@@ -22,6 +22,7 @@ import 'package:duty_it/app/services/duty/holiday_list_service.dart';
 import 'package:duty_it/app/services/event_subscription_prompt_service.dart';
 import 'package:duty_it/app/services/event/app_event_service.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/first_start.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
@@ -62,6 +63,7 @@ class MainBinding extends Bindings {
     AssistantService.ensureRegistered();
     // Before the tabs too, which a nurse's roster comes first of.
     final duty = Get.put<DutyStore>(DutyStore());
+    FirstStart.current?.follow(duty);
     final pictures = Get.put<PrivatePictures>(PrivatePictures.firebase());
     final sync = Get.put<DutySyncService>(
       DutySyncService.firebase(duty, sendPicture: pictures.send),
