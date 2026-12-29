@@ -77,6 +77,12 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   /// The span that was looked at last.
   (DateTime, DateTime)? looked;
 
+  /// What became of Duit's own events there, by their IDs.
+  final registered = <String, String>{};
+
+  @override
+  String? getRegisteredEventId(String id) => registered[id];
+
   @override
   final revision = 0.obs;
 
