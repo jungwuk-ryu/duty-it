@@ -35,4 +35,7 @@
     <color name="duty_button">#F3F2F1</color>
     <!-- Over a day gone by, or of another month. -->
     <color name="duty_veil">#99FFFFFF</color>
+
+    <!-- Behind the page of a ringing alarm until it is drawn. -->
+    <color name="wake_night">#0B1236</color>
 </resources>

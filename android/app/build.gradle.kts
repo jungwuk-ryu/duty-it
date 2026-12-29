@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -58,6 +59,24 @@ android {
             ndk {
                 debugSymbolLevel = "FULL"
             }
+        }
+    }
+}
+
+/**
+ * Whether a build has the wake-up alarms. A store build leaves them out, with every permission they
+ * need, until it is made with `--dart-define=WAKE_ALARMS=true`, by which the Flutter side goes too.
+ */
+fun hasWakeAlarms(isRelease: Boolean): Boolean =
+    (project.findProperty("dart-defines") as String?).orEmpty().split(",").filter(String::isNotEmpty)
+        .map { String(Base64.getDecoder().decode(it)) }
+        .lastOrNull { it.startsWith("WAKE_ALARMS=") }
+        ?.endsWith("=true") ?: !isRelease
+
+androidComponents {
+    onVariants { variant ->
+        if (hasWakeAlarms(isRelease = variant.buildType == "release")) {
+            variant.sources.manifests.addStaticManifestFile("src/wake/AndroidManifest.xml")
         }
     }
 }

@@ -5,6 +5,10 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import com.dutyit.app.wake.WakeActivity
+import com.dutyit.app.wake.WakeBridge
+import com.dutyit.app.wake.WakePhase
+import com.dutyit.app.wake.WakeService
 import com.dutyit.app.widgets.WidgetBridge
 import com.dutyit.app.widgets.Widgets
 import io.flutter.embedding.android.FlutterActivity
@@ -15,6 +19,10 @@ import kotlin.math.roundToInt
 class MainActivity : FlutterActivity() {
     private val pictures by lazy { PictureBridge(this) }
     private val lock by lazy { LockBridge(this) }
+    private var wake: WakeBridge? = null
+    private val showRinging = {
+        if (WakeService.ringing?.phase == WakePhase.SOUNDING) WakeActivity.show(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The phone closed the app and now brings it back, with the link or push it was first
@@ -31,6 +39,7 @@ class MainActivity : FlutterActivity() {
         SafeBridge(applicationContext).attach(messenger)
         pictures.attach(messenger)
         lock.attach(messenger)
+        wake = WakeBridge(this, isApp = true).also { it.attach(messenger) }
         MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
             when (call.method) {
                 "keepClear" -> {
@@ -40,6 +49,21 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        wake?.detach()
+        wake = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Whoever opens the app while an alarm rings is looking for the way to turn it off.
+        WakeActivity.show(this)
+        // Over what is being done on the phone the system shows no more than a notification.
+        WakeService.watchers += showRinging
+        WakeService.onShown(this)
     }
 
     /**
@@ -66,7 +90,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onStop() {
+        WakeService.watchers -= showRinging
         super.onStop()
+        WakeService.onHidden(this)
         // On the way to the home screen. The phone may have held back an update to save power, and
         // says nothing to a closed app about a new text size.
         Widgets.later(this) { refresh() }

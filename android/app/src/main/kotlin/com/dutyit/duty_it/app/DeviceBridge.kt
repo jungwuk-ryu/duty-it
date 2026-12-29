@@ -25,7 +25,7 @@ internal class DeviceBridge(private val context: Context) : MethodChannel.Method
         } catch (_: IOException) {
             return result.success(null)
         }
-        result.success(mapOf("key" to key, "name" to name, "isTablet" to isTablet))
+        result.success(mapOf("key" to key, "name" to name, "isTablet" to context.isTablet))
     }
 
     /**
@@ -44,9 +44,9 @@ internal class DeviceBridge(private val context: Context) : MethodChannel.Method
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) null
             else Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
         )?.takeIf(String::isNotBlank) ?: Build.MODEL
-
-    /** One that folds is as wide as a tablet when open, and still a phone. */
-    private val isTablet: Boolean
-        get() = context.resources.configuration.smallestScreenWidthDp >= 600 &&
-            !context.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
 }
+
+/** One that folds is as wide as a tablet when open, and still a phone. */
+internal val Context.isTablet: Boolean
+    get() = resources.configuration.smallestScreenWidthDp >= 600 &&
+        !packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")

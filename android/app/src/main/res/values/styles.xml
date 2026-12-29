@@ -15,4 +15,10 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+    <!-- The page of a ringing alarm, night whatever the phone's theme. -->
+    <style name="WakeTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/wake_night</item>
+        <item name="android:statusBarColor">@color/wake_night</item>
+        <item name="android:navigationBarColor">@color/wake_night</item>
+    </style>
 </resources>

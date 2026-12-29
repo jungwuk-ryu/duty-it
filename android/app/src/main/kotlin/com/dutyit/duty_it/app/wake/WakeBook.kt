@@ -1,0 +1,192 @@
+package com.dutyit.app.wake
+
+import com.dutyit.app.widgets.children
+import com.dutyit.app.widgets.flag
+import com.dutyit.app.widgets.number
+import com.dutyit.app.widgets.objects
+import com.dutyit.app.widgets.parseJson
+import com.dutyit.app.widgets.text
+import com.dutyit.app.widgets.toJson
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+// The iPhone keeps the same book in `DuitWakeBook.swift`: what changes here changes there.
+
+/**
+ * An alarm as the app hands it in: all it takes to ring and to say what for, with neither the app
+ * nor its roster at hand.
+ */
+internal data class WakeAlarm(
+    /** The same for one alarm wherever its time moves to. */
+    val key: String,
+    /** When it rings: the alarm itself, then its backups. */
+    val rings: List<Long>,
+    val title: String,
+    val text: String,
+    /** What to do before it is quiet, as the button says that leads there. Null where a tap will do. */
+    val task: String? = null,
+    /** For how long the first ring only buzzes. */
+    val softMillis: Long = 0,
+    /** What the page over the lock screen shows, which only the app reads. */
+    val page: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("key", key)
+        .put("rings", rings.toJson { it })
+        .put("title", title)
+        .put("text", text)
+        .put("task", task)
+        .put("softMillis", softMillis)
+        .put("page", page)
+
+    companion object {
+        fun read(json: JSONObject): WakeAlarm? {
+            val rings = json.optJSONArray("rings") ?: return null
+            return WakeAlarm(
+                key = json.text("key") ?: return null,
+                rings = (0 until rings.length()).map { rings.optLong(it) }.filter { it > 0 }.sorted()
+                    .ifEmpty { return null },
+                title = json.text("title") ?: return null,
+                text = json.text("text").orEmpty(),
+                task = json.text("task"),
+                softMillis = json.number("softMillis") ?: 0,
+                page = json.text("page"),
+            )
+        }
+
+        fun readAll(text: String?): List<WakeAlarm> = try {
+            text?.let(::JSONArray).objects().mapNotNull(::read)
+        } catch (_: JSONException) {
+            emptyList()
+        }
+    }
+}
+
+/** One of the times an alarm rings. */
+internal data class WakeRing(val alarm: WakeAlarm, val index: Int) {
+    val at: Long get() = alarm.rings[index]
+    val next: Long? get() = alarm.rings.getOrNull(index + 1)
+
+    /** `5분만 더`, or null after the last one, when nobody would wake them any more. */
+    val snooze: String? get() = next?.let { "${(it - at) / 60_000}분만 더" }
+
+    /** Quiet for a moment before it rings again, and for good some time after the last one. */
+    val soundsUntil: Long get() = next?.minus(BREAK) ?: (at + LAST)
+
+    /** Too late to be of any use, such as after the clock of the phone was put forward. */
+    fun isStale(now: Long): Boolean = now >= at + LAST
+
+    private companion object {
+        const val BREAK = 15_000L
+        const val LAST = 10 * 60_000L
+    }
+}
+
+/** What became of an alarm that rang. */
+internal data class WakeRecord(
+    val key: String,
+    val title: String,
+    /** When it was to ring. */
+    val at: Long,
+    val rangAt: Long? = null,
+    val offAt: Long? = null,
+    /** Whether the account knows that they are up. */
+    val isSent: Boolean = false,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("key", key)
+        .put("title", title)
+        .put("at", at)
+        .put("rangAt", rangAt)
+        .put("offAt", offAt)
+        .put("isSent", isSent)
+
+    companion object {
+        fun read(json: JSONObject): WakeRecord? {
+            return WakeRecord(
+                key = json.text("key") ?: return null,
+                title = json.text("title").orEmpty(),
+                at = json.number("at") ?: return null,
+                rangAt = json.number("rangAt"),
+                offAt = json.number("offAt"),
+                isSent = json.flag("isSent") == true,
+            )
+        }
+    }
+}
+
+/** The alarms the phone looks after, and what became of those that rang. */
+internal data class WakeBook(
+    val alarms: List<WakeAlarm> = emptyList(),
+    /** Those that are of no roster: one tried out, or the question after a mission. */
+    val extras: List<WakeAlarm> = emptyList(),
+    val records: List<WakeRecord> = emptyList(),
+    /** Whether the account waits to hear that they are up. */
+    val reports: Boolean = false,
+) {
+    fun find(key: String?): WakeAlarm? = (extras + alarms).firstOrNull { it.key == key }
+
+    /** By its time too: one that moved after it was answered is there to ring again. */
+    fun isAnswered(alarm: WakeAlarm): Boolean =
+        records.any { it.isOf(alarm) && it.offAt != null }
+
+    /** All that is still to ring after [now], in order. */
+    fun ringsAfter(now: Long): List<WakeRing> = (alarms + extras)
+        .filterNot(::isAnswered)
+        .flatMap { alarm -> alarm.rings.indices.map { WakeRing(alarm, it) } }
+        .filter { it.at > now }
+        .sortedBy(WakeRing::at)
+
+    /** Nothing but an answer keeps one that is ringing from its backups. */
+    fun handIn(next: List<WakeAlarm>, reports: Boolean): WakeBook =
+        copy(alarms = next, reports = reports)
+
+    fun add(extra: WakeAlarm, now: Long): WakeBook = copy(
+        extras = extras.filter { it.key != extra.key && it.rings.last() > now } + extra,
+        // The same one may be tried out again and again.
+        records = records.filterNot { it.key == extra.key },
+    )
+
+    fun rang(alarm: WakeAlarm, now: Long): WakeBook =
+        if (records.any { it.isOf(alarm) }) this
+        else keep(records + WakeRecord(alarm.key, alarm.title, alarm.rings.first(), rangAt = now))
+
+    /** The first answer counts. */
+    fun off(alarm: WakeAlarm, now: Long): WakeBook {
+        if (isAnswered(alarm)) return this
+        val record = records.firstOrNull { it.isOf(alarm) }
+            ?: WakeRecord(alarm.key, alarm.title, alarm.rings.first())
+        return keep(records.filterNot { it.isOf(alarm) } + record.copy(offAt = now))
+    }
+
+    fun sent(key: String, at: Long): WakeBook = copy(
+        records = records.map { if (it.key == key && it.at == at) it.copy(isSent = true) else it },
+    )
+
+    private fun keep(records: List<WakeRecord>) =
+        copy(records = records.sortedBy(WakeRecord::at).takeLast(MOST_RECORDS))
+
+    private fun WakeRecord.isOf(alarm: WakeAlarm) = key == alarm.key && at == alarm.rings.first()
+
+    override fun toString(): String = JSONObject()
+        .put("alarms", alarms.toJson(WakeAlarm::toJson))
+        .put("extras", extras.toJson(WakeAlarm::toJson))
+        .put("records", records.toJson(WakeRecord::toJson))
+        .put("reports", reports)
+        .toString()
+
+    companion object {
+        private const val MOST_RECORDS = 60
+
+        fun read(text: String?): WakeBook {
+            val json = parseJson(text) ?: return WakeBook()
+            return WakeBook(
+                alarms = json.children("alarms").mapNotNull(WakeAlarm::read),
+                extras = json.children("extras").mapNotNull(WakeAlarm::read),
+                records = json.children("records").mapNotNull(WakeRecord::read),
+                reports = json.flag("reports") == true,
+            )
+        }
+    }
+}
