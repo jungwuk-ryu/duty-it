@@ -52,8 +52,26 @@ class AppLinkService extends GetxService {
     if (pending != null) open(pending);
   }
 
+  /// The invitation that waits for somebody who is new to the app. They choose
+  /// what to see first, and are told meanwhile who sent for them.
+  final invitation = Rxn<AppLink>();
+  bool _keepsInvitations = false;
+
+  void keepInvitations() => _keepsInvitations = true;
+
+  /// The person is in: whoever sent for them is next.
+  void openInvitation() {
+    _keepsInvitations = false;
+    final link = invitation.value;
+    if (link == null) return;
+    invitation.value = null;
+    open(link);
+  }
+
   void open(AppLink link) {
-    if (_navigationReady) {
+    if (_keepsInvitations && link.isInvitation) {
+      invitation.value = link;
+    } else if (_navigationReady) {
       unawaited(_open(link));
     } else {
       _pending = link;

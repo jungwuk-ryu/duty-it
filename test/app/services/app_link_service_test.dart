@@ -53,6 +53,30 @@ void main() {
     expect(opened, const [InviteLink('abcdefgh'), FriendsLink()]);
   });
 
+  test('keeps an invitation for somebody who is new to the app', () async {
+    final opened = <AppLink>[];
+    final service = AppLinkService(open: (link) async => opened.add(link))
+      ..open(const InviteLink('abcdefgh'))
+      ..keepInvitations()
+      ..markNavigationReady();
+    expect(opened, isEmpty);
+    expect(service.invitation.value, const InviteLink('abcdefgh'));
+
+    // An alarm is not one, and opens as ever. Of invitations the last counts.
+    service
+      ..open(const WakeRequestsLink())
+      ..open(const WardInviteLink('ijklmnop'));
+    expect(opened, const [WakeRequestsLink()]);
+
+    service.openInvitation();
+    expect(opened, const [WakeRequestsLink(), WardInviteLink('ijklmnop')]);
+    expect(service.invitation.value, isNull);
+    service
+      ..openInvitation()
+      ..open(const RoomLink('abcdefgh'));
+    expect(opened.skip(2), const [RoomLink('abcdefgh')]);
+  });
+
   group('an application', () {
     final posting = postingOf(7, '가나대학교병원');
 

@@ -22,6 +22,10 @@ sealed class AppLink {
     WakeHelperLink() => false,
   };
 
+  /// Whether somebody sent it for me to come to them.
+  bool get isInvitation =>
+      this is InviteLink || this is RoomLink || this is WardInviteLink;
+
   static final _token = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
   static final _number = RegExp(r'^[1-9]\d{0,17}$');
   static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
