@@ -13,6 +13,8 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/diary/controllers/diary_photo_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/locked_pages.dart';
+import 'package:duty_it/app/modules/diary/widgets/two_photos.dart';
+import 'package:duty_it/app/modules/diary/widgets/vault/vault_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
@@ -20,6 +22,7 @@ import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
+import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -43,6 +46,10 @@ class DiaryPageSheet extends StatefulWidget {
     await ConditionSheet.show<void>(context, (_) => DiaryPageSheet(at: at));
   }
 
+  /// Whether the page of a day is before somebody already.
+  static bool isShowing(DiaryDay at) =>
+      _DiaryPageSheetState._shown.any((each) => each._at == at);
+
   @override
   State<DiaryPageSheet> createState() => _DiaryPageSheetState();
 }
@@ -55,6 +62,8 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   final DiaryLock? _lock = DiaryLock.current;
 
   static const _margin = 20.0;
+
+  static final _shown = <_DiaryPageSheetState>{};
 
   late DiaryDay _at = widget.at;
   final _paper = GlobalKey();
@@ -78,10 +87,12 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   void initState() {
     super.initState();
     _asking;
+    _shown.add(this);
   }
 
   @override
   void dispose() {
+    _shown.remove(this);
     _asking?.dispose();
     // What came of the last photo is not to stand here another time.
     _photo.forget();
@@ -142,9 +153,11 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
     final after = days.where((day) => day.isAfter(_at.day)).firstOrNull;
     final pose = DiaryItem.poseOn(_at, roster);
     final item = DiaryItem.of(page);
+    final vault = DiaryVault.current;
+    final other = _book.otherPhotos.value[_at];
     return ConditionSheet(
       title: _at.role.title,
-      note: '이 기기에만 저장돼요',
+      note: VaultWords.placeOf(vault?.placeOf(_at)),
       reachesEdges: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -156,6 +169,12 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
       onApply: () => Navigator.of(context).pop(),
       applyLabel: kept == null ? '닫기' : '다 썼어요',
       children: [
+        if (vault?.refusalOf(_at) case final refusal?)
+          TrayWarning(
+            title: '계정에는 보내지 못했어요',
+            note: refusal,
+            margin: const EdgeInsets.fromLTRB(_margin, 0, _margin, 8),
+          ),
         Padding(
           key: _paper,
           padding: const EdgeInsets.fromLTRB(_margin, 4, _margin, 4),
@@ -194,22 +213,28 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
         ),
         _Group(
           title: '사진',
-          child: PhotoLine(
-            photo: _photo,
-            hasPhoto: page.photo != null,
-            picture: switch (page.photo) {
-              final hash? when _book.photos.find(hash) != null => OwnImage(
-                _book.photos.find(hash)!,
-                fit: BoxFit.cover,
-              ),
-              _ => null,
-            },
-            invitation: '사진 한 장을 액자로 세워요',
-            note: '액자에 넣은 사진',
-            onPick: () => _photo.pickFor(_at),
-            onTakeOff: () => _photo.takeOff(_at),
-            margin: _margin,
-          ),
+          child: other == null
+              ? PhotoLine(
+                  photo: _photo,
+                  hasPhoto: page.photo != null,
+                  picture: _picture(page.photo),
+                  invitation: '사진 한 장을 액자로 세워요',
+                  note: '액자에 넣은 사진',
+                  onPick: () => _photo.pickFor(_at),
+                  onTakeOff: () => _photo.takeOff(_at),
+                  margin: _margin,
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _margin),
+                  child: TwoPhotos(
+                    mine: _picture(other),
+                    theirs: _picture(page.photo),
+                    onChosen: ({required isMine}) {
+                      HapticFeedback.selectionClick();
+                      _book.choosePhoto(_at, takesOther: isMine);
+                    },
+                  ),
+                ),
         ),
         _Group(
           title: '속지',
@@ -266,6 +291,12 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
       ],
     );
   });
+
+  /// Null until the photo is there, which may still be on its way.
+  Widget? _picture(String? hash) {
+    final photo = hash == null ? null : _book.photos.find(hash);
+    return photo == null ? null : OwnImage(photo, fit: BoxFit.cover);
+  }
 
   void _choose(String field, String? value) {
     HapticFeedback.selectionClick();

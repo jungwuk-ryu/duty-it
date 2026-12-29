@@ -17,31 +17,33 @@ class SmallPage extends StatelessWidget {
     super.key,
     required this.roster,
     required this.now,
-    required this.onTap,
+    this.onTap,
   });
 
   final DiaryPage page;
   final DutyRoster roster;
   final DateTime now;
-  final VoidCallback onTap;
+
+  /// Opens it. One that only shows how it looks is as wide as it is given room.
+  final VoidCallback? onTap;
 
   static const _size = Size(128, 146);
 
   /// How far what stands on a page reaches over its edge.
-  static const _over = 23.0;
+  static const over = 23.0;
 
   /// The largest its text gets: a row of pages is to stay one.
-  static const _mostScale = 1.4;
+  static const mostScale = 1.4;
 
   static double _scaleOf(BuildContext context) =>
-      (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, _mostScale);
+      (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, mostScale);
 
   static double widthOf(BuildContext context) =>
       _size.width * _scaleOf(context);
 
   /// Together with what stands on it.
   static double heightOf(BuildContext context) =>
-      _size.height * _scaleOf(context) + _over;
+      _size.height * _scaleOf(context) + over;
 
   @override
   Widget build(BuildContext context) {
@@ -50,12 +52,12 @@ class SmallPage extends StatelessWidget {
     final hasWords = page.gist.isNotEmpty;
     final gist = DiaryWords.gist(page);
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: _mostScale,
+      maxScaleFactor: mostScale,
       child: SizedBox(
-        width: widthOf(context),
+        width: onTap == null ? null : widthOf(context),
         height: heightOf(context),
         child: Semantics(
-          button: true,
+          button: onTap != null,
           label: [
             title,
             if (page.mood case final mood?) '기분 ${mood.label}',
@@ -66,7 +68,7 @@ class SmallPage extends StatelessWidget {
           child: Stack(
             children: [
               Positioned.fill(
-                top: _over,
+                top: over,
                 child: DecoratedBox(
                   decoration: look.paper,
                   child: Material(
@@ -106,7 +108,7 @@ class SmallPage extends StatelessWidget {
                 top: 0,
                 width: 30,
                 // Its feet are a little below the edge.
-                height: _over + 4,
+                height: over + 4,
                 child: IgnorePointer(
                   child: DiaryItem(
                     page,

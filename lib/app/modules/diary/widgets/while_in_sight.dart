@@ -6,16 +6,21 @@ import 'package:get/get.dart';
 /// of what an app looked like when it was left, for everybody to see who looks
 /// for another one.
 class WhileInSight extends StatelessWidget {
-  const WhileInSight({super.key, required this.child});
+  const WhileInSight({super.key, required this.child, this.isSecret = true});
 
   final Widget child;
+
+  /// Whether it has anything to hide just now.
+  final bool isSecret;
 
   @override
   Widget build(BuildContext context) => switch (DiaryLock.current) {
     null => child,
     final lock => Obx(
-      () =>
-          Visibility.maintain(visible: !lock.isOutOfSight.value, child: child),
+      () => Visibility.maintain(
+        visible: !lock.isOutOfSight.value || !isSecret,
+        child: child,
+      ),
     ),
   };
 }

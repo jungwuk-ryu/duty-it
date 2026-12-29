@@ -17,7 +17,9 @@ class WideButton extends StatelessWidget {
 
   /// Said in place of the [label], where that leaves open what it is about.
   final String? spoken;
-  final VoidCallback onTap;
+
+  /// Null while it cannot be done.
+  final VoidCallback? onTap;
   final bool isMain;
 
   @override

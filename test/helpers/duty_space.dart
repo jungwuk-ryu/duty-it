@@ -19,9 +19,11 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
+import 'package:duty_it/app/services/diary/diary_account.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_photos.dart';
+import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/diary/phone_lock.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -36,6 +38,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import 'diary_keys.dart';
 import 'duty_account.dart';
 import 'duty_rosters.dart';
 import 'fake_app_settings.dart';
@@ -47,6 +50,7 @@ import 'job_line.dart';
 import 'memory_box.dart';
 import 'own_pictures.dart';
 import 'plus_line.dart';
+import 'vault_line.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
 class FakePhoneCalendar extends GetxService implements CalendarService {
@@ -198,6 +202,11 @@ class DutySpaceFixture {
   /// There for one opened with a phone that locks it, too.
   late final DiaryLock diaryLock;
 
+  /// There for one opened with a line to the accounts' locked diaries, with
+  /// what the phone keeps of its key.
+  late final DiaryVault vault;
+  final safe = FakeSafe();
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -216,6 +225,14 @@ class DutySpaceFixture {
     _auth.isIn = true;
   }
 
+  /// The same for one with a diary.
+  void signInWithDiary(VaultLine line) {
+    line
+      ..uid = 'A'
+      ..signIns.add('A');
+    _auth.isIn = true;
+  }
+
   /// Why the server is silent, for whoever looks.
   ServerOutage outage = const ServerOutage.offline();
 
@@ -223,7 +240,7 @@ class DutySpaceFixture {
   /// With [account] the phone is signed in there, with [friends] it has the line
   /// to a server that knows of friends, with [jobs] to one of postings, and with
   /// [plus] to one that takes items made of photos, whose [pictures] it keeps.
-  /// A [diary] keeps its photos there.
+  /// A [diary] keeps its photos there, and goes to the account over a [vault].
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
@@ -236,6 +253,7 @@ class DutySpaceFixture {
     PictureFiles? pictures,
     PictureFiles? diary,
     PhoneLock? phoneLock,
+    VaultLine? vault,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -318,10 +336,13 @@ class DutySpaceFixture {
       ),
     );
     if (diary != null) {
+      final diaryBox = LocalBox.open(
+        LocalBox.storageFactory(DiaryBook.boxName),
+      );
       fixture.diary = Get.put(
         DiaryBook(
           store: fixture.store,
-          box: LocalBox.open(LocalBox.storageFactory(DiaryBook.boxName)),
+          box: diaryBox,
           photos: DiaryPhotos(files: diary),
           now: clock,
         ),
@@ -335,6 +356,30 @@ class DutySpaceFixture {
             now: clock,
           ),
         );
+      }
+      if (vault != null) {
+        if (account == null) Get.put<ApiClient>(vault);
+        fixture._auth.isIn = vault.uid != null;
+        fixture.vault = Get.put(
+          DiaryVault(
+            book: fixture.diary,
+            account: DiaryAccount(
+              api: vault,
+              currentUid: () => vault.uid,
+              files: vault.files,
+            ),
+            serverKeeps: () => vault.keepsDiaries,
+            currentUid: () => vault.uid,
+            authChanges: vault.signIns.stream,
+            box: diaryBox,
+            safe: fixture.safe,
+            locker: QuickLocker(),
+            appVersion: () async => '1',
+            now: clock,
+            random: Random(1),
+          ),
+        );
+        await fixture.vault.check();
       }
       // Its pages are read.
       for (var i = 0; i < 50; i++) {

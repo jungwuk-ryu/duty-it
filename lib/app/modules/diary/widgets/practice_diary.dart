@@ -8,6 +8,8 @@ import 'package:duty_it/app/modules/diary/widgets/diary_lock_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_shelf.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
+import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_row.dart';
+import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
@@ -15,6 +17,7 @@ import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
+import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +51,10 @@ class PracticeDiary extends StatelessWidget {
         final pages = book.pagesOf(DiaryRole.student);
         final lock = DiaryLock.current;
         final isLocked = lock != null && lock.isLocked;
+        final vault = DiaryVault.current;
+        final waiting = vault?.status.value == DiaryVaultStatus.closed
+            ? vault!.unseen.value
+            : 0;
         void open(DiaryDay at) => unawaited(DiaryPageSheet.show(context, at));
         return DutyCardFrame(
           padding: EdgeInsets.zero,
@@ -62,6 +69,13 @@ class PracticeDiary extends StatelessWidget {
                 now: now,
                 onOpen: open,
                 lock: isLocked ? lock : null,
+                sealed: waiting == 0
+                    ? null
+                    : (
+                        count: waiting,
+                        onOpen: () =>
+                            unawaited(DiaryVaultSheet.show(context, vault!)),
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -75,6 +89,10 @@ class PracticeDiary extends StatelessWidget {
                   ),
                 ),
               ),
+              if (vault != null && vault.isOffered) ...[
+                const DiaryDivider(),
+                DiaryVaultRow(vault),
+              ],
               if (lock != null) ...[const DiaryDivider(), DiaryLockRow(lock)],
             ],
           ),

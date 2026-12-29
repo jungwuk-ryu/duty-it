@@ -28,6 +28,7 @@ class DiaryShelf extends StatelessWidget {
     required this.now,
     required this.onOpen,
     this.lock,
+    this.sealed,
   });
 
   final DiaryRole role;
@@ -42,12 +43,25 @@ class DiaryShelf extends StatelessWidget {
   /// What keeps the pages closed. Null while they lie open.
   final DiaryLock? lock;
 
+  /// More pages in the account, which this device needs the password for.
+  final ({int count, VoidCallback onOpen})? sealed;
+
   static const _margin = 16.0;
 
   @override
   Widget build(BuildContext context) {
     final isNight = Theme.of(context).brightness == Brightness.dark;
     final inks = PaperInks.on(PlainPaper.grid, isNight: isNight);
+    final locked = switch ((lock, sealed)) {
+      (final lock?, _) => (
+        count: pages.length,
+        onOpen: () => unawaited(lock.open()),
+      ),
+      (_, final sealed?) when pages.isEmpty => sealed,
+      _ => null,
+    };
+    final sealedBeside = locked == null ? sealed : null;
+    final before = sealedBeside == null ? 0 : 1;
     return CustomPaint(
       painter: PaperPainter(PlainPaper.grid, isNight: isNight),
       child: Padding(
@@ -76,11 +90,11 @@ class DiaryShelf extends StatelessWidget {
               child: _Sum(
                 role,
                 pages: pages,
-                isLocked: lock != null,
+                locked: locked?.count,
                 inks: inks,
               ),
             ),
-            if (pages.isEmpty)
+            if (pages.isEmpty && locked == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(_margin, 4, _margin, 6),
                 child: Text(
@@ -100,8 +114,11 @@ class DiaryShelf extends StatelessWidget {
                 height: SmallPage.heightOf(context) + 24,
                 child: AnimatedSwitcher(
                   duration: DuoMotion.durationOf(context),
-                  child: switch (lock) {
-                    final lock? => _Locked(lock, count: pages.length),
+                  child: switch (locked) {
+                    (:final count, :final onOpen) => _Locked(
+                      count: count,
+                      onOpen: onOpen,
+                    ),
                     null => WhileInSight(
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
@@ -111,15 +128,24 @@ class DiaryShelf extends StatelessWidget {
                           _margin,
                           14,
                         ),
-                        itemCount: pages.length,
+                        itemCount: before + pages.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 10),
-                        itemBuilder: (_, index) => SmallPage(
-                          pages[index],
-                          key: ValueKey(pages[index].at),
-                          roster: roster,
-                          now: now,
-                          onTap: () => onOpen(pages[index].at),
-                        ),
+                        itemBuilder: (_, index) {
+                          if (index < before) {
+                            return SealedPage(
+                              count: sealedBeside!.count,
+                              onTap: sealedBeside.onOpen,
+                            );
+                          }
+                          final page = pages[index - before];
+                          return SmallPage(
+                            page,
+                            key: ValueKey(page.at),
+                            roster: roster,
+                            now: now,
+                            onTap: () => onOpen(page.at),
+                          );
+                        },
                       ),
                     ),
                   },
@@ -134,17 +160,17 @@ class DiaryShelf extends StatelessWidget {
 
 /// In place of the pages while they are locked. The whole of it opens them.
 class _Locked extends StatelessWidget {
-  const _Locked(this.lock, {required this.count});
+  const _Locked({required this.count, required this.onOpen});
 
-  final DiaryLock lock;
   final int count;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: '잠긴 일지 $count장 열기',
     child: Pressable(
-      onTap: () => unawaited(lock.open()),
+      onTap: onOpen,
       child: const Center(
         child: FittedBox(fit: BoxFit.scaleDown, child: LockedPages()),
       ),
@@ -157,17 +183,20 @@ class _Sum extends StatelessWidget {
   const _Sum(
     this.role, {
     required this.pages,
-    required this.isLocked,
+    required this.locked,
     required this.inks,
   });
 
   final DiaryRole role;
   final List<DiaryPage> pages;
-  final bool isLocked;
+
+  /// How many there are, where nothing else can be told of them.
+  final int? locked;
   final PaperInks inks;
 
   @override
   Widget build(BuildContext context) {
+    final locked = this.locked;
     final learned = pages
         .where((page) => page.answerTo(DiaryQuestion.learned).trim().isNotEmpty)
         .length;
@@ -177,14 +206,14 @@ class _Sum extends StatelessWidget {
     );
     return Text.rich(
       TextSpan(
-        children: pages.isEmpty
-            ? const [TextSpan(text: '아직 쓴 날이 없어요')]
-            : isLocked
+        children: locked != null
             ? [
                 const TextSpan(text: '잠긴 일지 '),
-                number(pages.length),
+                number(locked),
                 const TextSpan(text: '장'),
               ]
+            : pages.isEmpty
+            ? const [TextSpan(text: '아직 쓴 날이 없어요')]
             : [
                 const TextSpan(text: '쓴 날 '),
                 number(pages.length),
