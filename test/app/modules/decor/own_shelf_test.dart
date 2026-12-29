@@ -1,0 +1,292 @@
+import 'dart:async';
+
+import 'package:duty_it/app/core/decor/decor_item.dart';
+import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/main/widgets/calendar_tray.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import '../../../helpers/decor_space.dart';
+import '../../../helpers/duty_space.dart';
+import '../../../helpers/memory_box.dart';
+import '../../../helpers/own_pictures.dart';
+import '../../../helpers/plus_line.dart';
+import '../../../helpers/shown_text.dart';
+
+void main() {
+  setUp(() => LocalBox.storageFactory = (_) => MemoryStorage());
+  tearDown(closeDutySpace);
+
+  DateTime day(int of) => DateTime.utc(2026, 12, of);
+
+  /// The one after the other, a minute apart.
+  Future<List<String>> make(DutySpaceFixture duty, List<String> names) async {
+    final ids = <String>[];
+    for (final (index, name) in names.indexed) {
+      duty.now = duty.now.add(const Duration(minutes: 1));
+      ids.add(
+        await duty.decorBook.addItem(
+          ownPicture(0x203010 * (index + 1)),
+          name: name,
+          look: OwnLook.photo,
+        ),
+      );
+    }
+    return ids;
+  }
+
+  /// The calendar with a server that takes [items], or none.
+  Future<({DutySpaceFixture duty, List<String> ids})> open(
+    WidgetTester tester, {
+    List<String> items = const [],
+    PlusLine? plus,
+    bool isOffered = true,
+    Size size = const Size(390, 844),
+  }) async {
+    late DutySpaceFixture duty;
+    late List<String> ids;
+    await tester.runAsync(() async {
+      duty = await openDecorated(
+        plus: isOffered ? plus ?? PlusLine() : null,
+        pictures: MemoryPictures(),
+      );
+      ids = await make(duty, items);
+    });
+    await pumpDutyPage(
+      tester,
+      const Scaffold(
+        extendBody: true,
+        body: DutyCalendarView(),
+        bottomNavigationBar: CalendarTraySwitcher(child: SizedBox(height: 60)),
+      ),
+      size: size,
+      routes: [
+        GetPage<void>(
+          name: Routes.OWN_ITEM,
+          page: () => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                (Get.arguments as OwnItemVisit).made = ids.first;
+                Get.back<void>();
+              },
+              child: const Text('소품 만들기 화면'),
+            ),
+          ),
+        ),
+      ],
+    );
+    return (duty: duty, ids: ids);
+  }
+
+  Finder inTray(Finder finder) =>
+      find.descendant(of: find.byType(DecorTray), matching: finder);
+
+  Finder cellOf(Pattern label) => inTray(
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is TrayCell && label.matchAsPrefix(widget.label) != null,
+    ),
+  );
+
+  List<String> shelf(WidgetTester tester) => [
+    for (final cell in tester.widgetList<ItemCell>(
+      inTray(find.byType(ItemCell)),
+    ))
+      cell.item.name,
+  ];
+
+  Future<void> tap(WidgetTester tester, Finder target) async {
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('has no place where the server knows nothing of it', (
+    tester,
+  ) async {
+    final (:duty, ids: _) = await open(tester, isOffered: false);
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    expect(inTray(find.text('추천')), findsOneWidget);
+    expect(inTray(find.text('내 소품')), findsNothing);
+  });
+
+  testWidgets('leads to the first one, which stands on the day then', (
+    tester,
+  ) async {
+    final (:duty, :ids) = await open(tester, items: ['보리']);
+    // As if it were only made on the page.
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, cellOf('사진으로 내 소품 만들기, 5칸 중 1칸 씀'));
+    await tap(tester, find.text('소품 만들기 화면'));
+    expect(duty.decorBook.decor.value.items[day(21)], ids.single);
+    expect(inTray(findText('만든 소품을 놓았어요')), findsOneWidget);
+    expect(duty.decor.pack.value, DecorPack.own);
+    expect(tester.widget<TrayCell>(cellOf('보리')).isOn, isTrue);
+
+    // Where something stands already, that stays.
+    duty.decor.choose(day(10));
+    await tester.pumpAndSettle();
+    await tap(tester, cellOf('사진으로 내 소품 만들기'));
+    await tap(tester, find.text('소품 만들기 화면'));
+    expect(duty.decorBook.decor.value.items[day(10)], DecorItem.kong.id);
+    expect(inTray(findText('저장했어요. 놓을 날을 눌러요')), findsOneWidget);
+  });
+
+  testWidgets('shows the newest first, and what is still free', (tester) async {
+    final (:duty, ids: _) = await open(tester, items: ['보리', '컵', '기타']);
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    expect(shelf(tester), ['기타', '컵', '보리']);
+    expect(
+      inTray(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is DashedOutlinePainter,
+        ),
+      ),
+      findsNWidgets(2),
+    );
+    await tap(tester, cellOf('기타'));
+    expect(duty.decor.item?.name, '기타');
+    expect(inTray(findText('내가 만든 소품')), findsOneWidget);
+    // Only while nothing is chosen there is room for it.
+    expect(inTray(find.text('관리')), findsNothing);
+    await tap(tester, inTray(find.text('치우기')));
+    expect(inTray(find.text('관리')), findsOneWidget);
+  });
+
+  testWidgets('more places than fit are only counted', (tester) async {
+    final (:duty, ids: _) = await open(
+      tester,
+      items: ['보리'],
+      plus: PlusLine()..answers[PlusLine.minePath] = PlusLine.paying,
+    );
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    expect(inTray(find.text('1/20')), findsOneWidget);
+    expect(
+      inTray(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is DashedOutlinePainter,
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('one is thrown away only when that is said twice', (
+    tester,
+  ) async {
+    final (:duty, :ids) = await open(tester, items: ['보리', '컵']);
+    duty.decorBook
+      ..putItem(day(18), ids.first)
+      ..putItem(day(25), ids.first);
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('관리')));
+    expect(find.text('2/5칸 · 계정에 보관해요'), findsOneWidget);
+    expect(find.text('사진 그대로 · 2곳에 놓음'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('보리 지우기'));
+    expect(find.text('‘보리’를 지울까요?'), findsOneWidget);
+    expect(find.text('놓은 2곳에서도 치워져요. 되돌릴 수 없어요'), findsOneWidget);
+    await tap(tester, find.text('두기'));
+    expect(duty.decorBook.decor.value.own, hasLength(2));
+    await tap(tester, find.byTooltip('보리 지우기'));
+    await tap(tester, find.text('지우기'));
+    expect(duty.decorBook.decor.value.own.keys, [ids.last]);
+    expect(duty.decorBook.decor.value.items[day(18)], isNull);
+    expect(find.text('1/5칸 · 계정에 보관해요'), findsOneWidget);
+    // Nothing leads back to it.
+    expect(duty.decorBook.canUndo, isFalse);
+
+    await tap(tester, find.byTooltip('컵 지우기'));
+    await tap(tester, find.text('지우기'));
+    expect(findText('아직 만든 소품이 없어요'), findsOneWidget);
+    await tap(tester, find.text('사진으로 만들기'));
+    expect(find.byType(OwnItemsSheet), findsNothing);
+    expect(find.text('소품 만들기 화면'), findsOneWidget);
+  });
+
+  testWidgets('the newest is offered on the sheet of a day', (tester) async {
+    final (:duty, :ids) = await open(
+      tester,
+      items: ['보리', '컵'],
+      size: const Size(390, 1200),
+    );
+    unawaited(
+      DutyDaySheet.show(tester.element(find.byType(DutyCalendarView)), day(21)),
+    );
+    await tester.pumpAndSettle();
+    final cells = find.descendant(
+      of: find.byType(DutyDaySheet),
+      matching: find.byType(ItemCell),
+    );
+    List<String> names() => [
+      for (final cell in tester.widgetList<ItemCell>(cells)) cell.item.name,
+    ];
+    expect(names(), hasLength(3));
+    expect(names().last, '컵');
+    await tap(tester, cells.last);
+    expect(duty.decorBook.decor.value.items[day(21)], ids.last);
+    // Another one takes the place where it stands.
+    duty.decorBook.putItem(day(21), ids.first);
+    await tester.pumpAndSettle();
+    expect(names().last, '보리');
+  });
+
+  testWidgets('stays in reach while the server is silent', (tester) async {
+    final (:duty, ids: _) = await open(tester, items: ['보리'], isOffered: false);
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    expect(shelf(tester), ['보리']);
+    // Nobody knows how many there are places for.
+    expect(cellOf('사진으로 내 소품 만들기'), findsOneWidget);
+    expect(inTray(find.textContaining('/')), findsNothing);
+  });
+
+  testWidgets('one whose picture is still to come has its place', (
+    tester,
+  ) async {
+    final (:duty, ids: _) = await open(tester);
+    duty.store.edit((records) {
+      records.create(DutyCollection.myItems, 'myAbCdEf12', {
+        'name': '기타',
+        'look': 'ph',
+        'image': 'f' * 64,
+        'madeAt': 1,
+      });
+      return true;
+    });
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    expect(shelf(tester), ['기타']);
+    expect(
+      find.descendant(
+        of: cellOf('기타'),
+        matching: find.byIcon(Icons.image_outlined),
+      ),
+      findsOneWidget,
+    );
+  });
+}

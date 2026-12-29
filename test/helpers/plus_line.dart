@@ -1,0 +1,68 @@
+import 'dart:async';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:get/get.dart';
+
+import 'duty_account.dart';
+
+/// The line to a server that knows what an account may use.
+class PlusLine extends GetxService implements ApiClient {
+  PlusLine({this.uid = 'A'});
+
+  /// The account that is signed in; null for a guest.
+  String? uid;
+  final signIns = StreamController<String?>.broadcast();
+
+  static const plansPath = '/v1/plus/plans';
+  static const minePath = '/v1/plus';
+
+  static const plans = {
+    'free': {'itemSlots': 5, 'dailyQuestions': 30},
+    'plus': {'itemSlots': 20, 'dailyQuestions': 60},
+    'products': [
+      {'store': 'APPLE', 'productId': 'duit_plus_monthly'},
+      {'store': 'HUAWEI', 'productId': 'duit_plus_monthly'},
+    ],
+  };
+  static const free = {
+    'plus': false,
+    'itemSlots': 5,
+    'dailyQuestions': 30,
+    'subscription': null,
+  };
+  static const paying = {
+    'plus': true,
+    'itemSlots': 20,
+    'dailyQuestions': 60,
+    'subscription': {
+      'store': 'APPLE',
+      'status': 'ACTIVE',
+      'autoRenews': true,
+      'expiresAt': '2027-01-08T09:30:00',
+    },
+  };
+
+  /// By path; a number is the status of a failure.
+  final answers = <String, Object>{plansPath: plans, minePath: free};
+  final asked = <String>[];
+  Completer<void>? holdsBack;
+
+  @override
+  Future<RequestResult<T>> ask<T>(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    required T Function(Object? answer) read,
+  }) async {
+    asked.add(path);
+    final answer = answers[path];
+    await holdsBack?.future;
+    return answer is int
+        ? FakeDutyApi.fail(answer)
+        : RequestSuccess(read(answer));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

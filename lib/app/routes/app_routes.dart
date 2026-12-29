@@ -14,6 +14,7 @@ abstract class Routes {
   static const JOB_DETAIL = _Paths.JOB_DETAIL;
   static const DUTY_IMPORT = _Paths.DUTY_IMPORT;
   static const WARD_UPLOAD = _Paths.WARD_UPLOAD;
+  static const OWN_ITEM = _Paths.OWN_ITEM;
   static const FRIENDS = _Paths.FRIENDS;
   static const SETTINGS = _Paths.SETTINGS;
   static const NOTIFICATION_SETTINGS = _Paths.NOTIFICATION_SETTINGS;
@@ -39,6 +40,7 @@ abstract class _Paths {
   static const JOB_DETAIL = '/job-detail';
   static const DUTY_IMPORT = '/duty-import';
   static const WARD_UPLOAD = '/ward-upload';
+  static const OWN_ITEM = '/own-item';
   static const FRIENDS = '/friends';
   static const SETTINGS = '/settings';
   static const NOTIFICATION_SETTINGS = '/notification-settings';

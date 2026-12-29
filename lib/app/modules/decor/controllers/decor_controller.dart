@@ -21,6 +21,7 @@ import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -275,6 +276,27 @@ class DecorController extends GetxController {
     isClean.value = false;
     HapticFeedback.selectionClick();
     book.putItem(day, decor.items[day] == next.id ? null : next.id);
+  }
+
+  /// Whether there is a place for items made of photos: where the server has
+  /// one for them, or where some are here already.
+  bool get offersOwnItems =>
+      PlusService.current?.plans.value != null || decor.own.isNotEmpty;
+
+  /// Has the item [id], made just now, stand on the day. One that is there
+  /// already stays, and another day is to be picked.
+  void takeOwnItem(String id) {
+    final item = decor.own[id];
+    if (item == null) return;
+    if (!isOn.value) start();
+    tool.value = DecorTool.item;
+    pack.value = DecorPack.own;
+    if (this.item == null) {
+      putItem(item);
+      news.value = '만든 소품을 놓았어요';
+    } else {
+      news.value = '저장했어요. 놓을 날을 눌러요';
+    }
   }
 
   bool canMoveItem(int days) => isInMonth(DutyRoster.dayAfter(day, days));

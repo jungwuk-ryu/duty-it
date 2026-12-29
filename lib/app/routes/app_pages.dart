@@ -7,6 +7,8 @@ import '../modules/assistant/views/assistant_memory_view.dart';
 import '../modules/assistant/views/assistant_view.dart';
 import '../modules/company/bindings/company_search_binding.dart';
 import '../modules/company/views/company_search_view.dart';
+import '../modules/decor/bindings/own_item_binding.dart';
+import '../modules/decor/views/own_item_view.dart';
 import '../modules/duty/bindings/duty_import_binding.dart';
 import '../modules/duty/bindings/ward_upload_binding.dart';
 import '../modules/duty/views/duty_import_view.dart';
@@ -94,6 +96,11 @@ class AppPages {
           name: _Paths.WARD_UPLOAD,
           page: () => const WardUploadView(),
           binding: WardUploadBinding(),
+        ),
+        GetPage(
+          name: _Paths.OWN_ITEM,
+          page: () => const OwnItemView(),
+          binding: OwnItemBinding(),
         ),
         GetPage(name: _Paths.FRIENDS, page: () => const FriendListView()),
         GetPage(

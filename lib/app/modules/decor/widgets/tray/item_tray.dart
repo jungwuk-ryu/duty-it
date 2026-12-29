@@ -1,9 +1,16 @@
+import 'dart:async';
+
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_ideas.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -13,29 +20,46 @@ class ItemTray extends StatelessWidget {
 
   final DecorController decor;
 
+  /// So many are shown one by one.
+  static const _fewSlots = 5;
+
   String _reasonOf(DecorItem item, List<DecorIdea> ideas) {
     for (final idea in ideas) {
       if (idea.item == item) return idea.reason;
     }
-    if (item case PackItem(isLiving: false)) return item.pack.label;
-    return decor.isNurse ? '근무가 바뀌면 모습도 바뀌어요' : '일정에 따라 모습이 바뀌어요';
+    return switch (item) {
+      OwnItem() => '내가 만든 소품',
+      PackItem(isLiving: false) => item.pack.label,
+      PackItem() => decor.isNurse ? '근무가 바뀌면 모습도 바뀌어요' : '일정에 따라 모습이 바뀌어요',
+    };
   }
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final day = decor.day;
-    final pack = decor.pack.value;
+    final offersOwn = decor.offersOwnItems;
+    final pack = switch (decor.pack.value) {
+      DecorPack.own when !offersOwn => null,
+      final pack => pack,
+    };
     final chosen = decor.item;
     final pose = decor.poseOn(day);
     final ideas = decor.ideas.on(day);
-    final items = pack == null ? DecorIdeas.offered(ideas) : DecorItem.of(pack);
+    final items = pack == null
+        ? DecorIdeas.offered(ideas)
+        : decor.decor.itemsIn(pack);
+    final slots = PlusService.current?.itemSlots;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TrayRow(
           label: '소품 묶음',
           children: [
-            for (final each in [null, ...DecorPack.values])
+            for (final each in [
+              null,
+              for (final pack in DecorPack.values)
+                if (pack != DecorPack.own || offersOwn) pack,
+            ])
               TrayChip(
                 label: each?.shortLabel ?? '추천',
                 isOn: each == pack,
@@ -47,6 +71,8 @@ class ItemTray extends StatelessWidget {
           key: ValueKey(pack),
           label: pack?.label ?? '추천 소품',
           children: [
+            if (pack == DecorPack.own)
+              _MakeCell(count: items.length, slots: slots),
             for (final item in items)
               ItemCell(
                 item,
@@ -54,6 +80,8 @@ class ItemTray extends StatelessWidget {
                 isOn: item == chosen,
                 onTap: () => decor.putItem(item),
               ),
+            if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
+              for (var i = items.length; i < slots; i++) const _FreePlace(),
           ],
         ),
         if (chosen != null)
@@ -81,10 +109,78 @@ class ItemTray extends StatelessWidget {
               ),
               TrayAction(label: '이달 추천 한 번에', onTap: decor.putIdeas),
             ],
+          )
+        else if (pack == DecorPack.own)
+          TrayLine(
+            children: [
+              Expanded(
+                child: TrayNote(items.isEmpty ? '사진 속 물건으로 만들어요' : '계정에 보관해요'),
+              ),
+              if (items.isNotEmpty)
+                TrayAction(
+                  label: '관리',
+                  onTap: () => unawaited(
+                    OwnItemsSheet.show(Navigator.of(context).context),
+                  ),
+                ),
+            ],
           ),
       ],
     );
   });
+}
+
+/// Leads to a new item out of a photo.
+class _MakeCell extends StatelessWidget {
+  const _MakeCell({required this.count, required this.slots});
+
+  final int count;
+
+  /// How many there is room for; null while nobody knows.
+  final int? slots;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final slots = this.slots;
+    return TrayCell(
+      label:
+          '사진으로 내 소품 만들기'
+          '${slots == null ? '' : ', $slots칸 중 $count칸 씀'}',
+      isOn: false,
+      onTap: () => unawaited(makeOwnItem()),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add_rounded, size: 24, color: colors.text),
+          if (slots != null)
+            Text(
+              '$count/$slots',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: colors.secondaryText,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where another item of one's own may stand.
+class _FreePlace extends StatelessWidget {
+  const _FreePlace();
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 58,
+    child: CustomPaint(
+      painter: DashedOutlinePainter(color: context.colors.border, radius: 18),
+    ),
+  );
 }
 
 /// An item to choose, standing in its cell as it would on the day.
@@ -107,21 +203,6 @@ class ItemCell extends StatelessWidget {
     label: item.name,
     isOn: isOn,
     onTap: onTap,
-    child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: ItemPicture(
-          item,
-          pose: pose,
-          unit: ItemPicture.unitFor(
-            item.shape(pose),
-            width: 46,
-            height: 43,
-            most: 23,
-          ),
-        ),
-      ),
-    ),
+    child: ItemInCell(item, pose: pose, room: const Size(46, 43)),
   );
 }

@@ -29,6 +29,9 @@ class FakePicker implements PicturePicker {
   int asked = 0;
   int taken = 0;
 
+  /// What each of the pictures holds, where that matters.
+  Uint8List? file;
+
   /// How many could be picked the last time.
   int? most;
   bool forgot = false;
@@ -53,7 +56,7 @@ class FakePicker implements PicturePicker {
     final count = picks[asked++];
     return [
       for (var index = 0; index < count; index++)
-        () async => Uint8List.fromList([index]),
+        () async => file ?? Uint8List.fromList([index]),
     ];
   }
 

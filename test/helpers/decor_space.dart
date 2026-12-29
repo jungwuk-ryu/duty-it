@@ -1,9 +1,11 @@
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/services/pictures/picture_files.dart';
 
 import 'duty_rosters.dart';
 import 'duty_space.dart';
+import 'plus_line.dart';
 
 /// December 2026: three nights from the seventh, a long break from the
 /// seventeenth.
@@ -16,9 +18,13 @@ const _december =
 Future<DutySpaceFixture> openDecorated({
   DutyRole? role = DutyRole.nurse,
   bool isBare = false,
+  PlusLine? plus,
+  PictureFiles? pictures,
 }) async {
   final duty = await DutySpaceFixture.open(
     ids: role == DutyRole.nurse ? _december : '',
+    plus: plus,
+    pictures: pictures,
   );
   duty.store.saveSettings(DutySpaceSettings(role: role));
   if (isBare) return duty;

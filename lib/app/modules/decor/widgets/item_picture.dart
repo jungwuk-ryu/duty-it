@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:flutter/material.dart';
 
@@ -63,6 +64,47 @@ class ItemPicture extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An item at the foot of the cell it is chosen from, as large as [room] lets
+/// it be and never larger than [most].
+class ItemInCell extends StatelessWidget {
+  const ItemInCell(
+    this.item, {
+    super.key,
+    this.pose = ItemPose.day,
+    required this.room,
+    this.most = 23,
+  });
+
+  final DecorItem item;
+  final ItemPose pose;
+  final Size room;
+  final double most;
+
+  @override
+  Widget build(BuildContext context) => switch (item) {
+    // Its picture is still on the way to this phone.
+    OwnItem(picture: null) => Center(
+      child: Icon(Icons.image_outlined, size: 22, color: context.colors.muted),
+    ),
+    final item => Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: ItemPicture(
+          item,
+          pose: pose,
+          unit: ItemPicture.unitFor(
+            item.shape(pose),
+            width: room.width,
+            height: room.height,
+            most: most,
+          ),
+        ),
+      ),
+    ),
+  };
 }
 
 /// A picture somebody made of a photo. One of a few large pixels keeps them.

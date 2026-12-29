@@ -106,8 +106,16 @@ class _Items extends StatelessWidget {
     final colors = context.colors;
     final chosen = decor.itemOn(day);
     final offered = DecorIdeas.offered(ideas).take(_offered).toList();
-    // What stands there takes the last place, so that nothing else moves.
-    if (chosen != null && !offered.contains(chosen)) offered.last = chosen;
+    final newest = decor.decor.own.values
+        .where((item) => item.picture != null)
+        .firstOrNull;
+    // What stands there takes the last place, so that nothing else moves, or
+    // else what somebody made last.
+    if (chosen != null && !offered.contains(chosen)) {
+      offered.last = chosen;
+    } else if (newest != null && chosen != offered.last) {
+      offered.last = newest;
+    }
     final why = switch (DecorIdeas.reasonsOf(ideas)) {
       final reasons? => '이날에 맞춰 골랐어요: $reasons',
       null => null,

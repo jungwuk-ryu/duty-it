@@ -1,0 +1,102 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:duty_it/app/core/decor/item_maker.dart';
+import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/pictures/cut_mask.dart';
+import 'package:duty_it/app/core/pictures/outline_cut.dart';
+import 'package:duty_it/app/core/pictures/pixels.dart';
+import 'package:flutter/foundation.dart';
+
+/// A photo as the phone works with it, and as it is shown.
+typedef OpenPhoto = ({Pixels pixels, ui.Image image});
+
+/// A line around something on a photo, with its places in pixels of that.
+typedef Outline = List<(double x, double y)>;
+
+/// What is inside of an [Outline]: the thing in there, and all of it. Null
+/// where that is next to nothing.
+typedef Outlined = ({CutMask? thing, CutMask? all});
+
+/// Makes items of photos, and leaves the screen free while it does. The photo
+/// is worked on here and sent nowhere.
+class ItemWorkshop {
+  const ItemWorkshop();
+
+  /// How large a photo gets, across or down. More would not be seen on an
+  /// item.
+  static const _largest = 1024;
+
+  /// Opens [encoded], a photo as it was saved. Throws where it is none.
+  Future<OpenPhoto> open(Uint8List encoded) async {
+    final codec = await ui.instantiateImageCodecWithSize(
+      await ui.ImmutableBuffer.fromUint8List(encoded),
+      getTargetSize: (width, height) => width <= _largest && height <= _largest
+          ? const ui.TargetImageSize()
+          : width > height
+          ? const ui.TargetImageSize(width: _largest)
+          : const ui.TargetImageSize(height: _largest),
+    );
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    final data = await image.toByteData(
+      format: ui.ImageByteFormat.rawStraightRgba,
+    );
+    final pixels = Pixels(
+      data!.buffer.asUint8List(),
+      width: image.width,
+      height: image.height,
+    );
+    _putOnWhite(pixels);
+    return (pixels: pixels, image: image);
+  }
+
+  /// Behind a picture without a ground, such as a sticker, there is paper.
+  static void _putOnWhite(Pixels pixels) {
+    final bytes = pixels.bytes;
+    for (var at = 0; at < bytes.length; at += 4) {
+      final part = bytes[at + 3];
+      if (part == 255) continue;
+      for (var i = at; i < at + 3; i++) {
+        bytes[i] = 255 - (255 - bytes[i]) * part ~/ 255;
+      }
+      bytes[at + 3] = 255;
+    }
+  }
+
+  Future<Outlined> outline(Pixels photo, Outline line) => compute(
+    (line) => (
+      thing: OutlineCut.snapped(photo, line),
+      all: OutlineCut.drawn(line, width: photo.width, height: photo.height),
+    ),
+    line,
+    debugLabel: 'outline',
+  );
+
+  /// Null where nothing is left of the thing.
+  Future<MadeItem?> make(Pixels photo, CutMask mask, OwnLook look) => compute(
+    (look) => ItemMaker.make(photo, mask, look),
+    look,
+    debugLabel: 'item',
+  );
+
+  /// White wherever [mask] is, and see-through elsewhere, to draw with.
+  Future<ui.Image> stencil(CutMask mask) {
+    final CutMask(:parts, :width, :height) = mask;
+    // A see-through pixel holds only as much of its colour as can be seen.
+    final pixels = Uint32List(parts.length);
+    for (var i = 0; i < parts.length; i++) {
+      pixels[i] = parts[i] * 0x01010101;
+    }
+    final made = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      pixels.buffer.asUint8List(),
+      width,
+      height,
+      ui.PixelFormat.rgba8888,
+      made.complete,
+    );
+    return made.future;
+  }
+}

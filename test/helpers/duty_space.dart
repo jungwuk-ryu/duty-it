@@ -24,6 +24,9 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/pictures/picture_files.dart';
+import 'package:duty_it/app/services/pictures/private_pictures.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +40,8 @@ import 'fake_firebase_auth.dart';
 import 'fake_friend_server.dart';
 import 'friend_line.dart';
 import 'job_line.dart';
+import 'own_pictures.dart';
+import 'plus_line.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
 class FakePhoneCalendar extends GetxService implements CalendarService {
@@ -179,6 +184,9 @@ class DutySpaceFixture {
   late final DecorBook decorBook;
   late final DecorController decor;
 
+  /// There for a fixture opened with a line to what an account may use.
+  late final PlusService plus;
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -189,12 +197,21 @@ class DutySpaceFixture {
     _auth.isIn = true;
   }
 
+  /// The same for one who is to make items of photos.
+  void signInFor(PlusLine line) {
+    line
+      ..uid = 'A'
+      ..signIns.add('A');
+    _auth.isIn = true;
+  }
+
   /// Why the server is silent, for whoever looks.
   ServerOutage outage = const ServerOutage.offline();
 
   /// Opens the space at [now] for the roster [ids] stand for from [first] on.
   /// With [account] the phone is signed in there, with [friends] it has the line
-  /// to a server that knows of friends, and with [jobs] to one of postings.
+  /// to a server that knows of friends, with [jobs] to one of postings, and with
+  /// [plus] to one that takes items made of photos, whose [pictures] it keeps.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
@@ -203,6 +220,8 @@ class DutySpaceFixture {
     FakeDutyApi Function(DateTime Function() now)? account,
     FriendLine Function(DateTime Function() now)? friends,
     JobLine? jobs,
+    PlusLine? plus,
+    PictureFiles? pictures,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -255,7 +274,35 @@ class DutySpaceFixture {
         now: clock,
       ),
     );
-    fixture.decorBook = Get.put(DecorBook(store: fixture.store));
+    if (plus != null) {
+      fixture._auth.isIn = plus.uid != null;
+      fixture.plus = Get.put(
+        PlusService(
+          api: plus,
+          box: box,
+          isOffered: () => true,
+          currentUid: () => plus.uid,
+          authChanges: plus.signIns.stream,
+          now: clock,
+        ),
+      );
+      await fixture.plus.check();
+    }
+    fixture.decorBook = Get.put(
+      DecorBook(
+        store: fixture.store,
+        pictures: pictures == null
+            ? null
+            : Get.put(
+                PrivatePictures(
+                  files: pictures,
+                  line: FakePictureLine(account: null),
+                  now: clock,
+                ),
+              ),
+        now: clock,
+      ),
+    );
     fixture.space = Get.put(DutySpaceController(clock: clock));
     fixture.decor = Get.put(DecorController());
     if (friends != null) {

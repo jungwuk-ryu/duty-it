@@ -1,74 +1,18 @@
 import 'dart:async';
 
-import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/plus/plus.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 
-import '../../../helpers/duty_account.dart';
 import '../../../helpers/memory_box.dart';
-
-const _plans = {
-  'free': {'itemSlots': 5, 'dailyQuestions': 30},
-  'plus': {'itemSlots': 20, 'dailyQuestions': 60},
-  'products': [
-    {'store': 'APPLE', 'productId': 'duit_plus_monthly'},
-    {'store': 'HUAWEI', 'productId': 'duit_plus_monthly'},
-  ],
-};
-
-const _free = {
-  'plus': false,
-  'itemSlots': 5,
-  'dailyQuestions': 30,
-  'subscription': null,
-};
-
-const _paying = {
-  'plus': true,
-  'itemSlots': 20,
-  'dailyQuestions': 60,
-  'subscription': {
-    'store': 'APPLE',
-    'status': 'ACTIVE',
-    'autoRenews': true,
-    'expiresAt': '2027-01-08T09:30:00',
-  },
-};
-
-class _Api extends GetxService implements ApiClient {
-  /// By path; a number is the status of a failure.
-  final answers = <String, Object>{'/v1/plus/plans': _plans, '/v1/plus': _free};
-  final asked = <String>[];
-  Completer<void>? holdsBack;
-
-  @override
-  Future<RequestResult<T>> ask<T>(
-    String method,
-    String path, {
-    Object? body,
-    Map<String, String>? query,
-    required T Function(Object? answer) read,
-  }) async {
-    asked.add(path);
-    final answer = answers[path];
-    await holdsBack?.future;
-    return answer is int
-        ? FakeDutyApi.fail(answer)
-        : RequestSuccess(read(answer));
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../../helpers/plus_line.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late _Api api;
+  late PlusLine api;
   late MemoryStorage storage;
   late StreamController<String?> accounts;
   late DateTime now;
@@ -76,7 +20,7 @@ void main() {
   var isOffered = true;
 
   setUp(() {
-    api = _Api();
+    api = PlusLine();
     storage = MemoryStorage();
     accounts = StreamController.broadcast();
     now = DateTime(2026, 12, 8, 12);
@@ -118,7 +62,7 @@ void main() {
       PlusStore.apple: 'duit_plus_monthly',
     });
 
-    api.answers['/v1/plus'] = _paying;
+    api.answers[PlusLine.minePath] = PlusLine.paying;
     await service.check();
     expect(service.itemSlots, 20);
     final subscription = service.mine.value!.subscription!;
@@ -127,16 +71,16 @@ void main() {
   });
 
   test('has the last answer until there is another', () async {
-    api.answers['/v1/plus'] = _paying;
+    api.answers[PlusLine.minePath] = PlusLine.paying;
     await (await open()).check();
     await pumpEventQueue();
     api.answers
-      ..['/v1/plus/plans'] = 503
-      ..['/v1/plus'] = 503;
+      ..[PlusLine.plansPath] = 503
+      ..[PlusLine.minePath] = 503;
     final service = await open();
     expect(service.itemSlots, 20);
-    expect(service.mine.value, MyPlus.fromValue(_paying));
-    expect(service.plans.value, PlusPlans.fromValue(_plans));
+    expect(service.mine.value, MyPlus.fromValue(PlusLine.paying));
+    expect(service.plans.value, PlusPlans.fromValue(PlusLine.plans));
     await service.check();
     expect(service.itemSlots, 20);
 
@@ -151,10 +95,10 @@ void main() {
     uid = null;
     final service = await open();
     await service.check();
-    expect(api.asked, ['/v1/plus/plans']);
+    expect(api.asked, [PlusLine.plansPath]);
     expect(service.itemSlots, 5);
 
-    api.answers['/v1/plus'] = _paying;
+    api.answers[PlusLine.minePath] = PlusLine.paying;
     await signIn('A');
     expect(service.itemSlots, 20);
     await signIn(null);
@@ -166,10 +110,10 @@ void main() {
     final service = await open();
     api
       ..holdsBack = Completer()
-      ..answers['/v1/plus'] = _paying;
+      ..answers[PlusLine.minePath] = PlusLine.paying;
     final checking = service.check();
     await pumpEventQueue();
-    api.answers['/v1/plus'] = _free;
+    api.answers[PlusLine.minePath] = PlusLine.free;
     await signIn('B');
     api.holdsBack!.complete();
     api.holdsBack = null;
@@ -188,7 +132,7 @@ void main() {
     isOffered = true;
     await service.check();
     expect(service.plans.value, isNotNull);
-    api.answers['/v1/plus/plans'] = 404;
+    api.answers[PlusLine.plansPath] = 404;
     await service.check();
     expect(service.plans.value, isNull);
     await pumpEventQueue();
@@ -212,7 +156,7 @@ void main() {
   test('reads a subscription of a kind it does not know as none', () {
     PlusSubscription? of(Map<String, Object?> changes) =>
         PlusSubscription.fromValue({
-          ...(_paying['subscription']! as Map<String, Object?>),
+          ...(PlusLine.paying['subscription']! as Map<String, Object?>),
           ...changes,
         });
     expect(of({}), isNotNull);
