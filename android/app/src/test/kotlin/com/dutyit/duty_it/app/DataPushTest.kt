@@ -71,6 +71,13 @@ class DataPushTest {
     }
 
     @Test
+    fun knowsWhetherThisPhoneRings() {
+        assertEquals(true, DutyBox("""{"local/alarms":{"isOn":true,"isSettled":true}}""").ringsHere)
+        assertEquals(false, DutyBox("""{"local/alarms":{"isOn":false}}""").ringsHere)
+        assertEquals(false, DutyBox("{}").ringsHere)
+    }
+
+    @Test
     fun knowsWhomToCall() {
         fun push(type: String) = DataPush.read(
             travel + mapOf(

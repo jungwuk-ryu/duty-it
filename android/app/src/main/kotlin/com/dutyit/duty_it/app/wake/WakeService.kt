@@ -159,7 +159,7 @@ class WakeService : Service() {
         sound.stop()
         ringing = null
         tell()
-        if (tells && WakeCourier.send(applicationContext, ::leave)) showInFront(notices.off()) else leave()
+        if (tells && WakeCourier.send(applicationContext, onBack = ::leave)) showInFront(notices.off()) else leave()
     }
 
     private fun leave() {

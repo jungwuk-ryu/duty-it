@@ -41,7 +41,10 @@ internal class WakeBridge(
     fun attach(messenger: BinaryMessenger) {
         channel = MethodChannel(messenger, "com.dutyit.app/wake").also { it.setMethodCallHandler(this) }
         WakeService.watchers += watcher
-        if (isApp) app = this
+        if (isApp) {
+            app = this
+            WakeCourier.giveWay()
+        }
     }
 
     fun detach() {
@@ -189,7 +192,17 @@ internal class WakeBridge(
         /** Whether the app runs, which then sees to an answer by itself. */
         val isAppThere: Boolean get() = app != null
 
-        /** Has the app look whether they are up as far as the account knows. */
-        fun askApp() = app?.channel?.invokeMethod("awake", null) ?: Unit
+        /**
+         * Has the app, which is not to be seen, look what the account knows: whether they are
+         * `awake`, or what was changed for a `sync`.
+         */
+        fun askApp(what: String, onDone: () -> Unit = {}) {
+            val done = object : MethodChannel.Result {
+                override fun success(result: Any?) = onDone()
+                override fun error(code: String, message: String?, details: Any?) = onDone()
+                override fun notImplemented() = onDone()
+            }
+            app?.channel?.invokeMethod(what, null, done) ?: onDone()
+        }
     }
 }

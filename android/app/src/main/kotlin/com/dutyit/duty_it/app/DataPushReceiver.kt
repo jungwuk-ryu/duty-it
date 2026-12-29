@@ -13,8 +13,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.dutyit.app.wake.WakeCourier
+import com.dutyit.app.wake.WakeJob
 import com.dutyit.app.wake.WakeNudge
 import com.dutyit.app.widgets.child
+import com.dutyit.app.widgets.flag
 import com.dutyit.app.widgets.text
 import java.io.File
 import java.io.IOException
@@ -34,7 +36,10 @@ class DataPushReceiver : BroadcastReceiver() {
         // An alarm rings in the open app as well.
         if (push != null && WakeNudge.of(push)?.ring(context) == true) return
         if (isOnScreen(context)) return
-        if (texts["type"] == "awake") return WakeCourier.hear(context)
+        when (texts["type"]) {
+            "awake" -> return WakeCourier.hear(context)
+            "sync" -> return WakeJob.follow(context)
+        }
         if (push == null) return
         val kept = (push.application ?: push.request)?.let { DutyBox.read(context) }
         show(
@@ -177,6 +182,9 @@ internal data class DataPush(val title: String?, val body: String?, val data: Ma
 /** What the app keeps on the phone alone, and only it writes. */
 internal class DutyBox(text: String) {
     private val kept = JSONObject(text)
+
+    /** Whether somebody turned the alarms on for this very phone. */
+    val ringsHere: Boolean get() = kept.child("local/alarms")?.flag("isOn") == true
 
     /** What the results of a [posting] are looked up by. */
     fun examNumber(posting: String): String? {
