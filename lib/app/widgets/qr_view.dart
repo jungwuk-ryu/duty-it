@@ -20,9 +20,8 @@ class QrView extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: CustomPaint(
         size: Size.square(size),
-        painter: _QrPainter(
-          QrCode.of(text),
-          text: text,
+        painter: QrPainter(
+          text,
           pixelRatio: MediaQuery.devicePixelRatioOf(context),
         ),
       ),
@@ -30,8 +29,8 @@ class QrView extends StatelessWidget {
   );
 }
 
-class _QrPainter extends CustomPainter {
-  _QrPainter(this.code, {required this.text, required this.pixelRatio});
+class QrPainter extends CustomPainter {
+  QrPainter(this.text, {this.pixelRatio = 1}) : code = QrCode.of(text);
 
   final QrCode code;
   final String text;
@@ -43,7 +42,7 @@ class _QrPainter extends CustomPainter {
   /// The side of the squares in three of the corners.
   static const _corner = 7;
 
-  static const _ink = Color(0xFF17191F);
+  static const ink = Color(0xFF17191F);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -54,7 +53,7 @@ class _QrPainter extends CustomPainter {
     final start = (size.width - code.size * unit) / 2;
     canvas.translate(start, start);
     final paint = Paint()
-      ..color = _ink
+      ..color = ink
       ..isAntiAlias = false;
     final last = code.size - _corner;
     bool isCorner(int x, int y) =>
@@ -80,7 +79,7 @@ class _QrPainter extends CustomPainter {
   }
 
   void _drawCorner(Canvas canvas, Offset at, double unit) {
-    final paint = Paint()..color = _ink;
+    final paint = Paint()..color = ink;
     RRect square(double inset, double radius) => RRect.fromRectAndRadius(
       at + Offset(inset, inset) * unit & Size.square((7 - inset * 2) * unit),
       Radius.circular(radius * unit),
@@ -91,6 +90,6 @@ class _QrPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_QrPainter oldDelegate) =>
+  bool shouldRepaint(QrPainter oldDelegate) =>
       text != oldDelegate.text || pixelRatio != oldDelegate.pixelRatio;
 }
