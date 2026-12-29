@@ -428,7 +428,10 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                       foot: MediaQuery.viewPaddingOf(context).bottom + 18,
                     ),
                     if (!isWorkedOn)
-                      SliverToBoxAdapter(child: CardColumns(children: cards)),
+                      SliverToBoxAdapter(
+                        // Beside each other on an unfolded phone, too.
+                        child: CardColumns(least: 280, children: cards),
+                      ),
                   ] else
                     SliverToBoxAdapter(
                       child: AdaptiveContent(
