@@ -19,6 +19,8 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
+import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_photos.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -187,6 +189,9 @@ class DutySpaceFixture {
   /// There for a fixture opened with a line to what an account may use.
   late final PlusService plus;
 
+  /// There for a fixture opened with photos for a diary.
+  late final DiaryBook diary;
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -212,6 +217,7 @@ class DutySpaceFixture {
   /// With [account] the phone is signed in there, with [friends] it has the line
   /// to a server that knows of friends, with [jobs] to one of postings, and with
   /// [plus] to one that takes items made of photos, whose [pictures] it keeps.
+  /// A [diary] keeps its photos there.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
@@ -222,6 +228,7 @@ class DutySpaceFixture {
     JobLine? jobs,
     PlusLine? plus,
     PictureFiles? pictures,
+    PictureFiles? diary,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -303,6 +310,20 @@ class DutySpaceFixture {
         now: clock,
       ),
     );
+    if (diary != null) {
+      fixture.diary = Get.put(
+        DiaryBook(
+          store: fixture.store,
+          box: LocalBox.open(LocalBox.storageFactory(DiaryBook.boxName)),
+          photos: DiaryPhotos(files: diary),
+          now: clock,
+        ),
+      );
+      // Its pages are read.
+      for (var i = 0; i < 50; i++) {
+        await null;
+      }
+    }
     fixture.space = Get.put(DutySpaceController(clock: clock));
     fixture.decor = Get.put(DecorController());
     if (friends != null) {
