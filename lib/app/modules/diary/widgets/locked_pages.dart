@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -5,8 +6,11 @@ import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/diary/widgets/page_look.dart';
 import 'package:duty_it/app/modules/diary/widgets/small_page.dart';
+import 'package:duty_it/app/services/diary/diary_lock.dart';
+import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Pages nobody can read for now, with a lock on them.
 class LockedPages extends StatelessWidget {
@@ -70,6 +74,30 @@ class LockedPages extends StatelessWidget {
           ),
         );
       },
+    ),
+  );
+}
+
+/// What a sheet with something out of the diary shows while that is locked.
+class LockedSheet extends StatelessWidget {
+  const LockedSheet(this.lock, {super.key, required this.title});
+
+  final DiaryLock lock;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => ConditionSheet(
+      title: title,
+      note: '일지가 잠겨 있어요',
+      onApply: () => unawaited(lock.open()),
+      applyLabel: '${lock.way.value?.by ?? '다시'} 열기',
+      children: const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Center(child: LockedPages()),
+        ),
+      ],
     ),
   );
 }

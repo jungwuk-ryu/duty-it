@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
 import 'package:duty_it/app/modules/diary/widgets/photo_frame.dart';
+import 'package:duty_it/app/modules/diary/widgets/written_text.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:flutter/material.dart';
@@ -291,31 +292,6 @@ class _Facts extends StatelessWidget {
   }
 }
 
-/// Text on a page that follows what is kept of it, whoever changed that.
-mixin _WrittenText<T extends StatefulWidget> on State<T> {
-  String get written;
-
-  late final text = TextEditingController(text: written);
-  final focus = FocusNode();
-
-  @override
-  void didUpdateWidget(T oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (written == text.text) return;
-    text.value = TextEditingValue(
-      text: written,
-      selection: TextSelection.collapsed(offset: written.length),
-    );
-  }
-
-  @override
-  void dispose() {
-    text.dispose();
-    focus.dispose();
-    super.dispose();
-  }
-}
-
 /// Where the practice is. It is the same place for weeks, so that of the page
 /// before stands there until another one is written.
 class _Place extends StatefulWidget {
@@ -335,7 +311,7 @@ class _Place extends StatefulWidget {
   State<_Place> createState() => _PlaceState();
 }
 
-class _PlaceState extends State<_Place> with _WrittenText {
+class _PlaceState extends State<_Place> with WrittenText {
   @override
   String get written => widget.page.place;
 
@@ -430,7 +406,7 @@ class _Answer extends StatefulWidget {
   State<_Answer> createState() => _AnswerState();
 }
 
-class _AnswerState extends State<_Answer> with _WrittenText {
+class _AnswerState extends State<_Answer> with WrittenText {
   /// So many letters are left when it is time to say so.
   static const _nearEnd = 100;
 

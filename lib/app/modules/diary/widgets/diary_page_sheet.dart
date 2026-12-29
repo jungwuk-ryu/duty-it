@@ -129,18 +129,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   @override
   Widget build(BuildContext context) => Obx(() {
     if (_lock case final lock? when lock.isLocked) {
-      return ConditionSheet(
-        title: _at.role.title,
-        note: '일지가 잠겨 있어요',
-        onApply: () => unawaited(lock.open()),
-        applyLabel: '${lock.way.value?.by ?? '다시'} 열기',
-        children: const [
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: LockedPages()),
-          ),
-        ],
-      );
+      return LockedSheet(lock, title: _at.role.title);
     }
     final now = _space.readNow();
     final roster = _store.roster.value;
