@@ -102,8 +102,9 @@ class PlanDraft {
 
   PlanDraft onDay(DateTime day) => _with(day: day);
 
-  /// At [start], or for the whole day with null.
-  PlanDraft at(int? start) => _with(time: (start: start, end: null));
+  /// From [start] to [end] where that is known, or for the whole day with
+  /// null.
+  PlanDraft at(int? start, {int? end}) => _with(time: (start: start, end: end));
 
   PlanDraft lasting(int nights) =>
       _with(nights: nights.clamp(0, Plan.maxNights));

@@ -417,7 +417,10 @@ class PlanFit {
     }
     final night = roster.shiftOn(DutyRoster.dayAfter(plan.day, -1));
     return [
-      PlanNote(PlanNoteKind.fits, '${plan.nights + 1}일 모두 쉬는 날이에요'),
+      PlanNote(
+        PlanNoteKind.fits,
+        '${plan.nights == 1 ? '이틀' : '${plan.nights + 1}일'} 모두 쉬는 날이에요',
+      ),
       ?(night != null && night.isNight
           ? _asleepFirst(plan, _asleepUntil(night, roster))
           : null),

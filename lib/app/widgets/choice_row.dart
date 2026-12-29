@@ -1,5 +1,6 @@
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// Things to choose from side by side. More of them come in from the side.
 class ChoiceRow extends StatelessWidget {
@@ -62,7 +63,8 @@ class ChoiceTag extends StatelessWidget {
   );
 }
 
-/// Brings what is chosen into sight as its row opens.
+/// Brings what is chosen into sight, as its row opens and when something else
+/// than a tap on it chose it.
 class InSight extends StatefulWidget {
   const InSight({super.key, required this.isWanted, required this.child});
 
@@ -78,12 +80,37 @@ class _InSightState extends State<InSight> {
   void initState() {
     super.initState();
     if (!widget.isWanted) return;
+    _afterLayout((position, box) => position.ensureVisible(box, alignment: .5));
+  }
+
+  @override
+  void didUpdateWidget(InSight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.isWanted || oldWidget.isWanted) return;
+    _afterLayout((position, box) {
+      final viewport = RenderAbstractViewport.of(box);
+      // Where a finger is, nothing should move that need not.
+      if (position.pixels <= viewport.getOffsetToReveal(box, 0).offset &&
+          position.pixels >= viewport.getOffsetToReveal(box, 1).offset) {
+        return;
+      }
+      position.ensureVisible(
+        box,
+        alignment: .5,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  void _afterLayout(void Function(ScrollPosition position, RenderBox box) act) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Scrollable.maybeOf(
-        context,
-        axis: Axis.horizontal,
-      )?.position.ensureVisible(context.findRenderObject()!, alignment: .5);
+      final row = Scrollable.maybeOf(context, axis: Axis.horizontal);
+      if (row == null) return;
+      act(row.position, context.findRenderObject()! as RenderBox);
     });
   }
 

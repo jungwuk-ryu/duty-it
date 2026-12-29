@@ -76,7 +76,9 @@ class DutyTextField extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.keyboardType,
     this.inputFormatters,
+    this.autofocus = false,
     this.onNext,
+    this.onDone,
     this.suffix,
     this.isDoubtful = false,
   });
@@ -91,9 +93,14 @@ class DutyTextField extends StatelessWidget {
   final TextAlign textAlign;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final bool autofocus;
 
   /// Leads on to the next field from the keyboard. Null for the last one.
   final VoidCallback? onNext;
+
+  /// What the keyboard's button does in the last one, which puts the keyboard
+  /// away without it.
+  final VoidCallback? onDone;
 
   /// At the end of the line.
   final Widget? suffix;
@@ -112,11 +119,12 @@ class DutyTextField extends StatelessWidget {
       textAlign: textAlign,
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
+      autofocus: autofocus,
       autocorrect: false,
       textInputAction: onNext == null
           ? TextInputAction.done
           : TextInputAction.next,
-      onEditingComplete: onNext,
+      onEditingComplete: onNext ?? onDone,
       onTapUpOutside: (_) => FocusScope.of(context).unfocus(),
       style: TextStyle(
         color: context.colors.text,
