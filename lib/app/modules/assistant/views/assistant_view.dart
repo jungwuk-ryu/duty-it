@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
@@ -14,13 +15,15 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_scroll_edge_blur.dart';
 import 'package:duty_it/app/widgets/fluid_route_transition.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
-import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -163,6 +166,8 @@ class _AssistantViewState extends State<AssistantView> {
       openLink: (href) => unawaited(
         AssistantEntities.openLink(href, toast: _showToast, find: chat.entity),
       ),
+      openDay: _openDay,
+      bringInDuties: (question) => unawaited(_bringInDuties(question)),
       keepInView: (target) => unawaited(_keepInView(target)),
     );
     _signals = chat.signals.listen(_onSignal);
@@ -223,6 +228,29 @@ class _AssistantViewState extends State<AssistantView> {
       return false;
     }
     return chat.send(question, screen: _visit?.screen, ref: _visit?.ref);
+  }
+
+  void _openDay(DateTime day) {
+    MainViewController.showTab(MainViewController.calendar);
+    if (!Get.isRegistered<CalendarViewController>()) return;
+    Get.find<CalendarViewController>().showDay(day, animate: false);
+  }
+
+  Future<void> _bringInDuties(String question) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await bringInDuties(
+      source: ImportSource.photo,
+      goOn: (result) {
+        if (!mounted) return;
+        _showToast(
+          result.words,
+          action: '되돌리기',
+          onAction: () => _showToast(result.takeBack(), done: true),
+          done: true,
+        );
+        _send(question);
+      },
+    );
   }
 
   void _openMemory() {

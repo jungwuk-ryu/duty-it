@@ -44,6 +44,8 @@ class TurnHandlers {
     required this.openTab,
     required this.buildWidget,
     required this.openLink,
+    this.openDay = _stayHere,
+    this.bringInDuties = _askNothing,
     this.keepInView = _leaveAsIs,
   });
 
@@ -60,10 +62,19 @@ class TurnHandlers {
   final WidgetPartBuilder buildWidget;
   final void Function(String href) openLink;
 
+  /// Opens the calendar at a day.
+  final void Function(DateTime day) openDay;
+
+  /// Has the user bring in their roster, and asks [question] once it is
+  /// there.
+  final void Function(String question) bringInDuties;
+
   /// Brings [target] into sight between the header and the field, as when a
   /// tap opened it below them.
   final void Function(BuildContext target) keepInView;
 
+  static void _stayHere(DateTime day) {}
+  static void _askNothing(String question) {}
   static void _leaveAsIs(BuildContext target) {}
 }
 
