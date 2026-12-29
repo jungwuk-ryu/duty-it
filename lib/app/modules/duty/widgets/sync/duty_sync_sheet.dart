@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/account/widgets/signed_in_devices.dart';
+import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_merge_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_words.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +33,8 @@ class DutySyncSheet extends StatelessWidget {
     return Obx(() {
       final status = sync.status.value;
       final isGuest = status == DutySyncStatus.phoneOnly;
+      final diary = DiaryBook.current?.role;
+      final vault = DiaryVault.current;
       return ConditionSheet(
         title: isGuest ? '로그인하면 계정에도 저장해요' : '저장과 동기화',
         note: isGuest
@@ -51,8 +57,15 @@ class DutySyncSheet extends StatelessWidget {
             const _Line('근무표는 이 기기에 그대로 있어요. 연결되면 바로 보내요.'),
             const SizedBox(height: 12),
           ],
-          const _Places(),
+          _Places(
+            diary: diary,
+            isDiaryInAccount: vault?.status.value == DiaryVaultStatus.open,
+          ),
           if (!isGuest) ...[
+            if (diary != null && vault != null && vault.isOffered) ...[
+              const SizedBox(height: 10),
+              _Box(child: DiaryVaultRow(vault, isApart: true)),
+            ],
             const SizedBox(height: 24),
             const SignedInDevices(),
           ],
@@ -80,30 +93,58 @@ class _Line extends StatelessWidget {
   );
 }
 
+class _Box extends StatelessWidget {
+  const _Box({required this.child, this.padding = EdgeInsets.zero});
+
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      color: context.colors.mutedSurface,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: child,
+  );
+}
+
 /// What is kept where, side by side.
 class _Places extends StatelessWidget {
-  const _Places();
+  const _Places({required this.diary, required this.isDiaryInAccount});
+
+  /// Whose diary there is, if anybody's.
+  final DiaryRole? diary;
+  final bool isDiaryInAccount;
 
   @override
   Widget build(BuildContext context) {
-    const places = [
+    final diary = this.diary?.title;
+    final places = [
       _Place(
         icon: Icons.cloud_done_outlined,
         title: '계정에 저장해요',
-        things: ['근무표와 그날의 기록', '근무 종류', '희망 오프와 마감일', '출발 시각'],
+        things: [
+          '근무표와 그날의 기록',
+          '근무 종류',
+          '희망 오프와 마감일',
+          '출발 시각',
+          if (diary != null && isDiaryInAccount) '잠근 $diary',
+        ],
       ),
       _Place(
         icon: Icons.lock_outline_rounded,
         title: '이 기기에만 둬요',
-        things: ['급여 기준과 명세서', '폰 캘린더의 일정'],
+        things: [
+          '급여 기준과 명세서',
+          '폰 캘린더의 일정',
+          if (diary != null && !isDiaryInAccount) diary,
+        ],
       ),
     ];
-    return Container(
+    return _Box(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.colors.mutedSurface,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: stacksForText(context)
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

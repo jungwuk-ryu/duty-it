@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/recovery_card.dart';
 import 'package:duty_it/app/modules/duty/views/duty_records_view.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/diary/diary_photos.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
@@ -22,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../../helpers/duty_account.dart';
 import '../../../../helpers/duty_space.dart';
 import '../../../../helpers/fake_diary_server.dart';
 import '../../../../helpers/fake_phone_lock.dart';
@@ -89,6 +91,7 @@ void main() {
     String? uid = 'A',
     bool keepsDiaries = true,
     List<GetPage<dynamic>>? routes,
+    FakeDutyApi Function(DateTime Function() now)? account,
   }) async {
     line = VaultLine(
       server ?? FakeDiaryServer(hashOf: DiaryPhotos.hashOf),
@@ -103,6 +106,7 @@ void main() {
       diary: MemoryPictures(),
       phoneLock: phone,
       vault: line,
+      account: account,
     );
     duty.store.saveSettings(DutySpaceSettings(role: role));
     if (isWritten) {
@@ -656,6 +660,21 @@ void main() {
       expect(findText('비밀번호를 넣으면 열려요'), findsOneWidget);
       await tap(tester, find.text('열기'));
       expect(find.byType(DiaryVaultSheet), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('it is named where saving is explained', (tester) async {
+      await open(tester, account: (now) => FakeDutyApi(now: now));
+      unawaited(
+        DutySyncSheet.show(tester.element(find.byType(DutyRecordsView))),
+      );
+      await tester.pumpAndSettle();
+      expect(findText('일지도 다른 기기에서 보기'), findsOneWidget);
+      expect(findText('근무 일지'), findsNWidgets(2));
+      await duty.diaryLock.open();
+      await turnOn(tester);
+      expect(findText('일지는 잠가서 보관해요'), findsOneWidget);
+      expect(findText('잠근 근무 일지'), findsOneWidget);
       await end(tester);
     });
   });
