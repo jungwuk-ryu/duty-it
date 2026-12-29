@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_months.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
+import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,7 +132,7 @@ void main() {
     expect(find.text('15:00에 끝났어요'), findsOneWidget);
     await tester.tap(
       find.descendant(
-        of: find.byType(DutyDaySheet),
+        of: find.byType(StepperRow),
         matching: find.byIcon(Icons.add_rounded),
       ),
     );

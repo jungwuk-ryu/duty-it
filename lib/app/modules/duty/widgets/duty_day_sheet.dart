@@ -24,6 +24,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
+import 'package:duty_it/app/modules/plans/widgets/add_plan_button.dart';
 import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -67,14 +68,28 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
   double _height = 0;
   double _heldHeight = 0;
 
+  /// Follows an appointment that went to another day.
+  late final Worker _turns;
+
+  @override
+  void initState() {
+    super.initState();
+    _turns = ever(_space.openedDay, (day) {
+      if (day != null && mounted) _turnTo(day);
+    });
+  }
+
   @override
   void dispose() {
+    _turns.dispose();
     _space.closeMonth(_entries);
     super.dispose();
   }
 
-  void _go(int days) {
-    final day = DutyRoster.dayAfter(_day, days);
+  void _go(int days) => _turnTo(DutyRoster.dayAfter(_day, days));
+
+  void _turnTo(DateTime day) {
+    if (day == _day) return;
     setState(() {
       if (!_entries.isInMonth(day)) {
         final before = _entries;
@@ -187,7 +202,9 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
           Divider(height: 1, color: context.colors.border),
           const SizedBox(height: 18),
           ...entries,
-        ],
+        ] else
+          const SizedBox(height: 8),
+        AddPlanButton(day: _day),
         DiaryDaySection(day: _day, now: now),
         DayDecorSection(key: ValueKey(('decor', _day)), day: _day),
       ],

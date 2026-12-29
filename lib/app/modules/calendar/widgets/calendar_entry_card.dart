@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/gathering_sheet.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +21,8 @@ import 'package:get/get.dart';
 
 /// One entry of the selected day: what it is and when, with the bookmark of
 /// a Duit event or posting at its end. A Duit event or posting opens its
-/// page; an event of the device's calendar opens there.
+/// page; an event of the device's calendar opens there, and an appointment
+/// kept in Duit alone where it was written down.
 class CalendarEntryCard extends StatefulWidget {
   const CalendarEntryCard(this.entry, {super.key, this.kind});
 
@@ -78,6 +80,8 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
       Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job});
     } else if (widget.entry.deviceEventId case final id?) {
       _openInDeviceCalendar(id);
+    } else if (widget.entry.planId case final id?) {
+      unawaited(PlanSheet.edit(context, id));
     } else if (widget.entry.application case (
       :final posting,
       step: _,

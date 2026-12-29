@@ -10,6 +10,8 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/diary/widgets/practice_diary.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_section.dart';
+import 'package:duty_it/app/modules/plans/widgets/add_plan_button.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
@@ -44,6 +46,7 @@ class CalendarAgenda extends StatelessWidget {
     final radius = showHandle
         ? const BorderRadius.vertical(top: Radius.circular(_radius))
         : BorderRadius.circular(_radius);
+    final canAdd = PlanBook.current != null;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -72,27 +75,44 @@ class CalendarAgenda extends StatelessWidget {
             PinnedHeaderSliver(
               child: ColoredBox(
                 color: colors.surface,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Stack(
                   children: [
-                    if (showHandle)
-                      const AppBottomSheetHandle(
-                        topPadding: 10,
-                        bottomPadding: 10,
-                      )
-                    else
-                      const SizedBox(height: _padding),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        _padding,
-                        0,
-                        _padding,
-                        12,
-                      ),
-                      child: Obx(
-                        () => _SelectedDayTitle(controller.selectedDay),
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showHandle)
+                          const AppBottomSheetHandle(
+                            topPadding: 10,
+                            bottomPadding: 10,
+                          )
+                        else
+                          const SizedBox(height: _padding),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            _padding,
+                            0,
+                            canAdd ? 48 : _padding,
+                            12,
+                          ),
+                          child: Obx(
+                            () => _SelectedDayTitle(controller.selectedDay),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (canAdd)
+                      // Beside the title, and high enough for a finger.
+                      Positioned(
+                        top: showHandle ? 16 : _padding - 8,
+                        right: 4,
+                        bottom: 4,
+                        child: Center(
+                          child: Obx(
+                            () =>
+                                AddPlanButton.sign(day: controller.selectedDay),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

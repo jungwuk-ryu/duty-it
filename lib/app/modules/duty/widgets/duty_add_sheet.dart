@@ -3,18 +3,23 @@ import 'dart:async';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
+import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_entry.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -36,6 +41,18 @@ class DutyAddSheet extends StatelessWidget {
 
   /// Where the assistant opens from.
   final AssistantVisit visit;
+
+  /// For the day the calendar is on, as long as that is not over.
+  static Future<void> _addPlan(BuildContext context) async {
+    final calendar = Get.find<CalendarViewController>();
+    final today = AppUtils.calendarDay(
+      Get.find<DutySpaceController>().readNow(),
+    );
+    final day = calendar.selectedDayIn(calendar.currentDate);
+    if (await PlanSheet.add(context, day.isBefore(today) ? today : day)) {
+      MainViewController.showTab(MainViewController.dutyCalendar);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +108,13 @@ class DutyAddSheet extends StatelessWidget {
                   '근무를 고르고 칸을 쓸어서 한 번에',
                   space.startPainting,
                 ),
+                if (PlanBook.current != null)
+                  row(
+                    Icons.edit_calendar_outlined,
+                    '일정 넣기',
+                    '적는 대로 날짜와 시각을 읽어요',
+                    () => unawaited(_addPlan(page)),
+                  ),
                 row(
                   Icons.photo_library_outlined,
                   '쓰던 달력에서 옮겨오기',
