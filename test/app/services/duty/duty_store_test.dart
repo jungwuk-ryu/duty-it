@@ -130,11 +130,17 @@ void main() {
         'prepareMinutes',
         'earlyMinutes',
       });
+      Set<String> unsent() =>
+          store.records.find(DutyCollection.alarms, 'main')!.unsent;
+      final before = unsent();
       store.saveWake(const WakeSettings(nightOn: false));
-      expect(
-        store.records.find(DutyCollection.alarms, 'main')!.unsent,
-        containsAll(['nightOn', 'mission']),
-      );
+      expect(unsent().difference(before), {'nightOn'});
+      store.saveTimes(store.timing.value.copyWith(nightAdjustMinutes: 10));
+      expect(unsent().difference(before), {'nightOn', 'nightAdjustMinutes'});
+      // Nothing changed, nothing to tell.
+      final revision = store.revision.value;
+      store.saveTimes(store.timing.value);
+      expect(store.revision.value, revision);
     });
 
     test('are turned off once for one duty, and not for another', () {

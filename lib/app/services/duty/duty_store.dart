@@ -298,11 +298,21 @@ class DutyStore extends GetxService {
     'earlyMinutes': earlyMinutes,
   });
 
-  void saveTimes(DutyTiming next) => _saveAlarms(next.toValue());
+  void saveTimes(DutyTiming next) =>
+      _saveChanged(timing.value.toValue(), next.toValue());
 
-  void saveWake(WakeSettings next) => _saveAlarms(next.toValue());
+  void saveWake(WakeSettings next) =>
+      _saveChanged(wake.value.toValue(), next.toValue());
+
+  /// What stays as it is on this phone may be otherwise in the account.
+  void _saveChanged(Map<String, dynamic> before, Map<String, dynamic> next) =>
+      _saveAlarms({
+        for (final MapEntry(:key, :value) in next.entries)
+          if (before[key] != value) key: value,
+      });
 
   void _saveAlarms(Map<String, dynamic> value) {
+    if (value.isEmpty) return;
     if (_only(DutyCollection.alarms) == null) {
       // The account may have the rest of it from another phone.
       records.create(
