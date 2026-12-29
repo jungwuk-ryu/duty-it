@@ -37,10 +37,12 @@ class StepperRow extends StatelessWidget {
   int _next(int by) {
     final value = this.value ?? min;
     if (this.value == null && first != null) return first!;
-    final next = by > 0
-        ? (value ~/ step + 1) * step
-        : ((value + step - 1) ~/ step - 1) * step;
-    return next.clamp(min, max);
+    // Rounded down and up rather than towards nothing: an amount may be below
+    // it.
+    final steps = by > 0
+        ? (value / step).floor() + 1
+        : (value / step).ceil() - 1;
+    return (steps * step).clamp(min, max);
   }
 
   @override

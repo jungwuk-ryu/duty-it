@@ -92,6 +92,37 @@ void main() {
       expect(value, 0);
     });
 
+    testWidgets('goes on below nothing', (tester) async {
+      int? value = 0;
+      await show(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) => StepperRow(
+            title: '기상',
+            value: value,
+            words: (minutes) => '$minutes분',
+            step: 10,
+            min: -30,
+            max: 30,
+            onChanged: (next) => setState(() => value = next),
+          ),
+        ),
+      );
+      Future<List<int?>> tap(IconData icon, int times) async {
+        final seen = <int?>[];
+        for (var i = 0; i < times; i++) {
+          await tester.tap(find.byIcon(icon));
+          await tester.pump();
+          seen.add(value);
+        }
+        return seen;
+      }
+
+      // It ends where it is told to.
+      expect(await tap(Icons.remove_rounded, 4), [-10, -20, -30, -30]);
+      expect(await tap(Icons.add_rounded, 4), [-20, -10, 0, 10]);
+    });
+
     testWidgets('starts from nothing', (tester) async {
       int? value;
       await show(tester, row(value, (next) => value = next, first: 30));
