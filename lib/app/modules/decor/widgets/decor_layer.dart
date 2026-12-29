@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
+import 'package:duty_it/app/modules/decor/models/decor_pick.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -49,6 +50,31 @@ class _DecorLayerState extends State<DecorLayer> {
 
   /// The item under the finger, and how far it was moved.
   ({DateTime from, Offset moved, bool isLifted})? _held;
+
+  /// The day under what is carried here from the tray.
+  DateTime? _over;
+
+  void _hover(DragTargetDetails<DecorPick> details) {
+    final box = context.findRenderObject()! as RenderBox;
+    final day = widget.grid.dayAt(
+      box.globalToLocal(details.offset + details.data.hold),
+    );
+    if (day == _over) return;
+    setState(() => _over = day);
+    if (day != null) HapticFeedback.selectionClick();
+  }
+
+  void _drop(DecorPick pick) {
+    final day = _over;
+    setState(() => _over = null);
+    if (day == null) return;
+    switch (pick) {
+      case ItemPick(:final item):
+        _decor.dropItem(item, day);
+      case TapePick(:final pattern):
+        _decor.dropTape(pattern, day);
+    }
+  }
 
   /// So far a finger may slip on a tap.
   static const _slip = 7.0;
@@ -122,31 +148,35 @@ class _DecorLayerState extends State<DecorLayer> {
       }
 
       final frame = isOn ? _frame() : null;
-      return IgnorePointer(
-        ignoring: !isOn,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (final MapEntry(key: day, value: tape) in tapes.entries)
-              if (grid.contains(day)) ?_tape((start: day, tape: tape)),
-            // Under the items, which stand close to the edge of their day.
-            if (frame != null)
-              Positioned.fromRect(
-                key: const ValueKey('spot'),
-                rect: frame,
-                child: IgnorePointer(child: SizedBox(key: _decor.frameKey)),
-              ),
-            if (frame != null)
-              AnimatedPositioned.fromRect(
-                key: const ValueKey('frame'),
-                rect: frame,
-                duration: DuoMotion.durationOf(context) ~/ 2,
-                curve: Curves.easeOutCubic,
-                child: IgnorePointer(
+      final ink = context.colors.text;
+      final things = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final MapEntry(key: day, value: tape) in tapes.entries)
+            if (grid.contains(day)) ?_tape((start: day, tape: tape)),
+          // Under the items, which stand close to the edge of their day.
+          if (frame != null)
+            Positioned.fromRect(
+              key: const ValueKey('spot'),
+              rect: frame,
+              child: IgnorePointer(child: SizedBox(key: _decor.frameKey)),
+            ),
+          if (frame != null)
+            AnimatedPositioned.fromRect(
+              key: const ValueKey('frame'),
+              rect: frame,
+              duration: DuoMotion.durationOf(context) ~/ 2,
+              curve: Curves.easeOutCubic,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: _over == null ? null : ink.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(_corner),
+                  ),
                   child: CustomPaint(
                     painter: DashedOutlinePainter(
-                      color: context.colors.text,
-                      radius: 15,
+                      color: ink,
+                      radius: _corner,
                       width: 2,
                       dash: 5,
                       gap: 4,
@@ -154,14 +184,27 @@ class _DecorLayerState extends State<DecorLayer> {
                   ),
                 ),
               ),
-            for (final day in standing.keys.toList()..sort())
-              if (day != lifted) ?itemOn(day),
-            if (lifted != null) ?itemOn(lifted),
-          ],
+            ),
+          for (final day in standing.keys.toList()..sort())
+            if (day != lifted) ?itemOn(day),
+          if (lifted != null) ?itemOn(lifted),
+        ],
+      );
+      return IgnorePointer(
+        ignoring: !isOn,
+        child: DragTarget<DecorPick>(
+          // The days under it are still to be touched.
+          hitTestBehavior: HitTestBehavior.translucent,
+          onMove: _hover,
+          onLeave: (_) => setState(() => _over = null),
+          onAcceptWithDetails: (details) => _drop(details.data),
+          builder: (_, _, _) => things,
         ),
       );
     }),
   );
+
+  static const _corner = 15.0;
 
   /// Around what the tool works on.
   Rect? _frame() {
@@ -180,6 +223,7 @@ class _DecorLayerState extends State<DecorLayer> {
       ).deflate(1);
     }
 
+    if (_over case final day?) return around(day);
     if (_held?.isLifted ?? false) return around(_target);
     switch (_decor.tool.value) {
       case DecorTool.item:

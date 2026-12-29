@@ -3,9 +3,11 @@ import 'package:duty_it/app/core/decor/decor_tape.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/pick_up.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -26,10 +28,13 @@ class TapeTray extends StatelessWidget {
       perRow: 4,
       children: [
         for (final pattern in TapePattern.values)
-          TapeCell(
+          PickUp.tape(
             pattern,
-            isOn: at?.tape.pattern == pattern,
-            onTap: () => decor.putTape(pattern),
+            child: TapeCell(
+              pattern,
+              isOn: at?.tape.pattern == pattern,
+              onTap: () => decor.putTape(pattern),
+            ),
           ),
       ],
     );
@@ -43,6 +48,7 @@ class TapeTray extends StatelessWidget {
               Expanded(
                 child: TrayNote(
                   '무늬를 누르면 ${DutyWords.date(day)}부터 붙여요. '
+                  '${AdaptiveLayout.isWideWindow(context) ? '날짜로 끌어다 놓아도 돼요. ' : ''}'
                   '${decor.isNurse ? '같은 근무가 이어지면' : '며칠짜리 일정이면'} 그만큼 길게요.',
                 ),
               ),

@@ -149,14 +149,19 @@ class DecorController extends GetxController {
         book.takeAccountOffer();
   }
 
-  /// What is worked on, and what there is to know about it.
-  ({String title, String note}) get headline {
+  /// What is worked on, and what there is to know about it. In a wide window
+  /// one [picksUp] what to put on the days.
+  ({String title, String note}) headline({bool picksUp = false}) {
     final whole = '${month.month}월 전체';
     final onDay = DutyWords.dateWithWeekday(day);
     final (title, note) = switch (tool.value) {
       DecorTool.item => (
         onDay,
-        item == null ? '달력에서 날을 눌러 골라요' : '${item!.name} · 끌어서 옮겨요',
+        switch (item) {
+          final item? => '${item.name} · 끌어서 옮겨요',
+          null when picksUp => '끌어서 날짜에 놓아요',
+          null => '달력에서 날을 눌러 골라요',
+        },
       ),
       DecorTool.tape => (
         onDay,
@@ -271,11 +276,21 @@ class DecorController extends GetxController {
   /// already goes.
   void putItem(DecorItem next, {DateTime? on}) {
     final day = on ?? this.day;
+    _stand(decor.items[day] == next.id ? null : next, on: day);
+  }
+
+  /// Has [next] stand on the [day] it was carried to, and goes to work there.
+  void dropItem(DecorItem next, DateTime day) {
+    _stand(next, on: day);
+    _calendar.selectDay(day);
+  }
+
+  void _stand(DecorItem? next, {required DateTime on}) {
     news.value = null;
     // It is to be seen where it was put.
     isClean.value = false;
     HapticFeedback.selectionClick();
-    book.putItem(day, decor.items[day] == next.id ? null : next.id);
+    if (decor.items[on] != next?.id) book.putItem(on, next?.id);
   }
 
   /// Whether there is a place for items made of photos: where the server has
@@ -344,6 +359,13 @@ class DecorController extends GetxController {
             days: pattern == TapePattern.ink ? 1 : ideas.tapeLength(day, decor),
           ),
     );
+  }
+
+  /// Puts a tape of [pattern] on from the [day] it was carried to. One that is
+  /// there already takes the pattern on.
+  void dropTape(TapePattern pattern, DateTime day) {
+    _calendar.selectDay(day);
+    putTape(pattern);
   }
 
   bool canStretchTape(int days) {

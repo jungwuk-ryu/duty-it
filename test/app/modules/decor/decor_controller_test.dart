@@ -125,14 +125,15 @@ void main() {
     expect(put.items, isNotEmpty);
     expect(put.tapes, isNotEmpty);
     expect(
-      decor.headline.note,
+      decor.headline().note,
       '소품 ${put.items.length}개와 테이프 ${put.tapes.length}개를 놓았어요',
     );
     decor.putIdeas();
-    expect(decor.headline.note, '더 놓을 추천이 없어요');
+    expect(decor.headline().note, '더 놓을 추천이 없어요');
     // What came of it is said until something else is done.
     decor.choose(day(4));
-    expect(decor.headline.note, '달력에서 날을 눌러 골라요');
+    expect(decor.headline().note, '달력에서 날을 눌러 골라요');
+    expect(decor.headline(picksUp: true).note, '끌어서 날짜에 놓아요');
     decor
       ..undo()
       ..undo();
@@ -146,7 +147,7 @@ void main() {
         ..start(tool: DecorTool.tape, day: day(7))
         ..putTape(TapePattern.dot);
       expect(decor.tape?.tape.days, 3);
-      expect(decor.headline.note, '물방울 테이프 3일');
+      expect(decor.headline().note, '물방울 테이프 3일');
       // From anywhere under it.
       decor.choose(day(9));
       expect(decor.tape?.start, day(7));
@@ -162,7 +163,7 @@ void main() {
       expect(decor.tape?.tape.days, 6);
       decor.takeTapeOff();
       expect(decor.tape, isNull);
-      expect(decor.headline.note, '테이프를 붙일 날');
+      expect(decor.headline().note, '테이프를 붙일 날');
     });
 
     test('is not needed for a note, which goes with its words', () async {
@@ -206,11 +207,11 @@ void main() {
     test('is called what there is on it', () async {
       final duty = await openDecorated(isBare: true);
       final decor = duty.decor..start(tool: DecorTool.dDay, day: day(10));
-      expect(decor.headline, (title: '디데이', note: '셀 날을 달력에서 눌러요'));
+      expect(decor.headline(), (title: '디데이', note: '셀 날을 달력에서 눌러요'));
       decor.choose(day(25));
       expect(decor.dDay?.name, '성탄절');
-      expect(decor.headline.title, '12월 25일 (금)');
-      expect(decor.headline.note, startsWith('근무 '));
+      expect(decor.headline().title, '12월 25일 (금)');
+      expect(decor.headline().note, startsWith('근무 '));
       // One without a name has its date.
       decor.choose(day(22));
       expect(decor.dDay?.name, '');
@@ -242,7 +243,7 @@ void main() {
         ..start(tool: DecorTool.dDay, day: day(10))
         ..choose(day(7));
       expect(decor.dDay, isNull);
-      expect(decor.headline.note, '지난 날은 셀 수 없어요');
+      expect(decor.headline().note, '지난 날은 셀 수 없어요');
       decor.choose(day(9));
       expect(decor.dDay?.date, day(9));
       duty.now = dutyTime('2026-12-10 09:00');

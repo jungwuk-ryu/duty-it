@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/decor/widgets/tray/text_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:duty_it/app/widgets/tray_frame.dart';
@@ -146,7 +147,9 @@ class _Head extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(() {
     final colors = context.colors;
-    final (:title, :note) = decor.headline;
+    final (:title, :note) = decor.headline(
+      picksUp: AdaptiveLayout.isWideWindow(context),
+    );
     final words = Semantics(
       liveRegion: true,
       child: MergeSemantics(

@@ -74,8 +74,10 @@ class ItemInCell extends StatelessWidget {
     super.key,
     this.pose = ItemPose.day,
     required this.room,
-    this.most = 23,
+    this.most = usualMost,
   });
+
+  static const usualMost = 23.0;
 
   final DecorItem item;
   final ItemPose pose;

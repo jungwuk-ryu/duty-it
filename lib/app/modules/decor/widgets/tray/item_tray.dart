@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/pick_up.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
@@ -61,11 +62,16 @@ class ItemTray extends StatelessWidget {
       children: [
         if (pack == DecorPack.own) _MakeCell(count: items.length, slots: slots),
         for (final item in items)
-          ItemCell(
+          PickUp.item(
             item,
             pose: pose,
-            isOn: item == chosen,
-            onTap: () => decor.putItem(item),
+            room: ItemCell.room,
+            child: ItemCell(
+              item,
+              pose: pose,
+              isOn: item == chosen,
+              onTap: () => decor.putItem(item),
+            ),
           ),
         if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
           for (var i = items.length; i < slots; i++) const _FreePlace(),
@@ -225,6 +231,9 @@ class ItemCell extends StatelessWidget {
     required this.onTap,
   });
 
+  /// What an item takes of its cell at most.
+  static const room = Size(46, 43);
+
   final DecorItem item;
   final ItemPose pose;
   final bool isOn;
@@ -235,6 +244,6 @@ class ItemCell extends StatelessWidget {
     label: item.name,
     isOn: isOn,
     onTap: onTap,
-    child: ItemInCell(item, pose: pose, room: const Size(46, 43)),
+    child: ItemInCell(item, pose: pose, room: room),
   );
 }
