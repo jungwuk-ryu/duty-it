@@ -306,6 +306,33 @@ void main() {
     expect(phone.extras, isEmpty);
   });
 
+  test('has one ring once more for who asks, unless it has moved', () async {
+    await open('O D D');
+    final at = DateTime.utc(2026, 12, 8, 20, 20);
+    Future<bool> ringAgain(String key, DateTime at) =>
+        duty.wake.ringAgain(key, at, '김가나님이 깨우고 있어요');
+    expect(await ringAgain('2026-12-09:WAKE', at), isTrue);
+    final given = phone.calls.last.$2! as Map;
+    expect(given['words'], '김가나님이 깨우고 있어요');
+    final call = jsonDecode(given['alarm'] as String) as Map;
+    expect(call['key'], '2026-12-09:WAKE');
+    expect((call['rings'] as List).first, at.millisecondsSinceEpoch);
+
+    phone.calls.clear();
+    final later = at.add(const Duration(minutes: 10));
+    expect(await ringAgain('2026-12-09:WAKE', later), isFalse);
+    expect(await ringAgain('2026-12-11:WAKE', at), isFalse);
+    expect(phone.calls, isEmpty);
+  });
+
+  test('says so where the device cannot ring', () async {
+    await open('O D D', on: FakeWakePhone(canRing: false), isTurnedOn: false);
+    phone.calls.clear();
+    final at = DateTime.utc(2026, 12, 8, 20, 20);
+    expect(await duty.wake.ringAgain('2026-12-09:WAKE', at, ''), isFalse);
+    expect(phone.names, isNot(contains('again')));
+  });
+
   test('leads to where something is done about it', () async {
     await open('O D D', isTurnedOn: false);
     for (final (fix, page) in [

@@ -83,6 +83,20 @@ class FakeWakePhone {
       case 'add':
         final extra = jsonDecode(arguments as String) as Map<String, dynamic>;
         extras[extra['key'] as String] = extra;
+      case 'again':
+        final given = (arguments as Map).cast<String, Object?>();
+        final call = WakeCall.fromJson(
+          jsonDecode(given['alarm']! as String) as Map<String, dynamic>,
+        )!;
+        _ringing = {
+          'alarm': {
+            ...jsonDecode(given['alarm']! as String) as Map<String, dynamic>,
+            'text': given['words'],
+          },
+          'index': call.rings.length - 1,
+          'phase': WakePhase.hushed.code,
+        };
+        await _changed();
       case 'ringing':
         final ringing = _ringing == null ? null : jsonEncode(_ringing);
         await isBusy;

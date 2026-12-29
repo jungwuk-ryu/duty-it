@@ -12,6 +12,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import com.dutyit.app.wake.WakeCourier
+import com.dutyit.app.wake.WakeNudge
 import java.io.File
 import java.io.IOException
 import org.json.JSONException
@@ -27,6 +28,8 @@ class DataPushReceiver : BroadcastReceiver() {
         val extras = intent.extras ?: return
         val texts = extras.keySet().associateWith(extras::getString)
         val push = DataPush.read(texts)
+        // An alarm rings in the open app as well.
+        if (push != null && WakeNudge.of(push)?.ring(context) == true) return
         if (isOnScreen(context)) return
         if (texts["type"] == "awake") return WakeCourier.hear(context)
         if (push == null) return

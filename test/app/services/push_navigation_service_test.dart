@@ -39,6 +39,8 @@ class _App {
   final read = <int>[];
   final errors = <String>[];
   final banners = <InAppPush>[];
+  final alarms = <WakePushTarget>[];
+  bool canRing = true;
   final responses = <int, Completer<RequestResult<JobPosting>>>{};
   int refreshes = 0;
 
@@ -54,6 +56,10 @@ class _App {
     refreshIndicators: () => refreshes++,
     showError: errors.add,
     showBanner: this.banners.add,
+    ringAgain: (alarm) async {
+      alarms.add(alarm);
+      return canRing;
+    },
     bannersInForeground: banners,
   );
 
@@ -139,6 +145,29 @@ void main() {
       expect(PushTarget.fromData({'link': '/something/new'}), isNull);
     });
 
+    test('an alarm nobody answered rings once more', () {
+      final data = {
+        'title': '김가나님이 깨우고 있어요',
+        'body': '일어났으면 알려 주세요',
+        'dutyDate': '2026-12-28',
+        'kind': 'WAKE',
+        'ringsAt': '1798402800000',
+      };
+      final at = DateTime.utc(2026, 12, 27, 20, 20);
+      expect(
+        PushTarget.fromData({...data, 'type': 'wake_nudge'}),
+        WakePushTarget('2026-12-28:WAKE', at, '김가나님이 깨우고 있어요'),
+      );
+      expect(
+        PushTarget.fromData({...data, 'type': 'wake_ring'}),
+        WakePushTarget('2026-12-28:WAKE', at, '일어났으면 알려 주세요'),
+      );
+      expect(
+        PushTarget.fromData({...data, 'type': 'wake_ring', 'ringsAt': '-'}),
+        isNull,
+      );
+    });
+
     test('a test push or a broken id leads nowhere', () {
       expect(PushTarget.fromData({'type': 'custom_test'}), isNull);
       expect(PushTarget.fromData({'eventId': 'abc'}), isNull);
@@ -165,6 +194,59 @@ void main() {
     service.markNavigationReady();
     await pumpEventQueue();
     expect(app.jobs, [42]);
+  });
+
+  test('rings for a push that came in the open app, without a banner', () {
+    final app = _App();
+    const data = {
+      'type': 'wake_nudge',
+      'title': '김가나님이 깨우고 있어요',
+      'dutyDate': '2026-12-28',
+      'kind': 'WAKE',
+      'ringsAt': '1798402800000',
+    };
+    final service = app.service()..markNavigationReady();
+    service.receiveInForeground(title: '김가나님이 깨우고 있어요', data: data);
+    expect(app.alarms.single.key, '2026-12-28:WAKE');
+    expect(app.banners, isEmpty);
+    // It is not in the inbox.
+    expect(app.refreshes, 0);
+  });
+
+  test('rings once more for whoever opens the app by it', () async {
+    final app = _App();
+    final service = app.service();
+    await service.open({
+      'type': 'wake_nudge',
+      'title': '김가나님이 깨우고 있어요',
+      'dutyDate': '2026-12-28',
+      'kind': 'WAKE',
+      'ringsAt': '1798402800000',
+    });
+    expect(app.alarms, isEmpty);
+    service.markNavigationReady();
+    await pumpEventQueue();
+    expect(app.alarms.single.words, '김가나님이 깨우고 있어요');
+    expect(app.links, isEmpty);
+  });
+
+  test('shows the alarms where the device cannot ring', () async {
+    final app = _App()..canRing = false;
+    final service = app.service()..markNavigationReady();
+    const data = {
+      'type': 'wake_ring',
+      'body': '폰이 답이 없어서 태블릿이 대신 울려요',
+      'dutyDate': '2026-12-28',
+      'kind': 'WAKE',
+      'ringsAt': '1798402800000',
+    };
+    // Only who taps it is brought there.
+    service.receiveInForeground(data: data);
+    await pumpEventQueue();
+    expect(app.links, isEmpty);
+
+    await service.open(data);
+    expect(app.links, [const WakeAlarmsLink()]);
   });
 
   test('a malformed push cannot address another alarm or event', () async {

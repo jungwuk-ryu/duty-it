@@ -16,6 +16,11 @@ struct WakeAlarm: Codable, Equatable, Sendable {
   var task: String?
   /// What the page of a ringing alarm shows, which only the app reads.
   var page: String?
+
+  /// One that moved is another one.
+  func isSame(as other: WakeAlarm) -> Bool {
+    key == other.key && rings.first == other.rings.first
+  }
 }
 
 /// One of the times an alarm rings.
@@ -62,15 +67,21 @@ struct WakeRecord: Codable, Equatable, Sendable {
 /// The alarms the phone looks after, and what became of those that rang.
 struct WakeBook: Codable, Equatable, Sendable {
   private static let mostRecords = 60
+  private static let moment = 60_000
 
   private(set) var alarms: [WakeAlarm] = []
-  /// Those that are of no roster: one tried out, or the question after a mission.
+  /// Those that are of no roster, such as one tried out and the question after a mission, and one of
+  /// the roster that rings once more, in place of that.
   private(set) var extras: [WakeAlarm] = []
   private(set) var records: [WakeRecord] = []
   /// Whether the account waits to hear that they are up.
   private(set) var reports = false
 
-  func alarm(_ key: String) -> WakeAlarm? { (extras + alarms).first { $0.key == key } }
+  private var all: [WakeAlarm] {
+    extras + alarms.filter { alarm in !extras.contains { $0.key == alarm.key } }
+  }
+
+  func alarm(_ key: String) -> WakeAlarm? { all.first { $0.key == key } }
 
   func ring(_ id: UUID) -> WakeRing? { rings.first { $0.id == id } }
 
@@ -80,7 +91,7 @@ struct WakeBook: Codable, Equatable, Sendable {
   }
 
   private var rings: [WakeRing] {
-    (alarms + extras).flatMap { alarm in
+    all.flatMap { alarm in
       alarm.rings.indices.map { WakeRing(alarm: alarm, index: $0) }
     }
   }
@@ -99,6 +110,8 @@ struct WakeBook: Codable, Equatable, Sendable {
 
   /// Nothing but an answer keeps one that is ringing from its backups.
   mutating func handIn(_ next: [WakeAlarm], reports: Bool) {
+    let gone = alarms.filter { old in !next.contains { $0.isSame(as: old) } }
+    extras.removeAll { extra in gone.contains { $0.isSame(as: extra) } }
     alarms = next
     self.reports = reports
   }
@@ -107,6 +120,17 @@ struct WakeBook: Codable, Equatable, Sendable {
     extras = extras.filter { $0.key != extra.key && ($0.rings.last ?? 0) > now } + [extra]
     // The same one may be tried out again and again.
     records.removeAll { $0.key == extra.key }
+  }
+
+  /// Has `alarm` ring at `now` as well, for the reason its text then gives: `words`. It is the same
+  /// one still, and one answer is enough for all of it.
+  mutating func again(_ alarm: WakeAlarm, _ words: String, at now: Int) {
+    // A backup right behind it would only cut it short.
+    let rings = alarm.rings.filter { $0 <= now || $0 > now + 2 * Self.moment } + [now]
+    let extra = WakeAlarm(
+      key: alarm.key, rings: rings.sorted(), title: alarm.title, text: words, task: alarm.task,
+      page: alarm.page)
+    extras = extras.filter { $0.key != alarm.key && ($0.rings.last ?? 0) > now } + [extra]
   }
 
   mutating func rang(_ alarm: WakeAlarm, at time: Int) {

@@ -35,6 +35,9 @@ internal data class WakeAlarm(
     /** When to look whether the phone is going to be heard: before they go to sleep. */
     val checksAt: Long? = null,
 ) {
+    /** One that moved is another one. */
+    fun isSameAs(other: WakeAlarm): Boolean = key == other.key && rings.first() == other.rings.first()
+
     fun toJson(): JSONObject = JSONObject()
         .put("key", key)
         .put("rings", rings.toJson { it })
@@ -128,7 +131,10 @@ internal data class WakeRecord(
 /** The alarms the phone looks after, and what became of those that rang. */
 internal data class WakeBook(
     val alarms: List<WakeAlarm> = emptyList(),
-    /** Those that are of no roster: one tried out, or the question after a mission. */
+    /**
+     * Those that are of no roster, such as one tried out and the question after a mission, and one
+     * of the roster that rings once more, in place of that.
+     */
     val extras: List<WakeAlarm> = emptyList(),
     val records: List<WakeRecord> = emptyList(),
     /** Whether the account waits to hear that they are up. */
@@ -138,14 +144,17 @@ internal data class WakeBook(
     /** How many evenings in a row they were told what may keep the phone from being heard. */
     val told: Map<WakeWorry, Int> = emptyMap(),
 ) {
-    fun find(key: String?): WakeAlarm? = (extras + alarms).firstOrNull { it.key == key }
+    private val all: List<WakeAlarm>
+        get() = extras + alarms.filter { alarm -> extras.none { it.key == alarm.key } }
+
+    fun find(key: String?): WakeAlarm? = all.firstOrNull { it.key == key }
 
     /** By its time too: one that moved after it was answered is there to ring again. */
     fun isAnswered(alarm: WakeAlarm): Boolean =
         records.any { it.isOf(alarm) && it.offAt != null }
 
     /** All that is still to ring after [now], in order. */
-    fun ringsAfter(now: Long): List<WakeRing> = (alarms + extras)
+    fun ringsAfter(now: Long): List<WakeRing> = all
         .filterNot(::isAnswered)
         .flatMap { alarm -> alarm.rings.indices.map { WakeRing(alarm, it) } }
         .filter { it.at > now }
@@ -183,8 +192,13 @@ internal data class WakeBook(
             alarm.rings.first() > handedAt && alarm.rings.last() + MOMENT < now &&
                 records.none { it.isOf(alarm) }
         }
-        return keep(records + missed.map { WakeRecord(it.key, it.title, it.rings.first()) })
-            .copy(alarms = next, reports = reports, handedAt = now)
+        val gone = alarms.filter { old -> next.none(old::isSameAs) }
+        return keep(records + missed.map { WakeRecord(it.key, it.title, it.rings.first()) }).copy(
+            alarms = next,
+            extras = extras.filter { extra -> gone.none(extra::isSameAs) },
+            reports = reports,
+            handedAt = now,
+        )
     }
 
     fun add(extra: WakeAlarm, now: Long): WakeBook = copy(
@@ -192,6 +206,17 @@ internal data class WakeBook(
         // The same one may be tried out again and again.
         records = records.filterNot { it.key == extra.key },
     )
+
+    /**
+     * Has [alarm] ring at [now] as well, for the reason its text then gives: [words]. It is the same
+     * one still, and one answer is enough for all of it.
+     */
+    fun again(alarm: WakeAlarm, words: String, now: Long): WakeBook {
+        // A backup right behind it would only cut it short.
+        val rings = alarm.rings.filter { it <= now || it > now + 2 * MOMENT } + now
+        val extra = alarm.copy(rings = rings.sorted(), text = words, softMillis = 0, checksAt = null)
+        return copy(extras = extras.filter { it.key != alarm.key && it.rings.last() > now } + extra)
+    }
 
     fun rang(alarm: WakeAlarm, now: Long): WakeBook =
         if (records.any { it.isOf(alarm) }) this

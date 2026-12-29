@@ -253,18 +253,41 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
   }
 
   List<WakeCall> get _calls {
-    final settings = _store.wake.value;
     final last = _today.add(_ahead);
     return [
       for (final alarm in plan.value.alarms)
-        if (!alarm.isSkipped && alarm.day.isBefore(last))
-          WakeCall.of(
-            alarm,
-            roster: _store.roster.value,
-            settings: settings,
-            code: codes[settings.thing],
-          ),
+        if (!alarm.isSkipped && alarm.day.isBefore(last)) _callOf(alarm),
     ];
+  }
+
+  WakeCall _callOf(WakeAlarm alarm) {
+    final settings = _store.wake.value;
+    return WakeCall.of(
+      alarm,
+      roster: _store.roster.value,
+      settings: settings,
+      code: codes[settings.thing],
+    );
+  }
+
+  /// iPhone and iPad: has the alarm [key] of [at] ring once more for who has
+  /// not answered, because of [words]. Android does so before the app hears.
+  /// False where it does not ring here.
+  Future<bool> ringAgain(String key, DateTime at, String words) async {
+    // One that has moved since rings by itself.
+    final alarm = plan.value.alarms
+        .where(
+          (alarm) =>
+              alarm.key == key &&
+              alarm.ringsAt.seoulInstant.isAtSameMomentAs(at),
+        )
+        .firstOrNull;
+    if (alarm == null) return false;
+    // Right after the start the phone has not told yet how it is doing.
+    if (phone.value == null) await handIn();
+    if (!(phone.value?.canRing ?? false)) return false;
+    await watch.phone.again(_callOf(alarm), words);
+    return true;
   }
 
   /// Takes in what the phone told. Only then it is known what it notices: tells

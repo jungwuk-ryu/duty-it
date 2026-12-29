@@ -14,6 +14,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/in_app_push_banner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -30,6 +31,9 @@ sealed class PushTarget {
   /// the tab it is about. Anything else, such as a test push, only brings the
   /// app forward.
   static PushTarget? fromData(Map<String, dynamic> data) {
+    if (WakePushTarget.types.contains(data['type'])) {
+      return WakePushTarget.fromData(data);
+    }
     if (AppLink.of(data['link'], type: data['type']) case final link?) {
       return LinkPushTarget(link);
     }
@@ -113,6 +117,42 @@ final class NotificationsPushTarget extends PushTarget {
   int get hashCode => Object.hash(NotificationsPushTarget, tab);
 }
 
+/// An alarm nobody has answered, which is to ring once more: somebody who gets
+/// up at the same time asks for it, or a tablet takes over from the phone.
+final class WakePushTarget extends PushTarget {
+  const WakePushTarget(this.key, this.at, this.words);
+
+  static const types = {_nudge, 'wake_ring'};
+  static const _nudge = 'wake_nudge';
+
+  static WakePushTarget? fromData(Map<String, dynamic> data) {
+    final at = _id(data['ringsAt']);
+    if (at == null) return null;
+    return WakePushTarget(
+      '${data['dutyDate']}:${data['kind']}',
+      DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+      '${data[data['type'] == _nudge ? 'title' : 'body'] ?? ''}',
+    );
+  }
+
+  /// As the alarm is known on the phone.
+  final String key;
+  final DateTime at;
+
+  /// Why it rings.
+  final String words;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WakePushTarget &&
+      other.key == key &&
+      other.at == at &&
+      other.words == words;
+
+  @override
+  int get hashCode => Object.hash(WakePushTarget, key, at, words);
+}
+
 /// FCM sends every data value as a string.
 // FCM sends strings, widgets send integers. In particular, int.tryParse
 // accepts hex and can turn an invalid alarm ID into a real mark-read call.
@@ -140,6 +180,7 @@ class PushNavigationService extends GetxService {
     void Function()? refreshIndicators,
     void Function(String message)? showError,
     void Function(InAppPush push)? showBanner,
+    Future<bool> Function(WakePushTarget alarm)? ringAgain,
     bool? bannersInForeground,
   }) : _openEvent = openEvent ?? _openEventDetail,
        _fetchJob = fetchJob ?? _fetchJobPosting,
@@ -151,6 +192,7 @@ class PushNavigationService extends GetxService {
        _refreshIndicators = refreshIndicators ?? _refreshAlarmIndicators,
        _showError = showError ?? AppUtils.showSnackBar,
        _showBanner = showBanner ?? InAppPushBanner.show,
+       _ringAgain = ringAgain ?? _ringAlarmAgain,
        // iOS shows a push itself while the app is open (see main.dart);
        // Android leaves that to the app.
        _bannersInForeground =
@@ -167,6 +209,7 @@ class PushNavigationService extends GetxService {
   final void Function() _refreshIndicators;
   final void Function(String) _showError;
   final void Function(InAppPush) _showBanner;
+  final Future<bool> Function(WakePushTarget) _ringAgain;
   final bool _bannersInForeground;
 
   bool _navigationReady = false;
@@ -213,6 +256,10 @@ class PushNavigationService extends GetxService {
       case LinkPushTarget(:final link):
         _cancelPendingJob();
         _openLink(link);
+      case WakePushTarget():
+        _cancelPendingJob();
+        // Where nothing rings, the times are still there to see.
+        if (!await _ringAgain(target)) _openLink(const WakeAlarmsLink());
     }
   }
 
@@ -223,8 +270,9 @@ class PushNavigationService extends GetxService {
     String? body,
     required Map<String, dynamic> data,
   }) {
-    _refreshIndicators();
     final target = PushTarget.fromData(data);
+    if (target is WakePushTarget) return unawaited(_ringAgain(target));
+    _refreshIndicators();
     final isAboutFriends = target is LinkPushTarget && target.link.isOfFriends;
     if (isAboutFriends) unawaited(FriendService.current?.refresh());
     final posting = switch (target) {
@@ -326,6 +374,10 @@ class PushNavigationService extends GetxService {
       preventDuplicates: false,
     );
   }
+
+  static Future<bool> _ringAlarmAgain(WakePushTarget alarm) async =>
+      await WakeKeeper.current?.ringAgain(alarm.key, alarm.at, alarm.words) ??
+      false;
 
   static void _openAppLink(AppLink link) =>
       AppLinkService.ensureRegistered().open(link);

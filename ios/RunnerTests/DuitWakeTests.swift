@@ -221,6 +221,46 @@ final class DuitWakeTests: XCTestCase {
     XCTAssertEqual(book.turnedOff(by: answers), [])
   }
 
+  func testRingsOnceMoreForWhoIsAsked() throws {
+    let now = first + 7 * minute
+    var book = filled(alarm(task: "근무 고르기"), reports: true)
+    book.rang(alarm(), at: first)
+    book.again(book.alarms[0], "김가나님이 깨우고 있어요", at: now)
+    let again = try XCTUnwrap(book.alarm("2026-12-28:WAKE"))
+    XCTAssertEqual(again.text, "김가나님이 깨우고 있어요")
+    XCTAssertEqual(again.task, "근무 고르기")
+    XCTAssertEqual(again.rings.map { ($0 - first) / minute }, [0, 5, 7, 12])
+    // The last backup rings once, not twice.
+    XCTAssertEqual(times(book, after: now), [12])
+    XCTAssertEqual(book.ringing(at: now)?.index, 2)
+    var up = book
+    up.off(again, at: now + minute)
+    XCTAssertEqual(times(up, after: now), [])
+    XCTAssertTrue(up.isAnswered(alarm()))
+    XCTAssertEqual(up.records.map(\.at), [first])
+    // Twice in a row it is still one.
+    book.again(again, "이다라님이 깨우고 있어요", at: now + 3 * minute)
+    XCTAssertEqual(book.extras.count, 1)
+    XCTAssertEqual(book.extras[0].rings.map { ($0 - first) / minute }, [0, 5, 7, 10])
+  }
+
+  func testRingsNoMoreOnceTheRosterHasLostIt() {
+    var book = filled(alarm(), reports: true)
+    book.again(alarm(), "", at: first + minute)
+    book.handIn([alarm()], reports: true)
+    XCTAssertEqual(book.extras.count, 1)
+    var moved = book
+    moved.handIn([alarm(at: first + 60 * minute)], reports: true)
+    XCTAssertEqual(times(moved, after: first), [60, 65, 72])
+    book.handIn([], reports: true)
+    XCTAssertEqual(times(book, after: first), [])
+    // A tablet has none of its own, and goes on until it is answered.
+    var tablet = WakeBook()
+    tablet.again(alarm(backups: []), "", at: first + 10 * minute)
+    tablet.handIn([], reports: true)
+    XCTAssertEqual(tablet.ringing(at: first + 11 * minute)?.index, 1)
+  }
+
   func testKeepsNoEndlessRecord() {
     var book = WakeBook()
     for day in 0..<80 {

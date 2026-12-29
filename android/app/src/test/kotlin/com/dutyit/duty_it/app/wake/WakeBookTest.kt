@@ -1,5 +1,6 @@
 package com.dutyit.app.wake
 
+import com.dutyit.app.DataPush
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -211,6 +212,60 @@ class WakeBookTest {
             val other = WakeBook(reports = true).add(alarm(key), first - minute).off(alarm(key), first)
             assertFalse(key, other.owesAnswer(first))
         }
+    }
+
+    @Test
+    fun ringsOnceMoreForWhoIsAsked() {
+        val now = first + 7 * minute
+        val rang = WakeBook(alarms = listOf(alarm().copy(softMillis = 9, checksAt = 5)), reports = true)
+            .rang(alarm(), first)
+        val again = rang.again(rang.alarms.single(), "김가나님이 깨우고 있어요", now)
+        val alarm = again.find("2026-12-28:WAKE")!!
+        assertEquals("김가나님이 깨우고 있어요", alarm.text)
+        assertEquals("데이 기상", alarm.title)
+        assertEquals(listOf(0L, 5L, 7L, 12L), alarm.rings.map { (it - first) / minute })
+        assertEquals(0, alarm.softMillis)
+        assertNull(alarm.checksAt)
+        // The last backup rings once, not twice.
+        assertEquals(listOf(12L), again.times(now))
+        // One answer is enough for all of it.
+        val up = again.off(alarm, now + minute)
+        assertTrue(up.times(now).isEmpty())
+        assertTrue(up.isAnswered(alarm()))
+        assertEquals(first, up.records.single().at)
+        // A backup in a minute would cut it short.
+        assertEquals(listOf(0L, 5L, 11L), rang.again(alarm(), "", first + 11 * minute).find(alarm.key)!!.rings.map { (it - first) / minute })
+        // Twice in a row it is still one.
+        assertEquals(1, again.again(alarm, "이다라님이 깨우고 있어요", now + 3 * minute).extras.size)
+    }
+
+    @Test
+    fun ringsNoMoreOnceTheRosterHasLostIt() {
+        val rang = WakeBook(alarms = listOf(alarm()), reports = true).rang(alarm(), first)
+        val again = rang.again(alarm(), "", first + minute)
+        assertEquals(1, again.handIn(listOf(alarm()), true, first + 2 * minute).extras.size)
+        val moved = again.handIn(listOf(alarm(at = first + 60 * minute)), true, first + 2 * minute)
+        assertEquals(listOf(60L, 65L, 72L), moved.times(first + 2 * minute))
+        assertTrue(again.handIn(emptyList(), true, first + 2 * minute).times(first).isEmpty())
+        // A tablet has none of its own, and goes on until it is answered.
+        val tablet = WakeBook().again(alarm().copy(rings = listOf(first)), "", first + 10 * minute)
+        val opened = tablet.handIn(emptyList(), true, first + 11 * minute)
+        assertEquals(listOf(0L, 10L), opened.find("2026-12-28:WAKE")!!.rings.map { (it - first) / minute })
+    }
+
+    @Test
+    fun readsWhoAsksForIt() {
+        val data = mapOf("dutyDate" to "2026-12-28", "kind" to "WAKE", "ringsAt" to "$first")
+        fun push(type: String, change: Map<String, String> = emptyMap()) =
+            DataPush("김가나님이 깨우고 있어요", "일어났으면 알려 주세요", data + ("type" to type) + change)
+        val nudge = WakeNudge.of(push("wake_nudge"))!!
+        assertEquals(WakeNudge("2026-12-28", "WAKE", first, "김가나님이 깨우고 있어요", false), nudge)
+        assertEquals("2026-12-28:WAKE", nudge.key)
+        val ring = WakeNudge.of(push("wake_ring"))!!
+        assertTrue(ring.isForTablet)
+        assertEquals("일어났으면 알려 주세요", ring.words)
+        assertNull(WakeNudge.of(push("WAKE_NO_ANSWER")))
+        assertNull(WakeNudge.of(push("wake_nudge", mapOf("ringsAt" to "soon"))))
     }
 
     @Test

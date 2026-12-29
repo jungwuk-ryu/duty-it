@@ -77,6 +77,11 @@ class WakePhone {
   /// Rings besides those of the roster.
   Future<void> add(WakeCall call) => _ask<void>('add', jsonEncode(call));
 
+  /// iPhone: has [call] ring once more for who has not answered, because of
+  /// [words]. An Android phone does so by itself.
+  Future<void> again(WakeCall call, String words) =>
+      _ask<void>('again', {'alarm': jsonEncode(call), 'words': words});
+
   Future<WakeRinging?> ringing() async {
     final text = await _ask<String>('ringing');
     if (text == null) return null;

@@ -78,6 +78,20 @@ enum DuitWake {
         await WakeClock.shared.follow()
       }
       return nil
+    case "again":
+      // They came by the words of whoever wakes them, so that the page is enough: with the chime of
+      // our own, and without the system's alarm on top of it.
+      let now = Date().millis
+      guard let alarm: WakeAlarm = read(arguments?["alarm"]), let words = arguments?["words"] as? String,
+        !shelf.book.isAnswered(alarm)
+      else { return nil }
+      let book = shelf.change {
+        $0.again($0.alarm(alarm.key).flatMap { $0.isSame(as: alarm) ? $0 : nil } ?? alarm, words, at: now)
+      }
+      if let ring = book.ringing(at: now), ring.alarm.key == alarm.key { hush(ring.id) }
+      await WakeClock.shared.follow()
+      changed()
+      return nil
     case "hush":
       if let ring = shelf.book.ringing(at: Date().millis) {
         hush(ring.id)
