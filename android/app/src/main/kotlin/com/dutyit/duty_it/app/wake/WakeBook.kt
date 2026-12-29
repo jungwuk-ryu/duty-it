@@ -100,6 +100,9 @@ internal data class WakeRecord(
     /** Whether the account knows that they are up. */
     val isSent: Boolean = false,
 ) {
+    /** `2026-12-28:WAKE`, unlike one tried out and the question after a mission. */
+    val isOfRoster: Boolean get() = key.count { it == ':' } == 1
+
     fun toJson(): JSONObject = JSONObject()
         .put("key", key)
         .put("title", title)
@@ -194,12 +197,17 @@ internal data class WakeBook(
         if (records.any { it.isOf(alarm) }) this
         else keep(records + WakeRecord(alarm.key, alarm.title, alarm.rings.first(), rangAt = now))
 
-    /** The first answer counts. */
-    fun off(alarm: WakeAlarm, now: Long): WakeBook {
+    /** The first answer counts. One given on another device [isKnown] to the account already. */
+    fun off(alarm: WakeAlarm, now: Long, isKnown: Boolean = false): WakeBook {
         if (isAnswered(alarm)) return this
         val record = records.firstOrNull { it.isOf(alarm) }
             ?: WakeRecord(alarm.key, alarm.title, alarm.rings.first())
-        return keep(records.filterNot { it.isOf(alarm) } + record.copy(offAt = now))
+        return keep(records.filterNot { it.isOf(alarm) } + record.copy(offAt = now, isSent = isKnown))
+    }
+
+    /** Whether the account is still to hear of an answer that is worth something to it. */
+    fun owesAnswer(now: Long): Boolean = reports && records.any {
+        it.isOfRoster && !it.isSent && it.offAt != null && it.offAt > now - A_DAY
     }
 
     /** One tried out that nobody heard, which is as if it had never rung. */
@@ -232,6 +240,7 @@ internal data class WakeBook(
 
         /** The system may be a little late with it. */
         private const val MOMENT = 60_000L
+        private const val A_DAY = 24 * 60 * 60_000L
 
         fun read(text: String?): WakeBook {
             val json = parseJson(text) ?: return WakeBook()

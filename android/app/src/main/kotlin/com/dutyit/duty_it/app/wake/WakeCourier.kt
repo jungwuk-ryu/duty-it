@@ -9,8 +9,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
 
 /**
- * Runs the app without any page, for as long as it takes to tell the account that they are up. The
- * people who wait for that would otherwise call someone who is on the way to work.
+ * Runs the app without any page, for as long as it takes to tell the account that they are up, or
+ * to hear that they turned it off elsewhere. The people who wait for that would otherwise call
+ * someone who is on the way to work.
  */
 internal object WakeCourier {
     private const val LONGEST = 30_000L
@@ -32,6 +33,17 @@ internal object WakeCourier {
         )
         handler.postDelayed(::comeBack, LONGEST)
         return true
+    }
+
+    /** An answer of theirs may have got lost on its way. */
+    fun tell(context: Context) {
+        if (WakeBridge.isAppThere) WakeService.tell() else send(context.applicationContext) {}
+    }
+
+    /** The account says that they got up on another of their devices, maybe for what rings here. */
+    fun hear(context: Context) {
+        if (WakeService.ringing == null) return
+        if (WakeBridge.isAppThere) WakeBridge.askApp() else send(context.applicationContext) {}
     }
 
     private fun comeBack() {

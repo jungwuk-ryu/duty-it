@@ -17,7 +17,7 @@
     <!-- One more in the clock of the phone, for who asks for it. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
-    <!-- All of these but the page run before the phone is first unlocked. -->
+    <!-- What rings runs before the phone is first unlocked. -->
     <application>
         <receiver
             android:name=".wake.WakeReceiver"
@@ -36,6 +36,11 @@
             android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
+        <!-- Tells the account that they are up once there is a line to it. -->
+        <service
+            android:name=".wake.WakeJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity
             android:name=".wake.WakeActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

@@ -35,6 +35,8 @@ import 'package:duty_it/app/services/silent_push.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_api.dart';
+import 'package:duty_it/app/services/wake/wake_courier.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_phone.dart';
 import 'package:duty_it/app/services/wake/wake_watch.dart';
@@ -77,6 +79,21 @@ void wakeMain() {
   if (!WakeKeeper.isBuiltIn) return;
   WidgetsFlutterBinding.ensureInitialized();
   runApp(WakeApp(watch: WakeWatch(WakePhone())..start()));
+}
+
+/// Tells the account that they got up while nothing of the app is to be seen,
+/// in an engine of its own: see WakeCourier.kt.
+@pragma('vm:entry-point')
+void wakeCourier() {
+  final phone = WakePhone();
+  unawaited(
+    _optional(
+      () => _asAccount((account) async {
+        if (account.uid == null) return;
+        await WakeCourier(phone: phone, api: account.wake).run();
+      }),
+    ).whenComplete(phone.close),
+  );
 }
 
 final _hasStarted = Completer<void>();
@@ -367,7 +384,37 @@ Future<void> initPlatformState() async {
   );
 }
 
-Future<void> _backgroundJob() async {
+Future<void> _backgroundJob() => _asAccount((account) async {
+  final (:uid, :client, :isCurrent) = account;
+  await _refreshHomeWidget(uid: uid, client: client, isCurrent: isCurrent);
+  await HomeViewCache().refresh(
+    uid: uid,
+    isCurrent: isCurrent,
+    load: (path) async {
+      final result = await client().getEventsByUrl(path);
+      return result is RequestSuccess<EventsResponse> && !result.guestFallback
+          ? result.data
+          : null;
+    },
+  );
+  // Whoever got up without a line to the server may have one by now.
+  if (uid != null && WakeKeeper.isBuiltIn) {
+    await WakeCourier(phone: WakePhone(), api: account.wake).run();
+  }
+});
+
+/// Who is signed in, for what runs without the app.
+typedef _Account = ({
+  String? uid,
+  ApiClient Function() client,
+  bool Function() isCurrent,
+});
+
+extension on _Account {
+  WakeApi get wake => WakeApi(client());
+}
+
+Future<void> _asAccount(Future<void> Function(_Account account) act) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Future.wait([
@@ -396,17 +443,7 @@ Future<void> _backgroundJob() async {
             : headlessClient ??= ApiClient(background: true)
         ..onStart();
   try {
-    await _refreshHomeWidget(uid: uid, client: client, isCurrent: isCurrent);
-    await HomeViewCache().refresh(
-      uid: uid,
-      isCurrent: isCurrent,
-      load: (path) async {
-        final result = await client().getEventsByUrl(path);
-        return result is RequestSuccess<EventsResponse> && !result.guestFallback
-            ? result.data
-            : null;
-      },
-    );
+    await act((uid: uid, client: client, isCurrent: isCurrent));
   } finally {
     await subscription.cancel();
     headlessClient?.onDelete();

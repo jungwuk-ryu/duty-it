@@ -81,6 +81,7 @@ internal class WakeBridge(
                     key = call.argument<String>("key").orEmpty(),
                     question = parseJson(call.argument("question"))?.let(WakeAlarm::read),
                     isHeard = call.argument<Boolean>("isHeard") != false,
+                    isKnown = call.argument<Boolean>("isKnown") == true,
                 )
                 result.success(null)
             }
@@ -187,5 +188,8 @@ internal class WakeBridge(
 
         /** Whether the app runs, which then sees to an answer by itself. */
         val isAppThere: Boolean get() = app != null
+
+        /** Has the app look whether they are up as far as the account knows. */
+        fun askApp() = app?.channel?.invokeMethod("awake", null) ?: Unit
     }
 }

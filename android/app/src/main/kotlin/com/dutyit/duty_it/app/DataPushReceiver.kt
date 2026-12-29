@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.dutyit.app.wake.WakeCourier
 import java.io.File
 import java.io.IOException
 import org.json.JSONException
@@ -24,8 +25,11 @@ import org.json.JSONObject
 class DataPushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val extras = intent.extras ?: return
-        val push = DataPush.read(extras.keySet().associateWith(extras::getString)) ?: return
+        val texts = extras.keySet().associateWith(extras::getString)
+        val push = DataPush.read(texts)
         if (isOnScreen(context)) return
+        if (texts["type"] == "awake") return WakeCourier.hear(context)
+        if (push == null) return
         val number = push.application?.let { ExamNumbers.read(context, it) }
         show(context, push.withExamNumber(number))
     }

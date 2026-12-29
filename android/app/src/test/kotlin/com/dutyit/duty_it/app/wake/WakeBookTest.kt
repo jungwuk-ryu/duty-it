@@ -192,6 +192,28 @@ class WakeBookTest {
     }
 
     @Test
+    fun owesTheAccountAnAnswerUntilItKnows() {
+        val day = 24 * 60 * minute
+        val rang = WakeBook(alarms = listOf(alarm()), reports = true).rang(alarm(), first)
+        assertFalse(rang.owesAnswer(first))
+        val up = rang.off(alarm(), first + minute)
+        assertTrue(up.owesAnswer(first + minute))
+        assertFalse(up.copy(reports = false).owesAnswer(first + minute))
+        assertFalse(up.sent("2026-12-28:WAKE", first).owesAnswer(first + minute))
+        // Nobody waits for it any more.
+        assertFalse(up.owesAnswer(first + minute + day))
+        // It was the account that said so.
+        val known = rang.off(alarm(), first + minute, isKnown = true)
+        assertFalse(known.owesAnswer(first + minute))
+        assertTrue(known.ringsAfter(first).isEmpty())
+        // Not of any duty.
+        for (key in listOf("TEST", "2026-12-28:WAKE:ASK")) {
+            val other = WakeBook(reports = true).add(alarm(key), first - minute).off(alarm(key), first)
+            assertFalse(key, other.owesAnswer(first))
+        }
+    }
+
+    @Test
     fun keepsNoEndlessRecord() {
         var book = WakeBook()
         for (day in 0 until 80) book = book.rang(alarm("$day", first + day * 24 * 60 * minute), first)

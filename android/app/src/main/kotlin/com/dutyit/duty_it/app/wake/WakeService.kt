@@ -205,7 +205,7 @@ class WakeService : Service() {
             if (pages.remove(page) && pages.isEmpty()) current?.followPages()
         }
 
-        private fun tell() = watchers.toList().forEach { it() }
+        internal fun tell() = watchers.toList().forEach { it() }
 
         internal fun hush() = current?.hush() ?: Unit
 
@@ -213,18 +213,27 @@ class WakeService : Service() {
 
         /**
          * They are up: nothing of this alarm rings any more. [question] is there to ask once more
-         * in a while. One tried out may be turned off for not being heard.
+         * in a while. One tried out may be turned off for not being heard, and what the account
+         * said [isKnown] to it.
          */
-        internal fun off(context: Context, key: String, question: WakeAlarm? = null, isHeard: Boolean = true) {
+        internal fun off(
+            context: Context,
+            key: String,
+            question: WakeAlarm? = null,
+            isHeard: Boolean = true,
+            isKnown: Boolean = false,
+        ) {
             val now = System.currentTimeMillis()
             val clock = WakeClock(context)
             // One that rings can be turned off even if the roster has lost it since.
             val alarm = clock.book.find(key) ?: ringing?.ring?.alarm?.takeIf { it.key == key } ?: return
             clock.change(now) { book ->
-                val off = if (isHeard) book.off(alarm, now) else book.forget(key)
+                val off = if (isHeard) book.off(alarm, now, isKnown) else book.forget(key)
                 if (question == null) off else off.add(question, now)
             }
-            if (ringing?.ring?.alarm?.key == key) current?.end(tells = isHeard && clock.book.reports)
+            val owes = clock.book.owesAnswer(now)
+            if (owes) WakeJob.plan(context)
+            if (ringing?.ring?.alarm?.key == key) current?.end(tells = owes)
         }
     }
 }
