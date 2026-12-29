@@ -89,13 +89,38 @@ class _SheetRoomState extends State<SheetRoom> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Under what stands free of the edges of a wide window.
+const wideSheetShadows = [
+  BoxShadow(
+    color: Color(0x4D000000),
+    blurRadius: 60,
+    spreadRadius: -20,
+    offset: Offset(0, 24),
+  ),
+];
+
 /// What a page has down its right side. It makes way for a sheet there.
 class SheetColumn extends StatelessWidget {
-  const SheetColumn({super.key, required this.child});
+  const SheetColumn({super.key, this.isCovered = false, required this.child});
 
   /// Of the page, and so of a sheet with the room around it.
   static const width = 402.0;
 
+  /// Of a sheet there.
+  static const corners = BorderRadius.all(Radius.circular(34));
+
+  /// Around a sheet there, in a window with [padding].
+  static EdgeInsets marginIn(EdgeInsets padding) => EdgeInsets.fromLTRB(
+    0,
+    // Over the buttons of the bar on top, all of them.
+    math.max(7, padding.top + 3),
+    padding.right + 10,
+    // The buttons of a system take a side, its line only the middle.
+    padding.bottom > 30 ? padding.bottom + 10 : 10,
+  );
+
+  /// Whether something else than a sheet stands there.
+  final bool isCovered;
   final Widget child;
 
   @override
@@ -103,17 +128,29 @@ class SheetColumn extends StatelessWidget {
     valueListenable: context
         .findAncestorStateOfType<_SheetRoomState>()!
         ._sheets,
-    builder: (context, sheets, child) => IgnorePointer(
-      ignoring: sheets > 0,
-      child: ExcludeSemantics(
-        excluding: sheets > 0,
-        child: AnimatedOpacity(
-          opacity: sheets > 0 ? 0 : 1,
-          duration: const Duration(milliseconds: 220),
-          child: child,
-        ),
+    builder: (context, sheets, child) =>
+        GivesWay(isAway: isCovered || sheets > 0, child: child!),
+    child: child,
+  );
+}
+
+/// Is not there as long as something else has its place.
+class GivesWay extends StatelessWidget {
+  const GivesWay({super.key, required this.isAway, required this.child});
+
+  final bool isAway;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: isAway,
+    child: ExcludeSemantics(
+      excluding: isAway,
+      child: AnimatedOpacity(
+        opacity: isAway ? 0 : 1,
+        duration: const Duration(milliseconds: 220),
+        child: child,
       ),
     ),
-    child: child,
   );
 }

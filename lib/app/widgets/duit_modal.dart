@@ -231,14 +231,7 @@ class _WideSheetState extends State<_WideSheet> {
     final EdgeInsets(:right, :top, :bottom) = media.padding;
     final keyboard = media.viewInsets.bottom;
     if (widget.shape == SheetShape.side) {
-      return EdgeInsets.fromLTRB(
-        0,
-        // Over the buttons of the bar on top, all of them.
-        math.max(7, top + 3),
-        right + 10,
-        // The buttons of a system take a side, its line only the middle.
-        bottom > 30 ? bottom + 10 : 10,
-      );
+      return SheetColumn.marginIn(media.padding);
     }
     return EdgeInsets.fromLTRB(
       math.max(media.padding.left, widget.left) + 16,
@@ -255,7 +248,7 @@ class _WideSheetState extends State<_WideSheet> {
     final isSide = widget.shape == SheetShape.side;
     final margin = _marginIn(media);
     final keyboard = media.viewInsets.bottom;
-    final corners = BorderRadius.circular(isSide ? 34 : 36);
+    final corners = isSide ? SheetColumn.corners : BorderRadius.circular(36);
     return CustomSingleChildLayout(
       delegate: _WideSheetLayout(place: _place, isSide: isSide, margin: margin),
       child: Semantics(
@@ -266,14 +259,7 @@ class _WideSheetState extends State<_WideSheet> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: corners,
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x4D000000),
-                blurRadius: 60,
-                spreadRadius: -20,
-                offset: Offset(0, 24),
-              ),
-            ],
+            boxShadow: wideSheetShadows,
           ),
           child: SheetScope(
             shape: widget.shape,
