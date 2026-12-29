@@ -268,7 +268,12 @@ class CalendarViewController extends GetxController {
         );
     if (cached != null) yield shown();
 
-    deviceEvents = await _readDeviceEvents(month);
+    deviceEvents =
+        await readDeviceEvents(
+          AppUtils.startOfMonth(month),
+          DateUtils.addMonthsToMonthDate(month, 1),
+        ) ??
+        const [];
     if (!isCurrentSession()) return;
     if (bookmarks && uid == null) {
       // There are no bookmarks to ask for.
@@ -421,20 +426,20 @@ class CalendarViewController extends GetxController {
     }
   }
 
-  /// The device's own events, or none when its calendar cannot be read: Duit's
-  /// events show regardless.
-  Future<List<dcp.Event>> _readDeviceEvents(DateTime month) async {
+  /// The device's own events from [first] until [end]. Null when they are
+  /// turned off or its calendar cannot be read: Duit's events show regardless.
+  Future<List<dcp.Event>?> readDeviceEvents(
+    DateTime first,
+    DateTime end,
+  ) async {
     final deviceCalendar = Get.find<CalendarService>();
     try {
-      if (!_settings.includeDeviceEvents.value) return const [];
+      if (!_settings.includeDeviceEvents.value) return null;
       if (!await deviceCalendar.checkPermission().timeout(_deviceReadTimeout)) {
-        return const [];
+        return null;
       }
       final events = await deviceCalendar
-          .retrieveEvents(
-            AppUtils.startOfMonth(month),
-            DateUtils.addMonthsToMonthDate(month, 1),
-          )
+          .retrieveEvents(first, end)
           .timeout(_deviceReadTimeout);
       final hidden = _settings.hiddenDeviceCalendars.value;
       return [
@@ -443,7 +448,7 @@ class CalendarViewController extends GetxController {
       ];
     } catch (e, st) {
       unawaited(reportError(e, st));
-      return const [];
+      return null;
     }
   }
 

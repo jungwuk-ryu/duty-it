@@ -188,9 +188,9 @@ class DutySpaceController extends GetxController {
   /// at.
   KnownSigns? _signs;
 
-  /// The duties of the roster that are in the phone's calendar as well. They
-  /// would be there twice otherwise.
-  Set<String> _dutiesAmong(List<dcp.Event> events) {
+  /// The duties of the roster that are in the phone's calendar as well, by the
+  /// IDs of their instances. They would be there twice otherwise.
+  Set<String> dutiesAmong(List<dcp.Event> events) {
     if (events.isEmpty) return const {};
     if (_signs == null) {
       _signs = const KnownSigns();
@@ -222,7 +222,7 @@ class DutySpaceController extends GetxController {
       () => _OpenMonth(
         CustomCalendarController(
           DateTime(month.year, month.month),
-          repeats: _dutiesAmong,
+          repeats: dutiesAmong,
         )..init(),
       ),
     );

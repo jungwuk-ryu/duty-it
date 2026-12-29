@@ -5,14 +5,12 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/extensions/device_calendar_x.dart';
-import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/core/plans/plan_draft.dart';
 import 'package:duty_it/app/core/plans/plan_fit.dart';
 import 'package:duty_it/app/core/plans/plan_reminder.dart';
 import 'package:duty_it/app/core/plans/plan_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
@@ -25,6 +23,7 @@ import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
+import 'package:duty_it/app/modules/plans/own_days.dart';
 import 'package:duty_it/app/modules/plans/plan_examples.dart';
 import 'package:duty_it/app/modules/plans/widgets/plan_summary.dart';
 import 'package:duty_it/app/modules/plans/widgets/plan_time_sheet.dart';
@@ -32,7 +31,6 @@ import 'package:duty_it/app/modules/plans/widgets/plan_week.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
-import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
@@ -215,57 +213,19 @@ class _PlanSheetState extends State<PlanSheet> {
   }
 
   /// My own appointments on [day], null where the phone's are not known and
-  /// there is no other: nobody should be told a day is free that is not.
+  /// there is no other.
   List<OtherPlan>? _othersOn(DateTime day) {
     final month = _months[_monthOf(day)];
     if (month == null) return null;
-    final found = [
-      for (final entry in month.entriesOn(day))
-        if (entry.type.isOwn && _isAnother(entry))
-          (
-            title: entry.title,
-            from: _wallTime(entry, entry.startDate),
-            to: _wallTime(entry, entry.endDate),
-            isAllDay: entry.isAllDay,
-          ),
-    ];
     final data = month.data.value;
-    final knowsPhone =
-        Get.find<AppSettingsService>().includeDeviceEvents.value &&
-        _book.access.value == CalendarAccess.allowed &&
-        data != null &&
-        (data.settled || data.deviceEvents.isNotEmpty);
-    return found.isEmpty && !knowsPhone ? null : found;
-  }
-
-  /// The phone tells the hours of its own time zone.
-  static DateTime _wallTime(CalendarEntry entry, DateTime time) =>
-      entry.deviceEventId == null || entry.isAllDay
-      ? time
-      : time.toUtc().seoulWallTime;
-
-  PlanFit _fit() {
-    final now = _space.readNow();
-    if (!_store.isNurse) return PlanFit(now: now, others: _othersOn);
-    final roster = _store.roster.value;
-    final friends = switch (FriendService.current) {
-      final service? when service.isOffered.value => service.book.value,
-      _ => null,
-    };
-    final together = friends == null
-        ? null
-        : Together(now: now, roster: roster, rosters: friends.rosters);
-    return PlanFit(
-      now: now,
-      roster: roster,
-      timing: _store.timing.value,
-      offToo: (day) => [
-        for (final friend
-            in together?.meetingOn(day, friends!.friends).whole ?? const [])
-          friend.name,
-      ],
-      others: _othersOn,
-    );
+    return OwnDays.othersAmong(
+      month.entriesOn(day).where(_isAnother),
+      isAll:
+          Get.find<AppSettingsService>().includeDeviceEvents.value &&
+          _book.access.value == CalendarAccess.allowed &&
+          data != null &&
+          (data.settled || data.deviceEvents.isNotEmpty),
+    )(day);
   }
 
   // What is done -------------------------------------------------------------
@@ -342,7 +302,7 @@ class _PlanSheetState extends State<PlanSheet> {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final fit = _fit();
+    final fit = OwnDays.fit(others: _othersOn);
     final plan = _draft.plan(collides: fit.collides);
     final notes = fit.notesOn(plan);
     final reminders = PlanReminder.of(plan, now: fit.now);

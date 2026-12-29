@@ -207,22 +207,24 @@ class CustomCalendarController {
     ];
   }
 
+  /// What there is without loading a month, whichever it is in.
+  static List<CalendarEntry> knownEntries() => [
+    if (FriendService.current?.book.value case final friends?)
+      for (final (:day, :gathering, :note) in _firstDaysIn(friends))
+        CalendarEntry.forFirstDay(day, gathering: gathering, note: note),
+    ..._applications(),
+    if (PlanBook.current case final book?)
+      for (final MapEntry(key: id, value: plan) in book.kept.value.entries)
+        CalendarEntry.forPlan(id, plan),
+  ];
+
   void _rebuild() {
     final loaded = data.value;
     _repeated = _repeats?.call(loaded?.deviceEvents ?? const []) ?? const {};
     final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
     final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
-    final friends = FriendService.current?.book.value;
     final known = [
-      for (final entry in [
-        if (friends != null)
-          for (final (:day, :gathering, :note) in _firstDaysIn(friends))
-            CalendarEntry.forFirstDay(day, gathering: gathering, note: note),
-        ..._applications(),
-        if (PlanBook.current case final book?)
-          for (final MapEntry(key: id, value: plan) in book.kept.value.entries)
-            CalendarEntry.forPlan(id, plan),
-      ])
+      for (final entry in knownEntries())
         if (!entry.startDay.isAfter(last) && !entry.endDay.isBefore(first))
           entry,
     ];
