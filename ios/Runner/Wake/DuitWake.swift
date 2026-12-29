@@ -8,6 +8,10 @@ import UIKit
 @MainActor
 enum DuitWake {
   private static var channel: FlutterMethodChannel?
+  /// Whether the app is in memory, seen or not.
+  static var isAppThere: Bool { channel != nil }
+  /// Whether it has got as far as to do what it is asked for.
+  private(set) static var isAppReady = false
   private static var tone: AVAudioPlayer?
   /// The ring whose sound was given up for doing what turns it off.
   private static var hushed: UUID?
@@ -15,15 +19,15 @@ enum DuitWake {
   private static var snoozed: UUID?
 
   static func attach(to registrar: FlutterBaseRegistrar) {
+    DuitWakeCourier.comeBack()
     registrar.register(WakeCameraFactory(), withId: "com.dutyit.app/wake_camera")
-    let channel = FlutterMethodChannel(
-      name: "com.dutyit.app/wake", binaryMessenger: registrar.messenger())
+    let channel = listen(on: registrar.messenger()) {
+      isAppReady = true
+      DuitWakeCourier.comeBack()
+    }
     self.channel = channel
     WakeSenses.shared.tell = { kind, value in
       channel.invokeMethod("sense", arguments: ["kind": kind, "value": value])
-    }
-    channel.setMethodCallHandler { call, result in
-      Task { @MainActor in result(await answer(call)) }
     }
     if #available(iOS 26.0, *) {
       Task {
@@ -36,6 +40,21 @@ enum DuitWake {
         }
       }
     }
+  }
+
+  @discardableResult
+  static func listen(
+    on messenger: FlutterBinaryMessenger, onReady: (() -> Void)? = nil
+  ) -> FlutterMethodChannel {
+    let channel = FlutterMethodChannel(name: "com.dutyit.app/wake", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      if call.method == "ready" {
+        onReady?()
+        return result(nil)
+      }
+      Task { @MainActor in result(await answer(call)) }
+    }
+    return channel
   }
 
   private static func answer(_ call: FlutterMethodCall) async -> Any? {
@@ -55,6 +74,9 @@ enum DuitWake {
     case "settings":
       guard let page = URL(string: UIApplication.openSettingsURLString) else { return false }
       return await UIApplication.shared.open(page)
+    case "done":
+      DuitWakeCourier.comeBack()
+      return nil
     default:
       guard #available(iOS 26.0, *) else { return FlutterMethodNotImplemented }
       return await ring(call, arguments)
@@ -177,8 +199,15 @@ enum DuitWake {
     if let nudge = WakeNudge(push) { return { await WakeClock.shared.ring(nudge) } }
     return switch push["type"] as? String {
     case "awake": { await WakeClock.shared.hear() }
+    case "sync": { await DuitWakeCourier.send() }
     default: nil
     }
+  }
+
+  /// Has the app look what the account knows.
+  static func ask(_ what: String, onDone: @escaping () -> Void) {
+    guard let channel else { return onDone() }
+    channel.invokeMethod(what, arguments: nil) { _ in onDone() }
   }
 
   /// Has the app look again at what rings, where it is open.
