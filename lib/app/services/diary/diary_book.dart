@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/diary/diary_page.dart';
+import 'package:duty_it/app/core/diary/practice_form.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -32,6 +33,7 @@ class DiaryBook extends GetxService {
   static const boxName = 'diary';
   static const _prefix = 'page/';
   static const _otherPrefix = 'otherPhoto/';
+  static const _formKey = 'form';
 
   final DutyStore _store;
   final LocalBox _box;
@@ -47,6 +49,10 @@ class DiaryBook extends GetxService {
   /// The photos of this phone on whose pages there is one from another phone
   /// now, until the person has said which one stays.
   final otherPhotos = Rx(const <DiaryDay, String>{});
+
+  /// What a student's school calls things. Whose name is in it stays on this
+  /// phone.
+  final form = Rx(const PracticeForm());
 
   /// Hears of every page that somebody wrote on or took out here.
   void Function(DiaryDay at)? onEdit;
@@ -71,6 +77,7 @@ class DiaryBook extends GetxService {
             page.at: page,
     };
     pages.value = found;
+    form.value = PracticeForm.fromValue(_box.read<Object?>(_formKey));
     otherPhotos.value = {
       for (final at in found.keys)
         at: ?_box.read<String>('$_otherPrefix${_nameOf(at)}'),
@@ -181,6 +188,12 @@ class DiaryBook extends GetxService {
     otherPhotos.value = {...otherPhotos.value}..remove(at);
     _write('$_otherPrefix${_nameOf(at)}', null);
     if (takesOther) edit(at, {DiaryPage.photoField: other});
+  }
+
+  void keepForm(PracticeForm next) {
+    if (next == form.value) return;
+    form.value = next;
+    _write(_formKey, next.value);
   }
 
   /// Where the practice before [day] was. It is mostly the same one for weeks.

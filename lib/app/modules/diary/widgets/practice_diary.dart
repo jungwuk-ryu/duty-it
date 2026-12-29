@@ -130,7 +130,7 @@ class _Day extends StatelessWidget {
         _ => '오늘 쓴 장',
       },
       text: switch (page) {
-        null => '실습한 날이면 한 장 남겨요',
+        null => '한 장 남기면 학교 양식으로도 낼 수 있어요',
         _ when isLocked => '잠겨 있어요',
         final page => DiaryWords.gist(page),
       },

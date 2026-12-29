@@ -13,12 +13,14 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/diary/controllers/diary_photo_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/locked_pages.dart';
+import 'package:duty_it/app/modules/diary/widgets/practice_form_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/two_photos.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/vault_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
+import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
@@ -144,6 +146,8 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
     final item = DiaryItem.of(page);
     final vault = DiaryVault.current;
     final other = _book.otherPhotos.value[_at];
+    final isHandedIn = _at.role == DiaryRole.student && page.hasWords;
+    void close() => Navigator.of(context).pop();
     return ConditionSheet(
       title: _at.role.title,
       note: VaultWords.placeOf(vault?.placeOf(_at)),
@@ -155,7 +159,21 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
           _step(Icons.chevron_right_rounded, '다음 장', after),
         ],
       ),
-      onApply: () => Navigator.of(context).pop(),
+      footer: isHandedIn
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TwoButtons(
+                quiet: '학교 양식',
+                onQuiet: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  unawaited(PracticeFormSheet.show(context, _at.day));
+                },
+                main: '다 썼어요',
+                onMain: close,
+              ),
+            )
+          : null,
+      onApply: isHandedIn ? null : close,
       applyLabel: kept == null ? '닫기' : '다 썼어요',
       children: [
         if (vault?.refusalOf(_at) case final refusal?)

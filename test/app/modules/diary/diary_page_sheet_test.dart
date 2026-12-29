@@ -112,6 +112,8 @@ void main() {
     expect(page.answerTo(DiaryQuestion.learned), '물부터 마시기');
     expect(onPaper(find.text('처음 쓴 시각 12월 10일 12:00')), findsOneWidget);
     expect(find.text('다 썼어요'), findsOneWidget);
+    // No school wants to see it.
+    expect(find.text('학교 양식'), findsNothing);
 
     await tap(tester, find.text('다 썼어요'));
     expect(find.byType(DiaryPageSheet), findsNothing);

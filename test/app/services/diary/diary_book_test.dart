@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/diary/diary_page.dart';
+import 'package:duty_it/app/core/diary/practice_form.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
@@ -195,6 +196,20 @@ void main() {
       ..edit(student('2026-12-01'), {'place': ''})
       ..edit(student('2026-12-01'), {'text': '라'});
     expect(placeOn('2026-12-01'), '');
+  });
+
+  test('remembers what the school calls things', () async {
+    final form = const PracticeForm()
+        .titled('아동간호학 실습')
+        .calling(FormCell.text, '실습 내용');
+    book.keepForm(form);
+    expect(book.form.value, form);
+    await pumpEventQueue();
+    book.onClose();
+    await open();
+    expect(book.form.value, form);
+    // It is no page.
+    expect(book.pages.value, isEmpty);
   });
 
   test('throws a page away, and has it back as it was', () async {
