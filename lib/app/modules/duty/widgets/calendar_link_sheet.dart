@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/extensions/device_calendar_x.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
@@ -167,12 +168,6 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
     }
   }
 
-  static Color _colorOf(dcp.Calendar? calendar, Color usual) {
-    final hex = calendar?.colorHex?.replaceFirst('#', '');
-    final value = hex == null ? null : int.tryParse(hex, radix: 16);
-    return value == null ? usual : Color(0xFF000000 | value);
-  }
-
   @override
   Widget build(BuildContext context) {
     final usual = context.colors.muted;
@@ -195,7 +190,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
                   title: entry.title,
                   firstDay: entry.startDay,
                   lastDay: entry.endDay,
-                  color: _colorOf(byId[calendarId], usual),
+                  color: byId[calendarId]?.color ?? usual,
                   isShownHere: _appointments.shows(calendarId),
                 ),
             ],
@@ -323,7 +318,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
         for (final calendar in calendars)
           SettingsToggleTile(
             icon: Icons.calendar_today_rounded,
-            iconColor: _colorOf(calendar, usual),
+            iconColor: calendar.color ?? usual,
             title: calendar.name,
             subtitle: [
               if (calendar.isOnlyHere)
