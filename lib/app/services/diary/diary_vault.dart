@@ -191,6 +191,9 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   /// How many pages the account has.
   final count = 0.obs;
 
+  /// How many of those are not on this phone: they wait for the password.
+  final unseen = 0.obs;
+
   /// Goes up with everything that may change the place of a page.
   final _changes = 0.obs;
 
@@ -416,7 +419,18 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
         : _book.pages.value.keys
               .where((at) => _ledger.markOf(at).version > 0)
               .length;
+    unseen.value = _engine == null ? _unseenOf(_ledger.count) : 0;
     _changes.value++;
+  }
+
+  /// How many of the [count] pages in the account this phone never had.
+  int _unseenOf(int count) {
+    final known = _ledger.marked.where((at) {
+      final (:version, :edits) = _ledger.markOf(at);
+      // One thrown away here is there until the account hears of it.
+      return version > 0 && (edits > 0 || _book.find(at) != null);
+    });
+    return max(0, count - known.length);
   }
 
   DiaryPlace placeOf(DiaryDay at) {
@@ -821,7 +835,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
           uid: uid,
           count: _record.count,
         );
-        _arrival = (isNew: false, count: _record.count);
+        _arrival = (isNew: false, count: _unseenOf(_record.count));
         unawaited(sync());
         return null;
       });

@@ -595,11 +595,29 @@ void main() {
     await phone.wait(const Duration(seconds: 3));
     expect(phone.vault.placeOf(_on(18)), DiaryPlace.closed);
 
+    // The page it has is not one that waits for the password.
+    expect(phone.vault.count.value, 1);
+    expect(phone.vault.unseen.value, 0);
+    tablet
+      ..write(_on(20), '다른 기기에서')
+      ..write(_on(21), '쓴 두 장');
+    await tablet.wait(const Duration(seconds: 2));
+    await phone.vault.check();
+    expect(phone.vault.unseen.value, 2);
+    phone.write(_on(18), null);
+    phone.write(_on(16), '여기에만 있는 글');
+    expect(phone.vault.unseen.value, 2);
+    phone.write(_on(16), null);
+    phone.write(_on(18), '글\n그사이 쓴 줄');
+
     expect(await phone.enter(_password), isNull);
     await phone.wait(Duration.zero);
     await tablet.vault.refresh();
     expect(tablet.textOf(_on(18)), '글\n그사이 쓴 줄');
-    expect((phone.news.last as DiaryArrived).met.joined, isEmpty);
+    final arrived = phone.news.last as DiaryArrived;
+    expect(arrived.met.joined, isEmpty);
+    expect(arrived.count, 2);
+    expect(phone.vault.unseen.value, 0);
 
     // It counts as locked where nobody can say otherwise.
     phone.line.travel = () => Travel.losesRequest;
