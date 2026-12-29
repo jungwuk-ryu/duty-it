@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/region_map.dart';
@@ -93,12 +94,8 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
             if (_careers.isEmpty) _careers = {...JobWhoSheet.experienced};
           }),
         ),
-        AnimatedSize(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           child: !_picksYears
               ? const SizedBox(width: double.infinity)
               : Padding(
