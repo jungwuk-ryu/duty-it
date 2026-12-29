@@ -23,6 +23,7 @@ import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/plans/widgets/clash_card.dart';
+import 'package:duty_it/app/modules/start/widgets/setup_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_offer_card.dart';
@@ -334,7 +335,11 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     final next = DateTime.utc(now.year, now.month + 1);
     return [
       if (roster.hasMonth(month)) ClashCard(month: month),
-      if (WakeOfferCard.isDue(roster, now)) const WakeOfferCard(),
+      if (!_store.setup.value.isOver)
+        SetupCard(now: now)
+      // It came to this phone after the rest was set up.
+      else if (WakeOfferCard.isDue(roster, now))
+        const WakeOfferCard(),
       if (!roster.hasMonth(month))
         EmptyMonthCard(month: month, now: now)
       else if (DateUtils.isSameMonth(month, now))

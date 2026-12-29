@@ -9,12 +9,19 @@ import 'package:permission_handler/permission_handler.dart';
 /// choice saved here, such as when app data is restored on a new phone.
 class DeviceCalendarSwitch {
   AppSettingsService get _settings => Get.find<AppSettingsService>();
-  final _access = true.obs;
+
+  /// Null until the system has said whether we may look.
+  final _access = Rxn<bool>();
   bool _requesting = false;
   bool _closed = false;
   int _revision = 0;
 
-  bool get isOn => _settings.includeDeviceEvents.value && _access.value;
+  /// Counts as on until something else is known.
+  bool get isOn =>
+      _settings.includeDeviceEvents.value && (_access.value ?? true);
+
+  bool get isKnown =>
+      !_settings.includeDeviceEvents.value || _access.value != null;
 
   /// Whether what is in the calendar [id] shows, where the phone's do at all.
   bool shows(String id) => !_settings.hiddenDeviceCalendars.value.contains(id);

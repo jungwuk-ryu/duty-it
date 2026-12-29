@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/duty/duty_setup.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
@@ -169,9 +170,17 @@ void main() {
     });
   });
 
+  // Whoever set the rest up before the alarms came has a card for them.
   group('the offer', () {
+    void isSetUp() => duty.store.saveSetup(const DutySetup(isOver: true));
+
     door('leads to the alarms', (tester) async {
-      await open(tester, on: FakeWakePhone(), isTurnedOn: false);
+      await open(
+        tester,
+        on: FakeWakePhone(),
+        isTurnedOn: false,
+        before: isSetUp,
+      );
       expect(onCard('05:20 기상 · 알람 맞추기'), findsOneWidget);
       expect(findText('출근 알람도 맞춰 둘까요?'), findsOneWidget);
       await tester.tap(find.text('맞추기'));
@@ -187,7 +196,12 @@ void main() {
     });
 
     door('is made only once', (tester) async {
-      await open(tester, on: FakeWakePhone(), isTurnedOn: false);
+      await open(
+        tester,
+        on: FakeWakePhone(),
+        isTurnedOn: false,
+        before: isSetUp,
+      );
       await tester.tap(find.text('나중에'));
       await tester.pumpAndSettle();
       expect(find.byType(WakeOfferCard), findsNothing);
@@ -204,6 +218,7 @@ void main() {
         tester,
         on: FakeWakePhone()..isTablet = true,
         isTurnedOn: false,
+        before: isSetUp,
       );
       expect(find.byType(WakeOfferCard), findsNothing);
       expect(onCard('05:20 기상'), findsOneWidget);

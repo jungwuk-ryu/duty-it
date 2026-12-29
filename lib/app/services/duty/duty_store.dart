@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/duty/duty_pay.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_setup.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
@@ -72,6 +73,9 @@ class DutyStore extends GetxService {
   /// The line that tells about the roster was sent away.
   final hidesInvitation = false.obs;
 
+  /// What was set up here, and what is still offered.
+  final setup = const DutySetup().obs;
+
   /// Which of the phone's calendars says what the roster says, null for none,
   /// and how it says it.
   final phoneCalendarId = Rxn<String>();
@@ -83,6 +87,7 @@ class DutyStore extends GetxService {
   static const _cardFoldedKey = 'local/cardFolded';
   static const _nameLinesKey = 'local/nameLines';
   static const _hidesInvitationKey = 'local/hidesInvitation';
+  static const _setupKey = 'local/setup';
   static const _phoneCalendarKey = 'local/phoneCalendar';
   static const _entryStyleKey = 'local/entryStyle';
   static const _payslipPrefix = 'local/payslip/';
@@ -101,6 +106,9 @@ class DutyStore extends GetxService {
     // Somebody whose roster could not be read this time has one already.
     hidesInvitation.value =
         !isReadable || (_box.read<bool>(_hidesInvitationKey) ?? false);
+    setup.value = DutySetup.fromValue(
+      _box.read<Map<String, dynamic>>(_setupKey) ?? const {},
+    );
     phoneCalendarId.value = _box.read<String>(_phoneCalendarKey);
     entryStyle.value = DutyEntryStyle.fromValue(
       _box.read<Map<String, dynamic>>(_entryStyleKey) ?? const {},
@@ -406,6 +414,11 @@ class DutyStore extends GetxService {
   void hideInvitation() {
     hidesInvitation.value = true;
     _keep(_hidesInvitationKey, true);
+  }
+
+  void saveSetup(DutySetup next) {
+    setup.value = next;
+    _keep(_setupKey, next.toValue());
   }
 
   void savePhoneCalendar(String? calendarId) {

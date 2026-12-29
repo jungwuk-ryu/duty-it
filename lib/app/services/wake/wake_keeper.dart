@@ -346,9 +346,9 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
     await ask();
   }
 
-  /// Nobody is asked twice.
-  void waveAway() {
-    isSettled.value = true;
+  /// Nobody is asked twice, unless they take that back.
+  void waveAway([bool isAway = true]) {
+    isSettled.value = isAway || isOn.value;
     _keep();
   }
 
