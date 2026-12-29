@@ -15,6 +15,7 @@ import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -439,8 +440,10 @@ class DecorController extends GetxController {
   String nameFor(DateTime day, {MonthsInUse? months}) {
     final MonthsInUse(:plansFrom, :plansOn) = months ?? _months;
     final plan = plansFrom(day).firstOrNull ?? plansOn(day).firstOrNull;
-    final name = plan?.title ?? KoreanHolidays.nameOf(day) ?? '';
-    return name.characters.take(DDay.maxName).toString().trim();
+    return shortenToFit(
+      plan?.title ?? KoreanHolidays.nameOf(day) ?? '',
+      (name) => name.characters.length <= DDay.maxName,
+    );
   }
 
   /// How many days are offered to count to.

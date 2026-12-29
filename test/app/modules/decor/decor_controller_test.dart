@@ -3,9 +3,11 @@ import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/calendar_notes.dart';
 import '../../../helpers/decor_space.dart';
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
@@ -217,6 +219,21 @@ void main() {
       expect(DecorController.nameOf(decor.dDay!), '이사');
       decor.stopCounting();
       expect(decor.dDay, isNull);
+    });
+
+    test('is called by the words of a long title that matter', () async {
+      final duty = await openDecorated(isBare: true);
+      duty.calendar.data = CalendarMonthData(
+        settled: true,
+        deviceEvents: [phoneEvent('2026 동계 간호 학술대회', DateTime(2026, 12, 17))],
+      );
+      final decor = duty.decor..start(tool: DecorTool.dDay, day: day(10));
+      // A month is read once something is asked about it.
+      expect(decor.picks, isEmpty);
+      await pumpEventQueue();
+      expect(decor.picks, [day(17)]);
+      decor.pickDDay(day(17));
+      expect(decor.dDay?.name, '동계 간호 학술대회');
     });
 
     test('is none that has gone by', () async {
