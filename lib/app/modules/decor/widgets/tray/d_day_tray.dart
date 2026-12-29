@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -75,7 +76,11 @@ class _DDayTrayState extends State<DDayTray> {
                 ],
         ),
         if (dDay != null) ...[
-          PatientNotice(dDay.name, onCover: decor.nameDDay),
+          PatientNotice(
+            dDay.name,
+            onCover: decor.nameDDay,
+            margin: trayWarningMargin,
+          ),
           PhotoLine(
             photo: _photo,
             hasPhoto: dDay.image != null,

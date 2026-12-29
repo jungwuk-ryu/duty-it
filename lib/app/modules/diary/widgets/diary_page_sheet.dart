@@ -28,6 +28,7 @@ import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/warning_card.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -177,7 +178,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
       applyLabel: kept == null ? '닫기' : '다 썼어요',
       children: [
         if (vault?.refusalOf(_at) case final refusal?)
-          TrayWarning(
+          WarningCard(
             title: '계정에는 보내지 못했어요',
             note: refusal,
             margin: const EdgeInsets.fromLTRB(_margin, 0, _margin, 8),

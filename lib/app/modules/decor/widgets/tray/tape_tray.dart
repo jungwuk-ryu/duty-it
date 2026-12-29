@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
+import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -107,7 +108,11 @@ class TapeTray extends StatelessWidget {
           TrayLine(children: [field]),
         ] else
           TrayLine(children: [length, field, off]),
-        PatientNotice(tape.text, onCover: decor.writeOnDay),
+        PatientNotice(
+          tape.text,
+          onCover: decor.writeOnDay,
+          margin: trayWarningMargin,
+        ),
       ],
     );
   });

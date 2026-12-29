@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/decor/controllers/small_photo_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/widgets/warning_card.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -46,13 +47,13 @@ class PhotoLine extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (photo.isRefused.value)
-          TrayWarning(
+          WarningCard(
             title: '넣지 않았어요',
             note: '화면이나 서류가 찍힌 사진 같아요. 환자 정보가 보일 수 있어요',
             margin: warningMargin,
           )
         else if (problem != null)
-          TrayWarning(title: '넣지 못했어요', note: problem, margin: warningMargin),
+          WarningCard(title: '넣지 못했어요', note: problem, margin: warningMargin),
         TrayLine(
           margin: margin,
           children: [

@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tape_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
+import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -55,7 +56,7 @@ class TextTray extends StatelessWidget {
             ),
           ],
         ),
-        PatientNotice(text, onCover: write),
+        PatientNotice(text, onCover: write, margin: trayWarningMargin),
         if (writesTitle && title != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),

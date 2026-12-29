@@ -11,13 +11,13 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
-import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
 import 'package:duty_it/app/modules/diary/widgets/photo_frame.dart';
 import 'package:duty_it/app/modules/diary/widgets/written_text.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 
 /// A page of the diary to write on. Each letter is kept as it is typed.
