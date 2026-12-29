@@ -70,11 +70,14 @@ class DutySyncEngine {
     void Function()? onNews,
     void Function(DutyOverruled overruled)? onOverruled,
   }) async {
+    // Asked from its start, the account tells of all it has.
+    final told = _records.cursor == null ? <DutyRecordKey>{} : null;
     // Two sides that keep changing are caught up with by the next run.
     for (var round = 0; round < 50; round++) {
       final asked = _records.cursor;
       final waiting = _records.unsentCount;
       final sending = _records.startSending(limit: _batchSize);
+      told?.addAll(sending.keys);
       final more = waiting > sending.length;
       final (:without, failure: trouble) = await _sendPictures(sending);
       if (trouble != null) return trouble;
@@ -105,6 +108,7 @@ class DutySyncEngine {
       }
 
       _each(answer['changes'], (at, changedAt, value) {
+        told?.add(at);
         _records.receive(
           at.collection,
           at.key,
@@ -129,7 +133,8 @@ class DutySyncEngine {
       _records.cursor = answer['cursor'] as String?;
       await _save();
       if (isNews) onNews?.call();
-      if (answer['more'] != true && !more) return null;
+      if (answer['more'] == true || more) continue;
+      if (told == null || !_records.sendAgainBut(told)) return null;
     }
     return null;
   }

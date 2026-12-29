@@ -23,7 +23,7 @@ const _typeIds = ['D', 'E', 'N', 'O', null];
 class _Phone {
   _Phone(this.server, this.id, {this.skew = 0});
 
-  final FakeDutyServer server;
+  FakeDutyServer server;
   final int id;
 
   /// How far its clock is off.
@@ -230,6 +230,33 @@ void main() {
     expect(cursor, isNotNull);
     await older.start();
     expect(older.records.cursor, cursor, reason: 'only once');
+  });
+
+  test('what the account has lost goes there again', () async {
+    final server = FakeDutyServer();
+    final phone = await _phone(server, 1);
+    phone
+      ..edit('2026-12-01', {'typeId': 'D'})
+      ..edit('2026-12-02', {'typeId': 'E'})
+      ..edit('2026-12-03', {'typeId': 'N'});
+    await phone.sync(start);
+    phone.records.delete(DutyCollection.days, '2026-12-03');
+    await phone.sync(start + 1);
+
+    // The server is back from a backup just as the app came to know of more
+    // kinds and asks for everything: no cursor tells the two apart.
+    phone
+      ..server = (FakeDutyServer()..epoch = 2)
+      ..records.cursor = null;
+    final other = await _phone(phone.server, 2);
+    other.edit('2026-12-05', {'typeId': 'O'});
+    await other.sync(start + 2);
+
+    await phone.sync(start + 3, pageSize: 1);
+    expect(phone.days.keys, {'2026-12-01', '2026-12-02', '2026-12-05'});
+    expect(phone.records.hasUnsent, isFalse);
+    await other.sync(start + 4);
+    expect(other.days, phone.days);
   });
 
   test('what was not chosen here stays as the account has it', () async {

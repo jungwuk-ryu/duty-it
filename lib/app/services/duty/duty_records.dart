@@ -413,15 +413,34 @@ class DutyRecords {
     _rejected.clear();
     for (final MapEntry(key: collection, value: records) in _records.entries) {
       for (final MapEntry(:key, value: record) in records.entries.toList()) {
-        _put(
-          (collection: collection, key: key),
-          DutyRecord(
-            value: record.value,
-            changedAt: record.changedAt,
-            unsent: {...collection.fields, ...?record.value?.keys},
-          ),
-        );
+        _sendAgain((collection: collection, key: key), record);
       }
     }
   }
+
+  /// Has what stands here as sent go again where it is not among [told], all
+  /// that the account has. A server that came back from a backup has lost it.
+  /// Says whether there was any.
+  bool sendAgainBut(Set<DutyRecordKey> told) {
+    var isAny = false;
+    for (final MapEntry(key: collection, value: records) in _records.entries) {
+      for (final MapEntry(:key, value: record) in records.entries.toList()) {
+        final at = (collection: collection, key: key);
+        if (record.value == null || record.unsent.isNotEmpty) continue;
+        if (told.contains(at)) continue;
+        _sendAgain(at, record);
+        isAny = true;
+      }
+    }
+    return isAny;
+  }
+
+  void _sendAgain(DutyRecordKey at, DutyRecord record) => _put(
+    at,
+    DutyRecord(
+      value: record.value,
+      changedAt: record.changedAt,
+      unsent: {...at.collection.fields, ...?record.value?.keys},
+    ),
+  );
 }
