@@ -131,17 +131,28 @@ actor WakeClock {
   }
 
   /// They are up: nothing of this alarm rings any more. The question is there to ask once more in a
-  /// while.
-  func off(_ alarm: WakeAlarm, question: WakeAlarm? = nil) async {
+  /// while. Nobody tells the account what `isKnown` to it.
+  func off(_ alarm: WakeAlarm, question: WakeAlarm? = nil, isKnown: Bool = false) async {
     let now = Date().millis
     let book = shelf.change { book in
       book.rang(alarm, at: alarm.rings[0])
-      book.off(alarm, at: now)
+      book.off(alarm, at: now, isKnown: isKnown)
       if let question { book.add(question, at: now) }
     }
     await follow()
     guard book.reports, let record = book.records.last(where: { $0.key == alarm.key }) else { return }
     await tell(record)
+  }
+
+  /// They got up on another of their devices, maybe for what rings here: once up is up everywhere.
+  func hear() async {
+    guard shelf.book.reports,
+      let body = try? await DuitServer.shared.json("GET", "/v1/wake/alarms", access: .required)
+    else { return }
+    for alarm in shelf.book.turnedOff(by: WakeAnswer.all(in: body)) {
+      await off(alarm, isKnown: true)
+    }
+    await DuitWake.changed()
   }
 
   /// The people who wait for it would otherwise call someone who is on the way to work. What does not

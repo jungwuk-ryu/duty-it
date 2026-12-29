@@ -114,11 +114,12 @@ struct WakeBook: Codable, Equatable, Sendable {
     keep(WakeRecord(alarm, rangAt: time))
   }
 
-  /// The first answer counts.
-  mutating func off(_ alarm: WakeAlarm, at now: Int) {
+  /// The first answer counts. One given on another device `isKnown` to the account already.
+  mutating func off(_ alarm: WakeAlarm, at now: Int, isKnown: Bool = false) {
     if isAnswered(alarm) { return }
     var record = records.first { $0.isOf(alarm) } ?? WakeRecord(alarm)
     record.offAt = now
+    record.isSent = isKnown
     records.removeAll { $0.isOf(alarm) }
     keep(record)
   }
@@ -127,6 +128,18 @@ struct WakeBook: Codable, Equatable, Sendable {
   mutating func forget(_ key: String) {
     extras.removeAll { $0.key == key }
     records.removeAll { $0.key == key }
+  }
+
+  /// Those of `answers`, as the account has them, that ring here at the very same time and that
+  /// nobody has turned off here.
+  func turnedOff(by answers: [WakeAnswer]) -> [WakeAlarm] {
+    alarms.filter { alarm in
+      !isAnswered(alarm)
+        && answers.contains {
+          $0.awakeAt != nil && "\($0.dutyDate):\($0.kind)" == alarm.key
+            && $0.ringsAt == alarm.rings.first
+        }
+    }
   }
 
   mutating func sent(_ key: String, at time: Int) {
@@ -152,6 +165,25 @@ extension WakeRecord {
     let parts = key.split(separator: ":")
     guard parts.count == 2, let offAt else { return nil }
     return ["dutyDate": String(parts[0]), "kind": String(parts[1]), "ringsAt": at, "awakeAt": offAt]
+  }
+}
+
+/// An alarm as the account knows it.
+struct WakeAnswer: Decodable, Sendable {
+  let dutyDate: String
+  let kind: String
+  let ringsAt: Int
+  var awakeAt: Int?
+
+  /// Those in the answer to `GET /v1/wake/alarms`. One that cannot be read does not hide the others.
+  static func all(in body: Any?) -> [WakeAnswer] {
+    let items = (body as? [String: Any])?["alarms"] as? [Any] ?? []
+    return items.compactMap { item in
+      guard JSONSerialization.isValidJSONObject(item),
+        let data = try? JSONSerialization.data(withJSONObject: item)
+      else { return nil }
+      return try? JSONDecoder().decode(WakeAnswer.self, from: data)
+    }
   }
 }
 

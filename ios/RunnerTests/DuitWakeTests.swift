@@ -188,6 +188,39 @@ final class DuitWakeTests: XCTestCase {
     }
   }
 
+  func testNeedNotTellTheAccountWhatItSaid() {
+    var book = filled(alarm(), reports: true)
+    book.rang(alarm(), at: first)
+    book.off(alarm(), at: first + minute, isKnown: true)
+    XCTAssertEqual(book.records.map(\.isSent), [true])
+    XCTAssertEqual(times(book, after: first), [])
+  }
+
+  func testIsQuietForWhatWasTurnedOffElsewhere() {
+    let next = alarm("2026-12-29:WAKE", at: first + 24 * 60 * minute)
+    var book = filled(alarm(), next, reports: true)
+    let body: [String: Any] = [
+      "phone": NSNull(),
+      "alarms": [
+        ["dutyDate": "2026-12-28", "kind": "WAKE", "ringsAt": first, "awakeAt": first + minute],
+        ["dutyDate": "2026-12-28", "kind": "NAP", "ringsAt": first, "awakeAt": first + minute],
+        ["dutyDate": "2026-12-29", "kind": "WAKE", "ringsAt": next.rings[0], "awakeAt": NSNull()],
+        ["dutyDate": 3], "nonsense",
+      ],
+    ]
+    let answers = WakeAnswer.all(in: body)
+    XCTAssertEqual(answers.map(\.kind), ["WAKE", "NAP", "WAKE"])
+    XCTAssertEqual(book.turnedOff(by: answers), [alarm()])
+    XCTAssertEqual(WakeAnswer.all(in: nil).count, 0)
+    // One that moved since is there to ring.
+    var moved = filled(alarm(at: first + 30 * minute))
+    XCTAssertEqual(moved.turnedOff(by: answers), [])
+    moved.handIn([alarm()], reports: true)
+    XCTAssertEqual(moved.turnedOff(by: answers), [alarm()])
+    book.off(alarm(), at: first)
+    XCTAssertEqual(book.turnedOff(by: answers), [])
+  }
+
   func testKeepsNoEndlessRecord() {
     var book = WakeBook()
     for day in 0..<80 {

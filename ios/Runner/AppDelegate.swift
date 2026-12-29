@@ -12,6 +12,23 @@ import Firebase
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  override func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
+    // While the app is open, it hears of that by itself.
+    guard DuitWake.isAwake(userInfo), application.applicationState != .active else {
+      return super.application(
+        application, didReceiveRemoteNotification: userInfo,
+        fetchCompletionHandler: completionHandler)
+    }
+    Task {
+      await DuitWake.hear()
+      completionHandler(.newData)
+    }
+  }
+
   static func prepareFirebase() -> Bool {
     // An App Intent may already have started Firebase. Configuring twice
     // raises an NSException before Flutter can display its retry screen.

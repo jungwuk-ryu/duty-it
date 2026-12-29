@@ -99,8 +99,9 @@ enum DuitWake {
           return nil
         }
         let question: WakeAlarm? = read(arguments?["question"])
+        let isKnown = arguments?["isKnown"] as? Bool ?? false
         // Telling the account may take a while. The page goes on.
-        Task { await WakeClock.shared.off(alarm, question: question) }
+        Task { await WakeClock.shared.off(alarm, question: question, isKnown: isKnown) }
       }
       return nil
     default:
@@ -154,6 +155,13 @@ enum DuitWake {
     let alarm: WakeAlarm
     let index: Int
     let phase: String
+  }
+
+  /// Whether a push that nobody sees says that they are up on another device.
+  static func isAwake(_ push: [AnyHashable: Any]) -> Bool { push["type"] as? String == "awake" }
+
+  static func hear() async {
+    if #available(iOS 26.0, *) { await WakeClock.shared.hear() }
   }
 
   /// Has the app look again at what rings, where it is open.
