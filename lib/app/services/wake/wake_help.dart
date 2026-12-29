@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/utils/phone_call.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
@@ -84,6 +85,13 @@ class WakeHelp extends GetxService with WidgetsBindingObserver {
   /// The server could not be asked the last time. What is there is from
   /// before.
   final isBehind = false.obs;
+
+  /// Whom there is something to do about at [now]: whoever waits for an
+  /// answer, and whoever needs a call.
+  List<(WakeRequest, WakeContact?)> waitingAt(DateTime now) => [
+    for (final it in requests.value)
+      if (!it.isAccepted || it.isUrgentAt(now)) (it, contacts.value[it.id]),
+  ];
 
   final undo = UndoWindow();
 
@@ -225,6 +233,8 @@ class WakeHelp extends GetxService with WidgetsBindingObserver {
       _store.box.writeInMemory(key, {
         'n': ?contact.name,
         'p': contact.number,
+        // For the button in a notification, which has to do without the app.
+        't': ?PhoneCall.dialable(contact.number),
         'o': uid,
       });
     }
@@ -267,6 +277,35 @@ class WakeHelp extends GetxService with WidgetsBindingObserver {
     DutyRole.nurse || DutyRole.waiting => true,
     _ => false,
   };
+
+  /// How long the server waits before it says that there is no answer.
+  static const _noAnswerAfter = Duration(minutes: 10);
+
+  /// Takes in what a [push] tells. It is newer than what is kept, and there is
+  /// not always a line to ask by.
+  void hear(Map<String, dynamic> push) {
+    _changes++;
+    if (push case {
+      'type': 'wake_no_answer',
+      'requestId': final requestId,
+      'ringsAt': final ringsAt,
+    }) {
+      final id = int.tryParse('$requestId');
+      final at = int.tryParse('$ringsAt');
+      if (at != null) {
+        final until = DateTime.fromMillisecondsSinceEpoch(
+          at,
+          isUtc: true,
+        ).add(_noAnswerAfter);
+        _requests = [
+          for (final it in _requests) it.id == id ? it.alerted(until) : it,
+        ];
+        _show();
+        _keep();
+      }
+    }
+    unawaited(refresh());
+  }
 
   Future<void> refreshIfOld() async {
     final at = this.at.value;

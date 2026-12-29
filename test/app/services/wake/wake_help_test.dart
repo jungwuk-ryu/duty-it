@@ -169,6 +169,48 @@ void main() {
       expect(phone.names, ['나', '라', '다', '가']);
     });
 
+    test('knows of a missing answer as soon as a push tells', () async {
+      final (sora, mina) = (phone.friend('소라'), phone.friend('미나'));
+      await phone.start();
+      final id = phone.waking.ask(sora, phone.me, isAccepted: true);
+      final waiting = phone.waking.ask(mina, phone.me);
+      await phone.refresh();
+      final now = phone.now.subtract(const Duration(hours: 9));
+      final ringsAt = now.subtract(const Duration(minutes: 11));
+      Map<String, dynamic> push(int id) => {
+        'type': 'wake_no_answer',
+        'requestId': '$id',
+        'ringsAt': '${ringsAt.millisecondsSinceEpoch}',
+        'link': '/wake/requests',
+      };
+
+      // There is no line to ask by.
+      phone.line.trouble = 0;
+      phone.help.hear(push(id));
+      expect(phone.names, ['소라', '미나']);
+      final told = phone.help.requests.value.first;
+      expect(told.alertedAt, now.subtract(const Duration(minutes: 1)));
+      expect(told.isUrgentAt(now), true);
+      expect(phone.help.waitingAt(now), hasLength(2));
+      await settle();
+      await phone.restart();
+      expect(phone.names, ['소라', '미나']);
+      expect(phone.help.requests.value.first.isUrgentAt(now), true);
+
+      // Not of somebody I have not said yes to, and not of a broken one.
+      phone.help
+        ..hear(push(waiting))
+        ..hear({...push(id), 'ringsAt': '-'});
+      expect(phone.help.requests.value.last.alertedAt, null);
+
+      // What the server says then counts.
+      phone.line.trouble = null;
+      phone.help.hear({'type': 'wake_answered', 'link': '/wake/requests'});
+      await settle();
+      expect(phone.help.requests.value.last.alertedAt, null);
+      expect(phone.help.waitingAt(now).single.$1.name, '미나');
+    });
+
     test('takes a yes, and hears of one that was taken back', () async {
       final (sora, mina) = (phone.friend('소라'), phone.friend('미나'));
       await phone.start();

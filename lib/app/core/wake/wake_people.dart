@@ -143,6 +143,12 @@ class WakeRequest {
 
   WakeRequest accepted() => WakeRequest(id: id, name: name, isAccepted: true);
 
+  /// The same with no answer until [at], unless something newer is known.
+  WakeRequest alerted(DateTime at) =>
+      !isAccepted || (alertedAt?.isBefore(at) == false)
+      ? this
+      : WakeRequest(id: id, name: name, isAccepted: true, alertedAt: at);
+
   /// The way the server tells of it, for keeping on the phone.
   Map<String, Object?> toValue() => {
     'id': id,
