@@ -52,6 +52,7 @@ class WakePage {
     this.code,
     this.duties = const [],
     this.asksAgain = false,
+    this.isTogether = false,
   });
 
   /// What another version of the app left there is no reason for a page that
@@ -86,6 +87,7 @@ class WakePage {
             DutyType.fromValue(id, duty.cast<String, dynamic>()),
       ],
       asksAgain: json['asksAgain'] == true,
+      isTogether: json['isTogether'] == true,
     );
   }
 
@@ -111,6 +113,9 @@ class WakePage {
   final List<DutyType> duties;
   final bool asksAgain;
 
+  /// Whether those who get up for the same duty are to be seen once it is off.
+  final bool isTogether;
+
   /// `06:20 출발 · 07:00 시작`, as far as it is known.
   String get times => [
     if (leavesAt case final leaves?) '${DutyWords.clockOf(leaves)} 출발',
@@ -132,6 +137,7 @@ class WakePage {
       ],
     },
     if (asksAgain) 'asksAgain': true,
+    if (isTogether) 'isTogether': true,
   };
 }
 
@@ -168,12 +174,14 @@ class WakeCall {
     );
   }
 
-  /// The alarm of a roster. [code] is what the thing for a mission is told by.
+  /// The alarm of a roster. [code] is what the thing for a mission is told by,
+  /// and [isReported] whether an account hears that they got up.
   factory WakeCall.of(
     WakeAlarm alarm, {
     required DutyRoster roster,
     required WakeSettings settings,
     String? code,
+    bool isReported = false,
   }) {
     final shift = alarm.shift;
     final rings = alarm.ringsAt.seoulInstant;
@@ -191,6 +199,8 @@ class WakeCall {
       code: code,
       duties: mission == null ? const [] : _choicesFor(shift.type),
       asksAgain: mission != null && settings.asksAgain,
+      isTogether:
+          isReported && settings.wakesTogether && alarm.kind == WakeKind.wake,
     );
     return WakeCall(
       key: alarm.key,
@@ -223,6 +233,7 @@ class WakeCall {
       leavesAt: answered.page.leavesAt,
       startsAt: answered.page.startsAt,
       endsAt: answered.page.endsAt,
+      isTogether: answered.page.isTogether,
     ),
   );
 

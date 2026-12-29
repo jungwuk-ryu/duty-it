@@ -109,6 +109,18 @@ void main() {
     expect(phone.alarms['2026-12-09:NAP']!.containsKey('task'), isFalse);
   });
 
+  test('tells its page whether an account hears of it', () async {
+    await open('O D');
+    expect(pageOf('2026-12-09:WAKE'), isNot(contains('isTogether')));
+    duty.wake.reports = true;
+    await duty.wake.settle();
+    expect(phone.reports, isTrue);
+    expect(pageOf('2026-12-09:WAKE')['isTogether'], isTrue);
+    duty.store.saveWake(const WakeSettings(wakesTogether: false));
+    await duty.wake.settle();
+    expect(pageOf('2026-12-09:WAKE'), isNot(contains('isTogether')));
+  });
+
   test('moves with the roster', () async {
     await open('O D D');
     duty.store.setDuties({dutyDate('2026-12-09'): 'O'});

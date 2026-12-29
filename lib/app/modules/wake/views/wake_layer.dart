@@ -1,5 +1,6 @@
 import 'package:duty_it/app/modules/wake/controllers/wake_session.dart';
 import 'package:duty_it/app/modules/wake/views/wake_view.dart';
+import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_watch.dart';
 import 'package:flutter/material.dart';
 
@@ -12,11 +13,13 @@ class WakeLayer extends StatefulWidget {
     super.key,
     required this.watch,
     required this.onOpenRoster,
+    this.line,
     required this.child,
   });
 
   final WakeWatch watch;
   final VoidCallback onOpenRoster;
+  final WakeLine? line;
   final Widget child;
 
   @override
@@ -103,6 +106,7 @@ class _WakeLayerState extends State<WakeLayer>
               _session.close();
               widget.onOpenRoster();
             },
+            line: widget.line,
           ),
         ),
       ),

@@ -15,6 +15,7 @@ abstract final class WakeColors {
   static const lamp = Color(0xFFFFC76B);
   static const right = Color(0xFF1FAF78);
   static const wrong = Color(0xFFFFC9A8);
+  static const awake = Color(0xFF6FE3B4);
 }
 
 /// The card at the foot of a ringing alarm. What is on it changes as somebody

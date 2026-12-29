@@ -68,7 +68,12 @@ Widget _withAlarms(Widget app) {
   if (!WakeKeeper.isBuiltIn || kIsWeb) return app;
   WakeWatch.app.start();
   return defaultTargetPlatform == TargetPlatform.iOS
-      ? WakeLayer(watch: WakeWatch.app, onOpenRoster: _openRoster, child: app)
+      ? WakeLayer(
+          watch: WakeWatch.app,
+          onOpenRoster: _openRoster,
+          line: _appLine,
+          child: app,
+        )
       : app;
 }
 
@@ -78,7 +83,30 @@ Widget _withAlarms(Widget app) {
 void wakeMain() {
   if (!WakeKeeper.isBuiltIn) return;
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(WakeApp(watch: WakeWatch(WakePhone())..start()));
+  final phone = WakePhone();
+  Future<WakeApi?>? line;
+  runApp(
+    WakeApp(
+      watch: WakeWatch(phone)..start(),
+      line: () => line ??= _openLine(phone),
+    ),
+  );
+}
+
+/// The page over the lock screen begins without an account, so as to be there
+/// soon. It gets one only when the alarm is off, and keeps it to its end.
+Future<WakeApi?> _openLine(WakePhone phone) async {
+  try {
+    // The plugins hold up whatever moves meanwhile, such as the room getting
+    // light.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    await phone.loadPlugins();
+    final account = await _openAccount();
+    return account.uid == null ? null : account.wake;
+  } catch (error, stack) {
+    unawaited(reportError(error, stack));
+    return null;
+  }
 }
 
 /// Tells the account that they got up while nothing of the app is to be seen,
@@ -106,6 +134,13 @@ void _openRoster() => unawaited(
     ),
   ),
 );
+
+/// The app's own line to the server. Its first page brings it along.
+Future<WakeApi?> _appLine() async {
+  await _hasStarted.future;
+  await WidgetsBinding.instance.endOfFrame;
+  return Get.isRegistered<ApiClient>() ? WakeApi(Get.find<ApiClient>()) : null;
+}
 
 void _watchLocalChanges() {
   final preferences = [

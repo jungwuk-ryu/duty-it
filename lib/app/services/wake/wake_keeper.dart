@@ -267,6 +267,7 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
       roster: _store.roster.value,
       settings: settings,
       code: codes[settings.thing],
+      isReported: _reports,
     );
   }
 

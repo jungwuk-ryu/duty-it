@@ -17,6 +17,7 @@ void main() {
     List<DutyType> types = const [],
     List<WakeMission> missions = const [WakeMission.duty],
     int? commute = 40,
+    bool isReported = false,
   }) {
     final roster = dutyRoster('2026-12-08', ids, types: types);
     final plan = WakePlan.of(
@@ -34,6 +35,7 @@ void main() {
           roster: roster,
           settings: settings,
           code: 'salt.mark',
+          isReported: isReported,
         ),
     };
   }
@@ -152,6 +154,31 @@ void main() {
     expect(WakeCall.dutyOf(call.key), (day: '2026-12-12', kind: 'WAKE'));
     expect(WakeCall.dutyOf(question.key), isNull);
     expect(WakeCall.dutyOf(WakeCall.trial(DateTime.now()).key), isNull);
+  });
+
+  test('shows others only on a morning they are asked after', () {
+    bool isTogether(String key, {bool wants = true, bool isReported = true}) =>
+        echo(
+          calls(
+            'D N N O D',
+            settings: WakeSettings(wakesTogether: wants),
+            isReported: isReported,
+          )[key]!,
+        ).page.isTogether;
+    const morning = '2026-12-12:WAKE';
+    expect(isTogether(morning), isTrue);
+    expect(isTogether(morning, wants: false), isFalse);
+    // Without an account there is nobody to ask.
+    expect(isTogether(morning, isReported: false), isFalse);
+    // Whoever slept before or after a night did so alone.
+    expect(isTogether('2026-12-09:NAP'), isFalse);
+    expect(isTogether('2026-12-10:AFTER_NIGHT'), isFalse);
+
+    final call = calls('D N N O D', isReported: true)[morning]!;
+    expect(
+      echo(WakeCall.question(call, call.rings.first)).page.isTogether,
+      isTrue,
+    );
   });
 
   test('can be turned off whatever its page says', () {

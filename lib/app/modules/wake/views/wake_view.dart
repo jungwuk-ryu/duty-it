@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/wake/wake_call.dart';
 import 'package:duty_it/app/core/wake/wake_room.dart';
@@ -9,8 +10,10 @@ import 'package:duty_it/app/modules/wake/controllers/wake_session.dart';
 import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_head.dart';
+import 'package:duty_it/app/modules/wake/widgets/wake_mates.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_mission_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_room_view.dart';
+import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_phone.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +29,7 @@ class WakeView extends StatelessWidget {
     required this.phone,
     required this.onClose,
     this.onOpenRoster,
+    this.line,
   });
 
   /// Has a call for as long as this is shown.
@@ -35,6 +39,9 @@ class WakeView extends StatelessWidget {
 
   /// Null where the roster is not to be opened from here.
   final VoidCallback? onOpenRoster;
+
+  /// Asks who else is up, once it is off. Null where nobody is asked.
+  final WakeLine? line;
 
   /// The light is that of the hour it rings at, and stays so.
   static WakeLight _lightOf(WakeCall call) => call.page.kind == WakePageKind.nap
@@ -301,6 +308,9 @@ class WakeView extends StatelessWidget {
               if (page.endsAt case final ends?) (DutyWords.clockOf(ends), '퇴근'),
             ],
           ),
+        if ((page.day, line) case (final day?, final line?)
+            when page.isTogether && !session.isRehearsal)
+          WakeMates(day: AppUtils.formatIsoDate(day), line: line),
         if (session.isRehearsal)
           WakeButton(label: '설정으로 돌아가기', onTap: onClose)
         else if (openRoster != null) ...[

@@ -3,6 +3,10 @@ import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/core/wake/account_alarms.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
 
+/// Leads to the server as whoever is signed in, once the app has come that
+/// far: an alarm that rings does not wait for it. Null where nobody is.
+typedef WakeLine = Future<WakeApi?> Function();
+
 /// What the server knows of waking up: which alarms the phone rings, whether
 /// somebody got up, and who helps with it.
 class WakeApi {

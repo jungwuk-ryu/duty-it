@@ -4,15 +4,17 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/wake/controllers/wake_session.dart';
 import 'package:duty_it/app/modules/wake/views/wake_view.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_room_view.dart';
+import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_watch.dart';
 import 'package:flutter/material.dart';
 
 /// All there is of the app over the lock screen of an Android phone: the page
 /// of the alarm that rings. It goes when nothing rings any more.
 class WakeApp extends StatefulWidget {
-  const WakeApp({super.key, required this.watch});
+  const WakeApp({super.key, required this.watch, this.line});
 
   final WakeWatch watch;
+  final WakeLine? line;
 
   @override
   State<WakeApp> createState() => _WakeAppState();
@@ -60,6 +62,7 @@ class _WakeAppState extends State<WakeApp> {
       onClose: _session.close,
       onOpenRoster: () =>
           unawaited(widget.watch.phone.openApp('dutyit://duty')),
+      line: widget.line,
     ),
   );
 }
