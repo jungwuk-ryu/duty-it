@@ -149,7 +149,12 @@ class DutySky {
 /// Paints a [DutySky]. Folded to one line, its sun or moon comes down to stand
 /// at the left like an icon.
 class DutySkyPainter extends CustomPainter {
-  const DutySkyPainter({required this.sky, this.fold = 0, this.line});
+  const DutySkyPainter({
+    required this.sky,
+    this.fold = 0,
+    this.line,
+    this.starsTo = 1,
+  });
 
   final DutySky sky;
 
@@ -160,11 +165,15 @@ class DutySkyPainter extends CustomPainter {
   /// where the folded card holds more than it.
   final double? line;
 
+  /// How far down the stars go, as a share of the height: a card may have fine
+  /// print where others are empty.
+  final double starsTo;
+
   static const _stars = <(double, double, double)>[
     (.58, .07, 1.2),
     (.66, .21, 1),
     (.74, .41, 1.4),
-    (.63, .36, 1),
+    (.69, .34, 1),
     (.86, .33, 1.1),
     (.93, .48, 1),
     (.79, .09, 1.3),
@@ -202,6 +211,7 @@ class DutySkyPainter extends CustomPainter {
         if (opacity <= 0) return;
         star.color = Colors.white.withValues(alpha: sky.stars * opacity);
         for (final (x, y, radius) in stars) {
+          if (y > starsTo) continue;
           canvas.drawCircle(
             Offset(x * size.width, y * size.height),
             radius,
@@ -281,5 +291,6 @@ class DutySkyPainter extends CustomPainter {
   bool shouldRepaint(DutySkyPainter oldDelegate) =>
       sky != oldDelegate.sky ||
       fold != oldDelegate.fold ||
-      line != oldDelegate.line;
+      line != oldDelegate.line ||
+      starsTo != oldDelegate.starsTo;
 }

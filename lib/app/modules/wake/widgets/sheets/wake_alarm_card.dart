@@ -57,7 +57,7 @@ class WakeAlarmCard extends StatelessWidget {
                   child: Opacity(
                     opacity: light,
                     child: CustomPaint(
-                      painter: DutySkyPainter(sky: sky, fold: 0),
+                      painter: DutySkyPainter(sky: sky, starsTo: .5),
                     ),
                   ),
                 ),
