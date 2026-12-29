@@ -100,6 +100,7 @@ class FakeWakePhone {
           final extra = jsonDecode(question) as Map<String, dynamic>;
           extras[extra['key'] as String] = extra;
         }
+        _record(given['key']! as String, isHeard: given['isHeard'] != false);
         _ringing = null;
         await _changed();
       case 'sense':
@@ -108,6 +109,27 @@ class FakeWakePhone {
         return true;
     }
     return null;
+  }
+
+  /// What it keeps of an alarm that was turned off.
+  void _record(String key, {required bool isHeard}) {
+    final alarm = _ringing?['alarm'] as Map<String, dynamic>?;
+    if (alarm?['key'] != key) return;
+    final rings = (alarm!['rings'] as List).cast<int>();
+    final last = rings[_ringing!['index']! as int];
+    records = [
+      for (final record in records)
+        if (record['key'] != key) record,
+      if (isHeard)
+        {
+          'key': key,
+          'title': alarm['title'],
+          'at': rings.first,
+          'rangAt': rings.first,
+          'offAt': last + 60000,
+          'isSent': false,
+        },
+    ];
   }
 
   List<int> get _set => isAllowed ?? false

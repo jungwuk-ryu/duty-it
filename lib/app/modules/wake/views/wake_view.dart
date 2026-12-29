@@ -266,9 +266,12 @@ class WakeView extends StatelessWidget {
     if (page.kind == WakePageKind.trial) {
       return WakeCard(
         title: session.hasQuit ? '소리를 키워 주세요' : '잘 울렸어요',
-        note: session.hasQuit
-            ? '폰 옆 버튼으로 알람 소리를 키운 뒤에 다시 울려 보세요.'
-            : '알람이 떴고, 끈 것도 기록했어요.',
+        note: !session.hasQuit
+            ? '알람이 떴고, 끈 것도 기록했어요.'
+            // The buttons of an iPhone turn up music, unless told otherwise.
+            : defaultTargetPlatform == TargetPlatform.iOS
+            ? '폰 설정의 ‘사운드 및 햅틱’에서 벨소리를 키운 뒤에 다시 울려 보세요.'
+            : '폰 옆 버튼으로 알람 소리를 키운 뒤에 다시 울려 보세요.',
         children: [WakeButton(label: '점검으로 돌아가기', onTap: onClose)],
       );
     }

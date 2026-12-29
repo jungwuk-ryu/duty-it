@@ -40,8 +40,11 @@ class WakeReceiver : BroadcastReceiver() {
             ) {
                 throw error
             }
-            val key = intent.getStringExtra(KEY)
-            WakeClock(context).book.find(key)?.let { WakeNotices(context).ringOnce(it) }
+            val clock = WakeClock(context)
+            val alarm = clock.book.find(intent.getStringExtra(KEY)) ?: return
+            val now = System.currentTimeMillis()
+            clock.change(now) { it.rang(alarm, now) }
+            WakeNotices(context).ringOnce(alarm)
         }
     }
 

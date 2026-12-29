@@ -252,7 +252,13 @@ class WakeSession extends ChangeNotifier {
     _asksAt = question?.rings.first;
     _go(WakeStep.done);
     if (_watch != null) {
-      unawaited(_watch.phone.off(call.key, question: question));
+      unawaited(
+        _watch.phone.off(
+          call.key,
+          question: question,
+          isHeard: !quits || call.page.kind != WakePageKind.trial,
+        ),
+      );
     }
   }
 

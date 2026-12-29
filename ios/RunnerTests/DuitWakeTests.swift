@@ -73,6 +73,19 @@ final class DuitWakeTests: XCTestCase {
     XCTAssertEqual(times(book, after: first - minute), [0, 5, 12])
   }
 
+  func testIsNotHeardJustBecauseItRang() {
+    let test = alarm("TEST")
+    var book = filled(alarm())
+    book.rang(alarm(), at: first)
+    let before = book
+    book.add(test, at: first - minute)
+    book.rang(test, at: first)
+    XCTAssertNotEqual(book, before)
+    book.forget("TEST")
+    XCTAssertEqual(book, before)
+    XCTAssertEqual(times(book, after: first), [5, 12])
+  }
+
   func testCountsTheFirstAnswerAndTellsItOnce() throws {
     var book = filled(alarm())
     book.rang(alarm(), at: first)

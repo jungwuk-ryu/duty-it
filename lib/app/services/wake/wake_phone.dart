@@ -3,96 +3,8 @@ import 'dart:convert';
 
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/wake/wake_call.dart';
-import 'package:flutter/foundation.dart';
+import 'package:duty_it/app/core/wake/wake_phone_state.dart';
 import 'package:flutter/services.dart';
-
-/// What the phone tells of whether an alarm can be heard.
-@immutable
-class WakePhoneState {
-  const WakePhoneState({
-    required this.canRing,
-    this.isTablet = false,
-    this.isAllowed,
-    this.notifies = true,
-    this.isOverLock = true,
-    this.isLeftAlone = true,
-    this.blocksAlarms = false,
-    this.volume,
-    this.maxVolume,
-    this.battery,
-    this.isCharging = false,
-    this.senses = const {},
-    this.set = const [],
-  });
-
-  factory WakePhoneState.fromMap(Map<Object?, Object?> map) {
-    bool isTrue(String name, {bool otherwise = true}) =>
-        map[name] as bool? ?? otherwise;
-    return WakePhoneState(
-      canRing: isTrue('canRing'),
-      isTablet: isTrue('isTablet', otherwise: false),
-      isAllowed: map['isAllowed'] as bool?,
-      notifies: isTrue('notifies'),
-      isOverLock: isTrue('isOverLock'),
-      isLeftAlone: isTrue('isLeftAlone'),
-      blocksAlarms: isTrue('blocksAlarms', otherwise: false),
-      volume: map['volume'] as int?,
-      maxVolume: map['maxVolume'] as int?,
-      battery: map['battery'] as int?,
-      isCharging: isTrue('isCharging', otherwise: false),
-      senses: {...?(map['senses'] as List?)?.cast<String>()},
-      set: WakePhone._times(map['set']),
-    );
-  }
-
-  WakePhoneState withSet(List<DateTime> set) => WakePhoneState(
-    canRing: canRing,
-    isTablet: isTablet,
-    isAllowed: isAllowed,
-    notifies: notifies,
-    isOverLock: isOverLock,
-    isLeftAlone: isLeftAlone,
-    blocksAlarms: blocksAlarms,
-    volume: volume,
-    maxVolume: maxVolume,
-    battery: battery,
-    isCharging: isCharging,
-    senses: senses,
-    set: set,
-  );
-
-  /// An iPhone lets no app ring before iOS 26.
-  final bool canRing;
-
-  /// Nobody has one by the pillow.
-  final bool isTablet;
-
-  /// Whether it may ring on the minute. Null where nobody was asked yet.
-  final bool? isAllowed;
-
-  /// Android: whether it may show anything, also over the lock screen, and
-  /// whether it leaves an app alone that nobody opens for some days.
-  final bool notifies;
-  final bool isOverLock;
-  final bool isLeftAlone;
-
-  /// Android: whether do-not-disturb keeps alarms quiet as well.
-  final bool blocksAlarms;
-
-  /// How loud alarms are, which an iPhone tells nobody.
-  final int? volume;
-  final int? maxVolume;
-
-  /// In percent.
-  final int? battery;
-  final bool isCharging;
-
-  /// `light`, `motion` and `code`, as far as the phone notices them.
-  final Set<String> senses;
-
-  /// When the phone is going to ring, as it says itself.
-  final List<DateTime> set;
-}
 
 /// The part of the phone that rings, whether the app runs or not.
 class WakePhone {
@@ -136,11 +48,6 @@ class WakePhone {
     }
   }
 
-  static List<DateTime> _times(Object? times) => [
-    for (final time in times as List? ?? const [])
-      DateTime.fromMillisecondsSinceEpoch(time as int, isUtc: true),
-  ];
-
   Future<WakePhoneState?> state() async {
     final map = await _ask<Map<Object?, Object?>>('state');
     return map == null ? null : WakePhoneState.fromMap(map);
@@ -159,7 +66,7 @@ class WakePhone {
       'alarms': jsonEncode(calls),
       'reports': reports,
     });
-    return times == null ? null : _times(times);
+    return times == null ? null : WakePhoneState.timesOf(times);
   }
 
   /// Rings besides those of the roster.
@@ -189,11 +96,13 @@ class WakePhone {
   Future<void> snooze() => _ask<void>('snooze');
 
   /// They are up: nothing of this alarm rings any more. [question] asks once
-  /// more in a while.
-  Future<void> off(String key, {WakeCall? question}) => _ask<void>('off', {
-    'key': key,
-    if (question != null) 'question': jsonEncode(question),
-  });
+  /// more in a while. One tried out leaves no record unless it was heard.
+  Future<void> off(String key, {WakeCall? question, bool isHeard = true}) =>
+      _ask<void>('off', {
+        'key': key,
+        if (question != null) 'question': jsonEncode(question),
+        if (!isHeard) 'isHeard': false,
+      });
 
   Future<List<WakeRecord>> records() async {
     final text = await _ask<String>('records');

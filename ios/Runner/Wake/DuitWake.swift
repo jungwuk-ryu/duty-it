@@ -93,6 +93,11 @@ enum DuitWake {
     case "off":
       quiet()
       if let key = arguments?["key"] as? String, let alarm = shelf.book.alarm(key) {
+        guard arguments?["isHeard"] as? Bool != false else {
+          shelf.change { $0.forget(key) }
+          await WakeClock.shared.follow()
+          return nil
+        }
         let question: WakeAlarm? = read(arguments?["question"])
         // Telling the account may take a while. The page goes on.
         Task { await WakeClock.shared.off(alarm, question: question) }

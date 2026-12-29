@@ -123,6 +123,12 @@ struct WakeBook: Codable, Equatable, Sendable {
     keep(record)
   }
 
+  /// One tried out that nobody heard, which is as if it had never rung.
+  mutating func forget(_ key: String) {
+    extras.removeAll { $0.key == key }
+    records.removeAll { $0.key == key }
+  }
+
   mutating func sent(_ key: String, at time: Int) {
     for index in records.indices where records[index].key == key && records[index].at == time {
       records[index].isSent = true

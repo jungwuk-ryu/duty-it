@@ -62,7 +62,8 @@ internal class WakeBridge(
             "state" -> result.success(state())
             "set" -> {
                 val next = WakeAlarm.readAll(call.argument("alarms"))
-                clock.change { it.handIn(next, reports = call.argument<Boolean>("reports") == true) }
+                val now = System.currentTimeMillis()
+                clock.change(now) { it.handIn(next, reports = call.argument<Boolean>("reports") == true, now) }
                 result.success(clock.timesSet())
             }
             "add" -> {
@@ -84,6 +85,7 @@ internal class WakeBridge(
                     context,
                     key = call.argument<String>("key").orEmpty(),
                     question = parseJson(call.argument("question"))?.let(WakeAlarm::read),
+                    isHeard = call.argument<Boolean>("isHeard") != false,
                 )
                 result.success(null)
             }

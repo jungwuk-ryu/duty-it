@@ -32,9 +32,9 @@ class WakeBookTest {
     @Test
     fun ringsAgainWhereItsTimeMoved() {
         val off = WakeBook(alarms = listOf(alarm())).off(alarm(), first)
-        val same = off.handIn(listOf(alarm()), reports = false)
+        val same = off.handIn(listOf(alarm()), reports = false, now = first)
         assertTrue(same.times(first - 1).isEmpty())
-        val moved = off.handIn(listOf(alarm(at = first + 60 * minute)), reports = false)
+        val moved = off.handIn(listOf(alarm(at = first + 60 * minute)), reports = false, now = first)
         assertEquals(listOf(60L, 65L, 72L), moved.times(first))
     }
 
@@ -43,7 +43,7 @@ class WakeBookTest {
         val question = alarm("2026-12-28:WAKE:ASK", first + 6 * minute)
         val book = WakeBook(alarms = listOf(alarm(), alarm("2026-12-29:WAKE", first + 24 * 60 * minute)))
             .add(question, first)
-            .handIn(emptyList(), reports = true)
+            .handIn(emptyList(), reports = true, now = first)
         assertEquals(listOf(6L, 11L, 18L), book.times(first))
         assertTrue(book.reports)
         assertEquals(question, book.find("2026-12-28:WAKE:ASK"))
@@ -61,6 +61,15 @@ class WakeBookTest {
     }
 
     @Test
+    fun isNotHeardJustBecauseItRang() {
+        val test = alarm("TEST")
+        val book = WakeBook(alarms = listOf(alarm())).rang(alarm(), first)
+        val rang = book.add(test, first - minute).rang(test, first)
+        assertEquals(book, rang.forget("TEST"))
+        assertEquals(listOf(5L, 12L), rang.forget("TEST").times(first))
+    }
+
+    @Test
     fun countsTheFirstAnswerAndTellsItOnce() {
         val book = WakeBook(alarms = listOf(alarm()))
             .rang(alarm(), first).rang(alarm(), first + 5 * minute)
@@ -72,6 +81,26 @@ class WakeBookTest {
         assertFalse(record.isSent)
         assertTrue(book.sent(record.key, record.at).records.single().isSent)
         assertFalse(book.sent(record.key, record.at + 1).records.single().isSent)
+    }
+
+    @Test
+    fun knowsWhatNeverRang() {
+        val day = 24 * 60 * minute
+        val next = alarm("2026-12-29:WAKE", first + day)
+        val handed = WakeBook().handIn(listOf(alarm(), next), reports = false, now = first - 60 * minute)
+        // While it may still ring there is nothing to say.
+        val early = handed.handIn(listOf(alarm(), next), reports = false, now = first + 12 * minute)
+        assertTrue(early.records.isEmpty())
+        // A phone that was off that morning.
+        val late = handed.handIn(listOf(alarm(), next), reports = false, now = first + 60 * minute)
+        assertEquals(WakeRecord("2026-12-28:WAKE", "데이 기상", first), late.records.single())
+        // It is told once, and not at all of one that rang.
+        assertEquals(late.records, late.handIn(listOf(next), reports = false, now = first + 90 * minute).records)
+        val rang = handed.rang(alarm(), first).handIn(listOf(next), reports = false, now = first + 60 * minute)
+        assertEquals(first, rang.records.single().rangAt)
+        // Who turns alarms on at noon has not missed the one of the morning.
+        val noon = WakeBook().handIn(listOf(alarm(), next), reports = false, now = first + 400 * minute)
+        assertTrue(noon.handIn(listOf(next), reports = false, now = first + 500 * minute).records.isEmpty())
     }
 
     @Test
@@ -89,7 +118,7 @@ class WakeBookTest {
     @Test
     fun isReadAgainAsItWasKept() {
         val soft = alarm().copy(task = "근무 고르기", softMillis = 180_000, page = "{\"kind\":\"WAKE\"}")
-        val book = WakeBook(alarms = listOf(soft), reports = true)
+        val book = WakeBook(alarms = listOf(soft), reports = true, handedAt = first - 1)
             .add(alarm("TEST", first + minute), first)
             .rang(soft, first)
             .off(soft, first + 1)

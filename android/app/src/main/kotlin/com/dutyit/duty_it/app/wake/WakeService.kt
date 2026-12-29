@@ -72,12 +72,12 @@ class WakeService : Service() {
         // Another one has the word now. What it has left to ring comes by itself.
         val next = Ringing(ring, WakePhase.SOUNDING)
         ringing = next
+        clock.change(now) { it.rang(alarm, now) }
         if (!show(next)) {
             notices.ringOnce(alarm)
             return end()
         }
         stayAwake()
-        clock.change(now) { it.rang(alarm, now) }
         sound.start(if (index == 0) alarm.softMillis else 0)
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed(::fallSilent, ring.soundsUntil - now)
@@ -213,17 +213,17 @@ class WakeService : Service() {
 
         /**
          * They are up: nothing of this alarm rings any more. [question] is there to ask once more
-         * in a while.
+         * in a while. One tried out may be turned off for not being heard.
          */
-        internal fun off(context: Context, key: String, question: WakeAlarm? = null) {
+        internal fun off(context: Context, key: String, question: WakeAlarm? = null, isHeard: Boolean = true) {
             val now = System.currentTimeMillis()
             val clock = WakeClock(context)
             val alarm = clock.book.find(key) ?: return
             clock.change(now) { book ->
-                val off = book.off(alarm, now)
+                val off = if (isHeard) book.off(alarm, now) else book.forget(key)
                 if (question == null) off else off.add(question, now)
             }
-            if (ringing?.ring?.alarm?.key == key) current?.end(tells = clock.book.reports)
+            if (ringing?.ring?.alarm?.key == key) current?.end(tells = isHeard && clock.book.reports)
         }
     }
 }

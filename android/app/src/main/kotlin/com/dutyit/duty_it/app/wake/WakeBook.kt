@@ -124,6 +124,8 @@ internal data class WakeBook(
     val records: List<WakeRecord> = emptyList(),
     /** Whether the account waits to hear that they are up. */
     val reports: Boolean = false,
+    /** When the app gave the [alarms] in. */
+    val handedAt: Long = 0,
 ) {
     fun find(key: String?): WakeAlarm? = (extras + alarms).firstOrNull { it.key == key }
 
@@ -138,9 +140,19 @@ internal data class WakeBook(
         .filter { it.at > now }
         .sortedBy(WakeRing::at)
 
-    /** Nothing but an answer keeps one that is ringing from its backups. */
-    fun handIn(next: List<WakeAlarm>, reports: Boolean): WakeBook =
-        copy(alarms = next, reports = reports)
+    /**
+     * Nothing but an answer keeps one that is ringing from its backups. What was to ring since the
+     * last list and did not is kept as well, for who wonders why: a phone that was off, or an app
+     * that was stopped by force. An iPhone does not tell its apps of every ring.
+     */
+    fun handIn(next: List<WakeAlarm>, reports: Boolean, now: Long): WakeBook {
+        val missed = alarms.filter { alarm ->
+            alarm.rings.first() > handedAt && alarm.rings.last() + MOMENT < now &&
+                records.none { it.isOf(alarm) }
+        }
+        return keep(records + missed.map { WakeRecord(it.key, it.title, it.rings.first()) })
+            .copy(alarms = next, reports = reports, handedAt = now)
+    }
 
     fun add(extra: WakeAlarm, now: Long): WakeBook = copy(
         extras = extras.filter { it.key != extra.key && it.rings.last() > now } + extra,
@@ -160,6 +172,12 @@ internal data class WakeBook(
         return keep(records.filterNot { it.isOf(alarm) } + record.copy(offAt = now))
     }
 
+    /** One tried out that nobody heard, which is as if it had never rung. */
+    fun forget(key: String): WakeBook = copy(
+        extras = extras.filterNot { it.key == key },
+        records = records.filterNot { it.key == key },
+    )
+
     fun sent(key: String, at: Long): WakeBook = copy(
         records = records.map { if (it.key == key && it.at == at) it.copy(isSent = true) else it },
     )
@@ -174,10 +192,14 @@ internal data class WakeBook(
         .put("extras", extras.toJson(WakeAlarm::toJson))
         .put("records", records.toJson(WakeRecord::toJson))
         .put("reports", reports)
+        .put("handedAt", handedAt)
         .toString()
 
     companion object {
         private const val MOST_RECORDS = 60
+
+        /** The system may be a little late with it. */
+        private const val MOMENT = 60_000L
 
         fun read(text: String?): WakeBook {
             val json = parseJson(text) ?: return WakeBook()
@@ -186,6 +208,7 @@ internal data class WakeBook(
                 extras = json.children("extras").mapNotNull(WakeAlarm::read),
                 records = json.children("records").mapNotNull(WakeRecord::read),
                 reports = json.flag("reports") == true,
+                handedAt = json.number("handedAt") ?: 0,
             )
         }
     }

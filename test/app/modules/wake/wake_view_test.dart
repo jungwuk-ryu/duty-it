@@ -91,18 +91,21 @@ void main() {
     await tester.pump();
   }
 
-  void wakeTest(String name, Future<void> Function(WidgetTester tester) body) =>
-      testWidgets(name, (tester) async {
-        phone = FakeWakePhone();
-        phone.watch.start();
-        now = at;
-        gone = [];
-        session = WakeSession(phone.watch, now: () => now);
-        await body(tester);
-        await tester.pumpWidget(const SizedBox());
-        session.dispose();
-        phone.watch.stop();
-      });
+  void wakeTest(
+    String name,
+    Future<void> Function(WidgetTester tester) body, {
+    TargetPlatform platform = TargetPlatform.android,
+  }) => testWidgets(name, (tester) async {
+    phone = FakeWakePhone();
+    phone.watch.start();
+    now = at;
+    gone = [];
+    session = WakeSession(phone.watch, now: () => now);
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    session.dispose();
+    phone.watch.stop();
+  }, variant: TargetPlatformVariant.only(platform));
 
   Future<void> ring(
     WidgetTester tester,
@@ -433,6 +436,7 @@ void main() {
       await show(tester);
       await tap(tester, '잘 들려요');
       expect(findText('잘 울렸어요'), findsOneWidget);
+      expect(phone.watch.records.value.single.offAt, isNotNull);
       await tap(tester, '점검으로 돌아가기');
       expect(gone, ['close']);
     });
@@ -442,6 +446,18 @@ void main() {
       await show(tester);
       await tap(tester, '안 들려요');
       expect(findText('소리를 키워 주세요'), findsOneWidget);
+      expect(findTextContaining('폰 옆 버튼으로'), findsOneWidget);
+      // Nobody is to read later that it was.
+      expect(phone.watch.records.value, isEmpty);
+    });
+
+    wakeTest('that was not, on an iPhone', platform: TargetPlatform.iOS, (
+      tester,
+    ) async {
+      await ring(tester, WakeCall.trial(at));
+      await show(tester);
+      await tap(tester, '안 들려요');
+      expect(findTextContaining('‘사운드 및 햅틱’'), findsOneWidget);
     });
   });
 
