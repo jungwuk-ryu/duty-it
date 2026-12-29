@@ -113,7 +113,7 @@ void main() {
   ) async {
     final duty = await DutySpaceFixture.open();
     await open(tester, DutyRoleSheet.show);
-    await tester.tap(find.text('간호학생이에요'));
+    await tester.tap(find.text('간호학생이거나 취업을 준비해요'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyRoleSheet), findsNothing);
     expect(duty.store.settings.value.role, DutyRole.student);

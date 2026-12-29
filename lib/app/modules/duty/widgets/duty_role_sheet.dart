@@ -10,7 +10,7 @@ import 'package:get/get.dart';
 extension DutyRoleWords on DutyRole {
   String get label => switch (this) {
     DutyRole.nurse => '간호사',
-    DutyRole.student => '간호학생',
+    DutyRole.student => '간호학생 · 취업 준비',
     DutyRole.waiting => '발령 대기',
   };
 }
@@ -35,7 +35,12 @@ class DutyRoleSheet extends StatelessWidget {
       '합격하고 발령을 기다려요',
       '지금 캘린더를 그대로 써요. 발령이 나면 바꿔 주세요',
     ),
-    (DutyRole.student, Icons.school_rounded, '간호학생이에요', '지금 캘린더를 그대로 써요'),
+    (
+      DutyRole.student,
+      Icons.school_rounded,
+      '간호학생이거나 취업을 준비해요',
+      '지금 캘린더를 그대로 써요',
+    ),
   ];
 
   @override
