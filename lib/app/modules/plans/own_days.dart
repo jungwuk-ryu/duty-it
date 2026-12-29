@@ -138,9 +138,12 @@ abstract final class OwnDays {
     final title = event.title.trim();
     final others = [
       for (final other in onPhone ?? const <dcp.Event>[])
-        if (other.eventId != copy && other.title.trim() != title) other,
+        if (other.eventId != copy &&
+            other.title.trim() != title &&
+            other.status != dcp.EventStatus.canceled)
+          other,
     ];
-    final duties = _space?.dutiesAmong(others) ?? const {};
+    final duties = _space?.lookAt(others).duties ?? const {};
     return othersAmong([
       ...CustomCalendarController.knownEntries(),
       for (final other in others)

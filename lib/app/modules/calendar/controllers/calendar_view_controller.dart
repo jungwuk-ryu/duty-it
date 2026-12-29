@@ -329,8 +329,12 @@ class CalendarViewController extends GetxController {
   }
 
   /// The month's entries for the layers turned on. An event the app put on
-  /// the device's calendar shows once, as the Duit event.
-  List<CalendarEntry> entriesFor(CalendarMonthData data) {
+  /// the device's calendar shows once, as the Duit event. The device's
+  /// [foreign] ones, by the IDs of their instances, are none of one's own.
+  List<CalendarEntry> entriesFor(
+    CalendarMonthData data, {
+    Set<String> foreign = const {},
+  }) {
     final layers = this.layers;
     final deviceCalendar = Get.find<CalendarService>();
     final events = [
@@ -359,7 +363,10 @@ class CalendarViewController extends GetxController {
           ...CalendarEntry.forJob(job),
       for (final event in data.deviceEvents)
         if (!_sameOccurrence(copies[event.eventId], event))
-          CalendarEntry.forDeviceEvent(event),
+          CalendarEntry.forDeviceEvent(
+            event,
+            isForeign: foreign.contains(event.instanceId),
+          ),
     ];
   }
 

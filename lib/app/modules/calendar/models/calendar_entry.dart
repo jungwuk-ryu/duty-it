@@ -65,7 +65,9 @@ class CalendarEntry {
     this.gathering,
     this.note,
     this.deviceEventId,
+    this.deviceSeriesId,
     this.planId,
+    this.isForeign = false,
   });
 
   /// Over a week, an event is a program, such as a semester of volunteering.
@@ -93,6 +95,13 @@ class CalendarEntry {
   /// The ID its device calendar shows it by: of this one of a repeating
   /// event, rather than of its first.
   final String? deviceEventId;
+
+  /// The ID that all of a repeating event have in common.
+  final String? deviceSeriesId;
+
+  /// Whether it is in the device's calendar without being an appointment of
+  /// one's own, such as somebody else's duty or what was called off.
+  final bool isForeign;
 
   /// The ID of an appointment that the device's calendar knows nothing of.
   final String? planId;
@@ -250,12 +259,17 @@ class CalendarEntry {
   );
 
   /// An event of the device's calendar.
-  static CalendarEntry forDeviceEvent(dcp.Event event) => CalendarEntry(
+  static CalendarEntry forDeviceEvent(
+    dcp.Event event, {
+    bool isForeign = false,
+  }) => CalendarEntry(
     type: CalendarEntryType.device,
     title: event.title,
     startDate: event.startDate,
     endDate: _beforeMidnight(event.startDate, event.endDate),
     deviceEventId: event.instanceId,
+    deviceSeriesId: event.isRecurring ? event.eventId : null,
+    isForeign: isForeign,
   );
 
   /// What is over at midnight, as whole days are there too, has nothing to do

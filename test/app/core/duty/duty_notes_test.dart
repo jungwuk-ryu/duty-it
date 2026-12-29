@@ -388,7 +388,7 @@ void main() {
     List<CalendarNote> repeating(
       List<CalendarNote> notes, {
       KnownSigns known = const KnownSigns(),
-    }) => DutyNotes.repeating(roster, notes, known: known);
+    }) => DutyNotes.dutiesAmong(notes, roster: roster, known: known).own;
 
     test('is what somebody keeps in the phone as well', () {
       final own = notesOf(december, full, {'D': '데이', 'E': '이브'});
@@ -411,6 +411,12 @@ void main() {
       );
       expect(repeating([...own, ...theirs]), own);
       expect(repeating(theirs), isEmpty);
+      // They are duties all the same.
+      final walk = note('산책', 9);
+      expect(
+        DutyNotes.dutiesAmong([...own, ...theirs, walk], roster: roster).all,
+        unorderedEquals([...own, ...theirs]),
+      );
     });
 
     test('goes by what a title was said to stand for', () {
@@ -423,10 +429,10 @@ void main() {
     });
 
     test('is nothing as long as there is no roster', () {
-      expect(
-        DutyNotes.repeating(DutyRoster.empty, notesOf(december, full)),
-        isEmpty,
-      );
+      final own = notesOf(december, full);
+      final found = DutyNotes.dutiesAmong(own, roster: DutyRoster.empty);
+      expect(found.own, isEmpty);
+      expect(found.all, own);
     });
   });
 }

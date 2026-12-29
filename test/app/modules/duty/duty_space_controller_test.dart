@@ -1,3 +1,4 @@
+import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:flutter/widgets.dart';
@@ -175,6 +176,37 @@ void main() {
     duty.store.setDuties({day(1): 'D'});
     await pumpEventQueue();
     expect(month.entriesOn(day(1)), isEmpty);
+    duty.space.closeMonth(month);
+  });
+
+  test('knows which of the phone’s events are not one’s own', () async {
+    const letters = 'DDEEOONNOODDEEOODDNNOOEEDDOONNO';
+    const theirs = 'EEDDDOONNNOODDDOOEEEOONNNOODDDO';
+    final duty = await DutySpaceFixture.open(ids: letters.split('').join(' '));
+    duty.phoneCalendar.calendars = const [
+      dcp.Calendar(id: 'mine', name: '나', readOnly: false),
+      dcp.Calendar(id: 'family', name: '가족', readOnly: false),
+      dcp.Calendar(id: 'club', name: '야구', readOnly: true),
+    ];
+    final date = DateTime(2026, 12, 9);
+    duty.calendar.data = CalendarMonthData(
+      deviceEvents: [
+        ...phoneEventsOf(DateTime(2026, 12), theirs, calendar: 'family'),
+        phoneEvent('경기', date, hours: '18:30-21:00', calendar: 'club'),
+        phoneEvent('치과', date, hours: '10:00-11:00'),
+        phoneEvent('생일', date),
+      ],
+      settled: true,
+    );
+    final month = duty.space.openMonth(DateTime(2026, 12));
+    await pumpEventQueue();
+    expect(
+      {
+        for (final entry in month.entriesOn(day(9)))
+          entry.title: entry.isForeign,
+      },
+      {'경기': true, 'N': true, '생일': true, '치과': false},
+    );
     duty.space.closeMonth(month);
   });
 }

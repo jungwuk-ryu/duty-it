@@ -39,7 +39,7 @@ List<CalendarNote> notesOf(
 ];
 
 /// An event in the phone's calendar, all day long unless it has [hours] such
-/// as `07:00-15:00`.
+/// as `07:00-15:00`. Those of one [series] are the same event again and again.
 Event phoneEvent(
   String title,
   DateTime day, {
@@ -47,6 +47,8 @@ Event phoneEvent(
   String? hours,
   String calendar = 'mine',
   EventStatus status = EventStatus.confirmed,
+  EventAvailability availability = EventAvailability.busy,
+  String? series,
 }) {
   DateTime at(DateTime day, String time) {
     final [hour, minute] = time.split(':').map(int.parse).toList();
@@ -63,16 +65,16 @@ Event phoneEvent(
     if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
   }
   return Event(
-    eventId: '$title-$day',
-    instanceId: '$title-$day',
+    eventId: series ?? '$calendar-$title-$day',
+    instanceId: '$calendar-$title-$day',
     calendarId: calendar,
     title: title,
     startDate: start,
     endDate: end,
     isAllDay: hours == null,
-    availability: EventAvailability.busy,
+    availability: availability,
     status: status,
-    isRecurring: false,
+    isRecurring: series != null,
   );
 }
 

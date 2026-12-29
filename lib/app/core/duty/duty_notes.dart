@@ -231,13 +231,13 @@ class DutyNotes {
     ];
   }
 
-  /// Those of [notes] that say what is in [roster] anyway, as with somebody
-  /// who keeps their duties in the phone's calendar as well. What another
-  /// person wrote there is not among them, not even for the days on which both
-  /// are on the same duty.
-  static List<CalendarNote> repeating(
-    DutyRoster roster,
+  /// Those of [notes] that are a duty in anybody's roster, and of them the ones
+  /// that say what is in [roster] anyway, as with somebody who keeps their
+  /// duties in the phone's calendar as well. What another person wrote there is
+  /// not their own, not even for the days on which both are on the same duty.
+  static ({List<CalendarNote> all, List<CalendarNote> own}) dutiesAmong(
     Iterable<CalendarNote> notes, {
+    required DutyRoster roster,
     KnownSigns known = const KnownSigns(),
   }) {
     bool isSame(DateTime day, NotedDuty duty) =>
@@ -253,22 +253,29 @@ class DutyNotes {
       return same >= 3 && same * 5 >= other * 4;
     }
 
+    final all = <CalendarNote>[];
+    final own = <CalendarNote>[];
     final people = byPerson(notes, types: roster.types.values, known: known);
-    return [
-      for (final (:calendars, notes: found) in people)
-        if (isOwner(found))
-          for (final note in notes)
-            if (calendars.contains(note.calendar) &&
-                _daysOf(note).every(
-                  (day) => (found._noted[day] ?? const []).any(
-                    (duty) =>
-                        duty.title.toUpperCase() ==
-                            bareTitle(note.title).toUpperCase() &&
-                        isSame(day, duty),
-                  ),
-                ))
-              note,
-    ];
+    for (final (:calendars, notes: found) in people) {
+      final isTheirs = isOwner(found);
+      for (final note in notes) {
+        if (!calendars.contains(note.calendar)) continue;
+        final title = bareTitle(note.title).toUpperCase();
+        final duties = {
+          for (final day in _daysOf(note))
+            day: found._noted[day]
+                ?.where((duty) => duty.title.toUpperCase() == title)
+                .firstOrNull,
+        };
+        if (duties.containsValue(null)) continue;
+        all.add(note);
+        if (isTheirs &&
+            duties.entries.every((duty) => isSame(duty.key, duty.value!))) {
+          own.add(note);
+        }
+      }
+    }
+    return (all: all, own: own);
   }
 
   /// What of [notes] is a duty here, by its days.

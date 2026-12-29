@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
+import 'package:duty_it/app/services/duty/phone_look.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/plans/plan_book.dart';
@@ -23,14 +24,14 @@ typedef _FirstDay = ({DateTime day, int gathering, String? note});
 /// One month of the calendar: what it marks, and which of its days is
 /// selected.
 class CustomCalendarController {
-  CustomCalendarController(this.calendarMonth, {this._repeats});
+  CustomCalendarController(this.calendarMonth, {this._lookAt});
 
   final DateTime calendarMonth;
 
-  /// Which of the device's events are there in another form where the month is
-  /// shown, by the IDs of their instances.
-  final Set<String> Function(List<dcp.Event> events)? _repeats;
-  Set<String> _repeated = const {};
+  /// Tells what the device's events are to whoever the month is shown to. The
+  /// ones that are there in another form are left out.
+  final PhoneLook Function(List<dcp.Event> events)? _lookAt;
+  PhoneLook _look = const PhoneLook();
 
   late final CalendarViewController _calendar =
       Get.find<CalendarViewController>();
@@ -100,8 +101,8 @@ class CustomCalendarController {
   /// Follows a change in what the device's events are held against.
   void compareAgain() {
     final events = data.value?.deviceEvents ?? const [];
-    if (events.isEmpty || _repeats == null) return;
-    if (!setEquals(_repeats(events), _repeated)) _rebuild();
+    if (events.isEmpty || _lookAt == null) return;
+    if (_lookAt(events) != _look) _rebuild();
   }
 
   void init() {
@@ -220,7 +221,8 @@ class CustomCalendarController {
 
   void _rebuild() {
     final loaded = data.value;
-    _repeated = _repeats?.call(loaded?.deviceEvents ?? const []) ?? const {};
+    _look =
+        _lookAt?.call(loaded?.deviceEvents ?? const []) ?? const PhoneLook();
     final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
     final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
     final known = [
@@ -237,8 +239,11 @@ class CustomCalendarController {
     final all = [
       ...known,
       if (loaded != null)
-        for (final entry in _calendar.entriesFor(loaded))
-          if (!_repeated.contains(entry.deviceEventId) &&
+        for (final entry in _calendar.entriesFor(
+          loaded,
+          foreign: _look.foreign,
+        ))
+          if (!_look.repeated.contains(entry.deviceEventId) &&
               !(entry.type == CalendarEntryType.jobDeadline &&
                   deadlines.contains(entry.job?.id)))
             entry,

@@ -1,23 +1,25 @@
 import 'dart:async';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
-import 'package:duty_it/app/core/duty/duty_notes.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_news.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_notices.dart';
+import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/device_calendar_switch.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
-import 'package:duty_it/app/services/duty/phone_notes.dart';
+import 'package:duty_it/app/services/duty/phone_look.dart';
 import 'package:duty_it/app/services/duty/sign_memory.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -188,20 +190,47 @@ class DutySpaceController extends GetxController {
   /// at.
   KnownSigns? _signs;
 
-  /// The duties of the roster that are in the phone's calendar as well, by the
-  /// IDs of their instances. They would be there twice otherwise.
-  Set<String> dutiesAmong(List<dcp.Event> events) {
-    if (events.isEmpty) return const {};
+  /// Which of the phone's calendars can only be read, as far as they were
+  /// asked about.
+  final _readOnly = <String, bool>{};
+
+  /// Tells the duties among [events] of the phone's calendar from the
+  /// appointments.
+  PhoneLook lookAt(List<dcp.Event> events) {
+    if (events.isEmpty) return const PhoneLook();
     if (_signs == null) {
       _signs = const KnownSigns();
       unawaited(recallSigns());
     }
-    final notes = DutyNotes.repeating(
-      _store.roster.value,
-      events.map(PhoneNotes.noteOf),
+    final calendars = {for (final event in events) event.calendarId};
+    if (!calendars.every(_readOnly.containsKey)) {
+      unawaited(_learnCalendars(calendars));
+    }
+    return PhoneLook.at(
+      events,
+      roster: _store.roster.value,
       known: _signs!,
+      readOnly: {
+        for (final MapEntry(key: id, value: isReadOnly) in _readOnly.entries)
+          if (isReadOnly) id,
+      },
+      outings: PlanBook.current?.outings ?? const {},
     );
-    return {for (final note in notes) note.id};
+  }
+
+  Future<void> _learnCalendars(Set<String> ids) async {
+    // One the phone does not tell of is not asked about again.
+    for (final id in ids) {
+      _readOnly.putIfAbsent(id, () => false);
+    }
+    try {
+      for (final calendar in await Get.find<CalendarService>().getCalendars()) {
+        _readOnly[calendar.id] = calendar.readOnly;
+      }
+    } catch (error, stack) {
+      unawaited(reportError(error, stack));
+    }
+    if (!isClosed) _compareAgain();
   }
 
   /// Reads again what the titles stand for.
@@ -222,7 +251,7 @@ class DutySpaceController extends GetxController {
       () => _OpenMonth(
         CustomCalendarController(
           DateTime(month.year, month.month),
-          repeats: dutiesAmong,
+          lookAt: lookAt,
         )..init(),
       ),
     );

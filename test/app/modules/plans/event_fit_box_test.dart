@@ -1,3 +1,5 @@
+import 'package:device_calendar_plus/device_calendar_plus.dart'
+    show EventStatus;
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/plans/event_fit.dart';
@@ -82,6 +84,21 @@ void main() {
       ..revision.value += 1;
     await tester.pumpAndSettle();
     expect(findText('오프라 갈 수 있어요'), findsOneWidget);
+  });
+
+  testWidgets('but not at one that was called off', (tester) async {
+    await open(DutyRole.nurse);
+    duty.phoneCalendar.events = [
+      phoneEvent(
+        '치과',
+        DateTime(2026, 12, 14),
+        hours: '14:00-15:00',
+        status: EventStatus.canceled,
+      ),
+    ];
+    await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
+    expect(findText('오프라 갈 수 있어요'), findsOneWidget);
+    expect(findTextContaining('치과'), findsNothing);
   });
 
   testWidgets('its own copy in the phone’s calendar is not in its way', (
