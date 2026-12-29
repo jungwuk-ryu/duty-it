@@ -116,6 +116,18 @@ void main() {
       ]);
     });
 
+    test('what goes on for days is known for good', () async {
+      final book = await open();
+      await book.add(dinner);
+      expect(book.outings, isEmpty);
+      await book.add(trip);
+      final id = phone.events.values.last.eventId;
+      expect(book.outings, {id});
+      await pumpEventQueue();
+      await Get.delete<PlanBook>(force: true);
+      expect((await open()).outings, {id});
+    });
+
     test('it is taken back again', () async {
       final book = await open();
       final change = await book.add(dinner);
@@ -164,7 +176,7 @@ void main() {
       book.pickCalendar('family');
       await pumpEventQueue();
 
-      await Get.delete<PlanBook>();
+      await Get.delete<PlanBook>(force: true);
       book = await open();
       await book.add(dinner);
       expect(phone.events.values.single.calendarId, 'family');
@@ -202,7 +214,7 @@ void main() {
       await book.add(trip);
       expect(phone.asked, 1);
       await pumpEventQueue();
-      await Get.delete<PlanBook>();
+      await Get.delete<PlanBook>(force: true);
       book = await open();
       expect(book.kept.value.values, [dinner, trip]);
       await book.add(dinner);
@@ -321,10 +333,26 @@ void main() {
     book.pickReminder(PlanReminder.none, isAllDay: false);
     book.pickReminder(PlanReminder.eveningBefore, isAllDay: true);
     await pumpEventQueue();
-    await Get.delete<PlanBook>();
+    await Get.delete<PlanBook>(force: true);
     book = await open();
     expect(book.reminderFor(isAllDay: false), PlanReminder.none);
     expect(book.reminderFor(isAllDay: true), PlanReminder.eveningBefore);
+  });
+
+  test('remembers which clashes somebody knows of', () async {
+    var book = await open();
+    book
+      ..seeClashes(['치과', '학회'])
+      ..seeClashes(['치과', '모임']);
+    await pumpEventQueue();
+    await Get.delete<PlanBook>(force: true);
+    book = await open();
+    expect(book.seenClashes.value, {'치과', '학회', '모임'});
+    // They do not pile up for ever.
+    book.seeClashes([for (var i = 0; i < 199; i++) '$i']);
+    expect(book.seenClashes.value, hasLength(200));
+    expect(book.seenClashes.value, isNot(contains('학회')));
+    expect(book.seenClashes.value, containsAll(['모임', '0', '198']));
   });
 
   test('offers the reminders that are still to come', () {

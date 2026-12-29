@@ -57,6 +57,27 @@ class PlanBook extends GetxService with WidgetsBindingObserver {
   final _calendarId = RxnString();
   final _reminders = <String, PlanReminder>{};
 
+  /// What went into the phone's calendar for several days, by its IDs there: one
+  /// is away then, where others may only have marked what goes on.
+  final outings = <String>{};
+
+  /// The appointments whose clash with a duty somebody has taken note of, by
+  /// what tells one from another.
+  final seenClashes = Rx<Set<String>>(const {});
+
+  /// More than anyone has ahead of them. The oldest go first.
+  static const _mostNoted = 200;
+
+  static Set<String> _latest(Iterable<String> ids) => ids.length > _mostNoted
+      ? {...ids.skip(ids.length - _mostNoted)}
+      : {...ids};
+
+  /// Does not tell of [clashes] again.
+  void seeClashes(Iterable<String> clashes) {
+    seenClashes.value = _latest({...seenClashes.value, ...clashes});
+    _save();
+  }
+
   /// Somebody said no where the system would ask again. An Android does so
   /// once more, with nothing to tell the two apart.
   bool _isRefused = false;
@@ -94,7 +115,12 @@ class PlanBook extends GetxService with WidgetsBindingObserver {
       }
     }
     _isRefused = saved['isRefused'] == true;
+    outings.addAll(_textsOf(saved['outings']));
+    seenClashes.value = {..._textsOf(saved['seenClashes'])};
   }
+
+  static Iterable<String> _textsOf(Object? saved) =>
+      saved is List ? saved.whereType<String>() : const [];
 
   @override
   void onClose() {
@@ -124,6 +150,9 @@ class PlanBook extends GetxService with WidgetsBindingObserver {
               kind: reminder.name,
           },
           if (_isRefused) 'isRefused': true,
+          if (outings.isNotEmpty) 'outings': [..._latest(outings)],
+          if (seenClashes.value.isNotEmpty)
+            'seenClashes': [...seenClashes.value],
         })
         .catchError((_) {}),
   );
@@ -257,6 +286,10 @@ class PlanBook extends GetxService with WidgetsBindingObserver {
         remindMinutes: minutes,
       );
       _show(calendarId);
+      if (plan.nights > 0) {
+        outings.add(eventId);
+        _save();
+      }
       return PlanChange(
         isOnPhone: true,
         lacksReminder: minutes != null && !isReminded,
