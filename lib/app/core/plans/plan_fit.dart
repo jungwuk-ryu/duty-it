@@ -54,6 +54,55 @@ class PlanNote {
   String toString() => '${isCareful ? '! ' : ''}${kind.name}: $text';
 }
 
+/// Where the hours of an appointment lie among somebody's duties.
+@immutable
+sealed class PlanPlace {
+  const PlanPlace();
+}
+
+/// They work then.
+class AtWork extends PlanPlace {
+  const AtWork(this.shift);
+
+  final DutyShift shift;
+}
+
+/// They sleep then, after a night.
+class Asleep extends PlanPlace {
+  const Asleep(this.until);
+
+  final DateTime until;
+}
+
+/// They may be called in then.
+class OnStandby extends PlanPlace {
+  const OnStandby(this.type);
+
+  final DutyType type;
+}
+
+/// It begins before the [shift] of the same day.
+class BeforeWork extends PlanPlace {
+  const BeforeWork(this.shift);
+
+  final DutyShift shift;
+}
+
+/// It begins once the [shift] of the same day is over.
+class AfterWork extends PlanPlace {
+  const AfterWork(this.shift);
+
+  final DutyShift shift;
+}
+
+/// The days of an appointment by what is on: the ones with a duty that is in
+/// its way, those that may turn out to have one, and those nothing is known of.
+typedef PlanDays = ({
+  List<DateTime> taken,
+  List<DateTime> odd,
+  List<DateTime> open,
+});
+
 /// Something of one's own that is in the calendar already, by Korea's wall
 /// clock.
 typedef OtherPlan = ({String title, DateTime from, DateTime to, bool isAllDay});
@@ -107,6 +156,49 @@ class PlanFit {
         .take(2)
         .toList();
   }
+
+  /// Where [plan] lies among the duties, the most pressing one first. Null where
+  /// only its day can tell: without hours, or a shift near it.
+  PlanPlace? placeOf(Plan plan) {
+    final roster = this.roster;
+    if (roster == null || plan.isAllDay) return null;
+    if (_workDuring(plan, roster) case final shift?) return AtWork(shift);
+    if (_sleepDuring(plan, roster) case final until?) return Asleep(until);
+    if (_standbyDuring(plan, roster) case final type?) return OnStandby(type);
+    if (_shiftAfter(plan, roster) case final shift?) return BeforeWork(shift);
+    if (roster.shiftOn(plan.day) case final shift?) return AfterWork(shift);
+    return null;
+  }
+
+  /// What the days of [plan] hold, null without duties.
+  PlanDays? daysOf(Plan plan) => switch (roster) {
+    final roster? => _daysOf(plan, roster),
+    null => null,
+  };
+
+  /// Until when they sleep on [day] after a night, null where there was none.
+  DateTime? asleepOn(DateTime day) {
+    final roster = this.roster;
+    final night = roster?.shiftOn(DutyRoster.dayAfter(day, -1));
+    return night != null && night.isNight
+        ? timing.sleepAfter(night, next: roster!.shiftAfter(night.start)).to
+        : null;
+  }
+
+  /// `김가나님도 쉬어요`, null where nobody else has all of [day] off.
+  String? offTooOn(DateTime day) => switch (offToo(day)) {
+    [] => null,
+    final friends => '${_friends(friends)}도 쉬어요',
+  };
+
+  /// What else of one's own there is on the days of [plan], what is on at the
+  /// same time first. Null where there is nothing, or nobody knows.
+  PlanNote? otherOn(Plan plan) =>
+      _atTheSameTime(plan) ??
+      switch (_amongOthers(plan)) {
+        final note? when note.kind == PlanNoteKind.other => note,
+        _ => null,
+      };
 
   /// Whether [plan] is at a time one works, sleeps or is on the way to work.
   bool collides(Plan plan) {
@@ -179,34 +271,28 @@ class PlanFit {
 
   PlanNote _ofDay(Plan plan, DutyRoster roster) {
     if (plan.isAllDay) {
-      final night = roster.shiftOn(DutyRoster.dayAfter(plan.day, -1));
+      final until = asleepOn(plan.day);
       final type = roster.typeOn(plan.day);
-      return night != null && night.isNight && !(type?.isShift ?? false)
-          ? _asleep(_asleepUntil(night, roster), isCareful: false)
+      return until != null && !(type?.isShift ?? false)
+          ? _asleep(until, isCareful: false)
           : _ofType(plan.day, roster);
     }
-    if (_workDuring(plan, roster) case final shift?) {
-      return _meets(plan, shift);
-    }
-    if (_sleepDuring(plan, roster) case final until?) return _asleep(until);
-    if (_standbyDuring(plan, roster) case final type?) {
-      return PlanNote(
+    return switch (placeOf(plan)) {
+      AtWork(:final shift) => _meets(plan, shift),
+      Asleep(:final until) => _asleep(until),
+      OnStandby(:final type) => PlanNote(
         PlanNoteKind.duty,
-        '${_standby(type)} 시간이에요 · 불려 나갈 수 있어요',
+        '${standbyOf(type)} 시간이에요 · 불려 나갈 수 있어요',
         isCareful: true,
-      );
-    }
-    if (_shiftAfter(plan, roster) case final shift?) {
-      return _beforeWork(plan, shift);
-    }
-    if (roster.shiftOn(plan.day) case final shift?) {
-      return _afterWork(plan, shift);
-    }
-    return _ofType(plan.day, roster);
+      ),
+      BeforeWork(:final shift) => _beforeWork(plan, shift),
+      AfterWork(:final shift) => _afterWork(plan, shift),
+      null => _ofType(plan.day, roster),
+    };
   }
 
   static PlanNote _meets(Plan plan, DutyShift shift) {
-    final work = _work(shift.type);
+    final work = workOf(shift.type);
     final meets = '$work${KoreanParticle.and(work)} 겹쳐요';
     final start = DutyWords.clockOf(shift.start);
     final end = DutyWords.clockOf(shift.end);
@@ -285,7 +371,7 @@ class PlanFit {
           '‘${type.letter}’ 근무가 있는 날이에요 · 무슨 근무인지 아직 몰라요',
         );
       case DutyKind.call:
-        final standby = _standby(type);
+        final standby = standbyOf(type);
         return PlanNote(
           PlanNoteKind.duty,
           [
@@ -293,22 +379,18 @@ class PlanFit {
             ?DutyWords.hours(type),
           ].join(' · '),
         );
-      case DutyKind.off || DutyKind.leave when _isPart(type):
+      case DutyKind.off || DutyKind.leave when isPart(type):
         return PlanNote(
           PlanNoteKind.duty,
           '$name${KoreanParticle.isA(name)} · 일하는 시간과 겹치는지 봐 주세요',
         );
       case DutyKind.off || DutyKind.leave:
-        final friends = offToo(day);
         return PlanNote(
           PlanNoteKind.fits,
-          [
-            '$name${KoreanParticle.isA(name)}',
-            if (friends.isNotEmpty) '${_friends(friends)}도 쉬어요',
-          ].join(' · '),
+          ['$name${KoreanParticle.isA(name)}', ?offTooOn(day)].join(' · '),
         );
       case _:
-        final work = _work(type);
+        final work = workOf(type);
         return PlanNote(
           PlanNoteKind.duty,
           '$work${KoreanParticle.subject(work)} 있는 날이에요 · '
@@ -365,7 +447,7 @@ class PlanFit {
 
   // Several days -------------------------------------------------------------
 
-  List<PlanNote> _ofDays(Plan plan, DutyRoster roster) {
+  static PlanDays _daysOf(Plan plan, DutyRoster roster) {
     final taken = <DateTime>[];
     final odd = <DateTime>[];
     final open = <DateTime>[];
@@ -384,13 +466,18 @@ class PlanFit {
           null => false,
         };
         if (!before && !after) taken.add(day);
-      } else if (!type.isOff || _isPart(type)) {
+      } else if (!type.isOff || isPart(type)) {
         odd.add(day);
       }
     }
+    return (taken: taken, odd: odd, open: open);
+  }
+
+  List<PlanNote> _ofDays(Plan plan, DutyRoster roster) {
+    final (:taken, :odd, :open) = _daysOf(plan, roster);
     String named(DateTime day) => '${day.day}일 ${roster.typeOn(day)!.name}';
     if (taken.isNotEmpty) {
-      final last = _work(roster.typeOn(taken.last)!);
+      final last = workOf(roster.typeOn(taken.last)!);
       return [
         PlanNote(
           PlanNoteKind.duty,
@@ -415,15 +502,15 @@ class PlanFit {
         ),
       ];
     }
-    final night = roster.shiftOn(DutyRoster.dayAfter(plan.day, -1));
     return [
       PlanNote(
         PlanNoteKind.fits,
         '${plan.nights == 1 ? '이틀' : '${plan.nights + 1}일'} 모두 쉬는 날이에요',
       ),
-      ?(night != null && night.isNight
-          ? _asleepFirst(plan, _asleepUntil(night, roster))
-          : null),
+      ?switch (asleepOn(plan.day)) {
+        final until? => _asleepFirst(plan, until),
+        null => null,
+      },
       ?_beforeEarlyDuty(plan, roster),
     ];
   }
@@ -515,9 +602,7 @@ class PlanFit {
         );
         found.add((label: '퇴근 뒤', minute: _halfHourOf(home, day)));
       }
-      if (roster.shiftOn(DutyRoster.dayAfter(day, -1)) case final night?
-          when night.isNight) {
-        final up = _asleepUntil(night, roster).add(const Duration(hours: 1));
+      if (asleepOn(day)?.add(const Duration(hours: 1)) case final up?) {
         found.add((label: '일어난 뒤', minute: _halfHourOf(up, day)));
       }
     }
@@ -563,17 +648,17 @@ class PlanFit {
   static const _usualWay = 30;
 
   /// A leave that takes only part of the day.
-  static bool _isPart(DutyType type) =>
+  static bool isPart(DutyType type) =>
       type.leaveQuarters > 0 && type.leaveQuarters < 4;
 
   /// `데이 근무`, `교육`, `주간근무`.
-  static String _work(DutyType type) =>
+  static String workOf(DutyType type) =>
       type.kind == DutyKind.education || type.name.endsWith('근무')
       ? type.name
       : '${type.name} 근무';
 
   /// `콜 대기`.
-  static String _standby(DutyType type) =>
+  static String standbyOf(DutyType type) =>
       type.name.contains('대기') ? type.name : '${type.name} 대기';
 
   /// `김가나님`, `김가나님과 이다라님`, `김가나님 외 2명`.
