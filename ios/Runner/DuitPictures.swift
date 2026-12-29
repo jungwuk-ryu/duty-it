@@ -59,7 +59,7 @@ final class DuitPictures: NSObject {
 
   /// Answers how many pictures were picked, none when the person left the picker.
   private func pick(most: Int, _ result: @escaping FlutterResult) {
-    guard answer == nil, let screen = Self.frontmost else { return result(0) }
+    guard answer == nil, let screen = UIViewController.frontmost else { return result(0) }
     var configuration = PHPickerConfiguration()
     configuration.filter = .images
     configuration.selectionLimit = most
@@ -80,7 +80,7 @@ final class DuitPictures: NSObject {
         guard isAllowed else {
           return result(FlutterError(code: "refused", message: nil, details: nil))
         }
-        guard self.answer == nil, let screen = Self.frontmost else { return result(0) }
+        guard self.answer == nil, let screen = UIViewController.frontmost else { return result(0) }
         let camera = VNDocumentCameraViewController()
         camera.delegate = self
         self.answer = result
@@ -137,8 +137,11 @@ final class DuitPictures: NSObject {
       DispatchQueue.main.async { result(answer) }
     }
   }
+}
 
-  private static var frontmost: UIViewController? {
+extension UIViewController {
+  /// The one to show something of the system's over.
+  static var frontmost: UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     var screen = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
