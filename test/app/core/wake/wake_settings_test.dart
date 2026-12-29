@@ -2,6 +2,23 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Nothing in it as it starts out.
+const _other = WakeSettings(
+  dayOn: false,
+  eveningOn: true,
+  eveningWakeMinute: 540,
+  nightOn: false,
+  educationOn: false,
+  missionDays: MissionDays.early,
+  mission: WakeMission.mix,
+  thing: WakeThing.door,
+  asksAgain: false,
+  vibratesFirst: true,
+  wakesTogether: false,
+  checksEvening: false,
+  ringsOnTablet: true,
+);
+
 void main() {
   test('starts as the account starts it', () {
     const usual = WakeSettings();
@@ -24,23 +41,8 @@ void main() {
   });
 
   test('is kept and read again as it was', () {
-    const settings = WakeSettings(
-      dayOn: false,
-      eveningOn: true,
-      eveningWakeMinute: 540,
-      nightOn: false,
-      educationOn: false,
-      missionDays: MissionDays.early,
-      mission: WakeMission.mix,
-      thing: WakeThing.door,
-      asksAgain: false,
-      vibratesFirst: true,
-      wakesTogether: false,
-      checksEvening: false,
-      ringsOnTablet: true,
-    );
-    expect(WakeSettings.fromValue(settings.toValue()), settings);
-    expect(settings, isNot(const WakeSettings()));
+    expect(WakeSettings.fromValue(_other.toValue()), _other);
+    expect(_other, isNot(const WakeSettings()));
     // The server takes letters and digits only.
     for (final name in [
       for (final each in MissionDays.values) each.code,
@@ -48,6 +50,33 @@ void main() {
       for (final each in WakeThing.values) each.code,
     ]) {
       expect(name, matches(RegExp(r'^[A-Za-z0-9]{1,32}$')));
+    }
+  });
+
+  test('changes one thing and leaves the rest', () {
+    expect(_other.copyWith(), _other);
+    final others = _other.toValue();
+    final changed = const WakeSettings().copyWith(
+      dayOn: _other.dayOn,
+      eveningOn: _other.eveningOn,
+      eveningWakeMinute: _other.eveningWakeMinute,
+      nightOn: _other.nightOn,
+      educationOn: _other.educationOn,
+      missionDays: _other.missionDays,
+      mission: _other.mission,
+      thing: _other.thing,
+      asksAgain: _other.asksAgain,
+      vibratesFirst: _other.vibratesFirst,
+      wakesTogether: _other.wakesTogether,
+      checksEvening: _other.checksEvening,
+      ringsOnTablet: _other.ringsOnTablet,
+    );
+    expect(changed.toValue(), others);
+    for (final kind in DutyKind.values.where((kind) => kind.isShift)) {
+      final flipped = _other.ringing(kind, isOn: !_other.ringsFor(kind));
+      expect(flipped.ringsFor(kind), !_other.ringsFor(kind));
+      // Nothing else went with it.
+      expect(flipped.ringing(kind, isOn: _other.ringsFor(kind)), _other);
     }
   });
 

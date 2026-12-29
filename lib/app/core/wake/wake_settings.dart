@@ -140,6 +140,45 @@ class WakeSettings {
     _ => false,
   };
 
+  /// The same with [ringsFor] a kind of duty turned on or off.
+  WakeSettings ringing(DutyKind kind, {required bool isOn}) => switch (kind) {
+    DutyKind.day => copyWith(dayOn: isOn),
+    DutyKind.evening => copyWith(eveningOn: isOn),
+    DutyKind.night => copyWith(nightOn: isOn),
+    DutyKind.education => copyWith(educationOn: isOn),
+    _ => this,
+  };
+
+  WakeSettings copyWith({
+    bool? dayOn,
+    bool? eveningOn,
+    int? eveningWakeMinute,
+    bool? nightOn,
+    bool? educationOn,
+    MissionDays? missionDays,
+    WakeMission? mission,
+    WakeThing? thing,
+    bool? asksAgain,
+    bool? vibratesFirst,
+    bool? wakesTogether,
+    bool? checksEvening,
+    bool? ringsOnTablet,
+  }) => WakeSettings(
+    dayOn: dayOn ?? this.dayOn,
+    eveningOn: eveningOn ?? this.eveningOn,
+    eveningWakeMinute: eveningWakeMinute ?? this.eveningWakeMinute,
+    nightOn: nightOn ?? this.nightOn,
+    educationOn: educationOn ?? this.educationOn,
+    missionDays: missionDays ?? this.missionDays,
+    mission: mission ?? this.mission,
+    thing: thing ?? this.thing,
+    asksAgain: asksAgain ?? this.asksAgain,
+    vibratesFirst: vibratesFirst ?? this.vibratesFirst,
+    wakesTogether: wakesTogether ?? this.wakesTogether,
+    checksEvening: checksEvening ?? this.checksEvening,
+    ringsOnTablet: ringsOnTablet ?? this.ringsOnTablet,
+  );
+
   Map<String, dynamic> toValue() => {
     'dayOn': dayOn,
     'eveningOn': eveningOn,
