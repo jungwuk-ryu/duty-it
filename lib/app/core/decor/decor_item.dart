@@ -293,6 +293,21 @@ sealed class DecorItem {
     donut,
     home,
   ];
+
+  /// Not for a day: what lies on the diary while nobody can read it, and once
+  /// it is open.
+  static const lock = PackItem._(
+    'lock',
+    '자물쇠',
+    DecorPack.basic,
+    DecorShape(1.21, 1.499, .5, .932),
+  );
+  static const openLock = PackItem._(
+    'unlock',
+    '열린 자물쇠',
+    DecorPack.basic,
+    DecorShape(1.21, 1.733, .5, .949),
+  );
 }
 
 /// One that comes with the app.
