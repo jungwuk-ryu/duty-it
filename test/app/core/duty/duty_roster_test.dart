@@ -53,6 +53,32 @@ void main() {
     );
   });
 
+  test('knows which duties of a kind are usual of late', () {
+    const early = DutyType(
+      id: 'early',
+      letter: 'd',
+      name: '이른 데이',
+      kind: DutyKind.day,
+      startMinute: 6 * 60,
+      endMinute: 14 * 60,
+    );
+    const types = [early];
+    List<String> usual(String ids) => [
+      for (final type in dutyRoster(
+        '2026-12-01',
+        ids,
+        types: types,
+      ).usualOf(DutyKind.day))
+        type.id,
+    ];
+    expect(usual('D early D O E'), ['D', 'early']);
+    expect(usual('D early early O E'), ['early', 'D']);
+    // Nobody is left without one to set an alarm for.
+    expect(usual('E N O'), ['D']);
+    // What was usual half a year ago is not any more.
+    expect(usual('${'D ' * 90}${'early ' * 60}'), ['early']);
+  });
+
   group('rest', () {
     test('of eight hours from an evening to a day is too short', () {
       final roster = dutyRoster('2026-12-07', 'E D');

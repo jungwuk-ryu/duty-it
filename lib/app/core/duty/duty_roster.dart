@@ -13,6 +13,18 @@ class DutyShift {
     this.standby = false,
   });
 
+  /// The one of [day] with the times of [type], which has to have some.
+  factory DutyShift.timed(DateTime day, DutyType type, {bool standby = false}) {
+    final start = day.add(Duration(minutes: type.startMinute!));
+    return DutyShift(
+      day: day,
+      type: type,
+      start: start,
+      end: start.add(Duration(minutes: type.length)),
+      standby: standby,
+    );
+  }
+
   /// The day of the roster it belongs to, the one it starts on.
   final DateTime day;
   final DutyType type;
@@ -169,18 +181,7 @@ class DutyRoster {
   DutyShift? shiftOn(DateTime day) {
     final type = typeOn(day);
     if (type == null || !type.isShift || !type.hasTimes) return null;
-    return _timed(day, type);
-  }
-
-  DutyShift _timed(DateTime day, DutyType type, {bool standby = false}) {
-    final start = day.add(Duration(minutes: type.startMinute!));
-    return DutyShift(
-      day: day,
-      type: type,
-      start: start,
-      end: start.add(Duration(minutes: type.length)),
-      standby: standby,
-    );
+    return DutyShift.timed(day, type);
   }
 
   /// The times called in from the standby on [day].
@@ -206,7 +207,7 @@ class DutyRoster {
         when type.kind == DutyKind.call &&
             type.countsWholeStandby &&
             type.hasTimes =>
-      [_timed(day, type, standby: true)],
+      [DutyShift.timed(day, type, standby: true)],
     _ => callOutsOn(day),
   };
 
@@ -216,6 +217,24 @@ class DutyRoster {
   late final List<DutyShift> shifts = [
     for (final day in _dutyDays) ?shiftOn(day),
   ]..sort(_byStart);
+
+  /// The duties of [kind] that have been worked or are ahead, the most usual
+  /// one of late first. Where there is none, the one everyone starts with.
+  List<DutyType> usualOf(DutyKind kind) {
+    final counts = <String, int>{};
+    final lately = shifts.reversed.map((shift) => shift.type);
+    for (final type in lately.where((type) => type.kind == kind).take(60)) {
+      counts[type.id] = (counts[type.id] ?? 0) + 1;
+    }
+    if (counts.isEmpty) {
+      final first = DutyType.builtIn.firstWhere((type) => type.kind == kind);
+      final own = types[first.id];
+      return [own != null && own.kind == kind && own.hasTimes ? own : first];
+    }
+    final ids = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return [for (final id in ids) types[id]!];
+  }
 
   /// Everything that counts as work: the shifts, and standby as the hospital
   /// counts it.
