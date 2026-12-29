@@ -16,11 +16,12 @@ import 'package:get/get.dart';
 
 /// A stream the test writes to, one per call to the server.
 class _Call {
-  _Call(this.kind, {this.clientMessageId, this.turnId});
+  _Call(this.kind, {this.clientMessageId, this.turnId, this.text});
 
   final String kind;
   final String? clientMessageId;
   final int? turnId;
+  final String? text;
   final controller = StreamController<AssistantStreamEvent>();
 
   void add(AssistantStreamEvent event) => controller.add(event);
@@ -76,7 +77,7 @@ class _FakeBackend implements AssistantBackend {
     String? screen,
     String? ref,
   }) {
-    final call = _Call('ask', clientMessageId: clientMessageId);
+    final call = _Call('ask', clientMessageId: clientMessageId, text: text);
     calls.add(call);
     return call.controller.stream;
   }
@@ -463,6 +464,15 @@ void main() {
     expect(chat.recent, isEmpty);
     expect(chat.composer.text, '야간 전담 공고 찾아줘\n서울만요');
     expect(chat.composer.selection.baseOffset, chat.composer.text.length);
+  });
+
+  test("a patient's details stay on this phone", () async {
+    await chat.opened();
+    chat.send(' 702호 김가나 님 수액 1000ml 속도 계산해줘 ');
+    await _settle();
+    const covered = '○○○호 김○○ 님 수액 1000ml 속도 계산해줘';
+    expect(backend.last.text, covered);
+    expect(chat.recent.single.userText, covered);
   });
 
   group('an answer no server can hand over', () {

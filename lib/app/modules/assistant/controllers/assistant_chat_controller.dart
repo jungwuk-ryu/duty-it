@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/decor/patient_words.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/controllers/widget_input_sync.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
@@ -531,7 +532,8 @@ class AssistantChatController extends GetxController
   /// Asks [text], seen from [screen] and the item [ref] on it. False when it
   /// could not be asked now, and the text stays where it is.
   bool send(String text, {String? screen, String? ref}) {
-    final question = text.trim();
+    // What could tell who a patient is stays on this phone.
+    final question = PatientWords.of(text.trim()).covered;
     if (isClosed || question.isEmpty) return false;
     if (busy) {
       _toast(busyText);

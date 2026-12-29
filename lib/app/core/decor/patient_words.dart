@@ -86,8 +86,16 @@ class PatientWords {
     return covered;
   }
 
+  /// Whether something was covered in the text before, in one of the ways
+  /// [covered] does.
+  static bool isCovered(String text) => _coveredBefore.hasMatch(text);
+
   static const _cover = '○';
   static final _digit = RegExp(r'\d');
+  static final _coveredBefore = RegExp(
+    r'(?<![가-힣])[가-힣]○{1,3}(?![○×xX])|(?<!○)○{3,4}\s?호|○{6,}|'
+    r'○{2,4}\s?년생|○{4}[./-]',
+  );
 
   static final _numbers = [
     (RegExp(r'\d{6}\s?-?\s?[1-4]\d{6}'), PatientClue.residentNumber),

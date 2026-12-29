@@ -98,6 +98,30 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
+  testWidgets("a question says when a patient's details were covered", (
+    tester,
+  ) async {
+    ChatTurn turn(String text) => ChatTurn.fromHistory(
+      AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: text,
+        status: 'COMPLETED',
+        parts: const [TextPart('답이에요.')],
+      ),
+    );
+    const note = '환자 정보는 가리고 보냈어요';
+    await pump(tester, turn('국시 ○× 퀴즈 내줘'));
+    expect(find.text(note), findsNothing);
+    // Whichever phone it was asked on.
+    await pump(tester, turn('○○○호 김○○ 님 수액 속도 계산해줘'));
+    expect(find.text(note), findsOneWidget);
+    expect(
+      tester.getRect(find.text(note)).top,
+      greaterThan(tester.getRect(findTextContaining('수액')).bottom),
+    );
+  });
+
   testWidgets('an answer offers what to ask next once it has ended', (
     tester,
   ) async {

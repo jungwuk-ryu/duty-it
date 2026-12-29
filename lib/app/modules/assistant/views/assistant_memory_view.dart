@@ -577,43 +577,52 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// That memories are the user's alone.
+/// Who gets to see the memories, and who the questions.
 class _PrivacyNote extends StatelessWidget {
   const _PrivacyNote();
 
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
+    Widget note(IconData icon, String text) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 18, color: colors.secondary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            AppUtils.keepWords(text),
+            semanticsLabel: text,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: colors.secondary,
+            ),
+          ),
+        ),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: colors.infoSurface,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        spacing: 12,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(
-              Icons.lock_outline_rounded,
-              size: 18,
-              color: colors.secondary,
-            ),
+          note(
+            Icons.lock_outline_rounded,
+            '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 듀잇 AI도 다른 '
+            '사용자의 기억에는 접근할 수 없어요.',
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              AppUtils.keepWords(
-                '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 듀잇 AI도 다른 '
-                '사용자의 기억에는 접근할 수 없어요.',
-              ),
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.6,
-                color: colors.secondary,
-              ),
-            ),
+          note(
+            Icons.shield_outlined,
+            '질문은 듀잇 서버를 거쳐 외부 AI 회사로 가고, 거기서 답을 만들어요. '
+            '환자의 이름과 호수, 번호로 보이는 말은 보내기 전에 이 폰에서 가려요.',
           ),
         ],
       ),

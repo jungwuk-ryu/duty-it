@@ -1,6 +1,9 @@
 import 'package:duty_it/app/modules/assistant/widgets/chat_composer.dart';
+import 'package:duty_it/app/widgets/warning_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/shown_text.dart';
 
 void main() {
   late TextEditingController controller;
@@ -109,6 +112,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(stopped, 1);
     semantics.dispose();
+  });
+
+  testWidgets("points out a patient's details, and covers them", (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.enterText(find.byType(TextField), '수액 1000ml 속도 계산해줘');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(WarningCard), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '702호 김가나 님 수액');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(findText('환자를 알아볼 수 있는 정보 같아요'), findsOneWidget);
+    expect(findText('병실 호수 1개 · 이름 1개'), findsOneWidget);
+    expect(sent, isEmpty);
+
+    await tester.tap(find.text('가려서 적기'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(controller.text, '○○○호 김○○ 님 수액');
+    expect(controller.selection.baseOffset, controller.text.length);
+    expect(focus.hasFocus, isTrue);
+    expect(find.byType(WarningCard), findsNothing);
   });
 
   group('at the limit', () {

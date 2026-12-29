@@ -74,6 +74,20 @@ void main() {
     }
   });
 
+  test('knows a text that was covered', () {
+    for (final text in [
+      ...['702호 김가나 님', '이순 할머니 약', '1203 호', '김가나(82세)', '남궁가나 님'],
+      ...['901231-1234567', '등록 12345678', '82년생 폐렴', '생년월일 1982.03.04'],
+    ]) {
+      final covered = PatientWords.of(text).covered;
+      expect(PatientWords.isCovered(text), isFalse, reason: text);
+      expect(PatientWords.isCovered(covered), isTrue, reason: covered);
+    }
+    for (final text in ['국시 ○× 퀴즈 내줘', '퀴즈○×', '○, × 중에', '서울○○병원 면접']) {
+      expect(PatientWords.isCovered(text), isFalse, reason: text);
+    }
+  });
+
   test('leaves what patients have and who works there alone', () {
     for (final text in [
       ...'신장 유방암 위암 류마티스 천식 정신과 신부전 백혈병 조현병 전립선 장루'.split(' '),

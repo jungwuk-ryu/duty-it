@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/decor/patient_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
@@ -144,7 +145,7 @@ class UserBubble extends StatelessWidget {
         style: TextStyle(fontSize: 15, height: 1.55, color: colors.text),
       ),
     );
-    return Align(
+    final question = Align(
       alignment: Alignment.centerRight,
       child: LayoutBuilder(
         builder: (context, constraints) => ConstrainedBox(
@@ -169,6 +170,33 @@ class UserBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!PatientWords.isCovered(turn.userText)) return question;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        question,
+        Padding(
+          padding: const EdgeInsets.only(top: 5, right: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.shield_outlined, size: 13, color: colors.muted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  '환자 정보는 가리고 보냈어요',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: colors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
