@@ -62,10 +62,17 @@ class AccountAlarm {
   bool isSameAs(AccountAlarm other) =>
       other.key == key && other.ringsAt.isAtSameMomentAs(ringsAt);
 
+  /// Which one it is and when it rings, as a phone hands it in.
   Map<String, Object?> toValue() => {
     'dutyDate': day,
     'kind': kind,
     'ringsAt': ringsAt.millisecondsSinceEpoch,
+  };
+
+  /// With the answer to it.
+  Map<String, Object?> toAnswer() => {
+    ...toValue(),
+    'awakeAt': ?awakeAt?.millisecondsSinceEpoch,
   };
 
   @override
@@ -153,8 +160,37 @@ class AccountPhone {
   final DateTime? checkedAt;
   final List<AccountCheckItem> items;
 
-  /// How many things may keep it from being heard.
-  int get openCount => items.where((item) => !item.isOk).length;
+  /// Whether it is to ring at all. One that was told to be quiet hands in an
+  /// empty list, and is not looked over for that.
+  bool get isOn => items.isNotEmpty;
+
+  /// Whether nothing of it can be heard before somebody lets it ring.
+  bool get isSilent =>
+      isIPhone &&
+      items.any((item) => item.name == WakePointKind.leave.code && !item.isOk);
+
+  WakeCheck get check => WakeCheck.told(
+    [
+      for (final AccountCheckItem(:name, :isOk, :value, :max) in items)
+        (name: name, isOk: isOk, value: value, max: max),
+    ],
+    isIPhone: isIPhone,
+    isUpToDate: isUpToDate,
+  );
+
+  Map<String, Object?> toValue() => {
+    'name': name,
+    'platform': isIPhone ? 'IPHONE' : 'ANDROID_PHONE',
+    'confirmedAt': confirmedAt.millisecondsSinceEpoch,
+    'upToDate': isUpToDate,
+    'check': switch (checkedAt) {
+      null => null,
+      final at => {
+        'checkedAt': at.millisecondsSinceEpoch,
+        'items': [for (final item in items) item.toValue()],
+      },
+    },
+  };
 }
 
 /// What the account knows of the alarms of its phone.
@@ -179,6 +215,22 @@ class AccountAlarms {
   /// The alarm that rings when [alarm] does, for the same duty.
   AccountAlarm? same(AccountAlarm alarm) =>
       alarms.where(alarm.isSameAs).firstOrNull;
+
+  /// Those that nobody got up for yet, the next one first.
+  List<AccountAlarm> after(DateTime instant) => [
+    for (final alarm in alarms)
+      if (alarm.awakeAt == null && alarm.ringsAt.isAfter(instant)) alarm,
+  ];
+
+  /// When the phone is going to ring for the alarm of [key], as far as it told.
+  DateTime? timeOf(String key) =>
+      alarms.where((alarm) => alarm.key == key).firstOrNull?.ringsAt;
+
+  /// In the shape it came in.
+  Map<String, Object?> toValue() => {
+    'phone': phone?.toValue(),
+    'alarms': [for (final alarm in alarms) alarm.toAnswer()],
+  };
 }
 
 /// All a phone tells the account of its alarms at once: what it is going to

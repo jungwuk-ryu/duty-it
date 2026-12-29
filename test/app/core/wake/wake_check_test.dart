@@ -235,6 +235,90 @@ void main() {
     expect({for (final it in WakePointKind.values) it.code}, hasLength(11));
   });
 
+  group('of another phone', () {
+    /// What the account hears of [check], put into words again.
+    WakeCheck told(
+      WakeCheck check, {
+      required bool isIPhone,
+      bool isUpToDate = true,
+    }) => WakeCheck.told(
+      [
+        for (final it in check.points)
+          (
+            name: it.kind.code,
+            isOk: !it.isOpen,
+            value: it.level?.value,
+            max: it.level?.max,
+          ),
+      ],
+      isIPhone: isIPhone,
+      isUpToDate: isUpToDate,
+    );
+
+    test('says what an Android phone says itself', () {
+      for (final phone in [
+        _android(),
+        _android(isAllowed: false, isOverLock: false, isLeftAlone: false),
+        _android(notifies: false),
+        _android(blocksAlarms: true, battery: 12),
+        for (final volume in [0, 4, 5]) _android(volume: volume),
+      ]) {
+        final here = _check(phone);
+        final there = told(here, isIPhone: false);
+        expect(there.headline, here.headline);
+        expect(there.points.map(_said), here.points.map(_said));
+      }
+    });
+
+    test('says no more of an iPhone than it told', () {
+      final fine = told(
+        _check(_iPhone(), records: [_heard(0), _record()]),
+        isIPhone: true,
+      );
+      expect(fine.isDone, isTrue);
+      // When it was heard, and what became of the last one, it keeps.
+      expect(settled(fine), [
+        '알람 권한 / 허용돼 있어요',
+        '폰에 넣어 둔 알람 / 근무표와 같아요',
+        '벨소리 크기 / 귀로 확인했어요',
+        '배터리 / 62%',
+      ]);
+      for (final isAllowed in [false, null]) {
+        final silent = _check(_iPhone(isAllowed: isAllowed));
+        expect(open(told(silent, isIPhone: true)), [
+          '알람 권한 / 허용해야 울려요',
+          '벨소리 크기 / 한 번 울려서 들어 봐야 해요',
+        ]);
+      }
+    });
+
+    test('does not take a list for right that was handed in before', () {
+      final check = _check(_android());
+      expect(open(told(check, isIPhone: false, isUpToDate: false)), [
+        '폰에 넣어 둔 알람 / 바뀐 알람이 아직 안 들어갔어요',
+      ]);
+      final missing = _check(_android(set: [_rings.last]));
+      expect(open(told(missing, isIPhone: false)), ['폰에 넣어 둔 알람 / 빠진 알람이 있어요']);
+    });
+
+    test('counts what only a newer app has words for', () {
+      WakeCheck of(List<(String, bool)> items) => WakeCheck.told(
+        [
+          for (final (name, isOk) in items)
+            (name: name, isOk: isOk, value: null, max: null),
+        ],
+        isIPhone: true,
+        isUpToDate: true,
+      );
+      final check = of([('LEAVE', true), ('FOCUS', false), ('WATCH', true)]);
+      expect(check.points, hasLength(1));
+      expect((check.others, check.isDone), (1, false));
+      expect(check.headline, '1가지만 더 하면 돼요');
+      expect(of([('LEAVE', true), ('WATCH', true)]).isDone, isTrue);
+      expect(of([('LEAVE', false), ('FOCUS', false)]).headline, '2가지만 더 하면 돼요');
+    });
+  });
+
   test('knows how far a phone is from ringing', () {
     WakeStanding of(WakePhoneState phone, {bool isOn = true}) =>
         phone.standing(isOn: isOn);

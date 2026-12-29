@@ -23,6 +23,9 @@ enum WakePointKind {
 
   /// How another device of the account gets to know it.
   final String code;
+
+  static WakePointKind? fromCode(String code) =>
+      values.where((kind) => kind.code == code).firstOrNull;
 }
 
 /// What the button beside a point does about it.
@@ -142,6 +145,10 @@ class WakePoint {
   final ({int value, int? max})? level;
 }
 
+/// What a phone tells of one thing it was looked over for: which one, whether
+/// it is as it should be, and how much there is of it.
+typedef WakeTold = ({String name, bool isOk, int? value, int? max});
+
 /// Something that makes people wonder at night whether it still rings, and what
 /// becomes of the alarm then.
 typedef WakeCase = ({String when, String then, bool rings});
@@ -151,7 +158,7 @@ typedef WakeCase = ({String when, String then, bool rings});
 /// not taken for granted.
 @immutable
 class WakeCheck {
-  const WakeCheck._(this.points);
+  const WakeCheck._(this.points, {this.others = 0});
 
   /// [rings] are the instants the roster comes to.
   factory WakeCheck.of(
@@ -174,12 +181,41 @@ class WakeCheck {
     // Without leave the phone holds none, and that is what is to be said.
     if (isOn && phone.isAllowed == true) _list(phone, rings, now),
     ?_volume(phone, records, now, isIPhone: isIPhone),
-    if (!isIPhone) _quiet(phone),
+    if (!isIPhone) _quiet(blocksAlarms: phone.blocksAlarms),
     ?_battery(phone),
     ?_last(records, now, isIPhone: isIPhone),
   ]);
 
+  /// How another phone did when it was looked over. All it told the account of
+  /// each [items] is whether that was as it should be, and how much there was
+  /// of it. A list it was given before the last change [isUpToDate] no more.
+  factory WakeCheck.told(
+    Iterable<WakeTold> items, {
+    required bool isIPhone,
+    required bool isUpToDate,
+  }) {
+    final points = <WakePoint>[];
+    var others = 0;
+    for (final item in items) {
+      final kind = WakePointKind.fromCode(item.name);
+      if (kind == null) {
+        if (!item.isOk) others += 1;
+      } else if (kind != WakePointKind.list) {
+        points.addAll([?_told(kind, item, isIPhone: isIPhone)]);
+      } else if (isUpToDate) {
+        points.add(item.isOk ? _listed : _missing);
+      } else {
+        points.add(_behind);
+      }
+    }
+    return WakeCheck._(points, others: others);
+  }
+
   final List<WakePoint> points;
+
+  /// How many more things are to be done of which only a newer app can tell
+  /// what they are.
+  final int others;
 
   /// What is still to be done.
   List<WakePoint> get open => [
@@ -193,8 +229,10 @@ class WakeCheck {
       if (!point.isOpen) point,
   ];
 
+  bool get isDone => open.isEmpty && others == 0;
+
   String get headline =>
-      open.isEmpty ? '울릴 준비가 다 됐어요' : '${open.length}가지만 더 하면 돼요';
+      isDone ? '울릴 준비가 다 됐어요' : '${open.length + others}가지만 더 하면 돼요';
 
   static List<WakeCase> casesFor({required bool isIPhone}) => [
     if (isIPhone) ...const [
@@ -229,11 +267,10 @@ class WakeCheck {
     required bool isOn,
     required bool isIPhone,
   }) sync* {
-    const granted = '허용돼 있어요';
     if (isIPhone) {
       switch (phone.isAllowed) {
         case true:
-          yield const WakePoint(WakePointKind.leave, '알람 권한', granted);
+          yield _leave;
         case false:
           yield const WakePoint(
             WakePointKind.leave,
@@ -256,57 +293,71 @@ class WakeCheck {
       return;
     }
     final missing = [
-      if (phone.isAllowed == false)
-        const WakePoint(
-          WakePointKind.exact,
-          '정확한 시각에 울리기',
-          '꺼져 있어서 늦게 울릴 수 있어요',
-          isOpen: true,
-          fix: WakeFix.exact,
-        ),
-      if (!phone.notifies)
-        const WakePoint(
-          WakePointKind.notices,
-          '알림 보내기',
-          '꺼져 있어서 알람 화면이 안 떠요',
-          isOpen: true,
-          fix: WakeFix.notices,
-        )
-      else if (!phone.isOverLock)
-        const WakePoint(
-          WakePointKind.overLock,
-          '잠금 화면 위에 띄우기',
-          '꺼져 있어서 작은 알림으로만 떠요',
-          isOpen: true,
-          fix: WakeFix.overLock,
-        ),
-      if (!phone.isLeftAlone)
-        const WakePoint(
-          WakePointKind.leftAlone,
-          '절전에서 빼기',
-          '며칠 안 열면 폰이 듀잇을 재울 수 있어요',
-          isOpen: true,
-          fix: WakeFix.leftAlone,
-        ),
+      if (phone.isAllowed == false) _exact,
+      if (!phone.notifies) _notices else if (!phone.isOverLock) _overLock,
+      if (!phone.isLeftAlone) _leftAlone,
     ];
-    if (missing.isEmpty) {
-      yield const WakePoint(WakePointKind.leave, '권한', '모두 $granted');
-    }
+    if (missing.isEmpty) yield _leaveOfAll;
     yield* missing;
   }
+
+  static const _leave = WakePoint(WakePointKind.leave, '알람 권한', '허용돼 있어요');
+  static const _leaveOfAll = WakePoint(WakePointKind.leave, '권한', '모두 허용돼 있어요');
+  static const _exact = WakePoint(
+    WakePointKind.exact,
+    '정확한 시각에 울리기',
+    '꺼져 있어서 늦게 울릴 수 있어요',
+    isOpen: true,
+    fix: WakeFix.exact,
+  );
+  static const _notices = WakePoint(
+    WakePointKind.notices,
+    '알림 보내기',
+    '꺼져 있어서 알람 화면이 안 떠요',
+    isOpen: true,
+    fix: WakeFix.notices,
+  );
+  static const _overLock = WakePoint(
+    WakePointKind.overLock,
+    '잠금 화면 위에 띄우기',
+    '꺼져 있어서 작은 알림으로만 떠요',
+    isOpen: true,
+    fix: WakeFix.overLock,
+  );
+  static const _leftAlone = WakePoint(
+    WakePointKind.leftAlone,
+    '절전에서 빼기',
+    '며칠 안 열면 폰이 듀잇을 재울 수 있어요',
+    isOpen: true,
+    fix: WakeFix.leftAlone,
+  );
+
+  static const _set = '폰에 넣어 둔 알람';
+  static const _listed = WakePoint(WakePointKind.list, _set, '근무표와 같아요');
+  static const _missing = WakePoint(
+    WakePointKind.list,
+    _set,
+    '빠진 알람이 있어요',
+    isOpen: true,
+  );
+  static const _behind = WakePoint(
+    WakePointKind.list,
+    _set,
+    '바뀐 알람이 아직 안 들어갔어요',
+    isOpen: true,
+  );
 
   static WakePoint _list(
     WakePhoneState phone,
     Iterable<DateTime> rings,
     DateTime now,
   ) {
-    const title = '폰에 넣어 둔 알람';
     final ahead = [
       for (final ring in rings)
         if (ring.isAfter(now)) ring,
     ]..sort();
     if (ahead.isEmpty) {
-      return const WakePoint(WakePointKind.list, title, '앞으로 울릴 알람이 없어요');
+      return const WakePoint(WakePointKind.list, _set, '앞으로 울릴 알람이 없어요');
     }
     final last = now.add(_listedFor);
     final set = {for (final time in phone.set) time.millisecondsSinceEpoch};
@@ -317,13 +368,13 @@ class WakeCheck {
     if (missing > 0) {
       return WakePoint(
         WakePointKind.list,
-        title,
+        _set,
         '$missing개가 빠져 있어요',
         isOpen: true,
         fix: WakeFix.handIn,
       );
     }
-    return const WakePoint(WakePointKind.list, title, '근무표와 같아요');
+    return _listed;
   }
 
   static WakePoint? _volume(
@@ -333,13 +384,12 @@ class WakeCheck {
     required bool isIPhone,
   }) {
     if (isIPhone) {
-      const title = '벨소리 크기';
       final heard = records.where((record) => record.offAt != null).lastOrNull;
       final at = heard?.offAt;
       if (at == null || now.difference(at) > _heardFor) {
         return const WakePoint(
           WakePointKind.volume,
-          title,
+          _heard,
           '앱이 볼 수 없어서 들어 봐야 해요',
           isOpen: true,
           fix: WakeFix.tryOut,
@@ -347,29 +397,33 @@ class WakeCheck {
       }
       return WakePoint(
         WakePointKind.volume,
-        title,
+        _heard,
         '${_ago(at, now)} 귀로 확인했어요',
       );
     }
     final (volume, most) = (phone.volume, phone.maxVolume);
-    if (volume == null || most == null) return null;
-    const title = '알람 소리 크기';
-    final isLow = volume * 3 < most;
-    return WakePoint(
-      WakePointKind.volume,
-      title,
-      volume == 0
-          ? '소리가 꺼져 있어요'
-          : isLow
-          ? '$most칸 가운데 $volume칸이라 작아요'
-          : '$most칸 가운데 $volume칸',
-      isOpen: isLow,
-      fix: isLow ? WakeFix.volume : null,
-      level: (value: volume, max: most),
-    );
+    return volume == null || most == null
+        ? null
+        : _loudness(volume, most, isLow: volume * 3 < most);
   }
 
-  static WakePoint _quiet(WakePhoneState phone) => phone.blocksAlarms
+  static const _heard = '벨소리 크기';
+
+  static WakePoint _loudness(int volume, int most, {required bool isLow}) =>
+      WakePoint(
+        WakePointKind.volume,
+        '알람 소리 크기',
+        volume == 0
+            ? '소리가 꺼져 있어요'
+            : isLow
+            ? '$most칸 가운데 $volume칸이라 작아요'
+            : '$most칸 가운데 $volume칸',
+        isOpen: isLow,
+        fix: isLow ? WakeFix.volume : null,
+        level: (value: volume, max: most),
+      );
+
+  static WakePoint _quiet({required bool blocksAlarms}) => blocksAlarms
       ? const WakePoint(
           WakePointKind.quiet,
           '방해금지',
@@ -379,19 +433,67 @@ class WakeCheck {
         )
       : const WakePoint(WakePointKind.quiet, '방해금지', '켜도 알람은 울려요');
 
-  static WakePoint? _battery(WakePhoneState phone) {
-    final battery = phone.battery;
-    if (battery == null) return null;
-    final isShort = battery < 20 && !phone.isCharging;
-    return WakePoint(
-      WakePointKind.battery,
-      '배터리',
-      isShort
-          ? '$battery%예요. 자기 전에 충전기에 꽂아 주세요'
-          : '$battery%${phone.isCharging ? ' · 충전 중' : ''}',
-      isOpen: isShort,
-      level: (value: battery, max: 100),
-    );
+  static WakePoint? _battery(WakePhoneState phone) => switch (phone.battery) {
+    null => null,
+    final battery => _charge(
+      battery,
+      isShort: battery < 20 && !phone.isCharging,
+      isCharging: phone.isCharging,
+    ),
+  };
+
+  static WakePoint _charge(
+    int battery, {
+    required bool isShort,
+    bool isCharging = false,
+  }) => WakePoint(
+    WakePointKind.battery,
+    '배터리',
+    isShort
+        ? '$battery%예요. 자기 전에 충전기에 꽂아 주세요'
+        : '$battery%${isCharging ? ' · 충전 중' : ''}',
+    isOpen: isShort,
+    level: (value: battery, max: 100),
+  );
+
+  /// Null where the answer alone says nothing to anybody.
+  static WakePoint? _told(
+    WakePointKind kind,
+    WakeTold told, {
+    required bool isIPhone,
+  }) {
+    final (:name, :isOk, :value, :max) = told;
+    return switch (kind) {
+      WakePointKind.leave when isOk => isIPhone ? _leave : _leaveOfAll,
+      // Refused, or never asked for: that phone does not tell which.
+      WakePointKind.leave => const WakePoint(
+        WakePointKind.leave,
+        '알람 권한',
+        '허용해야 울려요',
+        isOpen: true,
+      ),
+      WakePointKind.exact when !isOk => _exact,
+      WakePointKind.notices when !isOk => _notices,
+      WakePointKind.overLock when !isOk => _overLock,
+      WakePointKind.leftAlone when !isOk => _leftAlone,
+      WakePointKind.volume when value != null && max != null => _loudness(
+        value,
+        max,
+        isLow: !isOk,
+      ),
+      WakePointKind.volume => WakePoint(
+        WakePointKind.volume,
+        _heard,
+        isOk ? '귀로 확인했어요' : '한 번 울려서 들어 봐야 해요',
+        isOpen: !isOk,
+      ),
+      WakePointKind.quiet => _quiet(blocksAlarms: !isOk),
+      WakePointKind.battery when value != null => _charge(
+        value,
+        isShort: !isOk,
+      ),
+      _ => null,
+    };
   }
 
   /// What became of the last alarm of the roster.
