@@ -194,6 +194,22 @@ class WakePlan {
       .where((alarm) => !alarm.isSkipped && alarm.ringsAt.isAfter(now))
       .firstOrNull;
 
+  /// The next early duty after [now] to get up for: one of the hard mornings,
+  /// or else any there is.
+  WakeAlarm? nextMorning(DateTime now) {
+    final ahead = alarms.where(
+      (alarm) =>
+          alarm.kind == WakeKind.wake &&
+          !alarm.isSkipped &&
+          alarm.ringsAt.isAfter(now) &&
+          HardMorning.isEarly(alarm.shift),
+    );
+    return ahead
+            .where((alarm) => alarm.mission != null || alarm.hard != null)
+            .firstOrNull ??
+        ahead.firstOrNull;
+  }
+
   /// Those of the duty on [day].
   Iterable<WakeAlarm> on(DateTime day) =>
       alarms.where((alarm) => alarm.day == day);
