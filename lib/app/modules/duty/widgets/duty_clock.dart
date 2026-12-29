@@ -7,18 +7,21 @@ import 'package:get/get.dart';
 /// Builds what depends on the time again as each minute begins. It rests while
 /// the app is out of sight and catches up when it returns.
 class DutyClock extends StatefulWidget {
-  const DutyClock({super.key, required this.builder});
+  const DutyClock({super.key, required this.builder, this.read});
 
   /// Gets Korea's wall clock.
   final Widget Function(BuildContext context, DateTime now) builder;
+
+  /// Tells it where there is no duty space to ask.
+  final DateTime Function()? read;
 
   @override
   State<DutyClock> createState() => _DutyClockState();
 }
 
 class _DutyClockState extends State<DutyClock> {
-  final _space = Get.find<DutySpaceController>();
-  late DateTime _now = _space.readNow();
+  late final _readNow = widget.read ?? Get.find<DutySpaceController>().readNow;
+  late DateTime _now = _readNow();
   late final AppLifecycleListener _lifecycle;
   Timer? _next;
 
@@ -33,7 +36,7 @@ class _DutyClockState extends State<DutyClock> {
   }
 
   void _catchUp() {
-    setState(() => _now = _space.readNow());
+    setState(() => _now = _readNow());
     _wait();
   }
 

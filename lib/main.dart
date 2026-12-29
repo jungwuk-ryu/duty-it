@@ -15,6 +15,8 @@ import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/splash/views/app_startup.dart';
+import 'package:duty_it/app/modules/wake/views/wake_app.dart';
+import 'package:duty_it/app/modules/wake/views/wake_layer.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
@@ -33,6 +35,9 @@ import 'package:duty_it/app/services/silent_push.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
+import 'package:duty_it/app/services/wake/wake_phone.dart';
+import 'package:duty_it/app/services/wake/wake_watch.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -52,9 +57,38 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(_optional(AppOrientation.configureStartup));
   _watchLocalChanges();
-  runApp(const AppStartup(prepare: _prepare, start: _start));
+  runApp(_withAlarms(const AppStartup(prepare: _prepare, start: _start)));
   ImageCacheMaintenance.start();
 }
+
+/// An alarm that rings waits neither for the app to start nor for an account.
+Widget _withAlarms(Widget app) {
+  if (!WakeKeeper.isBuiltIn || kIsWeb) return app;
+  WakeWatch.app.start();
+  return defaultTargetPlatform == TargetPlatform.iOS
+      ? WakeLayer(watch: WakeWatch.app, onOpenRoster: _openRoster, child: app)
+      : app;
+}
+
+/// The page of a ringing alarm over the lock screen of an Android phone, in an
+/// engine of its own: see WakeActivity.
+@pragma('vm:entry-point')
+void wakeMain() {
+  if (!WakeKeeper.isBuiltIn) return;
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(WakeApp(watch: WakeWatch(WakePhone())..start()));
+}
+
+final _hasStarted = Completer<void>();
+
+/// Somebody who gets up may be quicker than the app.
+void _openRoster() => unawaited(
+  _hasStarted.future.then(
+    (_) => HomeWidgetService.ensureRegistered().handleLink(
+      Uri.parse('dutyit://duty'),
+    ),
+  ),
+);
 
 void _watchLocalChanges() {
   final preferences = [
@@ -150,6 +184,7 @@ Future<Widget> _start() async {
 
   /* Home-screen widgets: pages they open wait for the main screen too */
   HomeWidgetService.ensureRegistered();
+  if (!_hasStarted.isCompleted) _hasStarted.complete();
 
   return GetMaterialApp(
     useInheritedMediaQuery: true,
