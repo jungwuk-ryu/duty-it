@@ -203,11 +203,24 @@ void main() {
 
     test('at set times keeps its end', () {
       final overnight = CalendarEntry.forDeviceEvent(
-        _deviceEvent(DateTime(2026, 12, 12, 22), DateTime(2026, 12, 13)),
+        _deviceEvent(DateTime(2026, 12, 12, 22), DateTime(2026, 12, 13, 1)),
       );
 
-      expect(overnight.endDate, DateTime(2026, 12, 13));
+      expect(overnight.endDate, DateTime(2026, 12, 13, 1));
       expect(overnight.dayCount, 2);
+    });
+
+    test('that is over at midnight is not on the day after', () {
+      final late = CalendarEntry.forDeviceEvent(
+        _deviceEvent(DateTime(2026, 12, 12, 22), DateTime(2026, 12, 13)),
+      );
+      final nothing = CalendarEntry.forDeviceEvent(
+        _deviceEvent(DateTime(2026, 12, 12), DateTime(2026, 12, 12)),
+      );
+
+      expect(late.dayCount, 1);
+      expect(late.isAllDay, isFalse);
+      expect(nothing.dayCount, 1);
     });
   });
 

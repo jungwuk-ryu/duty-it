@@ -292,17 +292,19 @@ String entryDetailText(CalendarEntry entry) {
 /// already names the day, so a one-day event shows only its times.
 @visibleForTesting
 String eventTimeText(DateTime start, DateTime end) {
-  final allDay = _isMidnight(start) && (_isMidnight(end) || _isLastMinute(end));
+  final allDay = takesWholeDays(start, end);
   if (AppUtils.isSameDay(start, end)) {
     if (allDay) return '하루 종일';
     if (start == end) return _time(start);
-    return '${_time(start)} ~ ${_time(end)}';
+    return '${_time(start)} ~ ${_isLastMinute(end) ? '24:00' : _time(end)}';
   }
   if (allDay) return '${_date(start)} ~ ${_date(end)}';
-  return '${_date(start)} ${_time(start)} ~ ${_date(end)} ${_time(end)}';
+  return [
+    '${_date(start)} ${_time(start)} ~ ${_date(end)}',
+    // With the end of its last day, no more than that is known.
+    if (!_isLastMinute(end)) _time(end),
+  ].join(' ');
 }
-
-bool _isMidnight(DateTime dt) => dt.hour == 0 && dt.minute == 0;
 
 bool _isLastMinute(DateTime dt) => dt.hour == 23 && dt.minute == 59;
 

@@ -95,6 +95,9 @@ class CalendarEntry {
   late final DateTime startDay = AppUtils.calendarDay(startDate);
   late final DateTime endDay = AppUtils.calendarDay(endDate);
 
+  /// Whether it takes whole days rather than some hours.
+  bool get isAllDay => takesWholeDays(startDate, endDate);
+
   /// Days it runs, counting both ends.
   int get dayCount => endDay.difference(startDay).inDays + 1;
 
@@ -237,24 +240,21 @@ class CalendarEntry {
     note: note,
   );
 
-  /// An event of the device's calendar. An all-day event there ends at the
-  /// midnight after its last day.
-  static CalendarEntry forDeviceEvent(dcp.Event event) {
-    var end = event.endDate;
-    if (event.isAllDay &&
-        end.hour == 0 &&
-        end.minute == 0 &&
-        !AppUtils.isSameDay(event.startDate, end)) {
-      end = end.subtract(const Duration(minutes: 1));
-    }
-    return CalendarEntry(
-      type: CalendarEntryType.device,
-      title: event.title,
-      startDate: event.startDate,
-      endDate: end,
-      deviceEventId: event.instanceId,
-    );
-  }
+  /// An event of the device's calendar.
+  static CalendarEntry forDeviceEvent(dcp.Event event) => CalendarEntry(
+    type: CalendarEntryType.device,
+    title: event.title,
+    startDate: event.startDate,
+    endDate: _beforeMidnight(event.startDate, event.endDate),
+    deviceEventId: event.instanceId,
+  );
+
+  /// What is over at midnight, as whole days are there too, has nothing to do
+  /// with the day that begins then.
+  static DateTime _beforeMidnight(DateTime start, DateTime end) =>
+      end.hour == 0 && end.minute == 0 && !AppUtils.isSameDay(start, end)
+      ? end.subtract(const Duration(minutes: 1))
+      : end;
 
   static CalendarEntry _moment(
     CalendarEntryType type,
@@ -271,6 +271,11 @@ class CalendarEntry {
     job: job,
   );
 }
+
+/// Whether something runs from one midnight to another, or to the minute
+/// before it.
+bool takesWholeDays(DateTime start, DateTime end) =>
+    start.hour == 0 && start.minute == 0 && isDateOnly(end);
 
 /// One kind of entry on the selected day, as the agenda lists it.
 class CalendarAgendaSection {

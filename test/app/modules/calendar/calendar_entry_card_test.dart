@@ -59,6 +59,16 @@ void main() {
       );
     });
 
+    test('an evening until midnight ends with its day', () {
+      expect(
+        eventTimeText(
+          DateTime(2026, 12, 12, 22),
+          DateTime(2026, 12, 12, 23, 59),
+        ),
+        '22:00 ~ 24:00',
+      );
+    });
+
     test('an event over several days names both ends', () {
       expect(
         eventTimeText(DateTime(2026, 12, 12, 15), DateTime(2026, 12, 14, 17)),
@@ -67,6 +77,13 @@ void main() {
       expect(
         eventTimeText(DateTime(2026, 12, 12), DateTime(2026, 12, 14, 23, 59)),
         '12월 12일 (토) ~ 12월 14일 (월)',
+      );
+      expect(
+        eventTimeText(
+          DateTime(2026, 12, 12, 19),
+          DateTime(2026, 12, 14, 23, 59),
+        ),
+        '12월 12일 (토) 19:00 ~ 12월 14일 (월)',
       );
     });
   });
