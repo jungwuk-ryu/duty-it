@@ -1,6 +1,7 @@
 import AVFoundation
 import Accelerate
 import Flutter
+import Photos
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
@@ -11,6 +12,9 @@ import VisionKit
 /// `com.dutyit.app/pictures`. The system's own picker shows them their library and hands over only
 /// what they pick, so the app asks for no permission but the one for the camera, and for that only
 /// once somebody wants to take a photo. Nothing is written to a file.
+///
+/// It also puts a picture among theirs that they want to keep. The system asks them about that, and
+/// the app sees none of the others.
 final class DuitPictures: NSObject {
   private static let shared = DuitPictures()
 
@@ -36,6 +40,10 @@ final class DuitPictures: NSObject {
     case "forget":
       picked = []
       result(nil)
+    case "canSave":
+      result(true)
+    case "save":
+      save(call.arguments, result)
     case "readText":
       look(at: call.arguments, result) { DuitText.lines(on: $0)?.map(\.value) }
     case "canFindThings":
@@ -94,6 +102,25 @@ final class DuitPictures: NSObject {
     guard picked.indices.contains(index) else { return result(nil) }
     picked[index].loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
       DispatchQueue.main.async { result(data.map { FlutterStandardTypedData(bytes: $0) }) }
+    }
+  }
+
+  /// Answers whether the picture is among the person's photos now.
+  private func save(_ arguments: Any?, _ result: @escaping FlutterResult) {
+    guard let arguments = arguments as? [String: Any],
+      let picture = (arguments["picture"] as? FlutterStandardTypedData)?.data
+    else { return result(false) }
+    PHPhotoLibrary.requestAuthorization(for: .addOnly) { access in
+      guard access == .authorized || access == .limited else {
+        return DispatchQueue.main.async { result(false) }
+      }
+      PHPhotoLibrary.shared().performChanges {
+        let options = PHAssetResourceCreationOptions()
+        options.originalFilename = arguments["name"] as? String
+        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: picture, options: options)
+      } completionHandler: { isSaved, _ in
+        DispatchQueue.main.async { result(isSaved) }
+      }
     }
   }
 
