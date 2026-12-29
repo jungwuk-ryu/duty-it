@@ -30,6 +30,7 @@ import Firebase
     DuitPictures.attach(to: engineBridge.applicationRegistrar.messenger())
     DuitCalendars.attach(to: engineBridge.applicationRegistrar.messenger())
     DuitLock.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitSafe.attach(to: engineBridge.applicationRegistrar.messenger())
   }
 }
 

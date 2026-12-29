@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         WidgetBridge(applicationContext).attach(messenger)
         DeviceBridge(applicationContext).attach(messenger)
+        SafeBridge(applicationContext).attach(messenger)
         pictures.attach(messenger)
         lock.attach(messenger)
         MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
