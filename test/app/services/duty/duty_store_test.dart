@@ -1,8 +1,11 @@
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_pay.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/wake/wake_plan.dart';
+import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,6 +97,76 @@ void main() {
     // Only what a person touched is told to the account.
     final record = store.records.find(DutyCollection.days, '2026-12-01')!;
     expect(record.unsent, {'typeId', 'overtimeMinutes', 'mealSkipped'});
+  });
+
+  group('the alarms', () {
+    test('are kept with the times they go by', () async {
+      const timing = DutyTiming(
+        commuteMinutes: 25,
+        prepareMinutes: 50,
+        dayAdjustMinutes: 10,
+        nightAdjustMinutes: -20,
+      );
+      const wake = WakeSettings(eveningOn: true, mission: WakeMission.walk);
+      final store = open()
+        ..saveTimes(timing)
+        ..saveWake(wake);
+      await store.records.save();
+      final next = open();
+      expect(next.timing.value, timing);
+      expect(next.wake.value, wake);
+      // Neither takes anything from the other.
+      next.saveTiming(commuteMinutes: 30, prepareMinutes: 50, earlyMinutes: 0);
+      expect(next.wake.value, wake);
+      expect(next.timing.value.dayAdjustMinutes, 10);
+    });
+
+    test('leave alone what this phone did not set', () {
+      final store = open()
+        ..saveTiming(commuteMinutes: 40, prepareMinutes: 60, earlyMinutes: 0);
+      final record = store.records.find(DutyCollection.alarms, 'main')!;
+      expect(record.unsent, {
+        'commuteMinutes',
+        'prepareMinutes',
+        'earlyMinutes',
+      });
+      store.saveWake(const WakeSettings(nightOn: false));
+      expect(
+        store.records.find(DutyCollection.alarms, 'main')!.unsent,
+        containsAll(['nightOn', 'mission']),
+      );
+    });
+
+    test('are turned off once for one duty, and not for another', () {
+      final store = open()
+        ..setDuties({first: 'D', second: 'N'})
+        ..setAlarmSkipped(first, WakeKind.wake, true)
+        ..setAlarmSkipped(second, WakeKind.afterNight, true);
+      expect(store.wakeDays, {
+        first: const WakeDay(skipsWake: true),
+        second: const WakeDay(skipsAfterNight: true),
+      });
+      // Anything else written about the day changes nothing.
+      store
+        ..setOvertime(first, 30)
+        ..setDuties({first: 'D'});
+      expect(store.wakeDays[first]!.skipsWake, isTrue);
+      final before = store.setDuties({first: 'T'});
+      expect(store.wakeDays[first], WakeDay.none);
+      expect(store.wakeDays[second]!.skipsAfterNight, isTrue);
+      // Better one alarm too many than one too few.
+      store.setDuties(before);
+      expect(store.wakeDays[first], WakeDay.none);
+    });
+
+    test('ring again when they are turned on again', () {
+      final store = open()
+        ..setDuties({first: 'N'})
+        ..setAlarmSkipped(first, WakeKind.nap, true)
+        ..setAlarmSkipped(first, WakeKind.afterNight, true)
+        ..setAlarmSkipped(first, WakeKind.nap, false);
+      expect(store.wakeDays[first], const WakeDay(skipsAfterNight: true));
+    });
   });
 
   test('is there again the next time the app opens', () async {

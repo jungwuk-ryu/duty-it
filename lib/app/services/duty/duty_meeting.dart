@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 
 /// Which roster to go on with where there are two.
@@ -26,11 +27,13 @@ class DutyMeeting {
   /// The roster on this phone belongs with another account.
   final bool wasElsewhere;
 
-  /// What makes up a roster, and is kept or left as a whole.
+  /// What makes up a roster, and is kept or left as a whole. An alarm turned
+  /// off once was so for a duty of that roster, and not for one of another.
   static const _roster = [
     DutyCollection.types,
     DutyCollection.days,
     DutyCollection.months,
+    DutyCollection.wakeDays,
   ];
 
   /// How this phone is set up, whoever is signed in.
@@ -59,6 +62,7 @@ class DutyMeeting {
       if (switch (collection) {
         DutyCollection.days => !DutyDay.fromValue(value).isEmpty,
         DutyCollection.months => value['wishDeadline'] != null,
+        DutyCollection.wakeDays => WakeDay.fromValue(value) != WakeDay.none,
         _ => true,
       })
         key: value,
@@ -109,7 +113,11 @@ class DutyMeeting {
       DutyMerge.phone => here,
       DutyMerge.account => there,
       DutyMerge.both => {
-        ...there,
+        for (final MapEntry(:key, :value) in there.entries)
+          // The duty it was turned off for gives way to the one here.
+          if (collection != DutyCollection.wakeDays ||
+              !inConflict.contains(_date(key)))
+            key: value,
         for (final MapEntry(:key, :value) in here.entries)
           key: collection == DutyCollection.days && there.containsKey(key)
               ? _filled(value, there[key]!)

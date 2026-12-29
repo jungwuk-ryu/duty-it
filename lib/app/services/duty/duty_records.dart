@@ -36,8 +36,27 @@ enum DutyCollection {
     'prepareMinutes',
     'commuteMinutes',
     'earlyMinutes',
+    'dayOn',
+    'dayAdjustMinutes',
+    'eveningOn',
+    'eveningWakeMinute',
+    'nightOn',
+    'nightAdjustMinutes',
     'afterNightMinutes',
+    'educationOn',
+    'educationAdjustMinutes',
+    'missionDays',
+    'mission',
+    'missionItem',
+    'asksAgain',
+    'vibratesFirst',
+    'wakesTogether',
+    'checksEvening',
+    'ringsOnTablet',
   ]),
+
+  /// The alarms turned off just once, by the day of the duty they are for.
+  wakeDays('wakeAlarmDays', ['skipsWake', 'skipsNap', 'skipsAfterNight']),
   applications(
     'jobApplications',
     [

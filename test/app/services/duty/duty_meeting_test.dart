@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/services/duty/duty_meeting.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_sync_engine.dart';
@@ -222,6 +223,49 @@ void main() {
         shown.days,
       );
       expect(phone.records.hasUnsent, isFalse);
+    }
+  });
+
+  test('an alarm turned off stays with the roster it is of', () async {
+    void skip(_Phone phone, String date, {bool skips = true}) =>
+        phone.records.edit(DutyCollection.wakeDays, date, {
+          'skipsWake': skips,
+        }, initial: WakeDay.none.toValue());
+    for (final choice in DutyMerge.values) {
+      server = FakeDutyServer();
+      final other = await another(9);
+      other
+        ..day('2026-12-01', {'typeId': 'D'})
+        ..day('2026-12-03', {'typeId': 'D'})
+        ..day('2026-12-04', {'typeId': 'D'});
+      skip(other, '2026-12-01');
+      skip(other, '2026-12-04');
+      skip(other, '2026-12-03');
+      skip(other, '2026-12-03', skips: false);
+      await other.sync();
+      phone = await another(1);
+      phone
+        ..day('2026-12-01', {'typeId': 'N'})
+        ..day('2026-12-02', {'typeId': 'D'});
+      skip(phone, '2026-12-02');
+      final met = await phone.meet();
+      met.settle(choice);
+      await phone.sync();
+      final skipped = {
+        for (final MapEntry(:key, :value)
+            in phone.records.valuesOf(DutyCollection.wakeDays).entries)
+          if (value['skipsWake'] == true) key,
+      };
+      expect(skipped, switch (choice) {
+        DutyMerge.phone => {'2026-12-02'},
+        DutyMerge.account => {'2026-12-01', '2026-12-04'},
+        // The first is a night by now, which nothing was turned off for.
+        DutyMerge.both => {'2026-12-02', '2026-12-04'},
+      });
+      expect({
+        for (final MapEntry(:key, :value) in server.of('wakeAlarmDays').entries)
+          if (value?['skipsWake'] == true) key,
+      }, skipped);
     }
   });
 

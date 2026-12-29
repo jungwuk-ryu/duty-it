@@ -11,6 +11,8 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/random_id.dart';
+import 'package:duty_it/app/core/wake/wake_plan.dart';
+import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -35,6 +37,10 @@ class DutyStore extends GetxService {
   final roster = DutyRoster.empty.obs;
   final settings = const DutySpaceSettings().obs;
   final timing = const DutyTiming().obs;
+  final wake = const WakeSettings().obs;
+
+  /// The alarms turned off just once, by the day of the duty they are for.
+  final wakeDays = <DateTime, WakeDay>{}.obs;
 
   /// The day to ask for days off by, by the first of its month.
   final wishDeadlines = <DateTime, DateTime>{}.obs;
@@ -105,9 +111,14 @@ class DutyStore extends GetxService {
     settings.value = DutySpaceSettings.fromValue(
       _only(DutyCollection.settings) ?? const {},
     );
-    timing.value = DutyTiming.fromValue(
-      _only(DutyCollection.alarms) ?? const {},
-    );
+    final alarms = _only(DutyCollection.alarms) ?? const {};
+    timing.value = DutyTiming.fromValue(alarms);
+    wake.value = WakeSettings.fromValue(alarms);
+    wakeDays.value = {
+      for (final MapEntry(:key, :value)
+          in records.valuesOf(DutyCollection.wakeDays).entries)
+        _date(key): WakeDay.fromValue(value),
+    };
     wishDeadlines.value = {
       for (final MapEntry(key: month, :value)
           in records.valuesOf(DutyCollection.months).entries)
@@ -165,12 +176,28 @@ class DutyStore extends GetxService {
     if (changed) _changed();
   }
 
-  bool _editDay(DateTime day, Map<String, dynamic> fields) => records.edit(
-    DutyCollection.days,
-    _key(day),
-    fields,
-    initial: DutyDay.empty.toValue(),
-  );
+  bool _editDay(DateTime day, Map<String, dynamic> fields) {
+    final key = _key(day);
+    Object? duty() => records.find(DutyCollection.days, key)?.value?['typeId'];
+    final before = duty();
+    final isChanged = records.edit(
+      DutyCollection.days,
+      key,
+      fields,
+      initial: DutyDay.empty.toValue(),
+    );
+    // An alarm was turned off for the duty there was. Were that to go for the
+    // one there is now, somebody would sleep through it.
+    if (duty() != before && wakeDays[day] != null) {
+      records.edit(
+        DutyCollection.wakeDays,
+        key,
+        WakeDay.none.toValue(),
+        initial: WakeDay.none.toValue(),
+      );
+    }
+    return isChanged;
+  }
 
   void _setDay(DateTime day, Map<String, dynamic> fields) {
     if (_editDay(day, fields)) _changed();
@@ -265,14 +292,25 @@ class DutyStore extends GetxService {
     required int commuteMinutes,
     required int prepareMinutes,
     required int earlyMinutes,
-  }) {
-    final value = {
-      'commuteMinutes': commuteMinutes,
-      'prepareMinutes': prepareMinutes,
-      'earlyMinutes': earlyMinutes,
-    };
+  }) => _saveAlarms({
+    'commuteMinutes': commuteMinutes,
+    'prepareMinutes': prepareMinutes,
+    'earlyMinutes': earlyMinutes,
+  });
+
+  void saveTimes(DutyTiming next) => _saveAlarms(next.toValue());
+
+  void saveWake(WakeSettings next) => _saveAlarms(next.toValue());
+
+  void _saveAlarms(Map<String, dynamic> value) {
     if (_only(DutyCollection.alarms) == null) {
-      records.create(DutyCollection.alarms, _main, value);
+      // The account may have the rest of it from another phone.
+      records.create(
+        DutyCollection.alarms,
+        _main,
+        value,
+        chosen: {...value.keys},
+      );
     } else if (!records.edit(
       DutyCollection.alarms,
       _main,
@@ -282,6 +320,19 @@ class DutyStore extends GetxService {
       return;
     }
     _changed();
+  }
+
+  /// Turns one alarm of the duty on [day] off just this once, or on again.
+  void setAlarmSkipped(DateTime day, WakeKind kind, bool isSkipped) {
+    if (records.edit(DutyCollection.wakeDays, _key(day), {
+      switch (kind) {
+        WakeKind.wake => 'skipsWake',
+        WakeKind.nap => 'skipsNap',
+        WakeKind.afterNight => 'skipsAfterNight',
+      }: isSkipped,
+    }, initial: WakeDay.none.toValue())) {
+      _changed();
+    }
   }
 
   void saveWage(DutyWage next) {
