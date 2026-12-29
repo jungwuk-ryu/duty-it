@@ -26,6 +26,9 @@ class BoxStorage {
   }.contains(name);
   static const _maxBytes = 16 * 1024 * 1024;
 
+  /// How often it is tried to get at a box that another engine holds.
+  static const _patience = 40;
+
   Future<Map<String, dynamic>?> _read(File file) async {
     try {
       final length = await file.length();
@@ -128,15 +131,32 @@ class BoxStorage {
   // POSIX locks are per process. Reserve the name in the Flutter VM as well
   // so two engines in the same process cannot enter at once. A suspended
   // writer keeps its lock; process death releases it without stale timeouts.
+  // An engine shut down while it wrote cannot give the name back, so whoever
+  // holds it has to answer.
   Future<void> _exclusive(String base, Future<void> Function() change) async {
     final path = '$base.lock';
-    final port = RawReceivePort();
+    final port = RawReceivePort((Object? asker) {
+      if (asker is SendPort) asker.send(null);
+    });
+    var unanswered = 0;
+    final answers = RawReceivePort((Object? _) => unanswered = 0);
+    SendPort? holder;
     var owned = false;
     try {
       for (var attempt = 0; !owned; attempt++) {
         owned = IsolateNameServer.registerPortWithName(port.sendPort, path);
         if (owned) break;
-        if (attempt >= 40) throw FileSystemException('Box busy', name);
+        final now = IsolateNameServer.lookupPortByName(path);
+        if (now != holder) unanswered = 0;
+        holder = now;
+        if (unanswered >= _patience) {
+          IsolateNameServer.removePortNameMapping(path);
+          unanswered = 0;
+          continue;
+        }
+        if (attempt >= _patience) throw FileSystemException('Box busy', name);
+        now?.send(answers.sendPort);
+        unanswered++;
         await Future<void>.delayed(const Duration(milliseconds: 25));
       }
       // Always lock the same inode; the data file itself is replaced.
@@ -150,6 +170,7 @@ class BoxStorage {
     } finally {
       if (owned) IsolateNameServer.removePortNameMapping(path);
       port.close();
+      answers.close();
     }
   }
 

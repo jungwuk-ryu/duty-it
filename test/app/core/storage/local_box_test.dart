@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui';
 
 import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -189,6 +191,36 @@ void main() {
       expect(jsonDecode(await file('bak').readAsString()), isEmpty);
     },
   );
+
+  test('an engine that was shut down while it wrote holds nothing', () async {
+    final gone = RawReceivePort();
+    IsolateNameServer.registerPortWithName(gone.sendPort, file('lock').path);
+    gone.close();
+    final box = open();
+    await box.write('roster', 'mine');
+    expect(jsonDecode(await file('gs').readAsString()), {'roster': 'mine'});
+    expect(IsolateNameServer.lookupPortByName(file('lock').path), isNull);
+  });
+
+  test('a box is left to an engine that is still writing', () async {
+    final owner = RawReceivePort((Object? asker) {
+      if (asker is SendPort) asker.send(null);
+    });
+    final path = file('lock').path;
+    IsolateNameServer.registerPortWithName(owner.sendPort, path);
+    final box = open();
+    await expectLater(
+      box.write('roster', 'mine'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(IsolateNameServer.lookupPortByName(path), owner.sendPort);
+    expect(await file('gs').exists(), isFalse);
+
+    IsolateNameServer.removePortNameMapping(path);
+    owner.close();
+    await box.retryFailedSave();
+    expect(jsonDecode(await file('gs').readAsString()), {'roster': 'mine'});
+  });
 
   test('only disposable snapshots can replace two invalid copies', () async {
     const key = 'calendarCache';
