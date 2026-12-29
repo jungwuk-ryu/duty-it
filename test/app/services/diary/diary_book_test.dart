@@ -174,14 +174,43 @@ void main() {
     expect(book.isDue(student('2026-12-09'), now: now), isFalse);
   });
 
-  test('knows where the practice was before', () {
+  test('goes on at the place of the practice before', () {
+    String placeOn(String iso) => book.find(student(iso))!.place;
     book
-      ..edit(student('2026-11-23'), {'text': '가', 'place': '성인간호 · 72병동'})
-      ..edit(student('2026-11-25'), {'text': '나'})
+      ..edit(student('2026-11-20'), {'text': '가'})
+      ..edit(student('2026-11-23'), {'place': '성인간호 · 72병동'})
       ..edit(student('2026-11-30'), {'text': '다', 'place': '아동간호 · 81병동'});
+    expect(placeOn('2026-11-20'), '');
     expect(book.placeBefore(dutyDate('2026-11-23')), '');
     expect(book.placeBefore(dutyDate('2026-11-26')), '성인간호 · 72병동');
     expect(book.placeBefore(dutyDate('2026-12-01')), '아동간호 · 81병동');
+
+    // Not before there is something to say about the day.
+    book.edit(student('2026-12-01'), {'paper': 'dot'});
+    expect(placeOn('2026-12-01'), '');
+    book.edit(student('2026-12-01'), {'mood': 'good'});
+    expect(placeOn('2026-12-01'), '아동간호 · 81병동');
+    // Somebody who takes it off means it.
+    book
+      ..edit(student('2026-12-01'), {'place': ''})
+      ..edit(student('2026-12-01'), {'text': '라'});
+    expect(placeOn('2026-12-01'), '');
+  });
+
+  test('throws a page away, and has it back as it was', () async {
+    final at = nurse('2026-12-17');
+    book.edit(at, {'text': '첫 야간'});
+    final page = book.find(at)!;
+    book.remove(at);
+    expect(book.find(at), isNull);
+    await pumpEventQueue();
+    expect(storage.saved, isEmpty);
+
+    now = now.add(const Duration(hours: 5));
+    book.put(page);
+    expect(book.find(at)!.writtenAt, page.writtenAt);
+    await pumpEventQueue();
+    expect(storage.saved, hasLength(1));
   });
 
   test('keeps the photos of its pages and no others', () async {

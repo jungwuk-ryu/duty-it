@@ -168,11 +168,11 @@ class Decor {
   final bool? isAlwaysNight;
   final DDay? dDay;
 
-  /// What stands on [day], unless nothing is known of it.
-  DecorItem? itemOn(DateTime day) {
-    final id = items[day];
-    return DecorItem.byId(id) ?? own[id];
-  }
+  /// The item the account knows as [id], unless nothing is known of it here.
+  DecorItem? itemById(String? id) => DecorItem.byId(id) ?? own[id];
+
+  /// What stands on [day].
+  DecorItem? itemOn(DateTime day) => itemById(items[day]);
 
   List<DecorItem> itemsIn(DecorPack pack) =>
       pack == DecorPack.own ? [...own.values] : DecorItem.of(pack);

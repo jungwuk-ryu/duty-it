@@ -90,22 +90,39 @@ class DiaryBook extends GetxService {
   /// Puts [fields] on the page of a day, or takes them off where they are null.
   /// A page with nothing left on it is gone.
   void edit(DiaryDay at, Map<String, Object?> fields) {
+    final now = _now().toUtc().seoulWallTime;
     final before = find(at);
-    final page = (before ?? DiaryPage.blank(at.role, at.day)).edited(
+    var page = (before ?? DiaryPage.blank(at.role, at.day)).edited(
       fields,
-      now: _now().toUtc().seoulWallTime,
+      now: now,
     );
-    if (page == before || (before == null && page.isEmpty)) return;
+    // With the first word it is at the same place as the last time.
+    if (at.role == DiaryRole.student &&
+        before?.writtenAt == null &&
+        page.writtenAt != null &&
+        page.place.isEmpty) {
+      page = page.edited({DiaryPage.placeField: placeBefore(at.day)}, now: now);
+    }
     if (page.isEmpty) {
-      pages.value = {...pages.value}..remove(at);
-      unawaited(_box.remove(_keyOf(at)).catchError((_) {}));
-    } else {
-      pages.value = {...pages.value, at: page};
-      unawaited(_box.write(_keyOf(at), page.value).catchError((_) {}));
+      remove(at);
+    } else if (page != before) {
+      put(page);
     }
   }
 
-  /// Where the practice before [day] was: it is the same place for weeks.
+  /// Has [page] be the one of its day.
+  void put(DiaryPage page) {
+    pages.value = {...pages.value, page.at: page};
+    unawaited(_box.write(_keyOf(page.at), page.value).catchError((_) {}));
+  }
+
+  void remove(DiaryDay at) {
+    if (find(at) == null) return;
+    pages.value = {...pages.value}..remove(at);
+    unawaited(_box.remove(_keyOf(at)).catchError((_) {}));
+  }
+
+  /// Where the practice before [day] was. It is mostly the same one for weeks.
   String placeBefore(DateTime day) =>
       pagesOf(DiaryRole.student)
           .where(
