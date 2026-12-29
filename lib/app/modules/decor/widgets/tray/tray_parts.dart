@@ -16,12 +16,16 @@ class TrayRow extends StatelessWidget {
     super.key,
     required this.label,
     this.spacing = 6,
+    this.margin = trayMargin,
     required this.children,
   });
 
   /// What they are, for a screen reader.
   final String label;
   final double spacing;
+
+  /// From the sides, until it is scrolled.
+  final double margin;
   final List<Widget> children;
 
   @override
@@ -31,7 +35,7 @@ class TrayRow extends StatelessWidget {
     label: label,
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: trayMargin),
+      padding: EdgeInsets.symmetric(horizontal: margin),
       child: Row(spacing: spacing, children: children),
     ),
   );
@@ -143,13 +147,14 @@ class _InSightState extends State<_InSight> {
 /// A line under the things to choose from: what about them, and what can be
 /// done.
 class TrayLine extends StatelessWidget {
-  const TrayLine({super.key, required this.children});
+  const TrayLine({super.key, this.margin = trayMargin, required this.children});
 
+  final double margin;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: trayMargin),
+    padding: EdgeInsets.symmetric(horizontal: margin),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Row(spacing: 6, children: children),
@@ -272,7 +277,10 @@ class TrayWarning extends StatelessWidget {
     required this.note,
     this.action,
     this.onAction,
+    this.margin = _margin,
   });
+
+  static const _margin = EdgeInsets.fromLTRB(trayMargin, 6, trayMargin, 0);
 
   final String title;
   final String note;
@@ -280,6 +288,7 @@ class TrayWarning extends StatelessWidget {
   /// What helps, if anything does.
   final String? action;
   final VoidCallback? onAction;
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) {
@@ -293,7 +302,7 @@ class TrayWarning extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(trayMargin, 6, trayMargin, 0),
+        margin: margin,
         padding: EdgeInsets.fromLTRB(14, 10, action == null ? 14 : 10, 10),
         decoration: BoxDecoration(
           color: duty.warnSurface,
@@ -348,12 +357,18 @@ class TrayWarning extends StatelessWidget {
 /// Points out what could tell who a patient is, as it is written, with a way
 /// to cover it. The calendar may be seen by others.
 class PatientNotice extends StatelessWidget {
-  const PatientNotice(this.text, {super.key, required this.onCover});
+  const PatientNotice(
+    this.text, {
+    super.key,
+    required this.onCover,
+    this.margin = TrayWarning._margin,
+  });
 
   final String text;
 
   /// Takes the text without what could tell.
   final ValueChanged<String> onCover;
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) {
@@ -364,6 +379,7 @@ class PatientNotice extends StatelessWidget {
       note: words.summary,
       action: '가려서 적기',
       onAction: () => onCover(words.covered),
+      margin: margin,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/paper_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
@@ -55,7 +56,7 @@ class _Scenes extends StatelessWidget {
   Widget build(BuildContext context) {
     final chosen = decor.decor.paper;
     final month = decor.month.month;
-    Widget scene(PixelScene scene) => _PaperCell(
+    Widget scene(PixelScene scene) => PaperCell(
       name: scene.label,
       spoken: '${scene.label}, ${scene.month}월 풍경',
       isOn: chosen == scene,
@@ -87,7 +88,7 @@ class _Scenes extends StatelessWidget {
           children: [
             _NoPaper(decor),
             scene(PixelScene.of(month)),
-            _PaperCell(
+            PaperCell(
               name: every.label,
               spoken: '${every.label}, 그달의 풍경이 깔려요',
               isOn: chosen is SceneOfTheMonth,
@@ -158,7 +159,7 @@ class _Papers extends StatelessWidget {
         children: [
           _NoPaper(decor),
           for (final paper in PlainPaper.values)
-            _PaperCell(
+            PaperCell(
               name: paper.label,
               isOn: decor.decor.paper == paper,
               onTap: () => decor.putPaper(paper),
@@ -189,79 +190,13 @@ class _NoPaper extends StatelessWidget {
   final DecorController decor;
 
   @override
-  Widget build(BuildContext context) => _PaperCell(
+  Widget build(BuildContext context) => PaperCell(
     name: '기본',
     spoken: '기본, 속지 없음',
     isOn: decor.decor.paper == null,
     onTap: () => decor.putPaper(null),
     picture: ColoredBox(color: context.colors.canvas),
   );
-}
-
-/// A paper to choose, with a piece of it to look at.
-class _PaperCell extends StatelessWidget {
-  const _PaperCell({
-    required this.name,
-    this.spoken,
-    required this.isOn,
-    required this.onTap,
-    this.width = 62,
-    required this.picture,
-  });
-
-  final String name;
-  final String? spoken;
-  final bool isOn;
-  final VoidCallback onTap;
-  final double width;
-  final Widget picture;
-
-  @override
-  Widget build(BuildContext context) {
-    final isWide = width > 80;
-    final radius = BorderRadius.circular(isWide ? 11 : 9);
-    return TrayCell(
-      label: spoken ?? name,
-      isOn: isOn,
-      onTap: onTap,
-      width: width,
-      height: 82,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-        child: Column(
-          children: [
-            Container(
-              height: 48,
-              width: isWide ? double.infinity : 50,
-              foregroundDecoration: BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(
-                  color: context.colors.text.withValues(alpha: .1),
-                ),
-              ),
-              child: ClipRRect(borderRadius: radius, child: picture),
-            ),
-            Expanded(
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: context.colors.text,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// The ground of a scene under its sky, cut to the part worth looking at.

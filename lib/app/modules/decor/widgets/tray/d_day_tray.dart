@@ -1,9 +1,9 @@
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/controllers/d_day_photo_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -76,7 +76,18 @@ class _DDayTrayState extends State<DDayTray> {
         ),
         if (dDay != null) ...[
           PatientNotice(dDay.name, onCover: decor.nameDDay),
-          _PhotoLine(dDay, photo: _photo),
+          PhotoLine(
+            photo: _photo,
+            hasPhoto: dDay.image != null,
+            picture: switch (dDay.picture) {
+              final picture? => OwnImage(picture.day, fit: BoxFit.cover),
+              null => null,
+            },
+            invitation: '사진 한 장을 곁들여요',
+            note: '카드에 곁들인 사진',
+            onPick: _photo.pick,
+            onTakeOff: _photo.takeOff,
+          ),
         ],
       ],
     );
@@ -84,68 +95,3 @@ class _DDayTrayState extends State<DDayTray> {
 }
 
 /// The photo beside the day, and the ways to another one.
-class _PhotoLine extends StatelessWidget {
-  const _PhotoLine(this.dDay, {required this.photo});
-
-  final DDay dDay;
-  final DDayPhotoController photo;
-
-  static const _side = 40.0;
-
-  @override
-  Widget build(BuildContext context) => Obx(() {
-    final isAdding = photo.isAdding.value;
-    final problem = photo.problem.value;
-    final colors = context.colors;
-    final note = isAdding
-        ? '사진을 넣고 있어요'
-        : dDay.image == null
-        ? '사진 한 장을 곁들여요'
-        : photo.isUnsure.value
-        ? '환자 정보가 보이는 사진은 빼주세요'
-        : '카드에 곁들인 사진';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (photo.isRefused.value)
-          const TrayWarning(
-            title: '넣지 않았어요',
-            note: '화면이나 서류가 찍힌 사진 같아요. 환자 정보가 보일 수 있어요',
-          )
-        else if (problem != null)
-          TrayWarning(title: '넣지 못했어요', note: problem),
-        TrayLine(
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: _side,
-                height: _side,
-                margin: const EdgeInsets.only(right: 4),
-                decoration: BoxDecoration(
-                  color: colors.mutedSurface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: switch (dDay.picture) {
-                  final picture? => OwnImage(picture.day, fit: BoxFit.cover),
-                  null => Icon(
-                    Icons.image_outlined,
-                    size: 20,
-                    color: colors.icon,
-                  ),
-                },
-              ),
-            ),
-            Expanded(child: TrayNote(note)),
-            if (dDay.image == null)
-              TrayAction(label: '사진 고르기', onTap: isAdding ? null : photo.pick)
-            else ...[
-              TrayAction(label: '바꾸기', onTap: isAdding ? null : photo.pick),
-              TrayAction(label: '빼기', onTap: isAdding ? null : photo.takeOff),
-            ],
-          ],
-        ),
-      ],
-    );
-  });
-}
