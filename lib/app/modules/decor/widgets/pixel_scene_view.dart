@@ -4,8 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
+import 'package:duty_it/app/core/utils/while_shown.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 /// A scene behind the calendar, its ground at the foot. It changes softly into
@@ -66,17 +66,18 @@ class _Scene extends StatefulWidget {
   State<_Scene> createState() => _SceneState();
 }
 
-class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
+class _SceneState extends State<_Scene> {
   /// The whole picture as it is now, one pixel for each of its dots.
   final _picture = ValueNotifier<ui.Image?>(null);
-  late final Ticker _ticker = createTicker(_tick);
+
+  /// There while it moves.
+  WhileShown? _moving;
 
   late final _SceneFrames _frames = _SceneFrames.take(
     widget.scene,
     isNight: widget.isNight,
   );
   int _frame = 0;
-  Duration _shownAt = Duration.zero;
 
   @override
   void initState() {
@@ -111,7 +112,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _moving?.dispose();
     _picture.value?.dispose();
     _picture.dispose();
     _frames.giveBack();
@@ -128,23 +129,23 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
     }
   }
 
-  /// Moves only where somebody can see it: not under a sheet, and not where
-  /// nothing is to move.
+  /// Moves only where somebody can see it: not under a sheet or on another
+  /// tab, and not where nothing is to move.
   void _follow() {
     final isFront = ModalRoute.isCurrentOf(context) ?? true;
-    final shouldRun = widget.moves && isFront && _frames.images != null;
-    if (shouldRun == _ticker.isActive) return;
+    final isShown = TickerMode.valuesOf(context).enabled;
+    final shouldRun =
+        widget.moves && isFront && isShown && _frames.images != null;
+    if (shouldRun == (_moving != null)) return;
     if (shouldRun) {
-      _shownAt = Duration.zero;
-      unawaited(_ticker.start());
+      _moving = WhileShown(PixelScene.frameTime, _step);
     } else {
-      _ticker.stop();
+      _moving?.dispose();
+      _moving = null;
     }
   }
 
-  void _tick(Duration elapsed) {
-    if (elapsed - _shownAt < PixelScene.frameTime) return;
-    _shownAt = elapsed;
+  void _step() {
     if (_isOnScreen) _show((_frame + 1) % widget.scene.frames);
   }
 

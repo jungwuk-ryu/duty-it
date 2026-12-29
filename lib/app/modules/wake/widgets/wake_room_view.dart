@@ -1,10 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:duty_it/app/core/utils/while_shown.dart';
 import 'package:duty_it/app/core/wake/wake_room.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 /// The window behind a ringing alarm, all over the page. It gets light with
 /// [progress], from 0 to 1.
@@ -27,17 +26,17 @@ class WakeRoomView extends StatefulWidget {
   State<WakeRoomView> createState() => _WakeRoomViewState();
 }
 
-class _WakeRoomViewState extends State<WakeRoomView>
-    with SingleTickerProviderStateMixin {
+class _WakeRoomViewState extends State<WakeRoomView> {
   /// Made of dots, it does not get smoother by more pictures than these.
   static const _pause = Duration(milliseconds: 95);
 
   final _picture = ValueNotifier<ui.Image?>(null);
-  late final Ticker _ticker = createTicker(_tick);
+
+  /// There while it moves.
+  WhileShown? _moving;
   late WakeRoom _room;
   late double _shown = widget.progress;
   double _seconds = 2;
-  Duration _drawnAt = Duration.zero;
 
   /// One picture at a time is on its way to the screen.
   bool _isDrawing = false;
@@ -53,11 +52,11 @@ class _WakeRoomViewState extends State<WakeRoomView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final moves = !MediaQuery.disableAnimationsOf(context);
-    if (moves && !_ticker.isActive) {
-      _drawnAt = Duration.zero;
-      unawaited(_ticker.start());
-    } else if (!moves) {
-      _ticker.stop();
+    if (moves) {
+      _moving ??= WhileShown(_pause, _step);
+    } else {
+      _moving?.dispose();
+      _moving = null;
       _shown = widget.progress;
     }
     _draw();
@@ -71,7 +70,7 @@ class _WakeRoomViewState extends State<WakeRoomView>
       _shown = widget.progress;
       _draw();
     }
-    if (!_ticker.isActive && _shown != widget.progress) {
+    if (_moving == null && _shown != widget.progress) {
       _shown = widget.progress;
       _draw();
     }
@@ -79,7 +78,7 @@ class _WakeRoomViewState extends State<WakeRoomView>
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _moving?.dispose();
     _picture.value?.dispose();
     _picture.dispose();
     super.dispose();
@@ -87,11 +86,9 @@ class _WakeRoomViewState extends State<WakeRoomView>
 
   void _furnish() => _room = WakeRoom(widget.light, snows: widget.snows);
 
-  void _tick(Duration elapsed) {
-    final passed = elapsed - _drawnAt;
-    if (passed < _pause || _isDrawing) return;
-    _drawnAt = elapsed;
-    _seconds += math.min(.25, passed.inMicroseconds / 1e6);
+  void _step() {
+    if (_isDrawing) return;
+    _seconds += _pause.inMilliseconds / 1000;
     final left = widget.progress - _shown;
     // The last bit takes its time: that is when 콩이 hops.
     _shown += left.abs() < .004
