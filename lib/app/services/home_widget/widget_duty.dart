@@ -132,13 +132,18 @@ abstract final class WidgetDuty {
                 day = DutyRoster.dayAfter(day)
               )
                 day,
-              for (final shift in roster.shifts) ...[
+              for (final (index, shift) in roster.shifts.indexed) ...[
                 shift.start,
                 shift.end,
                 // Until when it is asked how the shift ended, the day's sleep
                 // after a night, and when to leave for the next one.
                 shift.end.add(DutyNow.justEnded),
-                timing.sleepAfter(shift).to,
+                timing
+                    .sleepAfter(
+                      shift,
+                      next: roster.shifts.elementAtOrNull(index + 1),
+                    )
+                    .to,
                 ?timing.leaveFor(shift),
                 shift.start.subtract(DutyNow.closeTo(shift)),
               ],

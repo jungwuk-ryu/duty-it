@@ -78,8 +78,10 @@ class DutyRibbon {
         point(RibbonMark.leave, leave);
       }
       if (shift.isNight) {
-        final sleep = timing.sleepAfter(shift);
-        if (after == null || !after.start.isBefore(sleep.to)) {
+        // A shift that begins before it would end leaves no such sleep.
+        if (after == null ||
+            !after.start.isBefore(timing.sleepAfter(shift).to)) {
+          final sleep = timing.sleepAfter(shift, next: after);
           span(RibbonUse.sleep, sleep.from, sleep.to);
           point(RibbonMark.wake, sleep.to);
         }

@@ -18,6 +18,9 @@ abstract final class KoreanParticle {
   /// 이었어요 after a final consonant, 였어요 after a vowel.
   static String wasA(String noun) => _endsInVowel(noun) ? '였어요' : '이었어요';
 
+  /// 이라 after a final consonant, 라 after a vowel.
+  static String being(String noun) => _endsInVowel(noun) ? '라' : '이라';
+
   /// 으로 after a final consonant, 로 after a vowel or ㄹ.
   static String by(String noun) =>
       _endsInVowel(noun) || _finalOf(noun) == 8 ? '로' : '으로';

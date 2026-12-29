@@ -1,0 +1,203 @@
+import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:flutter/foundation.dart';
+
+/// On which mornings turning the alarm off takes a mission.
+enum MissionDays {
+  /// Those one easily sleeps through.
+  hard('HARD', '위험한 날만'),
+
+  /// Every early start.
+  early('EARLY', '일찍 나갈 때'),
+  never('NEVER', '안 쓰기');
+
+  const MissionDays(this.code, this.label);
+
+  /// How the account keeps it.
+  final String code;
+  final String label;
+
+  static MissionDays fromCode(Object? code) =>
+      values.where((days) => days.code == code).firstOrNull ?? hard;
+}
+
+/// What has to be done before the alarm is quiet.
+enum WakeMission {
+  /// Points the camera at something kept away from the bed.
+  scan('SCAN'),
+
+  /// Picks today's duty out of four.
+  duty('DUTY'),
+  light('LIGHT'),
+  walk('WALK'),
+
+  /// Works out the drops of a drip.
+  drip('DRIP'),
+
+  /// Another one each day.
+  mix('MIX');
+
+  const WakeMission(this.code);
+
+  final String code;
+
+  static WakeMission fromCode(Object? code) =>
+      values.where((mission) => mission.code == code).firstOrNull ?? duty;
+}
+
+/// What the camera has to see for [WakeMission.scan].
+enum WakeThing {
+  badge('BADGE', '사원증'),
+  bath('BATH', '욕실 물건'),
+  door('DOOR', '현관 QR');
+
+  const WakeThing(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static WakeThing fromCode(Object? code) =>
+      values.where((thing) => thing.code == code).firstOrNull ?? badge;
+}
+
+/// Which duties the alarm rings for, and how it gets one up. At what times is
+/// up to `DutyTiming`, which is kept in the same record.
+@immutable
+class WakeSettings {
+  const WakeSettings({
+    this.dayOn = true,
+    this.eveningOn = false,
+    this.eveningWakeMinute = 600,
+    this.nightOn = true,
+    this.educationOn = true,
+    this.missionDays = MissionDays.hard,
+    this.mission = WakeMission.duty,
+    this.thing = WakeThing.badge,
+    this.asksAgain = true,
+    this.vibratesFirst = false,
+    this.wakesTogether = true,
+    this.checksEvening = true,
+    this.ringsOnTablet = false,
+  });
+
+  factory WakeSettings.fromValue(Map<String, dynamic> value) {
+    const usual = WakeSettings();
+    bool isOn(String name, bool otherwise) =>
+        value[name] is bool ? value[name] as bool : otherwise;
+    return WakeSettings(
+      dayOn: isOn('dayOn', usual.dayOn),
+      eveningOn: isOn('eveningOn', usual.eveningOn),
+      eveningWakeMinute: value['eveningWakeMinute'] is int
+          ? value['eveningWakeMinute'] as int
+          : usual.eveningWakeMinute,
+      nightOn: isOn('nightOn', usual.nightOn),
+      educationOn: isOn('educationOn', usual.educationOn),
+      missionDays: MissionDays.fromCode(value['missionDays']),
+      mission: WakeMission.fromCode(value['mission']),
+      thing: WakeThing.fromCode(value['missionItem']),
+      asksAgain: isOn('asksAgain', usual.asksAgain),
+      vibratesFirst: isOn('vibratesFirst', usual.vibratesFirst),
+      wakesTogether: isOn('wakesTogether', usual.wakesTogether),
+      checksEvening: isOn('checksEvening', usual.checksEvening),
+      ringsOnTablet: isOn('ringsOnTablet', usual.ringsOnTablet),
+    );
+  }
+
+  final bool dayOn;
+
+  /// An evening starts late enough to get up without one, so this is for
+  /// keeping the morning, always at [eveningWakeMinute].
+  final bool eveningOn;
+  final int eveningWakeMinute;
+
+  /// The nap before the first night, and the sleep after each.
+  final bool nightOn;
+  final bool educationOn;
+
+  final MissionDays missionDays;
+  final WakeMission mission;
+  final WakeThing thing;
+
+  /// Asks once more, five minutes after a mission.
+  final bool asksAgain;
+
+  /// Three minutes of buzzing before there is any sound.
+  final bool vibratesFirst;
+
+  /// People with the same duty that day see of each other whether they are up.
+  final bool wakesTogether;
+
+  /// Looks in the evening whether the phone is able to ring.
+  final bool checksEvening;
+
+  /// A tablet rings where the phone gets no answer.
+  final bool ringsOnTablet;
+
+  bool ringsFor(DutyKind kind) => switch (kind) {
+    DutyKind.day => dayOn,
+    DutyKind.evening => eveningOn,
+    DutyKind.night => nightOn,
+    DutyKind.education => educationOn,
+    _ => false,
+  };
+
+  Map<String, dynamic> toValue() => {
+    'dayOn': dayOn,
+    'eveningOn': eveningOn,
+    'eveningWakeMinute': eveningWakeMinute,
+    'nightOn': nightOn,
+    'educationOn': educationOn,
+    'missionDays': missionDays.code,
+    'mission': mission.code,
+    'missionItem': thing.code,
+    'asksAgain': asksAgain,
+    'vibratesFirst': vibratesFirst,
+    'wakesTogether': wakesTogether,
+    'checksEvening': checksEvening,
+    'ringsOnTablet': ringsOnTablet,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is WakeSettings && mapEquals(other.toValue(), toValue());
+
+  @override
+  int get hashCode => Object.hashAll(toValue().values);
+}
+
+/// The alarms of one duty that were turned off just this once.
+@immutable
+class WakeDay {
+  const WakeDay({
+    this.skipsWake = false,
+    this.skipsNap = false,
+    this.skipsAfterNight = false,
+  });
+
+  factory WakeDay.fromValue(Map<String, dynamic> value) => WakeDay(
+    skipsWake: value['skipsWake'] == true,
+    skipsNap: value['skipsNap'] == true,
+    skipsAfterNight: value['skipsAfterNight'] == true,
+  );
+
+  static const none = WakeDay();
+
+  final bool skipsWake;
+  final bool skipsNap;
+  final bool skipsAfterNight;
+
+  Map<String, dynamic> toValue() => {
+    'skipsWake': skipsWake,
+    'skipsNap': skipsNap,
+    'skipsAfterNight': skipsAfterNight,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is WakeDay &&
+      other.skipsWake == skipsWake &&
+      other.skipsNap == skipsNap &&
+      other.skipsAfterNight == skipsAfterNight;
+
+  @override
+  int get hashCode => Object.hash(skipsWake, skipsNap, skipsAfterNight);
+}

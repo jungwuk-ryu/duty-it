@@ -138,6 +138,21 @@ void main() {
       ));
     });
 
+    test('is up in time for the evening of the same day', () {
+      final roster = dutyRoster('2026-12-09', 'N E');
+      final asleep = _at('2026-12-10 12:00', roster: roster);
+      expect(asleep.moment, DutyMoment.sleeping);
+      expect(asleep.eyebrow, '나이트 뒤 08:00–13:20');
+      final up = _at('2026-12-10 13:20', roster: roster);
+      expect(up.moment, DutyMoment.beforeShift);
+      final sleep = DutyRibbon.at(
+        dutyTime('2026-12-10 09:00'),
+        roster,
+        timing: _known,
+      ).spans.firstWhere((span) => span.use == RibbonUse.sleep);
+      expect(sleep.to, dutyTime('2026-12-10 13:20'));
+    });
+
     test('knows of no sleep when the next shift is too soon', () {
       final roster = dutyRoster('2026-12-09', 'N D');
       final now = _at('2026-12-10 07:00', roster: roster);

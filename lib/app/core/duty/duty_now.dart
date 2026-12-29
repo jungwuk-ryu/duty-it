@@ -161,7 +161,7 @@ class _DutyNowReader {
     if (current case final shift?) return _working(shift);
     if (previous case final shift?
         when shift.isNight &&
-            now.isBefore(timing.sleepAfter(shift).to) &&
+            now.isBefore(timing.sleepAfter(shift, next: next).to) &&
             !_startsBeforeWaking(shift)) {
       return _sleeping(shift);
     }
@@ -328,7 +328,7 @@ class _DutyNowReader {
   }
 
   DutyNow _sleeping(DutyShift night) {
-    final sleep = timing.sleepAfter(night);
+    final sleep = timing.sleepAfter(night, next: next);
     final justEnded = endedJustNow != null;
     return _card(
       moment: DutyMoment.sleeping,
