@@ -1,33 +1,42 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// One of [ChoiceCards].
 class Choice<T> {
-  const Choice({required this.value, required this.title, this.note});
+  const Choice({
+    required this.value,
+    required this.title,
+    this.note,
+    this.icon,
+  });
 
   final T value;
   final String title;
+  final IconData? icon;
 
   /// What people know it by, if not by its title.
   final String? note;
 }
 
-/// Kinds to pick any number of, each with the names people know, two to a
-/// row where there is room.
+/// Kinds to pick any number of, or with [isExclusive] one of, each with the
+/// names people know, two to a row where there is room.
 class ChoiceCards<T> extends StatelessWidget {
   const ChoiceCards({
     super.key,
     required this.choices,
     required this.picked,
     required this.onTap,
+    this.isExclusive = false,
   });
 
   final List<Choice<T>> choices;
   final Set<T> picked;
   final ValueChanged<T> onTap;
+  final bool isExclusive;
 
   static const double _gap = 8;
 
@@ -39,7 +48,9 @@ class ChoiceCards<T> extends StatelessWidget {
           _Card(
             title: choice.title,
             note: choice.note,
+            icon: choice.icon,
             isPicked: picked.contains(choice.value),
+            isExclusive: isExclusive,
             onTap: () {
               HapticFeedback.selectionClick();
               onTap(choice.value);
@@ -78,13 +89,17 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.title,
     required this.note,
+    required this.icon,
     required this.isPicked,
+    required this.isExclusive,
     required this.onTap,
   });
 
   final String title;
   final String? note;
+  final IconData? icon;
   final bool isPicked;
+  final bool isExclusive;
   final VoidCallback onTap;
 
   @override
@@ -92,10 +107,39 @@ class _Card extends StatelessWidget {
     final colors = context.colors;
     final radius = BorderRadius.circular(14);
     final note = this.note;
-    return Semantics(
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            title,
+            style: TextStyle(
+              color: isPicked ? colors.accent : colors.text,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.3,
+              height: 1.4,
+            ),
+          ),
+        ),
+        if (note != null)
+          Text(
+            AppUtils.keepWords(note),
+            style: TextStyle(
+              color: colors.secondaryText,
+              fontSize: 12.5,
+              letterSpacing: -.2,
+              height: 1.45,
+            ),
+          ),
+      ],
+    );
+    final card = Semantics(
       label: [title, ?note].join(', '),
       button: true,
-      selected: isPicked,
+      selected: isExclusive ? null : isPicked,
       excludeSemantics: true,
       onTap: onTap,
       child: AnimatedContainer(
@@ -119,39 +163,25 @@ class _Card extends StatelessWidget {
             highlightColor: colors.text.withValues(alpha: .05),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 12, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: isPicked ? colors.accent : colors.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.3,
-                        height: 1.4,
-                      ),
+              child: icon == null
+                  ? words
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          icon,
+                          size: 22,
+                          color: isPicked ? colors.accent : colors.icon,
+                        ),
+                        words,
+                      ],
                     ),
-                  ),
-                  if (note != null)
-                    Text(
-                      AppUtils.keepWords(note),
-                      style: TextStyle(
-                        color: colors.secondaryText,
-                        fontSize: 12.5,
-                        letterSpacing: -.2,
-                        height: 1.45,
-                      ),
-                    ),
-                ],
-              ),
             ),
           ),
         ),
       ),
     );
+    return isExclusive ? RadioSemantics(isChosen: isPicked, child: card) : card;
   }
 }
