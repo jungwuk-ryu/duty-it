@@ -252,7 +252,7 @@ void main() {
     await tester.enterText(inTray(find.byType(TextField)), '302호 면담');
     await tester.pumpAndSettle();
     expect(findText('환자를 알아볼 수 있는 정보 같아요'), findsOneWidget);
-    expect(find.text('병실 호수 1개'), findsOneWidget);
+    expect(findText('병실 호수 1개'), findsOneWidget);
     await tap(tester, inTray(find.text('가려서 적기')));
     expect(findText('환자를 알아볼 수 있는 정보 같아요'), findsNothing);
     expect(duty.decor.tape?.tape.text, isNot(contains('302')));

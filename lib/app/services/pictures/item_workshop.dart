@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:duty_it/app/core/decor/d_day_photo.dart';
 import 'package:duty_it/app/core/decor/item_maker.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
@@ -80,6 +81,10 @@ class ItemWorkshop {
     look,
     debugLabel: 'item',
   );
+
+  /// The small square of it that goes beside a D-day.
+  Future<Uint8List> square(Pixels photo) =>
+      compute(DDayPhoto.of, photo, debugLabel: 'square');
 
   /// White wherever [mask] is, and see-through elsewhere, to draw with.
   Future<ui.Image> stencil(CutMask mask) {

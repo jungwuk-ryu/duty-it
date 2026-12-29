@@ -93,4 +93,11 @@ void main() {
     expect(at(drawn, 2, 2).last, 0);
   });
 
+  test('a square goes beside a D-day', () async {
+    final (:pixels, image: _) = await workshop.open(await _ball(600, 400));
+    final file = await workshop.square(pixels);
+    final square = await workshop.open(file);
+    expect((square.pixels.width, square.pixels.height), (216, 216));
+    expect(at(square.pixels, 108, 108), [224, 32, 32, 255]);
+  });
 }

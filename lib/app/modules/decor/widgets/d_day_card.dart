@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/d_day_count.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
@@ -7,6 +9,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -73,6 +76,7 @@ class _DDayCardState extends State<DDayCard> {
         key: key,
         dDay: dDay,
         count: decor.countOf(dDay, months: _months),
+        photo: decor.isShown ? dDay.picture?.day : null,
         duty: decor.isNurse
             ? Get.find<DutyStore>().roster.value.typeOn(dDay.date)
             : null,
@@ -91,12 +95,16 @@ class _Card extends StatelessWidget {
     super.key,
     required this.dDay,
     required this.count,
+    required this.photo,
     required this.duty,
     required this.onTap,
   });
 
   final DDay dDay;
   final DDayCount count;
+
+  /// What goes beside it, where decorations are shown.
+  final ui.Image? photo;
 
   /// What the roster has on the day itself.
   final DutyType? duty;
@@ -149,8 +157,8 @@ class _Card extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+            child: _BesidePhoto(
+              photo,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -193,6 +201,42 @@ class _Card extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What the card says, to the right of the photo if there is one.
+class _BesidePhoto extends StatelessWidget {
+  const _BesidePhoto(this.photo, {required this.child});
+
+  final ui.Image? photo;
+  final Widget child;
+
+  static const _side = 56.0;
+
+  @override
+  Widget build(BuildContext context) => switch (photo) {
+    null => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+      child: child,
+    ),
+    final photo => Padding(
+      padding: const EdgeInsets.fromLTRB(9, 9, 16, 9),
+      child: Row(
+        spacing: 13,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: OwnImage(
+              photo,
+              width: _side,
+              height: _side,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    ),
+  };
 }
 
 /// One mark for each day until then, and a ring for the day itself.

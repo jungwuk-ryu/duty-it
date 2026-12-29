@@ -109,11 +109,18 @@ class ItemInCell extends StatelessWidget {
 
 /// A picture somebody made of a photo. One of a few large pixels keeps them.
 class OwnImage extends StatelessWidget {
-  const OwnImage(this.image, {super.key, this.width, this.height});
+  const OwnImage(
+    this.image, {
+    super.key,
+    this.width,
+    this.height,
+    this.fit = BoxFit.fill,
+  });
 
   final ui.Image image;
   final double? width;
   final double? height;
+  final BoxFit fit;
 
   static const _largePixels = 64;
 
@@ -122,7 +129,7 @@ class OwnImage extends StatelessWidget {
     image: image,
     width: width,
     height: height,
-    fit: BoxFit.fill,
+    fit: fit,
     filterQuality: image.width <= _largePixels && image.height <= _largePixels
         ? FilterQuality.none
         : FilterQuality.medium,

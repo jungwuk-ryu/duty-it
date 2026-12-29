@@ -494,6 +494,14 @@ class DecorController extends GetxController {
     }
   }
 
+  void dropDDayPicture() {
+    if (dDay case final dDay?) {
+      news.value = null;
+      HapticFeedback.selectionClick();
+      book.setDDay(dDay.copyWith(image: () => null));
+    }
+  }
+
   void stopCounting() {
     news.value = null;
     HapticFeedback.selectionClick();

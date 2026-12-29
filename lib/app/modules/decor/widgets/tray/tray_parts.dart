@@ -180,7 +180,9 @@ class TrayAction extends StatelessWidget {
   const TrayAction({super.key, required this.label, required this.onTap});
 
   final String label;
-  final VoidCallback onTap;
+
+  /// Null while it cannot be done.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => TextButton(
@@ -188,6 +190,8 @@ class TrayAction extends StatelessWidget {
     style: TextButton.styleFrom(
       backgroundColor: context.colors.mutedSurface,
       foregroundColor: context.colors.text,
+      disabledBackgroundColor: context.colors.mutedSurface,
+      disabledForegroundColor: context.colors.secondaryText,
       minimumSize: const Size(48, 40),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -260,20 +264,25 @@ class _TrayFieldState extends State<TrayField> {
   );
 }
 
-/// Points out what could tell who a patient is, as it is written, with a way
-/// to cover it. The calendar may be seen by others.
-class PatientNotice extends StatelessWidget {
-  const PatientNotice(this.text, {super.key, required this.onCover});
+/// What somebody is to know before they go on.
+class TrayWarning extends StatelessWidget {
+  const TrayWarning({
+    super.key,
+    required this.title,
+    required this.note,
+    this.action,
+    this.onAction,
+  });
 
-  final String text;
+  final String title;
+  final String note;
 
-  /// Takes the text without what could tell.
-  final ValueChanged<String> onCover;
+  /// What helps, if anything does.
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final words = PatientWords.of(text);
-    if (words.isEmpty) return const SizedBox.shrink();
     final duty = DutyColors.of(context);
     TextStyle style(double size, FontWeight weight) => TextStyle(
       color: duty.warnSurfaceInk,
@@ -281,12 +290,11 @@ class PatientNotice extends StatelessWidget {
       fontWeight: weight,
       height: 1.4,
     );
-    const title = '환자를 알아볼 수 있는 정보 같아요';
     return Semantics(
       liveRegion: true,
       child: Container(
         margin: const EdgeInsets.fromLTRB(trayMargin, 6, trayMargin, 0),
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        padding: EdgeInsets.fromLTRB(14, 10, action == null ? 14 : 10, 10),
         decoration: BoxDecoration(
           color: duty.warnSurface,
           borderRadius: BorderRadius.circular(16),
@@ -303,31 +311,59 @@ class PatientNotice extends StatelessWidget {
                     semanticsLabel: title,
                     style: style(13, FontWeight.w800),
                   ),
-                  Text(words.summary, style: style(12, FontWeight.w600)),
+                  Text(
+                    AppUtils.keepWords(note),
+                    semanticsLabel: note,
+                    style: style(12, FontWeight.w600),
+                  ),
                 ],
               ),
             ),
-            TextButton(
-              onPressed: () => onCover(words.covered),
-              style: TextButton.styleFrom(
-                backgroundColor: duty.warnSurfaceInk,
-                foregroundColor: duty.warnSurface,
-                minimumSize: const Size(48, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            if (action case final action?)
+              TextButton(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  backgroundColor: duty.warnSurfaceInk,
+                  foregroundColor: duty.warnSurface,
+                  minimumSize: const Size(48, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: FontFamily.pretendard,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                textStyle: const TextStyle(
-                  fontFamily: FontFamily.pretendard,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
+                child: Text(action),
               ),
-              child: const Text('가려서 적기'),
-            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Points out what could tell who a patient is, as it is written, with a way
+/// to cover it. The calendar may be seen by others.
+class PatientNotice extends StatelessWidget {
+  const PatientNotice(this.text, {super.key, required this.onCover});
+
+  final String text;
+
+  /// Takes the text without what could tell.
+  final ValueChanged<String> onCover;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = PatientWords.of(text);
+    if (words.isEmpty) return const SizedBox.shrink();
+    return TrayWarning(
+      title: '환자를 알아볼 수 있는 정보 같아요',
+      note: words.summary,
+      action: '가려서 적기',
+      onAction: () => onCover(words.covered),
     );
   }
 }
