@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
@@ -48,24 +49,26 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
       ),
     );
     final rows = [
-      Obx(
-        () => SettingsSegmentedTile<int>(
-          icon: Icons.short_text_rounded,
-          title: '일정 이름',
-          subtitle: switch (_store.nameLines.value) {
-            0 => '점으로만 보여요',
-            1 => '달력을 두 손가락으로 벌려도 늘어나요',
-            _ => '달력을 두 손가락으로 모아도 줄어들어요',
-          },
-          segments: const [
-            AppSegment(value: 0, label: '점만'),
-            AppSegment(value: 1, label: '한 줄'),
-            AppSegment(value: 3, label: '세 줄'),
-          ],
-          selected: _store.nameLines.value,
-          onSelected: _store.saveNameLines,
+      // A wide window shows as many as the days have room for.
+      if (!AdaptiveLayout.isWideWindow(context))
+        Obx(
+          () => SettingsSegmentedTile<int>(
+            icon: Icons.short_text_rounded,
+            title: '일정 이름',
+            subtitle: switch (_store.nameLines.value) {
+              0 => '점으로만 보여요',
+              1 => '달력을 두 손가락으로 벌려도 늘어나요',
+              _ => '달력을 두 손가락으로 모아도 줄어들어요',
+            },
+            segments: const [
+              AppSegment(value: 0, label: '점만'),
+              AppSegment(value: 1, label: '한 줄'),
+              AppSegment(value: 3, label: '세 줄'),
+            ],
+            selected: _store.nameLines.value,
+            onSelected: _store.saveNameLines,
+          ),
         ),
-      ),
       Obx(
         () => SettingsToggleTile(
           icon: Icons.bookmark_border_rounded,

@@ -47,7 +47,12 @@ class DutyDaySheet extends StatefulWidget {
     Get.find<CalendarViewController>().showDay(day);
     await Get.find<DutySpaceController>().whileOpen(
       day,
-      ConditionSheet.show<void>(context, (_) => DutyDaySheet(day: day)),
+      ConditionSheet.show<void>(
+        context,
+        (_) => DutyDaySheet(day: day),
+        // The days beside it are one tap away there, too.
+        keepsPageInUse: true,
+      ),
     );
   }
 

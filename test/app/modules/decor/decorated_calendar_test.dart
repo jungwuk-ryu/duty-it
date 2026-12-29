@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_foot.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
@@ -298,9 +299,8 @@ void main() {
       await tapDown(tester, find.text('디데이로 세기'));
       expect(duty.decor.dDay, isNull);
       // A day that is over counts nothing.
-      await tester.tap(find.text('디데이로 세기'), warnIfMissed: false);
-      await tester.pumpWidget(const SizedBox());
-      await pump(tester);
+      AppUtils.back<void>();
+      await tester.pumpAndSettle();
       await openDay(tester, 7);
       expect(find.text('디데이로 세기'), findsNothing);
       expect(find.byType(ItemCell), findsNWidgets(3));

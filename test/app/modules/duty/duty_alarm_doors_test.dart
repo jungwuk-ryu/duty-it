@@ -64,7 +64,7 @@ void main() {
     before?.call();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await pumpDutyPage(tester, page, size: const Size(700, 2400));
+    await pumpDutyPage(tester, page, size: const Size(560, 2400));
   }
 
   void door(
