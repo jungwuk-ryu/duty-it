@@ -161,6 +161,46 @@ void main() {
     expect(items['LIST'], {'name': 'LIST', 'ok': true});
   });
 
+  test('rings by what was changed on another device, before the phone goes '
+      'back to sleep', () async {
+    await open('O D D');
+    await sync();
+    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+    void change(String day, String duty) => account.account.sync(2, {
+      'cursor': null,
+      'sentAt': account.now().millisecondsSinceEpoch,
+      'changes': {
+        'dutyDays': [
+          {
+            'key': day,
+            'changedAt': account.now().millisecondsSinceEpoch,
+            'value': {'typeId': duty},
+            'changedFields': ['typeId'],
+          },
+        ],
+      },
+    }, now: account.now().millisecondsSinceEpoch);
+
+    duty.now = dutyTime('2026-12-08 21:00');
+    change('2026-12-09', 'O');
+    change('2026-12-11', 'D');
+    await phone.sync();
+    expect(phone.times, ['12/10 05:20 +5', '12/11 05:20 +5']);
+    expect(known(), ['WAKE 12/10 05:20', 'WAKE 12/11 05:20']);
+    expect(server.wake!.phones[me.id]!.isUpToDate, isTrue);
+
+    // Without a line it goes to sleep all the same.
+    account.trouble = FakeDutyApi.fail(503);
+    await phone.sync();
+    expect(phone.times, ['12/10 05:20 +5', '12/11 05:20 +5']);
+    duty.sync.onClose();
+    // Nobody is there to do so once the app has let go of the account.
+    reporter.onClose();
+    phone.calls.clear();
+    await phone.sync();
+    expect(phone.calls, isEmpty);
+  });
+
   test('moves an alarm with the roster, and takes one back', () async {
     await open('O D D');
     await sync();

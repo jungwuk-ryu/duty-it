@@ -120,7 +120,10 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
     _uid = _currentUid();
     _recall();
     _sync.onEven = _onEven;
-    _keeper.watch.phone.onAwake = _onAwake;
+    final phone = _keeper.watch.phone
+      ..onAwake = _onAwake
+      ..onSync = follow;
+    unawaited(phone.ready());
     _authSubscription = _authChanges.listen((_) => _checkAccount());
     _workers.addAll([
       ever(_keeper.isOn, (_) => _syncSoon()),
@@ -142,6 +145,7 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
     if (_sync.onEven == _onEven) _sync.onEven = null;
     final phone = _keeper.watch.phone;
     if (phone.onAwake == _onAwake) phone.onAwake = null;
+    if (phone.onSync == follow) phone.onSync = null;
     for (final worker in _workers) {
       worker.dispose();
     }
@@ -275,6 +279,15 @@ class WakeReporter extends GetxService with WidgetsBindingObserver {
   }
 
   bool get _canAsk => _uid != null && _isOffered() && !_isMissing;
+
+  /// Has this phone ring by what was changed on another device, also while the
+  /// app is not to be seen, and lets the account know that it does.
+  Future<void> follow() async {
+    await _sync.sync();
+    await _keeper.settle();
+    // The sync has set a report off, unless there was no line.
+    await _lock.synchronized(() async {});
+  }
 
   /// Hands in what this phone rings, or asks what another one does where this
   /// device never will.

@@ -4,10 +4,12 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:get/get.dart';
 
 class SplashViewController extends GetxController {
@@ -31,6 +33,9 @@ class SplashViewController extends GetxController {
       ...storageBoxNames.map(LocalBox.init),
       Future<void>.delayed(const Duration(seconds: 1)),
     ]);
+    // The app may have been started out of sight long ago. What was changed on
+    // another device since came in without it: see DuitWakeCourier.swift.
+    if (WakeKeeper.isBuiltIn) await LocalBox(DutyRecords.boxName).refresh();
     if (isClosed) return;
 
     Get.offAllNamed(Routes.MAIN, arguments: arguments);

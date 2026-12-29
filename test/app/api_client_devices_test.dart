@@ -71,6 +71,7 @@ void main() {
   Future<void> open({
     LoginDevice? device = phone,
     bool background = false,
+    bool? asDevice,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
@@ -100,6 +101,7 @@ void main() {
     });
     api = ApiClient(
       background: background,
+      asDevice: asDevice,
       currentFirebaseUser: () => user,
       readDevice: () async => device,
     )..onInit();
@@ -166,6 +168,16 @@ void main() {
     expect(paths(), ['POST /api/v1/auth/social']);
     // The server is still one that lists them.
     expect(auth.listsDevices, isTrue);
+  });
+
+  test('names the device in the background for its own sake, without having '
+      'anybody open the app', () async {
+    await open(background: true, asDevice: true);
+    expect(paths(), ['POST /api/v2/auth/social']);
+    final body = asked.single.$2! as Map;
+    expect((body['device'] as Map)['key'], phone.key);
+    expect(body['opened'], isFalse);
+    expect(api.isSignedInAsDevice, isTrue);
   });
 
   test('says nothing of the device in the background', () async {

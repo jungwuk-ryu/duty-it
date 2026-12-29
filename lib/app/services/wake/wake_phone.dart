@@ -18,6 +18,10 @@ class WakePhone {
   /// They got up for what rings, or so the account says.
   VoidCallback? onAwake;
 
+  /// The roster was changed on another device while the app is not to be seen.
+  /// The phone keeps it from sleep until this is done.
+  Future<void> Function()? onSync;
+
   /// While a mission is on: how bright it is in lux, how hard the phone is
   /// moved against what holds it to the ground, or whether a code is the one
   /// looked for.
@@ -31,6 +35,8 @@ class WakePhone {
         onChanged?.call();
       case 'awake':
         onAwake?.call();
+      case 'sync':
+        await onSync?.call();
       case 'sense':
         if (call.arguments case {
           'kind': final String kind,
@@ -40,6 +46,10 @@ class WakePhone {
         }
     }
   });
+
+  /// iPhone: the app does from now on what it is told to. Until then the
+  /// phone has that done without it.
+  Future<void> ready() => _ask<void>('ready');
 
   /// Null on a phone that has no alarms of ours.
   Future<T?> _ask<T>(String method, [Object? arguments]) async {

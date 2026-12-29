@@ -198,6 +198,10 @@ class FakeWakePhone {
   Future<void> sense(String kind, Object value) =>
       _tell('sense', {'kind': kind, 'value': value});
 
+  /// A push says that the roster was changed on another device. The phone goes
+  /// back to sleep when this is done.
+  Future<void> sync() => _tell('sync');
+
   /// `12/28 05:20 +5 +12`, by Korea's clock, for each alarm it was given.
   List<String> get times => [
     for (final alarm in alarms.values)

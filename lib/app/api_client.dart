@@ -46,13 +46,16 @@ import 'package:get/get.dart';
 class ApiClient extends GetConnect {
   ApiClient({
     this._background = false,
+    bool? asDevice,
     User? Function()? currentFirebaseUser,
     this._readDevice = LoginDevice.read,
-  }) : _currentUser = currentFirebaseUser ?? _firebaseUser;
+  }) : _namesDevice = asDevice ?? !_background,
+       _currentUser = currentFirebaseUser ?? _firebaseUser;
 
   static User? _firebaseUser() => FirebaseAuth.instance.currentUser;
   final User? Function() _currentUser;
   final bool _background;
+  final bool _namesDevice;
   final Future<LoginDevice?> Function() _readDevice;
   final _requestSessionKey = Object();
   int _generation = 0;
@@ -491,9 +494,9 @@ class ApiClient extends GetConnect {
       return RequestFail(null);
     }
     final auth = Get.find<AuthService>();
-    // Runs in the background go without: they say nothing about the device,
-    // least of all that someone opened the app on it.
-    var device = !_background && auth.listsDevices ? await _readDevice() : null;
+    // What runs in the background goes without, unless it is there for this
+    // very device.
+    var device = _namesDevice && auth.listsDevices ? await _readDevice() : null;
     if (!active()) return RequestFail(null);
     final revision = _settingsRevision;
     var result = await _postLogin(user, fbToken, device);
@@ -555,7 +558,7 @@ class ApiClient extends GetConnect {
         : post('/v2/auth/social', {
             'idToken': idToken,
             'device': device.toJson(),
-            'opened': _isOnScreen,
+            'opened': !_background && _isOnScreen,
           }),
     map: (rp) {
       final body = _jsonBody(rp) as Map<String, dynamic>;

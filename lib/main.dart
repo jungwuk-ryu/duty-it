@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
@@ -22,13 +23,17 @@ import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/image_cache_maintenance.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/silent_push.dart';
@@ -39,6 +44,7 @@ import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_courier.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_phone.dart';
+import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:duty_it/app/services/wake/wake_watch.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
@@ -109,18 +115,53 @@ Future<WakeApi?> _openLine(WakePhone phone) async {
   }
 }
 
-/// Tells the account that they got up while nothing of the app is to be seen,
-/// in an engine of its own: see WakeCourier.kt.
+/// Goes between this phone and the account while the app is closed, in an
+/// engine of its own: see WakeCourier.kt and DuitWake.swift. It tells that they
+/// got up, or for a `sync` has the phone ring by what was changed elsewhere.
 @pragma('vm:entry-point')
-void wakeCourier() {
+void wakeCourier(List<String> tasks) {
   final phone = WakePhone();
   unawaited(
     _optional(
-      () => _asAccount((account) async {
-        if (account.uid == null) return;
-        await WakeCourier(phone: phone, api: account.wake).run();
-      }),
+      () => tasks.contains('sync')
+          ? _asAccount(
+              (account) => _followRoster(account, phone),
+              asDevice: true,
+            )
+          : _asAccount((account) async {
+              if (account.uid == null) return;
+              await WakeCourier(phone: phone, api: account.wake).run();
+            }),
     ).whenComplete(phone.close),
+  );
+}
+
+/// With the parts of the app that see to it while it is open.
+Future<void> _followRoster(_Account account, WakePhone phone) async {
+  if (account.uid == null || !await LocalBox.init(DutyRecords.boxName)) return;
+  final store = Get.put(DutyStore());
+  // Where the account has another roster, somebody has to say which to go by.
+  if (store.records.owner != account.uid) return;
+  final watch = WakeWatch(phone);
+  await watch.look();
+  final keeper = Get.put(WakeKeeper(store: store, watch: watch));
+  if (!keeper.isOn.value) return;
+  Get.put(account.client());
+  final sync = Get.put(
+    DutySyncService.firebase(
+      store,
+      sendPicture: Get.put(PrivatePictures.firebase()).send,
+    ),
+  );
+  await Get.put(WakeReporter.firebase(store: store, keeper: keeper, sync: sync))
+      .follow();
+  // The home screen shows the same roster.
+  await HomeWidgetPlatform().saveDuties(
+    WidgetDuty.of(
+      store.roster.value,
+      today: DateTime.now().toUtc().seoulWallTime,
+      timing: store.timing.value,
+    ),
   );
 }
 
@@ -436,9 +477,11 @@ Future<void> _backgroundJob() => _asAccount((account) async {
           : null;
     },
   );
-  // Whoever got up without a line to the server may have one by now.
+  // Whoever got up without a line to the server may have one by now, and a
+  // push that the roster was changed may have got lost.
   if (uid != null && WakeKeeper.isBuiltIn) {
     await WakeCourier(phone: WakePhone(), api: account.wake).run();
+    await WakeReporter.current?.follow();
   }
 });
 
@@ -454,8 +497,11 @@ extension on _Account {
   WakeApi get wake => WakeApi(client());
 }
 
-Future<void> _asAccount(Future<void> Function(_Account account) act) async {
-  final account = await _openAccount();
+Future<void> _asAccount(
+  Future<void> Function(_Account account) act, {
+  bool asDevice = false,
+}) async {
+  final account = await _openAccount(asDevice: asDevice);
   try {
     await act(account);
   } finally {
@@ -463,7 +509,8 @@ Future<void> _asAccount(Future<void> Function(_Account account) act) async {
   }
 }
 
-Future<_Account> _openAccount() async {
+/// Signs in [asDevice] for what the account takes from this very phone alone.
+Future<_Account> _openAccount({bool asDevice = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Future.wait([
@@ -487,7 +534,7 @@ Future<_Account> _openAccount() async {
   ApiClient client() =>
       Get.isRegistered<ApiClient>()
             ? Get.find<ApiClient>()
-            : headlessClient ??= ApiClient(background: true)
+            : headlessClient ??= ApiClient(background: true, asDevice: asDevice)
         ..onStart();
   return (
     uid: uid,
