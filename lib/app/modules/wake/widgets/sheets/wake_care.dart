@@ -1,29 +1,28 @@
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/wake/wake_check.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
-/// Something that keeps the phone from ringing as it should, with the button
-/// that does something about it.
+/// Something that keeps an alarm or a call for help from getting through, with
+/// the button that does something about it.
 class WakeCare extends StatelessWidget {
   const WakeCare({
     super.key,
     required this.title,
     required this.note,
-    required this.fix,
-    required this.onFix,
+    required this.action,
+    required this.onAction,
     this.isOnSky = false,
   });
 
   final String title;
   final String note;
 
-  /// Null where a button is of no help.
-  final WakeFix? fix;
-  final ValueChanged<WakeFix> onFix;
+  /// What the button does about it. Null where one is of no help.
+  final String? action;
+  final VoidCallback onAction;
 
   /// Brighter, to stand out from a sky.
   final bool isOnSky;
@@ -61,11 +60,11 @@ class WakeCare extends StatelessWidget {
         ],
       ),
     );
-    final fix = this.fix;
-    final button = fix == null
+    final action = this.action;
+    final button = action == null
         ? null
         : TextButton(
-            onPressed: () => onFix(fix),
+            onPressed: onAction,
             style: TextButton.styleFrom(
               backgroundColor: ink,
               foregroundColor: isOnSky ? Colors.white : duty.warnSurface,
@@ -79,7 +78,7 @@ class WakeCare extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            child: Text(fix.label, semanticsLabel: '$title, ${fix.label}'),
+            child: Text(action, semanticsLabel: '$title, $action'),
           );
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),

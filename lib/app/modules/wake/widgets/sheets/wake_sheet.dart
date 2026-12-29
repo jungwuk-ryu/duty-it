@@ -196,8 +196,8 @@ class _WakeSheetState extends State<WakeSheet> {
         WakeStanding.refused => WakeCare(
           title: trouble!.title,
           note: trouble.note,
-          fix: trouble.fix,
-          onFix: _keeper.mend,
+          action: trouble.fix.label,
+          onAction: () => _keeper.mend(trouble.fix),
           isOnSky: true,
         ),
         WakeStanding.on => _OnceSwitch(

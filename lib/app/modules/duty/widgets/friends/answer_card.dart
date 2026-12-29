@@ -17,6 +17,7 @@ class AnswerCard extends StatelessWidget {
     required this.yes,
     required this.onYes,
     this.trailing,
+    this.margin = const EdgeInsets.fromLTRB(16, 10, 16, 0),
   });
 
   final FriendFace face;
@@ -27,12 +28,13 @@ class AnswerCard extends StatelessWidget {
   final VoidCallback onNo;
   final String yes;
   final VoidCallback onYes;
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return DutyCardFrame(
-      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      margin: margin,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

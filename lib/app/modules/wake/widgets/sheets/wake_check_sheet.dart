@@ -123,10 +123,10 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> {
                   title: point.title,
                   note: point.note,
                   // The countdown is there already.
-                  fix: point.fix == WakeFix.tryOut && _triedAt != null
+                  action: point.fix == WakeFix.tryOut && _triedAt != null
                       ? null
-                      : point.fix,
-                  onFix: _mend,
+                      : point.fix?.label,
+                  onAction: () => _mend(point.fix!),
                 ),
               ),
             if (_triedAt != null)
