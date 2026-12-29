@@ -521,12 +521,16 @@ class RecordLink extends StatelessWidget {
     required this.title,
     required this.note,
     required this.onTap,
+    this.needsCare = false,
   });
 
   final IconData icon;
   final String title;
   final String note;
   final VoidCallback onTap;
+
+  /// Whether the [note] tells of something to see to.
+  final bool needsCare;
 
   @override
   Widget build(BuildContext context) {
@@ -560,8 +564,11 @@ class RecordLink extends StatelessWidget {
                         AppUtils.keepWords(note),
                         semanticsLabel: note,
                         style: TextStyle(
-                          color: colors.muted,
+                          color: needsCare
+                              ? DutyColors.of(context).warnSurfaceInk
+                              : colors.muted,
                           fontSize: 13,
+                          fontWeight: needsCare ? FontWeight.w600 : null,
                           height: 1.45,
                         ),
                       ),

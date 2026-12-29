@@ -88,6 +88,10 @@ class DutySky {
       isLight ? const Color(0x6B283478) : const Color(0x75B0B8FF);
   Color get nap => isLight ? const Color(0x80545CEC) : const Color(0x8CBEC4FF);
 
+  /// What asks for care stands out from every sky.
+  static const warn = Color(0xFFFFB020);
+  static const onWarn = Color(0xFF3A2400);
+
   /// Something written down.
   Color get done => isLight ? const Color(0xFF0C7A5F) : const Color(0xFF7CF0CE);
 
@@ -145,12 +149,16 @@ class DutySky {
 /// Paints a [DutySky]. Folded to one line, its sun or moon comes down to stand
 /// at the left like an icon.
 class DutySkyPainter extends CustomPainter {
-  const DutySkyPainter({required this.sky, this.fold = 0});
+  const DutySkyPainter({required this.sky, this.fold = 0, this.line});
 
   final DutySky sky;
 
   /// 0 for the whole card, 1 for one line of it.
   final double fold;
+
+  /// The height of that one line, which the sun and the moon stand beside,
+  /// where the folded card holds more than it.
+  final double? line;
 
   static const _stars = <(double, double, double)>[
     (.58, .07, 1.2),
@@ -215,7 +223,10 @@ class DutySkyPainter extends CustomPainter {
       size.width * (.84 + sky.progress * .12),
       6 - math.sin(math.pi * sky.progress) * 14,
     );
-    final center = Offset(lerp(open.dx, 35), lerp(open.dy, size.height / 2));
+    final center = Offset(
+      lerp(open.dx, 35),
+      lerp(open.dy, (line ?? size.height) / 2),
+    );
     final radius = lerp(sky.isSunUp ? 48 : 36, 18);
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final glow = radius * (sky.isSunUp ? 1.9 : 1.75);
@@ -268,5 +279,7 @@ class DutySkyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(DutySkyPainter oldDelegate) =>
-      sky != oldDelegate.sky || fold != oldDelegate.fold;
+      sky != oldDelegate.sky ||
+      fold != oldDelegate.fold ||
+      line != oldDelegate.line;
 }
