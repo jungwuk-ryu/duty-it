@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
@@ -76,10 +77,9 @@ class ChatHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                  AnimatedSize(
-                    duration: AssistantMotion.reduced(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 300),
+                  AppAnimatedSize(
+                    duration: const Duration(milliseconds: 300),
+                    alignment: Alignment.center,
                     curve: AssistantMotion.arrive,
                     child: RisingSwitcher(
                       alignment: Alignment.center,

@@ -24,6 +24,7 @@ import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/material.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
@@ -1590,8 +1591,8 @@ class _Reveal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced = AssistantMotion.reduced(context);
-    return AnimatedSize(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 340),
+    return AppAnimatedSize(
+      duration: const Duration(milliseconds: 340),
       curve: AssistantMotion.arrive,
       alignment: Alignment.topCenter,
       child: AnimatedOpacity(
@@ -2161,8 +2162,8 @@ class WidgetTabs extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 320),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
@@ -2250,8 +2251,8 @@ class WidgetFold extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 340),
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 340),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topCenter,
           onEnd: () {

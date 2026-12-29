@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -31,10 +32,8 @@ class AssistantEntrySlot extends StatelessWidget {
     return Obx(() {
       final shown = service.available.value;
       final calling = shown && !service.introduced.value;
-      return AnimatedSize(
-        duration: AssistantMotion.reduced(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 420),
+      return AppAnimatedSize(
+        duration: const Duration(milliseconds: 420),
         curve: AssistantMotion.arrive,
         alignment: horizontal ? Alignment.centerLeft : Alignment.topCenter,
         child: !shown

@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/utf16_limit.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -296,10 +297,8 @@ class _ChatComposerState extends State<ChatComposer> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AnimatedSize(
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
+          AppAnimatedSize(
+            duration: const Duration(milliseconds: 220),
             curve: AssistantMotion.arrive,
             alignment: Alignment.bottomCenter,
             child: _counting

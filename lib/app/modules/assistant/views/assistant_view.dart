@@ -20,6 +20,7 @@ import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/duit_scroll_edge_blur.dart';
 import 'package:duty_it/app/widgets/fluid_route_transition.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -955,10 +956,8 @@ class _OlderStatus extends StatelessWidget {
       ),
       _ => const SizedBox(key: ValueKey('idle'), width: double.infinity),
     };
-    return AnimatedSize(
-      duration: AssistantMotion.reduced(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
+    return AppAnimatedSize(
+      duration: const Duration(milliseconds: 260),
       curve: AssistantMotion.arrive,
       alignment: Alignment.bottomCenter,
       child: child,

@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -204,10 +205,9 @@ class _Chips extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AnimatedSize(
-                          duration: reduced
-                              ? Duration.zero
-                              : const Duration(milliseconds: 220),
+                        AppAnimatedSize(
+                          duration: const Duration(milliseconds: 220),
+                          alignment: Alignment.center,
                           curve: AssistantMotion.press,
                           child: on
                               ? Padding(
@@ -934,7 +934,7 @@ class _WidgetNumberInputState extends State<WidgetNumberInput> {
             ],
           ),
         ),
-        AnimatedSize(
+        AppAnimatedSize(
           duration: const Duration(milliseconds: 220),
           curve: AssistantMotion.press,
           alignment: Alignment.topLeft,

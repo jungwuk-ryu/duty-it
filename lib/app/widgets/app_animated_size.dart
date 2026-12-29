@@ -9,12 +9,16 @@ class AppAnimatedSize extends StatelessWidget {
     this.duration = const Duration(milliseconds: 200),
     this.curve = Curves.easeOutCubic,
     this.alignment = Alignment.topCenter,
+    this.onEnd,
   });
 
   final Widget child;
   final Duration duration;
   final Curve curve;
   final AlignmentGeometry alignment;
+
+  /// Called once it has its new size.
+  final VoidCallback? onEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +31,7 @@ class AppAnimatedSize extends StatelessWidget {
           : duration,
       curve: curve,
       alignment: alignment,
+      onEnd: onEnd,
       child: child,
     );
   }

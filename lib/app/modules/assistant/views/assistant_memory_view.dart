@@ -14,6 +14,7 @@ import 'package:duty_it/app/modules/assistant/widgets/utf16_limit.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -244,10 +245,8 @@ class _QuotaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quota = this.quota;
-    return AnimatedSize(
-      duration: AssistantMotion.reduced(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 320),
+    return AppAnimatedSize(
+      duration: const Duration(milliseconds: 320),
       curve: AssistantMotion.arrive,
       alignment: Alignment.topCenter,
       child: quota == null
@@ -876,8 +875,8 @@ class _MemoryRow extends StatelessWidget {
             ),
           );
 
-    Widget row = AnimatedSize(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
+    Widget row = AppAnimatedSize(
+      duration: const Duration(milliseconds: 260),
       curve: AssistantMotion.arrive,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(

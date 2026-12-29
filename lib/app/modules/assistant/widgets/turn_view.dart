@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
 import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:duty_it/app/modules/assistant/widgets/thinking_row.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -610,7 +611,6 @@ class _AnswerActionsState extends State<AnswerActions> {
     final colors = AssistantColors.of(context);
     final feedback = _turn.feedback;
     final canRate = _turn.canRate;
-    final reduced = AssistantMotion.reduced(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -666,8 +666,8 @@ class _AnswerActionsState extends State<AnswerActions> {
             ],
           ],
         ),
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 320),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topLeft,
           child: _asking && feedback == 'DOWN'
