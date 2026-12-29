@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/settings/controllers/notification_settings_c
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
@@ -256,6 +257,11 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
       onQuota: applyQuota,
       onUnsupported: markUnsupported,
       onEffect: _applyEffect,
+      // The server counts the duties it has: what was put in here a moment
+      // ago goes first.
+      beforeAsking: () => status.value?.dutyAccess == null
+          ? null
+          : DutySyncService.current?.sendNow(),
     );
     _tags[controller] = tag;
     _chat = Get.put(controller, tag: tag, permanent: true);

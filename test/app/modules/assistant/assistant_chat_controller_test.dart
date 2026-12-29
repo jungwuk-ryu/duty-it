@@ -47,6 +47,9 @@ class _FakeBackend implements AssistantBackend {
 
   /// Answers the next rating once completed.
   Completer<RequestResult<bool>>? heldRate;
+
+  /// Answers the next button once completed.
+  Completer<RequestResult<AssistantActionResult>>? heldAction;
   Completer<RequestResult<AssistantHistoryPage>>? _heldHistory;
 
   /// Keeps the next page of the history back until this completes.
@@ -142,7 +145,9 @@ class _FakeBackend implements AssistantBackend {
     String actionId,
   ) async {
     ran.add(actionId);
-    return actionResult;
+    final held = heldAction;
+    heldAction = null;
+    return held?.future ?? actionResult;
   }
 
   @override
@@ -198,6 +203,48 @@ AssistantHistoryItem _item(int turnId, {String status = 'COMPLETED'}) =>
       status: status,
       parts: [TextPart('답 $turnId')],
     );
+
+/// The card an answer ends with when it waits on the user's leave.
+const _asking = ConfirmPart(
+  text: '근무표를 읽어도 될까요?\n내 근무 종류와 시간만 읽어요.',
+  actions: [
+    ConfirmAction(label: '읽어도 돼요', actionId: 'yes-0001', style: 'primary'),
+  ],
+  cancel: ConfirmAction(label: '안 할래요', actionId: 'no-0001', style: 'danger'),
+);
+
+/// A turn whose answer waits, as the history has it.
+AssistantHistoryItem _waiting(int turnId) => AssistantHistoryItem(
+  turnId: turnId,
+  clientMessageId: 'c-$turnId',
+  userText: '이번 달 나이트 몇 번이야?',
+  status: 'COMPLETED',
+  parts: const [_asking],
+  screen: 'CALENDAR',
+);
+
+AssistantHistoryPage _page(
+  List<AssistantHistoryItem> items, {
+  bool hasMore = false,
+}) => AssistantHistoryPage(
+  items: items,
+  hasMore: hasMore,
+  nextBefore: hasMore ? items.first.turnId : null,
+);
+
+RequestResult<AssistantActionResult> _answered(
+  String message, {
+  bool done = true,
+  bool resends = false,
+}) => RequestSuccess(
+  AssistantActionResult(
+    actionId: 'any',
+    done: done,
+    message: message,
+    alreadyHandled: false,
+    resendsQuestion: resends,
+  ),
+);
 
 const _calculator = {
   'v': 1,
@@ -807,6 +854,396 @@ void main() {
     expect(chat.recent, hasLength(1));
     await _settle();
     expect(signals.whereType<ToastSignal>(), isNotEmpty);
+  });
+
+  group('an answer that waits on the user', () {
+    late ChatTurn turn;
+
+    ConfirmAction yes() => _asking.actions.single;
+    ConfirmAction no() => _asking.cancel!;
+    Future<void> press(ConfirmAction action) => chat.settle(turn, 0, action);
+    ActionState? stateOf(ConfirmAction action) => chat.actions[action.actionId];
+    String textOf(ChatTurn turn) => (turn.partAt(0)! as TextPart).text;
+
+    /// The turn as the server keeps it.
+    AssistantHistoryItem kept() => AssistantHistoryItem(
+      turnId: 7,
+      clientMessageId: turn.clientMessageId,
+      userText: turn.userText,
+      status: 'COMPLETED',
+      parts: const [_asking],
+    );
+
+    /// Asks, and has the answer end with the card.
+    Future<void> ask() async {
+      chat.send('이번 달 나이트 몇 번이야?', screen: 'CALENDAR');
+      turn = chat.recent.single;
+      backend.last
+        ..add(_snapshot(7))
+        ..add(const PartEvent(0, _asking));
+      await _settle();
+      expect(turn.waiting, isFalse, reason: 'the server is not there yet');
+      backend.last.add(const DoneEvent(turnId: 7, status: 'COMPLETED'));
+      await _settle();
+      expect(turn.waiting, isTrue);
+      expect(turn.canRate, isFalse, reason: 'nothing is answered yet');
+      backend.actionResult = _answered('이제 읽을 수 있어요', resends: true);
+    }
+
+    test('goes on in its place after a yes', () async {
+      await ask();
+      final first = backend.last;
+      signals.clear();
+      await press(yes());
+      expect(backend.ran, ['yes-0001']);
+      expect(backend.last, isNot(first));
+      expect(backend.last.kind, 'ask');
+      expect(backend.last.clientMessageId, first.clientMessageId);
+      expect(turn.partAt(0), _asking, reason: 'until the answer goes on');
+      expect(stateOf(yes())?.status, ActionStatus.running);
+      expect(turn.activity, isNull, reason: 'the button says it is busy');
+      expect(chat.pinned.value, turn);
+      await _settle();
+      expect(signals.single, isA<AskedSignal>());
+
+      turn.shown.addAll(['question', 'part-0', 'done']);
+      backend.last.add(_snapshot(7));
+      await _settle();
+      expect(turn.parts, isEmpty);
+      expect(turn.activity, '생각하고 있어요');
+      expect(chat.actions, isEmpty);
+      expect(turn.shown, {'question'}, reason: 'the answer arrives anew');
+      backend.last
+        ..add(const TextDeltaEvent(0, '5번이에요'))
+        ..add(const DoneEvent(turnId: 7, status: 'COMPLETED'));
+      await _settle();
+      expect(chat.recent, [turn]);
+      expect(turn.waiting, isFalse);
+      expect(textOf(turn), '5번이에요');
+      expect(turn.canRate, isTrue);
+    });
+
+    test('ends with what the server says to a no', () async {
+      await ask();
+      backend.actionResult = _answered('알겠어요. 근무표는 읽지 않을게요.');
+      final asked = backend.calls.length;
+      await press(no());
+      expect(backend.ran, ['no-0001']);
+      expect(backend.calls, hasLength(asked), reason: 'nothing goes on');
+      expect(textOf(turn), '알겠어요. 근무표는 읽지 않을게요.');
+      expect(turn.waiting, isFalse);
+      expect(chat.actions, isEmpty);
+    });
+
+    test('takes one reply at a time, and only once it has ended', () async {
+      chat.send('이번 달 나이트 몇 번이야?');
+      turn = chat.recent.single;
+      backend.last
+        ..add(_snapshot(7))
+        ..add(const PartEvent(0, _asking));
+      await _settle();
+      await press(yes());
+      expect(backend.ran, isEmpty, reason: 'the answer has not ended');
+      backend.last.add(const DoneEvent(turnId: 7, status: 'COMPLETED'));
+      await _settle();
+
+      final held = backend.heldAction = Completer();
+      final pressed = press(yes());
+      await press(no());
+      await press(yes());
+      expect(backend.ran, ['yes-0001']);
+      held.complete(_answered('이 버튼은 이미 지났어요', done: false));
+      await pressed;
+      expect(turn.waiting, isTrue);
+      expect(stateOf(yes())?.status, ActionStatus.failed);
+      expect(stateOf(yes())?.message, '이 버튼은 이미 지났어요');
+
+      // It can be pressed again.
+      backend.actionResult = RequestFail(null);
+      await press(yes());
+      expect(backend.ran, hasLength(2));
+      expect(stateOf(yes())?.message, contains('다시 눌러'));
+    });
+
+    test('waits for the answer to another question first', () async {
+      await ask();
+      chat.send('다른 질문');
+      final other = chat.recent.last;
+      await press(yes());
+      await _settle();
+      expect(backend.ran, isEmpty);
+      expect(
+        signals.whereType<ToastSignal>().single.message,
+        AssistantChatController.busyButtonText,
+      );
+      // A no needs no answer, and goes at once.
+      backend.actionResult = _answered('알겠어요');
+      await press(no());
+      expect(textOf(turn), '알겠어요');
+      expect(chat.active.value, other);
+    });
+
+    test('keeps a yes given while another question was asked', () async {
+      await ask();
+      final held = backend.heldAction = Completer();
+      final pressed = press(yes());
+      chat.send('다른 질문');
+      final asked = backend.calls.length;
+      held.complete(_answered('이제 읽을 수 있어요', resends: true));
+      await pressed;
+      expect(backend.calls, hasLength(asked));
+      expect(turn.waiting, isTrue);
+      expect(stateOf(yes())?.message, AssistantChatController.busyButtonText);
+    });
+
+    for (final (code, message) in const [
+      ('ASSISTANT_DAILY_LIMIT', '오늘 질문을 모두 썼어요.'),
+      ('ASSISTANT_BUSY', '앞의 질문에 아직 답하고 있어요.'),
+      ('ASSISTANT_TURN_UNAVAILABLE', '답을 이어서 받을 수 없어요.'),
+    ]) {
+      test('waits again when it cannot go on: $code', () async {
+        await ask();
+        await press(yes());
+        backend.last.add(ErrorEvent(code: code, message: message));
+        await _settle();
+        expect(chat.recent, [turn]);
+        expect(chat.composer.text, isEmpty, reason: 'the question stays put');
+        expect(turn.waiting, isTrue);
+        expect(turn.error, isNull);
+        expect(chat.busy, isFalse);
+        expect(stateOf(yes())?.status, ActionStatus.failed);
+        expect(stateOf(yes())?.message, message);
+
+        final asked = backend.calls.length;
+        await press(yes());
+        expect(backend.calls, hasLength(asked + 1));
+        expect(backend.last.kind, 'ask');
+      });
+    }
+
+    test('waits again when the connection stays broken', () async {
+      await ask();
+      await press(yes());
+      final id = backend.last.clientMessageId;
+      for (var i = 0; i < 3; i++) {
+        expect((backend.last.kind, backend.last.clientMessageId), ('ask', id));
+        expect(turn.partAt(0), _asking);
+        backend.last.fail(
+          const AssistantStreamException(AssistantStreamFailure.network),
+        );
+        await _settle();
+      }
+      expect(turn.waiting, isTrue);
+      expect(stateOf(yes())?.message, contains('이어서 답하지 못했어요'));
+      expect(chat.busy, isFalse);
+    });
+
+    test('waits again when stopped before it went on', () async {
+      await ask();
+      await press(yes());
+      final reads = backend.historyReads;
+      backend.historyPages.add(RequestSuccess(_page([kept()])));
+      chat.stop();
+      await _wait(80);
+      expect(turn.waiting, isTrue);
+      expect(chat.actions, isEmpty);
+      expect(chat.busy, isFalse);
+      expect(backend.historyReads, reads + 1, reason: 'the server may be on');
+      expect(chat.recent, [turn]);
+    });
+
+    test('goes on here after a yes on another phone', () async {
+      backend.historyPages.add(RequestSuccess(_page([_waiting(7), _item(8)])));
+      await chat.opened();
+      turn = chat.recent.first;
+      expect(turn.waiting, isTrue);
+      backend.live.single.add(
+        const LiveTurn(
+          AssistantHistoryItem(
+            turnId: 7,
+            clientMessageId: 'c-7',
+            userText: '이번 달 나이트 몇 번이야?',
+            status: 'RUNNING',
+            parts: [],
+          ),
+        ),
+      );
+      await _settle();
+      expect((backend.last.kind, backend.last.turnId), ('follow', 7));
+      expect(turn.parts, isEmpty);
+      expect(turn.running, isTrue);
+      expect(chat.recent.map((t) => t.turnId), [7, 8]);
+      backend.last
+        ..add(_snapshot(7, {0: const TextPart('5번이에요')}))
+        ..add(const DoneEvent(turnId: 7, status: 'COMPLETED'));
+      await _settle();
+      expect(textOf(turn), '5번이에요');
+    });
+
+    test('leaves the button here alone once another phone replied', () async {
+      await ask();
+      backend.historyPages.add(RequestSuccess(_page([kept()])));
+      await chat.opened();
+      final held = backend.heldAction = Completer();
+      final pressed = press(yes());
+      backend.live.single.add(
+        LiveTurn(
+          AssistantHistoryItem(
+            turnId: 7,
+            clientMessageId: turn.clientMessageId,
+            userText: turn.userText,
+            status: 'RUNNING',
+            parts: const [],
+          ),
+        ),
+      );
+      await _settle();
+      final calls = backend.calls.length;
+      expect(backend.last.kind, 'follow');
+      held.complete(_answered('이제 읽을 수 있어요', resends: true));
+      await pressed;
+      expect(backend.calls, hasLength(calls), reason: 'it goes on already');
+      expect(chat.actions, isEmpty);
+    });
+
+    test('is found going on further up once the chat is joined', () async {
+      backend.historyPages
+        ..add(RequestSuccess(_page([_item(8), _item(9)], hasMore: true)))
+        ..add(RequestSuccess(_page([_waiting(7)])))
+        ..add(RequestSuccess(_page([_item(8), _item(9)], hasMore: true)));
+      await chat.opened();
+      await chat.loadOlder();
+      turn = chat.older.single;
+      expect(turn.waiting, isTrue);
+      backend.live.single.add(
+        const LiveHello(latestTurnId: 9, runningTurnId: 7),
+      );
+      await _settle();
+      expect(chat.older, [turn]);
+      expect((backend.last.kind, backend.last.turnId), ('follow', 7));
+      expect(turn.running, isTrue);
+    });
+
+    test('goes on when the history says it does', () async {
+      backend.historyPages.add(RequestSuccess(_page([_waiting(7)])));
+      await chat.ensureLoaded();
+      turn = chat.recent.single;
+      backend.historyPages.add(
+        RequestSuccess(_page([_item(7, status: 'RUNNING')])),
+      );
+      await chat.ensureLoaded(refresh: true);
+      expect((backend.last.kind, backend.last.turnId), ('follow', 7));
+      expect(turn.waiting, isFalse);
+    });
+
+    test('shows a no given on another phone', () async {
+      backend.historyPages.add(RequestSuccess(_page([_waiting(7)])));
+      await chat.opened();
+      turn = chat.recent.single;
+      backend.historyPages.add(RequestSuccess(_page([_item(7)])));
+      backend.live.single.add(const LiveHistoryChanged());
+      await _settle();
+      expect(turn.waiting, isFalse);
+      expect(textOf(turn), '답 7');
+    });
+
+    test('is read again from further up after a change', () async {
+      backend.historyPages
+        ..add(RequestSuccess(_page([_item(8), _item(9)], hasMore: true)))
+        ..add(RequestSuccess(_page([_waiting(7)])));
+      await chat.opened();
+      await chat.loadOlder();
+      expect(chat.older.single.waiting, isTrue);
+
+      // Read again without a change, what the user scrolled up to stays.
+      backend.historyPages.add(
+        RequestSuccess(_page([_item(8), _item(9)], hasMore: true)),
+      );
+      await chat.ensureLoaded(refresh: true);
+      expect(chat.older, hasLength(1));
+
+      backend.historyPages.add(
+        RequestSuccess(_page([_item(8), _item(9)], hasMore: true)),
+      );
+      backend.live.single.add(const LiveHistoryChanged());
+      await _settle();
+      expect(chat.older, isEmpty);
+      expect(chat.olderState.value, HistoryState.idle);
+      backend.historyPages.add(RequestSuccess(_page([_item(7)])));
+      await chat.loadOlder();
+      expect(chat.older.single.waiting, isFalse);
+    });
+  });
+
+  group('the conversation', () {
+    Future<void> load() async {
+      backend.historyPages.add(
+        RequestSuccess(_page([_item(1), _item(2)], hasMore: true)),
+      );
+      await chat.opened();
+    }
+
+    test('goes here when it was cleared on another phone', () async {
+      await load();
+      // One the server never took.
+      chat.send('못 보낸 질문');
+      backend.last.add(
+        const ErrorEvent(code: 'ASSISTANT_DAILY_LIMIT', message: '오늘은 다 썼어요'),
+      );
+      await _settle();
+      expect(chat.recent, hasLength(3));
+
+      // The first try to read it anew fails, and the next makes up for it.
+      backend.historyPages.add(RequestFail(null));
+      backend.live.single.add(const LiveHistoryChanged());
+      await _settle();
+      expect(chat.recent, hasLength(3));
+      backend.historyPages.add(RequestSuccess(_page(const [])));
+      await chat.ensureLoaded();
+      expect(chat.isEmpty, isTrue);
+    });
+
+    test('goes here too when that was not heard of', () async {
+      await load();
+      backend.historyPages.add(RequestSuccess(_page(const [])));
+      await chat.ensureLoaded(refresh: true);
+      expect(chat.isEmpty, isTrue);
+    });
+
+    test('keeps what the server took after an empty page was asked '
+        'for', () async {
+      final held = backend.holdHistory();
+      final loading = chat.ensureLoaded();
+      chat.send('질문');
+      backend.last
+        ..add(_snapshot(1, {0: const TextPart('답')}))
+        ..add(const DoneEvent(turnId: 1, status: 'COMPLETED'));
+      await _settle();
+      held.complete(RequestSuccess(_page(const [])));
+      await loading;
+      expect(chat.recent.single.turnId, 1);
+    });
+  });
+
+  test('a question goes once what it draws on has gone', () async {
+    final sent = Completer<void>();
+    final chat = AssistantChatController(
+      backend: backend,
+      beforeAsking: () => sent.future,
+    );
+    chat.onStart();
+    addTearDown(chat.onDelete.call);
+    chat.send('이번 달 나이트 몇 번이야?');
+    await _settle();
+    expect(backend.calls, isEmpty);
+    expect(chat.recent.single.activity, '생각하고 있어요');
+    // It goes even when that failed.
+    sent.completeError(StateError('offline'));
+    await _settle();
+    expect(backend.last.kind, 'ask');
+    backend.last.add(_snapshot(1, {0: const TextPart('5번이에요')}));
+    await _settle();
+    expect(chat.recent.single.turnId, 1);
   });
 
   group('what the user puts in a widget', () {

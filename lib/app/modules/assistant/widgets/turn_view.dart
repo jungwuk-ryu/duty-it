@@ -267,6 +267,9 @@ class _Answer extends StatelessWidget {
               ),
             ),
           );
+        case SuggestionsPart():
+          // Below the answer's own buttons, once it has ended.
+          continue;
       }
     }
 
@@ -312,7 +315,7 @@ class _Answer extends StatelessWidget {
       ),
     );
 
-    if (turn.phase == TurnPhase.finished && visible) {
+    if (turn.phase == TurnPhase.finished && visible && !turn.waiting) {
       children.add(
         Arrive(
           key: const ValueKey('done'),

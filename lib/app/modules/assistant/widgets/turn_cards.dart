@@ -133,7 +133,8 @@ class CardButton extends StatelessWidget {
 enum CardButtonTone { neutral, accent, strong }
 
 /// A question the assistant asks before changing something, such as before
-/// removing bookmarks, with the buttons that answer it.
+/// removing bookmarks, or before it goes on with its answer, with the
+/// buttons that reply to it.
 class ConfirmCard extends StatelessWidget {
   const ConfirmCard({
     super.key,
@@ -150,19 +151,32 @@ class ConfirmCard extends StatelessWidget {
 
   static const _kept = 'kept';
 
+  void _reply(ConfirmAction action) => unawaited(
+    part.holdsAnswer
+        ? chat.settle(turn, slot, action)
+        : chat.runAction(action.actionId),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
+    final holds = part.holdsAnswer;
     return AssistantCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            child: Text(
-              part.text,
-              style: TextStyle(fontSize: 15, height: 1.6, color: colors.text),
-            ),
+            child: holds
+                ? _Asked(part.text)
+                : Text(
+                    part.text,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.6,
+                      color: colors.text,
+                    ),
+                  ),
           ),
           Container(height: 1, color: colors.hairline),
           Padding(
@@ -172,15 +186,22 @@ class ConfirmCard extends StatelessWidget {
                 for (final action in part.actions)
                   chat.actions[action.actionId],
               ];
+              final declining = switch (part.cancel) {
+                final cancel? => chat.actions[cancel.actionId],
+                null => null,
+              };
               final done = states.indexWhere(
                 (state) => state?.status == ActionStatus.done,
               );
-              final running = states.any(
-                (state) => state?.status == ActionStatus.running,
-              );
-              final failed = states.whereType<ActionState>().where(
-                (state) => state.status == ActionStatus.failed,
-              );
+              final running = [
+                ...states,
+                declining,
+              ].any((state) => state?.status == ActionStatus.running);
+              final failed = [...states, declining]
+                  .whereType<ActionState>()
+                  .where((state) => state.status == ActionStatus.failed);
+              // The server takes a reply once the answer has come that far.
+              final canReply = !running && (!holds || turn.waiting);
               Widget body;
               if (done >= 0) {
                 body = _Settled(
@@ -219,22 +240,31 @@ class ConfirmCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: CardButton(
-                            label: '취소',
-                            onPressed: running
-                                ? null
-                                : () {
-                                    turn.partState[slot] = _kept;
-                                    chat.actions.refresh();
-                                  },
-                          ),
+                          child: switch (part.cancel) {
+                            final cancel? => CardButton(
+                              label: cancel.label,
+                              busy: declining?.status == ActionStatus.running,
+                              onPressed: canReply ? () => _reply(cancel) : null,
+                            ),
+                            null => CardButton(
+                              label: '취소',
+                              onPressed: canReply
+                                  ? () {
+                                      turn.partState[slot] = _kept;
+                                      chat.actions.refresh();
+                                    }
+                                  : null,
+                            ),
+                          },
                         ),
                         for (final (index, action) in part.actions.indexed) ...[
                           const SizedBox(width: 8),
                           Expanded(
                             child: CardButton(
                               label:
-                                  states[index]?.status == ActionStatus.running
+                                  states[index]?.status ==
+                                          ActionStatus.running &&
+                                      !holds
                                   ? '${action.label} 중'
                                   : action.label,
                               tone:
@@ -244,11 +274,7 @@ class ConfirmCard extends StatelessWidget {
                                   : CardButtonTone.neutral,
                               busy:
                                   states[index]?.status == ActionStatus.running,
-                              onPressed: running
-                                  ? null
-                                  : () => unawaited(
-                                      chat.runAction(action.actionId),
-                                    ),
+                              onPressed: canReply ? () => _reply(action) : null,
                             ),
                           ),
                         ],
@@ -276,6 +302,48 @@ class ConfirmCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What the assistant asks before it goes on, over what that means.
+class _Asked extends StatelessWidget {
+  const _Asked(this.text);
+
+  /// The question, and what there is to know about it from the second line.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AssistantColors.of(context);
+    final [question, ...rest] = text.trim().split('\n');
+    final note = rest.join('\n').trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppUtils.keepWords(question),
+          semanticsLabel: question,
+          style: TextStyle(
+            fontSize: 16,
+            height: 1.45,
+            fontWeight: FontWeight.w700,
+            color: colors.text,
+          ),
+        ),
+        if (note.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            AppUtils.keepWords(note),
+            semanticsLabel: note,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.55,
+              color: colors.secondary,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

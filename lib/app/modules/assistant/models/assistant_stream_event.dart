@@ -48,7 +48,7 @@ sealed class AssistantStreamEvent {
         final text = asText(json['text']);
         if (part == null || text == null) return null;
         return TextReplaceEvent(part, text);
-      case 'widget' || 'confirm' || 'notice':
+      case 'widget' || 'confirm' || 'notice' || 'suggestions':
         final parsed = TurnPart.fromJson({...json, 'type': message.event});
         if (part == null || parsed == null) return null;
         return PartEvent(part, parsed);
@@ -116,7 +116,7 @@ final class TextReplaceEvent extends AssistantStreamEvent {
   final String text;
 }
 
-/// A widget, a confirmation or a notice in its slot.
+/// A widget, a confirmation, a notice or what to ask next, in its slot.
 final class PartEvent extends AssistantStreamEvent {
   const PartEvent(this.part, this.value);
 
