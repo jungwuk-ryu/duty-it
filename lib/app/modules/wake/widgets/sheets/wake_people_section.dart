@@ -32,11 +32,11 @@ class WakePeopleSection extends StatelessWidget {
       if (!help.isOffered.value) return const SizedBox.shrink();
       final settings = store.wake.value;
       final isSignedIn = help.isSignedIn.value;
+      final mates = isSignedIn && settings.wakesTogether ? _mates(help) : null;
       return Padding(
         padding: const EdgeInsets.only(top: 22),
         child: FilterSection(
           title: '사람과 같이',
-          note: isSignedIn && settings.wakesTogether ? _mates(help) : null,
           child: SettingsCard(
             child: Column(
               children: [
@@ -44,7 +44,9 @@ class WakePeopleSection extends StatelessWidget {
                   SettingsToggleTile(
                     icon: Icons.group_outlined,
                     title: '같이 일어나기',
-                    subtitle: '같은 근무인 사람끼리 일어났는지만 보여요',
+                    subtitle: mates == null
+                        ? '같은 근무끼리 일어났는지만 보여요'
+                        : '$mates.\n일어났는지만 서로 보여요',
                     checked: settings.wakesTogether,
                     onToggle: () async => store.saveWake(
                       settings.copyWith(wakesTogether: !settings.wakesTogether),

@@ -230,7 +230,10 @@ void main() {
         WakeMissionSheet.show,
         before: sameDuties,
       );
-      expect(findText('9일 데이는 김서연 · 최유나님과 같아요'), findsOneWidget);
+      expect(
+        findText('9일 데이는 김서연 · 최유나님과 같아요.\n일어났는지만 서로 보여요'),
+        findsOneWidget,
+      );
       expect(findText('10분 동안 답이 없으면 전화를 부탁해요'), findsOneWidget);
       await _tap(tester, row('깨워 줄 사람'));
       await _tap(
@@ -249,8 +252,7 @@ void main() {
 
       await _tap(tester, row('같이 일어나기'));
       expect(space.duty.store.wake.value.wakesTogether, isFalse);
-      // Nobody is told of then.
-      expect(findTextContaining('같아요'), findsNothing);
+      expect(findText('같은 근무끼리 일어났는지만 보여요'), findsOneWidget);
       await closeFriends(tester);
     });
 
