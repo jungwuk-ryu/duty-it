@@ -50,6 +50,8 @@ class _FakeBackend implements AssistantBackend {
 
   /// Answers the next button once completed.
   Completer<RequestResult<AssistantActionResult>>? heldAction;
+  RequestResult<bool> clearResult = RequestSuccess(true);
+  int clears = 0;
   Completer<RequestResult<AssistantHistoryPage>>? _heldHistory;
 
   /// Keeps the next page of the history back until this completes.
@@ -149,6 +151,16 @@ class _FakeBackend implements AssistantBackend {
     heldAction = null;
     return held?.future ?? actionResult;
   }
+
+  @override
+  Future<RequestResult<bool>> clearHistory() async {
+    clears++;
+    return clearResult;
+  }
+
+  @override
+  Future<RequestResult<bool>> setDutyAccess(bool allowed) =>
+      throw UnimplementedError();
 
   @override
   Future<RequestResult<AssistantStatus>> status({
@@ -1182,6 +1194,75 @@ void main() {
       );
       await chat.opened();
     }
+
+    test('is cleared here at once', () async {
+      await load();
+      chat.pin(chat.recent.last);
+      expect(await chat.clear(), ClearOutcome.cleared);
+      expect(backend.clears, 1);
+      expect(chat.isEmpty, isTrue);
+      expect(chat.pinned.value, isNull);
+      expect(chat.historyState.value, HistoryState.ready);
+      expect(chat.olderState.value, HistoryState.end);
+      await chat.loadOlder();
+      expect(backend.historyBefore, [null], reason: 'nothing further up');
+
+      // What is asked next stays, whatever the next page says.
+      chat.send('새 질문');
+      backend.last
+        ..add(_snapshot(3, {0: const TextPart('답')}))
+        ..add(const DoneEvent(turnId: 3, status: 'COMPLETED'));
+      await _settle();
+      final asked = chat.recent.single;
+      backend.historyPages.add(
+        RequestSuccess(
+          _page([
+            AssistantHistoryItem(
+              turnId: 3,
+              clientMessageId: asked.clientMessageId,
+              userText: '새 질문',
+              status: 'COMPLETED',
+              parts: const [TextPart('답')],
+            ),
+          ]),
+        ),
+      );
+      await chat.ensureLoaded();
+      expect(chat.recent, [asked]);
+    });
+
+    test('is not brought back by a page from before', () async {
+      await load();
+      final held = backend.holdHistory();
+      final loading = chat.ensureLoaded(refresh: true);
+      await chat.clear();
+      held.complete(RequestSuccess(_page([_item(1), _item(2)])));
+      await loading;
+      expect(chat.isEmpty, isTrue);
+      final reads = backend.historyReads;
+      await chat.ensureLoaded();
+      expect(backend.historyReads, reads + 1, reason: 'still to be read');
+    });
+
+    test('stays while an answer is being written', () async {
+      await load();
+      chat.send('질문');
+      expect(await chat.clear(), ClearOutcome.busy);
+      expect(backend.clears, 0);
+      expect(chat.recent, hasLength(3));
+    });
+
+    test('stays when the server does not clear it', () async {
+      await load();
+      backend.clearResult = RequestFail(null);
+      expect(await chat.clear(), ClearOutcome.failed);
+      // Another phone's answer is being written.
+      backend.clearResult = RequestFail(
+        const Response(statusCode: 409, bodyString: '{}'),
+      );
+      expect(await chat.clear(), ClearOutcome.busy);
+      expect(chat.recent, hasLength(2));
+    });
 
     test('goes here when it was cleared on another phone', () async {
       await load();

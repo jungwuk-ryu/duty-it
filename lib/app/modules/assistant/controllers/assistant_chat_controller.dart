@@ -37,9 +37,12 @@ final class ArrivedSignal extends ChatSignal {
 
 /// A short note, such as why a question could not be sent.
 final class ToastSignal extends ChatSignal {
-  const ToastSignal(this.message);
+  const ToastSignal(this.message, {this.done = false});
 
   final String message;
+
+  /// It confirms a change, rather than telling of a problem.
+  final bool done;
 }
 
 enum ActionStatus { running, done, failed }
@@ -51,6 +54,9 @@ class ActionState {
   final ActionStatus status;
   final String? message;
 }
+
+/// How clearing the conversation went. An answer being written holds it back.
+enum ClearOutcome { cleared, busy, failed }
 
 /// What the server changed for the user while answering or on a button, for
 /// the app's own lists to catch up on.
@@ -274,8 +280,8 @@ class AssistantChatController extends GetxController
     super.onClose();
   }
 
-  void _toast(String message) {
-    if (!_signals.isClosed) _signals.add(ToastSignal(message));
+  void _toast(String message, {bool done = false}) {
+    if (!_signals.isClosed) _signals.add(ToastSignal(message, done: done));
   }
 
   Future<RequestResult<T>> _guard<T>(
@@ -363,6 +369,33 @@ class AssistantChatController extends GetxController
       .map((turn) => turn.turnId)
       .nonNulls
       .fold(null, (newest, id) => max(newest ?? id, id));
+
+  /// Has the server forget the conversation, and this app with it.
+  Future<ClearOutcome> clear() async {
+    if (busy) return ClearOutcome.busy;
+    final result = await _guard(backend.clearHistory);
+    if (isClosed) return ClearOutcome.failed;
+    if (result case RequestFail(:final response)) {
+      return response?.statusCode == 409
+          ? ClearOutcome.busy
+          : ClearOutcome.failed;
+    }
+    // A page on its way may be from before.
+    _changes++;
+    // Asked while the server cleared the rest: it stays.
+    recent.removeWhere((turn) => !turn.running);
+    older.clear();
+    actions.clear();
+    if (pinned.value case final turn? when !recent.contains(turn)) {
+      pinned.value = null;
+    }
+    _hasMore = false;
+    _nextBefore = null;
+    historyState.value = HistoryState.ready;
+    olderState.value = HistoryState.end;
+    _toast('대화를 지웠어요', done: true);
+    return ClearOutcome.cleared;
+  }
 
   /// Puts the latest page in place of what was shown, keeping the turns this
   /// app already has (and their state) and those the page does not have yet.

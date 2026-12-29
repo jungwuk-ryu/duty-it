@@ -192,8 +192,8 @@ class _AssistantViewState extends State<AssistantView> {
           _chat?.pin(turn);
           unawaited(_revealLatest());
         }
-      case ToastSignal(:final message):
-        _showToast(message);
+      case ToastSignal(:final message, :final done):
+        _showToast(message, done: done);
     }
   }
 

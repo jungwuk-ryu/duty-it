@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_memory_controller.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
@@ -39,6 +40,9 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
   final _toastKey = GlobalKey<ChatToastHostState>();
   StreamSubscription<MemoryNotice>? _notices;
   Worker? _accountWorker;
+
+  /// The server is about to forget the conversation.
+  bool _isForgetting = false;
 
   @override
   void initState() {
@@ -90,6 +94,49 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     if (clear && mounted) unawaited(_memory.clearAll());
   }
 
+  Future<void> _setDutyAccess(bool isAllowed) async {
+    final isTaken = await _service.setDutyAccess(isAllowed);
+    if (!mounted) return;
+    _toastKey.currentState?.show(
+      !isTaken
+          ? '근무표 읽기를 바꾸지 못했어요. 다시 시도해 주세요.'
+          : isAllowed
+          ? '이제 근무표를 읽고 답해요'
+          : '이제 근무표를 읽지 않아요',
+      done: isTaken,
+    );
+  }
+
+  Future<void> _forgetConversation() async {
+    final chat = _service.chat;
+    if (chat == null) return;
+    if (chat.isEmpty && chat.historyState.value == HistoryState.ready) {
+      _toastKey.currentState?.show('아직 나눈 대화가 없어요');
+      return;
+    }
+    final isSure = await showAssistantConfirm(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: '대화를 모두 지울까요?',
+      message: '지운 대화는 되돌릴 수 없어요. 기억은 그대로 남아요.',
+      confirmLabel: '모두 지우기',
+    );
+    if (!isSure || !mounted) return;
+    setState(() => _isForgetting = true);
+    final outcome = await chat.clear();
+    if (!mounted) return;
+    setState(() => _isForgetting = false);
+    switch (outcome) {
+      case ClearOutcome.cleared:
+        // The empty chat below says so.
+        unawaited(Navigator.of(context).maybePop());
+      case ClearOutcome.busy:
+        _toastKey.currentState?.show('답을 쓰는 중이에요. 답이 끝나면 지울 수 있어요.');
+      case ClearOutcome.failed:
+        _toastKey.currentState?.show('대화를 지우지 못했어요. 다시 시도해 주세요.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -107,9 +154,30 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
             ),
             Arrive(
               delay: const Duration(milliseconds: 300),
-              child: _UseCard(memory: _memory),
+              child: _UseCard(
+                memory: _memory,
+                service: _service,
+                onDutyAccess: _setDutyAccess,
+              ),
             ),
             _MemoryList(memory: _memory, onClearAll: _confirmClear),
+            // Servers that can read a roster can forget a conversation, too.
+            Obx(
+              () => _service.status.value?.dutyAccess == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: SettingsGroup(
+                        title: '대화',
+                        children: [
+                          _ForgetTile(
+                            isBusy: _isForgetting,
+                            onTap: _forgetConversation,
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
             const SizedBox(height: 16),
             const Arrive(
               delay: Duration(milliseconds: 560),
@@ -361,12 +429,18 @@ class _QuotaCard extends StatelessWidget {
   }
 }
 
-/// Whether the assistant uses what it remembers, with a note while it does
-/// not.
+/// What the assistant may use for its answers: what it remembers, with a note
+/// while it does not, and the roster.
 class _UseCard extends StatelessWidget {
-  const _UseCard({required this.memory});
+  const _UseCard({
+    required this.memory,
+    required this.service,
+    required this.onDutyAccess,
+  });
 
   final AssistantMemoryController memory;
+  final AssistantService service;
+  final Future<void> Function(bool isAllowed) onDutyAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -374,20 +448,34 @@ class _UseCard extends StatelessWidget {
       final on = memory.enabled.value;
       final ready = memory.load.value == MemoryLoad.ready;
       final kept = memory.shown.isNotEmpty;
+      final readsDuties = service.status.value?.dutyAccess ?? false;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SettingsCard(
-            child: SettingsToggleTile(
-              icon: Icons.psychology_outlined,
-              title: '기억 사용',
-              subtitle: on
-                  ? '대화에서 알게 된 내용을 기억해 답에 써요'
-                  : '새로 기억하지 않고, 있는 기억도 답에 쓰지 않아요',
-              checked: on,
-              enabled: ready,
-              onToggle: () => memory.setEnabled(!memory.enabled.value),
-            ),
+          SettingsGroup(
+            children: [
+              SettingsToggleTile(
+                icon: Icons.psychology_outlined,
+                title: '기억 사용',
+                subtitle: on
+                    ? '대화에서 알게 된 내용을 기억해 답에 써요'
+                    : '새로 기억하지 않고, 있는 기억도 답에 쓰지 않아요',
+                checked: on,
+                enabled: ready,
+                onToggle: () => memory.setEnabled(!memory.enabled.value),
+              ),
+              // One can always take the leave back, whoever one is by now.
+              if (readsDuties || service.canAskAboutDuties)
+                SettingsToggleTile(
+                  icon: Icons.calendar_month_outlined,
+                  title: '근무표 읽기',
+                  subtitle: readsDuties
+                      ? '내 근무 종류와 시간만 읽어요. 친구 근무와 일지, 급여는 보내지 않아요'
+                      : '근무에 대해 물으면, 읽어도 되는지 먼저 물어봐요',
+                  checked: readsDuties,
+                  onToggle: () => onDutyAccess(!readsDuties),
+                ),
+            ],
           ),
           _Reveal(
             open: ready && !on,
@@ -420,6 +508,32 @@ class _UseCard extends StatelessWidget {
       );
     });
   }
+}
+
+/// Has the conversation forgotten.
+class _ForgetTile extends StatelessWidget {
+  const _ForgetTile({required this.isBusy, required this.onTap});
+
+  final bool isBusy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SettingsTile(
+    icon: Icons.delete_outline_rounded,
+    title: '대화 지우기',
+    subtitle: '기억과 설정은 그대로 남아요',
+    enabled: !isBusy,
+    onTap: onTap,
+    trailing: isBusy
+        ? SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AssistantColors.of(context).icon,
+            ),
+          )
+        : null,
+  );
 }
 
 /// A short note in a tinted box.

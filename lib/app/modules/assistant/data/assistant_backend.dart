@@ -14,6 +14,10 @@ abstract interface class AssistantBackend {
     int size = 20,
   });
 
+  /// Has the server forget the conversation. What it remembers about the
+  /// user stays.
+  Future<RequestResult<bool>> clearHistory();
+
   Stream<AssistantStreamEvent> ask({
     required String clientMessageId,
     required String text,
@@ -64,6 +68,9 @@ abstract interface class AssistantBackend {
   Future<RequestResult<bool>> deleteAllMemories();
 
   Future<RequestResult<bool>> setMemoryEnabled(bool enabled);
+
+  /// Lets the assistant read the user's roster, or no more.
+  Future<RequestResult<bool>> setDutyAccess(bool allowed);
 }
 
 /// The assistant on this app's server.
@@ -93,6 +100,9 @@ class ApiAssistantBackend implements AssistantBackend {
     int? before,
     int size = 20,
   }) => _api.getAssistantHistory(before: before, size: size);
+
+  @override
+  Future<RequestResult<bool>> clearHistory() => _api.clearAssistantHistory();
 
   @override
   Stream<AssistantStreamEvent> ask({
@@ -173,4 +183,8 @@ class ApiAssistantBackend implements AssistantBackend {
   @override
   Future<RequestResult<bool>> setMemoryEnabled(bool enabled) =>
       _api.setAssistantMemoryEnabled(enabled);
+
+  @override
+  Future<RequestResult<bool>> setDutyAccess(bool allowed) =>
+      _api.setAssistantDutyAccess(allowed);
 }

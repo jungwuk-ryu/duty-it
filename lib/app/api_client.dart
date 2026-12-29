@@ -1500,6 +1500,10 @@ class ApiClient extends GetConnect {
     },
   );
 
+  /// AI 비서 대화 지우기 (/assistant/messages) - DELETE (204)
+  Future<RequestResult<bool>> clearAssistantHistory() =>
+      _send(() => delete('/v1/assistant/messages'), map: _noContent);
+
   /// AI 비서 답 멈추기 (/assistant/turns/{turnId}/cancel) - POST
   Future<RequestResult<bool>> cancelAssistantTurn(int turnId) => _send(
     () => post('/v1/assistant/turns/$turnId/cancel', null),
@@ -1576,6 +1580,12 @@ class ApiClient extends GetConnect {
   /// AI 비서 기억 켜기·끄기 (/assistant/memories/settings) - PUT (204)
   Future<RequestResult<bool>> setAssistantMemoryEnabled(bool enabled) => _send(
     () => put('/v1/assistant/memories/settings', {'enabled': enabled}),
+    map: _noContent,
+  );
+
+  /// AI 비서가 근무표를 읽게 두기·막기 (/assistant/duty-access) - PUT (204)
+  Future<RequestResult<bool>> setAssistantDutyAccess(bool allowed) => _send(
+    () => put('/v1/assistant/duty-access', {'allowed': allowed}),
     map: _noContent,
   );
 
