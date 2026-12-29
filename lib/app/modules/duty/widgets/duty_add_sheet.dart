@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
@@ -9,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
@@ -56,6 +59,10 @@ class DutyAddSheet extends StatelessWidget {
 
     return Obx(() {
       final commute = Get.find<DutyStore>().timing.value.knowsCommute;
+      final diary = DiaryBook.current;
+      final lastDuty = diary?.role == DiaryRole.nurse
+          ? diary?.lastDuty(now)
+          : null;
       return ConditionSheet(
         title: '무엇을 할까요?',
         children: [
@@ -87,6 +94,18 @@ class DutyAddSheet extends StatelessWidget {
                   '캡처 몇 장으로 지난달까지 한 번에',
                   () => unawaited(bringInDuties()),
                 ),
+                if (lastDuty != null)
+                  row(
+                    Icons.edit_outlined,
+                    '근무 일지 쓰기',
+                    '한 줄이면 충분해요',
+                    () => unawaited(
+                      DiaryPageSheet.show(page, (
+                        role: DiaryRole.nurse,
+                        day: lastDuty.day,
+                      )),
+                    ),
+                  ),
                 row(
                   Icons.favorite_border_rounded,
                   '${next.month}월 희망 오프 고르기',

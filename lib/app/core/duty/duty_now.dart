@@ -37,6 +37,9 @@ enum DutyHint {
 
   /// Asks whether there was time to eat.
   logMeal,
+
+  /// Offers a page of the diary for the duty that is over.
+  diary,
 }
 
 /// A line on the card: what it is about and what it says. [done] is said of
@@ -62,11 +65,14 @@ class DutyNow {
     required this.endedJustNow,
   });
 
+  /// With [wroteOn], which tells whether there is a page for the duty of a day,
+  /// the card asks for one.
   factory DutyNow.at(
     DateTime now,
     DutyRoster roster, {
     DutyTiming timing = const DutyTiming(),
-  }) => _DutyNowReader(now, roster, timing).read();
+    bool Function(DateTime day)? wroteOn,
+  }) => _DutyNowReader(now, roster, timing, wroteOn).read();
 
   final DutyMoment moment;
 
@@ -130,11 +136,12 @@ class DutyNow {
 }
 
 class _DutyNowReader {
-  _DutyNowReader(this.now, this.roster, this.timing);
+  _DutyNowReader(this.now, this.roster, this.timing, this.wroteOn);
 
   final DateTime now;
   final DutyRoster roster;
   final DutyTiming timing;
+  final bool Function(DateTime day)? wroteOn;
 
   late final DateTime today = AppUtils.calendarDay(now);
   late final DutyShift? current = roster.shiftAt(now);
@@ -301,6 +308,25 @@ class _DutyNowReader {
     ];
   }
 
+  /// Offers to write about the duty that just ended, or about today's for as
+  /// long as nothing is written.
+  List<DutyHintLine> _diaryHint() {
+    final wroteOn = this.wroteOn;
+    final shift = endedJustNow ?? (current == null ? previous : null);
+    if (wroteOn == null || shift == null) return const [];
+    final isWritten = wroteOn(shift.day);
+    if (endedJustNow == null && (isWritten || shift.day != today)) {
+      return const [];
+    }
+    return [
+      (
+        hint: DutyHint.diary,
+        text: isWritten ? '일지 이어 쓰기' : '일지 한 줄',
+        done: isWritten,
+      ),
+    ];
+  }
+
   DutyNow _sleeping(DutyShift night) {
     final sleep = timing.sleepAfter(night);
     final justEnded = endedJustNow != null;
@@ -316,7 +342,7 @@ class _DutyNowReader {
       shortDetail: _nextWords ?? '다음 근무 미정',
       countdownLabel: next == null ? null : '다음 근무까지',
       countdownTo: next?.start,
-      hints: _leavingHints(),
+      hints: [..._leavingHints(), ..._diaryHint()],
     );
   }
 
@@ -340,6 +366,7 @@ class _DutyNowReader {
         if (endedJustNow case final ended?
             when roster.dayOf(ended.day).overtimeMinutes == null)
           ..._leavingHints(),
+        if (endedJustNow != null) ..._diaryHint(),
         ..._readyHints(shift),
       ],
     );
@@ -443,7 +470,7 @@ class _DutyNowReader {
       shortDetail: _nextWords ?? '다음 근무 미정',
       countdownLabel: next == null ? null : '다음 근무까지',
       countdownTo: next?.start,
-      hints: _leavingHints(),
+      hints: [..._leavingHints(), ..._diaryHint()],
     );
   }
 }

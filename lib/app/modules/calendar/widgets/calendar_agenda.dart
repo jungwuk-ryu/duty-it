@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
+import 'package:duty_it/app/modules/diary/widgets/practice_diary.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_section.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
@@ -119,6 +120,12 @@ class CalendarAgenda extends StatelessWidget {
             const SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: _padding - 16),
               sliver: SliverToBoxAdapter(child: WaitingSection()),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: _padding - 16),
+              sliver: SliverToBoxAdapter(
+                child: PracticeDiary(day: () => controller.selectedDay),
+              ),
             ),
             SliverPadding(padding: EdgeInsets.only(top: 24 + bottomInset)),
           ],

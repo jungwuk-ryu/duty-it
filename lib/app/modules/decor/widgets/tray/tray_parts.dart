@@ -182,9 +182,17 @@ class TrayNote extends StatelessWidget {
 
 /// Something small to do with what is chosen.
 class TrayAction extends StatelessWidget {
-  const TrayAction({super.key, required this.label, required this.onTap});
+  const TrayAction({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.spoken,
+  });
 
   final String label;
+
+  /// Said in place of the [label], where that leaves open what it is about.
+  final String? spoken;
 
   /// Null while it cannot be done.
   final VoidCallback? onTap;
@@ -208,7 +216,7 @@ class TrayAction extends StatelessWidget {
         height: 1.3,
       ),
     ),
-    child: Text(label),
+    child: Text(label, semanticsLabel: spoken),
   );
 }
 

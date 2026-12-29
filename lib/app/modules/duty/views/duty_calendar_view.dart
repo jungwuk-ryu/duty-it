@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_now.dart';
 import 'package:duty_it/app/core/duty/duty_ribbon.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
@@ -9,6 +10,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_calendar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
@@ -19,6 +21,7 @@ import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
+import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -166,6 +169,15 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     switch (hint) {
       case DutyHint.setCommute:
         unawaited(DutyTimingSheet.show(context));
+      case DutyHint.diary:
+        if (DiaryBook.current?.lastDuty(now) case final duty?) {
+          unawaited(
+            DiaryPageSheet.show(context, (
+              role: DiaryRole.nurse,
+              day: duty.day,
+            )),
+          );
+        }
       case DutyHint.logLeaving when shift != null:
         final written = _store.roster.value.dayOf(shift.day).overtimeMinutes;
         final late = now.difference(shift.end).inMinutes;
@@ -189,7 +201,15 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     builder: (context, now) => Obx(() {
       final roster = _store.roster.value;
       final timing = _store.timing.value;
-      final state = DutyNow.at(now, roster, timing: timing);
+      final diary = DiaryBook.current;
+      final state = DutyNow.at(
+        now,
+        roster,
+        timing: timing,
+        wroteOn: diary?.role == DiaryRole.nurse
+            ? (day) => diary?.find((role: DiaryRole.nurse, day: day)) != null
+            : null,
+      );
       final isWorkedOn =
           _space.isPainting.value || (decorating?.isOn.value ?? false);
       final folded = _store.cardFolded.value;

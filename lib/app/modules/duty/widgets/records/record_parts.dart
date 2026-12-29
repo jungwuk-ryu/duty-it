@@ -468,25 +468,47 @@ class RecordBasis extends StatelessWidget {
             ],
           ),
         ),
-        TextButton(
-          onPressed: onTap,
-          style: TextButton.styleFrom(
-            backgroundColor: colors.surface,
-            foregroundColor: colors.text,
-            side: BorderSide(color: colors.border),
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: const StadiumBorder(),
-            textStyle: const TextStyle(
-              // A button's own style replaces the theme's font.
-              fontFamily: FontFamily.pretendard,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          child: Text(action),
-        ),
+        RecordButton(label: action, onTap: onTap),
       ],
+    );
+  }
+}
+
+/// A button at the end of a line on a card.
+class RecordButton extends StatelessWidget {
+  const RecordButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.spoken,
+  });
+
+  final String label;
+
+  /// Said in place of the [label], where that leaves open what it is about.
+  final String? spoken;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        backgroundColor: colors.surface,
+        foregroundColor: colors.text,
+        side: BorderSide(color: colors.border),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(
+          // A button's own style replaces the theme's font.
+          fontFamily: FontFamily.pretendard,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      child: Text(label, semanticsLabel: spoken),
     );
   }
 }

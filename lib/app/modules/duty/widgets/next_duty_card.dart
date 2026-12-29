@@ -409,9 +409,10 @@ class _OpenCard extends StatelessWidget {
     final state = card.state;
     final minutes = state.minutesLeft(card.now);
     final quiet = sky.ink.withValues(alpha: .86);
-    final hints = state.hints
-        .take(state.moment == DutyMoment.sleeping ? 4 : 3)
-        .toList();
+    // Right after a duty there is more to do than at any other time.
+    final asks =
+        state.moment == DutyMoment.sleeping || state.endedJustNow != null;
+    final hints = state.hints.take(asks ? 4 : 3).toList();
     final words = Padding(
       padding: const EdgeInsets.symmetric(horizontal: _inset),
       child: Column(
@@ -681,11 +682,18 @@ class _HintChip extends StatelessWidget {
     DutyHint.holidayPay => Icons.star_rounded,
     DutyHint.logLeaving => Icons.check_rounded,
     DutyHint.logMeal => Icons.restaurant_rounded,
+    DutyHint.diary => Icons.edit_outlined,
+  };
+
+  /// Whether it opens something, rather than being on or off.
+  bool get _opens => switch (hint.hint) {
+    DutyHint.setCommute || DutyHint.diary => true,
+    _ => false,
   };
 
   bool get _acts => switch (hint.hint) {
-    DutyHint.setCommute || DutyHint.logLeaving || DutyHint.logMeal => true,
-    _ => false,
+    DutyHint.logLeaving || DutyHint.logMeal => true,
+    _ => _opens,
   };
 
   /// Asked for right after a shift, and the first thing to do then.
@@ -709,7 +717,7 @@ class _HintChip extends StatelessWidget {
           Icon(
             _icon(hint.hint),
             size: 16,
-            color: hint.done && _acts ? sky.done : ink,
+            color: hint.done && _acts && !_opens ? sky.done : ink,
           ),
           Text(
             hint.text,
@@ -726,7 +734,7 @@ class _HintChip extends StatelessWidget {
     if (!_acts) return Opacity(opacity: past ? .7 : 1, child: chip);
     return Semantics(
       button: true,
-      toggled: hint.hint == DutyHint.setCommute ? null : hint.done,
+      toggled: _opens ? null : hint.done,
       enabled: true,
       child: InkWell(
         onTap: onTap,

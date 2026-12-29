@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_month.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
@@ -139,12 +140,14 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
           note: '근무표를 넣으면 한 달 리듬과 쉬는 날, 회복 시간을 돌아볼 수 있어요',
           child: MonthFillers(isAhead: month.isAfter(today), onPaint: _fill),
         ),
+        DiaryMonth(month: month, now: now),
       ];
     }
     return [
       MonthRhythm(month: month, today: today),
       MonthRest(month: month),
       RestGuard(month: month, now: now),
+      DiaryMonth(month: month, now: now),
       ExportCard(from: month, to: DateTime.utc(month.year, month.month + 1, 0)),
     ];
   }

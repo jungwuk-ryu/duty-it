@@ -70,6 +70,44 @@ void main() {
     });
   });
 
+  group('the diary', () {
+    DutyNow after(String time, {Set<String> written = const {}}) => DutyNow.at(
+      dutyTime(time),
+      _roster,
+      timing: _known,
+      wroteOn: (day) => written.any((iso) => dutyDate(iso) == day),
+    );
+    Iterable<String> asked(DutyNow now) => [
+      for (final line in now.hints)
+        if (line.hint == DutyHint.diary) line.text,
+    ];
+
+    test('has a line to add once a duty is over', () {
+      expect(asked(after('2026-12-10 07:30')), ['일지 한 줄']);
+      expect(asked(after('2026-12-10 07:30', written: {'2026-12-09'})), [
+        '일지 이어 쓰기',
+      ]);
+      // It comes after what is only asked for right after the duty.
+      expect(after('2026-12-10 07:30').texts.last, '일지 한 줄');
+      expect(asked(after('2026-12-09 23:30')), isEmpty);
+    });
+
+    test('is asked for while there is none for the duty of the day', () {
+      expect(asked(after('2026-12-15 18:00')), ['일지 한 줄']);
+      expect(
+        asked(after('2026-12-15 18:00', written: {'2026-12-15'})),
+        isEmpty,
+      );
+      expect(asked(after('2026-12-16 09:00')), isEmpty);
+      // Asleep after a night, nobody is asked for anything.
+      expect(asked(after('2026-12-10 12:00')), isEmpty);
+    });
+
+    test('is not asked for where there is none', () {
+      expect(asked(_at('2026-12-10 07:30')), isEmpty);
+    });
+  });
+
   group('after a night', () {
     test('asks for the time of leaving, then lets one sleep', () {
       final leaving = _at('2026-12-10 07:40');
