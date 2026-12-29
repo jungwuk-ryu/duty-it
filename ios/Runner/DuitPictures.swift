@@ -38,6 +38,8 @@ final class DuitPictures: NSObject {
       result(nil)
     case "readText":
       look(at: call.arguments, result) { DuitText.lines(on: $0)?.map(\.value) }
+    case "canFindThings":
+      result(DuitThings.canFind)
     case "findThings":
       look(at: call.arguments, result) { DuitThings.find(on: $0)?.map(\.value) }
     case "isPaper":
@@ -185,6 +187,16 @@ enum DuitThings {
     let names: [String]
 
     var value: [String: Any] { ["mask": FlutterStandardTypedData(bytes: mask), "names": names] }
+  }
+
+  /// The simulator has the request, but not what answers it.
+  static var canFind: Bool {
+    #if targetEnvironment(simulator)
+      return false
+    #else
+      if #available(iOS 17.0, *) { return true }
+      return false
+    #endif
   }
 
   /// More would only be specks.

@@ -1,18 +1,8 @@
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
+import 'package:duty_it/app/core/pictures/thing_choice.dart';
 import 'package:duty_it/app/core/pictures/thing_names.dart';
 import 'package:flutter/services.dart';
-
-/// Something the phone found on a photo.
-class FoundThing {
-  const FoundThing(this.mask, {this.name});
-
-  final CutMask mask;
-
-  /// What it may be. Null where the phone does not know, or we have no word
-  /// for it.
-  final String? name;
-}
 
 /// Has the phone look at a photo. It does that by itself: the photo is sent
 /// nowhere.
@@ -20,6 +10,15 @@ class ThingFinder {
   const ThingFinder();
 
   static const _channel = MethodChannel('com.dutyit.app/pictures');
+
+  /// Whether the phone finds things on photos, before there is one.
+  Future<bool> get canFind async {
+    try {
+      return await _channel.invokeMethod<bool>('canFindThings') ?? false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 
   /// What stands out on [photo], the largest first. Null where the phone
   /// cannot tell, as Android and older iPhones.

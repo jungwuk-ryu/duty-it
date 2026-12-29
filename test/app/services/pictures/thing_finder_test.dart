@@ -42,6 +42,15 @@ void main() {
     expect((pixels.length, width, height), (24, 3, 2));
   });
 
+  test('knows whether the phone finds things at all', () async {
+    expect(await const ThingFinder().canFind, isFalse);
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'canFindThings',
+    );
+    expect(await const ThingFinder().canFind, isTrue);
+  });
+
   test('has the phone tell papers', () async {
     bool? answer = true;
     messenger.setMockMethodCallHandler(
