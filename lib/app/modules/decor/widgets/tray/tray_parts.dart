@@ -1,68 +1,12 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
-import 'package:duty_it/app/widgets/category_tag.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
 /// Keeps from the sides of the tray. Rows that scroll run on to its edges.
 const trayMargin = 12.0;
-
-/// Things to choose from side by side. More of them come in from the side.
-class TrayRow extends StatelessWidget {
-  const TrayRow({
-    super.key,
-    required this.label,
-    this.spacing = 6,
-    this.margin = trayMargin,
-    required this.children,
-  });
-
-  /// What they are, for a screen reader.
-  final String label;
-  final double spacing;
-
-  /// From the sides, until it is scrolled.
-  final double margin;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    explicitChildNodes: true,
-    label: label,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: margin),
-      child: Row(spacing: spacing, children: children),
-    ),
-  );
-}
-
-/// A word to choose, as the chips above the lists.
-class TrayChip extends StatelessWidget {
-  const TrayChip({
-    super.key,
-    required this.label,
-    required this.isOn,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isOn;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => _InSight(
-    isWanted: isOn,
-    child: CategoryTag(
-      compact: true,
-      name: label,
-      isSelected: isOn,
-      onTap: onTap,
-    ),
-  );
-}
 
 /// A picture to choose, with a rim around the one that is on.
 class TrayCell extends StatelessWidget {
@@ -86,7 +30,7 @@ class TrayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return _InSight(
+    return InSight(
       isWanted: isOn,
       child: Semantics(
         button: true,
@@ -111,35 +55,6 @@ class TrayCell extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Brings what is chosen into sight as its row opens.
-class _InSight extends StatefulWidget {
-  const _InSight({required this.isWanted, required this.child});
-
-  final bool isWanted;
-  final Widget child;
-
-  @override
-  State<_InSight> createState() => _InSightState();
-}
-
-class _InSightState extends State<_InSight> {
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.isWanted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Scrollable.maybeOf(
-        context,
-        axis: Axis.horizontal,
-      )?.position.ensureVisible(context.findRenderObject()!, alignment: .5);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 /// A line under the things to choose from: what about them, and what can be

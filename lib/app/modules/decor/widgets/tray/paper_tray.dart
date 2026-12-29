@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -83,7 +84,8 @@ class _Scenes extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        TrayRow(
+        ChoiceRow(
+          margin: trayMargin,
           label: '움직이는 픽셀 속지',
           children: [
             _NoPaper(decor),
@@ -154,7 +156,8 @@ class _Papers extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 6,
     children: [
-      TrayRow(
+      ChoiceRow(
+        margin: trayMargin,
         label: '종이 속지',
         children: [
           _NoPaper(decor),

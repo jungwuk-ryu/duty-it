@@ -26,6 +26,7 @@ import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/warning_card.dart';
@@ -201,7 +202,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
         ),
         _Group(
           title: '소품',
-          child: TrayRow(
+          child: ChoiceRow(
             key: ValueKey(('items', _at)),
             label: '소품',
             margin: _margin,
@@ -246,7 +247,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
         ),
         _Group(
           title: '속지',
-          child: TrayRow(
+          child: ChoiceRow(
             label: '속지',
             margin: _margin,
             children: [

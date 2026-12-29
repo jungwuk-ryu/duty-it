@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tape_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -60,7 +61,8 @@ class TextTray extends StatelessWidget {
         if (writesTitle && title != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: TrayRow(
+            child: ChoiceRow(
+              margin: trayMargin,
               label: '제목 무늬',
               children: [
                 for (final pattern in TapePattern.values)

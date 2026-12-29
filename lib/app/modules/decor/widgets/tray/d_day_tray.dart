@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -43,11 +44,12 @@ class _DDayTrayState extends State<DDayTray> {
             children: [Expanded(child: TrayNote('앞으로 있는 일정이 여기에 나와요'))],
           )
         else
-          TrayRow(
+          ChoiceRow(
+            margin: trayMargin,
             label: '어느 날까지 셀까요',
             children: [
               for (final day in picks)
-                TrayChip(
+                ChoiceTag(
                   key: ValueKey(day),
                   label: [
                     dDay?.date == day ? dDay!.name : decor.nameFor(day),

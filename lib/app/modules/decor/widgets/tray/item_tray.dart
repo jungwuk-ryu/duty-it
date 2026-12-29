@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -52,7 +53,8 @@ class ItemTray extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TrayRow(
+        ChoiceRow(
+          margin: trayMargin,
           label: '소품 묶음',
           children: [
             for (final each in [
@@ -60,14 +62,15 @@ class ItemTray extends StatelessWidget {
               for (final pack in DecorPack.values)
                 if (pack != DecorPack.own || offersOwn) pack,
             ])
-              TrayChip(
+              ChoiceTag(
                 label: each?.shortLabel ?? '추천',
                 isOn: each == pack,
                 onTap: () => decor.pack.value = each,
               ),
           ],
         ),
-        TrayRow(
+        ChoiceRow(
+          margin: trayMargin,
           key: ValueKey(pack),
           label: pack?.label ?? '추천 소품',
           children: [
