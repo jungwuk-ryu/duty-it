@@ -15,10 +15,12 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/group_pick_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/sharing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/wake_promises.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
@@ -69,6 +71,7 @@ class _FriendListViewState extends State<FriendListView> {
     }
     _search.addListener(_changed);
     unawaited(_service.refreshIfOld());
+    unawaited(WakeHelp.current?.refreshIfOld());
   }
 
   void _changed() => setState(() {});
@@ -213,7 +216,10 @@ class _FriendListViewState extends State<FriendListView> {
             child: AdaptiveContent(
               maxWidth: 640,
               child: RefreshIndicator.adaptive(
-                onRefresh: _service.refresh,
+                onRefresh: () => Future.wait([
+                  _service.refresh(),
+                  ?WakeHelp.current?.refresh(),
+                ]),
                 child: CustomScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
@@ -228,7 +234,13 @@ class _FriendListViewState extends State<FriendListView> {
                       SliverPadding(
                         padding: const EdgeInsets.only(bottom: 8),
                         sliver: SliverToBoxAdapter(
-                          child: WaitingForMe.from(book, now: now),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              WaitingForMe.from(book, now: now),
+                              WakePromises(now: now),
+                            ],
+                          ),
                         ),
                       ),
                     if (isMany)

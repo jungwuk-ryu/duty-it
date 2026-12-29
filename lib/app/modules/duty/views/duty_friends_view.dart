@@ -26,6 +26,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/new_group_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/overlap_weeks.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/roster_viewers.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/wake_promises.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_create_sheet.dart';
@@ -38,6 +39,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -69,6 +71,7 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
     super.initState();
     _space.scrollToTop = _scrollToTop;
     unawaited(_service.refreshIfOld());
+    unawaited(WakeHelp.current?.refreshIfOld());
   }
 
   @override
@@ -102,7 +105,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
         edgeOffset: DuitTopAppBarSliver.extentOf(context),
         notificationPredicate: (notification) =>
             isSignedIn && defaultScrollNotificationPredicate(notification),
-        onRefresh: _service.refresh,
+        onRefresh: () =>
+            Future.wait([_service.refresh(), ?WakeHelp.current?.refresh()]),
         child: CustomScrollView(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -183,7 +187,9 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
         ? _service.ward.mine.value
         : null;
     final ward = mine?.ward;
+    final wakes = WakeHelp.current?.waitingAt(now.seoulInstant) ?? const [];
     final isWaited =
+        wakes.isNotEmpty ||
         requests.isNotEmpty ||
         invitations.isNotEmpty ||
         (ward?.requests.isNotEmpty ?? false);
@@ -203,7 +209,9 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
         _Behind('친구 근무는', at: book.at, now: now),
       if (isWaited)
         WaitingForMe(
+          now: now,
           ward: ward,
+          wakes: wakes,
           requests: requests,
           invitations: invitations,
           together: together,
@@ -273,6 +281,7 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
           RosterViewers(book: book, scope: scope),
         ],
       ],
+      WakePromises(now: now),
       if (mine != null && ward == null && scope.isEveryone)
         WardDoor(mine.application),
     ];

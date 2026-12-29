@@ -7,26 +7,33 @@ import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/wake/wake_people.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/answer_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/leave_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_request_card.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_request_card.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_requests_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// What others are waiting to hear from me: whether they may come into my
-/// [ward], whether to be friends, and whether I can come on a day. Each goes as
-/// soon as it is answered.
+/// What others are waiting to hear from me: whether I would call them when they
+/// do not get up, whether they may come into my [ward], whether to be friends,
+/// and whether I can come on a day. Each goes as soon as it is answered.
 class WaitingForMe extends StatelessWidget {
   const WaitingForMe({
     super.key,
+    required this.now,
     this.ward,
+    this.wakes = const [],
     required this.requests,
     required this.invitations,
     required this.together,
@@ -35,6 +42,8 @@ class WaitingForMe extends StatelessWidget {
   /// What there is in the [book] to answer, with nothing to see without any.
   factory WaitingForMe.from(FriendBook book, {required DateTime now}) =>
       WaitingForMe(
+        now: now,
+        wakes: WakeHelp.current?.waitingAt(now.seoulInstant) ?? const [],
         requests: book.requests.received,
         invitations: book.meetups.unanswered,
         together: Together(
@@ -44,7 +53,12 @@ class WaitingForMe extends StatelessWidget {
         ),
       );
 
+  /// By the clock in Korea.
+  final DateTime now;
   final Ward? ward;
+
+  /// Those I am to call when they do not get up, and where.
+  final List<(WakeRequest, WakeContact?)> wakes;
   final List<FriendRequest> requests;
   final List<Invitation> invitations;
   final Together together;
@@ -53,6 +67,16 @@ class WaitingForMe extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      // Somebody may be late for work.
+      for (final (request, contact) in wakes)
+        WakeRequestCard(
+          request,
+          key: ValueKey(('wake', request.id)),
+          contact: contact,
+          now: now,
+          onAccepted: () =>
+              unawaited(WakeRequestsSheet.show(context, hasAccepted: true)),
+        ),
       if (ward case final ward?)
         for (final request in ward.requests)
           WardRequestCard(ward, request, key: ValueKey(('ward', request.id))),
