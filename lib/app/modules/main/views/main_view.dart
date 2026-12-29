@@ -16,6 +16,7 @@ import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -158,7 +159,12 @@ class MainView extends GetView<MainViewController> {
             controller.leaveDutySpace();
           }
         },
-        child: main,
+        child: SheetRoom(
+          left: edge == 'left' && layout.verticalBarEdge == null
+              ? sideWidth
+              : 0,
+          child: main,
+        ),
       );
     });
   }

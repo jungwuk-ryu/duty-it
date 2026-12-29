@@ -3,6 +3,7 @@ import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,14 +27,20 @@ class ConditionSheet extends StatelessWidget {
     this.reachesEdges = false,
   }) : assert(rowBuilder == null || !reachesEdges);
 
-  static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
-      showDuitBottomSheet<T>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-        builder: builder,
-      );
+  /// A sheet that [keepsPageInUse] lets the calendar beside it be touched,
+  /// where the window has room for both.
+  static Future<T?> show<T>(
+    BuildContext context,
+    WidgetBuilder builder, {
+    bool keepsPageInUse = false,
+  }) => showDuitBottomSheet<T>(
+    context: context,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: builder,
+    keepsPageInUse: keepsPageInUse,
+  );
 
   final String title;
   final List<Widget> children;
@@ -71,7 +78,20 @@ class ConditionSheet extends StatelessWidget {
   bool get _hasFoot => footer != null || onApply != null;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    final shape = SheetScope.of(context);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        _frame(context, shape),
+        // In reach wherever the sheet has been scrolled to.
+        if (shape != SheetShape.edge)
+          const Positioned(top: 9.5, right: 12, child: _CloseButton()),
+      ],
+    );
+  }
+
+  Widget _frame(BuildContext context, SheetShape shape) => SafeArea(
     top: false,
     // Without a button the rows themselves run on to the edge of the screen.
     bottom: _hasFoot,
@@ -82,7 +102,13 @@ class ConditionSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AppBottomSheetHandle(),
-        Flexible(child: _body(context)),
+        Flexible(
+          // The button stays at the foot of a column.
+          fit: shape == SheetShape.side && _hasFoot
+              ? FlexFit.tight
+              : FlexFit.loose,
+          child: _body(context, hasClose: shape != SheetShape.edge),
+        ),
         if (footer case final footer?)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -104,13 +130,15 @@ class ConditionSheet extends StatelessWidget {
 
   static const _sides = EdgeInsets.symmetric(horizontal: 20);
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, {required bool hasClose}) {
     final bottom = _hasFoot ? 12.0 : 12 + MediaQuery.paddingOf(context).bottom;
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: reachesEdges ? _sides : EdgeInsets.zero,
+          padding: (reachesEdges ? _sides : EdgeInsets.zero).add(
+            EdgeInsets.only(right: hasClose ? _CloseButton.room : 0),
+          ),
           child: Row(
             crossAxisAlignment: leading == null
                 ? CrossAxisAlignment.start
@@ -183,6 +211,32 @@ class ConditionSheet extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Closes a sheet in a wide window, which has no edge to be pulled down to.
+class _CloseButton extends StatelessWidget {
+  const _CloseButton();
+
+  /// What it takes of the title's line.
+  static const room = 38.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return IconButton(
+      tooltip: '닫기',
+      onPressed: () => Navigator.of(context).maybePop(),
+      style: IconButton.styleFrom(
+        backgroundColor: colors.mutedSurface,
+        foregroundColor: colors.secondaryText,
+        fixedSize: const Size.square(32),
+        minimumSize: const Size.square(32),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      icon: const Icon(Icons.close_rounded, size: 18),
     );
   }
 }

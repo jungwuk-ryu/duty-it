@@ -62,6 +62,11 @@ class AdaptiveLayout extends StatelessWidget {
   static bool useNavigationRail(Size window) =>
       window.width >= 600 && window.height >= 480;
 
+  /// Whether a calendar has room for a column beside it that is as wide as a
+  /// phone.
+  static bool hasColumn(Size window) =>
+      window.width >= 1024 && window.height >= 600;
+
   static bool isWide(BuildContext context, double width) {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return width >= 840 * (scale > 1 ? scale : 1);

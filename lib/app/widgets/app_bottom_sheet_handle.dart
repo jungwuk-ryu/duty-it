@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:flutter/widgets.dart';
 
 class AppBottomSheetHandle extends StatelessWidget {
@@ -13,6 +14,10 @@ class AppBottomSheetHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A sheet that stands free of the bottom edge has nothing to be pulled by.
+    if (SheetScope.of(context) != SheetShape.edge) {
+      return SizedBox(height: topPadding + bottomPadding - 4);
+    }
     return Padding(
       padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
       child: Center(
