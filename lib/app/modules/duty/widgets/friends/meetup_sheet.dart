@@ -8,7 +8,6 @@ import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_actions.dart';
-import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
@@ -21,6 +20,7 @@ import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/device_calendar_save.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
+import 'package:duty_it/app/widgets/undo_snack.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -136,16 +136,9 @@ class _MeetupSheetState extends State<MeetupSheet> {
   void _cancel(Meetup meetup) {
     Navigator.of(context).pop();
     _service.cancelMeetup(meetup);
-    AppUtils.showSnackBar(
+    showUndoSnack(
       meetup.isSettled ? '약속을 취소했어요' : '물어본 것을 취소했어요',
-      duration: UndoWindow.time,
-      mainButton: SnackAction(
-        label: '되돌리기',
-        onTap: () {
-          if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
-          _service.undo.undo();
-        },
-      ),
+      _service.undo,
     );
   }
 

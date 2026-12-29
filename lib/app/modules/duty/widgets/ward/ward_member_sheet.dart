@@ -5,7 +5,6 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
@@ -16,7 +15,7 @@ import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
-import 'package:duty_it/app/widgets/snack_action.dart';
+import 'package:duty_it/app/widgets/undo_snack.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -84,17 +83,7 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
   void _remove(WardMember member) {
     Navigator.of(context).pop();
     _keeper.remove(member);
-    AppUtils.showSnackBar(
-      '${member.name}님을 내보냈어요',
-      duration: UndoWindow.time,
-      mainButton: SnackAction(
-        label: '되돌리기',
-        onTap: () {
-          if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
-          _service.undo.undo();
-        },
-      ),
-    );
+    showUndoSnack('${member.name}님을 내보냈어요', _service.undo);
   }
 
   @override

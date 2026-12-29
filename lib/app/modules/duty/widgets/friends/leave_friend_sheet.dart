@@ -4,12 +4,11 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
-import 'package:duty_it/app/widgets/snack_action.dart';
+import 'package:duty_it/app/widgets/undo_snack.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -49,17 +48,7 @@ class _LeaveFriendSheetState extends State<LeaveFriendSheet> {
   void _go(VoidCallback leave, String done) {
     Navigator.of(context).pop(true);
     leave();
-    AppUtils.showSnackBar(
-      done,
-      duration: UndoWindow.time,
-      mainButton: SnackAction(
-        label: '되돌리기',
-        onTap: () {
-          if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
-          _service.undo.undo();
-        },
-      ),
-    );
+    showUndoSnack(done, _service.undo);
   }
 
   Future<void> _report() async {
