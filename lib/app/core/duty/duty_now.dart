@@ -4,6 +4,9 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
+import 'package:duty_it/app/core/wake/wake_check.dart';
+import 'package:duty_it/app/core/wake/wake_phone_state.dart';
+import 'package:duty_it/app/core/wake/wake_plan.dart';
 
 /// Where someone is between their shifts.
 enum DutyMoment {
@@ -40,7 +43,29 @@ enum DutyHint {
 
   /// Offers a page of the diary for the duty that is over.
   diary,
+
+  /// An alarm of this phone that is going to ring, or one turned off.
+  alarm,
+  alarmOff,
+
+  /// Offers an alarm for a time to get up.
+  setAlarm,
+
+  /// None rings, and none is needed.
+  noAlarm,
+
+  /// The phone does not ring the way it was asked to.
+  alarmTrouble,
 }
+
+/// How this phone stands with the alarms of the roster. [isSettled] once
+/// somebody has seen to them or waved them away.
+typedef DutyAlarms = ({
+  WakePlan plan,
+  WakeStanding standing,
+  WakeTrouble? trouble,
+  bool isSettled,
+});
 
 /// A line on the card: what it is about and what it says. [done] is said of
 /// something already written down or past.
@@ -63,16 +88,21 @@ class DutyNow {
     required this.gap,
     required this.hints,
     required this.endedJustNow,
+    required this.hasAlarms,
+    required this.alarm,
+    required this.trouble,
   });
 
   /// With [wroteOn], which tells whether there is a page for the duty of a day,
-  /// the card asks for one.
+  /// the card asks for one. With [alarms] it tells of those beside the times to
+  /// get up.
   factory DutyNow.at(
     DateTime now,
     DutyRoster roster, {
     DutyTiming timing = const DutyTiming(),
     bool Function(DateTime day)? wroteOn,
-  }) => _DutyNowReader(now, roster, timing, wroteOn).read();
+    DutyAlarms? alarms,
+  }) => _DutyNowReader(now, roster, timing, wroteOn, alarms).read();
 
   final DutyMoment moment;
 
@@ -103,6 +133,16 @@ class DutyNow {
   /// The shift that ended in the last two hours, whose leaving time and meal
   /// can be written down in one tap.
   final DutyShift? endedJustNow;
+
+  /// Whether there is more to a time to get up than to know it.
+  final bool hasAlarms;
+
+  /// The key of the one a hint tells of, also while there is none yet.
+  final String? alarm;
+
+  /// What keeps the phone from ringing as it should, while there is something
+  /// to ring for.
+  final WakeTrouble? trouble;
 
   bool get hasShiftAhead => countdownTo != null;
 
@@ -136,12 +176,21 @@ class DutyNow {
 }
 
 class _DutyNowReader {
-  _DutyNowReader(this.now, this.roster, this.timing, this.wroteOn);
+  _DutyNowReader(this.now, this.roster, this.timing, this.wroteOn, this.alarms);
 
   final DateTime now;
   final DutyRoster roster;
   final DutyTiming timing;
   final bool Function(DateTime day)? wroteOn;
+  final DutyAlarms? alarms;
+
+  /// What [DutyNow.alarm] is going to be.
+  String? alarm;
+
+  /// Whoever counts on an alarm has to know first of all.
+  late final WakeTrouble? trouble = alarms?.plan.after(now) == null
+      ? null
+      : alarms!.trouble;
 
   late final DateTime today = AppUtils.calendarDay(now);
   late final DutyShift? current = roster.shiftAt(now);
@@ -225,9 +274,54 @@ class _DutyNowReader {
     previous: previous,
     next: next,
     gap: gap,
-    hints: hints,
+    hints: [
+      if (trouble case final trouble?)
+        (hint: DutyHint.alarmTrouble, text: trouble.brief, done: false),
+      ...hints,
+    ],
     endedJustNow: endedJustNow,
+    hasAlarms: alarms != null,
+    alarm: alarm,
+    trouble: trouble,
   );
+
+  // ---------- Alarms ----------
+
+  WakeAlarm? _alarmOf(DutyShift shift, WakeKind kind) => alarms?.plan.alarms
+      .where((alarm) => alarm.day == shift.day && alarm.kind == kind)
+      .firstOrNull;
+
+  /// The time to get up by [words], and whether an alarm sees to it. [plain] is
+  /// all there is to say where this phone does not ring.
+  DutyHintLine _gettingUp(
+    DutyShift shift,
+    WakeKind kind, {
+    required String words,
+    required DutyHintLine plain,
+    required String Function(WakeAlarm alarm) ringing,
+  }) {
+    if (alarms == null) return plain;
+    alarm = WakeAlarm.keyOf(shift.day, kind);
+    final planned = _alarmOf(shift, kind);
+    return switch (alarms!.standing) {
+      WakeStanding.on when planned != null && !planned.isSkipped => (
+        hint: DutyHint.alarm,
+        text: ringing(planned),
+        done: false,
+      ),
+      WakeStanding.on => (
+        hint: DutyHint.alarmOff,
+        text: '$words · 알람 꺼짐',
+        done: false,
+      ),
+      WakeStanding.off when !alarms!.isSettled => (
+        hint: DutyHint.setAlarm,
+        text: '$words · 알람 맞추기',
+        done: false,
+      ),
+      _ => plain,
+    };
+  }
 
   DutyNow _working(DutyShift shift) {
     final holiday = KoreanHolidays.isHoliday(shift.day);
@@ -342,7 +436,41 @@ class _DutyNowReader {
       shortDetail: _nextWords ?? '다음 근무 미정',
       countdownLabel: next == null ? null : '다음 근무까지',
       countdownTo: next?.start,
-      hints: [..._leavingHints(), ..._diaryHint()],
+      hints: [
+        if (!justEnded) ?_afterNight(night),
+        ..._leavingHints(),
+        ..._diaryHint(),
+        if (justEnded) ?_afterNight(night),
+      ],
+    );
+  }
+
+  /// What gets them up from the sleep after [night]. That may be the alarm for
+  /// what is on later that day.
+  DutyHintLine? _afterNight(DutyShift night) {
+    if (alarms == null || alarms!.standing == WakeStanding.timesOnly) {
+      return null;
+    }
+    final to = timing.sleepAfter(night, next: next).to;
+    final other = _alarmOf(night, WakeKind.afterNight) != null
+        ? null
+        : alarms!.plan.after(now);
+    final (shift, kind, at) = other != null && !other.ringsAt.isAfter(to)
+        ? (other.shift, other.kind, other.ringsAt)
+        : (night, WakeKind.afterNight, to);
+    final line = _wakeLine(shift, kind, at);
+    // A time alone is on the card as it is.
+    return line.hint == DutyHint.wakeTime ? null : line;
+  }
+
+  DutyHintLine _wakeLine(DutyShift shift, WakeKind kind, DateTime at) {
+    final words = '${DutyWords.clockOf(at)} 기상';
+    return _gettingUp(
+      shift,
+      kind,
+      words: words,
+      plain: (hint: DutyHint.wakeTime, text: words, done: false),
+      ringing: (alarm) => '${DutyWords.clockOf(alarm.ringsAt)} 기상 알람',
     );
   }
 
@@ -375,8 +503,14 @@ class _DutyNowReader {
   List<DutyHintLine> _readyHints(DutyShift shift) {
     final leave = timing.leaveFor(shift);
     if (leave == null) {
-      return const [
-        (hint: DutyHint.setCommute, text: '출발 시각 맞추기', done: false),
+      // Without the way to work there is no time to ring at either.
+      final offers = alarms?.standing == WakeStanding.off && !alarms!.isSettled;
+      return [
+        (
+          hint: offers ? DutyHint.setAlarm : DutyHint.setCommute,
+          text: offers ? '출근 알람 맞추기' : '출발 시각 맞추기',
+          done: false,
+        ),
       ];
     }
     final leaving = (
@@ -390,12 +524,7 @@ class _DutyNowReader {
       final nap = timing.napBefore(shift)!;
       final lastCoffee = DutyNow.lastCoffeeFor(shift);
       return [
-        if (first && now.isBefore(nap.from))
-          (
-            hint: DutyHint.nap,
-            text: '${DutyWords.clockOf(nap.from)} 낮잠 90분',
-            done: false,
-          ),
+        if (first) ?_nap(shift, from: nap.from, to: nap.to),
         leaving,
         (
           hint: DutyHint.caffeine,
@@ -411,11 +540,7 @@ class _DutyNowReader {
       final bed = wake.subtract(fullSleep);
       final left = wake.difference(now);
       return [
-        (
-          hint: DutyHint.wakeTime,
-          text: '${DutyWords.clockOf(wake)} 기상',
-          done: false,
-        ),
+        _wakeLine(shift, WakeKind.wake, wake),
         if (now.isBefore(bed) && _isAtHomeBy(bed))
           (
             hint: DutyHint.bedtime,
@@ -431,7 +556,56 @@ class _DutyNowReader {
         leaving,
       ];
     }
-    return [leaving];
+    return [?_evening(shift, ready: wake), leaving];
+  }
+
+  DutyHintLine? _nap(
+    DutyShift shift, {
+    required DateTime from,
+    required DateTime to,
+  }) {
+    if (now.isBefore(from)) {
+      final words = '${DutyWords.clockOf(from)} 낮잠';
+      return _gettingUp(
+        shift,
+        WakeKind.nap,
+        words: words,
+        plain: (hint: DutyHint.nap, text: '$words 90분', done: false),
+        ringing: (alarm) => '$words · ${DutyWords.clockOf(alarm.ringsAt)} 알람',
+      );
+    }
+    final alarm = _alarmOf(shift, WakeKind.nap);
+    if (alarm == null || alarm.isSkipped || !now.isBefore(alarm.ringsAt)) {
+      return null;
+    }
+    final words = '${DutyWords.clockOf(to)} 낮잠 기상';
+    final line = _gettingUp(
+      shift,
+      WakeKind.nap,
+      words: words,
+      plain: (hint: DutyHint.nap, text: words, done: false),
+      ringing: (_) => '$words 알람',
+    );
+    return line.hint == DutyHint.alarm ? line : null;
+  }
+
+  /// An evening duty leaves the morning to sleep in, unless somebody wants an
+  /// alarm all the same.
+  DutyHintLine? _evening(DutyShift shift, {required DateTime ready}) {
+    if (alarms?.standing != WakeStanding.on) return null;
+    final alarm = _alarmOf(shift, WakeKind.wake);
+    if (alarm != null) {
+      return now.isBefore(alarm.ringsAt)
+          ? _wakeLine(shift, WakeKind.wake, alarm.ringsAt)
+          : null;
+    }
+    // Only for the night before, and not for a duty that starts at noon.
+    if (!now.isBefore(shift.day.add(const Duration(hours: 5))) ||
+        ready.isBefore(shift.day.add(const Duration(hours: 12)))) {
+      return null;
+    }
+    this.alarm = WakeAlarm.keyOf(shift.day, WakeKind.wake);
+    return (hint: DutyHint.noAlarm, text: '알람 없이 푹 자도 돼요', done: false);
   }
 
   /// Whether the way home from the last shift is behind them by [time].

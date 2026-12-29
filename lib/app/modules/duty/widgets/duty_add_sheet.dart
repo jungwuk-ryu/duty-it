@@ -10,6 +10,8 @@ import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/wake_entry.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -59,6 +61,7 @@ class DutyAddSheet extends StatelessWidget {
 
     return Obx(() {
       final commute = Get.find<DutyStore>().timing.value.knowsCommute;
+      final alarms = wakeEntry();
       final diary = DiaryBook.current;
       final lastDuty = diary?.role == DiaryRole.nurse
           ? diary?.lastDuty(now)
@@ -118,12 +121,20 @@ class DutyAddSheet extends StatelessWidget {
                   '병동 근무표의 글자와 시간',
                   () => unawaited(DutyTypesSheet.show(page)),
                 ),
-                row(
-                  Icons.directions_walk_rounded,
-                  '출발 시각 맞추기',
-                  commute ? '출퇴근과 준비 시간을 바꿔요' : '언제 일어나고 나설지 알려드려요',
-                  () => unawaited(DutyTimingSheet.show(page)),
-                ),
+                if (alarms != null)
+                  row(
+                    alarms.icon,
+                    alarms.title,
+                    alarms.note,
+                    () => unawaited(WakeSheet.show(page)),
+                  )
+                else
+                  row(
+                    Icons.directions_walk_rounded,
+                    '출발 시각 맞추기',
+                    commute ? '출퇴근과 준비 시간을 바꿔요' : '언제 일어나고 나설지 알려드려요',
+                    () => unawaited(DutyTimingSheet.show(page)),
+                  ),
               ],
             ),
           ),

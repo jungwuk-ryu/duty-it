@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
+import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_agenda.dart';
@@ -20,9 +21,13 @@ import 'package:duty_it/app/modules/duty/widgets/check_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
+import 'package:duty_it/app/modules/wake/widgets/mission_words.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
@@ -160,6 +165,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
         if (friendBesideMe() case final friend?)
           BesideMeRow(friend, day: _day, now: now, roster: roster),
         ..._rest(roster, shift),
+        ..._alarms(now),
         if (type != null && type.kind == DutyKind.call)
           CallOutSection(
             key: ValueKey(_day),
@@ -230,6 +236,40 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
       rest: rest.isNegative ? Duration.zero : rest,
       gap: gap,
     );
+  }
+
+  /// What is still to ring on this day.
+  Iterable<Widget> _alarms(DateTime now) sync* {
+    final keeper = WakeKeeper.current;
+    if (keeper == null || !keeper.isHeard) return;
+    for (final alarm in keeper.plan.value.alarms) {
+      if (!alarm.ringsAt.isAfter(now) ||
+          !AppUtils.isSameDay(alarm.ringsAt, _day)) {
+        continue;
+      }
+      yield Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: RecordLink(
+          icon: alarm.isSkipped ? Icons.alarm_off_rounded : Icons.alarm_rounded,
+          title: '${DutyWords.clockOf(alarm.ringsAt)} ${alarm.label}',
+          note: _noteOf(alarm),
+          onTap: () => unawaited(WakeSheet.show(context, alarm: alarm.key)),
+        ),
+      );
+    }
+  }
+
+  static String _noteOf(WakeAlarm alarm) {
+    if (alarm.isSkipped) return '이번만 꺼 뒀어요';
+    final hard = [?alarm.hard?.words, ?alarm.mission?.label];
+    if (hard.isNotEmpty) return hard.join(' · ');
+    final shift = alarm.shift;
+    return switch (alarm.leavesAt) {
+      _ when alarm.kind == WakeKind.afterNight =>
+        '${DutyWords.clockOf(shift.end)} 퇴근',
+      null => '${DutyWords.clockOf(shift.start)} 시작',
+      final leave => '${DutyWords.clockOf(leave)} 출발',
+    };
   }
 
   /// When the shift really ended, and whether there was time to eat.

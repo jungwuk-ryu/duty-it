@@ -11,6 +11,8 @@ import 'package:duty_it/app/modules/duty/widgets/records/wage_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_words.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/wake_entry.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +29,7 @@ class DutySettingsGroup extends StatelessWidget {
     return Obx(() {
       final settings = store.settings.value;
       final timing = store.timing.value;
+      final alarms = wakeEntry();
       return SettingsGroup(
         title: '근무표',
         children: [
@@ -61,15 +64,24 @@ class DutySettingsGroup extends StatelessWidget {
               trailing: const SettingsChevron(),
               onTap: () => unawaited(DutyTypesSheet.show(context)),
             ),
-            SettingsTile(
-              icon: Icons.directions_walk_rounded,
-              title: '출발 시각',
-              subtitle: timing.commuteMinutes == null
-                  ? '정하면 언제 나서면 되는지 알려드려요'
-                  : '집에서 병원까지 ${DutyWords.length(timing.commuteMinutes!)}',
-              trailing: const SettingsChevron(),
-              onTap: () => unawaited(DutyTimingSheet.show(context)),
-            ),
+            if (alarms != null)
+              SettingsTile(
+                icon: alarms.icon,
+                title: alarms.title,
+                subtitle: alarms.note,
+                trailing: const SettingsChevron(),
+                onTap: () => unawaited(WakeSheet.show(context)),
+              )
+            else
+              SettingsTile(
+                icon: Icons.directions_walk_rounded,
+                title: '출발 시각',
+                subtitle: timing.commuteMinutes == null
+                    ? '정하면 언제 나서면 되는지 알려드려요'
+                    : '집에서 병원까지 ${DutyWords.length(timing.commuteMinutes!)}',
+                trailing: const SettingsChevron(),
+                onTap: () => unawaited(DutyTimingSheet.show(context)),
+              ),
             // The amount stays out of sight, as on the records.
             SettingsTile(
               icon: Icons.payments_outlined,

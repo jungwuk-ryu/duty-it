@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'package:duty_it/app/core/duty/duty_now.dart';
 import 'package:duty_it/app/core/duty/duty_ribbon.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_ribbon_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
+import 'package:duty_it/app/modules/duty/widgets/sky_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
+import 'package:duty_it/app/widgets/size_reporter.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
@@ -61,6 +64,9 @@ class _NextDutyCardState extends State<NextDutyCard>
     value: widget.folded ? 1 : 0,
   );
 
+  /// How high the one line of the folded card is.
+  final _line = ValueNotifier<double?>(null);
+
   bool get _reduced => MediaQuery.disableAnimationsOf(context);
 
   @override
@@ -78,6 +84,7 @@ class _NextDutyCardState extends State<NextDutyCard>
   @override
   void dispose() {
     _fold.dispose();
+    _line.dispose();
     super.dispose();
   }
 
@@ -86,7 +93,7 @@ class _NextDutyCardState extends State<NextDutyCard>
     final sky = DutySky.at(widget.now);
     final motion = _reduced ? Duration.zero : _duration;
     return AnimatedBuilder(
-      animation: _fold,
+      animation: Listenable.merge([_fold, _line]),
       builder: (context, child) {
         final radius = BorderRadius.circular(32 - 5 * _fold.value);
         return DecoratedBox(
@@ -104,7 +111,11 @@ class _NextDutyCardState extends State<NextDutyCard>
           child: ClipRRect(
             borderRadius: radius,
             child: CustomPaint(
-              painter: DutySkyPainter(sky: sky, fold: _fold.value),
+              painter: DutySkyPainter(
+                sky: sky,
+                fold: _fold.value,
+                line: _line.value,
+              ),
               child: child,
             ),
           ),
@@ -140,7 +151,11 @@ class _NextDutyCardState extends State<NextDutyCard>
                   key: ValueKey(widget.folded),
                   maxScaleFactor: 1.6,
                   child: widget.folded
-                      ? _FoldedCard(card: widget, sky: sky)
+                      ? _FoldedCard(
+                          card: widget,
+                          sky: sky,
+                          onLine: (height) => _line.value = height,
+                        )
                       : _OpenCard(card: widget, sky: sky),
                 ),
               ),
@@ -212,19 +227,24 @@ class _RestMark extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 20,
     height: 20,
-    decoration: const BoxDecoration(color: _amber, shape: BoxShape.circle),
-    child: const Icon(Icons.bolt_rounded, size: 14, color: _onAmber),
+    decoration: const BoxDecoration(
+      color: DutySky.warn,
+      shape: BoxShape.circle,
+    ),
+    child: const Icon(Icons.bolt_rounded, size: 14, color: DutySky.onWarn),
   );
 }
 
-const _amber = Color(0xFFFFB020);
-const _onAmber = Color(0xFF3A2400);
-
 class _FoldedCard extends StatelessWidget {
-  const _FoldedCard({required this.card, required this.sky});
+  const _FoldedCard({
+    required this.card,
+    required this.sky,
+    required this.onLine,
+  });
 
   final NextDutyCard card;
   final DutySky sky;
+  final ValueChanged<double> onLine;
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +257,7 @@ class _FoldedCard extends StatelessWidget {
     // With large text what stands aside goes under the words.
     final stacks = stacksForText(context);
     final button = leaving != null
-        ? _InkButton(
+        ? SkyButton(
             sky: sky,
             icon: Icons.check_rounded,
             label: '퇴근 기록',
@@ -245,7 +265,7 @@ class _FoldedCard extends StatelessWidget {
             onTap: () => card.onHint(DutyHint.logLeaving),
           )
         : minutes == null && card.fill != null
-        ? _InkButton(
+        ? SkyButton(
             sky: sky,
             icon: card.fill!.icon,
             label: card.fill!.shortLabel,
@@ -311,7 +331,7 @@ class _FoldedCard extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: 8), child: _room(button)),
       ],
     );
-    return Stack(
+    final line = Stack(
       alignment: Alignment.centerRight,
       children: [
         Semantics(
@@ -377,6 +397,18 @@ class _FoldedCard extends StatelessWidget {
             ),
       ],
     );
+    final trouble = state.trouble;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizeReporter(onHeight: onLine, child: line),
+        if (trouble != null)
+          _TroubleStrip(
+            trouble.line,
+            onTap: () => card.onHint(DutyHint.alarmTrouble),
+          ),
+      ],
+    );
   }
 
   /// Beside the moon or the sun.
@@ -398,6 +430,81 @@ class _FoldedCard extends StatelessWidget {
       Visibility.maintain(visible: false, child: button);
 }
 
+/// Stands under the folded card, which shows no hints: whoever counts on an
+/// alarm has to see that it does not ring.
+class _TroubleStrip extends StatelessWidget {
+  const _TroubleStrip(this.text, {required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const words = TextStyle(
+      color: DutySky.onWarn,
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.3,
+      height: 1.35,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: Material(
+            color: DutySky.warn,
+            borderRadius: BorderRadius.circular(19),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(13, 6, 6, 6),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    const Icon(
+                      Icons.bolt_rounded,
+                      size: 19,
+                      color: DutySky.onWarn,
+                    ),
+                    Expanded(
+                      child: Text(
+                        AppUtils.keepWords(text),
+                        semanticsLabel: text,
+                        style: words,
+                      ),
+                    ),
+                    Container(
+                      constraints: const BoxConstraints(minHeight: 34),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DutySky.onWarn,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '고치기',
+                        style: words.copyWith(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          height: 1.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _OpenCard extends StatelessWidget {
   const _OpenCard({required this.card, required this.sky});
 
@@ -412,7 +519,9 @@ class _OpenCard extends StatelessWidget {
     // Right after a duty there is more to do than at any other time.
     final asks =
         state.moment == DutyMoment.sleeping || state.endedJustNow != null;
-    final hints = state.hints.take(asks ? 4 : 3).toList();
+    final hints = state.hints
+        .take((asks ? 4 : 3) + (state.trouble == null ? 0 : 1))
+        .toList();
     final words = Padding(
       padding: const EdgeInsets.symmetric(horizontal: _inset),
       child: Column(
@@ -495,7 +604,7 @@ class _OpenCard extends StatelessWidget {
           else if (card.fill case final fill?)
             Align(
               alignment: Alignment.centerLeft,
-              child: _InkButton(
+              child: SkyButton(
                 sky: sky,
                 icon: fill.icon,
                 label: fill.label,
@@ -552,6 +661,7 @@ class _OpenCard extends StatelessWidget {
             _HintChip(
               hint: hint,
               sky: sky,
+              hasAlarms: card.state.hasAlarms,
               onTap: () => card.onHint(hint.hint),
             ),
         ],
@@ -569,19 +679,19 @@ class _RestPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(5, 3, 9, 3),
     decoration: BoxDecoration(
-      color: _amber,
+      color: DutySky.warn,
       borderRadius: BorderRadius.circular(11),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.bolt_rounded, size: 14, color: _onAmber),
+        const Icon(Icons.bolt_rounded, size: 14, color: DutySky.onWarn),
         const SizedBox(width: 3),
         Flexible(
           child: Text(
             text,
             style: const TextStyle(
-              color: _onAmber,
+              color: DutySky.onWarn,
               fontSize: 13,
               fontWeight: FontWeight.w700,
               height: 1.3,
@@ -626,50 +736,20 @@ class _FoldButton extends StatelessWidget {
   );
 }
 
-/// The one thing to do on the card, in the ink of the sky.
-class _InkButton extends StatelessWidget {
-  const _InkButton({
-    required this.sky,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.semanticLabel,
-  });
-
-  final DutySky sky;
-  final IconData icon;
-  final String label;
-  final String? semanticLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => TextButton.icon(
-    onPressed: onTap,
-    icon: Icon(icon, size: 18, color: sky.inverse),
-    label: Text(label, semanticsLabel: semanticLabel),
-    style: TextButton.styleFrom(
-      backgroundColor: sky.ink,
-      foregroundColor: sky.inverse,
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.fromLTRB(13, 0, 16, 0),
-      shape: const StadiumBorder(),
-      textStyle: const TextStyle(
-        // A button's own style replaces the theme's font.
-        fontFamily: FontFamily.pretendard,
-        fontSize: 14.5,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -.3,
-      ),
-    ),
-  );
-}
-
 /// A thing to know, or to write down with one tap.
 class _HintChip extends StatelessWidget {
-  const _HintChip({required this.hint, required this.sky, required this.onTap});
+  const _HintChip({
+    required this.hint,
+    required this.sky,
+    required this.hasAlarms,
+    required this.onTap,
+  });
 
   final DutyHintLine hint;
   final DutySky sky;
+
+  /// Whether there is more to a time to get up than to know it.
+  final bool hasAlarms;
   final VoidCallback onTap;
 
   static IconData _icon(DutyHint hint) => switch (hint) {
@@ -683,11 +763,22 @@ class _HintChip extends StatelessWidget {
     DutyHint.logLeaving => Icons.check_rounded,
     DutyHint.logMeal => Icons.restaurant_rounded,
     DutyHint.diary => Icons.edit_outlined,
+    DutyHint.alarm => Icons.alarm_rounded,
+    DutyHint.alarmOff || DutyHint.noAlarm => Icons.alarm_off_rounded,
+    DutyHint.setAlarm => Icons.alarm_add_rounded,
+    DutyHint.alarmTrouble => Icons.bolt_rounded,
   };
 
   /// Whether it opens something, rather than being on or off.
   bool get _opens => switch (hint.hint) {
-    DutyHint.setCommute || DutyHint.diary => true,
+    DutyHint.setCommute ||
+    DutyHint.diary ||
+    DutyHint.alarm ||
+    DutyHint.alarmOff ||
+    DutyHint.setAlarm ||
+    DutyHint.noAlarm ||
+    DutyHint.alarmTrouble => true,
+    DutyHint.wakeTime || DutyHint.nap => hasAlarms,
     _ => false,
   };
 
@@ -701,14 +792,27 @@ class _HintChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = _asks ? sky.inverse : sky.ink;
+    final warns = hint.hint == DutyHint.alarmTrouble;
+    final ink = warns
+        ? DutySky.onWarn
+        : _asks
+        ? sky.inverse
+        : sky.ink;
     final past = hint.done && !_acts;
     final chip = Container(
       constraints: const BoxConstraints(minHeight: 34),
       padding: const EdgeInsets.fromLTRB(10, 6, 13, 6),
       decoration: BoxDecoration(
-        color: _asks ? sky.ink : sky.chip,
+        color: warns
+            ? DutySky.warn
+            : _asks
+            ? sky.ink
+            : sky.chip,
         borderRadius: BorderRadius.circular(17),
+        // Something that could be there and is not yet.
+        border: hint.hint == DutyHint.setAlarm
+            ? Border.all(color: sky.ink.withValues(alpha: .55))
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -21,8 +21,12 @@ import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
+import 'package:duty_it/app/modules/wake/widgets/wake_offer_card.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
@@ -164,11 +168,34 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     _scrollTo(math.max(0, target));
   }
 
+  /// How the alarms of this phone stand, null where it has none of ours.
+  DutyAlarms? get _alarms {
+    final keeper = WakeKeeper.current;
+    final standing = keeper?.standing;
+    if (keeper == null || standing == null) return null;
+    return (
+      plan: keeper.plan.value,
+      standing: standing,
+      trouble: keeper.trouble,
+      isSettled: keeper.isSettled.value,
+    );
+  }
+
   void _onHint(DutyHint hint, DutyNow state, DateTime now) {
     final shift = state.endedJustNow ?? state.current;
     switch (hint) {
-      case DutyHint.setCommute:
+      case DutyHint.setCommute when !state.hasAlarms:
         unawaited(DutyTimingSheet.show(context));
+      case DutyHint.alarmTrouble:
+        unawaited(WakeCheckSheet.show(context));
+      case DutyHint.setCommute ||
+          DutyHint.wakeTime ||
+          DutyHint.nap ||
+          DutyHint.alarm ||
+          DutyHint.alarmOff ||
+          DutyHint.setAlarm ||
+          DutyHint.noAlarm:
+        unawaited(WakeSheet.show(context, alarm: state.alarm));
       case DutyHint.diary:
         if (DiaryBook.current?.lastDuty(now) case final duty?) {
           unawaited(
@@ -209,6 +236,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         wroteOn: diary?.role == DiaryRole.nurse
             ? (day) => diary?.find((role: DiaryRole.nurse, day: day)) != null
             : null,
+        alarms: _alarms,
       );
       final isWorkedOn =
           _space.isPainting.value || (decorating?.isOn.value ?? false);
@@ -280,12 +308,12 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
 
   /// What the month on screen still needs.
   List<Widget> _cards(DutyRoster roster, DateTime now) {
+    if (FirstRosterCard.isFor(roster)) return const [FirstRosterCard()];
     final month = _calendar.currentDate;
     final next = DateTime.utc(now.year, now.month + 1);
     return [
-      if (FirstRosterCard.isFor(roster))
-        const FirstRosterCard()
-      else if (!roster.hasMonth(month))
+      if (WakeOfferCard.isDue(roster, now)) const WakeOfferCard(),
+      if (!roster.hasMonth(month))
         EmptyMonthCard(month: month, now: now)
       else if (DateUtils.isSameMonth(month, now))
         if (roster.hasMonth(next))
