@@ -32,82 +32,123 @@ List<DateTime> dutyWeeksOf(DateTime month) {
 /// columns leave room.
 @immutable
 class DutyGridMetrics {
-  const DutyGridMetrics._(
-    this.scale,
-    this.lines,
-    this.isSixWeeks, {
+  const DutyGridMetrics._({
+    required this.scale,
+    required this.lines,
+    required this.capsuleTop,
+    required this.capsuleHeight,
+    required this.marksTop,
+    required this.weekHeight,
     this.hasMarks = true,
-    this.hasDuties = true,
   });
 
   factory DutyGridMetrics.of(
     BuildContext context, {
     required int lines,
     required DateTime month,
-  }) => DutyGridMetrics._(
-    (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, maxScale),
+  }) => DutyGridMetrics._sized(
+    context,
     lines,
-    dutyWeeksOf(month).length > 5,
+    isSixWeeks: dutyWeeksOf(month).length > 5,
   );
 
   /// For duties alone, with nothing under them.
-  factory DutyGridMetrics.dutiesOnly(BuildContext context, DateTime month) {
-    final DutyGridMetrics(:scale, :isSixWeeks) = DutyGridMetrics.of(
-      context,
-      lines: 0,
-      month: month,
-    );
-    return DutyGridMetrics._(scale, 0, isSixWeeks, hasMarks: false);
-  }
+  factory DutyGridMetrics.dutiesOnly(BuildContext context, DateTime month) =>
+      DutyGridMetrics._sized(context, 0, hasMarks: false);
 
   /// For one week on its own, which somebody without duties has as well.
   factory DutyGridMetrics.week(
     BuildContext context, {
     required int lines,
     required bool hasDuties,
-  }) => DutyGridMetrics._(
-    (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, maxScale),
-    lines,
-    false,
-    hasDuties: hasDuties,
-  );
+  }) => DutyGridMetrics._sized(context, lines, hasDuties: hasDuties);
+
+  /// A month over six weeks gives up a little of each, to stay on the screen.
+  factory DutyGridMetrics._sized(
+    BuildContext context,
+    int lines, {
+    bool isSixWeeks = false,
+    bool hasMarks = true,
+    bool hasDuties = true,
+  }) {
+    final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(
+      1.0,
+      maxScale,
+    );
+    double pick(double dots, double five, double six) =>
+        (lines == 0
+            ? dots
+            : isSixWeeks
+            ? six
+            : five) *
+        scale;
+    final capsuleTop = pick(22, 20.5, 19);
+    final marksTop = hasDuties ? pick(53, 49.5, 46.5) : capsuleTop + 3 * scale;
+    return DutyGridMetrics._(
+      scale: scale,
+      lines: lines,
+      capsuleTop: capsuleTop,
+      capsuleHeight: hasDuties ? pick(28, 27, 26) : 0,
+      marksTop: marksTop,
+      weekHeight: switch (lines) {
+        0 => (hasMarks ? 64 : 55) * scale,
+        1 => pick(64, 66.5, 63.5),
+        _ => marksTop + _markStep * scale * lines + 1,
+      },
+      hasMarks: hasMarks,
+    );
+  }
+
+  /// On the way from [a] to [b], with as many names as there is room for so
+  /// far.
+  static DutyGridMetrics lerp(DutyGridMetrics a, DutyGridMetrics b, double t) {
+    if (a == b || t == 0) return a;
+    if (t == 1) return b;
+    double between(double Function(DutyGridMetrics metrics) of) =>
+        of(a) + (of(b) - of(a)) * t;
+    final scale = between((metrics) => metrics.scale);
+    final marksTop = between((metrics) => metrics.marksTop);
+    final weekHeight = between((metrics) => metrics.weekHeight);
+    final fitting =
+        1 +
+        (weekHeight - marksTop - _markHeight * scale) ~/ (_markStep * scale);
+    return DutyGridMetrics._(
+      scale: scale,
+      lines: fitting.clamp(
+        math.min(a.lines, b.lines),
+        math.max(a.lines, b.lines),
+      ),
+      capsuleTop: between((metrics) => metrics.capsuleTop),
+      capsuleHeight: between((metrics) => metrics.capsuleHeight),
+      marksTop: marksTop,
+      weekHeight: weekHeight,
+      hasMarks: b.hasMarks,
+    );
+  }
 
   static const maxScale = 1.5;
+  static const _markHeight = 15.0;
+  static const _markStep = 18.0;
 
   final double scale;
 
   /// How many names fit under the duties; none leaves dots.
   final int lines;
 
-  /// A month over six weeks gives up a little of each, to stay on the screen.
-  final bool isSixWeeks;
-
   /// Whether there is room for names or dots at all.
   final bool hasMarks;
 
-  /// Whether there is a row for the duties.
-  final bool hasDuties;
+  final double capsuleTop;
 
-  double _pick(double dots, double five, double six) =>
-      (lines == 0
-          ? dots
-          : isSixWeeks
-          ? six
-          : five) *
-      scale;
+  /// Nothing where there is no row for the duties.
+  final double capsuleHeight;
+  final double marksTop;
+  final double weekHeight;
 
   double get dateHeight => 18 * scale;
-  double get capsuleTop => _pick(22, 20.5, 19);
-  double get capsuleHeight => hasDuties ? _pick(28, 27, 26) : 0;
-  double get marksTop =>
-      hasDuties ? _pick(53, 49.5, 46.5) : capsuleTop + 3 * scale;
-  double get markHeight => 15 * scale;
-  double get markStep => 18 * scale;
-  double get weekHeight => switch (lines) {
-    0 => (hasMarks ? 64 : 55) * scale,
-    1 => _pick(64, 66.5, 63.5),
-    _ => marksTop + markStep * lines + 1,
-  };
+  double get markHeight => _markHeight * scale;
+  double get markStep => _markStep * scale;
+  bool get hasDuties => capsuleHeight > 0;
 
   double heightOf(DateTime month) => dutyWeeksOf(month).length * weekHeight;
 
@@ -116,13 +157,22 @@ class DutyGridMetrics {
       other is DutyGridMetrics &&
       other.scale == scale &&
       other.lines == lines &&
-      other.isSixWeeks == isSixWeeks &&
-      other.hasMarks == hasMarks &&
-      other.hasDuties == hasDuties;
+      other.capsuleTop == capsuleTop &&
+      other.capsuleHeight == capsuleHeight &&
+      other.marksTop == marksTop &&
+      other.weekHeight == weekHeight &&
+      other.hasMarks == hasMarks;
 
   @override
-  int get hashCode =>
-      Object.hash(scale, lines, isSixWeeks, hasMarks, hasDuties);
+  int get hashCode => Object.hash(
+    scale,
+    lines,
+    capsuleTop,
+    capsuleHeight,
+    marksTop,
+    weekHeight,
+    hasMarks,
+  );
 }
 
 /// What to look at in a month that is not in the roster yet.
