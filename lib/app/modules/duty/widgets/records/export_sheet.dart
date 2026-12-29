@@ -7,10 +7,10 @@ import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/shared_file.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// The way to the roster as a file, at the end of a month's or a year's
 /// records.
@@ -64,17 +64,12 @@ class ExportSheet extends StatelessWidget {
     Navigator.of(context).pop();
     if (table == null) return;
     try {
-      await Share.shareXFiles(
-        [
-          XFile.fromData(
-            // Without the mark, spreadsheets take Korean for another encoding.
-            utf8.encode('\uFEFF$table'),
-            mimeType: 'text/csv',
-          ),
-        ],
-        subject: '듀잇 근무표 $_period',
-        fileNameOverrides: ['듀잇 근무표 $_period.csv'],
-        sharePositionOrigin: origin,
+      await SharedFile.send(
+        // Without the mark, spreadsheets take Korean for another encoding.
+        utf8.encode('\uFEFF$table'),
+        name: '듀잇 근무표 $_period.csv',
+        type: 'text/csv',
+        origin: origin,
       );
     } catch (_) {
       AppUtils.showSnackBar('파일을 만들지 못했어요. 다시 시도해 주세요');
