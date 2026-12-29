@@ -26,6 +26,8 @@
 		<string>듀티</string>
 		<string>간호사</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>근무에 맞춘 시각에 무음 모드에서도 깨워 드리기 위해 알람을 울려요.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>선택한 행사를 기기 캘린더에 저장하고, 기기 일정을 듀잇에서 보여드리고, 적어 둔 근무를 근무표로 옮기기 위해 접근이 필요해요.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
@@ -33,9 +35,11 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>저장할 캘린더를 선택하고, 기기 일정을 듀잇에서 보여드리고, 적어 둔 근무를 근무표로 옮기기 위해 접근이 필요해요.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>병동 근무표를 찍어 내 근무를 채우기 위해 카메라가 필요해요. 사진은 기기 안에서만 읽고 저장하지 않아요.</string>
+	<string>병동 근무표를 찍어 내 근무를 채우고, 알람을 끌 때 방의 밝기나 바코드를 알아보기 위해 카메라가 필요해요. 사진은 기기 안에서만 읽고 저장하지 않아요.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>일지를 다른 사람이 볼 수 없게 잠그고, 열 때 본인인지 확인하기 위해 Face ID가 필요해요.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>걸어야 꺼지는 알람에서 걸음을 세기 위해 움직임을 읽어요.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>일지 복구 코드를 사진으로 저장하기 위해 필요해요. 다른 사진은 보지 않아요.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

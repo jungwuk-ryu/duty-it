@@ -1,0 +1,198 @@
+import CryptoKit
+import Foundation
+
+// Android keeps the same book in `WakeBook.kt`: what changes here changes there.
+
+/// An alarm as the app hands it in: all it takes to ring and to say what for, with neither the app
+/// nor its roster at hand. Times are in milliseconds, as the app and the server have them.
+struct WakeAlarm: Codable, Equatable, Sendable {
+  /// The same for one alarm wherever its time moves to.
+  let key: String
+  /// When it rings: the alarm itself, then its backups.
+  let rings: [Int]
+  let title: String
+  let text: String
+  /// What to do before it is quiet, as the button says that leads there. Nil where a tap will do.
+  var task: String?
+  /// What the page of a ringing alarm shows, which only the app reads.
+  var page: String?
+}
+
+/// One of the times an alarm rings.
+struct WakeRing: Equatable, Sendable {
+  /// How long after the last ring it is over.
+  static let last = 10 * 60_000
+
+  let alarm: WakeAlarm
+  let index: Int
+
+  var at: Int { alarm.rings[index] }
+  var next: Int? { alarm.rings.indices.contains(index + 1) ? alarm.rings[index + 1] : nil }
+
+  /// `5분만 더`, or nil after the last one, when nobody would wake them any more.
+  var snooze: String? { next.map { "\(($0 - at) / 60_000)분만 더" } }
+
+  /// What the system knows it by. Another one for whatever would look or ring differently, so that
+  /// its list and the book are easily compared.
+  var id: UUID {
+    let words = [alarm.key, "\(index)", "\(at)", alarm.title, alarm.text, alarm.task ?? ""]
+    var bytes = Array(SHA256.hash(data: Data(words.joined(separator: "\n").utf8)).prefix(16))
+    bytes[6] = bytes[6] & 0x0F | 0x50
+    bytes[8] = bytes[8] & 0x3F | 0x80
+    return UUID(
+      uuid: (
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+      ))
+  }
+}
+
+/// What became of an alarm that rang.
+struct WakeRecord: Codable, Equatable, Sendable {
+  let key: String
+  let title: String
+  /// When it was to ring.
+  let at: Int
+  var rangAt: Int?
+  var offAt: Int?
+  /// Whether the account knows that they are up.
+  var isSent = false
+}
+
+/// The alarms the phone looks after, and what became of those that rang.
+struct WakeBook: Codable, Equatable, Sendable {
+  private static let mostRecords = 60
+
+  private(set) var alarms: [WakeAlarm] = []
+  /// Those that are of no roster: one tried out, or the question after a mission.
+  private(set) var extras: [WakeAlarm] = []
+  private(set) var records: [WakeRecord] = []
+  /// Whether the account waits to hear that they are up.
+  private(set) var reports = false
+
+  func alarm(_ key: String) -> WakeAlarm? { (extras + alarms).first { $0.key == key } }
+
+  func ring(_ id: UUID) -> WakeRing? { rings.first { $0.id == id } }
+
+  /// By its time too: one that moved after it was answered is there to ring again.
+  func isAnswered(_ alarm: WakeAlarm) -> Bool {
+    records.contains { $0.isOf(alarm) && $0.offAt != nil }
+  }
+
+  private var rings: [WakeRing] {
+    (alarms + extras).flatMap { alarm in
+      alarm.rings.indices.map { WakeRing(alarm: alarm, index: $0) }
+    }
+  }
+
+  /// All that is still to ring after `now`, in order.
+  func rings(after now: Int) -> [WakeRing] {
+    rings.filter { $0.at > now && !isAnswered($0.alarm) }.sorted { $0.at < $1.at }
+  }
+
+  /// The one that waits for an answer: from its first ring until some time after its last.
+  func ringing(at now: Int) -> WakeRing? {
+    rings
+      .filter { $0.at <= now && now < $0.next ?? $0.at + WakeRing.last && !isAnswered($0.alarm) }
+      .max { $0.at < $1.at }
+  }
+
+  /// Nothing but an answer keeps one that is ringing from its backups.
+  mutating func handIn(_ next: [WakeAlarm], reports: Bool) {
+    alarms = next
+    self.reports = reports
+  }
+
+  mutating func add(_ extra: WakeAlarm, at now: Int) {
+    extras = extras.filter { $0.key != extra.key && ($0.rings.last ?? 0) > now } + [extra]
+    // The same one may be tried out again and again.
+    records.removeAll { $0.key == extra.key }
+  }
+
+  mutating func rang(_ alarm: WakeAlarm, at time: Int) {
+    if records.contains(where: { $0.isOf(alarm) }) { return }
+    keep(WakeRecord(alarm, rangAt: time))
+  }
+
+  /// The first answer counts.
+  mutating func off(_ alarm: WakeAlarm, at now: Int) {
+    if isAnswered(alarm) { return }
+    var record = records.first { $0.isOf(alarm) } ?? WakeRecord(alarm)
+    record.offAt = now
+    records.removeAll { $0.isOf(alarm) }
+    keep(record)
+  }
+
+  mutating func sent(_ key: String, at time: Int) {
+    for index in records.indices where records[index].key == key && records[index].at == time {
+      records[index].isSent = true
+    }
+  }
+
+  private mutating func keep(_ record: WakeRecord) {
+    records = Array((records + [record]).sorted { $0.at < $1.at }.suffix(Self.mostRecords))
+  }
+}
+
+extension WakeRecord {
+  fileprivate init(_ alarm: WakeAlarm, rangAt: Int? = nil) {
+    self.init(key: alarm.key, title: alarm.title, at: alarm.rings.first ?? 0, rangAt: rangAt)
+  }
+
+  fileprivate func isOf(_ alarm: WakeAlarm) -> Bool { key == alarm.key && at == alarm.rings.first }
+
+  /// How the server asks for it. Nil for what is of no roster.
+  var answer: [String: Any]? {
+    let parts = key.split(separator: ":")
+    guard parts.count == 2, let offAt else { return nil }
+    return ["dutyDate": String(parts[0]), "kind": String(parts[1]), "ringsAt": at, "awakeAt": offAt]
+  }
+}
+
+/// Where the book lies: in a file that can be read before the phone is first unlocked. One that
+/// restarts at night has to ring in the morning.
+final class WakeShelf: @unchecked Sendable {
+  static let shared = WakeShelf(
+    file: URL.applicationSupport.appendingPathComponent("wake.json"))
+
+  private let file: URL
+  private let lock = NSLock()
+
+  init(file: URL) { self.file = file }
+
+  var book: WakeBook {
+    lock.lock()
+    defer { lock.unlock() }
+    return read()
+  }
+
+  @discardableResult
+  func change(_ change: (inout WakeBook) -> Void) -> WakeBook {
+    lock.lock()
+    defer { lock.unlock() }
+    let before = read()
+    var book = before
+    change(&book)
+    if book != before, let data = try? JSONEncoder().encode(book) {
+      try? FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try? data.write(to: file, options: [.atomic, .noFileProtection])
+    }
+    return book
+  }
+
+  private func read() -> WakeBook {
+    guard let data = try? Data(contentsOf: file) else { return WakeBook() }
+    return (try? JSONDecoder().decode(WakeBook.self, from: data)) ?? WakeBook()
+  }
+}
+
+extension URL {
+  fileprivate static var applicationSupport: URL {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+  }
+}
+
+extension Date {
+  var millis: Int { Int((timeIntervalSince1970 * 1000).rounded()) }
+}
