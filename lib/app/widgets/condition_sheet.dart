@@ -68,9 +68,13 @@ class ConditionSheet extends StatelessWidget {
   /// sideways can run on to the edges then.
   final bool reachesEdges;
 
+  bool get _hasFoot => footer != null || onApply != null;
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
+    // Without a button the rows themselves run on to the edge of the screen.
+    bottom: _hasFoot,
     // Above the keyboard, while something is typed in it.
     minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Column(
@@ -101,6 +105,7 @@ class ConditionSheet extends StatelessWidget {
   static const _sides = EdgeInsets.symmetric(horizontal: 20);
 
   Widget _body(BuildContext context) {
+    final bottom = _hasFoot ? 12.0 : 12 + MediaQuery.paddingOf(context).bottom;
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -157,8 +162,8 @@ class ConditionSheet extends StatelessWidget {
       return SingleChildScrollView(
         primary: false,
         padding: reachesEdges
-            ? const EdgeInsets.only(bottom: 12)
-            : const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            ? EdgeInsets.only(bottom: bottom)
+            : EdgeInsets.fromLTRB(20, 0, 20, bottom),
         child: head,
       );
     }
@@ -171,7 +176,7 @@ class ConditionSheet extends StatelessWidget {
           sliver: SliverToBoxAdapter(child: head),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          padding: EdgeInsets.fromLTRB(20, 0, 20, bottom),
           sliver: SliverList.builder(
             itemCount: rowCount,
             itemBuilder: rowBuilder,
