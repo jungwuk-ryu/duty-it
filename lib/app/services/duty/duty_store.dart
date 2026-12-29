@@ -73,6 +73,9 @@ class DutyStore extends GetxService {
   /// The line that tells about the roster was sent away.
   final hidesInvitation = false.obs;
 
+  /// The year a student was last asked whether they have a hospital by now.
+  final askedStudentIn = 0.obs;
+
   /// What was set up here, and what is still offered.
   final setup = const DutySetup().obs;
 
@@ -87,6 +90,7 @@ class DutyStore extends GetxService {
   static const _cardFoldedKey = 'local/cardFolded';
   static const _nameLinesKey = 'local/nameLines';
   static const _hidesInvitationKey = 'local/hidesInvitation';
+  static const _askedStudentKey = 'local/askedStudent';
   static const _setupKey = 'local/setup';
   static const _phoneCalendarKey = 'local/phoneCalendar';
   static const _entryStyleKey = 'local/entryStyle';
@@ -106,6 +110,7 @@ class DutyStore extends GetxService {
     // Somebody whose roster could not be read this time has one already.
     hidesInvitation.value =
         !isReadable || (_box.read<bool>(_hidesInvitationKey) ?? false);
+    askedStudentIn.value = _box.read<int>(_askedStudentKey) ?? 0;
     setup.value = DutySetup.fromValue(
       _box.read<Map<String, dynamic>>(_setupKey) ?? const {},
     );
@@ -414,6 +419,11 @@ class DutyStore extends GetxService {
   void hideInvitation() {
     hidesInvitation.value = true;
     _keep(_hidesInvitationKey, true);
+  }
+
+  void noteAskedStudent(int year) {
+    askedStudentIn.value = year;
+    _keep(_askedStudentKey, year);
   }
 
   void saveSetup(DutySetup next) {

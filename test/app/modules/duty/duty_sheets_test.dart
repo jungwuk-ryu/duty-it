@@ -106,6 +106,62 @@ void main() {
       await pumpDutyPage(tester, const Column(children: [DutyInvitation()]));
       expect(findTextContaining('병원에서 일하세요?'), findsNothing);
     });
+
+    /// The line as a student sees it on [day].
+    Future<DutySpaceFixture> asStudent(WidgetTester tester, String day) async {
+      final duty = await DutySpaceFixture.open(now: '$day 12:00');
+      duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.student));
+      await pumpDutyPage(tester, const Column(children: [DutyInvitation()]));
+      return duty;
+    }
+
+    final question = findTextContaining('병원에 합격했나요?');
+
+    for (final (day, isAsked) in [
+      ('2027-02-20', false),
+      ('2027-02-21', true),
+      ('2027-04-30', true),
+      ('2027-05-01', false),
+    ]) {
+      testWidgets(
+        'asks a student ${isAsked ? 'whether they have a hospital' : 'nothing'}'
+        ' on $day',
+        (tester) async {
+          await asStudent(tester, day);
+          expect(question, isAsked ? findsOneWidget : findsNothing);
+        },
+      );
+    }
+
+    testWidgets('lets a student say where they are now', (tester) async {
+      final duty = await asStudent(tester, '2027-03-02');
+      await tester.tap(question);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('합격하고 발령을 기다려요'));
+      await tester.pumpAndSettle();
+      expect(duty.store.settings.value.role, DutyRole.waiting);
+      expect(question, findsNothing);
+    });
+
+    testWidgets('asks a student once each spring', (tester) async {
+      final duty = await asStudent(tester, '2027-03-02');
+      await tester.tap(question);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(DutyRoleSheet))).pop();
+      await tester.pumpAndSettle();
+      expect(duty.store.settings.value.role, DutyRole.student);
+      expect(question, findsNothing);
+
+      duty.now = dutyTime('2028-03-02 12:00');
+      await tester.pumpWidget(const SizedBox());
+      await pumpDutyPage(tester, const Column(children: [DutyInvitation()]));
+      expect(question, findsOneWidget);
+      await tester.tap(find.byTooltip('올해는 그만 보기'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(duty.store.askedStudentIn.value, 2028);
+      expect(duty.store.settings.value.role, DutyRole.student);
+    });
   });
 
   testWidgets('a role other than a nurse’s leaves the calendar as it is', (
