@@ -1,6 +1,7 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -221,6 +222,49 @@ void main() {
       expect(late.dayCount, 1);
       expect(late.isAllDay, isFalse);
       expect(nothing.dayCount, 1);
+    });
+  });
+
+  group('an appointment in Duit', () {
+    CalendarEntry entry({int nights = 0, int? start, int? end}) =>
+        CalendarEntry.forPlan(
+          'one',
+          Plan(
+            title: '치과',
+            day: DateTime.utc(2026, 12, 24),
+            nights: nights,
+            start: start,
+            end: end,
+          ),
+        );
+
+    test('is one of my own, known before the month has loaded', () {
+      final plan = entry(start: 15 * 60);
+      expect(plan.type.isOwn, isTrue);
+      expect(plan.isKnown, isTrue);
+      expect(plan.planId, 'one');
+      expect(plan.key, contains('one'));
+    });
+
+    test('takes its days, and not the one after', () {
+      expect(entry().isAllDay, isTrue);
+      expect(entry().dayCount, 1);
+      expect(entry(nights: 2).isAllDay, isTrue);
+      expect(entry(nights: 2).endDay, DateTime.utc(2026, 12, 26));
+      // It goes on until nobody said when.
+      final trip = entry(nights: 1, start: 19 * 60);
+      expect(trip.isAllDay, isFalse);
+      expect(trip.endDay, DateTime.utc(2026, 12, 25));
+    });
+
+    test('has the end somebody gave it, and no other', () {
+      final open = entry(start: 19 * 60);
+      expect(open.endDate, open.startDate);
+      final evening = entry(start: 19 * 60, end: 24 * 60);
+      expect(evening.dayCount, 1);
+      final night = entry(start: 22 * 60, end: 25 * 60);
+      expect(night.endDate, DateTime.utc(2026, 12, 25, 1));
+      expect(night.dayCount, 2);
     });
   });
 

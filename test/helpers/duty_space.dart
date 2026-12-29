@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
@@ -32,6 +33,7 @@ import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/pictures/picture_files.dart';
 import 'package:duty_it/app/services/pictures/private_pictures.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
@@ -105,6 +107,76 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   ];
 
   @override
+  Future<List<dcp.Calendar>> getWritableCalendars() async => [
+    for (final calendar in await getCalendars())
+      if (!calendar.readOnly) calendar,
+  ];
+
+  @override
+  Future<String> createLocalCalendar() async {
+    names['made'] = '듀잇';
+    return 'made';
+  }
+
+  @override
+  Future<CalendarAccess> access() async => isAllowed
+      ? CalendarAccess.allowed
+      : asked > 0
+      ? CalendarAccess.refused
+      : CalendarAccess.unasked;
+
+  /// The appointments the app put into it, which the months show.
+  List<dcp.Event> written = [];
+
+  /// How many minutes before each of them it reminds, by their titles.
+  final reminders = <String, int>{};
+  bool canRemind = true;
+
+  /// Lets it take one only once this is completed.
+  Completer<void>? holdsBack;
+
+  @override
+  Future<({String eventId, bool isReminded})> write({
+    required String calendarId,
+    required String title,
+    required DateTime startDate,
+    required DateTime endDate,
+    bool isAllDay = false,
+    int? remindMinutes,
+  }) async {
+    await holdsBack?.future;
+    final id = 'written-$title';
+    written = [
+      ...written,
+      dcp.Event(
+        eventId: id,
+        instanceId: id,
+        calendarId: calendarId,
+        title: title,
+        startDate: startDate,
+        endDate: endDate,
+        isAllDay: isAllDay,
+        availability: dcp.EventAvailability.busy,
+        status: dcp.EventStatus.confirmed,
+        isRecurring: false,
+      ),
+    ];
+    final isReminded = canRemind && remindMinutes != null;
+    if (isReminded) reminders[title] = remindMinutes;
+    revision.value++;
+    return (eventId: id, isReminded: isReminded);
+  }
+
+  @override
+  Future<void> remove(String eventId) async {
+    written = [
+      for (final event in written)
+        if (event.eventId != eventId) event,
+    ];
+    revision.value++;
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -143,7 +215,23 @@ class FakeMonths extends CalendarViewController {
   void onInit() {}
 
   @override
-  Stream<CalendarMonthData> loadMonth(DateTime month) => Stream.value(data);
+  Stream<CalendarMonthData> loadMonth(DateTime month) {
+    final written = switch (Get.find<CalendarService>()) {
+      final FakePhoneCalendar phone => phone.written,
+      _ => const <dcp.Event>[],
+    };
+    return Stream.value(
+      written.isEmpty
+          ? data
+          : CalendarMonthData(
+              events: data.events,
+              jobs: data.jobs,
+              deviceEvents: [...data.deviceEvents, ...written],
+              settled: data.settled,
+              failed: data.failed,
+            ),
+    );
+  }
 }
 
 class _Guest extends GetxService implements AuthService {
@@ -182,6 +270,9 @@ class DutySpaceFixture {
   /// The phone the duties can be written into, by [duties].
   final phone = FakeDeviceCalendar();
   late final DutyPhoneCalendar duties;
+
+  /// Appointments, which go into [phoneCalendar] or stay in Duit.
+  late final PlanBook plans;
   final tabs = FakeTabs();
   final settings = FakeAppSettings();
 
@@ -319,6 +410,7 @@ class DutySpaceFixture {
         now: clock,
       ),
     );
+    fixture.plans = Get.put(PlanBook(box: box));
     if (plus != null) {
       fixture._auth.isIn = plus.uid != null;
       fixture.plus = Get.put(

@@ -12,6 +12,7 @@ import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -60,7 +61,7 @@ class CustomCalendarController {
   bool get isLoading {
     final loaded = data.value;
     return loaded == null ||
-        (!loaded.settled && entries.every((e) => e.type.isKnown));
+        (!loaded.settled && entries.every((e) => e.isKnown));
   }
 
   DateTime get selectedDay => _calendar.selectedDayIn(calendarMonth);
@@ -128,6 +129,8 @@ class CustomCalendarController {
         book.postings.listen((_) => _rebuild()),
         book.examNumbers.listen((_) => _rebuild()),
       ],
+      if (PlanBook.current case final book?)
+        book.kept.listen((_) => _rebuild()),
       if (FriendService.current case final service?)
         service.book.stream
             .map(_firstDaysIn)
@@ -216,6 +219,9 @@ class CustomCalendarController {
           for (final (:day, :gathering, :note) in _firstDaysIn(friends))
             CalendarEntry.forFirstDay(day, gathering: gathering, note: note),
         ..._applications(),
+        if (PlanBook.current case final book?)
+          for (final MapEntry(key: id, value: plan) in book.kept.value.entries)
+            CalendarEntry.forPlan(id, plan),
       ])
         if (!entry.startDay.isAfter(last) && !entry.endDay.isBefore(first))
           entry,

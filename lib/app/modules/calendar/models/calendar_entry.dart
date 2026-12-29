@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/candidacy/candidacy.dart';
 import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 
@@ -50,8 +51,8 @@ typedef CalendarApplication = ({
 
 /// One date on the calendar: the days an event runs, the moment its
 /// applications open or close, a job posting going up or closing, what comes
-/// after applying for a job, the first day at it, or an event of the device's
-/// own calendar.
+/// after applying for a job, the first day at it, an event of the device's own
+/// calendar, or an appointment that is in Duit alone.
 class CalendarEntry {
   CalendarEntry({
     required this.type,
@@ -64,6 +65,7 @@ class CalendarEntry {
     this.gathering,
     this.note,
     this.deviceEventId,
+    this.planId,
   });
 
   /// Over a week, an event is a program, such as a semester of volunteering.
@@ -92,6 +94,12 @@ class CalendarEntry {
   /// event, rather than of its first.
   final String? deviceEventId;
 
+  /// The ID of an appointment that the device's calendar knows nothing of.
+  final String? planId;
+
+  /// Whether it is known without loading the month.
+  bool get isKnown => type.isKnown || planId != null;
+
   late final DateTime startDay = AppUtils.calendarDay(startDate);
   late final DateTime endDay = AppUtils.calendarDay(endDate);
 
@@ -117,7 +125,8 @@ class CalendarEntry {
 
   /// The same for the same date across reloads.
   String get key {
-    final id = event?.id ?? job?.id ?? application?.posting ?? deviceEventId;
+    final id =
+        event?.id ?? job?.id ?? application?.posting ?? deviceEventId ?? planId;
     return '${type.name}:$id:${application?.step?.name ?? ''}$startDate';
   }
 
@@ -255,6 +264,18 @@ class CalendarEntry {
       end.hour == 0 && end.minute == 0 && !AppUtils.isSameDay(start, end)
       ? end.subtract(const Duration(minutes: 1))
       : end;
+
+  /// An appointment kept in Duit under [id]. One without an end shows only when
+  /// it begins.
+  static CalendarEntry forPlan(String id, Plan plan) => CalendarEntry(
+    type: CalendarEntryType.device,
+    title: plan.title,
+    startDate: plan.from,
+    endDate: plan.to == null && !plan.isAllDay && plan.nights == 0
+        ? plan.from
+        : _beforeMidnight(plan.from, plan.until),
+    planId: id,
+  );
 
   static CalendarEntry _moment(
     CalendarEntryType type,

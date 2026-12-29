@@ -28,6 +28,7 @@ import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/pictures/private_pictures.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
@@ -68,6 +69,7 @@ class MainBinding extends Bindings {
     Get.put<FriendService>(FriendService.firebase(duty));
     Get.put<WakeHelp>(WakeHelp.firebase(duty));
     Get.put<CandidacyBook>(CandidacyBook.firebase(duty));
+    Get.put<PlanBook>(PlanBook(box: duty.box));
     Get.put<PlusService>(PlusService.firebase());
     Get.put<DecorBook>(DecorBook(store: duty, pictures: pictures));
     final diary = Get.put<DiaryBook>(DiaryBook(store: duty));
