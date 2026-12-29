@@ -54,6 +54,15 @@ class DutyAddSheet extends StatelessWidget {
     }
   }
 
+  /// On the calendar, wherever this was opened.
+  static void _paint() {
+    const calendar = MainViewController.dutyCalendar;
+    if (Get.find<MainViewController>().pageIndex.value != calendar) {
+      MainViewController.showTab(calendar);
+    }
+    Get.find<DutySpaceController>().startPainting();
+  }
+
   @override
   Widget build(BuildContext context) {
     final space = Get.find<DutySpaceController>();
@@ -106,7 +115,7 @@ class DutyAddSheet extends StatelessWidget {
                   Icons.brush_rounded,
                   '근무표 칠하기',
                   '근무를 고르고 칸을 쓸어서 한 번에',
-                  space.startPainting,
+                  _paint,
                 ),
                 if (PlanBook.current != null)
                   row(

@@ -75,7 +75,11 @@ class DutyAddButton extends StatelessWidget {
   Widget build(BuildContext context) => DutyRoundButton(
     icon: Icons.add_rounded,
     label: '추가하기',
-    onTap: () => unawaited(DutyAddSheet.show(context, visit: visit())),
+    onTap: () {
+      // A day can be open beside the calendar of a wide window.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(DutyAddSheet.show(context, visit: visit()));
+    },
   );
 }
 

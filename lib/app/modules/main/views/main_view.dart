@@ -132,6 +132,14 @@ class MainView extends GetView<MainViewController> {
         bottomNavigationBar: hasSideBar
             // As high as what it keeps the lists clear of without it.
             ? CalendarTraySwitcher(
+                margin: EdgeInsets.only(
+                  left: edge == 'left' ? sideWidth : 0,
+                  right:
+                      (edge == 'right' ? sideWidth : 0) +
+                      (AdaptiveLayout.hasColumn(context)
+                          ? SheetColumn.width
+                          : 0),
+                ),
                 child: SizedBox(height: media.padding.bottom),
               )
             : BottomBarSafeArea(
@@ -208,6 +216,12 @@ class MainView extends GetView<MainViewController> {
     onTap: controller.leaveDutySpace,
   );
 
+  /// Out of a sheet as well, which can stand beside the calendar meanwhile.
+  void _go(int page) {
+    Get.until((route) => route.isFirst);
+    controller.changeTab(page);
+  }
+
   Widget _tabs(Axis axis) => MainTabBar(
     axis: axis,
     // The duty space is behind the calendar.
@@ -215,7 +229,7 @@ class MainView extends GetView<MainViewController> {
       controller.pageIndex.value,
       MainViewController.calendar,
     ),
-    onSelected: controller.changeTab,
+    onSelected: _go,
   );
 
   Widget _dutyTabs() {
@@ -243,8 +257,7 @@ class MainView extends GetView<MainViewController> {
       selectedIndex: page < first
           ? page
           : first + math.max(0, pages.indexOf(page)),
-      onSelected: (index) =>
-          controller.changeTab(index < first ? index : pages[index - first]),
+      onSelected: (index) => _go(index < first ? index : pages[index - first]),
     );
   }
 

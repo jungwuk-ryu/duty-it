@@ -1,6 +1,8 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
+import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
@@ -26,13 +28,14 @@ void main() {
     DutyRole? role,
     bool opensFirst = true,
     String ids = 'D D E',
+    Map<int, Widget> pages = const {},
   }) async {
     final duty = await DutySpaceFixture.open(ids: ids);
     duty.store.saveSettings(
       DutySpaceSettings(role: role, opensFirst: opensFirst),
     );
     Get.delete<MainViewController>(force: true);
-    return (duty, Get.put<MainViewController>(MainTabs()));
+    return (duty, Get.put<MainViewController>(MainTabs(pages)));
   }
 
   group('starts', () {
@@ -379,6 +382,53 @@ void main() {
       expect(find.byType(PaintTray), findsOneWidget);
       expect(find.byType(MainTabBar), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leads on from a day that is open', (tester) async {
+      final (duty, main) = await open(
+        role: DutyRole.nurse,
+        pages: {MainViewController.dutyCalendar: const DutyCalendarView()},
+      );
+      await pumpDutyPage(tester, const MainView(), size: const Size(1180, 820));
+      Future<void> openDay() async {
+        await tester.tap(find.bySemanticsLabel(RegExp('^12월 10일')));
+        await tester.pumpAndSettle();
+        expect(find.byType(DutyDaySheet), findsOneWidget);
+      }
+
+      // The menu is there all the time, and closes what is open.
+      await openDay();
+      await tester.tap(find.text('기록'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DutyDaySheet), findsNothing);
+      expect(main.pageIndex.value, MainViewController.dutyRecords);
+
+      // So does what can be added, wherever it is asked for.
+      main.changeTab(MainViewController.dutyCalendar);
+      await tester.pumpAndSettle();
+      await openDay();
+      await tester.tap(find.byType(DutyAddButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(DutyDaySheet), findsNothing);
+      expect(find.byType(DutyAddSheet), findsOneWidget);
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DutyAddSheet), findsNothing);
+      expect(duty.space.isPainting.value, isFalse);
+    });
+
+    testWidgets('paints in sight of the calendar', (tester) async {
+      final (duty, main) = await open(role: DutyRole.nurse);
+      await pumpDutyPage(tester, const MainView(), size: size);
+      main.changeTab(MainViewController.dutyRecords);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DutyAddButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('근무표 칠하기'));
+      await tester.pumpAndSettle();
+      expect(main.pageIndex.value, MainViewController.dutyCalendar);
+      expect(duty.space.isPainting.value, isTrue);
+      expect(find.byType(PaintTray), findsOneWidget);
     });
 
     testWidgets('has room for the friends once there are any', (tester) async {

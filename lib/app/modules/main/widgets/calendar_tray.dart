@@ -9,9 +9,16 @@ import 'package:get/get.dart';
 /// Puts the tools in the bar's place while a calendar is painted or decorated.
 /// The one slides away below as the other comes up.
 class CalendarTraySwitcher extends StatelessWidget {
-  const CalendarTraySwitcher({super.key, required this.child});
+  const CalendarTraySwitcher({
+    super.key,
+    required this.child,
+    this.margin = EdgeInsets.zero,
+  });
 
   final Widget child;
+
+  /// What else than the calendar there is at the sides, in a wide window.
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -45,7 +52,12 @@ class CalendarTraySwitcher extends StatelessWidget {
       ),
       child: KeyedSubtree(
         key: ValueKey(tray.runtimeType),
-        child: tray == null ? child : _Tray(child: tray),
+        child: tray == null
+            ? child
+            : Padding(
+                padding: margin,
+                child: _Tray(child: tray),
+              ),
       ),
     );
   });
