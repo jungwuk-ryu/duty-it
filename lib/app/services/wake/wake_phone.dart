@@ -15,17 +15,22 @@ class WakePhone {
   /// Something rings, or does not any more.
   VoidCallback? onChanged;
 
+  /// They got up for what rings, or so the account says.
+  VoidCallback? onAwake;
+
   /// While a mission is on: how bright it is in lux, how hard the phone is
   /// moved against what holds it to the ground, or whether a code is the one
   /// looked for.
   void Function(String kind, Object value)? onSense;
 
-  /// Hears of the two above from now on. The app and the page over a locked
+  /// Hears of all of these from now on. The app and the page over a locked
   /// phone each have a line of their own.
   void listen() => _channel.setMethodCallHandler((call) async {
     switch (call.method) {
       case 'changed':
         onChanged?.call();
+      case 'awake':
+        onAwake?.call();
       case 'sense':
         if (call.arguments case {
           'kind': final String kind,
@@ -96,13 +101,19 @@ class WakePhone {
   Future<void> snooze() => _ask<void>('snooze');
 
   /// They are up: nothing of this alarm rings any more. [question] asks once
-  /// more in a while. One tried out leaves no record unless it was heard.
-  Future<void> off(String key, {WakeCall? question, bool isHeard = true}) =>
-      _ask<void>('off', {
-        'key': key,
-        if (question != null) 'question': jsonEncode(question),
-        if (!isHeard) 'isHeard': false,
-      });
+  /// more in a while. One tried out leaves no record unless it was heard, and
+  /// nobody has to tell the account what it [isKnown] to it already.
+  Future<void> off(
+    String key, {
+    WakeCall? question,
+    bool isHeard = true,
+    bool isKnown = false,
+  }) => _ask<void>('off', {
+    'key': key,
+    if (question != null) 'question': jsonEncode(question),
+    if (!isHeard) 'isHeard': false,
+    if (isKnown) 'isKnown': true,
+  });
 
   Future<List<WakeRecord>> records() async {
     final text = await _ask<String>('records');

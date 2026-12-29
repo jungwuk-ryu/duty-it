@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
+import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:get/get.dart';
 
 /// A push that shows nothing. It has the app look now at what it would find by
@@ -21,9 +22,8 @@ abstract final class SilentPush {
         }
       case 'diary_locked':
         unawaited(DiaryVault.current?.heardOfLock());
-      // For what this app does not do.
       case 'awake':
-        break;
+        unawaited(WakeReporter.current?.look());
       default:
         return false;
     }

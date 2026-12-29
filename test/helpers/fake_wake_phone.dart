@@ -101,9 +101,20 @@ class FakeWakePhone {
           final extra = jsonDecode(question) as Map<String, dynamic>;
           extras[extra['key'] as String] = extra;
         }
-        _record(given['key']! as String, isHeard: given['isHeard'] != false);
+        _record(
+          given['key']! as String,
+          isHeard: given['isHeard'] != false,
+          isKnown: given['isKnown'] == true,
+        );
         _ringing = null;
         await _changed();
+      case 'sent':
+        final given = (arguments as Map).cast<String, Object?>();
+        for (final record in records) {
+          if (record['key'] == given['key'] && record['at'] == given['at']) {
+            record['isSent'] = true;
+          }
+        }
       case 'sense':
         return canSense;
       case 'settings' || 'clock':
@@ -113,7 +124,7 @@ class FakeWakePhone {
   }
 
   /// What it keeps of an alarm that was turned off.
-  void _record(String key, {required bool isHeard}) {
+  void _record(String key, {required bool isHeard, required bool isKnown}) {
     final alarm = _ringing?['alarm'] as Map<String, dynamic>?;
     if (alarm?['key'] != key) return;
     final rings = (alarm!['rings'] as List).cast<int>();
@@ -128,7 +139,7 @@ class FakeWakePhone {
           'at': rings.first,
           'rangAt': rings.first,
           'offAt': last + 60000,
-          'isSent': false,
+          'isSent': isKnown,
         },
     ];
   }

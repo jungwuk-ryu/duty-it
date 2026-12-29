@@ -126,6 +126,10 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   /// Hears what is worth telling the person.
   void Function(DutySyncNews news)? onNews;
 
+  /// Hears of every time this phone and the account have told each other all
+  /// they know, whether or not there was any news.
+  void Function()? onEven;
+
   /// Edits come in strokes: they go out together once the hand rests.
   static const _rest = Duration(seconds: 1);
 
@@ -292,6 +296,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
         _failures = 0;
         _evenAt = _now();
         outage.value = null;
+        onEven?.call();
       case DutySyncFailure.unreachable:
         _opened |= opened;
         _failures++;

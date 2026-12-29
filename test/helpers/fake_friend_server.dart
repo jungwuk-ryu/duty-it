@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'fake_wake_server.dart';
 import 'fake_ward_server.dart';
 
 typedef FakeAnswer = (int status, Object? body);
@@ -169,6 +170,9 @@ class FakeFriendServer {
 
   /// The wards these people work in. A server from before has none.
   late FakeWardServer? wards = FakeWardServer(this);
+
+  /// How they get up. A server from before knows nothing of it either.
+  late FakeWakeServer? wake = FakeWakeServer(this);
 
   /// Who reported whom, and why.
   final reports = <(int who, int whom, String reason)>[];
@@ -497,6 +501,15 @@ class FakeFriendServer {
       }
     }
     if (me == null) throw const FakeRefusal(401, 'UNAUTHORIZED');
+    if (path case ['wake', ...]) {
+      return (wake ?? (throw FakeRefusal.gone)).answer(
+        me,
+        method,
+        path,
+        query,
+        body,
+      );
+    }
     return switch ((method, path)) {
       ('GET', ['friends']) => (
         200,

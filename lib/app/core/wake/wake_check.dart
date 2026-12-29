@@ -122,6 +122,7 @@ class WakePoint {
     this.fix,
     this.isOpen = false,
     this.isOdd = false,
+    this.level,
   });
 
   final WakePointKind kind;
@@ -136,6 +137,9 @@ class WakePoint {
 
   /// Worth knowing, though there is nothing to be done about it any more.
   final bool isOdd;
+
+  /// How much there is of it, for whoever says it in words of their own.
+  final ({int value, int? max})? level;
 }
 
 /// Something that makes people wonder at night whether it still rings, and what
@@ -361,6 +365,7 @@ class WakeCheck {
           : '$most칸 가운데 $volume칸',
       isOpen: isLow,
       fix: isLow ? WakeFix.volume : null,
+      level: (value: volume, max: most),
     );
   }
 
@@ -385,6 +390,7 @@ class WakeCheck {
           ? '$battery%예요. 자기 전에 충전기에 꽂아 주세요'
           : '$battery%${phone.isCharging ? ' · 충전 중' : ''}',
       isOpen: isShort,
+      level: (value: battery, max: 100),
     );
   }
 

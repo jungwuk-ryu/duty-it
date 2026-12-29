@@ -32,6 +32,7 @@ import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
+import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:get/get.dart';
 
 import '../controllers/main_view_controller.dart';
@@ -60,7 +61,7 @@ class MainBinding extends Bindings {
     // Before the tabs too, which a nurse's roster comes first of.
     final duty = Get.put<DutyStore>(DutyStore());
     final pictures = Get.put<PrivatePictures>(PrivatePictures.firebase());
-    Get.put<DutySyncService>(
+    final sync = Get.put<DutySyncService>(
       DutySyncService.firebase(duty, sendPicture: pictures.send),
     );
     Get.put<FriendService>(FriendService.firebase(duty));
@@ -72,7 +73,12 @@ class MainBinding extends Bindings {
     Get.put<DiaryVault>(DiaryVault.firebase(diary));
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
-    if (WakeKeeper.isBuiltIn) Get.put<WakeKeeper>(WakeKeeper(store: duty));
+    if (WakeKeeper.isBuiltIn) {
+      final keeper = Get.put<WakeKeeper>(WakeKeeper(store: duty));
+      Get.put<WakeReporter>(
+        WakeReporter.firebase(store: duty, keeper: keeper, sync: sync),
+      );
+    }
     Get.put<DutySpaceController>(DutySpaceController());
     Get.put<DecorController>(DecorController());
     Get.put<MainViewController>(MainViewController());

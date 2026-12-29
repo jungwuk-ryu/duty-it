@@ -84,6 +84,17 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
 
   final _workers = <Worker>[];
   Timer? _timer;
+  bool _reports = false;
+  bool _hasToldReports = false;
+
+  /// Whether the account is waiting to hear that they got up. The phone tells
+  /// it then also with the app closed.
+  bool get reports => _reports;
+  set reports(bool value) {
+    if (value == _reports) return;
+    _reports = value;
+    _schedule();
+  }
 
   @override
   void onInit() {
@@ -273,13 +284,27 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
     _learn(state);
     // A roster that could not be read this time is not an empty one.
     if (!_store.isReadable) return;
-    if (!isOn.value && state.set.isEmpty) return;
+    // A tablet is only ever asked to ring where the phone got no answer, and
+    // the account waits for one from there as well.
+    final isAsked = standing == WakeStanding.timesOnly;
+    final reports = _reports && (isOn.value || isAsked);
+    if (!isOn.value && state.set.isEmpty && reports == _hasToldReports) return;
+    _hasToldReports = reports;
     final set = await watch.phone.set(
       isOn.value ? _calls : const [],
-      reports: false,
+      reports: reports,
     );
     if (set != null && !isClosed) phone.value = state.withSet(set);
   });
+
+  /// Done once the phone has the alarms as they are now.
+  Future<void> settle() {
+    if (phone.value != null && !(_timer?.isActive ?? false)) {
+      return _lock.synchronized(() async {});
+    }
+    _timer?.cancel();
+    return handIn();
+  }
 
   /// Hears how the phone is doing. Nobody tells when somebody turns its volume
   /// down.
