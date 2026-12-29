@@ -64,6 +64,7 @@ dependencies:
   path_provider: ^2.1.5
   crypto: ^3.0.6
   cryptography: ^2.9.0
+  archive: ^4.0.7
   web: ^1.1.1
   # Keep the prerelease API fixed while validating the shared glass surfaces.
   liquid_glass_renderer: 1.0.0-dev.2
