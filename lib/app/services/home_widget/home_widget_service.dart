@@ -5,7 +5,6 @@ import 'dart:developer' as developer;
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -223,19 +222,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   // ---------- Duties ----------
 
-  static DutyStore? get _dutyStore =>
-      Get.isRegistered<DutyStore>() ? Get.find<DutyStore>() : null;
-
   /// Whether there are duties to show, or a nurse to put them in.
-  bool get hasDuties =>
-      _dutyStore?.settings.value.role == DutyRole.nurse ||
-      _dutyStore?.roster.value.firstDay != null;
+  bool get hasDuties => switch (DutyStore.current) {
+    final store? => store.isNurse || store.hasDuties,
+    null => false,
+  };
 
   /// The app starts over with another store when the account changes. The
   /// roster itself belongs to the phone, and stays on its home screen.
   void _followDuties() {
     _stopFollowingDuties();
-    final store = _dutyStore;
+    final store = DutyStore.current;
     if (store == null) return;
     void onChange(Object? _) {
       // A brush changes many days in a row.
@@ -270,7 +267,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _dutiesTimer?.cancel();
     if (!isSupported) return;
     await _dutiesLock.synchronized(() async {
-      final store = _dutyStore;
+      final store = DutyStore.current;
       // One that could not be read this time is still there, and so is what
       // the widgets have of it.
       if (isClosed || store == null || !store.isReadable) return;
@@ -494,7 +491,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   static void _openRoster({required DateTime? day, required bool adds}) {
     MainViewController.showTab(MainViewController.calendar);
-    final store = _dutyStore;
+    final store = DutyStore.current;
     if (store == null || !Get.isRegistered<CalendarViewController>()) return;
     final calendar = Get.find<CalendarViewController>();
     if (!Get.find<MainViewController>().isInDutySpace) {
@@ -616,7 +613,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       await _ready.future;
       if (isClosed || _offers.wasOffered(HomeWidgetKind.duty, _uid)) return;
       if (_isPainting) return _planDutyOffer();
-      final roster = _dutyStore?.roster.value;
+      final roster = DutyStore.current?.roster.value;
       final now = _now().toUtc().seoulWallTime;
       if (roster == null ||
           !_isRosterOpen() ||

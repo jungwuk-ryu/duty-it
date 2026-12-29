@@ -201,9 +201,7 @@ class HomeWidgetPreviewStage extends StatelessWidget {
             child: Obx(() {
               final service = HomeWidgetService.current;
               final hidesNames = service?.hidesNames.value ?? false;
-              final duties = Get.isRegistered<DutyStore>()
-                  ? Get.find<DutyStore>()
-                  : null;
+              final duties = DutyStore.current;
               return switch (offer.kind) {
                 HomeWidgetKind.duty => DutyWidgetPreview(
                   roster: duties?.roster.value ?? DutyRoster.empty,

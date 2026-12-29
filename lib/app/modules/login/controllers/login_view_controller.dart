@@ -51,9 +51,7 @@ class LoginViewController extends GetxController {
   String? get reason {
     final end = _sessionEnd;
     if (end == null) return null;
-    final hasRoster =
-        Get.isRegistered<DutyStore>() &&
-        Get.find<DutyStore>().roster.value.firstDay != null;
+    final hasRoster = DutyStore.current?.hasDuties ?? false;
     return hasRoster ? '${end.message} 근무표는 이 기기에 그대로 있어요.' : end.message;
   }
 

@@ -8,7 +8,6 @@ import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -91,7 +90,7 @@ class DecorController extends GetxController {
   Decor get decor => book.decor.value;
 
   /// The days are those of a roster.
-  bool get isNurse => _store.settings.value.role == DutyRole.nurse;
+  bool get isNurse => _store.isNurse;
 
   /// Until somebody says what they do, their calendar stays as it was.
   bool get isOffered => _store.settings.value.role != null;

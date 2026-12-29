@@ -24,6 +24,9 @@ class DutyStore extends GetxService {
   DutyStore({LocalBox? box, this._now = DateTime.now})
     : _box = box ?? LocalBox(DutyRecords.boxName);
 
+  static DutyStore? get current =>
+      Get.isRegistered<DutyStore>() ? Get.find<DutyStore>() : null;
+
   final LocalBox _box;
   final DateTime Function() _now;
 
@@ -36,6 +39,11 @@ class DutyStore extends GetxService {
 
   final roster = DutyRoster.empty.obs;
   final settings = const DutySpaceSettings().obs;
+
+  bool get isNurse => settings.value.role == DutyRole.nurse;
+
+  bool get hasDuties => roster.value.firstDay != null;
+
   final timing = const DutyTiming().obs;
   final wake = const WakeSettings().obs;
 

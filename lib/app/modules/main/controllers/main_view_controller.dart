@@ -78,10 +78,9 @@ class MainViewController extends GetxController {
     ];
   }
 
-  DutyStore? get _duty =>
-      Get.isRegistered<DutyStore>() ? Get.find<DutyStore>() : null;
+  DutyStore? get _duty => DutyStore.current;
 
-  bool get _isNurse => _duty?.settings.value.role == DutyRole.nurse;
+  bool get _isNurse => _duty?.isNurse ?? false;
 
   bool get isInDutySpace => pageIndex.value >= dutyCalendar;
 
@@ -101,9 +100,7 @@ class MainViewController extends GetxController {
     super.onInit();
     final duty = _duty;
     if (duty == null) return;
-    if (_isNurse &&
-        duty.settings.value.opensFirst &&
-        duty.roster.value.firstDay != null) {
+    if (_isNurse && duty.settings.value.opensFirst && duty.hasDuties) {
       pageIndex.value = dutyCalendar;
       _openedInDuty = true;
     }

@@ -4,7 +4,6 @@ import 'package:duty_it/app/core/candidacy/candidacy.dart';
 import 'package:duty_it/app/core/candidacy/candidacy_standing.dart';
 import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
@@ -336,7 +335,7 @@ class _CandidacySheetState extends State<CandidacySheet>
       return null;
     }
     final store = Get.find<DutyStore>();
-    if (store.settings.value.role != DutyRole.nurse) return null;
+    if (!store.isNurse) return null;
     final type = store.roster.value.typeOn(days.first);
     if (type == null) return null;
     return '이날은 ${type.name}${KoreanParticle.isA(type.name)}';

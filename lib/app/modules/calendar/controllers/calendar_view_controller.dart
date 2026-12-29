@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -108,9 +107,7 @@ class CalendarViewController extends GetxController {
   bool _keepsToBookmarks(String? uid) =>
       _wantsBookmarksOnly && (uid != null || _isUnderRoster);
 
-  bool get _isUnderRoster =>
-      Get.isRegistered<DutyStore>() &&
-      Get.find<DutyStore>().settings.value.role == DutyRole.nurse;
+  bool get _isUnderRoster => DutyStore.current?.isNurse ?? false;
 
   /// Shows [day], or today, with bookmarks only or with everything for now.
   void openFor({required bool bookmarksOnly, DateTime? day}) {

@@ -43,9 +43,7 @@ class AccountViewController extends GetxController {
   /// Whether the server can tell which devices are signed in.
   bool get listsDevices => _authService.listsDevices;
 
-  bool get _hasRoster =>
-      Get.isRegistered<DutyStore>() &&
-      Get.find<DutyStore>().roster.value.firstDay != null;
+  bool get _hasRoster => DutyStore.current?.hasDuties ?? false;
 
   /// Null until the profile loads.
   String? get nickname => _user?.nickname;

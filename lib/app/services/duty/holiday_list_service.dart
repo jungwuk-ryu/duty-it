@@ -59,7 +59,7 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
   }
 
   static void _showChange() {
-    if (Get.isRegistered<DutyStore>()) Get.find<DutyStore>().roster.refresh();
+    DutyStore.current?.roster.refresh();
   }
 
   @override

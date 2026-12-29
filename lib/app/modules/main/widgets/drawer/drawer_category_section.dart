@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -28,9 +27,9 @@ class DrawerCategorySection extends StatelessWidget {
             Get.find<MainViewController>().closeEndDrawer();
           },
         ),
-        if (Get.isRegistered<DutyStore>())
+        if (DutyStore.current case final duty?)
           Obx(
-            () => Get.find<DutyStore>().settings.value.role == DutyRole.nurse
+            () => duty.isNurse
                 ? const SizedBox.shrink()
                 : _PageItemButton(
                     icon: Icons.edit_calendar_outlined,
