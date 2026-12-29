@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:duty_it/app/services/diary/diary_safe.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

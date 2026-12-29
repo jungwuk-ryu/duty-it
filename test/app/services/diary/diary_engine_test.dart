@@ -377,7 +377,7 @@ void main() {
       await phone.putPhoto(on(18), file);
       await phone.sync();
       tablet.files.isFull = true;
-      expect(await tablet.sync(), isNull);
+      expect(await tablet.sync(), DiaryTrouble.full);
       expect(tablet.diary, phone.diary);
       tablet.files.isFull = false;
       await tablet.sync();

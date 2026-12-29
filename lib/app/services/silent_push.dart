@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:get/get.dart';
 
@@ -12,13 +13,16 @@ abstract final class SilentPush {
     switch (data['type']) {
       case 'sync':
         unawaited(DutySyncService.current?.sync());
+        unawaited(DiaryVault.current?.refresh());
       case 'device_signed_out':
         // The answer to signing in again ends the sign-in, if that is so.
         if (Get.isRegistered<ApiClient>()) {
           unawaited(Get.find<ApiClient>().loginAndRefreshToken());
         }
+      case 'diary_locked':
+        unawaited(DiaryVault.current?.heardOfLock());
       // For what this app does not do.
-      case 'diary_locked' || 'awake':
+      case 'awake':
         break;
       default:
         return false;

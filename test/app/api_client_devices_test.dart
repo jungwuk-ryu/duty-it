@@ -274,7 +274,7 @@ void main() {
             'appVersion': '1.8.0',
             'openedAt': '2026-12-28T08:10:00',
             'current': true,
-            'diaryOpen': false,
+            'diaryOpen': true,
           },
           {
             'id': 9,
@@ -295,6 +295,7 @@ void main() {
       (9, 'iPad', true, false),
     ]);
     expect(devices.first.openedAt, DateTime.utc(2026, 12, 28, 8, 10));
+    expect(devices.map((it) => it.hasDiaryOpen), [true, false]);
 
     answers['DELETE /api/v1/devices/9'] = [(204, '')];
     expect(await api.signOutDevice(9), isA<RequestSuccess>());

@@ -14,6 +14,7 @@ import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
+import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -67,6 +68,7 @@ class MainBinding extends Bindings {
     Get.put<DecorBook>(DecorBook(store: duty, pictures: pictures));
     final diary = Get.put<DiaryBook>(DiaryBook(store: duty));
     Get.put<DiaryLock>(DiaryLock(book: diary));
+    Get.put<DiaryVault>(DiaryVault.firebase(diary));
     Get.put<HolidayListService>(HolidayListService());
     Get.put<DutyPhoneCalendar>(DutyPhoneCalendar(store: duty));
     Get.put<DutySpaceController>(DutySpaceController());

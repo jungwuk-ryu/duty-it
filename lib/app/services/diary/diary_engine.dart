@@ -370,7 +370,9 @@ class DiaryEngine {
           default:
             return trouble;
         }
-        if (envelope != null && !await _keepPhoto(hash, envelope)) return null;
+        if (envelope != null && !await _keepPhoto(hash, envelope)) {
+          return DiaryTrouble.full;
+        }
         if (_isStopped) return DiaryTrouble.signedOut;
       }
       _lookedFor.add(hash);

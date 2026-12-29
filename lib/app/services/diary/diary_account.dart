@@ -32,7 +32,13 @@ enum DiaryTrouble {
   alreadyOn,
 
   /// Another phone was the first to change the password or the recovery code.
-  keysChanged;
+  keysChanged,
+
+  /// The password or the recovery code is another one.
+  wrongSecret,
+
+  /// This phone has no room for the photos.
+  full;
 
   static DiaryTrouble of(int? status, String? code) => switch ((status, code)) {
     (HttpStatus.conflict, 'DIARY_LOCKED') => locked,
