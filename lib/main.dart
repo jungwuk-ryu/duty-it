@@ -385,7 +385,11 @@ Future<void> initPlatformState() async {
 }
 
 Future<void> _backgroundJob() => _asAccount((account) async {
-  final (:uid, :client, :isCurrent) = account;
+  await Future.wait([
+    LocalBox.init(HomeViewCache.boxName),
+    LocalBox.init(HomeWidgetService.storageBoxName),
+  ]);
+  final (:uid, :client, :isCurrent, close: _) = account;
   await _refreshHomeWidget(uid: uid, client: client, isCurrent: isCurrent);
   await HomeViewCache().refresh(
     uid: uid,
@@ -408,6 +412,7 @@ typedef _Account = ({
   String? uid,
   ApiClient Function() client,
   bool Function() isCurrent,
+  Future<void> Function() close,
 });
 
 extension on _Account {
@@ -415,13 +420,20 @@ extension on _Account {
 }
 
 Future<void> _asAccount(Future<void> Function(_Account account) act) async {
+  final account = await _openAccount();
+  try {
+    await act(account);
+  } finally {
+    await account.close();
+  }
+}
+
+Future<_Account> _openAccount() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Future.wait([
     _loadEnvironment(),
     LocalBox.init(AuthService.storageBoxName),
-    LocalBox.init(HomeViewCache.boxName),
-    LocalBox.init(HomeWidgetService.storageBoxName),
     _initFirebase(),
   ], eagerError: true).timeout(const Duration(seconds: 15));
 
@@ -442,13 +454,16 @@ Future<void> _asAccount(Future<void> Function(_Account account) act) async {
             ? Get.find<ApiClient>()
             : headlessClient ??= ApiClient(background: true)
         ..onStart();
-  try {
-    await act((uid: uid, client: client, isCurrent: isCurrent));
-  } finally {
-    await subscription.cancel();
-    headlessClient?.onDelete();
-    headlessClient?.dispose();
-  }
+  return (
+    uid: uid,
+    client: client,
+    isCurrent: isCurrent,
+    close: () async {
+      await subscription.cancel();
+      headlessClient?.onDelete();
+      headlessClient?.dispose();
+    },
+  );
 }
 
 /// Bookmarks made on another device reach the schedule widget through this.
