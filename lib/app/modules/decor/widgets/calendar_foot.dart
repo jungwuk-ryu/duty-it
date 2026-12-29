@@ -15,7 +15,12 @@ import 'package:get/get.dart';
 
 /// What can be done with the calendar as a whole, under it.
 class CalendarFoot extends StatelessWidget {
-  const CalendarFoot({super.key});
+  const CalendarFoot({super.key, this.legend, this.layers});
+
+  /// In a wide window, what the marks of the month mean and what else it
+  /// shows. They stand in one block with the rest there.
+  final Widget? legend;
+  final Widget? layers;
 
   static bool get _canShare {
     final service = FriendService.current;
@@ -34,8 +39,11 @@ class CalendarFoot extends StatelessWidget {
     final isDecorating = decor?.isOn.value ?? false;
     // The friend's days hide what is on mine anyway.
     final hasFriend = friendBesideMe() != null;
+    final types = _TypesButton(
+      onTap: () => unawaited(DutyTypesSheet.show(page())),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+      padding: EdgeInsets.fromLTRB(16, legend == null ? 8 : 6, 8, 0),
       child: Row(
         children: [
           Expanded(
@@ -62,7 +70,20 @@ class CalendarFoot extends StatelessWidget {
                     ],
                   ),
           ),
-          _TypesButton(onTap: () => unawaited(DutyTypesSheet.show(page()))),
+          if (legend == null && layers == null)
+            types
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (legend case final legend?)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 9),
+                    child: legend,
+                  ),
+                Row(mainAxisSize: MainAxisSize.min, children: [?layers, types]),
+              ],
+            ),
         ],
       ),
     );

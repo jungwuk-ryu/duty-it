@@ -20,6 +20,7 @@ class DecorGrid {
     required this.weeks,
     required this.foot,
     this.scale = 1,
+    this.dateEnd,
   });
 
   /// The height an item takes at most. It reaches a little over the week it
@@ -41,6 +42,10 @@ class DecorGrid {
 
   /// How much larger than usual the calendar's text is.
   final double scale;
+
+  /// How far into a day its date reaches where that stands at the side, and
+  /// everything after it is free. Null for a date in the middle.
+  final double? dateEnd;
 
   double get cell => width / 7;
 
@@ -79,6 +84,7 @@ class DecorGrid {
   ({double unit, Rect rect})? itemOn(DateTime day, DecorShape shape) {
     final at = cellOf(day);
     if (at == null) return null;
+    if (dateEnd case final dateEnd?) return _afterDate(at, dateEnd, shape);
     final isLast = day.weekday == DateTime.saturday;
     final fit = cell / _usualCell;
     final narrow = math.min(1.0, fit);
@@ -101,6 +107,30 @@ class DecorGrid {
       unit: unit,
       rect: Rect.fromLTWH(
         at.center.dx + left,
+        at.top + foot - height,
+        width,
+        height,
+      ),
+    );
+  }
+
+  /// As large as the room between the date and the next day lets it be.
+  ({double unit, Rect rect}) _afterDate(
+    Rect at,
+    double dateEnd,
+    DecorShape shape,
+  ) {
+    final unit = [
+      at.height >= 96 * scale ? 25.0 : 20.0,
+      math.min(50, cell - dateEnd - 3) / shape.width,
+      (foot - 1) / shape.height,
+    ].reduce(math.min);
+    final width = shape.width * unit;
+    final height = shape.height * unit;
+    return (
+      unit: unit,
+      rect: Rect.fromLTWH(
+        at.left + math.max(cell * .67 - width / 2, dateEnd),
         at.top + foot - height,
         width,
         height,
@@ -134,9 +164,10 @@ class DecorGrid {
       other.width == width &&
       other.foot == foot &&
       other.scale == scale &&
+      other.dateEnd == dateEnd &&
       listEquals(other.weeks, weeks);
 
   @override
   int get hashCode =>
-      Object.hash(month, width, foot, scale, Object.hashAll(weeks));
+      Object.hash(month, width, foot, scale, dateEnd, Object.hashAll(weeks));
 }

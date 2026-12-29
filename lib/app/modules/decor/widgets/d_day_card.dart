@@ -22,8 +22,16 @@ import 'package:get/get.dart';
 /// How far it is to the day somebody counts down to, under their calendar. A
 /// bar for each day at work until then says it at a glance.
 class DDayCard extends StatefulWidget {
-  const DDayCard({super.key, required this.onDay, this.month});
+  const DDayCard({super.key, required this.onDay, this.month})
+    : isBeside = false;
 
+  /// Beside the calendar of a wide window, whatever month that is on. It fills
+  /// the height it is given, with the photo as large as that lets it be.
+  const DDayCard.beside({super.key, required this.onDay})
+    : month = null,
+      isBeside = true;
+
+  final bool isBeside;
   final ValueChanged<DateTime> onDay;
 
   /// The month it goes with, where each has its own page.
@@ -53,8 +61,10 @@ class _DDayCardState extends State<DDayCard> {
     if (decor == null) return const SizedBox.shrink();
     return Obx(() {
       final isOn = decor.isOn.value;
+      final isBeside = widget.isBeside;
       if (!decor.isOffered ||
-          !isOn &&
+          !isBeside &&
+              !isOn &&
               decor.isNurse &&
               (_space.isPainting.value || friendBesideMe() != null)) {
         return const SizedBox.shrink();
@@ -64,19 +74,23 @@ class _DDayCardState extends State<DDayCard> {
       final key = widget.month == null ? decor.countKey : null;
       if (dDay == null) {
         return isOn && decor.tool.value == DecorTool.dDay
-            ? _EmptyCard(key: key)
+            ? _EmptyCard(key: key, isBeside: isBeside)
             : const SizedBox.shrink();
       }
       // In the months on the way there.
       final month = _months0(widget.month ?? decor.month);
-      if (month < _months0(decor.today) || month > _months0(dDay.date)) {
+      if (!isBeside &&
+          (month < _months0(decor.today) || month > _months0(dDay.date))) {
         return const SizedBox.shrink();
       }
       return _Card(
         key: key,
+        isBeside: isBeside,
         dDay: dDay,
         count: decor.countOf(dDay, months: _months),
-        photo: decor.isShown ? dDay.picture?.day : null,
+        photo: decor.isShown || isBeside && !decor.isClean.value
+            ? dDay.picture?.day
+            : null,
         duty: decor.isNurse
             ? Get.find<DutyStore>().roster.value.typeOn(dDay.date)
             : null,
@@ -88,11 +102,13 @@ class _DDayCardState extends State<DDayCard> {
 }
 
 const _margin = EdgeInsets.fromLTRB(16, 14, 16, 0);
-const _radius = BorderRadius.all(Radius.circular(22));
+const _radius = 22.0;
+const _tallRadius = 30.0;
 
 class _Card extends StatelessWidget {
   const _Card({
     super.key,
+    required this.isBeside,
     required this.dDay,
     required this.count,
     required this.photo,
@@ -100,10 +116,11 @@ class _Card extends StatelessWidget {
     required this.onTap,
   });
 
+  final bool isBeside;
   final DDay dDay;
   final DDayCount count;
 
-  /// What goes beside it, where decorations are shown.
+  /// What goes with it, where decorations are shown.
   final ui.Image? photo;
 
   /// What the roster has on the day itself.
@@ -114,8 +131,74 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final name = DecorController.nameOf(dDay);
+    Widget card({double radius = _radius, required Widget child}) => Material(
+      color: CalendarPaper.isUnder(context)
+          ? colors.surface.withValues(alpha: .8)
+          : colors.subtleSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: child),
+    );
+    return Semantics(
+      button: true,
+      label: [
+        '디데이',
+        '$name${count.headline}',
+        count.note,
+        DutyWords.date(dDay.date),
+        if (duty case final duty?) '그날은 ${duty.name}',
+      ].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: !isBeside
+          ? Padding(
+              padding: _margin,
+              child: card(child: _Line(name, count, photo)),
+            )
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                if (!constraints.hasBoundedHeight) {
+                  return card(child: _Line(name, count, photo));
+                }
+                final height = constraints.maxHeight;
+                return height < _Tall.least
+                    ? card(
+                        radius: 27,
+                        child: Center(
+                          child: _Line(name, count, photo, isLow: true),
+                        ),
+                      )
+                    : card(
+                        radius: _tallRadius,
+                        child: _Tall(name, count, photo),
+                      );
+              },
+            ),
+    );
+  }
+}
+
+/// The count on one line, over a mark for each day.
+class _Line extends StatelessWidget {
+  const _Line(this.name, this.count, this.photo, {this.isLow = false});
+
+  final String name;
+  final DDayCount count;
+  final ui.Image? photo;
+
+  /// Whether it has to do with the height of a folded card.
+  final bool isLow;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
     final DDayCount(:headline, :note) = count;
-    final isStacked = stacksForText(context);
+    // Beside a folded card there is no room for all of it.
+    final isShort =
+        isLow && (photo != null || MediaQuery.sizeOf(context).width < 720);
     final title = TextStyle(
       color: colors.text,
       fontSize: 16,
@@ -133,73 +216,138 @@ class _Card extends StatelessWidget {
         height: 1.4,
       ),
     );
-    return Semantics(
-      button: true,
-      label: [
-        '디데이',
-        '$name$headline',
-        note,
-        DutyWords.date(dDay.date),
-        if (duty case final duty?) '그날은 ${duty.name}',
-      ].join(', '),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Padding(
-        padding: _margin,
-        child: Material(
-          color: CalendarPaper.isUnder(context)
-              ? colors.surface.withValues(alpha: .8)
-              : colors.subtleSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: _radius,
-            side: BorderSide(color: colors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: _BesidePhoto(
-              photo,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isStacked) ...[
-                    Text(AppUtils.keepWords('$name$headline'), style: title),
-                    const SizedBox(height: 2),
-                    aside,
-                  ] else
-                    Row(
-                      spacing: 10,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              // The name gives way, the count never does.
-                              Flexible(
-                                child: Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: title,
-                                ),
-                              ),
-                              Text(headline, style: title),
-                            ],
-                          ),
-                        ),
-                        aside,
-                      ],
-                    ),
-                  if (count.showsSteps) ...[
-                    const SizedBox(height: 9),
-                    _Steps(count.steps),
-                  ],
-                ],
-              ),
-            ),
+    final words = Row(
+      children: [
+        // The name gives way, the count never does.
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: title,
           ),
         ),
+        Text(headline, style: title),
+      ],
+    );
+    return _BesidePhoto(
+      photo,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (stacksForText(context)) ...[
+            Text(AppUtils.keepWords('$name$headline'), style: title),
+            const SizedBox(height: 2),
+            aside,
+          ] else if (isShort) ...[
+            words,
+            aside,
+          ] else
+            Row(
+              spacing: 10,
+              children: [
+                Expanded(child: words),
+                aside,
+              ],
+            ),
+          if (count.showsSteps && !isShort) ...[
+            const SizedBox(height: 9),
+            _Steps(count.steps),
+          ],
+        ],
       ),
     );
+  }
+}
+
+/// All there is to it, with the photo over the words, or the count as large as
+/// the one to the next duty beside it.
+class _Tall extends StatelessWidget {
+  const _Tall(this.name, this.count, this.photo);
+
+  final String name;
+  final DDayCount count;
+  final ui.Image? photo;
+
+  /// Lower than this the one line looks better.
+  static const least = 180.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final photo = this.photo;
+    // A new line begins with what is counted, not within it.
+    final [to, ...what] = count.headline.split(' ');
+    Text words(double size) => Text(
+      [
+        AppUtils.keepWords('$name$to'),
+        if (what.isNotEmpty) AppUtils.keepWhole(what.join(' ')),
+      ].join(' '),
+      maxLines: photo == null ? 3 : 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: colors.text,
+        fontSize: size,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -size * .035,
+        height: 1.26,
+      ),
+    );
+    final note = Text(
+      count.note,
+      style: TextStyle(
+        color: colors.secondaryText,
+        fontSize: photo == null ? 14 : 13,
+        fontWeight: FontWeight.w700,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        height: 1.4,
+      ),
+    );
+    final steps = Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: _Steps(count.steps),
+    );
+    return photo == null
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                note,
+                const SizedBox(height: 3),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: words(30),
+                  ),
+                ),
+                if (count.showsSteps) steps,
+              ],
+            ),
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(9, 9, 9, 17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: OwnImage(photo, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [words(17), note, if (count.showsSteps) steps],
+                  ),
+                ),
+              ],
+            ),
+          );
   }
 }
 
@@ -357,15 +505,17 @@ class _Step extends StatelessWidget {
 
 /// Where the card is going to be.
 class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({super.key});
+  const _EmptyCard({super.key, required this.isBeside});
+
+  final bool isBeside;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: _margin,
+    padding: isBeside ? EdgeInsets.zero : _margin,
     child: CustomPaint(
       painter: DashedOutlinePainter(
         color: context.colors.muted.withValues(alpha: .6),
-        radius: 22,
+        radius: _radius,
       ),
       child: Container(
         constraints: const BoxConstraints(minHeight: 62),

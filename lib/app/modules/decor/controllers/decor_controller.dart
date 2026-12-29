@@ -412,6 +412,10 @@ class DecorController extends GetxController {
     _ => null,
   };
 
+  /// Whether there is anything to show of it, or a place to be shown for it.
+  bool get hasDDay =>
+      isOffered && (dDay != null || isOn.value && tool.value == DecorTool.dDay);
+
   DDayCount countOf(DDay dDay, {MonthsInUse? months}) => isNurse
       ? DDayCount.onRoster(
           dDay,
