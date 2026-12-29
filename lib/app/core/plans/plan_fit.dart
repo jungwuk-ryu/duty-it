@@ -287,7 +287,7 @@ class PlanFit {
       ),
       BeforeWork(:final shift) => _beforeWork(plan, shift),
       AfterWork(:final shift) => _afterWork(plan, shift),
-      null => _ofType(plan.day, roster),
+      null => _ofType(plan.day, roster, isTold: true),
     };
   }
 
@@ -352,15 +352,19 @@ class PlanFit {
     );
   }
 
-  /// What the duty of [day] says of all of it.
-  PlanNote _ofType(DateTime day, DutyRoster roster) {
+  /// What the duty of [day] says of all of it. [isTold] of what has hours: the
+  /// calendar looks at it again once there is a roster.
+  PlanNote _ofType(DateTime day, DutyRoster roster, {bool isTold = false}) {
     final type = roster.typeOn(day);
     if (type == null) {
       return PlanNote(
         PlanNoteKind.unsure,
         roster.hasMonth(day)
             ? '아직 근무를 적지 않은 날이에요'
-            : '${day.month}월 근무표가 아직 없어요',
+            : [
+                '${day.month}월 근무표가 아직 없어요',
+                if (isTold) '나오면 겹치는지 알려드려요',
+              ].join(' · '),
       );
     }
     final name = type.name;

@@ -109,6 +109,15 @@ void main() {
     });
   });
 
+  test('promises to look again once there is a roster', () {
+    _expectAll(_fit(), {
+      '2027-01-08 14:00': '1월 근무표가 아직 없어요 · 나오면 겹치는지 알려드려요',
+      // Whole days are not told of, and this month is there already.
+      '2027-01-08': '1월 근무표가 아직 없어요',
+      '2026-12-18 14:00': '아직 근무를 적지 않은 날이에요',
+    });
+  });
+
   test('leaves the sleep after a night alone', () {
     _expectAll(_fit(), {
       '2026-12-12 10:00': '! 나이트 마치고 14:00까지 자는 날이에요',
