@@ -113,7 +113,6 @@ class DutyTextField extends StatelessWidget {
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
       autocorrect: false,
-      enableSuggestions: false,
       textInputAction: onNext == null
           ? TextInputAction.done
           : TextInputAction.next,
