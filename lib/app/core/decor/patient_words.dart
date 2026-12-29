@@ -95,8 +95,16 @@ class PatientWords {
       RegExp(r'(\d{2}|(?:19|20)\d{2})\s?년생|생년월일\s?:?\s?[\d./-]{6,10}'),
       PatientClue.birthDate,
     ),
-    (RegExp(r'(?<!\d)\d{3,4}\s?호'), PatientClue.room),
-    (RegExp(r'(?<!\d)\d{6,10}(?!\d)'), PatientClue.recordNumber),
+    // Laws and notices are numbered, too: '제2026-123호'.
+    (RegExp(r'(?<!\d|제\s?|제\s?\d{2,4}\s?-\s?)\d{3,4}\s?호'), PatientClue.room),
+    // So much of something is no number of somebody's: '3000000원'.
+    (
+      RegExp(
+        r'(?<!\d)\d{6,10}(?!\d|[명개회만억]|\s?원(?![무장내외인])|\s?단위|'
+        r'\s?(?:IU|U|units?|mL|ml|cc|mg|mcg|kg|g)(?![a-zA-Z]))',
+      ),
+      PatientClue.recordNumber,
+    ),
   ];
 
   // ---------- Names ----------

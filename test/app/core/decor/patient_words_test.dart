@@ -51,6 +51,29 @@ void main() {
     finds('생년월일 1982.03.04', '생년월일 1개', '생년월일 ○○○○.○○.○○');
   });
 
+  test('leaves sums, doses and the numbers of laws alone', () {
+    for (final text in [
+      '월급 3000000원이면 세후 얼마야?',
+      '연봉 45000000 원',
+      '페니실린 5000000 단위',
+      '헤파린 1000000IU',
+      '간호사 500000명 시대',
+      '고시 제2026-123호',
+      '시행규칙 제 1023호',
+    ]) {
+      leaves(text);
+    }
+    // What stands behind the number of a patient is no measure of it.
+    for (final text in [
+      '12345678 원무과에 전화',
+      '12345678 F/82',
+      '12345678번 검사 결과',
+      '12345678 만 82세',
+    ]) {
+      expect(PatientWords.of(text).counts, {PatientClue.recordNumber: 1});
+    }
+  });
+
   test('leaves what patients have and who works there alone', () {
     for (final text in [
       ...'신장 유방암 위암 류마티스 천식 정신과 신부전 백혈병 조현병 전립선 장루'.split(' '),
