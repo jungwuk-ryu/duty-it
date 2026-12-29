@@ -24,13 +24,13 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/alert_reach.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/widgets/alert_barrier_look.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 /// An application: what has been, what comes next and when, and the number to
 /// look the results up by.
@@ -58,29 +58,17 @@ class CandidacySheet extends StatefulWidget {
   State<CandidacySheet> createState() => _CandidacySheetState();
 }
 
-class _CandidacySheetState extends State<CandidacySheet> with SignInRefresh {
+class _CandidacySheetState extends State<CandidacySheet>
+    with SignInRefresh, AlertBarrierLook {
   final _book = Get.find<CandidacyBook>();
   late final _number = TextEditingController(
     text: _book.examNumbers.value[_id],
   );
-  late final AppLifecycleListener _lifecycle;
 
   int get _id => widget.postingId;
 
-  /// What would keep an alarm from them.
-  AlertBarrier? _barrier;
-
-  @override
-  void initState() {
-    super.initState();
-    // Back from the system's settings, something may have changed there.
-    _lifecycle = AppLifecycleListener(onResume: _lookForBarrier);
-    unawaited(_lookForBarrier());
-  }
-
   @override
   void dispose() {
-    _lifecycle.dispose();
     _number.dispose();
     super.dispose();
   }
@@ -88,27 +76,17 @@ class _CandidacySheetState extends State<CandidacySheet> with SignInRefresh {
   @override
   void onSignedIn() => setState(() {});
 
-  Future<void> _lookForBarrier({bool asks = false}) async {
-    final barrier = await AlertReach.barrier(
-      requestPermission: () => asks
-          ? Permission.notification.request()
-          : Permission.notification.status,
-      pushTurnedOff: AlertReach.appPushTurnedOff,
-    );
-    if (mounted && barrier != _barrier) setState(() => _barrier = barrier);
-  }
-
   void _setApplied(Candidacy candidacy, bool hasApplied) {
     _book.setApplied(_id, hasApplied);
     if (hasApplied && candidacy.alarm && _book.isLookedAfter) {
-      unawaited(_lookForBarrier(asks: true));
+      unawaited(lookForAlertBarrier(asks: true));
     }
   }
 
   Future<void> _toggleAlarm(Candidacy candidacy) async {
     final isOn = !candidacy.alarm;
     _book.save(candidacy.copyWith(alarm: isOn));
-    if (isOn) await _lookForBarrier(asks: true);
+    if (isOn) await lookForAlertBarrier(asks: true);
   }
 
   void _pickApplied(Candidacy candidacy) {
@@ -305,7 +283,7 @@ class _CandidacySheetState extends State<CandidacySheet> with SignInRefresh {
                 ? SettingsToggleTile(
                     icon: Icons.notifications_none_rounded,
                     title: '발표와 면접 알림',
-                    subtitle: switch (_barrier) {
+                    subtitle: switch (alertBarrier) {
                       _ when !candidacy.alarm => '꺼져 있어요',
                       AlertBarrier.device => '기기 설정에서 알림을 허용해야 와요',
                       AlertBarrier.app => '앱 설정에서 푸시 알림을 켜야 와요',
