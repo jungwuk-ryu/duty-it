@@ -42,11 +42,12 @@ class SettingsCard extends StatelessWidget {
   }
 }
 
-/// A titled card of related settings rows, divided by hairlines under the text.
+/// A card of related settings rows, divided by hairlines under the text.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.title, required this.children});
+  const SettingsGroup({super.key, this.title, required this.children});
 
-  final String title;
+  /// Stands above the card.
+  final String? title;
   final List<Widget> children;
 
   @override
@@ -55,23 +56,24 @@ class SettingsGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-          child: Semantics(
-            header: true,
-            container: true,
-            child: Text(
-              title,
-              style: TextStyle(
-                color: colors.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: .2,
-                height: 1.40,
+        if (title case final title?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+            child: Semantics(
+              header: true,
+              container: true,
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .2,
+                  height: 1.40,
+                ),
               ),
             ),
           ),
-        ),
         SettingsCard(
           child: Column(
             children: [
