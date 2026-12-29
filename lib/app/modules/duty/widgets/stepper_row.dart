@@ -100,8 +100,9 @@ class StepperRow extends StatelessWidget {
               icon: Icons.remove_rounded,
               onTap: canLess ? () => change(-1) : null,
             ),
-            ConstrainedBox(
+            Container(
               constraints: const BoxConstraints(minWidth: 76),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(
                 words(value),
                 textAlign: TextAlign.center,
