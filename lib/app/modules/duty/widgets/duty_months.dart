@@ -28,10 +28,19 @@ import 'package:get/get.dart';
 /// roster is painted a finger paints instead of turning the page. Two fingers
 /// that move apart make room for more names.
 class DutyMonths extends StatefulWidget {
-  const DutyMonths({super.key, required this.today, required this.onDay});
+  const DutyMonths({
+    super.key,
+    required this.today,
+    required this.onDay,
+    this.room,
+  });
 
   final DateTime today;
   final ValueChanged<DateTime> onDay;
+
+  /// What the weeks of a wide window share. They have as many names as fit
+  /// then, instead of as many as somebody asks for.
+  final Size? room;
 
   @override
   State<DutyMonths> createState() => _DutyMonthsState();
@@ -76,10 +85,34 @@ class _DutyMonthsState extends State<DutyMonths>
   int get _chosenSize => math.max(0, _sizes.indexOf(_store.nameLines.value));
 
   /// A friend's days take one line, whatever the names would.
-  DutyGridMetrics _metrics(DateTime month) => _metricsAt(
-    !_space.isPainting.value && friendBesideMe() != null ? 1 : _size.value,
-    month,
-  );
+  DutyGridMetrics _metrics(DateTime month, Decor? decor) =>
+      switch (widget.room) {
+        final room? => _share(room, month, decor),
+        null => _metricsAt(
+          !_space.isPainting.value && friendBesideMe() != null
+              ? 1
+              : _size.value,
+          month,
+        ),
+      };
+
+  /// An equal part of the [room] for each week, as long as its days do not
+  /// stand on end.
+  DutyGridMetrics _share(Size room, DateTime month, Decor? decor) {
+    final day = (room.width - 2 * CalendarPaper.marginOf(context)) / 7;
+    final free = room.height - _tapesOf(month, decor);
+    return DutyGridMetrics.wide(
+      context,
+      week: math.min(
+        math.max(126 * DutyGridMetrics.scaleOf(context), day * 1.2),
+        math.max(0.0, free / dutyWeeksOf(month).length).floorToDouble(),
+      ),
+    );
+  }
+
+  double _tapesOf(DateTime month, Decor? decor) => decor == null
+      ? 0
+      : MonthDecor(decor, month).heightAt(DutyGridMetrics.scaleOf(context));
 
   DutyGridMetrics _metricsAt(double size, DateTime month) {
     DutyGridMetrics of(int size) =>
@@ -94,11 +127,7 @@ class _DutyMonthsState extends State<DutyMonths>
         : _pages.initialPage.toDouble();
     double heightAt(int page) {
       final month = _calendar.monthForPage(page);
-      final metrics = _metrics(month);
-      return metrics.heightOf(month) +
-          (decor == null
-              ? 0
-              : MonthDecor(decor, month).heightAt(metrics.scale));
+      return _metrics(month, decor).heightOf(month) + _tapesOf(month, decor);
     }
 
     return lerpDouble(
@@ -176,7 +205,10 @@ class _DutyMonthsState extends State<DutyMonths>
         ? decorating.decor
         : null;
     final canPinch =
-        !painting && !isBesideFriend && !(decorating?.isOn.value ?? false);
+        widget.room == null &&
+        !painting &&
+        !isBesideFriend &&
+        !(decorating?.isOn.value ?? false);
     return AnimatedBuilder(
       animation: _shape,
       builder: (context, child) =>
@@ -217,7 +249,7 @@ class _DutyMonthsState extends State<DutyMonths>
                   builder: (context, _) => _Month(
                     key: ValueKey(month),
                     month: month,
-                    metrics: _metrics(month),
+                    metrics: _metrics(month, decor),
                     today: widget.today,
                     painting: painting,
                     decor: decor,
@@ -339,6 +371,9 @@ class _MonthState extends State<_Month> {
       // On the edge of the duties.
       foot: metrics.capsuleTop + 4 * metrics.scale,
       scale: metrics.scale,
+      dateEnd: metrics.isWide
+          ? DutyGridMetrics.dateLeft + metrics.dateWidth
+          : null,
     );
   }
 

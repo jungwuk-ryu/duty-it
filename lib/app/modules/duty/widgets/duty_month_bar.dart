@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -113,6 +114,7 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isWide = AdaptiveLayout.isWideWindow(context);
     // The largest text makes room for the buttons beside.
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -129,7 +131,7 @@ class _Label extends StatelessWidget {
                       text: ' $year',
                       style: TextStyle(
                         color: colors.muted,
-                        fontSize: 15,
+                        fontSize: isWide ? 17 : 15,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0,
                       ),
@@ -138,9 +140,9 @@ class _Label extends StatelessWidget {
               ),
               style: TextStyle(
                 color: colors.text,
-                fontSize: 26,
+                fontSize: isWide ? 30 : 26,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -.8,
+                letterSpacing: isWide ? -1 : -.8,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

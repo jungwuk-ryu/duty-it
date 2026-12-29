@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
@@ -48,12 +49,22 @@ DutyBeside? besideMeIn(DateTime month, DutyRoster roster) {
   );
   bool isOff(SharedRoster roster, DateTime day) =>
       roster.freedomOn(day).time?.isWholeDay ?? false;
+  final together = Together(
+    now: Get.find<DutySpaceController>().readNow(),
+    roster: roster,
+    rosters: service.book.value.rosters,
+  );
   return DutyBeside(
     name: friend.name,
     typeOn: theirs.typeOn,
     sharedOff: {
       for (final day in days)
         if (isOff(mine, day) && isOff(theirs, day)) day,
+    },
+    freeOn: {
+      for (final day in days)
+        if (!day.isBefore(together.today))
+          day: ?together.on(day, [friend.id]).time,
     },
   );
 }
@@ -123,6 +134,66 @@ class BesideMeButton extends StatelessWidget {
       child: friend == null
           ? Icon(Icons.people_outline_rounded, size: 19, color: colors.text)
           : FriendFace(name: friend.name, size: BarCircle.size - 8),
+    );
+  });
+}
+
+/// The friends themselves, where the bar has room for them: a tap on one lays
+/// their days under mine, and takes them away again.
+class BesideMeFaces extends StatelessWidget {
+  const BesideMeFaces({super.key});
+
+  static const _most = 5;
+
+  /// All of [friends] or the first of them, and [picked] in any case.
+  static List<Friend> _shown(List<Friend> friends, Friend? picked) {
+    if (friends.length <= _most) return friends;
+    final first = friends.take(_most - 1).toList();
+    if (picked == null || first.any((friend) => friend.id == picked.id)) {
+      return first;
+    }
+    return [...first.take(_most - 2), picked];
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final colors = context.colors;
+    final service = Get.find<FriendService>();
+    final picked = friendBesideMe();
+    final friends = BesideMeTile._choices(service);
+    final shown = _shown(friends, picked);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final friend in shown)
+          BarCircle(
+            key: ValueKey(friend.id),
+            label: '${friend.name}님 근무 겹쳐보기',
+            isOn: friend.id == picked?.id,
+            onTap: () =>
+                service.layBeside(friend.id == picked?.id ? null : friend.id),
+            rim: friend.id == picked?.id ? colors.text : null,
+            child: FriendFace(name: friend.name, size: BarCircle.size - 8),
+          ),
+        if (shown.length < friends.length)
+          BarCircle(
+            label: '다른 친구 ${friends.length - shown.length}명 중에서 고르기',
+            // The sheet is not written on the calendar's paper.
+            onTap: () =>
+                unawaited(BesideMeSheet.show(Navigator.of(context).context)),
+            color: colors.mutedSurface,
+            child: Text(
+              '+${friends.length - shown.length}',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.3,
+              ),
+            ),
+          ),
+      ],
     );
   });
 }

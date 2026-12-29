@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 
 /// The names over the seven columns of a month.
 class DutyWeekdays extends StatelessWidget {
-  const DutyWeekdays({super.key});
+  const DutyWeekdays({super.key, this.isLarge = false});
+
+  /// Over the days of a wide window.
+  final bool isLarge;
 
   static const _names = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -29,9 +32,9 @@ class DutyWeekdays extends StatelessWidget {
                     6 => duty.saturday,
                     _ => context.colors.muted,
                   },
-                  fontSize: 12,
+                  fontSize: isLarge ? 13 : 12,
                   fontWeight: FontWeight.w700,
-                  height: 1.8,
+                  height: isLarge ? 1.7 : 1.8,
                 ),
               ),
             ),
