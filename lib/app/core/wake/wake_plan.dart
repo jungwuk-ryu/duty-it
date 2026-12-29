@@ -61,7 +61,10 @@ class WakeAlarm {
   DateTime get day => shift.day;
 
   /// The same for one alarm wherever its time moves to.
-  String get key => '${AppUtils.formatIsoDate(day)}:${kind.code}';
+  String get key => keyOf(day, kind);
+
+  static String keyOf(DateTime day, WakeKind kind) =>
+      '${AppUtils.formatIsoDate(day)}:${kind.code}';
 
   /// How many minutes later the phone rings again, should nobody turn it off.
   List<int> get backups => hard == null && mission == null ? [5] : [5, 12];

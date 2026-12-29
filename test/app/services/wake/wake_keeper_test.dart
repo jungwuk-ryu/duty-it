@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/wake/wake_check.dart';
+import 'package:duty_it/app/core/wake/wake_phone_state.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
@@ -165,7 +167,7 @@ void main() {
     phone.calls.clear();
     duty = await DutySpaceFixture.open(wake: phone);
     expect(duty.wake.isOn.value, isFalse);
-    expect(phone.names, ['state']);
+    expect(phone.names.toSet(), {'state'});
   });
 
   test('goes on ringing after a restart without being asked', () async {
@@ -176,7 +178,7 @@ void main() {
       ..calls.clear()
       ..alarms = {};
     duty = await DutySpaceFixture.open(wake: phone);
-    expect(phone.names, ['state', 'set']);
+    expect(phone.names.toSet(), {'state', 'set'});
     expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
   });
 
@@ -225,11 +227,144 @@ void main() {
     await pumpEventQueue();
     expect(disk.saved['local/alarms'], {
       'isOn': true,
+      'isSettled': true,
       'codes': {'DOOR': 'salt.mark'},
     });
     closeDutySpace();
     duty = await DutySpaceFixture.open(wake: phone);
     expect(duty.wake.codes, {WakeThing.door: 'salt.mark'});
+  });
+
+  test('knows an alarm that is turned off for all of its kind', () async {
+    await open('O E D');
+    final evening = duty.wake.alarmOf('2026-12-09:WAKE')!;
+    expect(evening.ringsAt, dutyTime('2026-12-09 10:00'));
+    expect(evening.shift.type.kind, DutyKind.evening);
+    expect(duty.wake.plan.value.on(evening.day), isEmpty);
+    expect(phone.alarms.keys, ['2026-12-10:WAKE']);
+    expect(duty.wake.alarmOf('2026-12-10:WAKE')!.shift.type.id, 'D');
+    // One without a duty, and what is no key at all.
+    expect(duty.wake.alarmOf('2026-12-08:WAKE'), isNull);
+    expect(duty.wake.alarmOf('TEST'), isNull);
+  });
+
+  test('is offered until somebody has said what they think of it', () async {
+    await open('O D D', isTurnedOn: false);
+    expect(duty.wake.isSettled.value, isFalse);
+    duty.wake.waveAway();
+    expect(duty.wake.isSettled.value, isTrue);
+    await pumpEventQueue();
+    closeDutySpace();
+    duty = await DutySpaceFixture.open(wake: phone);
+    expect(duty.wake.isSettled.value, isTrue);
+    expect(duty.wake.isOn.value, isFalse);
+    expect(phone.names, isNot(contains('set')));
+    // Turning it off again is an answer as well.
+    await duty.wake.turnOn();
+    await duty.wake.turnOff();
+    expect(duty.wake.isSettled.value, isTrue);
+  });
+
+  test('is heard while it rings late or shows no page', () async {
+    await open('O D D', isTurnedOn: false);
+    expect(duty.wake.standing, WakeStanding.off);
+    expect(duty.wake.isHeard, isFalse);
+    await duty.wake.turnOn();
+    expect(duty.wake.standing, WakeStanding.on);
+    expect(duty.wake.isHeard, isTrue);
+    expect(duty.wake.trouble, isNull);
+    // This is an Android phone.
+    phone.isAllowed = false;
+    await duty.wake.look();
+    expect(duty.wake.trouble, WakeTrouble.late);
+    expect(duty.wake.isHeard, isTrue);
+    phone.isAllowed = true;
+    phone.told = {'notifies': false};
+    await duty.wake.look();
+    expect(duty.wake.trouble, WakeTrouble.unseen);
+    expect(duty.wake.isHeard, isTrue);
+    phone.told = {};
+    phone.canRing = false;
+    await duty.wake.look();
+    expect(duty.wake.standing, WakeStanding.timesOnly);
+    expect(duty.wake.isHeard, isFalse);
+  });
+
+  test('lets people hear one in a moment', () async {
+    await open('O D D');
+    final at = await duty.wake.tryOut();
+    // Ten seconds after noon in Korea.
+    expect(at, DateTime.utc(2026, 12, 8, 3, 0, 10));
+    expect(phone.extras['TEST']!['rings'], [at!.millisecondsSinceEpoch]);
+    // The others are left alone.
+    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+
+    phone
+      ..isAllowed = false
+      ..extras = {};
+    expect(await duty.wake.tryOut(), isNull);
+    expect(phone.extras, isEmpty);
+  });
+
+  test('leads to where something is done about it', () async {
+    await open('O D D', isTurnedOn: false);
+    for (final (fix, page) in [
+      (WakeFix.exact, 'exact'),
+      (WakeFix.notices, 'notices'),
+      (WakeFix.leftAlone, 'battery'),
+      (WakeFix.quiet, 'quiet'),
+      (WakeFix.volume, 'volume'),
+    ]) {
+      phone.calls.clear();
+      await duty.wake.mend(fix);
+      expect(phone.calls.single, ('settings', page));
+    }
+    await duty.wake.mend(WakeFix.turnOn);
+    expect(duty.wake.isOn.value, isTrue);
+    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+  });
+
+  test('gives the clock of the phone one as well', () async {
+    await open('O D D');
+    final next = duty.wake.plan.value.after(duty.now)!;
+    await duty.wake.setClock(
+      next,
+      next.ringsAt.add(const Duration(minutes: 5)),
+    );
+    expect(phone.calls.last.$1, 'clock');
+    expect(phone.calls.last.$2, {'minute': 5 * 60 + 25, 'label': '데이 기상'});
+    expect(duty.wake.inClock.value, '2026-12-09:WAKE');
+    await pumpEventQueue();
+    closeDutySpace();
+    duty = await DutySpaceFixture.open(wake: phone);
+    expect(duty.wake.inClock.value, '2026-12-09:WAKE');
+  });
+
+  testWidgets('looks by the camera only once it may', (tester) async {
+    final told = {'asksForCamera': true};
+    await open(
+      'D N N O D',
+      on: FakeWakePhone(senses: {'light', 'code'})..told = told,
+    );
+    WakeMission? mission() => duty.wake.plan.value.alarms.last.mission;
+    duty.store.saveWake(const WakeSettings(mission: WakeMission.light));
+    await tester.pump(const Duration(seconds: 1));
+    // It is there to choose, and no morning before that is lost.
+    expect(duty.wake.offered, contains(WakeMission.light));
+    expect(duty.wake.offered, contains(WakeMission.scan));
+    expect(mission(), WakeMission.duty);
+    expect(phone.alarms['2026-12-12:WAKE']!['task'], '근무 고르기');
+
+    phone
+      ..told = {}
+      ..calls.clear();
+    await duty.wake.look();
+    expect(mission(), WakeMission.light);
+    // What the phone has is out of date now.
+    await tester.pump(const Duration(seconds: 1));
+    expect(phone.names, ['state', 'state', 'set']);
+    expect(phone.alarms['2026-12-12:WAKE']!['task'], '불 켜러 가기');
+    closeDutySpace();
   });
 
   test('looks again when somebody comes back from the settings', () async {

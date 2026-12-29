@@ -120,6 +120,7 @@ enum DuitWake {
       "battery": charge < 0 ? nil : Int((charge * 100).rounded()),
       "isCharging": [.charging, .full].contains(UIDevice.current.batteryState),
       "senses": WakeSenses.shared.kinds,
+      "asksForCamera": AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined,
       "set": [Int](),
     ]
     if #available(iOS 26.0, *) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/wake/wake_call.dart';
+import 'package:duty_it/app/core/wake/wake_check.dart';
 import 'package:duty_it/app/core/wake/wake_phone_state.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
@@ -24,7 +25,7 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
     this._now = DateTime.now,
     this._patience = const Duration(milliseconds: 500),
     Future<PermissionStatus> Function()? askForNotices,
-  }) : _watch = watch ?? WakeWatch.app,
+  }) : watch = watch ?? WakeWatch.app,
        _askForNotices = askForNotices ?? Permission.notification.request;
 
   /// A store build has no alarms before they have rung for a month on phones
@@ -38,7 +39,9 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
       Get.isRegistered<WakeKeeper>() ? Get.find<WakeKeeper>() : null;
 
   final DutyStore _store;
-  final WakeWatch _watch;
+
+  /// What rings right now and what has rung, with the phone it does so on.
+  final WakeWatch watch;
   final DateTime Function() _now;
 
   /// How long to wait for the next change before the phone gets this one.
@@ -53,9 +56,19 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
   /// of ours at all.
   final phone = Rxn<WakePhoneState>();
 
+  /// What became of those that rang, as [watch] has it.
+  final records = <WakeRecord>[].obs;
+
   /// Whether somebody wants this very phone to ring. Their other devices make
   /// no sound for that.
   final isOn = false.obs;
+
+  /// Whether somebody here has seen to the alarms, or waved them away. Then
+  /// they are offered no more.
+  final isSettled = false.obs;
+
+  /// The alarm the phone's own clock was given one for as well.
+  final inClock = RxnString();
 
   /// What the things for a mission are told by, in a form only this phone can
   /// check. It goes nowhere else.
@@ -78,19 +91,27 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     final kept = _store.box.read<Map<String, dynamic>>(_key) ?? const {};
     isOn.value = kept['isOn'] == true;
+    isSettled.value = isOn.value || kept['isSettled'] == true;
+    inClock.value = kept['inClock'] as String?;
     codes.value = {
       if (kept['codes'] case final Map<String, dynamic> known)
         for (final MapEntry(:key, :value) in known.entries)
           if (value is String) WakeThing.fromCode(key): value,
     };
     _work();
+    watch.records.addListener(_remember);
+    _remember();
     _workers.add(ever(_store.revision, (_) => _follow()));
+    unawaited(look());
     _schedule();
   }
+
+  void _remember() => records.value = watch.records.value;
 
   @override
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
+    watch.records.removeListener(_remember);
     _timer?.cancel();
     for (final worker in _workers) {
       worker.dispose();
@@ -118,30 +139,106 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
   /// Those this phone is able to give, in no order of difficulty.
   List<WakeMission> get missions {
     final senses = phone.value?.senses ?? const {};
+    final maySee = !(phone.value?.asksForCamera ?? false);
     return [
       WakeMission.duty,
       WakeMission.drip,
       if (senses.contains('motion')) WakeMission.walk,
-      if (senses.contains('light')) WakeMission.light,
-      if (senses.contains('code') && codes[_store.wake.value.thing] != null)
+      if (senses.contains('light') && maySee) WakeMission.light,
+      if (senses.contains('code') &&
+          maySee &&
+          codes[_store.wake.value.thing] != null)
         WakeMission.scan,
     ];
   }
 
-  DateTime get _today => AppUtils.calendarDay(_now().toUtc().seoulWallTime);
+  /// Those there are to choose from here, also where something is to be seen
+  /// to before the phone is able to give them.
+  List<WakeMission> get offered {
+    final senses = phone.value?.senses ?? const {};
+    return [
+      if (senses.contains('code')) WakeMission.scan,
+      WakeMission.duty,
+      if (senses.contains('light')) WakeMission.light,
+      if (senses.contains('motion')) WakeMission.walk,
+      WakeMission.drip,
+      WakeMission.mix,
+    ];
+  }
+
+  /// How far this phone is from ringing. Null while it has told nothing, and
+  /// where there are no alarms of ours.
+  WakeStanding? get standing => phone.value?.standing(isOn: isOn.value);
+
+  /// What keeps this phone from ringing as it was asked to.
+  WakeTrouble? get trouble => standing == WakeStanding.refused
+      ? WakeTrouble.of(phone.value!, isIPhone: isIPhone)
+      : null;
+
+  /// The phone looked over, null while it has told nothing.
+  WakeCheck? get check => switch (phone.value) {
+    null => null,
+    final phone => WakeCheck.of(
+      phone,
+      isOn: isOn.value,
+      rings: isOn.value ? [for (final call in _calls) ...call.rings] : const [],
+      records: records,
+      now: _now().toUtc(),
+      isIPhone: isIPhone,
+    ),
+  };
+
+  static bool get isIPhone => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Whether an alarm is going to be heard, be it late, or without a page.
+  bool get isHeard => switch (standing) {
+    WakeStanding.on => true,
+    WakeStanding.refused => !trouble!.isSilent,
+    _ => false,
+  };
+
+  /// Korea's wall clock.
+  DateTime readNow() => _now().toUtc().seoulWallTime;
+
+  DateTime get _today => AppUtils.calendarDay(readNow());
 
   void _work() {
     // Last night's still have their backups to ring.
     final from = _today.subtract(const Duration(days: 1));
-    plan.value = WakePlan.of(
-      _store.roster.value,
-      timing: _store.timing.value,
-      settings: _store.wake.value,
-      days: _store.wakeDays,
-      from: from,
-      to: from.add(const Duration(days: 400)),
-      missions: missions,
-    );
+    plan.value = _planOf(_store.wake.value, from, days: 400);
+  }
+
+  WakePlan _planOf(WakeSettings settings, DateTime from, {required int days}) =>
+      WakePlan.of(
+        _store.roster.value,
+        timing: _store.timing.value,
+        settings: settings,
+        days: _store.wakeDays,
+        from: from,
+        to: from.add(Duration(days: days)),
+        missions: missions,
+      );
+
+  /// The alarm [key], or what it would be, were those of its kind turned on.
+  WakeAlarm? alarmOf(String key) {
+    WakeAlarm? find(WakePlan plan) =>
+        plan.alarms.where((alarm) => alarm.key == key).firstOrNull;
+    final day = DateTime.tryParse('${key.split(':').first}T00:00:00Z');
+    return find(plan.value) ??
+        (day == null
+            ? null
+            : find(
+                _planOf(
+                  _store.wake.value.copyWith(
+                    dayOn: true,
+                    eveningOn: true,
+                    nightOn: true,
+                    educationOn: true,
+                  ),
+                  day,
+                  days: 1,
+                ),
+              ));
   }
 
   List<WakeCall> get _calls {
@@ -159,29 +256,51 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
     ];
   }
 
-  /// Gives the phone the alarms as they are now, and hears how it is doing.
-  Future<void> handIn() => _lock.synchronized(() async {
-    final state = await _watch.phone.state();
-    if (state == null || isClosed) return;
+  /// Takes in what the phone told. Only then it is known what it notices: tells
+  /// whether that changes the alarms.
+  bool _learn(WakePhoneState state) {
     final before = missions;
     phone.value = state;
-    // Only now it is known what the phone notices.
-    if (!listEquals(before, missions)) _work();
+    if (listEquals(before, missions)) return false;
+    _work();
+    return true;
+  }
+
+  /// Gives the phone the alarms as they are now, and hears how it is doing.
+  Future<void> handIn() => _lock.synchronized(() async {
+    final state = await watch.phone.state();
+    if (state == null || isClosed) return;
+    _learn(state);
     // A roster that could not be read this time is not an empty one.
     if (!_store.isReadable) return;
     if (!isOn.value && state.set.isEmpty) return;
-    final set = await _watch.phone.set(
+    final set = await watch.phone.set(
       isOn.value ? _calls : const [],
       reports: false,
     );
     if (set != null && !isClosed) phone.value = state.withSet(set);
   });
 
+  /// Hears how the phone is doing. Nobody tells when somebody turns its volume
+  /// down.
+  Future<void> look() async {
+    if (_lock.locked) return;
+    final state = await watch.phone.state();
+    if (state == null || isClosed || _lock.locked) return;
+    if (_learn(state)) _schedule();
+  }
+
   /// Has this phone ring from now on, asking for leave where it has none yet.
   Future<void> turnOn() async {
-    isOn.value = true;
+    isOn.value = isSettled.value = true;
     _keep();
     await ask();
+  }
+
+  /// Nobody is asked twice.
+  void waveAway() {
+    isSettled.value = true;
+    _keep();
   }
 
   /// Has it ring no more, whatever the roster says.
@@ -202,8 +321,41 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
         // Then it says so where the phone is looked over.
       }
     }
-    if (state?.isAllowed == null) await _watch.phone.ask();
+    if (state?.isAllowed == null) await watch.phone.ask();
     await handIn();
+  }
+
+  /// Rings in a moment, for the ear. Tells when, or null where the phone does
+  /// not let it.
+  Future<DateTime?> tryOut() async {
+    await ask();
+    if (phone.value?.isAllowed != true) return null;
+    final call = WakeCall.trial(_now());
+    await watch.phone.add(call);
+    return call.rings.first;
+  }
+
+  /// Does what is asked for, or leads to where the phone has it done.
+  Future<void> mend(WakeFix fix) async {
+    switch (fix) {
+      case WakeFix.turnOn:
+        await turnOn();
+      case WakeFix.handIn:
+        await handIn();
+      case WakeFix.tryOut:
+        await tryOut();
+      case _:
+        await watch.phone.openSettings(fix.page!);
+    }
+  }
+
+  /// Android: has the phone's own clock ring as well, [at] a little after
+  /// [alarm].
+  Future<void> setClock(WakeAlarm alarm, DateTime at) async {
+    final minute = at.hour * 60 + at.minute;
+    if (!await watch.phone.setClock(minute, alarm.label)) return;
+    inClock.value = alarm.key;
+    _keep();
   }
 
   void saveCode(WakeThing thing, String code) {
@@ -216,6 +368,8 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
     _store.box
         .write(_key, {
           'isOn': isOn.value,
+          if (isSettled.value) 'isSettled': true,
+          'inClock': ?inClock.value,
           'codes': {
             for (final MapEntry(:key, :value) in codes.entries) key.code: value,
           },

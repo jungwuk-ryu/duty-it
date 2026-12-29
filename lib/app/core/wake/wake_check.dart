@@ -45,6 +45,73 @@ enum WakeFix {
   final String? page;
 }
 
+/// What keeps a phone that was asked to ring from doing so as it should.
+enum WakeTrouble {
+  /// iPhone: nobody has been asked for leave.
+  unasked(
+    '알람을 아직 허용하지 않았어요',
+    '허용하면 근무표대로 울려요',
+    brief: '알람 허용이 필요해요',
+    line: '아직 허용하지 않아서 울리지 않아요',
+    fix: WakeFix.turnOn,
+  ),
+
+  /// iPhone: somebody turned it off.
+  silent(
+    '지금은 알람이 울리지 않아요',
+    '폰 설정에서 듀잇의 알람을 켜 주세요',
+    brief: '알람 권한이 꺼졌어요',
+    line: '알람 권한이 꺼져서 울리지 않아요',
+    fix: WakeFix.exact,
+  ),
+
+  /// Android: it rings when the system finds the time.
+  late(
+    '알람이 늦게 울릴 수 있어요',
+    '정확한 시각에 울리려면 허용이 필요해요',
+    brief: '알람이 늦을 수 있어요',
+    line: '알람이 제때 안 울릴 수 있어요',
+    fix: WakeFix.exact,
+  ),
+
+  /// Android: it can be heard, and there is nothing to be seen.
+  unseen(
+    '알람 화면이 뜨지 않아요',
+    '알림이 꺼져 있어서 소리만 나요',
+    brief: '알람 화면이 안 떠요',
+    line: '알림이 꺼져서 알람 화면이 안 떠요',
+    fix: WakeFix.notices,
+  );
+
+  const WakeTrouble(
+    this.title,
+    this.note, {
+    required this.brief,
+    required this.line,
+    required this.fix,
+  });
+
+  /// The worst of it, null where the phone does as it was asked to.
+  static WakeTrouble? of(WakePhoneState phone, {required bool isIPhone}) =>
+      switch (phone.isAllowed) {
+        null => unasked,
+        false => isIPhone ? silent : late,
+        true => phone.notifies ? null : unseen,
+      };
+
+  /// Whether there is nothing to be heard at all.
+  bool get isSilent => this == unasked || this == silent;
+
+  final String title;
+  final String note;
+
+  /// In as few words as there is room for beside other things, and in one
+  /// line of its own.
+  final String brief;
+  final String line;
+  final WakeFix fix;
+}
+
 /// One thing a phone is looked over for, and what came of it.
 @immutable
 class WakePoint {
@@ -70,6 +137,10 @@ class WakePoint {
   /// Worth knowing, though there is nothing to be done about it any more.
   final bool isOdd;
 }
+
+/// Something that makes people wonder at night whether it still rings, and what
+/// becomes of the alarm then.
+typedef WakeCase = ({String when, String then, bool rings});
 
 /// Whether this phone is going to ring as the roster says, in the words of the
 /// phone itself. What it does not tell, such as how loud an iPhone rings, is
@@ -120,6 +191,26 @@ class WakeCheck {
 
   String get headline =>
       open.isEmpty ? '울릴 준비가 다 됐어요' : '${open.length}가지만 더 하면 돼요';
+
+  static List<WakeCase> casesFor({required bool isIPhone}) => [
+    if (isIPhone) ...const [
+      (when: '무음 모드', then: _rings, rings: true),
+      (when: '방해금지·집중 모드', then: _rings, rings: true),
+      (when: '인터넷이 안 될 때', then: _rings, rings: true),
+      (when: '앱을 밀어서 닫았을 때', then: _rings, rings: true),
+      (when: '껐다 켰을 때', then: '잠금을 한 번 풀어 주세요', rings: true),
+    ] else ...const [
+      (when: '무음·진동 모드', then: _rings, rings: true),
+      (when: '방해금지', then: '알람까지 막지 않으면 $_rings', rings: true),
+      (when: '인터넷이 안 될 때', then: _rings, rings: true),
+      (when: '앱을 밀어서 닫았을 때', then: _rings, rings: true),
+      (when: '껐다 켰을 때', then: '잠금을 풀기 전에도 $_rings', rings: true),
+      (when: '앱을 강제 종료했을 때', then: '다시 열 때까지 안 울려요', rings: false),
+    ],
+    (when: '폰이 꺼져 있을 때', then: '울리지 않아요', rings: false),
+  ];
+
+  static const _rings = '울려요';
 
   /// How long the ear is taken for a witness. Whoever has alarms hears them
   /// far more often.
@@ -228,11 +319,7 @@ class WakeCheck {
         fix: WakeFix.handIn,
       );
     }
-    return WakePoint(
-      WakePointKind.list,
-      title,
-      '근무표와 같아요 · 다음 ${_when(ahead.first)}',
-    );
+    return const WakePoint(WakePointKind.list, title, '근무표와 같아요');
   }
 
   static WakePoint? _volume(

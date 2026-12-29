@@ -95,7 +95,7 @@ void main() {
     expect(open(check), isEmpty);
     expect(settled(check), [
       '권한 / 모두 허용돼 있어요',
-      '폰에 넣어 둔 알람 / 근무표와 같아요 · 다음 12/30 05:20',
+      '폰에 넣어 둔 알람 / 근무표와 같아요',
       '알람 소리 크기 / 15칸 가운데 12칸',
       '방해금지 / 켜도 알람은 울려요',
       '배터리 / 62%',
@@ -251,6 +251,17 @@ void main() {
       of(const WakePhoneState(canRing: true, isTablet: true, isAllowed: true)),
       WakeStanding.timesOnly,
     );
+  });
+
+  test('names the worst of what keeps it from ringing', () {
+    WakeTrouble? of(WakePhoneState phone) =>
+        WakeTrouble.of(phone, isIPhone: phone.maxVolume == null);
+    expect(of(_iPhone()), isNull);
+    expect(of(_iPhone(isAllowed: false)), WakeTrouble.silent);
+    expect(of(_iPhone(isAllowed: null)), WakeTrouble.unasked);
+    expect(of(_android()), isNull);
+    expect(of(_android(notifies: false)), WakeTrouble.unseen);
+    expect(of(_android(isAllowed: false, notifies: false)), WakeTrouble.late);
   });
 
   test('is the same state as long as the phone says the same', () {

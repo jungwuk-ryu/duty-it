@@ -31,6 +31,7 @@ class WakePhoneState {
     this.battery,
     this.isCharging = false,
     this.senses = const {},
+    this.asksForCamera = false,
     this.set = const [],
   });
 
@@ -50,6 +51,7 @@ class WakePhoneState {
       battery: map['battery'] as int?,
       isCharging: isTrue('isCharging', otherwise: false),
       senses: {...?(map['senses'] as List?)?.cast<String>()},
+      asksForCamera: isTrue('asksForCamera', otherwise: false),
       set: timesOf(map['set']),
     );
   }
@@ -73,6 +75,7 @@ class WakePhoneState {
     battery: battery,
     isCharging: isCharging,
     senses: senses,
+    asksForCamera: asksForCamera,
     set: set,
   );
 
@@ -113,6 +116,10 @@ class WakePhoneState {
   /// `light`, `motion` and `code`, as far as the phone notices them.
   final Set<String> senses;
 
+  /// iPhone: whether it would ask for leave before the camera is used, which
+  /// is no question for the morning.
+  final bool asksForCamera;
+
   /// When the phone is going to ring, as it says itself.
   final List<DateTime> set;
 
@@ -128,6 +135,7 @@ class WakePhoneState {
     maxVolume,
     battery,
     isCharging,
+    asksForCamera,
   ];
 
   @override
