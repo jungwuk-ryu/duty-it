@@ -50,7 +50,7 @@ void main() {
   Future<PlanBook> open() async {
     final box = LocalBox.open(storage);
     await box.initStorage;
-    return Get.put(PlanBook(box: box));
+    return Get.put<PlanBook>(PlanBook(box: box));
   }
 
   setUp(() {
