@@ -355,6 +355,18 @@ class _Answer extends StatelessWidget {
           ),
         );
       }
+      if (turn.suggestions.isNotEmpty) {
+        children.add(
+          Arrive(
+            key: const ValueKey('next'),
+            play: _arrives(turn, 'next'),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: NextQuestions(turn.suggestions, onAsk: handlers.ask),
+            ),
+          ),
+        );
+      }
     }
 
     return Semantics(
@@ -367,6 +379,29 @@ class _Answer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What to ask next about an answer, each a tap away.
+class NextQuestions extends StatelessWidget {
+  const NextQuestions(this.items, {super.key, required this.onAsk});
+
+  final List<AssistantSuggestion> items;
+  final void Function(String text) onAsk;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    label: '이어서 물어보기',
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final AssistantSuggestion(:label, :text) in items)
+          PillButton(label: label, onPressed: () => onAsk(text)),
+      ],
+    ),
+  );
 }
 
 /// Shows [child] when there is one, opening and closing its room smoothly.
@@ -866,7 +901,7 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
     final height = dense ? 36.0 : 44.0;
-    return Material(
+    final button = Material(
       color: selected ? colors.accentSurface : colors.surface,
       shape: StadiumBorder(
         side: BorderSide(
@@ -908,6 +943,7 @@ class PillButton extends StatelessWidget {
         ),
       ),
     );
+    return Semantics(button: true, enabled: onPressed != null, child: button);
   }
 }
 
