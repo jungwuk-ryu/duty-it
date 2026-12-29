@@ -218,7 +218,8 @@ class WakeService : Service() {
         internal fun off(context: Context, key: String, question: WakeAlarm? = null, isHeard: Boolean = true) {
             val now = System.currentTimeMillis()
             val clock = WakeClock(context)
-            val alarm = clock.book.find(key) ?: return
+            // One that rings can be turned off even if the roster has lost it since.
+            val alarm = clock.book.find(key) ?: ringing?.ring?.alarm?.takeIf { it.key == key } ?: return
             clock.change(now) { book ->
                 val off = if (isHeard) book.off(alarm, now) else book.forget(key)
                 if (question == null) off else off.add(question, now)
