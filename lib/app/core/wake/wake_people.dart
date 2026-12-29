@@ -4,6 +4,24 @@ DateTime? _instant(Object? millis) => millis == null
     ? null
     : DateTime.fromMillisecondsSinceEpoch(millis as int, isUtc: true);
 
+/// A number to call somebody at, from the contacts of this phone or typed. The
+/// server never hears of it.
+@immutable
+class WakeContact {
+  const WakeContact({required this.number, this.name});
+
+  /// As the contacts have them, which may be another name than in the app.
+  final String? name;
+  final String number;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WakeContact && other.name == name && other.number == number;
+
+  @override
+  int get hashCode => Object.hash(name, number);
+}
+
 /// Somebody to get up with, or to be woken by: a friend, a person of the
 /// ward, or both at once. The server goes by one of the two numbers.
 @immutable
@@ -38,18 +56,20 @@ class WakePerson {
 
 enum WakeHelperState {
   /// They have not answered. Nobody is told that somebody said no.
-  waiting,
-  accepted,
+  waiting('WAITING'),
+  accepted('ACCEPTED'),
 
   /// They would, and cannot be told: their notices are off, or they are
   /// signed in nowhere.
-  unreachable;
+  unreachable('UNREACHABLE');
 
-  static WakeHelperState fromCode(Object? code) => switch (code) {
-    'ACCEPTED' => accepted,
-    'UNREACHABLE' => unreachable,
-    _ => waiting,
-  };
+  const WakeHelperState(this.code);
+
+  /// How the server writes it.
+  final String code;
+
+  static WakeHelperState fromCode(Object? code) =>
+      values.firstWhere((state) => state.code == code, orElse: () => waiting);
 }
 
 /// Who is asked to call when an alarm stays without an answer.
@@ -70,6 +90,14 @@ class WakeHelper {
   final String name;
   final WakePerson person;
   final WakeHelperState state;
+
+  /// The way the server tells of them, for keeping on the phone.
+  Map<String, Object?> toValue() => {
+    'name': name,
+    'friendId': person.friendId,
+    'wardMemberId': person.memberId,
+    'state': state.code,
+  };
 }
 
 /// Somebody who asks this account to call them when they do not get up.
@@ -103,10 +131,30 @@ class WakeRequest {
   final DateTime? alertedAt;
   final DateTime? awakeAt;
 
-  /// Whether somebody should call them right now.
-  bool get isUrgent => alertedAt != null && awakeAt == null;
+  /// As long as the server lets others make a phone ring once more. A call
+  /// later than that wakes nobody for that duty.
+  static const _urgentFor = Duration(hours: 3);
+
+  /// Whether somebody should call them at [now].
+  bool isUrgentAt(DateTime now) =>
+      awakeAt == null &&
+      alertedAt != null &&
+      now.difference(alertedAt!) < _urgentFor;
 
   WakeRequest accepted() => WakeRequest(id: id, name: name, isAccepted: true);
+
+  /// The way the server tells of it, for keeping on the phone.
+  Map<String, Object?> toValue() => {
+    'id': id,
+    'name': name,
+    'accepted': isAccepted,
+    'lastAlert': alertedAt == null
+        ? null
+        : {
+            'alertedAt': alertedAt!.millisecondsSinceEpoch,
+            'awakeAt': awakeAt?.millisecondsSinceEpoch,
+          },
+  };
 }
 
 enum WakeMateState {
