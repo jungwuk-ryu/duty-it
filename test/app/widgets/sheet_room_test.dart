@@ -39,7 +39,7 @@ class _Page extends StatelessWidget {
               ],
             ),
           ),
-          if (hasColumn && AdaptiveLayout.hasColumn(MediaQuery.sizeOf(context)))
+          if (hasColumn && AdaptiveLayout.hasColumn(context))
             const SizedBox(
               width: SheetColumn.width,
               child: SheetColumn(child: Text('카드')),

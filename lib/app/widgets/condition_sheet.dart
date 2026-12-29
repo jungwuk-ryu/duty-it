@@ -84,9 +84,14 @@ class ConditionSheet extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         _frame(context, shape),
-        // In reach wherever the sheet has been scrolled to.
+        // In reach wherever the sheet has been scrolled to, and in line with
+        // the title or the controls beside it.
         if (shape != SheetShape.edge)
-          const Positioned(top: 9.5, right: 12, child: _CloseButton()),
+          Positioned(
+            top: trailing == null ? 9.5 : 18,
+            right: 12,
+            child: const _CloseButton(),
+          ),
       ],
     );
   }

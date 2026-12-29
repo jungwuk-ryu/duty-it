@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:duty_it/app/widgets/adaptive_layout.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/widgets.dart';
 
 /// How a sheet stands in the window.
@@ -97,11 +95,6 @@ class SheetColumn extends StatelessWidget {
 
   /// Of the page, and so of a sheet with the room around it.
   static const width = 402.0;
-
-  /// Whether the window has room for one. A fold divides it already.
-  static bool fitsIn(BuildContext context) =>
-      AdaptiveLayout.hasColumn(MediaQuery.sizeOf(context)) &&
-      DuoLayoutData.of(context).divisions.isEmpty;
 
   final Widget child;
 

@@ -62,10 +62,20 @@ class AdaptiveLayout extends StatelessWidget {
   static bool useNavigationRail(Size window) =>
       window.width >= 600 && window.height >= 480;
 
+  /// Whether the window has room for more than one thing side by side, all of
+  /// it in one piece. A fold that stands divides it into two phones.
+  static bool isWideWindow(BuildContext context) =>
+      useNavigationRail(MediaQuery.sizeOf(context)) &&
+      DuoLayoutData.of(context).divisions.isEmpty;
+
   /// Whether a calendar has room for a column beside it that is as wide as a
   /// phone.
-  static bool hasColumn(Size window) =>
-      window.width >= 1024 && window.height >= 600;
+  static bool hasColumn(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    return isWideWindow(context) &&
+        window.width >= 1024 &&
+        window.height >= 600;
+  }
 
   static bool isWide(BuildContext context, double width) {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;

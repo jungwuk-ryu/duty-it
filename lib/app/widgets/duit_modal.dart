@@ -3,7 +3,6 @@ import 'dart:ui' show SemanticsHitTestBehavior;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:flutter/material.dart';
 
@@ -101,13 +100,14 @@ class _DuitBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
     super.didComplete(result);
   }
 
+  /// How it stood when it was closed: its page may leave at the same time.
+  SheetShape? _lastShape;
+
   SheetShape _shapeIn(BuildContext context) {
-    // A fold divides the window, and a sheet keeps to one side of it.
-    if (!AdaptiveLayout.useNavigationRail(MediaQuery.sizeOf(context)) ||
-        DuoLayoutData.of(context).divisions.isNotEmpty) {
-      return SheetShape.edge;
-    }
-    return SheetColumn.fitsIn(context) && SheetRoom.sheetsIn(page) != null
+    if (_lastShape case final shape? when !isActive) return shape;
+    return _lastShape = !AdaptiveLayout.isWideWindow(context)
+        ? SheetShape.edge
+        : AdaptiveLayout.hasColumn(context) && SheetRoom.sheetsIn(page) != null
         ? SheetShape.side
         : SheetShape.card;
   }
@@ -233,7 +233,8 @@ class _WideSheetState extends State<_WideSheet> {
     if (widget.shape == SheetShape.side) {
       return EdgeInsets.fromLTRB(
         0,
-        math.max(10, top + 3),
+        // Over the buttons of the bar on top, all of them.
+        math.max(7, top + 3),
         right + 10,
         // The buttons of a system take a side, its line only the middle.
         bottom > 30 ? bottom + 10 : 10,
