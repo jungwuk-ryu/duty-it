@@ -6,6 +6,16 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+/// Tells when the window has another size or the keyboard comes up.
+class _Room with WidgetsBindingObserver {
+  _Room(this._onChange);
+
+  final VoidCallback _onChange;
+
+  @override
+  void didChangeMetrics() => _onChange();
+}
+
 /// Has a page keep in sight what its calendar is decorated with right now,
 /// also when the tools or the keyboard take more of the page.
 mixin DecorSight<T extends StatefulWidget> on State<T> {
@@ -13,6 +23,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   final DecorController? decorating = DecorController.current;
 
   final _changes = <StreamSubscription<Object?>>[];
+  late final _room = _Room(_follow);
   bool _isToSee = false;
   Timer? _settled;
 
@@ -37,6 +48,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
         ])
           change.listen((_) => _follow()),
       ]);
+      WidgetsBinding.instance.addObserver(_room);
     }
   }
 
@@ -50,6 +62,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(_room);
     _settled?.cancel();
     for (final change in _changes) {
       unawaited(change.cancel());

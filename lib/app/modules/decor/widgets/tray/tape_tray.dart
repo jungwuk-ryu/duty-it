@@ -6,7 +6,6 @@ import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
-import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -22,9 +21,9 @@ class TapeTray extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() {
     final at = decor.tape;
     final day = decor.day;
-    final patterns = ChoiceRow(
-      margin: trayMargin,
+    final patterns = TrayChoices(
       label: '테이프 무늬',
+      perRow: 4,
       children: [
         for (final pattern in TapePattern.values)
           TapeCell(
@@ -35,8 +34,7 @@ class TapeTray extends StatelessWidget {
       ],
     );
     if (at == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return TrayPage(
         spacing: 6,
         children: [
           patterns,
@@ -100,8 +98,7 @@ class TapeTray extends StatelessWidget {
       ),
     );
     final off = TrayAction(label: '떼기', onTap: decor.takeTapeOff);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return TrayPage(
       spacing: 6,
       children: [
         patterns,

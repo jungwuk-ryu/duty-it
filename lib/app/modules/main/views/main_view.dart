@@ -79,30 +79,33 @@ class MainView extends GetView<MainViewController> {
                     key: const ValueKey('main-content'),
                     child: DuoLayoutScope(
                       data: layout.withContentBounds(bounds),
-                      child: DuoPostureTransition(
-                        child: Obx(
-                          () => AnimatedSwitcher(
-                            duration:
-                                media.disableAnimations ||
-                                    media.accessibleNavigation
-                                ? Duration.zero
-                                : const Duration(milliseconds: 150),
-                            transitionBuilder: (child, animation) {
-                              return FadeTransition(
-                                opacity: animation,
-                                child: ScaleTransition(
-                                  scale: Tween<double>(
-                                    begin: 0.99,
-                                    end: 1.0,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              );
-                            },
-                            child: KeyedSubtree(
-                              key: ValueKey(controller.pageIndex.value),
-                              child:
-                                  controller.pages[controller.pageIndex.value],
+                      child: CalendarPane(
+                        isTyping: media.viewInsets.bottom > 0,
+                        page: DuoPostureTransition(
+                          child: Obx(
+                            () => AnimatedSwitcher(
+                              duration:
+                                  media.disableAnimations ||
+                                      media.accessibleNavigation
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 150),
+                              transitionBuilder: (child, animation) {
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(
+                                      begin: 0.99,
+                                      end: 1.0,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: KeyedSubtree(
+                                key: ValueKey(controller.pageIndex.value),
+                                child: controller
+                                    .pages[controller.pageIndex.value],
+                              ),
                             ),
                           ),
                         ),

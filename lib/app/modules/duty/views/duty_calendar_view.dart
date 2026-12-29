@@ -496,6 +496,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
             SizedBox(
               width: width,
               child: SheetColumn(
+                isCovered: decorating?.isOn.value ?? false,
                 child: CustomScrollView(
                   controller: _scroll,
                   slivers: [
@@ -551,15 +552,15 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     required double foot,
   }) {
     final least = DutyCalendar.leastHeightOf(context);
+    // The keyboard is no reason for its weeks to be lower.
+    final window = MediaQuery.sizeOf(context).height;
     return SliverLayoutBuilder(
       builder: (context, constraints) => SliverToBoxAdapter(
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: math.max(
               least,
-              constraints.viewportMainAxisExtent -
-                  constraints.precedingScrollExtent -
-                  foot,
+              window - constraints.precedingScrollExtent - foot,
             ),
           ),
           child: calendar,

@@ -16,6 +16,7 @@ import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
@@ -163,6 +164,9 @@ class _CustomCalendarState extends State<CustomCalendar> with DecorSight {
         leftWidth >= 280 * textScale &&
         rightWidth >= 240 * textScale;
     final MonthDress(:look, :scene, :isWorkedOn) = dress;
+    // The tools it is decorated with stand beside it in a large window.
+    final hasColumn = AdaptiveLayout.hasColumn(context);
+    final toolsBeside = hasColumn ? SheetColumn.width * away : 0.0;
     final frame = CalendarMonthFrame(
       metrics: metrics,
       weeks: _weekStarts.length,
@@ -185,12 +189,22 @@ class _CustomCalendarState extends State<CustomCalendar> with DecorSight {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: leftWidth,
+              // The tools take a little more than the agenda in a small window.
+              width: math.min(
+                leftWidth,
+                constraints.maxWidth - toolsBeside - _toolGap,
+              ),
               child: _monthBeside(frame, dress, open: open),
             ),
             SizedBox(width: gap),
             Expanded(
-              child: CalendarAgenda(controller: _controller, showHandle: false),
+              child: GivesWay(
+                isAway: isWorkedOn && hasColumn,
+                child: CalendarAgenda(
+                  controller: _controller,
+                  showHandle: false,
+                ),
+              ),
             ),
           ],
         ),
@@ -235,7 +249,7 @@ class _CustomCalendarState extends State<CustomCalendar> with DecorSight {
         ? _sheetController.size
         : minChildSize;
 
-    return AdaptiveContent(
+    final page = AdaptiveContent(
       maxWidth: double.infinity,
       screenLeft: layout.contentBounds.left,
       child: Stack(
@@ -308,6 +322,10 @@ class _CustomCalendarState extends State<CustomCalendar> with DecorSight {
           ),
         ],
       ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(right: toolsBeside),
+      child: page,
     );
   }
 

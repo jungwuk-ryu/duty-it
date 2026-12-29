@@ -420,8 +420,15 @@ void main() {
       );
     });
 
-    testWidgets('the day stays while the month is decorated', (tester) async {
-      final duty = await open(tester, size: size, paper: PlainPaper.dot);
+    testWidgets('the day stays while the tools are at the foot', (
+      tester,
+    ) async {
+      final duty = await open(
+        tester,
+        // They stand beside the month in a larger one.
+        size: const Size(1000, 900),
+        paper: PlainPaper.dot,
+      );
       duty.decor.start();
       await tester.pumpAndSettle();
       expect(find.byType(CalendarAgenda), findsOneWidget);

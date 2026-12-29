@@ -7,7 +7,6 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
-import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,21 +21,21 @@ class PaperTray extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Obx(() {
       final shown = decor.showsScenes;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(trayMargin, 2, trayMargin, 8),
-            child: AppSegmentedControl(
-              isCompact: true,
-              segments: const [
-                AppSegment(value: true, label: '움직이는 픽셀'),
-                AppSegment(value: false, label: '종이 속지'),
-              ],
-              selected: shown,
-              onSelected: (value) => decor.showsScenes = value,
-            ),
+      return TrayPage(
+        head: Padding(
+          padding: const EdgeInsets.fromLTRB(trayMargin, 2, trayMargin, 8),
+          child: AppSegmentedControl(
+            isCompact: true,
+            segments: const [
+              AppSegment(value: true, label: '움직이는 픽셀'),
+              AppSegment(value: false, label: '종이 속지'),
+            ],
+            selected: shown,
+            onSelected: (value) => decor.showsScenes = value,
           ),
+        ),
+        about: shown,
+        children: [
           if (shown)
             _Scenes(decor, isNight: decor.decor.isNight(isDark: isDark))
           else
@@ -84,9 +83,9 @@ class _Scenes extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        ChoiceRow(
-          margin: trayMargin,
+        TrayChoices(
           label: '움직이는 픽셀 속지',
+          perRow: 3,
           children: [
             _NoPaper(decor),
             scene(PixelScene.of(month)),
@@ -156,9 +155,9 @@ class _Papers extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 6,
     children: [
-      ChoiceRow(
-        margin: trayMargin,
+      TrayChoices(
         label: '종이 속지',
+        perRow: 3,
         children: [
           _NoPaper(decor),
           for (final paper in PlainPaper.values)

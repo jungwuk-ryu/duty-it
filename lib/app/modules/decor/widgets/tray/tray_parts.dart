@@ -8,6 +8,124 @@ import 'package:flutter/material.dart';
 /// Keeps from the sides of the tray. Rows that scroll run on to its edges.
 const trayMargin = 12.0;
 
+/// Around a tray that stands beside the calendar, as high as the page: there
+/// is room to lay everything out.
+class TraySpread extends InheritedWidget {
+  const TraySpread({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TraySpread>() != null;
+
+  @override
+  bool updateShouldNotify(TraySpread oldWidget) => false;
+}
+
+/// What a tool has to offer. Where it is laid out, the [head] stays while the
+/// rest scrolls.
+class TrayPage extends StatelessWidget {
+  const TrayPage({
+    super.key,
+    this.head,
+    this.about,
+    this.spacing = 0,
+    required this.children,
+  });
+
+  final Widget? head;
+
+  /// What of it the [head] shows. Anything else begins at its top.
+  final Object? about;
+  final double spacing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => TraySpread.of(context)
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?head,
+            Expanded(
+              child: SingleChildScrollView(
+                key: ValueKey(about),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: spacing,
+                  children: children,
+                ),
+              ),
+            ),
+          ],
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?head,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: spacing,
+              children: children,
+            ),
+          ],
+        );
+}
+
+/// Things to choose from: in a row, or all of them where there is room.
+class TrayChoices extends StatelessWidget {
+  const TrayChoices({
+    super.key,
+    required this.label,
+    this.perRow,
+    required this.children,
+  });
+
+  /// What they are, for a screen reader.
+  final String label;
+
+  /// How many pictures stand side by side where they are laid out. Words are
+  /// as wide as they are.
+  final int? perRow;
+  final List<Widget> children;
+
+  static const _gap = 7.0;
+
+  @override
+  Widget build(BuildContext context) => !TraySpread.of(context)
+      ? ChoiceRow(margin: trayMargin, label: label, children: children)
+      : Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: label,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: trayMargin),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Wrap(
+                spacing: _gap,
+                // Words have room above and below them to be touched.
+                runSpacing: perRow == null ? 0 : _gap,
+                children: switch (perRow) {
+                  null => [
+                    for (final child in children) IntrinsicWidth(child: child),
+                  ],
+                  final count => [
+                    for (final child in children)
+                      SizedBox(
+                        // A hair less, so that none is sent to the next row
+                        // for it.
+                        width:
+                            (constraints.maxWidth - _gap * (count - 1)) /
+                                count -
+                            .01,
+                        child: child,
+                      ),
+                  ],
+                },
+              ),
+            ),
+          ),
+        );
+}
+
 /// A picture to choose, with a rim around the one that is on.
 class TrayCell extends StatelessWidget {
   const TrayCell({

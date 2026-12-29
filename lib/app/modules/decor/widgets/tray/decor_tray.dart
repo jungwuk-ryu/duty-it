@@ -9,12 +9,62 @@ import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/paper_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tape_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/text_tray.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:duty_it/app/widgets/tray_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+/// The tools to decorate the calendar with, beside it, where a wide window has
+/// a column. There is room for all they have to offer.
+class DecorPane extends StatelessWidget {
+  const DecorPane({super.key, required this.isTyping});
+
+  /// Whether the keyboard has taken the lower half of the window.
+  final bool isTyping;
+
+  @override
+  Widget build(BuildContext context) {
+    final decor = Get.find<DecorController>();
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: '꾸미기',
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: SheetColumn.corners,
+          boxShadow: wideSheetShadows,
+        ),
+        child: Material(
+          color: context.colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: SheetColumn.corners,
+            side: BorderSide(color: context.colors.border, width: .5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: TraySpread(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 4),
+                _Head(decor),
+                Expanded(child: _ToolTray(decor)),
+                if (!isTyping) ...[
+                  const SizedBox(height: 6),
+                  _Tools(decor),
+                  const SizedBox(height: 4),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The tools to decorate the calendar with, in the place of the tab bar.
 class DecorTray extends StatelessWidget {
@@ -43,17 +93,7 @@ class DecorTray extends StatelessWidget {
               // has to stay in sight.
               maxHeight: (media.size.height - media.viewInsets.bottom) * .42,
             ),
-            child: SingleChildScrollView(
-              child: Obx(
-                () => switch (decor.tool.value) {
-                  DecorTool.item => ItemTray(decor),
-                  DecorTool.tape => TapeTray(decor),
-                  DecorTool.text => TextTray(decor),
-                  DecorTool.dDay => DDayTray(decor),
-                  DecorTool.paper => PaperTray(decor),
-                },
-              ),
-            ),
+            child: SingleChildScrollView(child: _ToolTray(decor)),
           ),
           SizedBox(height: isTyping ? 10 : 6),
           if (!isTyping) _Tools(decor),
@@ -61,6 +101,23 @@ class DecorTray extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ToolTray extends StatelessWidget {
+  const _ToolTray(this.decor);
+
+  final DecorController decor;
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => switch (decor.tool.value) {
+      DecorTool.item => ItemTray(decor),
+      DecorTool.tape => TapeTray(decor),
+      DecorTool.text => TextTray(decor),
+      DecorTool.dDay => DDayTray(decor),
+      DecorTool.paper => PaperTray(decor),
+    },
+  );
 }
 
 /// What is worked on, with the steps back and the way out.

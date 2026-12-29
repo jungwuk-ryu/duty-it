@@ -50,43 +50,43 @@ class ItemTray extends StatelessWidget {
         ? DecorIdeas.offered(ideas)
         : decor.decor.itemsIn(pack);
     final slots = PlusService.current?.itemSlots;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final packs = [
+      for (final pack in DecorPack.values)
+        if (pack != DecorPack.own || offersOwn) pack,
+    ];
+    Widget cells(DecorPack? pack, List<DecorItem> items) => TrayChoices(
+      key: ValueKey(pack),
+      label: pack?.label ?? '추천 소품',
+      perRow: 6,
       children: [
-        ChoiceRow(
-          margin: trayMargin,
-          label: '소품 묶음',
-          children: [
-            for (final each in [
-              null,
-              for (final pack in DecorPack.values)
-                if (pack != DecorPack.own || offersOwn) pack,
-            ])
-              ChoiceTag(
-                label: each?.shortLabel ?? '추천',
-                isOn: each == pack,
-                onTap: () => decor.pack.value = each,
-              ),
-          ],
-        ),
-        ChoiceRow(
-          margin: trayMargin,
-          key: ValueKey(pack),
-          label: pack?.label ?? '추천 소품',
-          children: [
-            if (pack == DecorPack.own)
-              _MakeCell(count: items.length, slots: slots),
-            for (final item in items)
-              ItemCell(
-                item,
-                pose: pose,
-                isOn: item == chosen,
-                onTap: () => decor.putItem(item),
-              ),
-            if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
-              for (var i = items.length; i < slots; i++) const _FreePlace(),
-          ],
-        ),
+        if (pack == DecorPack.own) _MakeCell(count: items.length, slots: slots),
+        for (final item in items)
+          ItemCell(
+            item,
+            pose: pose,
+            isOn: item == chosen,
+            onTap: () => decor.putItem(item),
+          ),
+        if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
+          for (var i = items.length; i < slots; i++) const _FreePlace(),
+      ],
+    );
+    return TrayPage(
+      head: ChoiceRow(
+        margin: trayMargin,
+        label: '소품 묶음',
+        children: [
+          for (final each in [null, ...packs])
+            ChoiceTag(
+              label: each?.shortLabel ?? '추천',
+              isOn: each == pack,
+              onTap: () => decor.pack.value = each,
+            ),
+        ],
+      ),
+      about: pack,
+      children: [
+        cells(pack, items),
         if (chosen != null)
           TrayLine(
             children: [
@@ -128,9 +128,38 @@ class ItemTray extends StatelessWidget {
                 ),
             ],
           ),
+        // Beside the calendar there is room for all of them.
+        if (pack == null && TraySpread.of(context))
+          for (final each in packs) ...[
+            _Heading(each.label),
+            cells(each, decor.decor.itemsIn(each)),
+          ],
       ],
     );
   });
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(trayMargin + 2, 16, trayMargin, 8),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: TextStyle(
+          color: context.colors.text,
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          height: 1.4,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Leads to a new item out of a photo.

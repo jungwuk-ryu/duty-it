@@ -2,12 +2,15 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 /// Puts the tools in the bar's place while a calendar is painted or decorated.
-/// The one slides away below as the other comes up.
+/// The one slides away below as the other comes up. Where the calendar has a
+/// column beside it, the tools to decorate it with go there: [CalendarPane].
 class CalendarTraySwitcher extends StatelessWidget {
   const CalendarTraySwitcher({
     super.key,
@@ -24,9 +27,10 @@ class CalendarTraySwitcher extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() {
     final tray = Get.find<DutySpaceController>().isPainting.value
         ? const PaintTray()
-        : DecorController.current?.isOn.value ?? false
-        ? const DecorTray()
-        : null;
+        : !(DecorController.current?.isOn.value ?? false) ||
+              AdaptiveLayout.hasColumn(context)
+        ? null
+        : const DecorTray();
     return AnimatedSwitcher(
       duration: DuoMotion.durationOf(context),
       switchInCurve: Curves.easeOutCubic,
@@ -61,6 +65,63 @@ class CalendarTraySwitcher extends StatelessWidget {
       ),
     );
   });
+}
+
+/// The [page] with the tools over its right side while its calendar is being
+/// decorated, where that has a column there.
+class CalendarPane extends StatelessWidget {
+  const CalendarPane({super.key, required this.isTyping, required this.page});
+
+  final bool isTyping;
+  final Widget page;
+
+  /// How far it comes in from the right.
+  static const _way = 60.0;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      page,
+      if (DecorController.current case final decor?
+          when AdaptiveLayout.hasColumn(context))
+        Positioned(
+          top: 0,
+          right: 0,
+          bottom: 0,
+          width: SheetColumn.width,
+          child: Obx(
+            () => AnimatedSwitcher(
+              duration: DuoMotion.durationOf(context),
+              switchInCurve: DuoMotion.curve,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (context, child) => IgnorePointer(
+                  ignoring: !animation.isForwardOrCompleted,
+                  child: ExcludeSemantics(
+                    excluding: !animation.isCompleted,
+                    child: Transform.translate(
+                      offset: Offset(_way * (1 - animation.value), 0),
+                      child: child,
+                    ),
+                  ),
+                ),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: decor.isOn.value
+                  ? Padding(
+                      padding: SheetColumn.marginIn(
+                        MediaQuery.paddingOf(context),
+                      ),
+                      child: DecorPane(isTyping: isTyping),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 /// The room a tray keeps from the screen's edges, and from the keyboard.

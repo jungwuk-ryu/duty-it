@@ -23,7 +23,7 @@ class PaperCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = width > 80;
+    final isWide = width > 80 || TraySpread.of(context);
     final radius = BorderRadius.circular(isWide ? 11 : 9);
     return TrayCell(
       label: spoken ?? name,

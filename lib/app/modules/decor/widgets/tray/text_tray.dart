@@ -5,7 +5,6 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tape_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
-import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -24,21 +23,21 @@ class TextTray extends StatelessWidget {
     final at = decor.tape;
     final text = writesTitle ? title?.text ?? '' : at?.tape.text ?? '';
     final write = writesTitle ? decor.writeTitle : decor.writeOnDay;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(trayMargin, 2, trayMargin, 6),
-          child: AppSegmentedControl(
-            isCompact: true,
-            segments: const [
-              AppSegment(value: false, label: '날짜 메모'),
-              AppSegment(value: true, label: '이달 제목'),
-            ],
-            selected: writesTitle,
-            onSelected: (value) => decor.writesTitle.value = value,
-          ),
+    return TrayPage(
+      head: Padding(
+        padding: const EdgeInsets.fromLTRB(trayMargin, 2, trayMargin, 6),
+        child: AppSegmentedControl(
+          isCompact: true,
+          segments: const [
+            AppSegment(value: false, label: '날짜 메모'),
+            AppSegment(value: true, label: '이달 제목'),
+          ],
+          selected: writesTitle,
+          onSelected: (value) => decor.writesTitle.value = value,
         ),
+      ),
+      about: writesTitle,
+      children: [
         TrayLine(
           children: [
             Expanded(
@@ -61,9 +60,9 @@ class TextTray extends StatelessWidget {
         if (writesTitle && title != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: ChoiceRow(
-              margin: trayMargin,
+            child: TrayChoices(
               label: '제목 무늬',
+              perRow: 4,
               children: [
                 for (final pattern in TapePattern.values)
                   TapeCell(

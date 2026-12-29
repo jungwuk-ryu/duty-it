@@ -2,9 +2,11 @@ import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/controllers/d_day_photo_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
@@ -36,16 +38,22 @@ class _DDayTrayState extends State<DDayTray> {
   Widget build(BuildContext context) => Obx(() {
     final dDay = decor.dDay;
     final picks = decor.picks;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return TrayPage(
       children: [
+        // The one on the page is out of sight, or may be.
+        if (dDay != null &&
+            (TraySpread.of(context) ||
+                decor.isNurse && AdaptiveLayout.isWideWindow(context)))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(trayMargin, 4, trayMargin, 8),
+            child: DDayCard.beside(onDay: decor.choose),
+          ),
         if (picks.isEmpty)
           const TrayLine(
             children: [Expanded(child: TrayNote('앞으로 있는 일정이 여기에 나와요'))],
           )
         else
-          ChoiceRow(
-            margin: trayMargin,
+          TrayChoices(
             label: '어느 날까지 셀까요',
             children: [
               for (final day in picks)

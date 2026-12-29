@@ -70,8 +70,9 @@ class _DDayCardState extends State<DDayCard> {
         return const SizedBox.shrink();
       }
       final dDay = decor.dDay;
-      // Pages turn over each other, and only one can have it.
-      final key = widget.month == null ? decor.countKey : null;
+      // Pages turn over each other, and only one can have it. In a wide
+      // window there may be another in the tray.
+      final key = widget.month == null && !isBeside ? decor.countKey : null;
       if (dDay == null) {
         return isOn && decor.tool.value == DecorTool.dDay
             ? _EmptyCard(key: key, isBeside: isBeside)
