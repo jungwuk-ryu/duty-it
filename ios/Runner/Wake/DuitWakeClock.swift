@@ -144,6 +144,24 @@ actor WakeClock {
     await tell(record)
   }
 
+  /// Has the alarm of a push ring once more, unless they are up.
+  func ring(_ nudge: WakeNudge) async {
+    let book = shelf.book
+    guard let alarm = nudge.alarm(in: book) else { return }
+    guard !book.isAnswered(alarm) else {
+      // That has not got through to whoever asks.
+      if book.reports, let record = book.records.last(where: { $0.key == alarm.key }) {
+        await tell(record)
+      }
+      return
+    }
+    // The system takes none for a time that is past by the time it gets it.
+    let soon = Date().millis + 3_000
+    shelf.change { $0.again(alarm, nudge.words, at: soon) }
+    await follow()
+    await DuitWake.changed()
+  }
+
   /// They got up on another of their devices, maybe for what rings here: once up is up everywhere.
   func hear() async {
     guard shelf.book.reports,

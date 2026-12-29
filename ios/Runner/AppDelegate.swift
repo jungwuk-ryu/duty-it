@@ -18,13 +18,14 @@ import Firebase
     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
   ) {
     // While the app is open, it hears of that by itself.
-    guard DuitWake.isAwake(userInfo), application.applicationState != .active else {
+    guard application.applicationState == .background, let work = DuitWake.work(for: userInfo)
+    else {
       return super.application(
         application, didReceiveRemoteNotification: userInfo,
         fetchCompletionHandler: completionHandler)
     }
     Task {
-      await DuitWake.hear()
+      await work()
       completionHandler(.newData)
     }
   }

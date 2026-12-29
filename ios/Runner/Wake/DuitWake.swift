@@ -171,11 +171,14 @@ enum DuitWake {
     let phase: String
   }
 
-  /// Whether a push that nobody sees says that they are up on another device.
-  static func isAwake(_ push: [AnyHashable: Any]) -> Bool { push["type"] as? String == "awake" }
-
-  static func hear() async {
-    if #available(iOS 26.0, *) { await WakeClock.shared.hear() }
+  /// What a push has the phone do while the app is not open. Nil where that is nothing.
+  static func work(for push: [AnyHashable: Any]) -> (() async -> Void)? {
+    guard #available(iOS 26.0, *) else { return nil }
+    if let nudge = WakeNudge(push) { return { await WakeClock.shared.ring(nudge) } }
+    return switch push["type"] as? String {
+    case "awake": { await WakeClock.shared.hear() }
+    default: nil
+    }
   }
 
   /// Has the app look again at what rings, where it is open.

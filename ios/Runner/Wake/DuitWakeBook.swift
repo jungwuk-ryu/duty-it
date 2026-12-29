@@ -157,7 +157,7 @@ struct WakeBook: Codable, Equatable, Sendable {
   /// Those of `answers`, as the account has them, that ring here at the very same time and that
   /// nobody has turned off here.
   func turnedOff(by answers: [WakeAnswer]) -> [WakeAlarm] {
-    alarms.filter { alarm in
+    all.filter { alarm in
       !isAnswered(alarm)
         && answers.contains {
           $0.awakeAt != nil && "\($0.dutyDate):\($0.kind)" == alarm.key
@@ -208,6 +208,44 @@ struct WakeAnswer: Decodable, Sendable {
       else { return nil }
       return try? JSONDecoder().decode(WakeAnswer.self, from: data)
     }
+  }
+}
+
+/// A push that has an alarm ring once more for who has not answered: somebody who gets up at the
+/// same time asks for it, or the account has a tablet ring because the phone got no answer.
+struct WakeNudge: Equatable, Sendable {
+  /// As a tablet knows it, on which the alarm of the phone is not to be found.
+  private let alarm: WakeAlarm
+  private let isForTablet: Bool
+
+  /// Why it rings.
+  var words: String { alarm.text }
+
+  /// Nil for any other push.
+  init?(_ push: [AnyHashable: Any]) {
+    guard let type = push["type"] as? String, ["wake_nudge", "wake_ring"].contains(type),
+      let day = push["dutyDate"] as? String, let kind = push["kind"] as? String,
+      let at = (push["ringsAt"] as? String).flatMap(Int.init)
+    else { return nil }
+    isForTablet = type == "wake_ring"
+    let line = isForTablet ? "body" : "title"
+    let alert = (push["aps"] as? [String: Any])?["alert"] as? [String: Any]
+    let title =
+      switch kind {
+      case "NAP": "낮잠 기상"
+      case "AFTER_NIGHT": "나이트 뒤 기상"
+      default: "기상 알람"
+      }
+    alarm = WakeAlarm(
+      key: "\(day):\(kind)", rings: [at], title: title,
+      text: push[line] as? String ?? alert?[line] as? String ?? "",
+      page: #"{"kind":"\#(kind)","day":"\#(day)T00:00:00.000Z"}"#)
+  }
+
+  /// The one of `book` that is meant. Nil where there is none, or it has moved since.
+  func alarm(in book: WakeBook) -> WakeAlarm? {
+    if let known = book.alarm(alarm.key), known.isSame(as: alarm) { return known }
+    return isForTablet ? alarm : nil
   }
 }
 

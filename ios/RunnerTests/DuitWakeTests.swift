@@ -244,6 +244,62 @@ final class DuitWakeTests: XCTestCase {
     XCTAssertEqual(book.extras[0].rings.map { ($0 - first) / minute }, [0, 5, 7, 10])
   }
 
+  private func push(
+    _ type: String, kind: String = "WAKE", at: Int? = nil, more: [String: Any] = [:]
+  ) -> [AnyHashable: Any] {
+    // As the server sends it: all of the data in words, and what the system shows beside it.
+    var push: [AnyHashable: Any] = [
+      "type": type, "dutyDate": "2026-12-28", "kind": kind, "ringsAt": "\(at ?? first)",
+      "aps": [
+        "alert": ["title": "김가나님이 깨우고 있어요", "body": "일어났으면 알려 주세요"],
+        "content-available": 1,
+      ],
+    ]
+    more.forEach { push[$0.key] = $0.value }
+    return push
+  }
+
+  func testKnowsWhichAlarmAPushIsAbout() throws {
+    let book = filled(alarm(task: "근무 고르기"), reports: true)
+    let nudge = try XCTUnwrap(WakeNudge(push("wake_nudge")))
+    XCTAssertEqual(nudge.alarm(in: book), alarm(task: "근무 고르기"))
+    XCTAssertEqual(nudge.words, "김가나님이 깨우고 있어요")
+    // What the server says of itself goes before what the system shows.
+    let said = WakeNudge(push("wake_nudge", more: ["title": "이다라님이 깨우고 있어요"]))
+    XCTAssertEqual(said?.words, "이다라님이 깨우고 있어요")
+    // One that has moved rings by itself.
+    XCTAssertNil(WakeNudge(push("wake_nudge", at: first + minute))?.alarm(in: book))
+    XCTAssertNil(WakeNudge(push("wake_nudge", kind: "NAP"))?.alarm(in: book))
+    XCTAssertNil(WakeNudge(push("awake")))
+    XCTAssertNil(WakeNudge(push("wake_nudge", more: ["ringsAt": "-"])))
+    XCTAssertNil(WakeNudge(["type": "wake_nudge"]))
+  }
+
+  func testRingsOnATabletForAPhoneThatGotNoAnswer() throws {
+    var tablet = filled(reports: true)
+    let ring = try XCTUnwrap(WakeNudge(push("wake_ring", kind: "NAP")))
+    let made = try XCTUnwrap(ring.alarm(in: tablet))
+    XCTAssertEqual(made.key, "2026-12-28:NAP")
+    XCTAssertEqual(made.title, "낮잠 기상")
+    XCTAssertEqual(made.text, "일어났으면 알려 주세요")
+    let page = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(try XCTUnwrap(made.page).utf8)) as? [String: String])
+    XCTAssertEqual(page, ["kind": "NAP", "day": "2026-12-28T00:00:00.000Z"])
+    let now = first + 10 * minute
+    tablet.again(made, ring.words, at: now)
+    XCTAssertEqual(tablet.ringing(at: now)?.alarm.key, "2026-12-28:NAP")
+    // Another push for it goes by the one that is there.
+    XCTAssertEqual(ring.alarm(in: tablet)?.rings, [first, now])
+    // They turned it off on the phone after all.
+    let up = WakeAnswer(
+      dutyDate: "2026-12-28", kind: "NAP", ringsAt: first, awakeAt: now + minute)
+    let quiet = tablet.turnedOff(by: [up])
+    XCTAssertEqual(quiet.map(\.key), ["2026-12-28:NAP"])
+    tablet.off(quiet[0], at: now + minute, isKnown: true)
+    XCTAssertNil(tablet.ringing(at: now + minute))
+    XCTAssertEqual(ring.alarm(in: tablet).map(tablet.isAnswered), true)
+  }
+
   func testRingsNoMoreOnceTheRosterHasLostIt() {
     var book = filled(alarm(), reports: true)
     book.again(alarm(), "", at: first + minute)
