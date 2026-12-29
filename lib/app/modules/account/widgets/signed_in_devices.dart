@@ -15,9 +15,20 @@ import 'package:get/get.dart';
 /// The devices signed in to the account, with a way to sign out one that is
 /// lost or lent.
 class SignedInDevices extends StatefulWidget {
-  const SignedInDevices({super.key, this.clock = DateTime.now});
+  const SignedInDevices({super.key, this.clock = DateTime.now})
+    : onLockDiary = null;
+
+  /// Tells where the locked diary can be read instead, with a way to have one
+  /// of them ask for the password again.
+  const SignedInDevices.ofDiary({
+    super.key,
+    required Future<bool> Function(SignedInDevice device) this.onLockDiary,
+  }) : clock = DateTime.now;
 
   final DateTime Function() clock;
+
+  /// Locks the diary on a device, and tells whether it is.
+  final Future<bool> Function(SignedInDevice device)? onLockDiary;
 
   @override
   State<SignedInDevices> createState() => _SignedInDevicesState();
@@ -79,6 +90,10 @@ class _SignedInDevicesState extends State<SignedInDevices> {
     ),
   );
 
+  Future<void> _lockDiary(SignedInDevice device) async {
+    if (await widget.onLockDiary!(device) && mounted) await _load();
+  }
+
   static String _opened(DateTime openedAt, DateTime today) {
     final days = today.difference(AppUtils.calendarDay(openedAt)).inDays;
     if (days <= 0) return '오늘 열었어요';
@@ -94,15 +109,37 @@ class _SignedInDevicesState extends State<SignedInDevices> {
   Widget build(BuildContext context) {
     final devices = _devices;
     final today = kstToday(now: widget.clock());
+    final isOfDiary = widget.onLockDiary != null;
+    String describe(SignedInDevice device) => switch (device) {
+      SignedInDevice(isCurrent: true) when isOfDiary => '이 기기 · 일지가 열려 있어요',
+      SignedInDevice(isCurrent: true) => '이 기기 · 지금 쓰고 있어요',
+      SignedInDevice(:final hasDiaryOpen) when isOfDiary =>
+        hasDiaryOpen ? '일지가 열려 있어요' : '비밀번호를 넣으면 열려요',
+      SignedInDevice(:final openedAt) => _opened(openedAt, today),
+    };
+    Widget? action(SignedInDevice device) => switch (device) {
+      SignedInDevice(isCurrent: true) => null,
+      SignedInDevice(hasDiaryOpen: false) when isOfDiary => null,
+      SignedInDevice(:final name) when isOfDiary => _DeviceButton(
+        '잠그기',
+        spoken: '$name의 일지 잠그기',
+        onTap: () => unawaited(_lockDiary(device)),
+      ),
+      SignedInDevice(:final name) => _DeviceButton(
+        '로그아웃',
+        spoken: '$name에서 로그아웃',
+        onTap: () => _signOut(device),
+      ),
+    };
     return AppAnimatedSize(
       child: SettingsGroup(
         title: '로그인한 기기',
         children: [
           if (devices == null)
-            const SettingsTile(
+            SettingsTile(
               icon: Icons.devices_rounded,
               title: '이 기기',
-              subtitle: '지금 쓰고 있어요',
+              subtitle: isOfDiary ? '일지가 열려 있어요' : '지금 쓰고 있어요',
             ),
           if (_failed)
             SettingsTile(
@@ -117,15 +154,8 @@ class _SignedInDevicesState extends State<SignedInDevices> {
                   ? Icons.tablet_rounded
                   : Icons.smartphone_rounded,
               title: device.name,
-              subtitle: device.isCurrent
-                  ? '이 기기 · 지금 쓰고 있어요'
-                  : _opened(device.openedAt, today),
-              trailing: device.isCurrent
-                  ? null
-                  : _SignOutButton(
-                      device: device.name,
-                      onTap: () => _signOut(device),
-                    ),
+              subtitle: describe(device),
+              trailing: action(device),
             ),
         ],
       ),
@@ -133,10 +163,11 @@ class _SignedInDevicesState extends State<SignedInDevices> {
   }
 }
 
-class _SignOutButton extends StatelessWidget {
-  const _SignOutButton({required this.device, required this.onTap});
+class _DeviceButton extends StatelessWidget {
+  const _DeviceButton(this.label, {required this.spoken, required this.onTap});
 
-  final String device;
+  final String label;
+  final String spoken;
   final VoidCallback onTap;
 
   @override
@@ -153,6 +184,6 @@ class _SignOutButton extends StatelessWidget {
         fontWeight: FontWeight.w600,
       ),
     ),
-    child: Text('로그아웃', semanticsLabel: '$device에서 로그아웃'),
+    child: Text(label, semanticsLabel: spoken),
   );
 }
