@@ -463,12 +463,17 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   /// quickly. The rest goes when they are back.
   Future<void> finish() async {
     _undo?.cancel();
-    if (!_isOn || _uid == null || !_records.hasUnsent) return;
-    try {
-      await sync().timeout(const Duration(seconds: 3));
-    } on TimeoutException {
-      // It stays unsent.
-    }
+    await sendNow();
+  }
+
+  /// Sends what is left ahead of something the account answers from it, as
+  /// far as that goes quickly. Null when there is nothing to wait for, as
+  /// while a merge can still be undone.
+  Future<void>? sendNow() {
+    final undoes = _undo?.isActive ?? false;
+    if (!_isOn || _uid == null || !_records.hasUnsent || undoes) return null;
+    // What takes longer stays unsent.
+    return sync().timeout(const Duration(seconds: 3), onTimeout: () {});
   }
 
   /// The account is gone for good, and what this phone was told of it with it.

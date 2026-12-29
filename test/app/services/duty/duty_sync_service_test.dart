@@ -418,6 +418,7 @@ void main() {
       expect(phone.status, DutySyncStatus.saving);
       expect(phone.dutyOn('2026-12-01'), 'D');
       expect(phone.dutyOn('2026-12-02'), 'O');
+      expect(phone.sync.sendNow(), isNull, reason: 'it can be taken back');
       await phone.wait(_aSecond * 3);
       expect(phone.inAccount('2026-12-02'), 'E');
 
@@ -499,6 +500,34 @@ void main() {
     await phone.wait(_aSecond * 2);
     expect(finished, isTrue);
     expect(phone.store.records.unsentCount, 1);
+    phone.close();
+  });
+
+  testWidgets('sends at once what the account is about to be asked of', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.open();
+    expect(phone.sync.sendNow(), isNull, reason: 'nothing to wait for');
+
+    phone.put('2026-12-01', 'D');
+    await phone.sync.sendNow();
+    expect(phone.inAccount('2026-12-01'), 'D');
+
+    // It is not waited for forever.
+    phone.put('2026-12-02', 'E');
+    phone.api.holdsBack = Completer();
+    var isOver = false;
+    unawaited(phone.sync.sendNow()!.then((_) => isOver = true));
+    await phone.wait(_aSecond * 2);
+    expect(isOver, isFalse);
+    await phone.wait(_aSecond * 2);
+    expect(isOver, isTrue);
+    expect(phone.store.records.unsentCount, 1);
+
+    phone.signIn(null);
+    await phone.wait(Duration.zero);
+    expect(phone.sync.sendNow(), isNull, reason: 'there is no account');
     phone.close();
   });
 
