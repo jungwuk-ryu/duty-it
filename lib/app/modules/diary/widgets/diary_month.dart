@@ -5,11 +5,13 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_lock_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_shelf.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +41,8 @@ class DiaryMonth extends StatelessWidget {
       // There is nothing to say about a month without a page, or before the
       // first duty.
       if (pages.isEmpty && last == null) return const SizedBox.shrink();
+      final lock = DiaryLock.current;
+      final isLocked = lock != null && lock.isLocked;
       void open(DiaryDay at) => unawaited(DiaryPageSheet.show(context, at));
       return RecordSection(
         title: DiaryRole.nurse.title,
@@ -52,6 +56,7 @@ class DiaryMonth extends StatelessWidget {
             roster: roster,
             now: now,
             onOpen: open,
+            lock: isLocked ? lock : null,
           ),
           if (last != null)
             Padding(
@@ -64,6 +69,10 @@ class DiaryMonth extends StatelessWidget {
                 onOpen: open,
               ),
             ),
+          if (lock != null && (last != null || isLocked)) ...[
+            if (last != null) const DiaryDivider(),
+            DiaryLockRow(lock),
+          ],
         ],
       );
     });

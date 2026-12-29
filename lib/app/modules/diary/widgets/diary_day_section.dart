@@ -8,7 +8,9 @@ import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
+import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -31,7 +33,12 @@ class DiaryDaySection extends StatelessWidget {
       if (page == null && !book.isDue(at, now: now)) {
         return const SizedBox.shrink();
       }
-      final action = page == null ? '쓰기' : '펼쳐 보기';
+      final isLocked = page != null && (DiaryLock.current?.isLocked ?? false);
+      final action = isLocked
+          ? '열기'
+          : page == null
+          ? '쓰기'
+          : '펼쳐 보기';
       return Padding(
         padding: const EdgeInsets.only(top: 20),
         child: Column(
@@ -47,19 +54,24 @@ class DiaryDaySection extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            DiaryLine(
-              mark: MoodMark(page?.mood, size: 32),
-              text: switch (page) {
-                final page? => DiaryWords.gist(page),
-                null => switch (role) {
-                  DiaryRole.nurse => '이 근무, 한 줄 남겨 볼까요',
-                  DiaryRole.student => '실습한 날이면 한 장 남겨요',
+            WhileInSight(
+              child: DiaryLine(
+                mark: isLocked
+                    ? const MoodMark(null, size: 32, icon: Icons.lock_rounded)
+                    : MoodMark(page?.mood, size: 32),
+                text: switch (page) {
+                  _ when isLocked => '이날 쓴 장이 잠겨 있어요',
+                  final page? => DiaryWords.gist(page),
+                  null => switch (role) {
+                    DiaryRole.nurse => '이 근무, 한 줄 남겨 볼까요',
+                    DiaryRole.student => '실습한 날이면 한 장 남겨요',
+                  },
                 },
-              },
-              button: TrayAction(
-                label: action,
-                spoken: '${DutyWords.date(day)} 일지 $action',
-                onTap: () => unawaited(DiaryPageSheet.show(context, at)),
+                button: TrayAction(
+                  label: action,
+                  spoken: '${DutyWords.date(day)} 일지 $action',
+                  onTap: () => unawaited(DiaryPageSheet.show(context, at)),
+                ),
               ),
             ),
           ],

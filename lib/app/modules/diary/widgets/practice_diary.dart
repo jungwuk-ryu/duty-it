@@ -4,14 +4,17 @@ import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_lock_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_shelf.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
+import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +46,8 @@ class PracticeDiary extends StatelessWidget {
           day: chosen.isAfter(today) ? today : chosen,
         );
         final pages = book.pagesOf(DiaryRole.student);
+        final lock = DiaryLock.current;
+        final isLocked = lock != null && lock.isLocked;
         void open(DiaryDay at) => unawaited(DiaryPageSheet.show(context, at));
         return DutyCardFrame(
           padding: EdgeInsets.zero,
@@ -56,16 +61,21 @@ class PracticeDiary extends StatelessWidget {
                 roster: roster,
                 now: now,
                 onOpen: open,
+                lock: isLocked ? lock : null,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                child: _Day(
-                  at,
-                  page: book.find(at),
-                  isToday: at.day == today,
-                  onOpen: () => open(at),
+                child: WhileInSight(
+                  child: _Day(
+                    at,
+                    page: book.find(at),
+                    isToday: at.day == today,
+                    isLocked: isLocked,
+                    onOpen: () => open(at),
+                  ),
                 ),
               ),
+              if (lock != null) ...[const DiaryDivider(), DiaryLockRow(lock)],
             ],
           ),
         );
@@ -79,12 +89,14 @@ class _Day extends StatelessWidget {
     this.at, {
     required this.page,
     required this.isToday,
+    required this.isLocked,
     required this.onOpen,
   });
 
   final DiaryDay at;
   final DiaryPage? page;
   final bool isToday;
+  final bool isLocked;
   final VoidCallback onOpen;
 
   @override
@@ -99,7 +111,11 @@ class _Day extends StatelessWidget {
         null => '오늘도 한 장',
         _ => '오늘 쓴 장',
       },
-      text: page == null ? '실습한 날이면 한 장 남겨요' : DiaryWords.gist(page),
+      text: switch (page) {
+        null => '실습한 날이면 한 장 남겨요',
+        _ when isLocked => '잠겨 있어요',
+        final page => DiaryWords.gist(page),
+      },
       button: RecordButton(
         label: action,
         spoken: '$date 일지 $action',

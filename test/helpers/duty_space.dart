@@ -20,7 +20,9 @@ import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_photos.dart';
+import 'package:duty_it/app/services/diary/phone_lock.dart';
 import 'package:duty_it/app/services/duty/duty_phone_calendar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
@@ -42,6 +44,7 @@ import 'fake_firebase_auth.dart';
 import 'fake_friend_server.dart';
 import 'friend_line.dart';
 import 'job_line.dart';
+import 'memory_box.dart';
 import 'own_pictures.dart';
 import 'plus_line.dart';
 
@@ -192,6 +195,9 @@ class DutySpaceFixture {
   /// There for a fixture opened with photos for a diary.
   late final DiaryBook diary;
 
+  /// There for one opened with a phone that locks it, too.
+  late final DiaryLock diaryLock;
+
   final _auth = _Guest();
 
   /// Signs a guest in, as the login page does before it closes.
@@ -229,6 +235,7 @@ class DutySpaceFixture {
     PlusLine? plus,
     PictureFiles? pictures,
     PictureFiles? diary,
+    PhoneLock? phoneLock,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -319,6 +326,16 @@ class DutySpaceFixture {
           now: clock,
         ),
       );
+      if (phoneLock != null) {
+        fixture.diaryLock = Get.put(
+          DiaryLock(
+            book: fixture.diary,
+            box: LocalBox.open(MemoryStorage()),
+            phone: phoneLock,
+            now: clock,
+          ),
+        );
+      }
       // Its pages are read.
       for (var i = 0; i < 50; i++) {
         await null;

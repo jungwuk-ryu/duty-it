@@ -255,10 +255,18 @@ class _FacePainter extends CustomPainter {
 
 /// A face, or a pen where none was chosen.
 class MoodMark extends StatelessWidget {
-  const MoodMark(this.mood, {super.key, this.size = 30});
+  const MoodMark(
+    this.mood, {
+    super.key,
+    this.size = 30,
+    this.icon = Icons.edit_rounded,
+  });
 
   final DiaryMood? mood;
   final double size;
+
+  /// Where there is no [mood].
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => switch (mood) {
@@ -273,11 +281,7 @@ class MoodMark extends StatelessWidget {
         color: context.colors.mutedSurface,
         shape: BoxShape.circle,
       ),
-      child: Icon(
-        Icons.edit_rounded,
-        size: size * .55,
-        color: context.colors.icon,
-      ),
+      child: Icon(icon, size: size * .55, color: context.colors.icon),
     ),
   };
 }

@@ -1,24 +1,31 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:flutter/material.dart';
 
-/// A day in one line, with the way to its page at the end.
+/// One thing about the diary in a line, with what to do about it at the end.
 class DiaryLine extends StatelessWidget {
   const DiaryLine({
     super.key,
     required this.mark,
     required this.text,
-    required this.button,
+    this.button,
+    this.trailing,
     this.title,
   });
 
   final Widget mark;
 
-  /// Which day it is, where the line has to say so itself.
+  /// What it is about, where the line has to say so itself.
   final String? title;
   final String text;
-  final Widget button;
+
+  /// Goes below where large text leaves it no room.
+  final Widget? button;
+
+  /// Small enough to stay where it is.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -58,15 +65,27 @@ class DiaryLine extends StatelessWidget {
             ],
           ),
         ),
-        if (!isStacked) button,
+        if (!isStacked) ?button,
+        ?trailing,
       ],
     );
-    return isStacked
+    return isStacked && button != null
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 10,
-            children: [line, button],
+            children: [line, ?button],
           )
         : line;
   }
+}
+
+/// Between two such lines of a card.
+class DiaryDivider extends StatelessWidget {
+  const DiaryDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 16),
+    child: RecordDivider(space: 0),
+  );
 }

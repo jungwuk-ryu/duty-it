@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
+import 'package:duty_it/app/modules/diary/widgets/page_look.dart';
 import 'package:flutter/material.dart';
 
 /// A page as it lies among the others: the day, how it was, and the first
@@ -44,11 +45,10 @@ class SmallPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = _PageLook.of(context);
+    final look = PageLook.of(context);
     final title = DiaryWords.title(page.at, roster: roster, now: now);
     final hasWords = page.gist.isNotEmpty;
     final gist = DiaryWords.gist(page);
-    const shape = BorderRadius.all(Radius.circular(16));
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _mostScale,
       child: SizedBox(
@@ -68,28 +68,12 @@ class SmallPage extends StatelessWidget {
               Positioned.fill(
                 top: _over,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [look.top, look.foot],
-                    ),
-                    borderRadius: shape,
-                    border: Border.all(color: look.rim, width: .5),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x73281E0A),
-                        blurRadius: 20,
-                        spreadRadius: -14,
-                        offset: Offset(0, 12),
-                      ),
-                    ],
-                  ),
+                  decoration: look.paper,
                   child: Material(
                     type: MaterialType.transparency,
                     child: InkWell(
                       onTap: onTap,
-                      borderRadius: shape,
+                      borderRadius: PageLook.shape,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(11, 10, 11, 8),
                         child: Column(
@@ -146,7 +130,7 @@ class _Heading extends StatelessWidget {
 
   final DiaryPage page;
   final DutyRoster roster;
-  final _PageLook look;
+  final PageLook look;
 
   @override
   Widget build(BuildContext context) {
@@ -196,24 +180,12 @@ class _Heading extends StatelessWidget {
         if (page.mood case final mood?)
           Transform.translate(
             offset: const Offset(3, -1),
-            child: MoodFace(mood, size: math.min(26, 24 * look.scale)),
+            child: MoodFace(
+              mood,
+              size: math.min(26, 24 * SmallPage._scaleOf(context)),
+            ),
           ),
       ],
     );
   }
-}
-
-class _PageLook {
-  _PageLook.of(BuildContext context)
-    : scale = SmallPage._scaleOf(context),
-      _isNight = Theme.of(context).brightness == Brightness.dark;
-
-  final double scale;
-  final bool _isNight;
-
-  Color get top => Color(_isNight ? 0xFF322E27 : 0xFFFFFFFF);
-  Color get foot => Color(_isNight ? 0xFF28251F : 0xFFFFF9EC);
-  Color get rim => Color(_isNight ? 0x1FFFFFFF : 0x293C321E);
-  Color get ink => Color(_isNight ? 0xFFF2EDE3 : 0xFF2B2620);
-  Color get quiet => Color(_isNight ? 0xFFC9C1B2 : 0xFF5E574C);
 }

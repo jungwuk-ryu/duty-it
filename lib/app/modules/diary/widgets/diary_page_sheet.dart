@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
@@ -10,11 +12,14 @@ import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/diary/controllers/diary_photo_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
+import 'package:duty_it/app/modules/diary/widgets/locked_pages.dart';
+import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -30,8 +35,13 @@ class DiaryPageSheet extends StatefulWidget {
 
   final DiaryDay at;
 
-  static Future<void> show(BuildContext context, DiaryDay at) =>
-      ConditionSheet.show<void>(context, (_) => DiaryPageSheet(at: at));
+  /// Opens the page of a day, once the diary is unlocked.
+  static Future<void> show(BuildContext context, DiaryDay at) async {
+    if (DiaryLock.current case final lock?) {
+      if (!await lock.open() || !context.mounted) return;
+    }
+    await ConditionSheet.show<void>(context, (_) => DiaryPageSheet(at: at));
+  }
 
   @override
   State<DiaryPageSheet> createState() => _DiaryPageSheetState();
@@ -42,6 +52,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   final DutyStore _store = Get.find();
   final DutySpaceController _space = Get.find();
   final _photo = DiaryPhotoController.instance;
+  final DiaryLock? _lock = DiaryLock.current;
 
   static const _margin = 20.0;
 
@@ -54,8 +65,24 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   /// The page as it was before it was thrown away.
   DiaryPage? _removed;
 
+  /// It locks again while the app is left. Whoever comes back to an open page
+  /// wants to go on with it.
+  late final Worker? _asking = switch (_lock) {
+    final lock? => ever(lock.isOpen, (isOpen) {
+      if (!isOpen) unawaited(lock.open());
+    }),
+    null => null,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _asking;
+  }
+
   @override
   void dispose() {
+    _asking?.dispose();
     // What came of the last photo is not to stand here another time.
     _photo.forget();
     super.dispose();
@@ -90,6 +117,20 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
 
   @override
   Widget build(BuildContext context) => Obx(() {
+    if (_lock case final lock? when lock.isLocked) {
+      return ConditionSheet(
+        title: _at.role.title,
+        note: '일지가 잠겨 있어요',
+        onApply: () => unawaited(lock.open()),
+        applyLabel: '${lock.way.value?.by ?? '다시'} 열기',
+        children: const [
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: LockedPages()),
+          ),
+        ],
+      );
+    }
     final now = _space.readNow();
     final roster = _store.roster.value;
     final own = DecorBook.current?.decor.value.own.values;
@@ -124,12 +165,9 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             },
             child: _PageTurn(
               goesOn: _goesOn,
-              child: DiaryPaper(
-                page,
+              child: WhileInSight(
                 key: ValueKey(_at),
-                book: _book,
-                roster: roster,
-                now: now,
+                child: DiaryPaper(page, book: _book, roster: roster, now: now),
               ),
             ),
           ),

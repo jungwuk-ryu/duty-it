@@ -14,6 +14,7 @@ import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
     private val pictures by lazy { PictureBridge(this) }
+    private val lock by lazy { LockBridge(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The phone closed the app and now brings it back, with the link or push it was first
@@ -28,6 +29,7 @@ class MainActivity : FlutterActivity() {
         WidgetBridge(applicationContext).attach(messenger)
         DeviceBridge(applicationContext).attach(messenger)
         pictures.attach(messenger)
+        lock.attach(messenger)
         MethodChannel(messenger, "com.dutyit.app/pip").setMethodCallHandler { call, result ->
             when (call.method) {
                 "keepClear" -> {
@@ -58,6 +60,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("FlutterActivity has no other way to be told")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (pictures.onActivityResult(requestCode, resultCode, data)) return
+        if (lock.onActivityResult(requestCode, resultCode)) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 
