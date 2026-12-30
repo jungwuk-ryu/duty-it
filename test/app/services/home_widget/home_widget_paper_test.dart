@@ -21,6 +21,21 @@ import '../../../helpers/shown_text.dart';
 
 const _channel = MethodChannel('test/paper_widgets');
 
+/// Remembers the papers that were to be kept. An Android phone has them in a
+/// file, without a word to the system.
+class _Platform extends HomeWidgetPlatform {
+  _Platform(TargetPlatform platform)
+    : super(channel: _channel, platform: platform);
+
+  final papers = <Object?>[];
+
+  @override
+  Future<bool> savePaper(Map<String, Object?> paper) {
+    papers.add(jsonDecode(jsonEncode(paper)));
+    return super.savePaper(paper);
+  }
+}
+
 /// The paper of the calendar on its way to the widgets of the home screen, and
 /// drawing them anew.
 void main() {
@@ -32,6 +47,7 @@ void main() {
   late LocalBox box;
   late FakeFirebaseAuth auth;
   late HomeWidgetService service;
+  late _Platform phone;
   late List<MethodCall> sent;
   late bool failsToSave;
 
@@ -76,7 +92,7 @@ void main() {
   );
 
   HomeWidgetService made(TargetPlatform platform) => HomeWidgetService(
-    platform: HomeWidgetPlatform(channel: _channel, platform: platform),
+    platform: phone = _Platform(platform),
     auth: auth,
     box: box,
     loadSchedule: (_) async => null,
@@ -199,6 +215,33 @@ void main() {
     }
   });
 
+  start('a paper that did not get there is brought along later', (
+    tester,
+  ) async {
+    service.markNavigationReady();
+    await tester.pump(shortly);
+    failsToSave = true;
+    duty.decorBook.setPaper(PlainPaper.snow);
+    await tester.pump(shortly);
+    failsToSave = false;
+    sent.clear();
+    service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(saved(), [on(PlainPaper.snow)]);
+  });
+
+  start('the paper is there as soon as the app is left', (tester) async {
+    service.markNavigationReady();
+    await tester.pump(shortly);
+    sent.clear();
+    duty.decorBook.setPaper(PlainPaper.snow);
+    await tester.pump();
+    expect(saved(), isEmpty);
+    service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(saved(), [on(PlainPaper.snow)]);
+  });
+
   start('what is on the widgets stays while the phone cannot read the paper', (
     tester,
   ) async {
@@ -220,6 +263,10 @@ void main() {
       service.markNavigationReady();
       await tester.pump(shortly);
       expect(service.papered?.paper, answer == true ? PixelScene.sea : null);
+      // Not a plain one before the phone has said so.
+      expect(phone.papers, [
+        answer == true ? on(PixelScene.sea) : {'version': 1},
+      ]);
       service.onClose();
     }, platform: TargetPlatform.android);
   }
