@@ -85,6 +85,12 @@ class FriendService extends GetxService with WidgetsBindingObserver {
 
   final _besideId = Rxn<int>();
 
+  /// The friends who show me anything of their days.
+  List<Friend> get withDays => [
+    for (final friend in book.value.friends)
+      if (!friend.sharesWithMe.hidesRoster) friend,
+  ];
+
   /// The friend whose days stand under mine in the calendar.
   Friend? get beside => switch (_besideId.value) {
     final id? => book.value.friend(id),

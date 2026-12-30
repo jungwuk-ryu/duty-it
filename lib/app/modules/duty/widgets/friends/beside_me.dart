@@ -4,7 +4,6 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
-import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
@@ -41,14 +40,6 @@ DutyBeside? besideMeIn(DateTime month, DutyRoster roster) {
     for (var i = 0; i < DutyRoster.daysIn(month); i++)
       DutyRoster.dayAfter(first, i),
   ];
-  // The night before the first is slept off on it.
-  final mine = SharedRoster.of(
-    roster,
-    from: DutyRoster.dayAfter(first, -1),
-    to: days.last,
-  );
-  bool isOff(SharedRoster roster, DateTime day) =>
-      roster.freedomOn(day).time?.isWholeDay ?? false;
   final together = Together(
     now: Get.find<DutySpaceController>().readNow(),
     roster: roster,
@@ -57,10 +48,7 @@ DutyBeside? besideMeIn(DateTime month, DutyRoster roster) {
   return DutyBeside(
     name: friend.name,
     typeOn: theirs.typeOn,
-    sharedOff: {
-      for (final day in days)
-        if (isOff(mine, day) && isOff(theirs, day)) day,
-    },
+    sharedOff: theirs.offWith(roster, days),
     freeOn: {
       for (final day in days)
         if (!day.isBefore(together.today))
@@ -160,7 +148,7 @@ class BesideMeFaces extends StatelessWidget {
     final colors = context.colors;
     final service = Get.find<FriendService>();
     final picked = friendBesideMe();
-    final friends = BesideMeTile._choices(service);
+    final friends = service.withDays;
     final shown = _shown(friends, picked);
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -207,13 +195,8 @@ class BesideMeTile extends StatelessWidget {
     final service = FriendService.current;
     return service != null &&
         service.isOffered.value &&
-        _choices(service).isNotEmpty;
+        service.withDays.isNotEmpty;
   }
-
-  static List<Friend> _choices(FriendService service) => [
-    for (final friend in service.book.value.friends)
-      if (!friend.sharesWithMe.hidesRoster) friend,
-  ];
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -239,7 +222,7 @@ class BesideMeSheet extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() {
     final service = Get.find<FriendService>();
     final picked = friendBesideMe();
-    final friends = BesideMeTile._choices(service);
+    final friends = service.withDays;
     void pick(int? id) {
       service.layBeside(id);
       Navigator.of(context).pop();

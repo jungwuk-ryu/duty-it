@@ -227,6 +227,25 @@ class SharedRoster {
     return longer.length > 0 ? Freedom(longer) : Freedom.none;
   }
 
+  /// Whether nothing takes any of [day], not even sleep after a night.
+  bool isFreeOn(DateTime day) => freedomOn(day).time?.isWholeDay ?? false;
+
+  /// Those of [days], one after the other, that I have off as well by my
+  /// [roster].
+  Set<DateTime> offWith(DutyRoster roster, List<DateTime> days) {
+    if (days.isEmpty) return const {};
+    final mine = SharedRoster.of(
+      roster,
+      // The night before the first is slept off on it.
+      from: DutyRoster.dayAfter(days.first, -1),
+      to: days.last,
+    );
+    return {
+      for (final day in days)
+        if (mine.isFreeOn(day) && isFreeOn(day)) day,
+    };
+  }
+
   /// The same as others are shown it, who learn of no leave what it is for.
   SharedRoster get asSeen => SharedRoster(
     days: {

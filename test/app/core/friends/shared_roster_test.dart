@@ -149,6 +149,26 @@ void main() {
     });
   });
 
+  test('days off with somebody are those nothing takes any of', () {
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DutyRoster.dayAfter(dutyDate('2026-12-11'), i),
+    ];
+    List<int> with_(String mine, String theirs) => [
+      for (final day in shown(
+        theirs,
+      ).offWith(dutyRoster('2026-12-10', mine, types: types), days))
+        day.day,
+    ];
+    expect(with_('D O O D O V D O', 'D O D O O O O O'), [11, 14, 15, 17]);
+    // The night before is slept off, on the first of the days as well.
+    expect(with_('N O O N O O D D', 'O O O O O O O O'), [12, 15]);
+    expect(with_('O O O O O O O O', 'N O O N O O D D'), [12, 15]);
+    // Nobody knows of the others.
+    expect(with_('O - O', 'O O -'), isEmpty);
+    expect(shown('O O').offWith(DutyRoster.empty, const []), isEmpty);
+  });
+
   group('what the server says', () {
     // The shape of its answer to `GET /api/v1/friends/duties`.
     final answer = jsonDecode(
