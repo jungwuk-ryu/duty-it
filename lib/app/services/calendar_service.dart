@@ -230,6 +230,31 @@ class CalendarService extends GetxService {
     }
   }
 
+  /// Whether this is a phone of Samsung's, with the calendar it has.
+  Future<bool> isGalaxy() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isGalaxy') ?? false;
+    } on PlatformException catch (_) {
+      return false;
+    } on MissingPluginException catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the settings as near as we may to the accounts whose calendars the
+  /// phone has.
+  Future<void> openAccounts() async {
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          (await _channel.invokeMethod<bool>('accounts') ?? false)) {
+        return;
+      }
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
+    await openAppSettings();
+  }
+
   /// Takes an event out of the phone's calendar again.
   Future<void> remove(String eventId) async {
     try {

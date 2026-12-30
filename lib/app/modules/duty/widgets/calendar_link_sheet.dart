@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_link_stage.dart';
+import 'package:duty_it/app/modules/settings/widgets/calendar_apps_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -208,10 +209,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
               '다시 켜면 새로 만들어요.',
             ),
           if (putsOut) ...[const SizedBox(height: 24), ..._going()],
-          if (takesIn && _calendars.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            _coming(usual),
-          ],
+          if (takesIn) ...[const SizedBox(height: 24), _coming(usual)],
           const _Note('폰 캘린더의 일정은 이 기기에서만 보여줘요. 듀잇 서버로 보내지 않아요.'),
           const SizedBox(height: 8),
         ],
@@ -343,6 +341,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
               isHidden: calendar.hidden,
             ),
           ),
+        const CalendarAppsTile(),
       ],
     );
   }

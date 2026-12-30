@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_settings_group.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_group.dart';
+import 'package:duty_it/app/modules/settings/widgets/calendar_apps_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_profile_card.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
@@ -72,6 +73,7 @@ class SettingsView extends GetView<SettingsViewController> {
                   onToggle: controller.toggleIncludeDeviceEvents,
                 ),
               ),
+              if (controller.includeDeviceEvents) const CalendarAppsTile(),
               if (controller.offersNearby)
                 Obx(
                   () => SettingsToggleTile(

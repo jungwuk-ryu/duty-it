@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_line.dart';
+import 'package:duty_it/app/modules/settings/widgets/calendar_apps_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -24,7 +28,13 @@ class PhoneCalendarLine extends StatelessWidget {
       // A no is not asked about again.
       Get.find<DutyStore>().hidePhoneOffer();
     } else {
-      AppUtils.showSnackBar('폰 캘린더를 이었어요');
+      AppUtils.showSnackBar(
+        '폰 캘린더를 이었어요',
+        mainButton: SnackAction(
+          label: '다른 캘린더 잇기',
+          onTap: () => unawaited(CalendarAppsSheet.show(Get.context!)),
+        ),
+      );
     }
   }
 

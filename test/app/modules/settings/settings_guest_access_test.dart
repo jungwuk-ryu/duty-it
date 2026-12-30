@@ -197,10 +197,6 @@ void main() {
       expect(main.drawerClosures, 1);
       expect(find.text('알림 설정'), findsNothing);
       expect(find.text('휴대폰 캘린더 일정 보기'), findsOneWidget);
-      expect(find.text('개인정보 처리방침'), findsOneWidget);
-      expect(find.text('오픈소스 라이선스'), findsOneWidget);
-      expect(find.text('문의하기'), findsOneWidget);
-      expect(findText('contact@dutyit.net'), findsOneWidget);
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
@@ -245,6 +241,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text('개인정보 처리방침'), findsOneWidget);
+      expect(find.text('문의하기'), findsOneWidget);
+      expect(findText('contact@dutyit.net'), findsOneWidget);
       await tester.tap(find.text('오픈소스 라이선스'));
       await tester.pumpAndSettle();
       expect(find.byType(LicensePage), findsOneWidget);
