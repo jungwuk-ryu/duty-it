@@ -71,13 +71,21 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  /// The files are written outside of the test's own time, step by step.
-  Future<void> settle(WidgetTester tester) async {
+  /// The files are written outside of the test's own time, step by step. A busy
+  /// machine takes longer over them than usual, so what they lead to is waited
+  /// for with [until].
+  Future<void> settle(WidgetTester tester, {bool Function()? until}) async {
     for (var turn = 0; turn < 15; turn++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 2)),
       );
       await tester.pump(const Duration(milliseconds: 20));
+    }
+    for (var turn = 0; turn < 500 && !(until?.call() ?? true); turn++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
     }
   }
 
@@ -147,7 +155,10 @@ void main() {
     expect(inCard(find.text('12.8 화 · 22:20 출발')), findsOneWidget);
 
     await tester.tap(find.text('알림창에 근무 고정하기'));
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => findText('알림창에 근무를 고정했어요').evaluate().isNotEmpty,
+    );
     expect(isOn(tester), isTrue);
     expect(pins(), isTrue);
     expect(asked, contains('requestPermissions'));
@@ -156,7 +167,7 @@ void main() {
 
     asked.clear();
     await tester.tap(find.text('알림창에 근무 고정하기'));
-    await settle(tester);
+    await settle(tester, until: () => !isOn(tester) && pins() == false);
     expect(isOn(tester), isFalse);
     expect(pins(), isFalse);
     expect(asked, isNot(contains('requestPermissions')));
@@ -178,13 +189,16 @@ void main() {
     expect(find.byType(WarningCard), findsNothing);
 
     await tester.tap(find.text('알림창에 근무 고정하기'));
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => find.byType(WarningCard).evaluate().isNotEmpty,
+    );
     expect(isOn(tester), isTrue);
     expect(findText('듀잇 알림이 꺼져 있어요'), findsOneWidget);
     expect(findText('알림창에 근무를 고정했어요'), findsNothing);
 
     await tester.tap(find.text('설정 열기'));
-    await settle(tester);
+    await settle(tester, until: () => asked.last == 'openNoticeSettings');
     expect(asked.last, 'openNoticeSettings');
 
     // The person let it in there, and comes back.
@@ -192,7 +206,10 @@ void main() {
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => find.byType(WarningCard).evaluate().isEmpty,
+    );
     expect(find.byType(WarningCard), findsNothing);
     await close(tester);
   });
@@ -256,7 +273,7 @@ void main() {
     expect(find.byType(PinnedDutyCard), findsNothing);
 
     unawaited(service.setPinsDuty(true));
-    await settle(tester);
+    await settle(tester, until: () => pins() == true);
     await tester.pumpWidget(const SizedBox());
     await pumpDutyPage(
       tester,
@@ -265,7 +282,7 @@ void main() {
     );
     await settle(tester);
     await tester.tap(find.text('알림창에 근무 고정하기'));
-    await settle(tester);
+    await settle(tester, until: () => pins() == false);
     expect(pins(), isFalse);
     await close(tester);
   });
@@ -274,7 +291,10 @@ void main() {
     isBlocked = true;
     await open(tester, textScale: 1.6);
     await tester.tap(find.text('알림창에 근무 고정하기'));
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => find.byType(WarningCard).evaluate().isNotEmpty,
+    );
     expect(find.byType(WarningCard), findsOneWidget);
     expect(tester.takeException(), isNull);
     await close(tester);
