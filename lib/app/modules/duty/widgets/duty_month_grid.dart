@@ -15,8 +15,7 @@ import 'package:duty_it/app/modules/decor/models/month_decor.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:flutter/material.dart';
 
 /// The weeks a month's page shows, from the Sunday its first day falls after.
@@ -496,91 +495,28 @@ class _Week extends StatelessWidget {
     }
   }
 
-  /// The other person's work in runs on their color, and a bare letter where
-  /// they are off: nothing at all is a day nobody knows of.
   Iterable<Widget> _beside(
     BuildContext context,
     DutyBeside beside,
     List<DateTime> days,
     double width,
-  ) sync* {
+  ) {
     final metrics = grid.metrics;
-    final (light, dark) = FriendFace.toneOf(beside.name);
-    final canvas = context.colors.canvas;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ground = Color.lerp(canvas, light, isDark ? .38 : .2)!;
-    final ink = isDark ? Color.lerp(light, Colors.white, .62)! : dark;
-    // Where no names are in the way, a wide week has more for them.
-    final height = metrics.isWide && metrics.lines < 2
-        ? math.min(21 * metrics.scale, metrics.weekHeight - metrics.marksTop)
-        : metrics.markHeight;
-    var i = 0;
-    while (i < 7) {
-      final type = beside.typeOn(days[i]);
-      if (type == null) {
-        i++;
-        continue;
-      }
-      final inMonth = _inMonth(days[i]);
-      var last = i;
-      while (!type.isOff &&
-          last < 6 &&
-          beside.typeOn(days[last + 1])?.id == type.id &&
-          _inMonth(days[last + 1]) == inMonth) {
-        last++;
-      }
-      yield Positioned(
-        left: i * width,
-        width: (last - i + 1) * width,
-        top: metrics.marksTop,
-        height: height,
-        child: ExcludeSemantics(
-          child: IgnorePointer(
-            child: Opacity(
-              opacity: inMonth ? 1 : .38,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (!type.isOff)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _inset + 1,
-                      ),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: ground,
-                          borderRadius: BorderRadius.circular(height / 2),
-                        ),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      for (var column = i; column <= last; column++)
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              type.letter,
-                              maxLines: 1,
-                              textScaler: TextScaler.linear(metrics.scale),
-                              style: TextStyle(
-                                color: type.isOff ? context.colors.muted : ink,
-                                fontSize: metrics.isWide ? 12.5 : 11,
-                                fontWeight: FontWeight.w800,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      i = last + 1;
-    }
+    return friendLine(
+      context,
+      name: beside.name,
+      days: days,
+      typeOn: beside.typeOn,
+      width: width,
+      top: metrics.marksTop,
+      // Where no names are in the way, a wide week has more for them.
+      height: metrics.isWide && metrics.lines < 2
+          ? math.min(21 * metrics.scale, metrics.weekHeight - metrics.marksTop)
+          : metrics.markHeight,
+      fontSize: metrics.isWide ? 12.5 : 11,
+      scale: metrics.scale,
+      opacityOn: (day) => _inMonth(day) ? 1 : .38,
+    );
   }
 
   Iterable<Widget> _marks(
@@ -600,49 +536,20 @@ class _Week extends StatelessWidget {
       lastColumn: days.lastIndexWhere(_inMonth),
     );
     final signs = [for (final day in days) _signsOf(day)];
+    yield* nameLines(
+      marks,
+      width: width,
+      top: marksTop,
+      step: metrics.markStep,
+      height: metrics.markHeight,
+      scale: metrics.scale,
+      isWide: metrics.isWide,
+      today: grid.today,
+      signs: signs,
+    );
     final seated = List.filled(7, false);
-    for (final (row, line) in marks.rows.indexed) {
-      final isLast = row == marks.rows.length - 1;
-      for (final mark in line) {
-        final single = mark.first == mark.last;
-        if (row == 0) {
-          for (var c = mark.first; c <= mark.last; c++) {
-            seated[c] = true;
-          }
-        }
-        yield Positioned(
-          left: mark.first * width + (mark.fromBefore ? 0 : 2),
-          width:
-              (mark.last - mark.first + 1) * width -
-              (mark.fromBefore ? 0 : 2) -
-              (mark.goesOn ? 0 : 2),
-          top: marksTop + row * metrics.markStep,
-          height: metrics.markHeight,
-          child: _Name(
-            mark: mark,
-            metrics: metrics,
-            isPast: mark.chip.lastDay.isBefore(grid.today),
-            signs: row == 0 && !mark.fromBefore ? signs[mark.first] : const [],
-            more: isLast && single ? marks.hidden[mark.first] : 0,
-          ),
-        );
-        // Over a run of days each says how many it leaves out.
-        if (isLast && !single) {
-          for (var c = mark.first; c <= mark.last; c++) {
-            if (marks.hidden[c] == 0) continue;
-            yield Positioned(
-              left: c * width,
-              width: width - 3 * metrics.scale,
-              top: marksTop + row * metrics.markStep,
-              height: metrics.markHeight,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _HiddenCount(marks.hidden[c], scale: metrics.scale),
-              ),
-            );
-          }
-        }
-      }
+    for (final mark in marks.rows.firstOrNull ?? const <DutyWeekMark>[]) {
+      seated.fillRange(mark.first, mark.last + 1, true);
     }
     for (final (column, own) in signs.indexed) {
       if (own.isEmpty || seated[column]) continue;
@@ -728,13 +635,12 @@ class _Week extends StatelessWidget {
       top: metrics.marksTop + (metrics.lines - 1) * metrics.markStep,
       height: metrics.markHeight,
       child: IgnorePointer(
-        child: _Name(
+        child: DutyNameBand(
           mark: mark,
-          metrics: metrics,
-          isPast: false,
+          height: metrics.markHeight,
+          scale: metrics.scale,
+          isWide: metrics.isWide,
           isNew: true,
-          signs: const [],
-          more: 0,
         ),
       ),
     );
@@ -1300,174 +1206,4 @@ class _RestPill extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The name of an entry under the duties, on the color of its kind.
-class _Name extends StatelessWidget {
-  const _Name({
-    required this.mark,
-    required this.metrics,
-    required this.isPast,
-    required this.signs,
-    required this.more,
-    this.isNew = false,
-  });
-
-  final DutyWeekMark mark;
-  final DutyGridMetrics metrics;
-  final bool isPast;
-
-  /// Not in the calendar yet.
-  final bool isNew;
-  final List<Widget> signs;
-
-  /// How many entries of the same day it stands in front of.
-  final int more;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final tone = mark.chip.type.tone;
-    final scale = metrics.scale;
-    final isWide = metrics.isWide;
-    final ink = colors.toneInk(tone);
-    final style = TextStyle(
-      fontFamily: FontFamily.pretendard,
-      color: isNew
-          ? AppColors.white
-          : isPast
-          ? colors.toneQuiet(tone)
-          : colors.toneText(tone),
-      fontSize: isWide ? math.min(12, metrics.markHeight / scale / 1.3) : 10.5,
-      fontWeight: FontWeight.w700,
-      letterSpacing: isWide ? -.36 : -.45,
-      height: 1.2,
-    );
-    final scaler = TextScaler.linear(scale);
-    final radius = Radius.circular(isWide ? 5.5 : 4.5);
-    final icons = [
-      if (tone == CalendarTone.deadline)
-        Icon(Icons.flag_rounded, size: 9 * scale, color: ink),
-      ...signs,
-    ];
-    final iconsWidth =
-        (icons.length - signs.length) * 9 * scale + signs.length * 10 * scale;
-    double widthOf(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textScaler: scaler,
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
-    final count = more > 0
-        ? Padding(
-            padding: const EdgeInsets.only(left: 1, right: 2),
-            child: Text(
-              '+$more',
-              textScaler: scaler,
-              style: style.copyWith(color: colors.toneQuiet(tone)),
-            ),
-          )
-        : null;
-    final countWidth = more > 0 ? widthOf('+$more') + 3 : 0;
-    return ExcludeSemantics(
-      child: Opacity(
-        opacity: isPast ? .72 : 1,
-        child: ClipRRect(
-          borderRadius: BorderRadius.horizontal(
-            left: mark.fromBefore ? Radius.zero : radius,
-            right: mark.goesOn ? Radius.zero : radius,
-          ),
-          child: ColoredBox(
-            color: isNew ? AppColors.main : colors.toneFill(tone),
-            child: Row(
-              children: [
-                if (!mark.fromBefore && !isNew)
-                  SizedBox(
-                    width: isWide ? 3 : 2.5,
-                    height: double.infinity,
-                    child: ColoredBox(color: ink),
-                  ),
-                SizedBox(width: isWide ? 3 : 2),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final room =
-                          constraints.maxWidth - iconsWidth - countWidth;
-                      // No room for a letter: the rest shrinks to fit.
-                      if (room < 8 * scale) {
-                        return FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(children: [...icons, ?count]),
-                        );
-                      }
-                      return Row(
-                        children: [
-                          ...icons,
-                          Expanded(
-                            child: Text(
-                              shortenToFit(
-                                mark.chip.label,
-                                (text) => widthOf(text) <= room,
-                              ),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.clip,
-                              textScaler: scaler,
-                              style: style,
-                            ),
-                          ),
-                          ?count,
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// As wide as its number, which on a busy day has two digits.
-class _HiddenCount extends StatelessWidget {
-  const _HiddenCount(this.count, {required this.scale});
-
-  final int count;
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      padding: EdgeInsets.symmetric(horizontal: 2 * scale),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Center(
-        widthFactor: 1,
-        child: Text(
-          '+$count',
-          maxLines: 1,
-          softWrap: false,
-          textScaler: TextScaler.linear(scale),
-          style: TextStyle(
-            color: context.colors.secondaryText,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            height: 1.2,
-          ),
-        ),
-      ),
-    ),
-  );
 }
