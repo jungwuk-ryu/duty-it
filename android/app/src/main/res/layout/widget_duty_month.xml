@@ -63,30 +63,37 @@
         android:orientation="horizontal">
 
         <TextView
+            android:id="@+id/sunday"
             style="@style/DuitDuty.Weekday.Sunday"
             android:text="일" />
 
         <TextView
+            android:id="@+id/monday"
             style="@style/DuitDuty.Weekday"
             android:text="월" />
 
         <TextView
+            android:id="@+id/tuesday"
             style="@style/DuitDuty.Weekday"
             android:text="화" />
 
         <TextView
+            android:id="@+id/wednesday"
             style="@style/DuitDuty.Weekday"
             android:text="수" />
 
         <TextView
+            android:id="@+id/thursday"
             style="@style/DuitDuty.Weekday"
             android:text="목" />
 
         <TextView
+            android:id="@+id/friday"
             style="@style/DuitDuty.Weekday"
             android:text="금" />
 
         <TextView
+            android:id="@+id/saturday"
             style="@style/DuitDuty.Weekday.Saturday"
             android:text="토" />
     </LinearLayout>

@@ -23,11 +23,22 @@ internal class DutyViews(
     private val file: DutyFile?,
     /** What stands under the duties where there are weeks of them. */
     private val under: UnderDuties,
+    /** What these weeks lie on, if on more than the plain card. */
+    private val paper: WidgetPaper?,
     private val hidesNames: Boolean,
     private val now: Long,
     /** False on a phone that may not draw a widget again when its time has come. */
     private val isTimely: Boolean,
 ) : WidgetDrawing(context) {
+    /** Draws the paper for the widget at hand. Null where there is none. */
+    private var art: PaperArt? = null
+
+    /** The paper in the month of [day]. */
+    private fun sheet(day: Long): PaperViews? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return PaperViews(context, paper?.looks(day) ?: return null, art ?: return null)
+    }
+
     /** Widget [id], turned to the month [page] months from now. */
     fun draw(id: Int, page: Int, options: Bundle, unplaced: Pair<Int, Int>): RemoteViews {
         val draw = { width: Int, height: Int ->
@@ -48,6 +59,14 @@ internal class DutyViews(
                     val isKept = kept.any { size.width - it.width in 0f..4f && size.height - it.height in 0f..4f }
                     if (isKept) kept else kept + size
                 }.take(MAX_SIZES)
+            fun most(name: String, unplaced: Int) = options.getInt(name).takeIf { it > 0 } ?: unplaced
+            art = PaperArt(
+                context,
+                sizes.maxOfOrNull { it.width }
+                    ?: most(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, unplaced.first).toFloat(),
+                sizes.maxOfOrNull { it.height }
+                    ?: most(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, unplaced.second).toFloat(),
+            )
             if (sizes.isNotEmpty()) {
                 return RemoteViews(sizes.associateWith { draw(it.width.toInt(), it.height.toInt()) })
             }
@@ -168,11 +187,11 @@ internal class DutyViews(
         val isStrip = count == 0
         val weeks = if (isStrip) file?.let { listOf(it.week(now)) } else file?.weeks(now, count)
         if (file == null || weeks == null || weeks.flatten().none { it.duty != null }) {
-            val card = file?.card(now) ?: DutyCard.unopened
-            return best(notices(MEDIUM, "내 근무", card.title, card.detail, card.link, WIDE), width, height)
+            return notice(file?.card(now) ?: DutyCard.unopened, MEDIUM, width, height)
         }
         val under = if (isStrip) UnderDuties.Nothing else under(weeks.flatten())
-        return views(R.layout.widget_duty_weeks).apply {
+        val sheet = sheet(now)
+        val page = views(R.layout.widget_duty_weeks).apply {
             setViewVisibility(R.id.header, visible(!isStrip))
             if (!isStrip) {
                 val title = file.weeksTitle(now, count)
@@ -180,12 +199,24 @@ internal class DutyViews(
                 val room = width - 40 - width(title, 15f, TypedValue.COMPLEX_UNIT_DIP)
                 setTextViewText(R.id.note, titleOf(under, room) ?: file.nextFree(now))
             }
+            sheet?.write(this, R.id.title) { it.text }
+            sheet?.write(this, R.id.note) { it.muted }
             val namesDays = isStrip && height >= NAMED_HEIGHT
-            weekdays(if (namesDays) weeks.single() else emptyList())
+            weekdays(if (namesDays) weeks.single() else emptyList(), sheet)
             val rest = if (!isStrip) (height - 45) / count else height - (if (namesDays) 35 else 21)
-            grid(weeks, (width - 24) / 7f, rest, MEDIUM, under)
+            grid(weeks, (width - 24) / 7f, rest, MEDIUM, under, sheet)
             opens(android.R.id.background, DutyFile.LINK, MEDIUM)
         }
+        return sheet?.lay(page, width) ?: page
+    }
+
+    /** What to say where there are no weeks to show. */
+    private fun notice(card: DutyCard, from: String, width: Int, height: Int): RemoteViews {
+        val notice = best(notices(from, "내 근무", card.title, card.detail, card.link, WIDE), width, height)
+        val sheet = sheet(now) ?: return notice
+        sheet.write(notice, R.id.title) { it.text }
+        for (id in listOf(R.id.header_title, R.id.caption)) sheet.write(notice, id) { it.muted }
+        return sheet.lay(notice, width)
     }
 
     /**
@@ -200,8 +231,8 @@ internal class DutyViews(
             setViewVisibility(R.id.left, visible(notice.label.isNotEmpty()))
             setTextViewText(R.id.caption, notice.label)
             countDown(notice.to)
-            weekdays(week)
-            grid(listOf(week), NOTICE_DAY, NOTICE_HEIGHT, DutyNotices.FROM, UnderDuties.Nothing)
+            weekdays(week, sheet = null)
+            grid(listOf(week), NOTICE_DAY, NOTICE_HEIGHT, DutyNotices.FROM, UnderDuties.Nothing, sheet = null)
         }
     }
 
@@ -216,45 +247,63 @@ internal class DutyViews(
         return if (fits) friend.title else friend.plainTitle
     }
 
-    private fun RemoteViews.weekdays(days: List<DutyCell>) {
+    private fun RemoteViews.weekdays(days: List<DutyCell>, sheet: PaperViews?) {
         removeAllViews(R.id.weekdays)
         for (day in days) {
-            val layout = when (SeoulTime.weekday(day.day)) {
+            val weekday = SeoulTime.weekday(day.day)
+            val layout = when (weekday) {
                 0 -> R.layout.widget_duty_weekday_sunday
                 6 -> R.layout.widget_duty_weekday_saturday
                 else -> R.layout.widget_duty_weekday
             }
-            val name = views(layout).apply { setTextViewText(R.id.weekday, SeoulTime.weekdayName(day.day)) }
+            val name = views(layout).apply {
+                setTextViewText(R.id.weekday, SeoulTime.weekdayName(day.day))
+                weekday(R.id.weekday, weekday, sheet)
+            }
             addView(R.id.weekdays, name)
         }
         setViewVisibility(R.id.weekdays, visible(days.isNotEmpty()))
     }
 
+    /** Has the name of a [weekday], from Sunday at 0, in its ink on the paper. */
+    private fun RemoteViews.weekday(id: Int, weekday: Int, sheet: PaperViews?) {
+        sheet?.write(this, id) { if (weekday == 0) it.sunday else if (weekday == 6) it.saturday else it.muted }
+    }
+
     private fun month(id: Int, page: Int, width: Int, height: Int): RemoteViews {
-        if (file == null) {
-            val card = DutyCard.unopened
-            return best(notices(LARGE, "내 근무", card.title, card.detail, card.link, WIDE), width, height)
-        }
+        if (file == null) return notice(DutyCard.unopened, LARGE, width, height)
         val month = file.month(now, page)
-        return views(R.layout.widget_duty_month).apply {
+        val sheet = sheet(month.first)
+        val below = height - MONTH_TOP
+        val ground = sheet?.ground(month.weeks.size, width, below)
+        val foot = if (sheet == null || ground == null) MONTH_FOOT else sheet.height(ground, width)
+        val content = views(R.layout.widget_duty_month).apply {
             setTextViewText(R.id.title, month.title)
             val room = width - 114 - width(month.title, 20f, TypedValue.COMPLEX_UNIT_DIP)
             val fits = width(month.note, 13f, TypedValue.COMPLEX_UNIT_DIP) <= room
             setTextViewText(R.id.note, if (fits) month.note else month.note.substringAfterLast(" · "))
             turns(R.id.previous, id, month.offset, if (month.hasPrevious) -1 else 0)
             turns(R.id.next, id, month.offset, if (month.hasNext) 1 else 0)
+            if (sheet != null) {
+                setViewPadding(android.R.id.background, px(13f), px(10f), px(13f), px(foot.toFloat()))
+                for (text in listOf(R.id.title, R.id.empty_title)) sheet.write(this, text) { it.text }
+                sheet.write(this, R.id.note) { it.muted }
+                for (button in listOf(R.id.previous, R.id.next)) sheet.button(this, button)
+                WEEKDAYS.forEachIndexed { weekday, name -> weekday(name, weekday, sheet) }
+            }
             grid(
                 if (month.isEmpty) month.weeks.map { week -> week.map { it.copy(isFaded = true) } } else month.weeks,
-                (width - 26) / 7f, (height - 85) / month.weeks.size, LARGE,
+                (width - 26) / 7f, (below - foot) / month.weeks.size, LARGE,
                 // Its dates give way to the words in the middle of them.
                 if (month.isEmpty) UnderDuties.Nothing else under(month.weeks.flatten().filter { !it.isFaded }),
-                isMonth = true, isOpen = month.isEmpty,
+                sheet, isMonth = true, isOpen = month.isEmpty,
             )
             setViewVisibility(R.id.empty, visible(month.isEmpty))
             setTextViewText(R.id.empty_title, "${month.title} 근무표가 아직 없어요")
             opens(R.id.add, DutyFile.link(month.first, adds = true), LARGE)
             opens(android.R.id.background, DutyFile.LINK, LARGE)
         }
+        return sheet?.lay(content, width, ground) ?: content
     }
 
     /** Where there is no month to turn to, the button is pale and changes nothing. */
@@ -264,19 +313,19 @@ internal class DutyViews(
     }
 
     /**
-     * Days [width] dp wide in weeks [height] dp high. In a month, only its own have names [under]
-     * them, not those beside it. With [isOpen], only the first and the last week show, and there is
-     * room between them.
+     * Days [width] dp wide in weeks [height] dp high, on the card or on a [sheet]. In a month, only its
+     * own have names [under] them, not those beside it. With [isOpen], only the first and the last week
+     * show, and there is room between them.
      */
     private fun RemoteViews.grid(
         weeks: List<List<DutyCell>>, width: Float, height: Int, from: String, under: UnderDuties,
-        isMonth: Boolean = false, isOpen: Boolean = false,
+        sheet: PaperViews?, isMonth: Boolean = false, isOpen: Boolean = false,
     ) {
         val room = DutyRoom(
             height, isUnder = under != UnderDuties.Nothing,
             isFree = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
         )
-        val lines = UnderDutiesViews(context, under, hidesNames, now)
+        val lines = UnderDutiesViews(context, under, hidesNames, now, sheet)
         // The launcher draws this over the last one, days and all.
         removeAllViews(R.id.weeks)
         weeks.forEachIndexed { index, week ->
@@ -287,7 +336,7 @@ internal class DutyViews(
                 val own = week.indices.filter { !isMonth || !week[it].isFaded }
                 week.forEachIndexed { column, cell ->
                     val more = if (column in own) under.spoken(cell.day, hidesNames) else ""
-                    row.addView(R.id.week, day(cell, room, more, from))
+                    row.addView(R.id.week, day(cell, room, more, from, sheet))
                 }
                 if (own.isNotEmpty()) lines.draw(row, week, own.first()..own.last(), room, width)
             }
@@ -296,7 +345,9 @@ internal class DutyViews(
     }
 
     /** With [more] for a screen reader to say of what stands under it. */
-    private fun day(cell: DutyCell, room: DutyRoom, more: String, from: String): RemoteViews = views(
+    private fun day(
+        cell: DutyCell, room: DutyRoom, more: String, from: String, sheet: PaperViews?,
+    ): RemoteViews = views(
         when {
             cell.isToday -> R.layout.widget_duty_day_today
             cell.isRed -> R.layout.widget_duty_day_red
@@ -312,7 +363,12 @@ internal class DutyViews(
         }
         if (room.lines > 0) setViewPadding(R.id.duty, 0, 0, 0, px(room.under))
         cell.duty?.let { addView(R.id.bar, bar(it, cell, room)) }
-        setViewVisibility(R.id.veil, visible(cell.isFaded))
+        if (!cell.isToday) {
+            sheet?.write(this, R.id.date) {
+                if (cell.isRed) it.sunday else if (cell.isSaturday) it.saturday else it.text
+            }
+        }
+        fade(cell.isFaded, R.id.duty, R.id.veil, sheet)
         opens(R.id.duty_day, DutyFile.link(cell.day), from)
         setContentDescription(R.id.duty_day, spoken(cell.spoken, more))
     }
@@ -343,6 +399,15 @@ internal class DutyViews(
         /** From here on, in dp, there is room for two weeks, and for the six of a long month. */
         private const val WEEKS_HEIGHT = 116
         private const val MONTH_HEIGHT = 296
+
+        /** What stands above the weeks of a month, and under them if there is no ground of a scene. */
+        private const val MONTH_TOP = 76
+        private const val MONTH_FOOT = 9
+
+        /** The names of the days above a month. */
+        private val WEEKDAYS = intArrayOf(
+            R.id.sunday, R.id.monday, R.id.tuesday, R.id.wednesday, R.id.thursday, R.id.friday, R.id.saturday,
+        )
 
         /** And above the next seven days, for the names of the days. */
         private const val NAMED_HEIGHT = 74

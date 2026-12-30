@@ -1,7 +1,6 @@
 package com.dutyit.app.widgets
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
@@ -14,6 +13,7 @@ import java.text.BreakIterator
 /** Draws what stands under the duties: names over their days, or a friend's duties. */
 internal class UnderDutiesViews(
     context: Context, private val under: UnderDuties, private val hidesNames: Boolean, now: Long,
+    private val sheet: PaperViews?,
 ) : WidgetDrawing(context) {
     private val today = SeoulTime.midnight(now)
 
@@ -75,7 +75,9 @@ internal class UnderDutiesViews(
                 }
                 val size = (room.line - 3).coerceAtMost(if (width < 46) 10f else 11.5f)
                 val content = name(mark, if (shows) more else null, size, days * width, clear)
-                addView(R.id.names, span(days, content))
+                addView(R.id.names, span(days, content).apply {
+                    if (sheet != null && mark.entry.last < today) setFloat(R.id.span, "setAlpha", PAST)
+                })
                 column = mark.last + 1
             }
             if (column < DAYS) addView(R.id.names, span(DAYS - column))
@@ -86,6 +88,7 @@ internal class UnderDutiesViews(
                     day !in uncounted -> span(1)
                     room.hasLetters -> views(R.layout.widget_duty_count).apply {
                         setTextViewText(R.id.count, "+${left[day]}")
+                        sheet?.count(this, R.id.count)
                     }
                     else -> span(1, band(UnderTone.NEUTRAL, fromBefore = false, goesOn = false))
                 }
@@ -120,7 +123,7 @@ internal class UnderDutiesViews(
         val isHidden = hidesNames && mark.entry.tone == UnderTone.APPLICATION
         val tone = if (isHidden) UnderTone.NEUTRAL else mark.entry.tone
         return band(tone, mark.fromBefore, mark.goesOn).apply {
-            setViewVisibility(R.id.veil, visible(mark.entry.last < today))
+            setViewVisibility(R.id.veil, visible(sheet == null && mark.entry.last < today))
             if (more == null) return@apply
             val start = if (mark.fromBefore) 2f else GAP + 2.5f + 2f
             val end = if (mark.goesOn) 1f else GAP + 1f
@@ -187,12 +190,17 @@ internal class UnderDutiesViews(
         setTextViewTextSize(
             R.id.letter, TypedValue.COMPLEX_UNIT_DIP, (room.line - 2.5f) * DutyRoom.letterShare(duty.letter),
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !duty.isOff) {
+        if (sheet != null) {
+            if (duty.isOff) sheet.write(this, R.id.letter) { it.muted }
+            else sheet.friend(this, R.id.fill, R.id.letter, friend.colors)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !duty.isOff) {
             val (light, dark) = friend.colors
-            setColorInt(R.id.fill, "setColorFilter", mixed(0xFFFFFF, light, .2f), mixed(0x1C1C1E, light, .38f))
-            setColorInt(R.id.letter, "setTextColor", mixed(dark, dark, 0f), mixed(light, 0xFFFFFF, .62f))
+            setColorInt(
+                R.id.fill, "setColorFilter", opaque(mixed(0xFFFFFF, light, .2f)), opaque(mixed(0x1C1C1E, light, .38f)),
+            )
+            setColorInt(R.id.letter, "setTextColor", opaque(dark), opaque(mixed(light, 0xFFFFFF, .62f)))
         }
-        setViewVisibility(R.id.veil, visible(cell.isFaded))
+        fade(cell.isFaded, R.id.friend, R.id.veil, sheet)
     }
 
     private fun rings(week: RemoteViews, friend: UnderFriend, cells: List<DutyCell>) {
@@ -205,18 +213,10 @@ internal class UnderDutiesViews(
                     R.id.span, "setBackgroundResource",
                     if (cell.isFaded) R.drawable.duty_shared_faded else R.drawable.duty_shared,
                 )
+                sheet?.ring(day, R.id.span)
             }
             week.addView(R.id.rings, day)
         }
-    }
-
-    /** [color] with [part] of [other] in it, and nothing shining through. */
-    private fun mixed(color: Int, other: Int, part: Float): Int {
-        fun mix(shift: Int): Int {
-            val (from, to) = (color shr shift and 0xFF) to (other shr shift and 0xFF)
-            return Math.round(from + (to - from) * part)
-        }
-        return Color.rgb(mix(16), mix(8), mix(0))
     }
 
     private companion object {
@@ -228,6 +228,9 @@ internal class UnderDutiesViews(
 
         /** The size of the letters of a count, as widget_duty_count has it. */
         const val COUNT = 9f
+
+        /** What is left of a name of days gone by on a paper, as under duty_name_veil on the card. */
+        const val PAST = .72f
 
         /** So many days share a line by their weight, which only a layout can give. */
         val SPANS = intArrayOf(

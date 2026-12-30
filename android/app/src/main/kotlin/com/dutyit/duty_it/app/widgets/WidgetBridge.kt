@@ -63,6 +63,7 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
                     }
                 },
             )
+            "takesPaper" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             "isNoticeBlocked" -> result.success(DutyNotices(context).isBlocked)
             "openNoticeSettings" -> {
                 DutyNotices(context).openSettings()

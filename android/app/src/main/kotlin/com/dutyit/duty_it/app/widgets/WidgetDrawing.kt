@@ -26,6 +26,15 @@ internal abstract class WidgetDrawing(protected val context: Context) {
 
     protected fun visible(shows: Boolean) = if (shows) View.VISIBLE else View.GONE
 
+    /**
+     * Sets a day gone by or of another month back: under the [veil], which has the colour of the card,
+     * or on a [sheet] by letting that shine through its [day].
+     */
+    protected fun RemoteViews.fade(isFaded: Boolean, day: Int, veil: Int, sheet: PaperViews?) {
+        setViewVisibility(veil, visible(isFaded && sheet == null))
+        if (isFaded && sheet != null) setFloat(day, "setAlpha", .4f)
+    }
+
     /** What a screen reader says. */
     protected fun spoken(vararg parts: String) = parts.filter(String::isNotEmpty).joinToString(", ")
 

@@ -84,7 +84,7 @@ internal class Widgets(private val context: Context) {
     private fun drawDuties(ids: List<Pair<Int, Pair<Int, Int>>>, roster: DutyFile?, now: Long) {
         if (ids.isEmpty()) return
         val hidesNames = store.settings?.hidesNames ?: true
-        val views = DutyViews(context, roster, store.underDuties, hidesNames, now, isTimely)
+        val views = DutyViews(context, roster, store.underDuties, store.paper, hidesNames, now, isTimely)
         for ((id, size) in ids) draw(id) { views.draw(id, store.dutyPage(id, now), it, size) }
     }
 
@@ -98,7 +98,7 @@ internal class Widgets(private val context: Context) {
         } else if (pins == true && roster != null) {
             val notice = roster.notice(now, isTimely)
             if (store.swipedNotice == notice.about) return
-            val views = DutyViews(context, roster, UnderDuties.Nothing, hidesNames = true, now, isTimely)
+            val views = DutyViews(context, roster, UnderDuties.Nothing, paper = null, hidesNames = true, now, isTimely)
             notices.show(notice, views.week(notice))
         }
     }
