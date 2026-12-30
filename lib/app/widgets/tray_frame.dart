@@ -45,10 +45,11 @@ class TrayFrame extends StatelessWidget {
   }
 }
 
-/// Ends the work a tray is for.
+/// Ends the work a tray is for, or goes on with it.
 class TrayDoneButton extends StatelessWidget {
-  const TrayDoneButton({super.key, required this.onTap});
+  const TrayDoneButton({super.key, this.label = '완료', required this.onTap});
 
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -67,6 +68,6 @@ class TrayDoneButton extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     ),
-    child: const Text('완료'),
+    child: Text(label),
   );
 }

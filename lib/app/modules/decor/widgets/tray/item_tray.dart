@@ -45,34 +45,22 @@ class ItemTray extends StatelessWidget {
       final pack => pack,
     };
     final chosen = decor.item;
-    final pose = decor.poseOn(day);
     final ideas = decor.ideas.on(day);
     final items = pack == null
-        ? DecorIdeas.offered(ideas)
+        ? const <DecorItem>[]
         : decor.decor.itemsIn(pack);
     final slots = PlusService.current?.itemSlots;
     final packs = [
       for (final pack in DecorPack.values)
         if (pack != DecorPack.own || offersOwn) pack,
     ];
-    Widget cells(DecorPack? pack, List<DecorItem> items) => TrayChoices(
+    Widget cells(DecorPack pack, List<DecorItem> items) => TrayChoices(
       key: ValueKey(pack),
-      label: pack?.label ?? '추천 소품',
+      label: pack.label,
       perRow: 6,
       children: [
         if (pack == DecorPack.own) _MakeCell(count: items.length, slots: slots),
-        for (final item in items)
-          PickUp.item(
-            item,
-            pose: pose,
-            room: ItemCell.room,
-            child: ItemCell(
-              item,
-              pose: pose,
-              isOn: item == chosen,
-              onTap: () => decor.putItem(item),
-            ),
-          ),
+        for (final item in items) _pick(decor, item),
         if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
           for (var i = items.length; i < slots; i++) const _FreePlace(),
       ],
@@ -92,7 +80,7 @@ class ItemTray extends StatelessWidget {
       ),
       about: pack,
       children: [
-        cells(pack, items),
+        if (pack == null) OfferedItems(decor) else cells(pack, items),
         if (chosen != null)
           TrayLine(
             children: [
@@ -143,6 +131,41 @@ class ItemTray extends StatelessWidget {
       ],
     );
   });
+}
+
+/// The items that go with the day, and those most use.
+class OfferedItems extends StatelessWidget {
+  const OfferedItems(this.decor, {super.key});
+
+  final DecorController decor;
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => TrayChoices(
+      label: '추천 소품',
+      perRow: 6,
+      children: [
+        for (final item in DecorIdeas.offered(decor.ideas.on(decor.day)))
+          _pick(decor, item),
+      ],
+    ),
+  );
+}
+
+/// An item to put on the day with a tap, or to carry to another.
+Widget _pick(DecorController decor, DecorItem item) {
+  final pose = decor.poseOn(decor.day);
+  return PickUp.item(
+    item,
+    pose: pose,
+    room: ItemCell.room,
+    child: ItemCell(
+      item,
+      pose: pose,
+      isOn: item == decor.item,
+      onTap: () => decor.putItem(item),
+    ),
+  );
 }
 
 class _Heading extends StatelessWidget {
