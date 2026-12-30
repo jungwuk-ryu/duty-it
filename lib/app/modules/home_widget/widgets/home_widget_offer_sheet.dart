@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/ios_version.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/together_widget_preview.dart';
@@ -18,6 +19,7 @@ import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
+import 'package:duty_it/app/widgets/numbered_step.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -136,7 +138,7 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
       _offer.kind,
       size: _offer.size,
     ).indexed) ...[
-      _GuideStep(number: index + 1, text: step),
+      NumberedStep(number: index + 1, text: step),
       const SizedBox(height: 16),
     ],
     const SizedBox(height: 8),
@@ -224,57 +226,6 @@ class HomeWidgetPreviewStage extends StatelessWidget {
   );
 }
 
-class _GuideStep extends StatelessWidget {
-  const _GuideStep({required this.number, required this.text});
-
-  final int number;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return MergeSemantics(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.accentSurface,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$number',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                color: colors.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                text,
-                style: TextStyle(
-                  color: colors.text,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// How to add a widget by hand, as this system words it.
 abstract final class HomeWidgetGuide {
   static List<String> steps(
@@ -287,7 +238,7 @@ abstract final class HomeWidgetGuide {
       return [
         '홈 화면의 빈 곳을 길게 눌러요.',
         // iOS 18 moved it from a plus button into a menu.
-        _iosVersion(systemVersion ?? Platform.operatingSystemVersion) >= 18
+        iosVersionOf(systemVersion ?? Platform.operatingSystemVersion) >= 18
             ? '왼쪽 위 ‘편집’에서 ‘위젯 추가’를 눌러요.'
             : '왼쪽 위 + 버튼을 눌러요.',
         if (size == null)
@@ -316,8 +267,4 @@ abstract final class HomeWidgetGuide {
     HomeWidgetSize.medium: '2주 근무표',
     HomeWidgetSize.large: '한 달 근무표',
   };
-
-  /// "Version 18.2 (Build 22C152)".
-  static int _iosVersion(String text) =>
-      int.tryParse(RegExp(r'\d+').firstMatch(text)?.group(0) ?? '') ?? 18;
 }
