@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/candidacy/candidacy.dart';
 import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/day_pick_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -296,7 +297,12 @@ void main() {
   testWidgets('tells when the posting was looked at last', (tester) async {
     await open(
       tester,
-      posting: postingOf(1, '가나대학교병원', checkedAt: DateTime(2026, 12, 28, 9)),
+      posting: postingOf(
+        1,
+        '가나대학교병원',
+        // Early in the day by a clock in Korea.
+        checkedAt: dutyTime('2026-12-28 03:00').seoulInstant,
+      ),
     );
     expect(findText('12월 28일에 공고를 다시 확인했어요.'), findsOneWidget);
     expect(find.text('공고 원문 열기'), findsNothing);

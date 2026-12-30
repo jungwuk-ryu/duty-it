@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
@@ -561,7 +562,7 @@ class _Caution extends StatelessWidget {
         : null;
     final link = posting.externalPostingUri;
     final words = checked != null
-        ? '${DutyWords.date(checked)}에 공고를 다시 확인했어요.'
+        ? '${DutyWords.date(checked.seoulWallTime)}에 공고를 다시 확인했어요.'
         : posting.isActive && !posting.isClosed
         ? '발표가 가까워지면 공고에서 한 번 더 확인해 주세요.'
         : '모집이 끝난 공고라 날짜가 바뀌면 알 수 없어요. '
