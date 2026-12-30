@@ -15,6 +15,8 @@ import 'package:duty_it/app/services/diary/diary_account.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
+import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -70,6 +72,7 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
         title: '새 비밀번호를 정해 주세요',
         note: '지금 비밀번호로는 더 이상 열리지 않아요',
         applyLabel: '바꾸기',
+        isAmong: _vault.goesAlong,
         count: _vault.count.value,
         isThere: true,
         onChosen: (password) async {
@@ -105,6 +108,22 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
         break;
     }
     _leaveIfClosed();
+  }
+
+  /// Has the pages of another account go to this one, too.
+  Future<void> _takeAlong(int count) async {
+    if (!await _isOwner() || !mounted) return;
+    switch (await _vault.takeAlong()) {
+      case null:
+        AppUtils.showSnackBar('일지 $count장도 잠가서 보관했어요');
+      case DiaryTrouble.unreachable:
+        AppUtils.showSnackBar('연결되면 일지 $count장도 잠가서 보내요');
+      // That is told of already.
+      case DiaryTrouble.locked || DiaryTrouble.changed:
+        break;
+      case final trouble:
+        AppUtils.showSnackBar(VaultWords.failed('보관하지', trouble));
+    }
   }
 
   Future<bool> _lock(SignedInDevice device) async {
@@ -196,6 +215,19 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
             ),
           ],
         ),
+        if (_vault.apart.value case final apart when apart > 0) ...[
+          const SizedBox(height: 18),
+          MarkedLine(
+            mark: const IconTile(Icons.phonelink_lock_rounded),
+            title: '다른 계정에서 쓴 일지 $apart장',
+            text: '이 기기에만 있어요',
+            button: RecordButton(
+              label: '함께 보관',
+              spoken: '다른 계정에서 쓴 일지도 함께 보관하기',
+              onTap: () => unawaited(_takeAlong(apart)),
+            ),
+          ),
+        ],
         const RecordNote(
           '듀잇 서버가 아는 건 일지가 몇 장인지와 언제 저장했는지뿐이에요. '
           '날짜와 글, 기분, 사진은 모두 잠겨 있어요.',

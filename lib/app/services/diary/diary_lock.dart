@@ -127,7 +127,7 @@ class DiaryLock extends GetxService with WidgetsBindingObserver {
   }
 
   /// Whoever has just given the password of the diary needs not say once more
-  /// who they are.
+  /// who they are, where that opens all there is here.
   void passwordGiven() => isOpen.value = true;
 
   /// Turns it on or off, and tells whether it is as wanted. Only the owner

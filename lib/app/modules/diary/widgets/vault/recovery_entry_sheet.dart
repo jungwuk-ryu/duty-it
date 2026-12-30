@@ -245,13 +245,14 @@ class _NewPasswordSheet extends StatelessWidget {
     title: '새 비밀번호를 정해 주세요',
     note: '복구 코드가 맞아요',
     applyLabel: '바꾸고 열기',
+    isAmong: vault.goesAlong,
     count: vault.count.value,
     isThere: true,
     onChosen: (password) async {
       final trouble = await vault.enter(opening, password: password);
       if (trouble != null) return VaultWords.failed('열지', trouble);
       TextInput.finishAutofillContext();
-      DiaryLock.current?.passwordGiven();
+      if (vault.isAllItsOwn) DiaryLock.current?.passwordGiven();
       if (context.mounted) Navigator.of(context).pop(true);
       return null;
     },

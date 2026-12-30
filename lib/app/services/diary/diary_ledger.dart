@@ -88,11 +88,18 @@ class DiaryLedger {
   static const _vaultKey = 'vault';
   static const _markPrefix = 'mark/';
   static const _photoPrefix = 'photo/';
+  static const _writerPrefix = 'writer/';
 
   static const _unmarked = (version: 0, edits: 1);
 
+  /// The writer of what several accounts had a part in.
+  static const _several = '*';
+
   final _marks = <DiaryDay, DiaryMark>{};
   final _photos = <String, LockedPhoto>{};
+
+  /// Who was signed in when the pages here were written, by the id in Firebase.
+  final _writers = <DiaryDay, String>{};
 
   String? _vaultId;
   String? _owner;
@@ -101,6 +108,7 @@ class DiaryLedger {
   List<SentPage> _waiting = const [];
   Set<String> _unreadable = const {};
   String? _triedBy;
+  bool _isJoined = false;
 
   /// Which diary it is about. Null while the account has none, as far as this
   /// phone knows.
@@ -134,6 +142,10 @@ class DiaryLedger {
   /// Which version of the app that was.
   String? get triedBy => _triedBy;
 
+  /// Whether it was opened here, so that it is settled which of the pages that
+  /// were here before go there.
+  bool get isJoined => _isJoined;
+
   /// Reads what was saved, once the box is ready.
   void open() {
     for (final key in _box.keys) {
@@ -144,6 +156,14 @@ class DiaryLedger {
           {'v': final int version, 'e': final int edits},
         )) {
           _marks[at] = (version: version, edits: edits);
+        }
+      } else if (key.startsWith(_writerPrefix)) {
+        if ((
+              _dayOf(key.substring(_writerPrefix.length)),
+              _box.read<String>(key),
+            )
+            case (final at?, final writer?)) {
+          _writers[at] = writer;
         }
       } else if (key.startsWith(_photoPrefix)) {
         if (_box.read<Object?>(key) case final Map<String, dynamic> value) {
@@ -165,6 +185,7 @@ class DiaryLedger {
     _cursor = value['cursor'] as String?;
     _unreadable = {...?(value['unreadable'] as List?)?.cast<String>()};
     _triedBy = value['triedBy'] as String?;
+    _isJoined = value['joined'] == true;
     try {
       _waiting = [
         for (final sent in value['waiting'] as List? ?? const [])
@@ -184,6 +205,7 @@ class DiaryLedger {
             'owner': _owner,
             'count': _count,
             'cursor': ?_cursor,
+            if (_isJoined) 'joined': true,
             if (_waiting.isNotEmpty)
               'waiting': [for (final sent in _waiting) sent.toValue()],
             if (_unreadable.isNotEmpty) ...{
@@ -223,6 +245,11 @@ class DiaryLedger {
   /// Somebody wrote on the page of a day, or took it out. One that never left
   /// this phone is gone without a trace then.
   void noteEdit(DiaryDay at, {required bool isThere}) {
+    // The account may have one of that day too, which can come now.
+    if (!isThere && isApart(at)) {
+      _cursor = null;
+      _saveVault();
+    }
     final (:version, :edits) = markOf(at);
     final mayBeKnown = version > 0 || _waiting.any((sent) => sent.at == at);
     _mark(
@@ -246,8 +273,10 @@ class DiaryLedger {
     DiaryDay at, {
     required int version,
     required bool differs,
-  }) =>
-      _mark(at, (version: version, edits: differs ? markOf(at).edits + 1 : 0));
+  }) {
+    _mark(at, (version: version, edits: differs ? markOf(at).edits + 1 : 0));
+    _setWriter(at, _owner);
+  }
 
   void noteUnreadable(String id, {required String appVersion}) {
     _unreadable = {..._unreadable, id};
@@ -259,6 +288,70 @@ class DiaryLedger {
   void noteRead(String cursor) {
     _cursor = cursor;
     _waiting = const [];
+    _saveVault();
+  }
+
+  // ---------- Whose pages they are ----------
+
+  void _setWriter(DiaryDay at, String? uid) {
+    if (_writers[at] == uid) return;
+    if (uid == null) {
+      _writers.remove(at);
+    } else {
+      _writers[at] = uid;
+    }
+    _write('$_writerPrefix${_nameOf(at)}', uid);
+  }
+
+  /// Notes that [uid] is signed in, null for a guest, and what they have just
+  /// [edited] of the days that have [pages]. What a guest wrote is of the first
+  /// who signs in.
+  void noteWriter(
+    String? uid, {
+    required Iterable<DiaryDay> pages,
+    DiaryDay? edited,
+  }) {
+    final there = pages.toSet();
+    for (final at in [..._writers.keys]) {
+      if (!there.contains(at)) _setWriter(at, null);
+    }
+    if (uid == null) return;
+    for (final at in there) {
+      if (_writers[at] == null) _setWriter(at, uid);
+    }
+    if (edited != null && isAnothers(edited, uid)) _setWriter(edited, _several);
+  }
+
+  /// Whether the page of a day was written with another account than that of
+  /// [uid], or with that as well.
+  bool isAnothers(DiaryDay at, String uid) => switch (_writers[at]) {
+    null => false,
+    final writer => writer != uid,
+  };
+
+  Iterable<DiaryDay> pagesNotOf(String uid) =>
+      _writers.keys.where((at) => isAnothers(at, uid));
+
+  /// Whether the page of a day stays here, since it is not only of the account
+  /// that this diary is in.
+  bool isApart(DiaryDay at) => switch (_owner) {
+    null => false,
+    final owner => isAnothers(at, owner),
+  };
+
+  /// What was written with other accounts goes along from now on.
+  void takeAlong() {
+    if (_owner case final owner?) {
+      for (final at in [...pagesNotOf(owner)]) {
+        _setWriter(at, owner);
+      }
+    }
+  }
+
+  /// The diary is open here.
+  void join() {
+    if (_isJoined) return;
+    _isJoined = true;
     _saveVault();
   }
 
@@ -315,6 +408,7 @@ class DiaryLedger {
     }
     _vaultId = _owner = null;
     _count = 0;
+    _isJoined = false;
     _saveVault();
   }
 }

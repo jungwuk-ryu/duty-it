@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/diary/widgets/vault/apart_pages.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/new_password.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/open_diary.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/recovery_code_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/vault_words.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/diary/diary_account.dart';
-import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -24,13 +24,16 @@ class DiaryVaultSheet extends StatefulWidget {
   const DiaryVaultSheet(this.vault, {super.key});
 
   static Future<void> show(BuildContext context, DiaryVault vault) async {
-    // How the pages are locked is for their owner to say.
-    if (DiaryLock.current case final lock?
-        when vault.status.value != DiaryVaultStatus.closed) {
-      if (!await lock.open() || !context.mounted) return;
+    // How the pages are locked is for their owner to say, and which account
+    // they go to. For what only comes here the password will do.
+    if (vault.status.value != DiaryVaultStatus.closed || vault.bringsPages) {
+      if (!await _isOwner() || !context.mounted) return;
     }
     await ConditionSheet.show<void>(context, (_) => DiaryVaultSheet(vault));
   }
+
+  static Future<bool> _isOwner() =>
+      DiaryLock.current?.open() ?? Future.value(true);
 
   final DiaryVault vault;
 
@@ -38,10 +41,13 @@ class DiaryVaultSheet extends StatefulWidget {
   State<DiaryVaultSheet> createState() => _DiaryVaultSheetState();
 }
 
-enum _Step { signIn, password, opening }
+enum _Step { signIn, apart, password, opening }
 
 class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
   late var _step = _next;
+
+  /// Whether it was said what becomes of the pages of another account.
+  bool _isSettled = false;
 
   /// What the last step ran into.
   String? _problem;
@@ -52,6 +58,8 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
 
   _Step get _next => !widget.vault.isSignedIn
       ? _Step.signIn
+      : widget.vault.asksAboutApart && !_isSettled
+      ? _Step.apart
       : widget.vault.status.value == DiaryVaultStatus.closed
       ? _Step.opening
       : _Step.password;
@@ -59,6 +67,8 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
   @override
   void initState() {
     super.initState();
+    // What was said the last time counts for nothing.
+    widget.vault.takesAlong = false;
     unawaited(_look());
   }
 
@@ -84,7 +94,19 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
     }
   }
 
+  Future<void> _settle(bool goAlong) async {
+    if (goAlong && !await DiaryVaultSheet._isOwner()) return;
+    if (!mounted) return;
+    widget.vault.takesAlong = goAlong;
+    setState(() {
+      _isSettled = true;
+      _step = _next;
+    });
+  }
+
   Future<String?> _choose(String password) async {
+    // Whoever began anew without the password was not asked yet.
+    if (!await DiaryVaultSheet._isOwner() || !mounted) return null;
     var drawn = _drawn;
     if (drawn == null || drawn.password != password) {
       drawn = _drawn = (
@@ -151,12 +173,17 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
         SizedBox(height: 8),
       ],
     ),
+    _Step.apart => ApartPages(
+      key: const ValueKey(_Step.apart),
+      count: widget.vault.apart.value,
+      onChosen: (goAlong) => unawaited(_settle(goAlong)),
+    ),
     _Step.password => NewPassword(
       key: const ValueKey(_Step.password),
       title: '일지 비밀번호를 정해 주세요',
       note: '하나만 정하면 모든 일지를 잠가서 서버로 보내요',
       applyLabel: '다음',
-      count: Get.find<DiaryBook>().pages.value.length,
+      isAmong: widget.vault.goesAlong,
       problem: _problem,
       onChosen: _choose,
     ),

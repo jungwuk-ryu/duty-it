@@ -74,7 +74,7 @@ class DiaryMonth extends StatelessWidget {
       ];
       return RecordSection(
         title: DiaryRole.nurse.title,
-        aside: VaultWords.where(status),
+        aside: VaultWords.where(status, apart: vault?.apart.value ?? 0),
         padding: EdgeInsets.zero,
         children: [
           DiaryShelf(

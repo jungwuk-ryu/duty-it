@@ -108,7 +108,7 @@ class _OpenDiaryState extends State<OpenDiary>
     switch (trouble) {
       case null:
         TextInput.finishAutofillContext();
-        DiaryLock.current?.passwordGiven();
+        if (widget.vault.isAllItsOwn) DiaryLock.current?.passwordGiven();
         unawaited(HapticFeedback.mediumImpact());
         setState(() => _isOpen = true);
         final motion = DuoMotion.durationOf(context);
@@ -165,6 +165,7 @@ class _OpenDiaryState extends State<OpenDiary>
       return const SecretMessage('일지 비밀번호는 영문, 숫자, 기호로만 되어 있어요');
     }
     return SecretMessage(switch (unseen) {
+      0 when !widget.vault.isAllItsOwn => '넣으면 앞으로 쓰는 일지가 이어져요',
       0 => '넣으면 이 기기의 일지도 이어져요',
       1 => '잠긴 일지 1장이 기다려요',
       _ => '한 번만 넣으면 $unseen장이 모두 열려요',

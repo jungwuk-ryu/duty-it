@@ -78,7 +78,7 @@ class DiaryEngine {
   /// The days whose page is not in the account the way it is here.
   Iterable<DiaryDay> get unsent =>
       {..._book.pages.value.keys, ..._ledger.marked}
-          .where((at) => _ledger.markOf(at).edits > 0)
+          .where((at) => _ledger.markOf(at).edits > 0 && !_ledger.isApart(at))
           .where((at) => !isUnreadable(at) && refusalOf(at) == null);
 
   /// Sends and takes until both sides are even. Returns null when they are.
@@ -319,6 +319,9 @@ class DiaryEngine {
     }
     final mark = _ledger.markOf(at);
     if (mark.version == version) return null;
+    // The page that is here belongs to somebody else. This one comes once that
+    // is gone, unless they are the same.
+    if (_ledger.isApart(at) && _book.find(at) != theirs) return null;
 
     if ((theirs?.photo, item['photoHash']) case (
       final hash?,

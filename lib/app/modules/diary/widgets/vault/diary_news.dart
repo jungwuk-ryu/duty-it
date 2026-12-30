@@ -30,6 +30,8 @@ void showDiaryNews(DiaryNews news) {
       final photo = _last(met.photos);
       final opened = switch (count) {
         _ when trouble != null => '열었어요 · 연결되면 나머지를 받아 와요',
+        0 when !(DiaryVault.current?.isAllItsOwn ?? true) =>
+          '열었어요 · 이제 쓰는 일지는 잠가서 계정에도 보관해요',
         0 => '이제 이 기기의 일지도 이어져요',
         _ => '일지 $count장을 열었어요',
       };

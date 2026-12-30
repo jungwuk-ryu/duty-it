@@ -357,10 +357,10 @@ class DutySpaceFixture {
   }
 
   /// The same for one with a diary.
-  void signInWithDiary(VaultLine line) {
+  void signInWithDiary(VaultLine line, {String uid = 'A'}) {
     line
-      ..uid = 'A'
-      ..signIns.add('A');
+      ..uid = uid
+      ..signIns.add(uid);
     _auth.isIn = true;
   }
 

@@ -53,6 +53,9 @@ enum DiaryPlace {
   /// On this phone, since the account does not take it: see
   /// [DiaryVault.refusalOf].
   refused,
+
+  /// On this phone alone, since it was written with another account.
+  apart,
 }
 
 /// Something about the locked diary that is worth a line on the screen.
@@ -194,6 +197,32 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   /// How many of those are not on this phone: they wait for the password.
   final unseen = 0.obs;
 
+  /// How many pages here were written with another account. They go to this one
+  /// only once somebody says so.
+  final apart = 0.obs;
+
+  /// Whether they go along when the diary is turned on or opened next.
+  bool takesAlong = false;
+
+  /// Whether that is still to be asked.
+  bool get asksAboutApart => apart.value > 0 && !_ledger.isJoined;
+
+  /// Whether the page of a day is one of those the account has, or gets.
+  bool goesAlong(DiaryDay at) => switch (_uid) {
+    final uid? when !takesAlong => !_ledger.isAnothers(at, uid),
+    _ => true,
+  };
+
+  /// Whether every page here is one of those. Its password says nothing about
+  /// what somebody else wrote.
+  bool get isAllItsOwn => _book.pages.value.keys.every(goesAlong);
+
+  /// Whether there is a page here that the account lacks, and gets as soon as
+  /// the diary is open.
+  bool get bringsPages => _book.pages.value.keys.any(
+    (at) => _ledger.markOf(at).edits > 0 && goesAlong(at),
+  );
+
   /// Goes up with everything that may change the place of a page.
   final _changes = 0.obs;
 
@@ -283,6 +312,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     // What cannot be read is not to be taken for nothing.
     if (isClosed || !(_book.isReadable.value ?? false)) return;
     _ledger.open();
+    _noteWriter();
     _book.onEdit = _edited;
     try {
       _version = await _appVersion();
@@ -343,11 +373,15 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     DiaryKey key, {
     required String uid,
     required int count,
+    required bool takesAlong,
   }) async {
     _era++;
     if (_ledger.vaultId != key.vaultId || _ledger.owner != uid) {
       _ledger.begin(key.vaultId, owner: uid, count: count);
     }
+    if (takesAlong) _ledger.takeAlong();
+    this.takesAlong = false;
+    _ledger.join();
     _failures = 0;
     _begin(key);
     _show();
@@ -420,6 +454,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
               .where((at) => _ledger.markOf(at).version > 0)
               .length;
     unseen.value = _engine == null ? _unseenOf(_ledger.count) : 0;
+    apart.value = uid == null ? 0 : _ledger.pagesNotOf(uid).length;
     _changes.value++;
   }
 
@@ -441,6 +476,8 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
       null ||
       DiaryVaultStatus.notOffered ||
       DiaryVaultStatus.off => DiaryPlace.phone,
+      DiaryVaultStatus.closed ||
+      DiaryVaultStatus.open when _ledger.isApart(at) => DiaryPlace.apart,
       DiaryVaultStatus.closed => DiaryPlace.closed,
       DiaryVaultStatus.open when refusalOf(at) != null => DiaryPlace.refused,
       DiaryVaultStatus.open
@@ -469,10 +506,17 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
 
   // ---------- Keeping both alike ----------
 
+  /// Remembers with which account the pages here were written: the next one
+  /// is not to get them unasked.
+  void _noteWriter({DiaryDay? edited}) =>
+      _ledger.noteWriter(_uid, pages: _book.pages.value.keys, edited: edited);
+
   void _edited(DiaryDay at) {
-    // Without a diary in the account there is nothing to remember.
-    if (_ledger.vaultId == null) return;
-    _ledger.noteEdit(at, isThere: _book.find(at) != null);
+    // Without a diary in the account there is nothing it could lack.
+    if (_ledger.vaultId != null) {
+      _ledger.noteEdit(at, isThere: _book.find(at) != null);
+    }
+    _noteWriter(edited: at);
     _show();
     // While the server is silent, the attempts already planned will do.
     if (_engine != null && _failures == 0) _plan(_rest);
@@ -498,6 +542,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     _askedAt = null;
     _arrival = null;
     _isTurnedAway = false;
+    takesAlong = false;
     _show();
     unawaited(_recallAndLook());
   }
@@ -505,6 +550,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   Future<void> _recallAndLook() async {
     await _starting;
     if (_book.onEdit != _edited) return;
+    _noteWriter();
     await _recall();
     await refresh();
   }
@@ -741,6 +787,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   /// tried again where no answer came. Returns why it is not on.
   Future<DiaryTrouble?> turnOn(DiaryStart start) => _try(() async {
     final uid = _uid;
+    final goAlong = takesAlong;
     if (uid == null) return DiaryTrouble.signedOut;
     final locked = await start._locked();
     final (value: made, :trouble) = await _account.turnOn(
@@ -768,6 +815,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
       (vaultId: start._vaultId, bytes: start._key),
       uid: uid,
       count: made.count,
+      takesAlong: goAlong,
     );
     _arrival = (isNew: true, count: 0);
     unawaited(sync());
@@ -813,6 +861,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   Future<DiaryTrouble?> enter(DiaryOpening opening, {String? password}) =>
       _try(() async {
         final uid = _uid;
+        final goAlong = takesAlong;
         if (uid == null) return DiaryTrouble.signedOut;
         final DiaryOpening(:_record, :_key) = opening;
         final locked = password == null
@@ -834,6 +883,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
           (vaultId: _record.vaultId, bytes: _key),
           uid: uid,
           count: _record.count,
+          takesAlong: goAlong,
         );
         _arrival = (isNew: false, count: _unseenOf(_record.count));
         unawaited(sync());
@@ -923,6 +973,14 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     } finally {
       _isTurningOff = false;
     }
+  }
+
+  /// Has the pages written with other accounts go to this one, too. Returns why
+  /// they are not there yet.
+  Future<DiaryTrouble?> takeAlong() {
+    _ledger.takeAlong();
+    _show();
+    return sync();
   }
 
   /// Has another device of the account ask for the password again.

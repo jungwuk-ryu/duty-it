@@ -25,7 +25,8 @@ class NewPassword extends StatefulWidget {
     required this.title,
     required this.note,
     required this.applyLabel,
-    required this.count,
+    required this.isAmong,
+    this.count,
     required this.onChosen,
     this.isThere = false,
     this.problem,
@@ -35,8 +36,11 @@ class NewPassword extends StatefulWidget {
   final String note;
   final String applyLabel;
 
-  /// How many pages there are to lock.
-  final int count;
+  /// Whether the page of a day is one of those it locks.
+  final bool Function(DiaryDay at) isAmong;
+
+  /// How many those are, where not all of them are on this phone.
+  final int? count;
 
   /// Goes on with the password. Returns why that did not work, if so.
   final Future<String?> Function(String password) onChosen;
@@ -92,15 +96,19 @@ class _NewPasswordState extends State<NewPassword> {
     super.dispose();
   }
 
+  final _book = Get.find<DiaryBook>();
+
+  int get _count =>
+      widget.count ?? _book.pages.value.keys.where(widget.isAmong).length;
+
   /// The last one with a word on it; while there is none, or it is not to be
   /// seen, one that says what could be.
   DiaryPage _lastPage() {
-    final book = Get.find<DiaryBook>();
-    final role = book.role ?? DiaryRole.nurse;
+    final role = _book.role ?? DiaryRole.nurse;
     final isLocked = DiaryLock.current?.isLocked ?? false;
     final now = Get.find<DutySpaceController>().readNow();
-    return (isLocked ? const <DiaryPage>[] : book.pagesOf(role))
-            .where((page) => page.gist.isNotEmpty)
+    return (isLocked ? const <DiaryPage>[] : _book.pagesOf(role))
+            .where((page) => page.gist.isNotEmpty && widget.isAmong(page.at))
             .firstOrNull ??
         DiaryPage.blank(role, AppUtils.calendarDay(now)).edited({
           DiaryQuestion.text.name: DiaryQuestion.text.hintFor(role),
@@ -198,7 +206,7 @@ class _NewPasswordState extends State<NewPassword> {
       children: [
         PagePair(
           _page,
-          count: widget.count,
+          count: _count,
           share: widget.isThere ? 1 : look.share,
           isLocked: widget.isThere || look.isEnough,
           isThere: widget.isThere,

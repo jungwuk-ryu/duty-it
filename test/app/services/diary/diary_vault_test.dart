@@ -20,6 +20,7 @@ import '../../../helpers/vault_line.dart';
 import '../../../helpers/fake_diary_server.dart';
 import '../../../helpers/memory_box.dart';
 import '../../../helpers/own_pictures.dart';
+import '../../../helpers/turned_on_diary.dart';
 
 const _password = 'river-cloud-lamp-tiger';
 
@@ -956,6 +957,308 @@ void main() {
     expect(phone.vault.placeOf(_on(18)), DiaryPlace.phone);
     expect(phone.vault.count.value, 0);
     await phone.close();
+  });
+
+  group('pages written with another account', () {
+    /// A phone on which A wrote about two days, where B is signed in now.
+    Future<_Phone> handedOver(
+      WidgetTester tester, {
+      bool wasOn = false,
+      FakeDiaryServer? to,
+    }) async {
+      final phone = _Phone(tester, server);
+      await phone.open();
+      phone
+        ..write(_on(17), '하루')
+        ..write(_on(18), '이틀');
+      if (wasOn) {
+        await phone.turnOn();
+        await phone.wait(Duration.zero);
+      }
+      phone.line.server = to ?? FakeDiaryServer(hashOf: DiaryPhotos.hashOf);
+      phone.signIn('B');
+      await phone.wait(Duration.zero);
+      phone.news.clear();
+      return phone;
+    }
+
+    for (final wasOn in [false, true]) {
+      testWidgets('stay here unless somebody says so, '
+          '${wasOn ? 'also those A has' : 'which A never had'}', (
+        tester,
+      ) async {
+        final phone = await handedOver(tester, wasOn: wasOn);
+        expect(phone.status, DiaryVaultStatus.off);
+        expect(phone.vault.apart.value, 2);
+        expect(phone.vault.asksAboutApart, isTrue);
+        phone.write(_on(19), '사흘');
+        expect(phone.vault.goesAlong(_on(18)), isFalse);
+        expect(phone.vault.goesAlong(_on(19)), isTrue);
+        expect(await phone.turnOn(), isNull);
+        await phone.wait(Duration.zero);
+
+        expect(phone.line.server.count, 1);
+        expect((phone.news.single as DiaryArrived).count, 1);
+        expect(phone.vault.count.value, 1);
+        expect(phone.vault.asksAboutApart, isFalse);
+        expect(phone.vault.placeOf(_on(18)), DiaryPlace.apart);
+        expect(phone.vault.placeOf(_on(19)), DiaryPlace.account);
+
+        // Neither do they once somebody writes on, or the app starts anew.
+        phone.write(_on(18), '이틀, 그리고 더');
+        await phone.wait(const Duration(seconds: 5));
+        await phone.close();
+        await phone.open();
+        expect(phone.status, DiaryVaultStatus.open);
+        phone.write(_on(17), '하루, 그리고 더');
+        await phone.wait(const Duration(seconds: 5));
+        expect(phone.line.server.count, 1);
+        expect(phone.vault.apart.value, 2);
+        expect(phone.vault.isWaiting, isFalse);
+        expect(phone.textOf(_on(18)), '이틀, 그리고 더');
+        await phone.close();
+      });
+    }
+
+    testWidgets('go along with a yes, for this one time', (tester) async {
+      final phone = await handedOver(tester);
+      phone.vault.takesAlong = true;
+      expect(phone.vault.goesAlong(_on(18)), isTrue);
+      await phone.turnOn();
+      expect(phone.vault.takesAlong, isFalse);
+      await phone.wait(Duration.zero);
+      expect(phone.line.server.count, 2);
+      expect(phone.vault.apart.value, 0);
+      expect(phone.vault.placeOf(_on(18)), DiaryPlace.account);
+
+      // They are B's now, and somebody else is asked anew.
+      phone.line.server = FakeDiaryServer(hashOf: DiaryPhotos.hashOf);
+      phone.signIn('C');
+      await phone.wait(Duration.zero);
+      expect(phone.vault.takesAlong, isFalse);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      expect(phone.line.server.count, 0);
+      await phone.close();
+    });
+
+    testWidgets('a yes said to one account counts for no other', (
+      tester,
+    ) async {
+      final phone = await handedOver(tester);
+      phone.vault.takesAlong = true;
+      phone.signIn('C');
+      await phone.wait(Duration.zero);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      expect(phone.line.server.count, 0);
+      await phone.close();
+    });
+
+    testWidgets('can still go along later', (tester) async {
+      final phone = await handedOver(tester);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      expect(phone.line.server.count, 0);
+      await phone.vault.takeAlong();
+      expect(phone.line.server.count, 2);
+      expect(phone.vault.apart.value, 0);
+      expect(phone.vault.placeOf(_on(17)), DiaryPlace.account);
+      await phone.close();
+    });
+
+    testWidgets('leave alone what the account has of that day', (tester) async {
+      final (theirs, pad) = await turnedOn([17, 20]);
+      final before = theirs.bodies;
+      final phone = await handedOver(tester, to: theirs);
+      expect(phone.status, DiaryVaultStatus.closed);
+      expect(phone.vault.placeOf(_on(17)), DiaryPlace.apart);
+      expect(await phone.enter(vaultPassword), isNull);
+      await phone.wait(Duration.zero);
+      expect(phone.textOf(_on(17)), '하루');
+      expect(phone.textOf(_on(20)), '아이패드에서 쓴 20일');
+      expect(theirs.bodies, before);
+
+      // Taken out there it is still here.
+      pad.write(_on(17), null);
+      await pad.sync();
+      await phone.vault.sync();
+      expect(phone.textOf(_on(17)), '하루');
+      pad.write(_on(17), '아이패드에서 다시');
+      await pad.sync();
+      await phone.vault.sync();
+      expect(phone.textOf(_on(17)), '하루');
+
+      // Taken out here, there is room for that of the account.
+      phone.write(_on(17), null);
+      await phone.wait(const Duration(seconds: 2));
+      expect(phone.textOf(_on(17)), '아이패드에서 다시');
+      expect(phone.vault.placeOf(_on(17)), DiaryPlace.account);
+      expect(phone.vault.apart.value, 1);
+      await pad.sync();
+      expect(pad.textOf(_on(17)), '아이패드에서 다시');
+      expect(theirs.count, 2);
+      await phone.close();
+    });
+
+    testWidgets('are put together with those of the account on a yes', (
+      tester,
+    ) async {
+      final (theirs, _) = await turnedOn([17]);
+      final phone = await handedOver(tester, to: theirs);
+      await phone.enter(vaultPassword);
+      await phone.wait(Duration.zero);
+      expect(phone.textOf(_on(17)), '하루');
+      await phone.vault.takeAlong();
+      expect(phone.textOf(_on(17)), '아이패드에서 쓴 17일\n하루');
+      expect(theirs.count, 2);
+      expect((phone.news.last as DiaryPagesMet).met.joined, {_on(17)});
+      await phone.close();
+    });
+
+    testWidgets('that the account has word for word are its own', (
+      tester,
+    ) async {
+      final phone = await handedOver(tester, wasOn: true);
+      phone.vault.takesAlong = true;
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      phone.write(_on(18), '이틀, 그리고 더');
+      await phone.wait(const Duration(seconds: 2));
+
+      // Back with A, who has the first of them just like that.
+      phone.line.server = server;
+      phone.signIn('A');
+      await phone.wait(Duration.zero);
+      expect(phone.vault.apart.value, 2);
+      await phone.enter(_password);
+      await phone.wait(Duration.zero);
+      expect(phone.vault.placeOf(_on(17)), DiaryPlace.account);
+      expect(phone.vault.placeOf(_on(18)), DiaryPlace.apart);
+      expect(phone.vault.apart.value, 1);
+      await phone.close();
+    });
+
+    testWidgets('and gone on with here belong to neither alone', (
+      tester,
+    ) async {
+      final phone = await handedOver(tester);
+      phone.write(_on(18), '이틀, 그리고 더');
+      phone.line.server = server;
+      phone.signIn('A');
+      await phone.wait(Duration.zero);
+      expect(phone.vault.apart.value, 1);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      expect(server.count, 1);
+      expect(phone.vault.placeOf(_on(17)), DiaryPlace.account);
+      expect(phone.vault.placeOf(_on(18)), DiaryPlace.apart);
+      await phone.close();
+    });
+
+    testWidgets('stay here when the server counts anew', (tester) async {
+      final phone = await handedOver(tester);
+      phone.write(_on(19), '사흘');
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      phone.line.server.epoch++;
+      await phone.vault.sync();
+      expect(phone.line.server.count, 1);
+      expect(phone.vault.placeOf(_on(18)), DiaryPlace.apart);
+      expect(phone.vault.placeOf(_on(19)), DiaryPlace.account);
+      await phone.close();
+    });
+
+    testWidgets('are known for that before any server kept a diary', (
+      tester,
+    ) async {
+      final phone = _Phone(tester, server)..isOffered = false;
+      await phone.open();
+      phone.write(_on(17), '하루');
+      await phone.close();
+      phone.line.uid = 'B';
+      await phone.open();
+      phone
+        ..write(_on(18), '이틀')
+        ..isOffered = true;
+      await phone.vault.refresh();
+      expect(phone.vault.apart.value, 1);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      expect(server.count, 1);
+      expect(phone.vault.placeOf(_on(18)), DiaryPlace.account);
+      await phone.close();
+    });
+
+    testWidgets('are not those of a guest, who is whoever signs in first', (
+      tester,
+    ) async {
+      final phone = _Phone(tester, server, uid: null);
+      await phone.open();
+      phone.write(_on(17), '하루');
+      expect(phone.vault.apart.value, 0);
+      phone.signIn('A');
+      await phone.wait(Duration.zero);
+      expect(phone.vault.apart.value, 0);
+      phone.signIn('B');
+      await phone.wait(Duration.zero);
+      expect(phone.vault.apart.value, 1);
+      await phone.close();
+    });
+
+    testWidgets('are noted as soon as the app starts with somebody signed in', (
+      tester,
+    ) async {
+      final phone = _Phone(tester, server, uid: null);
+      await phone.open();
+      phone.write(_on(17), '하루');
+      await phone.close();
+      phone.line.uid = 'A';
+      await phone.open();
+      await phone.close();
+      phone.line.uid = 'B';
+      await phone.open();
+      expect(phone.vault.apart.value, 1);
+      await phone.close();
+    });
+
+    testWidgets('are those of an account that is gone', (tester) async {
+      final phone = _Phone(tester, server);
+      await phone.open();
+      phone.write(_on(18), '글');
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      phone.vault.forgetAccount();
+      phone
+        ..signIn(null)
+        ..line.server = FakeDiaryServer(hashOf: DiaryPhotos.hashOf)
+        ..signIn('B');
+      await phone.wait(Duration.zero);
+      expect(phone.vault.asksAboutApart, isTrue);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      expect(phone.line.server.count, 0);
+      await phone.close();
+    });
+
+    testWidgets('are asked about once, not whenever the diary was locked', (
+      tester,
+    ) async {
+      final phone = await handedOver(tester);
+      await phone.turnOn();
+      await phone.wait(Duration.zero);
+      phone.line.server.opened.clear();
+      await phone.vault.sync();
+      await phone.close();
+      await phone.open();
+      expect(phone.status, DiaryVaultStatus.closed);
+      expect(phone.vault.apart.value, 2);
+      expect(phone.vault.asksAboutApart, isFalse);
+      await phone.enter(_password);
+      await phone.wait(Duration.zero);
+      expect(phone.line.server.count, 0);
+      await phone.close();
+    });
   });
 
   testWidgets('leaving the service forgets the diary there', (tester) async {
