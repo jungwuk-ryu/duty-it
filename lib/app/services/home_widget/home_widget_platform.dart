@@ -34,9 +34,10 @@ typedef InstalledWidget = ({HomeWidgetKind kind, String size});
 
 /// The native side of the home-screen widgets.
 ///
-/// Widgets run without the app, so it leaves them files: the duties, the days
-/// off with friends and the bookmarks to count down to, and the settings they
-/// load postings with. No file holds a login or anything that leads to one.
+/// Widgets run without the app, so it leaves them files: the duties and what
+/// stands under them, the days off with friends and the bookmarks to count down
+/// to, and the settings they load postings with. No file holds a login or
+/// anything that leads to one.
 class HomeWidgetPlatform {
   HomeWidgetPlatform({
     MethodChannel? channel,
@@ -68,6 +69,9 @@ class HomeWidgetPlatform {
 
   Future<bool> saveTogether(Map<String, Object?> together) =>
       _save('together', together);
+
+  Future<bool> saveUnderDuties(Map<String, Object?> underDuties) =>
+      _save('under_duty', underDuties);
 
   /// iOS keeps the files where only native code can find them. On Android
   /// the job that runs without the app has no channel of ours, so Dart

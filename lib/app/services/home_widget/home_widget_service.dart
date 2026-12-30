@@ -25,6 +25,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/under_duties_keeper.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_handover.dart';
 import 'package:duty_it/app/services/home_widget/widget_link.dart';
@@ -111,6 +112,16 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     make: () => together?.toJson(),
     save: platform.saveTogether,
   );
+
+  /// What stands under the duties of the widgets that show weeks.
+  late final underDuties = UnderDutiesKeeper(
+    box: _ready.future.then((_) => _box),
+    store: () => _readable,
+    schedule: schedule,
+    currentUid: () => _auth.currentUser?.uid,
+    readNow: readNow,
+    save: platform.saveUnderDuties,
+  );
   String? _uid;
   int _revision = 0;
 
@@ -164,6 +175,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     // A broken or newer setting must never turn off name hiding.
     final hides = _box.read<Object?>(_hideNamesKey);
     hidesNames.value = !opened || (hides != null && hides != false);
+    underDuties.recall(_box);
     _uid = _auth.currentUser?.uid;
     _ready.complete();
     if (isClosed) return;
@@ -186,6 +198,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _offerTimer?.cancel();
     _duties.stop();
     _together.stop();
+    underDuties.stop();
     _navigationReady = false;
     super.onClose();
   }
@@ -197,12 +210,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       for (final file in [_duties, _together]) {
         if (file.isWaiting) unawaited(file.refresh());
       }
+      // The months looked at meanwhile may have told of more.
+      if (_navigationReady && state == AppLifecycleState.inactive) {
+        unawaited(underDuties.refresh());
+      }
       return;
     }
     if (!_navigationReady) return;
     if (isSupported) {
       unawaited(_duties.refresh());
       unawaited(_together.refresh());
+      unawaited(underDuties.look());
     }
     unawaited(refreshSchedule(olderThan: _resumeAge));
     unawaited(refreshInstalled());
@@ -245,6 +263,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   /// The app starts over with another store when the account changes. The
   /// roster itself belongs to the phone, and stays on its home screen.
   void _followDuties() {
+    underDuties.follow();
     final store = DutyStore.current;
     if (store == null) {
       _duties.stop();
@@ -348,6 +367,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     await Future.wait([
       _store.clear(),
       _together.replace(WidgetTogether.nobody.toJson()),
+      underDuties.clear(),
     ]);
   }
 
@@ -355,6 +375,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     await clear();
     if (!_navigationReady) return;
     unawaited(_together.refresh());
+    unawaited(underDuties.refresh());
     await refreshSchedule();
   }
 

@@ -81,13 +81,24 @@ abstract final class WidgetDuty {
     return last.isAfter(limit) ? limit : last;
   }
 
-  /// Every day with a duty or a holiday, from the week the first month starts
-  /// in to the end of the month after the last duty: that one shows as empty.
-  static List<Map<String, Object?>> _days(DutyRoster roster, DateTime today) {
+  /// The days a widget can be turned to: from the week the first month starts
+  /// in to the end of the month after the last duty, which shows as empty.
+  static ({DateTime from, DateTime to}) reach(
+    DutyRoster roster,
+    DateTime today,
+  ) {
     final month = _firstMonth(today);
-    final from = DutyRoster.dayAfter(month, -(month.weekday % 7));
+    final last = _lastDay(roster, today);
+    return (
+      from: DutyRoster.dayAfter(month, -(month.weekday % 7)),
+      to: DateTime.utc(last.year, last.month + 2, 6),
+    );
+  }
+
+  /// Each of them with a duty or a holiday.
+  static List<Map<String, Object?>> _days(DutyRoster roster, DateTime today) {
+    final (:from, :to) = reach(roster, today);
     final lastDuty = _lastDay(roster, today);
-    final to = DateTime.utc(lastDuty.year, lastDuty.month + 2, 6);
     final days = <Map<String, Object?>>[];
     for (var day = from; !day.isAfter(to); day = DutyRoster.dayAfter(day)) {
       final type = day.isAfter(lastDuty) ? null : roster.typeOn(day);

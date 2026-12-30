@@ -340,5 +340,92 @@
       {"now": "2027-01-04T17:00", "hidesNames": true, "title": "내일 · 화요일", "text": "친구와 같이\u00a0쉬어요", "number": "5", "short": "친구"},
       {"now": "2027-01-05T15:00", "title": "아직 같이 쉬는 날이 없어요", "text": "근무표가 나오면 찾아 드려요", "number": "", "short": ""}
     ]
+  },
+  "underDuties": {
+    "about": "What stands under the duties where the widgets show weeks: the entries, the file the app makes of them, and how a week sets them into its lines. There an entry has its best name and its columns, < where it comes from the week before and > where it goes on, and left is how many find no room on each day. Only the columns from first to last belong to the month that is shown. spoken is what a day adds for a screen reader. Of a friend it is their roster beside mine, both from first on; runs are what stands together in a week, where days that are faded differ from the others.",
+    "from": "2026-11-29",
+    "to": "2027-02-06",
+    "entries": [
+      {"type": "device", "label": "제주 여행", "first": "2026-12-31", "last": "2027-01-04", "at": "00:00"},
+      {"type": "eventDays", "label": "간호 컨퍼런스", "first": "2026-12-30", "last": "2027-01-02", "at": "09:00"},
+      {"type": "device", "label": "대학 동기 송년회", "first": "2026-12-29", "last": "2026-12-29", "at": "19:00"},
+      {"type": "device", "label": "치과", "first": "2026-12-29", "last": "2026-12-29", "at": "10:00"},
+      {"type": "jobDeadline", "label": "마감 3", "first": "2026-12-31", "last": "2026-12-31", "at": "00:00", "count": 3},
+      {"type": "application", "label": "면접", "first": "2027-01-05", "last": "2027-01-05", "at": "09:00"},
+      {"type": "jobPosted", "label": "이음병원", "first": "2027-01-05", "last": "2027-01-05", "at": "00:00"},
+      {"type": "eventDays", "label": "[서울] 중환자 간호 특강 - 참가 신청 안내", "first": "2027-01-08", "last": "2027-01-08", "at": "14:00"},
+      {"type": "recruitmentEnd", "label": "신규간호사역량강화교육", "first": "2027-01-09", "last": "2027-01-09", "at": "18:00"},
+      {"type": "device", "label": "헬스", "first": "2027-02-07", "last": "2027-02-07", "at": "00:00"}
+    ],
+    "file": {
+      "version": 1,
+      "entries": [
+        {"from": "2027-01-05", "to": "2027-01-05", "tone": "application", "names": ["면접"], "spoken": "전형 일정 면접"},
+        {"from": "2026-12-31", "to": "2027-01-04", "tone": "neutral", "names": ["제주 여행", "여행", "제주", "여행"]},
+        {"from": "2026-12-29", "to": "2026-12-29", "tone": "neutral", "names": ["치과"]},
+        {"from": "2026-12-29", "to": "2026-12-29", "tone": "neutral", "names": ["대학 동기 송년회", "동기 송년회", "송년회", "대학 동기", "대학", "송년회"]},
+        {"from": "2026-12-30", "to": "2027-01-02", "tone": "event", "names": ["간호 컨퍼런스", "컨퍼런스", "간호", "컨퍼런스"], "spoken": "행사 간호 컨퍼런스"},
+        {"from": "2027-01-09", "to": "2027-01-09", "tone": "deadline", "names": ["신규간호사역량강화교육"], "spoken": "모집 마감 신규간호사역량강화교육"},
+        {"from": "2027-01-08", "to": "2027-01-08", "tone": "event", "names": ["[서울] 중환자 간호 특강 - 참가 신청 안내", "중환자 간호 특강", "간호 특강", "특강", "중환자 간호", "중환자", "특강"], "spoken": "행사 [서울] 중환자 간호 특강 - 참가 신청 안내"},
+        {"from": "2026-12-31", "to": "2026-12-31", "tone": "deadline", "names": ["마감 3", "마감"], "spoken": "채용 마감 3개", "count": 3},
+        {"from": "2027-01-05", "to": "2027-01-05", "tone": "opening", "names": ["이음병원"], "spoken": "신규 공고 이음병원"}
+      ]
+    },
+    "weeks": [
+      {"week": "2026-12-27", "first": 0, "last": 6, "lines": [["치과 2-2", "제주 여행 4-6>"]], "left": [0, 0, 1, 1, 4, 1, 1]},
+      {"week": "2026-12-27", "first": 0, "last": 6, "lines": [["치과 2-2", "제주 여행 4-6>"], ["대학 동기 송년회 2-2", "간호 컨퍼런스 3-6"]], "left": [0, 0, 0, 0, 3, 0, 0]},
+      {"week": "2026-12-27", "first": 0, "last": 4, "lines": [["치과 2-2", "제주 여행 4-4>"]], "left": [0, 0, 1, 1, 4, 0, 0]},
+      {"week": "2026-12-27", "first": 5, "last": 6, "lines": [["<제주 여행 5-6>"], ["<간호 컨퍼런스 5-6"]], "left": [0, 0, 0, 0, 0, 0, 0]},
+      {"week": "2027-01-03", "first": 0, "last": 6, "lines": [["<제주 여행 0-1", "면접 2-2", "[서울] 중환자 간호 특강 - 참가 신청 안내 5-5", "신규간호사역량강화교육 6-6"]], "left": [0, 0, 1, 0, 0, 0, 0]},
+      {"week": "2027-01-10", "first": 0, "last": 6, "lines": [[]], "left": [0, 0, 0, 0, 0, 0, 0]}
+    ],
+    "spoken": [
+      {"day": "2026-12-28", "text": "", "hidden": ""},
+      {"day": "2026-12-29", "text": "치과, 대학 동기 송년회", "hidden": "일정 2개"},
+      {"day": "2026-12-31", "text": "제주 여행, 행사 간호 컨퍼런스, 채용 마감 3개", "hidden": "일정 5개"},
+      {"day": "2027-01-05", "text": "전형 일정 면접, 신규 공고 이음병원", "hidden": "일정 2개"}
+    ],
+    "friend": {
+      "name": "김서연",
+      "first": "2026-12-27",
+      "last": "2027-01-06",
+      "ids": "D D D O N N N O V E E",
+      "mine": "N O O O E E D O O O O",
+      "file": {
+        "version": 1,
+        "friend": {
+          "title": "아래는 김서연님 근무",
+          "hiddenTitle": "아래는 친구 근무",
+          "name": "김서연님",
+          "hiddenName": "친구",
+          "colors": [9007546, 6638494],
+          "days": [
+            {"day": "2026-12-27", "letter": "D", "name": "데이"},
+            {"day": "2026-12-28", "letter": "D", "name": "데이"},
+            {"day": "2026-12-29", "letter": "D", "name": "데이"},
+            {"day": "2026-12-30", "letter": "O", "name": "오프", "isOff": true, "isShared": true},
+            {"day": "2026-12-31", "letter": "N", "name": "나이트"},
+            {"day": "2027-01-01", "letter": "N", "name": "나이트"},
+            {"day": "2027-01-02", "letter": "N", "name": "나이트"},
+            {"day": "2027-01-03", "letter": "O", "name": "오프", "isOff": true},
+            {"day": "2027-01-04", "letter": "연", "name": "연차", "isOff": true, "isShared": true},
+            {"day": "2027-01-05", "letter": "E", "name": "이브닝"},
+            {"day": "2027-01-06", "letter": "E", "name": "이브닝"}
+          ]
+        }
+      },
+      "runs": [
+        {"week": "2026-12-27", "faded": [0], "runs": ["D 0-0", "D 1-2", "O 3-3", "N 4-6"]},
+        {"week": "2026-12-27", "faded": [5, 6], "runs": ["D 0-2", "O 3-3", "N 4-4", "N 5-6"]},
+        {"week": "2027-01-03", "faded": [], "runs": ["O 0-0", "연 1-1", "E 2-3"]},
+        {"week": "2027-01-10", "faded": [], "runs": []}
+      ],
+      "spoken": [
+        {"day": "2026-12-29", "text": "김서연님 데이", "hidden": "친구 데이"},
+        {"day": "2026-12-30", "text": "김서연님 오프, 같이 쉬는 날", "hidden": "친구 오프, 같이 쉬는 날"},
+        {"day": "2027-01-03", "text": "김서연님 오프", "hidden": "친구 오프"},
+        {"day": "2027-01-07", "text": "", "hidden": ""}
+      ]
+    }
   }
 }

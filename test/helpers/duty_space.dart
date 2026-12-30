@@ -6,6 +6,8 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -77,6 +79,9 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   /// The span that was looked at last.
   (DateTime, DateTime)? looked;
 
+  /// How often it was looked at.
+  int looks = 0;
+
   /// What became of Duit's own events there, by their IDs.
   final registered = <String, String>{};
 
@@ -102,6 +107,7 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   @override
   Future<List<dcp.Event>> retrieveEvents(DateTime start, DateTime end) async {
     looked = (start, end);
+    looks++;
     return events;
   }
 
@@ -214,6 +220,12 @@ class FakeMonths extends CalendarViewController {
   FakeMonths(DateTime day) : super(auth: FakeFirebaseAuth(), initialDate: day);
 
   CalendarMonthData data = const CalendarMonthData(settled: true);
+
+  @override
+  ({List<Event> events, List<JobPosting> jobs}) bookmarksSeen = (
+    events: const [],
+    jobs: const [],
+  );
 
   @override
   // Keeps no storage and follows no account.

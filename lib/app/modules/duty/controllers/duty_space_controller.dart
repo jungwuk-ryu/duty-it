@@ -198,6 +198,9 @@ class DutySpaceController extends GetxController {
   /// asked about.
   final _readOnly = <String, bool>{};
 
+  /// Counts up when [lookAt] may see something else in the same events.
+  final looks = 0.obs;
+
   /// Tells the duties among [events] of the phone's calendar from the
   /// appointments.
   PhoneLook lookAt(List<dcp.Event> events) {
@@ -244,6 +247,7 @@ class DutySpaceController extends GetxController {
   }
 
   void _compareAgain() {
+    looks.value++;
     for (final open in _months.values) {
       open.controller.compareAgain();
     }
