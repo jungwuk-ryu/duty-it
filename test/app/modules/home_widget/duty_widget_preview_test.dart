@@ -1,13 +1,19 @@
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
+import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -41,6 +47,8 @@ void main() {
       String ids = _ids,
       String now = '2026-12-28 12:00',
       bool isDark = false,
+      WidgetUnderDuties under = const NothingUnderDuties(),
+      bool hidesNames = false,
     }) => tester.pumpWidget(
       MaterialApp(
         theme: isDark ? AppTheme.dark : AppTheme.light,
@@ -52,6 +60,8 @@ void main() {
                   : dutyRoster('2026-12-01', ids),
               timing: const DutyTiming(commuteMinutes: 40),
               size: size,
+              under: under,
+              hidesNames: hidesNames,
               now: dutyTime(now),
             ),
           ),
@@ -106,6 +116,139 @@ void main() {
       expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
       expect(find.text('근무표 넣기'), findsOneWidget);
     });
+
+    /// How high the letters of the duties stand, which follow their bars.
+    double letterSize(WidgetTester tester) =>
+        tester.widget<DutyLetterText>(find.byType(DutyLetterText).first).size;
+
+    CalendarChip chip(
+      String label,
+      String first, {
+      String? last,
+      CalendarEntryType type = CalendarEntryType.device,
+    }) => CalendarChip(
+      type: type,
+      label: label,
+      firstDay: dutyDate(first),
+      lastDay: dutyDate(last ?? first),
+      time: dutyDate(first),
+    );
+
+    EntriesUnderDuties entriesOf(List<CalendarChip> chips) =>
+        EntriesUnderDuties.of(
+          chips,
+          from: dutyDate('2026-11-01'),
+          to: dutyDate('2027-02-06'),
+        );
+
+    final entries = entriesOf([
+      chip('치과', '2026-12-10'),
+      chip('마감', '2026-12-29', type: CalendarEntryType.recruitmentEnd),
+      chip('송년회', '2026-12-30', last: '2027-01-02'),
+      chip('면접', '2027-01-05', type: CalendarEntryType.application),
+    ]);
+    List<String> names(WidgetTester tester) => [
+      for (final band in tester.widgetList<DutyNameBand>(
+        find.byType(DutyNameBand),
+      ))
+        '${band.mark.chip.label}${band.isPast ? '~' : ''}',
+    ];
+
+    testWidgets('has what is on under the weeks, and under its own days alone '
+        'in a month', (tester) async {
+      await pump(tester, HomeWidgetSize.medium, under: entries);
+      expect(names(tester), ['마감', '송년회', '면접']);
+      expect(find.text('송년회'), findsOneWidget);
+      // One of the days it runs over is of the next month.
+      await pump(tester, HomeWidgetSize.large, under: entries);
+      expect(names(tester), ['치과~', '마감', '송년회']);
+      final band = tester.widgetList<DutyNameBand>(find.byType(DutyNameBand));
+      expect(band.last.mark.goesOn, isTrue);
+      expect((band.last.mark.first, band.last.mark.last), (3, 4));
+    });
+
+    testWidgets('keeps names to itself where they are hidden', (tester) async {
+      for (final size in [HomeWidgetSize.medium, HomeWidgetSize.large]) {
+        await pump(tester, size, under: entries, hidesNames: true);
+        expect(names(tester), hasLength(3));
+        for (final name in ['치과', '마감', '송년회', '면접']) {
+          expect(find.text(name), findsNothing);
+        }
+        // A flag would tell what it is about.
+        expect(find.byIcon(Icons.flag_rounded), findsNothing);
+      }
+    });
+
+    testWidgets('gives the duties all the room when nothing is on', (
+      tester,
+    ) async {
+      final far = entriesOf([chip('여행', '2027-01-20')]);
+      for (final size in [HomeWidgetSize.medium, HomeWidgetSize.large]) {
+        await pump(tester, size);
+        final full = letterSize(tester);
+        await pump(tester, size, under: far);
+        expect(letterSize(tester), full);
+        await pump(tester, size, under: entries);
+        expect(letterSize(tester), lessThanOrEqualTo(full));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('has a friend’s duties under mine', (tester) async {
+      final mine = dutyRoster('2026-12-01', _ids);
+      final theirs = SharedRoster.of(
+        dutyRoster('2026-12-27', 'D D D O N N N O V E E'),
+        from: dutyDate('2026-12-27'),
+        to: dutyDate('2027-01-06'),
+      );
+      final days = [
+        for (var i = 0; i < 11; i++)
+          DutyRoster.dayAfter(dutyDate('2026-12-27'), i),
+      ];
+      final friend = FriendUnderDuties(
+        name: '김서연',
+        types: {for (final day in days) day: ?theirs.typeOn(day)},
+        sharedOff: {dutyDate('2026-12-30')},
+      );
+      await pump(tester, HomeWidgetSize.medium, under: friend);
+      expect(find.text('아래는 김서연님 근무'), findsOneWidget);
+      expect(find.textContaining('다음 쉬는 날'), findsNothing);
+      expect(find.text('연'), findsOneWidget);
+      expect(letters(tester).join(), 'DNNOOEED');
+
+      await pump(
+        tester,
+        HomeWidgetSize.medium,
+        under: friend,
+        hidesNames: true,
+      );
+      expect(find.text('아래는 친구 근무'), findsOneWidget);
+      expect(find.textContaining('서연'), findsNothing);
+
+      // The month has no word of whose they are, and room for its own note.
+      await pump(tester, HomeWidgetSize.large, under: friend);
+      expect(mine.typeOn(dutyDate('2026-12-28')), isNotNull);
+      expect(find.text('나이트 7 · 쉬는 날 11'), findsOneWidget);
+    });
+
+    testWidgets('does not speak of a friend whose days are not in sight', (
+      tester,
+    ) async {
+      final type = dutyRoster(
+        '2026-12-01',
+        'D',
+      ).typeOn(dutyDate('2026-12-01'))!;
+      await pump(
+        tester,
+        HomeWidgetSize.medium,
+        under: FriendUnderDuties(
+          name: '김서연',
+          types: {dutyDate('2026-12-01'): type},
+          sharedOff: const {},
+        ),
+      );
+      expect(find.text('다음 쉬는 날 31일'), findsOneWidget);
+    });
   });
 
   group('in the app', () {
@@ -147,6 +290,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(widgets.added.single.kind, HomeWidgetKind.duty);
       expect(widgets.added.single.size, HomeWidgetSize.large);
+    });
+
+    testWidgets('the settings ask what is to stand under weeks of duties', (
+      tester,
+    ) async {
+      await open(tester);
+      await pumpDutyPage(
+        tester,
+        const HomeWidgetSettingsView(),
+        size: const Size(390, 2400),
+      );
+      Iterable<ChoiceTag> tags() =>
+          tester.widgetList<ChoiceTag>(find.byType(ChoiceTag));
+      String picked() => tags().singleWhere((tag) => tag.isOn).label;
+
+      expect(tags(), isEmpty);
+      for (final size in ['2주', '한 달']) {
+        await tester.tap(find.text(size));
+        await tester.pumpAndSettle();
+        // Without friends there is nobody to choose.
+        expect(tags().map((tag) => tag.label), ['일정', '근무만']);
+        expect(picked(), '일정');
+      }
+      await tester.tap(find.text('근무만'));
+      await tester.pumpAndSettle();
+      expect(picked(), '근무만');
+      expect(widgets.underDuties.choice.value, const UnderNothing());
     });
 
     testWidgets('the settings keep it from whoever has no duties', (

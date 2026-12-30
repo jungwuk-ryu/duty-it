@@ -4,10 +4,12 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -376,6 +378,40 @@ void main() {
     start('are gone with the account', (tester) async {
       await service.clear();
       expect(saved().last, {'version': 1});
+    });
+
+    start('are chosen on the page of the widgets', (tester) async {
+      await service.underDuties.choose(const UnderEntries());
+      await pumpDutyPage(
+        tester,
+        const HomeWidgetSettingsView(),
+        size: const Size(390, 2400),
+      );
+      await tester.tap(find.text('2주'));
+      await tester.pumpAndSettle();
+      Iterable<ChoiceTag> tags() =>
+          tester.widgetList<ChoiceTag>(find.byType(ChoiceTag));
+      String picked() => tags().singleWhere((tag) => tag.isOn).label;
+
+      expect(tags().map((tag) => tag.label), ['일정', '근무만', '김서연', '박지우']);
+      expect(picked(), '일정');
+      expect(find.text('치과'), findsOneWidget);
+      await tester.tap(find.text('김서연'));
+      await tester.pumpAndSettle();
+      expect(picked(), '김서연');
+      expect(find.text('아래는 김서연님 근무'), findsOneWidget);
+      expect(find.text('치과'), findsNothing);
+      expect(friend()!['name'], '김서연님');
+
+      // Nothing stands there of somebody who is no friend any more.
+      space.asks('김서연', 'DELETE', '/v1/friends/${space.numberFor('김서연')}');
+      await space.service.refresh();
+      await tester.pump(shortly);
+      await tester.pumpAndSettle();
+      expect(tags().map((tag) => tag.label), ['일정', '근무만', '박지우']);
+      expect(picked(), '근무만');
+      expect(find.text('아래는 김서연님 근무'), findsNothing);
+      await closeFriends(tester);
     });
   });
 }

@@ -15,6 +15,7 @@ import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/home_widget/widget_together.dart';
+import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
@@ -214,6 +215,10 @@ class HomeWidgetPreviewStage extends StatelessWidget {
                   roster: duties?.roster.value ?? DutyRoster.empty,
                   timing: duties?.timing.value ?? const DutyTiming(),
                   size: offer.size ?? HomeWidgetSize.small,
+                  under:
+                      service?.underDuties.shown.value ??
+                      const NothingUnderDuties(),
+                  hidesNames: hidesNames,
                   now: now,
                 ),
                 HomeWidgetKind.together => TogetherWidgetPreview(

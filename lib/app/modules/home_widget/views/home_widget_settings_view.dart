@@ -1,14 +1,19 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/under_duties_keeper.dart';
+import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -66,9 +71,9 @@ class HomeWidgetSettingsView extends StatelessWidget {
               () => SettingsToggleTile(
                 icon: Icons.visibility_off_outlined,
                 title: '이름 가리기',
-                subtitle: service.hasFriends
-                    ? '병원과 행사, 친구 이름을 빼고 날짜만 보여요'
-                    : '병원과 행사 이름을 빼고 날짜만 보여요',
+                subtitle:
+                    '병원과 행사${service.hasDuties ? ', 일정' : ''}'
+                    '${service.hasFriends ? ', 친구' : ''} 이름을 빼고 날짜만 보여요',
                 checked: service.hidesNames.value,
                 onToggle: () =>
                     service.setHidesNames(!service.hidesNames.value),
@@ -106,6 +111,9 @@ class _DutyWidgetCardState extends State<_DutyWidgetCard> {
       selected: _size,
       onSelected: (size) => setState(() => _size = size),
     ),
+    below: _size == HomeWidgetSize.small
+        ? null
+        : _UnderDutiesRow(widget.service.underDuties),
     description: [
       if (defaultTargetPlatform == TargetPlatform.iOS) '잠금 화면에도 놓을 수 있어요.',
       '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
@@ -114,12 +122,70 @@ class _DutyWidgetCardState extends State<_DutyWidgetCard> {
   );
 }
 
+/// What stands under the duties where there are weeks of them.
+class _UnderDutiesRow extends StatelessWidget {
+  const _UnderDutiesRow(this.keeper);
+
+  final UnderDutiesKeeper keeper;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final friends = FriendService.current;
+    final withDays = friends != null && friends.isOffered.value
+        ? friends.withDays
+        : const <Friend>[];
+    final picked = keeper.choice.value;
+    // Nothing shows of somebody who is no friend any more.
+    final isGone =
+        picked is UnderFriend &&
+        !withDays.any((friend) => friend.id == picked.id);
+    final choices = <(String, UnderDuties)>[
+      ('일정', const UnderEntries()),
+      ('근무만', const UnderNothing()),
+      for (final friend in withDays) (friend.name, UnderFriend(friend.id)),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ExcludeSemantics(
+            child: Text(
+              '근무 아래에',
+              style: TextStyle(
+                color: context.colors.secondaryText,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        ChoiceRow(
+          label: '근무 아래에',
+          margin: 16,
+          children: [
+            for (final (label, choice) in choices)
+              ChoiceTag(
+                label: label,
+                isOn: isGone ? choice is UnderNothing : choice == picked,
+                onTap: () => keeper.choose(choice),
+              ),
+          ],
+        ),
+      ],
+    );
+  });
+}
+
 class _WidgetCard extends StatelessWidget {
   const _WidgetCard({
     required this.offer,
     required this.description,
     required this.service,
     this.choice,
+    this.below,
   });
 
   final HomeWidgetOffer offer;
@@ -129,48 +195,75 @@ class _WidgetCard extends StatelessWidget {
   /// Between what it can look like.
   final Widget? choice;
 
+  /// Under the preview, from one side of the card to the other.
+  final Widget? below;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return SettingsCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Above the preview, which changes its height with it.
-            if (choice case final choice?) ...[
-              choice,
-              const SizedBox(height: 12),
-            ],
-            AppAnimatedSize(child: HomeWidgetPreviewStage(offer: offer)),
-            const SizedBox(height: 16),
-            Text(
-              offer.kind.displayName,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                height: 1.4,
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Above the preview, which changes its height with it.
+                if (choice case final choice?) ...[
+                  choice,
+                  const SizedBox(height: 12),
+                ],
+                AppAnimatedSize(child: HomeWidgetPreviewStage(offer: offer)),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              AppUtils.keepWords(description),
-              semanticsLabel: description,
-              style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
+          ),
+          AppAnimatedSize(
+            child: below == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: below,
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  offer.kind.displayName,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AppUtils.keepWords(description),
+                  semanticsLabel: description,
+                  style: TextStyle(
+                    color: colors.muted,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Obx(
+                  () => AppNormalButton(
+                    text: service.isInstalled(offer.kind)
+                        ? '하나 더 추가하기'
+                        : '홈 화면에 추가하기',
+                    onTap: () => HomeWidgetOfferSheet.add(offer),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            Obx(
-              () => AppNormalButton(
-                text: service.isInstalled(offer.kind)
-                    ? '하나 더 추가하기'
-                    : '홈 화면에 추가하기',
-                onTap: () => HomeWidgetOfferSheet.add(offer),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

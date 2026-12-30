@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
@@ -7,12 +9,15 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
+import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
 import 'package:flutter/material.dart';
 
 /// The roster widget as it will look at home, with the person's own duties.
@@ -22,12 +27,18 @@ class DutyWidgetPreview extends StatelessWidget {
     required this.roster,
     this.timing = const DutyTiming(),
     this.size = HomeWidgetSize.small,
+    this.under = const NothingUnderDuties(),
+    this.hidesNames = false,
     this.now,
   });
 
   final DutyRoster roster;
   final DutyTiming timing;
   final HomeWidgetSize size;
+
+  /// What stands under the duties where there are weeks of them.
+  final WidgetUnderDuties under;
+  final bool hidesNames;
 
   /// Now by Korea's wall clock.
   final DateTime? now;
@@ -77,6 +88,17 @@ class DutyWidgetPreview extends StatelessWidget {
       for (var ahead = 1; ahead <= 14; ahead++)
         DutyRoster.dayAfter(today, ahead),
     ].where((day) => roster.isOff(day) && !roster.isRecovery(day)).firstOrNull;
+    final note = switch (under) {
+      FriendUnderDuties(:final name, :final types)
+          when types.keys.any(
+            (day) => !day.isBefore(sunday) && !day.isAfter(last),
+          ) =>
+        FriendUnderDuties.titleOf(name, hidesNames: hidesNames),
+      _ when free == null => '',
+      _ =>
+        '다음 쉬는 날 ${free.month == today.month ? '' : '${free.month}월 '}'
+            '${free.day}일',
+    };
     return HomeWidgetSurface(
       width: _width,
       height: height,
@@ -89,10 +111,7 @@ class DutyWidgetPreview extends StatelessWidget {
                 ? '${today.month}월'
                 : '${today.month}월–${last.month}월',
             titleSize: 15,
-            note: free == null
-                ? ''
-                : '다음 쉬는 날 ${free.month == today.month ? '' : '${free.month}월 '}'
-                      '${free.day}일',
+            note: note,
           ),
           const SizedBox(height: 4),
           for (final start in [sunday, DutyRoster.dayAfter(sunday, 7)])
@@ -102,6 +121,8 @@ class DutyWidgetPreview extends StatelessWidget {
                 start: start,
                 today: today,
                 isFaded: (day) => day.isBefore(today),
+                under: _isUnder(sunday, last) ? under : null,
+                hidesNames: hidesNames,
               ),
             ),
         ],
@@ -116,8 +137,21 @@ class DutyWidgetPreview extends StatelessWidget {
     return false;
   }
 
+  /// Whether anything stands under the days from [first] to [last]. The duties
+  /// get its room otherwise.
+  bool _isUnder(DateTime first, DateTime last) => switch (under) {
+    NothingUnderDuties() => false,
+    EntriesUnderDuties(:final chips) => chips.any(
+      (chip) => !chip.firstDay.isAfter(last) && !chip.lastDay.isBefore(first),
+    ),
+    FriendUnderDuties(:final types) => types.keys.any(
+      (day) => !day.isBefore(first) && !day.isAfter(last),
+    ),
+  };
+
   Widget _month(BuildContext context, DutyRoster roster, DateTime today) {
     final month = DateTime.utc(today.year, today.month);
+    final last = DateTime.utc(month.year, month.month + 1, 0);
     final duty = DutyColors.of(context);
     final weeks = Column(
       children: [
@@ -128,6 +162,9 @@ class DutyWidgetPreview extends StatelessWidget {
               start: start,
               today: today,
               isFaded: (day) => day.month != month.month,
+              under: _isUnder(month, last) ? under : null,
+              hidesNames: hidesNames,
+              isIn: (day) => day.month == month.month,
             ),
           ),
       ],
@@ -165,12 +202,7 @@ class DutyWidgetPreview extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Expanded(
-          child:
-              _hasDuties(
-                roster,
-                month,
-                DateTime.utc(month.year, month.month + 1, 0),
-              )
+          child: _hasDuties(roster, month, last)
               ? weeks
               : _empty(context, month, weeks),
         ),
@@ -395,7 +427,12 @@ class _Week extends StatelessWidget {
     required this.start,
     required this.today,
     required this.isFaded,
+    required this.under,
+    required this.hidesNames,
+    this.isIn = _any,
   });
+
+  static bool _any(DateTime day) => true;
 
   final DutyRoster roster;
 
@@ -404,20 +441,36 @@ class _Week extends StatelessWidget {
   final DateTime today;
   final bool Function(DateTime day) isFaded;
 
-  static const _dateHeight = 16.0;
+  /// What stands under the duties, if there is anything in sight.
+  final WidgetUnderDuties? under;
+  final bool hidesNames;
+
+  /// Which days have something under them at all.
+  final bool Function(DateTime day) isIn;
+
+  static const _gap = 1.5;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth / 7;
-      final barHeight = (constraints.maxHeight * .43).clamp(14.0, 28.0);
+      final height = constraints.maxHeight;
+      final isLow = under != null && height < 48;
+      final dateHeight = isLow ? 14.0 : 16.0;
+      final lineHeight = isLow ? 12.0 : 13.0;
+      // The bars give way to a line, but not for more than they can do without.
+      final room = under == null
+          ? 28.0
+          : math.max(14.0, height - dateHeight - 1 - _gap - lineHeight);
+      final barHeight = (height * .43).clamp(14.0, math.min<double>(28, room));
+      final lineTop = dateHeight + 1 + barHeight + _gap;
       return Stack(
         children: [
           for (final (first, last, type) in _bars())
             Positioned(
               left: first * width + 1.5,
               width: (last - first + 1) * width - 3,
-              top: _dateHeight + 1,
+              top: dateHeight + 1,
               height: barHeight,
               child: Opacity(
                 opacity: isFaded(_day(first)) ? .4 : 1,
@@ -428,13 +481,80 @@ class _Week extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var index = 0; index < 7; index++)
-                Expanded(child: _cell(context, _day(index), barHeight)),
+                Expanded(
+                  child: _cell(context, _day(index), dateHeight, barHeight),
+                ),
             ],
           ),
+          ...?_lines(context, width, lineTop, lineHeight),
         ],
       );
     },
   );
+
+  Iterable<Widget>? _lines(
+    BuildContext context,
+    double width,
+    double top,
+    double height,
+  ) {
+    final days = [for (var index = 0; index < 7; index++) _day(index)];
+    switch (under) {
+      case EntriesUnderDuties(:final chips):
+        return nameLines(
+          DutyWeekMarks.of(
+            chips,
+            weekStart: start,
+            rows: 1,
+            firstColumn: days.indexWhere(isIn),
+            lastColumn: days.lastIndexWhere(isIn),
+          ),
+          width: width,
+          top: top,
+          step: height + _gap,
+          height: height,
+          today: today,
+          fontSize: height - 3,
+          hidesNames: hidesNames,
+        );
+      case FriendUnderDuties(:final name, :final types, :final sharedOff):
+        return [
+          ...friendLine(
+            context,
+            name: name,
+            days: days,
+            typeOn: (day) => types[day],
+            width: width,
+            top: top,
+            height: height,
+            fontSize: height - 2.5,
+            opacityOn: (day) => isFaded(day) ? .4 : 1,
+          ),
+          for (final (index, day) in days.indexed)
+            if (sharedOff.contains(day))
+              Positioned(
+                left: index * width + .5,
+                width: width - 1,
+                top: 0,
+                bottom: 0,
+                child: Opacity(
+                  opacity: isFaded(day) ? .4 : 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: DutyColors.of(context).ok,
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                ),
+              ),
+        ];
+      case NothingUnderDuties() || null:
+        return null;
+    }
+  }
 
   DateTime _day(int index) => DutyRoster.dayAfter(start, index);
 
@@ -454,7 +574,12 @@ class _Week extends StatelessWidget {
     }
   }
 
-  Widget _cell(BuildContext context, DateTime day, double barHeight) {
+  Widget _cell(
+    BuildContext context,
+    DateTime day,
+    double dateHeight,
+    double barHeight,
+  ) {
     final duty = DutyColors.of(context);
     final type = roster.typeOn(day);
     final isToday = day == today;
@@ -465,13 +590,13 @@ class _Week extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            height: _dateHeight,
+            height: dateHeight,
             constraints: const BoxConstraints(minWidth: 21),
             padding: const EdgeInsets.symmetric(horizontal: 3),
             decoration: isToday
                 ? BoxDecoration(
                     color: AppColors.main,
-                    borderRadius: BorderRadius.circular(_dateHeight / 2),
+                    borderRadius: BorderRadius.circular(dateHeight / 2),
                   )
                 : null,
             child: Center(
