@@ -55,15 +55,15 @@ void main() {
     }
 
     expect(duty('dutyit://duty?from=duty_small'), (null, false));
-    expect(
-      duty('dutyit://duty?date=2027-01-02&from=duty_medium'),
-      (DateTime.utc(2027, 1, 2), false),
-    );
+    expect(duty('dutyit://duty?date=2027-01-02&from=duty_medium'), (
+      DateTime.utc(2027, 1, 2),
+      false,
+    ));
     expect(duty('dutyit://duty?add=1'), (null, true));
-    expect(
-      duty('dutyit://duty?date=2027-02-01&add=1'),
-      (DateTime.utc(2027, 2), true),
-    );
+    expect(duty('dutyit://duty?date=2027-02-01&add=1'), (
+      DateTime.utc(2027, 2),
+      true,
+    ));
   });
 
   test('takes nothing it does not know', () {

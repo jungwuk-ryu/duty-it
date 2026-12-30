@@ -266,9 +266,8 @@ void main() {
 
   testWidgets('an alarm about friends opens their page', (tester) async {
     final opened = <AppLink>[];
-    Get.put(
-      AppLinkService(open: (link) async => opened.add(link)),
-    ).markNavigationReady();
+    Get.put(AppLinkService(open: (link) async => opened.add(link)))
+        .markNavigationReady();
     await open(tester, [
       AppNotification.fromJson({
         'id': 1,

@@ -182,25 +182,24 @@ void main() {
   HomeWidgetService start({
     TargetPlatform platform = TargetPlatform.iOS,
     Directory? directory,
-  }) =>
-      Get.put(
-        HomeWidgetService(
-          platform: HomeWidgetPlatform(
-            channel: _channel,
-            platform: platform,
-            androidDirectory: directory == null ? null : () async => directory,
-          ),
-          auth: auth,
-          box: box,
-          loadSchedule: (_) => load(),
-          open: opened.add,
-          presentOffer: (offer) async => offers.add(offer),
-          canPresent: () => isScreenFree,
-          logEvent: (name, parameters) => events.add('$name $parameters'),
-          now: () => now,
-        ),
-        permanent: true,
-      );
+  }) => Get.put(
+    HomeWidgetService(
+      platform: HomeWidgetPlatform(
+        channel: _channel,
+        platform: platform,
+        androidDirectory: directory == null ? null : () async => directory,
+      ),
+      auth: auth,
+      box: box,
+      loadSchedule: (_) => load(),
+      open: opened.add,
+      presentOffer: (offer) async => offers.add(offer),
+      canPresent: () => isScreenFree,
+      logEvent: (name, parameters) => events.add('$name $parameters'),
+      now: () => now,
+    ),
+    permanent: true,
+  );
 
   Future<void> settle() async {
     for (var turn = 0; turn < 5; turn++) {
@@ -456,9 +455,9 @@ void main() {
 
     HomeWidgetService phone() =>
         start(platform: TargetPlatform.android, directory: directory);
-    Object? pins() => (jsonDecode(
-      File('${directory.path}/settings.json').readAsStringSync(),
-    ) as Map)['pinsDuty'];
+    Object? pins() =>
+        (jsonDecode(File('${directory.path}/settings.json').readAsStringSync())
+            as Map)['pinsDuty'];
     int redraws() => sent
         .where(
           (call) =>

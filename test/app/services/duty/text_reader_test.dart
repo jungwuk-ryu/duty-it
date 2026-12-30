@@ -48,8 +48,7 @@ void main() {
       'pixels': pixels as Uint8List,
       'width': width as int,
       'height': height as int,
-    } = asked.arguments
-        as Map<Object?, Object?>;
+    } = asked.arguments as Map<Object?, Object?>;
     expect((pixels.length, width, height), (24, 3, 2));
   });
 

@@ -154,8 +154,7 @@ void main() {
       final job = JobPosting.fromJson({
         'id': 7,
         'wantedAuthNo': 'K150012607090001',
-        'dtlRecrContUrl':
-            'https://www.work24.go.kr/wk/a/b/1570/empDetailView.do?wantedAuthNo=K150012607090001',
+        'dtlRecrContUrl': 'https://www.work24.go.kr/wk/a/b/1570/empDetailView.do?wantedAuthNo=K150012607090001',
         'isBookmarked': false,
       });
 
@@ -169,8 +168,7 @@ void main() {
       final job = JobPosting.fromJson({
         'id': 8,
         'wantedAuthNo': '',
-        'dtlRecrContUrl':
-            'https://www.work24.go.kr/wk/a/b/1570/empDetailView.do?wantedAuthNo=K180022607080038',
+        'dtlRecrContUrl': 'https://www.work24.go.kr/wk/a/b/1570/empDetailView.do?wantedAuthNo=K180022607080038',
         'isBookmarked': false,
       });
 
@@ -359,10 +357,7 @@ void main() {
   });
 
   test('a posting open in several regions has no one address', () {
-    final several = JobPosting.fromJson({
-      'id': 1,
-      'workRegion': '서울, 부산, 경기',
-    });
+    final several = JobPosting.fromJson({'id': 1, 'workRegion': '서울, 부산, 경기'});
     expect(several.workplaces, ['서울', '부산', '경기']);
     expect(several.mapSearchAddress, isEmpty);
 
@@ -381,19 +376,34 @@ void main() {
   });
 
   test('the day a hospital page was first read is not when it was posted', () {
-    bool isFirstSeen(JobSourceType source, DateTime? posted, DateTime? created) =>
-        JobPosting(
-          id: 1,
-          sourceType: source,
-          postedAt: posted,
-          createdAt: created,
-        ).isPostedAtFirstSeen;
+    bool isFirstSeen(
+      JobSourceType source,
+      DateTime? posted,
+      DateTime? created,
+    ) => JobPosting(
+      id: 1,
+      sourceType: source,
+      postedAt: posted,
+      createdAt: created,
+    ).isPostedAtFirstSeen;
     final read = DateTime(2026, 12, 20, 9);
 
-    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 20), read), isTrue);
-    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 19), read), isTrue);
-    expect(isFirstSeen(JobSourceType.hospital, DateTime(2026, 11, 2), read), isFalse);
-    expect(isFirstSeen(JobSourceType.work24, DateTime(2026, 12, 20), read), isFalse);
+    expect(
+      isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 20), read),
+      isTrue,
+    );
+    expect(
+      isFirstSeen(JobSourceType.hospital, DateTime(2026, 12, 19), read),
+      isTrue,
+    );
+    expect(
+      isFirstSeen(JobSourceType.hospital, DateTime(2026, 11, 2), read),
+      isFalse,
+    );
+    expect(
+      isFirstSeen(JobSourceType.work24, DateTime(2026, 12, 20), read),
+      isFalse,
+    );
     expect(isFirstSeen(JobSourceType.hospital, null, read), isFalse);
     expect(isFirstSeen(JobSourceType.hospital, read, null), isFalse);
   });

@@ -99,17 +99,14 @@ void main() {
         roster,
         timing: timing,
       );
-      expect(
-        {
-          'now': now,
-          'title': notice.title,
-          'text': notice.text,
-          'label': notice.label,
-          'to': notice.to?.toIso8601String().substring(0, 16),
-          'letter': notice.type?.letter,
-        },
-        value,
-      );
+      expect({
+        'now': now,
+        'title': notice.title,
+        'text': notice.text,
+        'label': notice.label,
+        'to': notice.to?.toIso8601String().substring(0, 16),
+        'letter': notice.type?.letter,
+      }, value);
     }
     // Without a way to work, there is no time to leave.
     expect(
