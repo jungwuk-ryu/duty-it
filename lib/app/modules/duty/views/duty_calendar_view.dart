@@ -135,7 +135,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   /// The whole month has to be in reach of the brush.
   void _reachMonth() {
     if (!_isWide) {
-      _scrollTo(_cardTop + _cardHeight + _cardBottom - 4);
+      _scrollTo(_cardTop + _cardHeight + _cardBottom - _air);
     } else if (!_hasColumn) {
       // Above the brushes, once they are there.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -144,7 +144,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
           _scrollTo(
             math.max(
               _scroll.offset,
-              math.min(calendar.atFoot + 6, calendar.atTop - 4),
+              math.min(calendar.atFoot + 6, calendar.atTop - _air),
             ),
           );
         }
@@ -228,6 +228,10 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
 
   final _calendarKey = GlobalKey();
 
+  /// Between the bar on top, which blurs what is right under it, and the name
+  /// of the month.
+  static const _air = 14.0;
+
   ScrollController get _calendarsPage => _hasColumn ? _calendarScroll : _scroll;
 
   /// Where the calendar's page has to be for something to stand right under
@@ -253,7 +257,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     if (!_calendarsPage.hasClients) return;
     final calendar = _placeOf(_calendarKey);
     if (calendar == null) return;
-    var target = calendar.atTop - 4;
+    var target = calendar.atTop - _air;
     switch (decor.tool.value) {
       case DecorTool.paper:
         // The ground of a scene is at the calendar's foot.
