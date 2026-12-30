@@ -195,6 +195,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     _isTurnedAway = false;
     outage.value = null;
     meeting.value = null;
+    _beforeMerge = null;
     _noteKeeper();
     unawaited(sync(opened: true));
   }
@@ -290,8 +291,8 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   Future<void> _run() async {
     final uid = _uid = _currentUid();
     if (!_isOn || uid == null) return;
-    // It is the person's turn.
-    if (meeting.value != null && !_opened) return;
+    // It is the person's turn, or they may still take back what they said.
+    if (meeting.value != null && !_opened || _mayUndo) return;
     final opened = _opened;
     _opened = false;
 
@@ -300,6 +301,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     // A first meeting has just read all that the account has.
     if (failure == null &&
         _records.owner == uid &&
+        !_mayUndo &&
         (!isFirst || _records.hasUnsent)) {
       failure = await _exchange(uid, opened && !isFirst);
     }
@@ -375,6 +377,8 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     );
     if (account == null) return failure;
     if (isClosed || _currentUid() != uid) return DutySyncFailure.signedOut;
+    // The person said how to go on while the account was answering.
+    if (_records.owner == uid) return null;
     final met = DutyMeeting(
       _records,
       account,

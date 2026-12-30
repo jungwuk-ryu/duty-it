@@ -440,6 +440,30 @@ void main() {
       phone.close();
     });
 
+    testWidgets('are not asked about again by an answer that was on its way', (
+      tester,
+    ) async {
+      final phone = await undecided(tester);
+      final answer = phone.api.holdsBack = Completer();
+      await phone.wait(_aSecond * 30);
+      // Left and opened again twice, before the account has said a word.
+      for (var i = 0; i < 2; i++) {
+        phone.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        await phone.wait(Duration.zero);
+      }
+      await phone.sync.merge(DutyMerge.both);
+      phone.api.holdsBack = null;
+      answer.complete();
+      await phone.wait(_aSecond);
+      expect(phone.sync.meeting.value, isNull);
+      expect(phone.news, hasLength(1));
+      expect(phone.inAccount('2026-12-02'), 'E', reason: 'it can be undone');
+      await phone.wait(DutySyncService.undoTime);
+      expect(phone.inAccount('2026-12-02'), 'O');
+      expect(phone.status, DutySyncStatus.saved);
+      phone.close();
+    });
+
     testWidgets('are sent even if the app is closed right after', (
       tester,
     ) async {
@@ -627,6 +651,61 @@ void main() {
         renewed.close();
       });
     }
+  });
+
+  testWidgets('what was said while the account was answering counts', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.open();
+    phone.put('2026-12-01', 'D');
+    await phone.wait(_aSecond * 2);
+    phone.signIn('B');
+    await phone.wait(Duration.zero);
+    expect(phone.news, hasLength(1));
+
+    // Back in the app, it asks the account once more, which takes its time.
+    final answer = phone.api.holdsBack = Completer();
+    await phone.wait(_aSecond * 30);
+    phone.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await phone.wait(Duration.zero);
+    await phone.sync.merge(DutyMerge.phone);
+    phone.api.holdsBack = null;
+    answer.complete();
+    await phone.wait(_aSecond);
+    expect(phone.sync.meeting.value, isNull);
+    expect(phone.news, hasLength(1));
+    expect(phone.inAccount('2026-12-01'), isNull, reason: 'it can be undone');
+
+    await phone.wait(DutySyncService.undoTime);
+    expect(phone.inAccount('2026-12-01'), 'D');
+    expect(phone.status, DutySyncStatus.saved);
+    phone.close();
+  });
+
+  testWidgets('what was taken back while the account was answering is asked', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.open();
+    phone.put('2026-12-01', 'D');
+    await phone.wait(_aSecond * 2);
+    phone.signIn('B');
+    await phone.wait(Duration.zero);
+    final answer = phone.api.holdsBack = Completer();
+    await phone.wait(_aSecond * 30);
+    phone.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await phone.wait(Duration.zero);
+    await phone.sync.merge(DutyMerge.account);
+    expect(phone.dutyOn('2026-12-01'), isNull);
+    await phone.sync.undoMerge();
+    phone.api.holdsBack = null;
+    answer.complete();
+    await phone.wait(DutySyncService.undoTime + _aSecond);
+    expect(phone.dutyOn('2026-12-01'), 'D');
+    expect(phone.status, DutySyncStatus.undecided);
+    expect(phone.api.account.of('dutyDays'), isEmpty);
+    phone.close();
   });
 
   testWidgets('sends what is left when signing out', (tester) async {
