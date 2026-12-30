@@ -45,6 +45,12 @@ class DuitDutyWeeksWidget : DuitWidget()
 /** 한 달 근무표: a month, and the way to those beside it. */
 class DuitDutyMonthWidget : DuitWidget()
 
+/**
+ * 같이 쉬는 날: the next day off that friends have as well. Renaming this class takes the widget off
+ * every home screen that has it.
+ */
+class DuitTogetherWidget : DuitWidget()
+
 abstract class DuitWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
         draws(context) { refresh() }

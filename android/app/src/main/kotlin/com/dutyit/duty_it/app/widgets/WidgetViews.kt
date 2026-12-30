@@ -1,9 +1,7 @@
 package com.dutyit.app.widgets
 
 import android.content.Context
-import android.os.Build
 import android.os.Bundle
-import android.util.SizeF
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.dutyit.app.R
@@ -11,9 +9,6 @@ import com.dutyit.app.R
 /**
  * Draws the schedule and the new postings. Each size has a layout of its own, as many rows as fit
  * with the person's text size included, and the launcher picks among them as the widget is resized.
- *
- * The launcher may draw a layout over the last one of its kind, so whatever can differ between
- * two of them is set every time.
  */
 internal class WidgetViews(context: Context) : WidgetDrawing(context) {
     private class Line(
@@ -188,19 +183,6 @@ internal class WidgetViews(context: Context) : WidgetDrawing(context) {
         setTextViewText(R.id.caption, line.text)
         opens(R.id.row, line.link, "${kind}_medium")
         setContentDescription(R.id.row, line.spoken)
-    }
-
-    // Which layout fits.
-
-    private fun fitted(layouts: List<Layout>, options: Bundle): RemoteViews {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return RemoteViews(
-                layouts.associate {
-                    SizeF(it.width.toFloat(), height(it.views, it.width).toFloat()) to it.views
-                },
-            )
-        }
-        return turned(options) { width, height -> best(layouts, width, height) }
     }
 
     companion object {

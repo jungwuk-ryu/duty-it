@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the launcher shows the widget before it is added. Made up. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="13dp">
+
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal">
+
+        <ImageView
+            android:layout_width="102dp"
+            android:layout_height="66dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/together_balls" />
+
+        <TextView
+            style="@style/DuitWidget.Figure"
+            android:layout_gravity="center"
+            android:text="20"
+            android:textColor="#1A1C22"
+            android:textSize="19dp" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        style="@style/DuitWidget.Title"
+        android:text="D-3 · 일요일" />
+
+    <TextView
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="2dp"
+        android:maxLines="2"
+        android:text="친구와 같이 쉬어요" />
+</LinearLayout>

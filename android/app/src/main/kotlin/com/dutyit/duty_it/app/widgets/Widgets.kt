@@ -28,6 +28,7 @@ internal class Widgets(private val context: Context) {
 
     private val scheduleIds get() = ids(DuitScheduleWidget::class.java)
     private val newJobsIds get() = ids(DuitNewJobsWidget::class.java)
+    private val togetherIds get() = ids(DuitTogetherWidget::class.java)
 
     /** Each with the size it is drawn for until it is placed. */
     private val dutyIds: List<Pair<Int, Pair<Int, Int>>>
@@ -54,6 +55,12 @@ internal class Widgets(private val context: Context) {
         val dutyIds = dutyIds
         val roster = if (dutyIds.isEmpty()) null else store.duty
         drawDuties(dutyIds, roster, now)
+        val togetherIds = togetherIds
+        val together = if (togetherIds.isEmpty()) null else store.together
+        if (togetherIds.isNotEmpty()) {
+            val face = together?.face(now, store.settings?.hidesNames ?: true, isTimely)
+            for (id in togetherIds) draw(id) { TogetherViews(context).draw(face ?: TogetherFace.unopened, it) }
+        }
         if (scheduleIds.isNotEmpty()) {
             val face = scheduleFace(now)
             for (id in scheduleIds) draw(id) { WidgetViews(context).schedule(face, it) }
@@ -63,8 +70,11 @@ internal class Widgets(private val context: Context) {
             val face = newJobsFace(conditions(id), now)
             draw(id) { WidgetViews(context).newJobs(face, it) }
         }
-        val rosterChanges = if (dutyIds.isEmpty()) null else rosterChanges(roster, now)
-        setAlarm(now, scheduleIds, newJobsIds, rosterChanges)
+        val changes = listOfNotNull(
+            if (dutyIds.isEmpty()) null else rosterChanges(roster, now),
+            if (togetherIds.isEmpty()) null else together?.changes.orEmpty(),
+        )
+        setAlarm(now, scheduleIds, newJobsIds, if (changes.isEmpty()) null else changes.flatten())
         if (needsLoad(now)) startLoad(hurries)
     }
 
@@ -129,19 +139,19 @@ internal class Widgets(private val context: Context) {
         roster?.changes.orEmpty() + listOfNotNull(DutySky.nextChange(now))
 
     /**
-     * The next moment something changes: midnight, a deadline, a duty, or a time to load. Without a
-     * roster widget there are no [rosterChanges].
+     * The next moment something changes: midnight, a deadline, a duty, or a time to load. There are no
+     * [changes] at all without a widget of the roster, or of the days off with friends.
      */
-    private fun setAlarm(now: Long, scheduleIds: IntArray, newJobsIds: IntArray, rosterChanges: List<Long>?) {
+    private fun setAlarm(now: Long, scheduleIds: IntArray, newJobsIds: IntArray, changes: List<Long>?) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val alarm = PendingIntent.getBroadcast(
             context, 0, Intent(context, WidgetClock::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (scheduleIds.isEmpty() && newJobsIds.isEmpty() && rosterChanges == null) return alarms.cancel(alarm)
+        if (scheduleIds.isEmpty() && newJobsIds.isEmpty() && changes == null) return alarms.cancel(alarm)
 
         val moments = mutableListOf(SeoulTime.midnight(now, 1))
-        moments += rosterChanges.orEmpty()
+        moments += changes.orEmpty()
         if (scheduleIds.isNotEmpty()) {
             moments += store.schedule?.changes.orEmpty() + store.events?.changes.orEmpty() +
                 loader.eventsAt(now)

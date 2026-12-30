@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 같이 쉬는 날: the day where two balls meet, and with whom. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="13dp">
+
+    <ImageView
+        android:id="@+id/balls"
+        android:layout_width="102dp"
+        android:layout_height="66dp"
+        android:layout_gravity="center_horizontal"
+        android:importantForAccessibility="no" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/DuitWidget.Title"
+        android:layout_marginTop="7dp"
+        android:maxLines="2" />
+
+    <TextView
+        android:id="@+id/caption"
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="2dp"
+        android:maxLines="2" />
+</LinearLayout>

@@ -7,7 +7,9 @@ import android.content.Intent
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.FrameLayout
@@ -76,6 +78,21 @@ internal abstract class WidgetDrawing(protected val context: Context) {
     }
 
     // Which layout fits.
+
+    /**
+     * The launcher picks among [layouts] as the widget is resized. It may draw one over the last of
+     * its kind, so whatever can differ between two of them is set every time.
+     */
+    protected fun fitted(layouts: List<Layout>, options: Bundle): RemoteViews {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return RemoteViews(
+                layouts.associate {
+                    SizeF(it.width.toFloat(), height(it.views, it.width).toFloat()) to it.views
+                },
+            )
+        }
+        return turned(options) { width, height -> best(layouts, width, height) }
+    }
 
     protected fun best(layouts: List<Layout>, width: Int, height: Int): RemoteViews =
         (layouts.filter { it.width <= width }.map { it to height(it.views, width) }.filter { it.second <= height }
