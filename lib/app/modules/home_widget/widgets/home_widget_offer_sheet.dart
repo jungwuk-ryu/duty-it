@@ -5,7 +5,6 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
-import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/together_widget_preview.dart';
@@ -189,59 +188,38 @@ class HomeWidgetPreviewStage extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Theme(
-    // The home screen and its widgets follow the phone's look, even when the
-    // app keeps a theme of its own.
-    data: MediaQuery.platformBrightnessOf(context) == Brightness.dark
-        ? AppTheme.dark
-        : AppTheme.light,
-    child: Builder(
-      builder: (context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
-        decoration: BoxDecoration(
-          color: context.colors.mutedSurface,
-          borderRadius: BorderRadius.circular(20),
+  Widget build(BuildContext context) => PreviewStage(
+    child: Obx(() {
+      final service = HomeWidgetService.current;
+      final hidesNames = service?.hidesNames.value ?? false;
+      final duties = DutyStore.current;
+      final now = service?.readNow();
+      return switch (offer.kind) {
+        HomeWidgetKind.duty => DutyWidgetPreview(
+          roster: duties?.roster.value ?? DutyRoster.empty,
+          timing: duties?.timing.value ?? const DutyTiming(),
+          size: offer.size ?? HomeWidgetSize.small,
+          under: service?.underDuties.shown.value ?? const NothingUnderDuties(),
+          hidesNames: hidesNames,
+          now: now,
         ),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Obx(() {
-              final service = HomeWidgetService.current;
-              final hidesNames = service?.hidesNames.value ?? false;
-              final duties = DutyStore.current;
-              final now = service?.readNow();
-              return switch (offer.kind) {
-                HomeWidgetKind.duty => DutyWidgetPreview(
-                  roster: duties?.roster.value ?? DutyRoster.empty,
-                  timing: duties?.timing.value ?? const DutyTiming(),
-                  size: offer.size ?? HomeWidgetSize.small,
-                  under:
-                      service?.underDuties.shown.value ??
-                      const NothingUnderDuties(),
-                  hidesNames: hidesNames,
-                  now: now,
-                ),
-                HomeWidgetKind.together => TogetherWidgetPreview(
-                  together: service?.together ?? WidgetTogether.nobody,
-                  hidesNames: hidesNames,
-                  now: now,
-                ),
-                HomeWidgetKind.schedule => ScheduleWidgetPreview(
-                  schedule: service?.schedule.value,
-                  hidesNames: hidesNames,
-                ),
-                HomeWidgetKind.newJobs => NewJobsWidgetPreview(
-                  regions: offer.regions,
-                  facilities: offer.facilities,
-                  jobs: _loadedJobs(),
-                  hidesNames: hidesNames,
-                ),
-              };
-            }),
-          ),
+        HomeWidgetKind.together => TogetherWidgetPreview(
+          together: service?.together ?? WidgetTogether.nobody,
+          hidesNames: hidesNames,
+          now: now,
         ),
-      ),
-    ),
+        HomeWidgetKind.schedule => ScheduleWidgetPreview(
+          schedule: service?.schedule.value,
+          hidesNames: hidesNames,
+        ),
+        HomeWidgetKind.newJobs => NewJobsWidgetPreview(
+          regions: offer.regions,
+          facilities: offer.facilities,
+          jobs: _loadedJobs(),
+          hidesNames: hidesNames,
+        ),
+      };
+    }),
   );
 }
 

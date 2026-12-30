@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
@@ -230,6 +231,33 @@ class HomeWidgetNotice extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// Where the app shows what the phone will. It follows the phone's look, even
+/// when the app keeps a theme of its own.
+class PreviewStage extends StatelessWidget {
+  const PreviewStage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: MediaQuery.platformBrightnessOf(context) == Brightness.dark
+        ? AppTheme.dark
+        : AppTheme.light,
+    child: Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+        decoration: BoxDecoration(
+          color: context.colors.mutedSurface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Center(
+          child: FittedBox(fit: BoxFit.scaleDown, child: child),
+        ),
+      ),
+    ),
   );
 }
 
