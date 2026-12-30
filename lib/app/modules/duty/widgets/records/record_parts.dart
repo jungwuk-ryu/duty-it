@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
@@ -596,4 +598,100 @@ class RecordLink extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A bar from the left, and a line where the [usual] number is.
+class RecordBar extends StatelessWidget {
+  const RecordBar({
+    super.key,
+    required this.share,
+    this.usual,
+    required this.color,
+    this.thickness = 11,
+  });
+
+  /// How far the line of the usual number stands out on both sides.
+  static const _overhang = 4.0;
+
+  /// How much of the room it takes, from 0 to 1.
+  final double share;
+  final double? usual;
+  final Color color;
+  final double thickness;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween(end: share),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320),
+    curve: Curves.easeOutCubic,
+    builder: (context, share, _) => CustomPaint(
+      size: Size(double.infinity, thickness + 2 * _overhang),
+      painter: _RecordBarPainter(
+        share: share,
+        usual: usual,
+        color: color,
+        line: context.colors.text,
+        surface: context.colors.subtleSurface,
+      ),
+    ),
+  );
+}
+
+class _RecordBarPainter extends CustomPainter {
+  const _RecordBarPainter({
+    required this.share,
+    required this.usual,
+    required this.color,
+    required this.line,
+    required this.surface,
+  });
+
+  final double share;
+  final double? usual;
+  final Color color;
+  final Color line;
+  final Color surface;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Room for the line at the very end.
+    final width = usual == null ? size.width : size.width - 4;
+    const top = RecordBar._overhang;
+    final bottom = size.height - RecordBar._overhang;
+    if (share > 0) {
+      canvas.drawRRect(
+        RRect.fromLTRBAndCorners(
+          0,
+          top,
+          math.max(3, share * width),
+          bottom,
+          topRight: const Radius.circular(4),
+          bottomRight: const Radius.circular(4),
+        ),
+        Paint()..color = color,
+      );
+    }
+    if (usual case final usual?) {
+      final x = usual * width;
+      // Set off from the bar it crosses.
+      canvas.drawRect(
+        Rect.fromLTRB(x - 3, top, x + 3, bottom),
+        Paint()..color = surface,
+      );
+      canvas.drawRRect(
+        RRect.fromLTRBR(x - 1, 0, x + 1, size.height, const Radius.circular(1)),
+        Paint()..color = line,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RecordBarPainter oldDelegate) =>
+      share != oldDelegate.share ||
+      usual != oldDelegate.usual ||
+      color != oldDelegate.color ||
+      line != oldDelegate.line ||
+      surface != oldDelegate.surface;
 }

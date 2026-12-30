@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,7 +98,7 @@ class _CountRow extends StatelessWidget {
         height: 1.4,
       ),
     );
-    final bar = _Bar(
+    final bar = RecordBar(
       share: value / longest,
       usual: usual == null ? null : usual / longest,
       color: DutyColors.of(context).toneOf(count.kind).chart,
@@ -220,92 +221,4 @@ class _Highlight extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A bar from the left, and a line where the usual number is.
-class _Bar extends StatelessWidget {
-  const _Bar({required this.share, required this.usual, required this.color});
-
-  static const _thickness = 11.0;
-  static const _overhang = 4.0;
-
-  final double share;
-  final double? usual;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder(
-    tween: Tween(end: share),
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 320),
-    curve: Curves.easeOutCubic,
-    builder: (context, share, _) => CustomPaint(
-      size: const Size(double.infinity, _thickness + 2 * _overhang),
-      painter: _BarPainter(
-        share: share,
-        usual: usual,
-        color: color,
-        line: context.colors.text,
-        surface: context.colors.subtleSurface,
-      ),
-    ),
-  );
-}
-
-class _BarPainter extends CustomPainter {
-  const _BarPainter({
-    required this.share,
-    required this.usual,
-    required this.color,
-    required this.line,
-    required this.surface,
-  });
-
-  final double share;
-  final double? usual;
-  final Color color;
-  final Color line;
-  final Color surface;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Room for the line at the very end.
-    final width = size.width - 4;
-    const top = _Bar._overhang;
-    const bottom = top + _Bar._thickness;
-    if (share > 0) {
-      canvas.drawRRect(
-        RRect.fromLTRBAndCorners(
-          0,
-          top,
-          math.max(3, share * width),
-          bottom,
-          topRight: const Radius.circular(4),
-          bottomRight: const Radius.circular(4),
-        ),
-        Paint()..color = color,
-      );
-    }
-    if (usual case final usual?) {
-      final x = usual * width;
-      // Set off from the bar it crosses.
-      canvas.drawRect(
-        Rect.fromLTRB(x - 3, top, x + 3, bottom),
-        Paint()..color = surface,
-      );
-      canvas.drawRRect(
-        RRect.fromLTRBR(x - 1, 0, x + 1, size.height, const Radius.circular(1)),
-        Paint()..color = line,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BarPainter oldDelegate) =>
-      share != oldDelegate.share ||
-      usual != oldDelegate.usual ||
-      color != oldDelegate.color ||
-      line != oldDelegate.line ||
-      surface != oldDelegate.surface;
 }
