@@ -34,10 +34,10 @@ typedef InstalledWidget = ({HomeWidgetKind kind, String size});
 
 /// The native side of the home-screen widgets.
 ///
-/// Widgets run without the app, so it leaves them files: the duties and what
-/// stands under them, the days off with friends and the bookmarks to count down
-/// to, and the settings they load postings with. No file holds a login or
-/// anything that leads to one.
+/// Widgets run without the app, so it leaves them files: the duties, what
+/// stands under them and the paper they lie on, the days off with friends and
+/// the bookmarks to count down to, and the settings they load postings with. No
+/// file holds a login or anything that leads to one.
 class HomeWidgetPlatform {
   HomeWidgetPlatform({
     MethodChannel? channel,
@@ -75,6 +75,8 @@ class HomeWidgetPlatform {
 
   Future<bool> saveUnderDuties(Map<String, Object?> underDuties) =>
       _save('under_duty', underDuties);
+
+  Future<bool> savePaper(Map<String, Object?> paper) => _save('paper', paper);
 
   /// iOS keeps the files where only native code can find them. On Android
   /// the job that runs without the app has no channel of ours, so Dart
@@ -145,6 +147,12 @@ class HomeWidgetPlatform {
             (kind: kind, size: '${value['size']}'),
     ];
   }
+
+  /// Whether a widget can lie on a paper here. Before Android 12 it cannot be
+  /// given colors of its own.
+  Future<bool> takesPaper() async =>
+      _platform == TargetPlatform.iOS ||
+      (await _send<bool>('takesPaper') ?? false);
 
   /// Whether the phone's settings keep the duty out of its notifications.
   Future<bool> isNoticeBlocked() async =>

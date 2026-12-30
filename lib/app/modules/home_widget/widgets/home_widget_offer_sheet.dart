@@ -200,6 +200,7 @@ class HomeWidgetPreviewStage extends StatelessWidget {
           timing: duties?.timing.value ?? const DutyTiming(),
           size: offer.size ?? HomeWidgetSize.small,
           under: service?.underDuties.shown.value ?? const NothingUnderDuties(),
+          decor: service?.paperShown,
           hidesNames: hidesNames,
           now: now,
         ),

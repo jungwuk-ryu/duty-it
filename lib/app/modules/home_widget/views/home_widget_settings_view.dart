@@ -118,12 +118,40 @@ class _DutyWidgetCardState extends State<_DutyWidgetCard> {
     ),
     below: _size == HomeWidgetSize.small
         ? null
-        : _UnderDutiesRow(widget.service.underDuties),
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _UnderDutiesRow(widget.service.underDuties),
+              _PaperSwitch(widget.service),
+            ],
+          ),
     description: [
       if (defaultTargetPlatform == TargetPlatform.iOS) '잠금 화면에도 놓을 수 있어요.',
       '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
     ].join(' '),
     service: widget.service,
+  );
+}
+
+/// Whether they lie on the paper of the calendar, where it has one.
+class _PaperSwitch extends StatelessWidget {
+  const _PaperSwitch(this.service);
+
+  final HomeWidgetService service;
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => service.papered == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SettingsToggleTile(
+              icon: Icons.wallpaper_rounded,
+              title: '꾸민 달력 그대로',
+              checked: service.showsPaper.value,
+              onToggle: () => service.setShowsPaper(!service.showsPaper.value),
+            ),
+          ),
   );
 }
 

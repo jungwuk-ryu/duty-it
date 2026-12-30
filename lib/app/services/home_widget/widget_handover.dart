@@ -59,13 +59,15 @@ class WidgetHandover {
     });
   }
 
-  /// Has the file say [file], whatever is in it now.
-  Future<void> replace(Map<String, Object?> file) {
+  /// Has the file say [file], whatever is in it now. Whether it does then.
+  Future<bool> replace(Map<String, Object?> file) {
     _timer?.cancel();
     return _lock.synchronized(() => _put(file));
   }
 
-  Future<void> _put(Map<String, Object?> file) async {
-    _saved = await _save(file) ? jsonEncode(file) : null;
+  Future<bool> _put(Map<String, Object?> file) async {
+    final isSaved = await _save(file);
+    _saved = isSaved ? jsonEncode(file) : null;
+    return isSaved;
   }
 }

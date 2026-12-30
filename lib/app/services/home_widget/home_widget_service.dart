@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -21,6 +22,7 @@ import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
@@ -29,6 +31,7 @@ import 'package:duty_it/app/services/home_widget/under_duties_keeper.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_handover.dart';
 import 'package:duty_it/app/services/home_widget/widget_link.dart';
+import 'package:duty_it/app/services/home_widget/widget_paper.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
@@ -70,6 +73,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   static const storageBoxName = 'homeWidget';
   static const _hideNamesKey = 'hideNames';
   static const _pinsDutyKey = 'pinsDuty';
+  static const _showsPaperKey = 'showsPaper';
   static const _installedKey = 'installed';
 
   /// Coming back to the app loads the bookmarks again only after this long.
@@ -113,6 +117,12 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     make: () => together?.toJson(),
     save: platform.saveTogether,
   );
+  late final _paper = WidgetHandover(
+    make: () => _readable == null || _takesPaper.value == null
+        ? null
+        : WidgetPaper.of(paperShown),
+    save: platform.savePaper,
+  );
 
   /// What stands under the duties of the widgets that show weeks.
   late final underDuties = UnderDutiesKeeper(
@@ -143,6 +153,13 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   /// Whether the next duty stays in the notification shade.
   final RxBool pinsDuty = false.obs;
+
+  /// Whether the duties lie on the same paper as in the calendar, where there
+  /// are weeks of them.
+  final RxBool showsPaper = true.obs;
+
+  /// Whether they can here; null until the system says.
+  final _takesPaper = RxnBool();
 
   /// Whether the bookmark tab tells about the schedule widget.
   final RxBool showsBanner = false.obs;
@@ -180,6 +197,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     final hides = _box.read<Object?>(_hideNamesKey);
     hidesNames.value = !opened || (hides != null && hides != false);
     pinsDuty.value = _box.read<Object?>(_pinsDutyKey) == true;
+    showsPaper.value = _box.read<Object?>(_showsPaperKey) != false;
     underDuties.recall(_box);
     _uid = _auth.currentUser?.uid;
     _ready.complete();
@@ -203,6 +221,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _offerTimer?.cancel();
     _duties.stop();
     _together.stop();
+    _paper.stop();
     underDuties.stop();
     _navigationReady = false;
     super.onClose();
@@ -212,7 +231,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       // A duty just put in is on the home screen before its owner is.
-      for (final file in [_duties, _together]) {
+      for (final file in [_duties, _together, _paper]) {
         if (file.isWaiting) unawaited(file.refresh());
       }
       // The months looked at meanwhile may have told of more.
@@ -225,6 +244,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     if (isSupported) {
       unawaited(_duties.refresh());
       unawaited(_together.refresh());
+      unawaited(_paper.refresh());
       unawaited(underDuties.look());
       // The system's settings may let it be seen only now.
       if (pinsDuty.value) unawaited(_saveSettings());
@@ -279,10 +299,12 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     if (store == null) {
       _duties.stop();
       _together.stop();
+      _paper.stop();
       return;
     }
     _duties.follow([store.roster, store.timing]);
     _together.follow([store.roster, ?FriendService.current?.book]);
+    _paper.follow([?DecorBook.current?.decor, showsPaper, _takesPaper]);
   }
 
   /// A roster that could not be read this time is still there, and so is what
@@ -314,6 +336,16 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     ),
     _ => null,
   };
+
+  /// The calendar as it is decorated, if it lies on a paper that widgets here
+  /// can lie on as well.
+  Decor? get papered => switch (DecorBook.current?.decor.value) {
+    final decor? when _takesPaper.value == true && decor.paper != null => decor,
+    _ => null,
+  };
+
+  /// The same, unless the widgets are to stay plain.
+  Decor? get paperShown => showsPaper.value ? papered : null;
 
   // ---------- Schedule ----------
 
@@ -426,6 +458,13 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     pinsDuty,
     pins,
     publish: () => _publishSettings(pins: pins),
+  );
+
+  Future<bool> setShowsPaper(bool shows) => _change(
+    _showsPaperKey,
+    showsPaper,
+    shows,
+    publish: () => _paper.replace(WidgetPaper.of(shows ? papered : null)),
   );
 
   Future<bool> _change(
@@ -614,9 +653,13 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   Future<void> refreshInstalled() async {
     if (!isSupported) return;
     await _ready.future;
-    final widgets = await platform.installed();
+    final (widgets, takesPaper) = await (
+      platform.installed(),
+      platform.takesPaper(),
+    ).wait;
     if (widgets == null || isClosed) return;
     installed.value = widgets;
+    _takesPaper.value = takesPaper;
     _updateBanner();
 
     final counts = <String, int>{};

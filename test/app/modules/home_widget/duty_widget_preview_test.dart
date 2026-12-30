@@ -1,3 +1,5 @@
+import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
@@ -10,8 +12,10 @@ import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/widget_paper_ground.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_paper.dart';
 import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +52,7 @@ void main() {
       String now = '2026-12-28 12:00',
       bool isDark = false,
       WidgetUnderDuties under = const NothingUnderDuties(),
+      Decor? decor,
       bool hidesNames = false,
     }) => tester.pumpWidget(
       MaterialApp(
@@ -61,6 +66,7 @@ void main() {
               timing: const DutyTiming(commuteMinutes: 40),
               size: size,
               under: under,
+              decor: decor,
               hidesNames: hidesNames,
               now: dutyTime(now),
             ),
@@ -192,6 +198,99 @@ void main() {
         expect(letterSize(tester), lessThanOrEqualTo(full));
         expect(tester.takeException(), isNull);
       }
+    });
+
+    group('on the paper of the calendar', () {
+      WidgetPaperGround? paper(WidgetTester tester) =>
+          tester.any(find.byType(WidgetPaperGround))
+          ? tester.widget(find.byType(WidgetPaperGround))
+          : null;
+
+      Color inkOf(WidgetTester tester, String text) =>
+          tester.widget<Text>(find.text(text).first).style!.color!;
+
+      /// How far the last week ends above the edge.
+      double leftFree(WidgetTester tester) {
+        final bottom = tester.getBottomLeft(find.byType(DutyWidgetPreview)).dy;
+        return bottom - tester.getBottomLeft(find.byType(Row).last).dy;
+      }
+
+      testWidgets('where there are weeks, and not under the sky of the hour', (
+        tester,
+      ) async {
+        const decor = Decor(paperCode: 'grid');
+        await pump(tester, HomeWidgetSize.small, decor: decor);
+        expect(paper(tester), isNull);
+        for (final size in [HomeWidgetSize.medium, HomeWidgetSize.large]) {
+          await pump(tester, size);
+          expect(paper(tester), isNull);
+          await pump(tester, size, decor: decor);
+          expect(paper(tester)!.look.paper, PlainPaper.grid);
+          expect(paper(tester)!.ground, isNull);
+        }
+      });
+
+      testWidgets('has the scene of the month, lit as in the calendar', (
+        tester,
+      ) async {
+        const decor = Decor(paperCode: 'pxall');
+        await pump(tester, HomeWidgetSize.large, decor: decor);
+        expect(paper(tester)!.look.scene, PixelScene.snow);
+        final byDay = inkOf(tester, '12월');
+        await pump(tester, HomeWidgetSize.large, decor: decor, isDark: true);
+        await tester.pumpAndSettle();
+        expect(inkOf(tester, '12월'), isNot(byDay));
+        expect(inkOf(tester, '12월').computeLuminance(), greaterThan(.8));
+        await pump(
+          tester,
+          HomeWidgetSize.large,
+          decor: const Decor(paperCode: 'pxall', isAlwaysNight: true),
+        );
+        await tester.pumpAndSettle();
+        expect(inkOf(tester, '12월').computeLuminance(), greaterThan(.8));
+        await pump(
+          tester,
+          HomeWidgetSize.medium,
+          decor: decor,
+          now: '2026-08-12 12:00',
+        );
+        expect(paper(tester)!.look.scene, PixelScene.sea);
+      });
+
+      testWidgets('leaves 콩이 a place where the weeks can spare it', (
+        tester,
+      ) async {
+        const decor = Decor(paperCode: 'pxmoon');
+        await pump(tester, HomeWidgetSize.large, decor: decor);
+        expect(paper(tester)!.ground, WidgetGround.strip);
+        expect(find.byType(Image), findsOneWidget);
+        expect(leftFree(tester), moreOrLessEquals(40, epsilon: .5));
+
+        // Not where the month runs over six weeks, or under two of them.
+        await pump(
+          tester,
+          HomeWidgetSize.large,
+          decor: decor,
+          now: '2026-08-12 12:00',
+        );
+        expect(paper(tester)!.ground, isNull);
+        expect(find.byType(Image), findsNothing);
+        expect(leftFree(tester), moreOrLessEquals(8, epsilon: .5));
+        await pump(tester, HomeWidgetSize.medium, decor: decor);
+        expect(find.byType(Image), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('says all the same without a roster', (tester) async {
+        const decor = Decor(paperCode: 'pxsea');
+        await pump(tester, HomeWidgetSize.medium, ids: '', decor: decor);
+        expect(find.text('근무표를 넣어 주세요'), findsOneWidget);
+        expect(paper(tester)!.look.scene, PixelScene.sea);
+        await pump(tester, HomeWidgetSize.large, ids: '', decor: decor);
+        expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+        expect(paper(tester)!.look.scene, PixelScene.sea);
+        expect(tester.takeException(), isNull);
+      });
     });
 
     testWidgets('has nothing under a month without a roster', (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
@@ -9,6 +10,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
+import 'package:duty_it/app/modules/decor/models/paper_look.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -16,8 +18,10 @@ import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/widget_paper_ground.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
+import 'package:duty_it/app/services/home_widget/widget_paper.dart';
 import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/gen/assets.gen.dart';
@@ -31,6 +35,7 @@ class DutyWidgetPreview extends StatelessWidget {
     this.timing = const DutyTiming(),
     this.size = HomeWidgetSize.small,
     this.under = const NothingUnderDuties(),
+    this.decor,
     this.hidesNames = false,
     this.now,
   });
@@ -41,6 +46,9 @@ class DutyWidgetPreview extends StatelessWidget {
 
   /// What stands under the duties where there are weeks of them.
   final WidgetUnderDuties under;
+
+  /// The calendar whose paper they lie on there, if any.
+  final Decor? decor;
   final bool hidesNames;
 
   /// Now by Korea's wall clock.
@@ -48,6 +56,10 @@ class DutyWidgetPreview extends StatelessWidget {
 
   static const _width = 320.0;
   static const _padding = EdgeInsets.fromLTRB(11, 13, 11, 8);
+  static const _monthHeight = 336.0;
+
+  /// Of the month, over its weeks: its heading and the names of the days.
+  static const _headHeight = 54.0;
 
   @override
   Widget build(BuildContext context) {
@@ -55,16 +67,45 @@ class DutyWidgetPreview extends StatelessWidget {
     final shown = WidgetDuty.forHomeScreen(roster);
     final card = WidgetDuty.cardAt(now, shown, timing: timing);
     final today = AppUtils.calendarDay(now);
-    return switch (size) {
-      HomeWidgetSize.small => _NextDuty(card: card, now: now),
-      HomeWidgetSize.medium => _twoWeeks(context, shown, card, today),
-      HomeWidgetSize.large => HomeWidgetSurface(
-        width: _width,
-        height: 336,
-        padding: _padding,
-        child: _month(context, shown, today),
+    if (size == HomeWidgetSize.small) return _NextDuty(card: card, now: now);
+    final look = switch (decor) {
+      final decor? => PaperLook.of(
+        decor,
+        month: today,
+        isDark: Theme.of(context).brightness == Brightness.dark,
       ),
+      null => null,
     };
+    return Theme(
+      data: look?.theme ?? Theme.of(context),
+      child: Builder(
+        builder: (context) => size == HomeWidgetSize.medium
+            ? _twoWeeks(context, shown, card, today, look)
+            : _wholeMonth(context, shown, today, look),
+      ),
+    );
+  }
+
+  Widget _wholeMonth(
+    BuildContext context,
+    DutyRoster roster,
+    DateTime today,
+    PaperLook? look,
+  ) {
+    final ground = look?.scene == null
+        ? null
+        : WidgetGround.under(
+            weeks: dutyWeeksOf(DateTime.utc(today.year, today.month)).length,
+            width: _width,
+            height: _monthHeight - _padding.top - _headHeight,
+          );
+    return HomeWidgetSurface(
+      width: _width,
+      height: _monthHeight,
+      padding: _padding.copyWith(bottom: ground?.heightAt(_width)),
+      background: look == null ? null : WidgetPaperGround(look, ground: ground),
+      child: _month(context, roster, today),
+    );
   }
 
   Widget _twoWeeks(
@@ -72,14 +113,17 @@ class DutyWidgetPreview extends StatelessWidget {
     DutyRoster roster,
     WidgetDutyCard card,
     DateTime today,
+    PaperLook? look,
   ) {
     const height = 152.0;
+    final ground = look == null ? null : WidgetPaperGround(look);
     final sunday = DutyRoster.dayAfter(today, -(today.weekday % 7));
     final last = DutyRoster.dayAfter(sunday, 13);
     if (!_hasDuties(roster, sunday, last)) {
       return HomeWidgetSurface(
         width: _width,
         height: height,
+        background: ground,
         child: HomeWidgetNotice(
           header: HomeWidgetKind.duty.displayName,
           title: card.title,
@@ -106,6 +150,7 @@ class DutyWidgetPreview extends StatelessWidget {
       width: _width,
       height: height,
       padding: _padding,
+      background: ground,
       child: Column(
         children: [
           _heading(
