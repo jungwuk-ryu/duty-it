@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
@@ -27,12 +28,16 @@ class ConditionSheet extends StatelessWidget {
     this.reachesEdges = false,
   }) : assert(rowBuilder == null || !reachesEdges);
 
+  /// The sheets of the duty space float: they stand off the edges of a phone,
+  /// with a larger title and a button that closes them.
+  ///
   /// A sheet that [keepsPageInUse] lets the calendar beside it be touched,
   /// where the window has room for both.
   static Future<T?> show<T>(
     BuildContext context,
     WidgetBuilder builder, {
     bool keepsPageInUse = false,
+    bool floats = true,
   }) => showDuitBottomSheet<T>(
     context: context,
     shape: const RoundedRectangleBorder(
@@ -40,6 +45,7 @@ class ConditionSheet extends StatelessWidget {
     ),
     builder: builder,
     keepsPageInUse: keepsPageInUse,
+    floats: floats,
   );
 
   final String title;
@@ -88,8 +94,10 @@ class ConditionSheet extends StatelessWidget {
         // the title or the controls beside it.
         if (shape != SheetShape.edge)
           Positioned(
-            top: trailing == null ? 9.5 : 18,
-            right: 12,
+            top:
+                (trailing == null ? 9.5 : 18) +
+                (shape == SheetShape.float ? 8 : 0),
+            right: shape == SheetShape.float ? 6 : 12,
             child: const _CloseButton(),
           ),
       ],
@@ -136,6 +144,8 @@ class ConditionSheet extends StatelessWidget {
   static const _sides = EdgeInsets.symmetric(horizontal: 20);
 
   Widget _body(BuildContext context, {required bool hasClose}) {
+    final colors = context.colors;
+    final floats = SheetScope.floatsIn(context);
     final bottom = _hasFoot ? 12.0 : 12 + MediaQuery.paddingOf(context).bottom;
     final head = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,23 +170,39 @@ class ConditionSheet extends StatelessWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        title,
-                        style: TextStyle(
-                          color: context.colors.text,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -.3,
-                          height: 1.4,
-                        ),
+                        // Large text needs more than one line for it.
+                        MediaQuery.textScalerOf(context).scale(1) > 1.35
+                            ? AppUtils.keepWords(title)
+                            : title,
+                        semanticsLabel: title,
+                        style: floats
+                            ? TextStyle(
+                                color: colors.text,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.77,
+                                height: 1.25,
+                              )
+                            : TextStyle(
+                                color: colors.text,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -.3,
+                                height: 1.4,
+                              ),
                       ),
                     ),
                     if (note case final note?)
-                      Text(
-                        note,
-                        style: TextStyle(
-                          color: context.colors.muted,
-                          fontSize: 14,
-                          height: 1.45,
+                      Padding(
+                        padding: EdgeInsets.only(top: floats ? 3 : 0),
+                        child: Text(
+                          note,
+                          style: TextStyle(
+                            color: colors.muted,
+                            fontSize: 14,
+                            fontWeight: floats ? FontWeight.w600 : null,
+                            height: 1.45,
+                          ),
                         ),
                       ),
                   ],
@@ -220,7 +246,7 @@ class ConditionSheet extends StatelessWidget {
   }
 }
 
-/// Closes a sheet in a wide window, which has no edge to be pulled down to.
+/// Closes a sheet that stands free of the edges.
 class _CloseButton extends StatelessWidget {
   const _CloseButton();
 
@@ -230,14 +256,16 @@ class _CloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final floats = SheetScope.floatsIn(context);
+    final size = floats ? 36.0 : 32.0;
     return IconButton(
       tooltip: '닫기',
       onPressed: () => Navigator.of(context).maybePop(),
       style: IconButton.styleFrom(
         backgroundColor: colors.mutedSurface,
-        foregroundColor: colors.secondaryText,
-        fixedSize: const Size.square(32),
-        minimumSize: const Size.square(32),
+        foregroundColor: floats ? colors.text : colors.secondaryText,
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.padded,
       ),

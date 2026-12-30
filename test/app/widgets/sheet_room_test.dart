@@ -102,11 +102,15 @@ void main() {
       )
       .opacity;
 
-  testWidgets('a phone has its sheets at the bottom edge', (tester) async {
+  testWidgets('a phone has its sheets just off the bottom edge', (
+    tester,
+  ) async {
     await show(tester, _phone);
     final sheet = sheetRect(tester);
-    expect((sheet.left, sheet.right, sheet.bottom), (0, 390, 844));
-    expect(find.byTooltip('닫기'), findsNothing);
+    expect((sheet.left, sheet.right, sheet.bottom), (8.0, 382.0, 836.0));
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ConditionSheet), findsNothing);
   });
 
   testWidgets('a wide window has them as cards over the page', (tester) async {
@@ -241,7 +245,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '부산');
     for (final (size, width) in [
       (_portrait, 514.0),
-      (_phone, 390.0),
+      (_phone, 374.0),
       (_landscape, 392.0),
     ]) {
       tester.view.physicalSize = size;

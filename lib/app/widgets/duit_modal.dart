@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 /// wide window they do not reach from edge to edge: they are cards over the
 /// middle of the page, or take the column beside a calendar.
 ///
+/// One that [floats] is a card on a phone too, just off its bottom edge.
+///
 /// A sheet that [keepsPageInUse] lets the calendar beside it be touched.
 /// Without a column the page waits for it, as for any other.
 Future<T?> showDuitBottomSheet<T>({
@@ -20,6 +22,7 @@ Future<T?> showDuitBottomSheet<T>({
   bool? showDragHandle,
   Offset? anchorPoint,
   bool keepsPageInUse = false,
+  bool floats = false,
 }) {
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
@@ -32,6 +35,7 @@ Future<T?> showDuitBottomSheet<T>({
     _DuitBottomSheetRoute<T>(
       page: below is _DuitBottomSheetRoute ? below.page : below,
       keepsPageInUse: keepsPageInUse,
+      floats: floats,
       // Keeps what is in it when the window turns and it stands anew.
       builder: (context) => KeyedSubtree(key: content, child: builder(context)),
       capturedThemes: InheritedTheme.capture(
@@ -45,8 +49,10 @@ Future<T?> showDuitBottomSheet<T>({
       barrierOnTapHint: localizations.scrimOnTapHint(
         localizations.bottomSheetLabel,
       ),
-      modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
-      sheetAnimationStyle: isWide
+      modalBarrierColor: floats
+          ? const Color(0x66060810)
+          : Theme.of(context).bottomSheetTheme.modalBarrierColor,
+      sheetAnimationStyle: isWide || floats
           ? const AnimationStyle(
               duration: Duration(milliseconds: 360),
               reverseDuration: Duration(milliseconds: 240),
@@ -69,6 +75,7 @@ class _DuitBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   _DuitBottomSheetRoute({
     required this.page,
     required this.keepsPageInUse,
+    required this.floats,
     required super.builder,
     required super.capturedThemes,
     super.shape,
@@ -83,6 +90,7 @@ class _DuitBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   /// What it was opened over, under any other sheets.
   final Route<Object?>? page;
   final bool keepsPageInUse;
+  final bool floats;
 
   /// Counts the sheets in the page's column as long as this one is open.
   ValueNotifier<int>? _column;
@@ -106,7 +114,7 @@ class _DuitBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   SheetShape _shapeIn(BuildContext context) {
     if (_lastShape case final shape? when !isActive) return shape;
     return _lastShape = !AdaptiveLayout.isWideWindow(context)
-        ? SheetShape.edge
+        ? (floats ? SheetShape.float : SheetShape.edge)
         : AdaptiveLayout.hasColumn(context) && SheetRoom.sheetsIn(page) != null
         ? SheetShape.side
         : SheetShape.card;
@@ -147,15 +155,19 @@ class _DuitBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   ) {
     final shape = _shapeIn(context);
     if (shape != SheetShape.edge) {
-      final sheet = _WideSheet(
+      final sheet = _StandingSheet(
         shape: shape,
+        floats: floats,
         left: SheetRoom.leftOf(page),
         controller: controller!,
         showDragHandle: showDragHandle ?? false,
         onClose: _close,
         builder: builder,
       );
-      return capturedThemes?.wrap(sheet) ?? sheet;
+      final themed = capturedThemes?.wrap(sheet) ?? sheet;
+      return shape == SheetShape.float
+          ? DisplayFeatureSubScreen(anchorPoint: anchorPoint, child: themed)
+          : themed;
     }
     // Select the pane before Material applies SafeArea. Otherwise its outer
     // SafeArea shrinks constraints while retaining full-screen MediaQuery.size,
@@ -171,9 +183,10 @@ class _DuitBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
 }
 
 /// A sheet that does not touch the edges of the window.
-class _WideSheet extends StatefulWidget {
-  const _WideSheet({
+class _StandingSheet extends StatefulWidget {
+  const _StandingSheet({
     required this.shape,
+    required this.floats,
     required this.left,
     required this.controller,
     required this.showDragHandle,
@@ -182,6 +195,7 @@ class _WideSheet extends StatefulWidget {
   });
 
   final SheetShape shape;
+  final bool floats;
 
   /// What stands at the left of the page.
   final double left;
@@ -191,14 +205,17 @@ class _WideSheet extends StatefulWidget {
   final WidgetBuilder builder;
 
   @override
-  State<_WideSheet> createState() => _WideSheetState();
+  State<_StandingSheet> createState() => _StandingSheetState();
 }
 
-class _WideSheetState extends State<_WideSheet> {
+class _StandingSheetState extends State<_StandingSheet> {
   static const _curve = Cubic(.32, .72, 0, 1);
 
   /// Keeps the contents from the round corners, as a phone's lower edge does.
   static const _foot = 8.0;
+
+  /// What stays free around a sheet on a phone.
+  static const _edge = 8.0;
 
   late final _eased = CurvedAnimation(
     parent: widget.controller,
@@ -233,6 +250,14 @@ class _WideSheetState extends State<_WideSheet> {
     if (widget.shape == SheetShape.side) {
       return SheetColumn.marginIn(media.padding);
     }
+    if (widget.shape == SheetShape.float) {
+      return EdgeInsets.fromLTRB(
+        media.padding.left + _edge,
+        keyboard > 0 ? top + _edge : math.max(top + _edge, 56),
+        right + _edge,
+        keyboard + _edge,
+      );
+    }
     return EdgeInsets.fromLTRB(
       math.max(media.padding.left, widget.left) + 16,
       keyboard > 0 ? top + 10 : math.max(top + 10, 94),
@@ -248,9 +273,21 @@ class _WideSheetState extends State<_WideSheet> {
     final isSide = widget.shape == SheetShape.side;
     final margin = _marginIn(media);
     final keyboard = media.viewInsets.bottom;
-    final corners = isSide ? SheetColumn.corners : BorderRadius.circular(36);
+    final corners = switch (widget.shape) {
+      SheetShape.side => SheetColumn.corners,
+      SheetShape.float => BorderRadius.circular(42),
+      _ => BorderRadius.circular(36),
+    };
+    // On a phone it goes on under the system's own bar, what is in it does not.
+    final foot = widget.shape == SheetShape.float && keyboard == 0
+        ? math.max(_foot, media.padding.bottom - _edge)
+        : _foot;
     return CustomSingleChildLayout(
-      delegate: _WideSheetLayout(place: _place, isSide: isSide, margin: margin),
+      delegate: _StandingSheetLayout(
+        place: _place,
+        isSide: isSide,
+        margin: margin,
+      ),
       child: Semantics(
         // Keeps touches on it from the page below.
         hitTestBehavior: SemanticsHitTestBehavior.opaque,
@@ -263,10 +300,11 @@ class _WideSheetState extends State<_WideSheet> {
           ),
           child: SheetScope(
             shape: widget.shape,
+            floats: widget.floats,
             child: MediaQuery(
               data: media.copyWith(
-                padding: const EdgeInsets.only(bottom: _foot),
-                viewPadding: const EdgeInsets.only(bottom: _foot),
+                padding: EdgeInsets.only(bottom: foot),
+                viewPadding: EdgeInsets.only(bottom: foot),
                 // A card is above the keyboard, the column goes on behind it.
                 size: isSide
                     ? null
@@ -303,8 +341,8 @@ class _WideSheetState extends State<_WideSheet> {
   }
 }
 
-class _WideSheetLayout extends SingleChildLayoutDelegate {
-  _WideSheetLayout({
+class _StandingSheetLayout extends SingleChildLayoutDelegate {
+  _StandingSheetLayout({
     required this.place,
     required this.isSide,
     required this.margin,
@@ -351,7 +389,7 @@ class _WideSheetLayout extends SingleChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_WideSheetLayout oldDelegate) =>
+  bool shouldRelayout(_StandingSheetLayout oldDelegate) =>
       place != oldDelegate.place ||
       isSide != oldDelegate.isSide ||
       margin != oldDelegate.margin;

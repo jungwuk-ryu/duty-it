@@ -8,7 +8,11 @@ void main() {
   const screen = Size(390, 700);
   const indicator = 34.0;
 
-  Future<void> open(WidgetTester tester, ConditionSheet sheet) async {
+  Future<void> open(
+    WidgetTester tester,
+    ConditionSheet sheet, {
+    bool floats = false,
+  }) async {
     tester.view
       ..physicalSize = screen
       ..devicePixelRatio = 1
@@ -21,6 +25,7 @@ void main() {
     ConditionSheet.show<void>(
       tester.element(find.byType(Scaffold)),
       (_) => sheet,
+      floats: floats,
     );
     await tester.pumpAndSettle();
   }
@@ -97,5 +102,68 @@ void main() {
     await tester.drag(scroller(), const Offset(0, -2000));
     await tester.pumpAndSettle();
     expect(endOf(tester, '20번'), screen.height - 300 - 12);
+  });
+
+  group('off the edges', () {
+    testWidgets('its rows end over the home indicator', (tester) async {
+      await open(
+        tester,
+        ConditionSheet(title: '알람', children: rows(20)),
+        floats: true,
+      );
+      // It goes on under the indicator, the last row does not.
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      expect((sheet.left, sheet.right), (8.0, 382.0));
+      expect((sheet.top, sheet.bottom), (56.0, screen.height - 8));
+      await tester.drag(scroller(), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(endOf(tester, '20번'), screen.height - indicator - 12);
+    });
+
+    testWidgets('it stands over the keyboard', (tester) async {
+      await open(
+        tester,
+        ConditionSheet(title: '알람', onApply: () {}, children: rows(20)),
+        floats: true,
+      );
+      tester.view
+        ..viewInsets = const FakeViewPadding(bottom: 300)
+        ..padding = const FakeViewPadding(top: 47);
+      await tester.pumpAndSettle();
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      expect((sheet.top, sheet.bottom), (55.0, screen.height - 308));
+      expect(
+        tester.getRect(find.byType(AppNormalButton)).bottom,
+        lessThan(sheet.bottom - 11),
+      );
+    });
+
+    testWidgets('it has a button that closes it, clear of its title', (
+      tester,
+    ) async {
+      const title = '근무별 알람을 정하고 확인하기';
+      await open(
+        tester,
+        ConditionSheet(title: title, children: rows(2)),
+        floats: true,
+      );
+      final close = find.byTooltip('닫기');
+      final words = tester.getRect(find.text(title));
+      expect(words.right, lessThanOrEqualTo(tester.getRect(close).left + 6));
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(ConditionSheet), findsNothing);
+    });
+
+    testWidgets('it can be pulled down', (tester) async {
+      await open(
+        tester,
+        ConditionSheet(title: '알람', children: rows(2)),
+        floats: true,
+      );
+      await tester.fling(find.text('알람'), const Offset(0, 300), 1500);
+      await tester.pumpAndSettle();
+      expect(find.byType(ConditionSheet), findsNothing);
+    });
   });
 }

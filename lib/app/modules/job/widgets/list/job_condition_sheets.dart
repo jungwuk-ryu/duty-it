@@ -31,7 +31,11 @@ class JobWhoSheet extends StatefulWidget {
   static Future<Set<JobCareerFilter>?> show(
     BuildContext context,
     Set<JobCareerFilter> selected,
-  ) => ConditionSheet.show(context, (_) => JobWhoSheet(selected: selected));
+  ) => ConditionSheet.show(
+    context,
+    (_) => JobWhoSheet(selected: selected),
+    floats: false,
+  );
 
   static final experienced = {
     for (final career in supportedJobFilterCareers)
@@ -165,6 +169,7 @@ class JobWhereSheet extends StatefulWidget {
   }) => ConditionSheet.show(
     context,
     (_) => JobWhereSheet(selected: selected, offersNearby: offersNearby),
+    floats: false,
   );
 
   @override
@@ -207,7 +212,11 @@ class JobWhatSheet extends StatefulWidget {
   static Future<Set<FacilityType>?> show(
     BuildContext context,
     Set<FacilityType> selected,
-  ) => ConditionSheet.show(context, (_) => JobWhatSheet(selected: selected));
+  ) => ConditionSheet.show(
+    context,
+    (_) => JobWhatSheet(selected: selected),
+    floats: false,
+  );
 
   @override
   State<JobWhatSheet> createState() => _JobWhatSheetState();

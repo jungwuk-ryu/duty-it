@@ -7,6 +7,9 @@ enum SheetShape {
   /// Rises from the bottom edge, as wide as a phone.
   edge,
 
+  /// A card just off the bottom edge of a phone.
+  float,
+
   /// A card over the middle of a wide window.
   card,
 
@@ -16,16 +19,28 @@ enum SheetShape {
 
 /// Tells what is in a sheet how the sheet stands.
 class SheetScope extends InheritedWidget {
-  const SheetScope({super.key, required this.shape, required super.child});
+  const SheetScope({
+    super.key,
+    required this.shape,
+    this.floats = false,
+    required super.child,
+  });
 
   final SheetShape shape;
+
+  /// Whether it stands free of the edges on a phone as well.
+  final bool floats;
 
   static SheetShape of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SheetScope>()?.shape ??
       SheetShape.edge;
 
+  static bool floatsIn(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SheetScope>()?.floats ?? false;
+
   @override
-  bool updateShouldNotify(SheetScope oldWidget) => shape != oldWidget.shape;
+  bool updateShouldNotify(SheetScope oldWidget) =>
+      shape != oldWidget.shape || floats != oldWidget.floats;
 }
 
 /// Tells the sheets over a page where a wide window has room for them.
