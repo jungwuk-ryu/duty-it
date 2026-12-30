@@ -9,24 +9,49 @@ import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
-import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 
 /// The tabs of the duty space, by the page each leads to.
 final dutyTabs = {
-  MainViewController.dutyCalendar: MainTab(
-    label: '캘린더',
-    icon: Assets.icons.calendar.path,
-  ),
-  MainViewController.dutyFriends: const MainTab(
-    label: '함께',
-    symbol: Icons.group_outlined,
-  ),
-  MainViewController.dutyRecords: const MainTab(
-    label: '기록',
-    symbol: Icons.bar_chart_rounded,
-  ),
+  MainViewController.dutyCalendar: MainTab(label: '캘린더', outline: _calendar),
+  MainViewController.dutyFriends: MainTab(label: '함께', outline: _people),
+  MainViewController.dutyRecords: MainTab(label: '기록', outline: _bars),
 };
+
+Path get _calendar => Path()
+  ..addRRect(_rounded(3.5, 5, 17, 15.5, 3))
+  ..moveTo(3.5, 10)
+  ..relativeLineTo(17, 0)
+  ..moveTo(8, 3)
+  ..relativeLineTo(0, 4)
+  ..moveTo(16, 3)
+  ..relativeLineTo(0, 4);
+
+Path get _people {
+  const head = Radius.circular(3.5);
+  const shoulders = Radius.circular(6.5);
+  return Path()
+    ..addOval(Rect.fromCircle(center: const Offset(9, 8.5), radius: 3.5))
+    ..moveTo(2.5, 20)
+    ..arcToPoint(const Offset(15.5, 20), radius: shoulders)
+    ..moveTo(16, 5.2)
+    ..arcToPoint(const Offset(16, 11.8), radius: head)
+    ..moveTo(18.5, 14.5)
+    ..arcToPoint(const Offset(21.5, 20), radius: shoulders);
+}
+
+Path get _bars => Path()
+  ..moveTo(4, 20.5)
+  ..relativeLineTo(16, 0)
+  ..addRRect(_rounded(5.5, 11, 3, 6.5, 1))
+  ..addRRect(_rounded(10.5, 5.5, 3, 12, 1))
+  ..addRRect(_rounded(15.5, 8.5, 3, 9, 1));
+
+RRect _rounded(double x, double y, double width, double height, double r) =>
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(x, y, width, height),
+      Radius.circular(r),
+    );
 
 /// A round glass button as tall as the tab bar beside it.
 class DutyRoundButton extends StatelessWidget {

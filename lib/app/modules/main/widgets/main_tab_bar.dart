@@ -7,14 +7,18 @@ import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 
-/// One place in a [MainTabBar], drawn with an asset or a symbol.
+/// One place in a [MainTabBar], drawn with an asset or an outline.
 class MainTab {
-  const MainTab({required this.label, this.icon, this.symbol})
-    : assert((icon == null) != (symbol == null));
+  const MainTab({required this.label, this.icon, this.outline})
+    : assert((icon == null) != (outline == null));
 
   final String label;
   final String? icon;
-  final IconData? symbol;
+
+  /// Drawn as a line, in a square of [outlineExtent].
+  final Path? outline;
+
+  static const outlineExtent = 24.0;
 }
 
 final mainTabs = [
@@ -25,16 +29,48 @@ final mainTabs = [
 ];
 
 class MainTabIcon extends StatelessWidget {
-  const MainTabIcon({super.key, required this.tab, required this.color});
+  const MainTabIcon({
+    super.key,
+    required this.tab,
+    required this.color,
+    this.isSelected = false,
+  });
 
   final MainTab tab;
   final Color color;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) => switch (tab) {
     MainTab(:final icon?) => AppAssetIcon(asset: icon, color: color),
-    MainTab(:final symbol) => Icon(symbol, size: 21, color: color),
+    MainTab(:final outline) => CustomPaint(
+      size: const Size.square(MainTab.outlineExtent),
+      painter: _OutlinePainter(outline!, color, isSelected ? 2.1 : 1.8),
+    ),
   };
+}
+
+class _OutlinePainter extends CustomPainter {
+  const _OutlinePainter(this.outline, this.color, this.width);
+
+  final Path outline;
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    outline,
+    Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round,
+  );
+
+  @override
+  bool shouldRepaint(_OutlinePainter old) =>
+      old.outline != outline || old.color != color || old.width != width;
 }
 
 class MainTabBar extends StatefulWidget {
@@ -288,6 +324,7 @@ class _MainTabBarState extends State<MainTabBar> {
                   child: MainTabIcon(
                     tab: widget.tabs[i],
                     color: color ?? context.colors.secondaryText,
+                    isSelected: active,
                   ),
                 ),
                 const SizedBox(height: 3),
