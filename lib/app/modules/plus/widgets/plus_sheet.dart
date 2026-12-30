@@ -26,6 +26,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/plus/plus_purchases.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
@@ -390,8 +391,10 @@ class _PlusSheetState extends State<PlusSheet> {
   }
 
   List<Widget> get _facts {
+    // A build without alarms does not speak of them.
+    final alarm = WakeKeeper.current == null ? '' : '알람, ';
     final others = switch (DutyStore.current?.settings.value.role) {
-      DutyRole.nurse => '근무표, 알람, 병동과 친구, 기록, 일지, 꾸미기와 기기 사이 동기화까지',
+      DutyRole.nurse => '근무표, $alarm병동과 친구, 기록, 일지, 꾸미기와 기기 사이 동기화까지',
       DutyRole.student => '행사와 채용, 북마크, 캘린더, 실습 일지, 꾸미기와 기기 사이 동기화까지',
       _ => '행사와 채용, 북마크, 캘린더, 꾸미기와 기기 사이 동기화까지',
     };

@@ -17,6 +17,7 @@ import 'package:get/get.dart';
 import '../../../helpers/duty_account.dart';
 import '../../../helpers/duty_space.dart';
 import '../../../helpers/fake_url_launcher.dart';
+import '../../../helpers/fake_wake_phone.dart';
 import '../../../helpers/memory_box.dart';
 import '../../../helpers/plus_line.dart';
 import '../../../helpers/plus_shop.dart';
@@ -64,6 +65,7 @@ void main() {
     String ids = _month,
     bool goesOn = false,
     bool hasShop = true,
+    bool hasAlarms = false,
     double textScale = 1,
     Size size = const Size(390, 1200),
     Future<void> Function()? before,
@@ -73,6 +75,7 @@ void main() {
       ids: ids,
       plus: line,
       shop: hasShop ? shop : null,
+      wake: hasAlarms ? FakeWakePhone() : null,
     );
     if (role != null) duty.store.saveSettings(DutySpaceSettings(role: role));
     await before?.call();
@@ -131,10 +134,7 @@ void main() {
     expect(findText('사진으로 만들어요. 무료는 5칸'), findsOneWidget);
     expect(findText('무료는 하루 30번'), findsOneWidget);
     expect(findText('나머지는 모두 무료예요'), findsOneWidget);
-    expect(
-      findText('근무표, 알람, 병동과 친구, 기록, 일지, 꾸미기와 기기 사이 동기화까지'),
-      findsOneWidget,
-    );
+    expect(findText('근무표, 병동과 친구, 기록, 일지, 꾸미기와 기기 사이 동기화까지'), findsOneWidget);
     expect(findText('해지해도 만든 소품은 그대로예요'), findsOneWidget);
     // All that has to be known before paying.
     expect(
@@ -151,6 +151,15 @@ void main() {
       'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
       'https://www.dutyit.net/privacy',
     ]);
+    await close(tester);
+  });
+
+  testWidgets('speaks of alarms only where the app has them', (tester) async {
+    await open(tester, hasAlarms: true);
+    expect(
+      findText('근무표, 알람, 병동과 친구, 기록, 일지, 꾸미기와 기기 사이 동기화까지'),
+      findsOneWidget,
+    );
     await close(tester);
   });
 
