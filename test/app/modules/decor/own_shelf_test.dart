@@ -12,8 +12,10 @@ import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/main/widgets/calendar_tray.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:duty_it/app/services/plus/plus_purchases.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -23,6 +25,7 @@ import '../../../helpers/duty_space.dart';
 import '../../../helpers/memory_box.dart';
 import '../../../helpers/own_pictures.dart';
 import '../../../helpers/plus_line.dart';
+import '../../../helpers/plus_shop.dart';
 import '../../../helpers/shown_text.dart';
 
 void main() {
@@ -52,6 +55,7 @@ void main() {
     WidgetTester tester, {
     List<String> items = const [],
     PlusLine? plus,
+    FakePlusShop? shop,
     bool isOffered = true,
     Size size = const Size(390, 844),
   }) async {
@@ -60,6 +64,7 @@ void main() {
     await tester.runAsync(() async {
       duty = await openDecorated(
         plus: isOffered ? plus ?? PlusLine() : null,
+        shop: shop,
         pictures: MemoryPictures(),
       );
       ids = await make(duty, items);
@@ -224,6 +229,61 @@ void main() {
     await tap(tester, find.text('사진으로 만들기'));
     expect(find.byType(OwnItemsSheet), findsNothing);
     expect(find.text('소품 만들기 화면'), findsOneWidget);
+  });
+
+  testWidgets('leads to more room where they are managed', (tester) async {
+    Future<DutySpaceFixture> manage({
+      FakePlusShop? shop,
+      PlusLine? plus,
+    }) async {
+      final (:duty, ids: _) = await open(
+        tester,
+        items: ['보리', '컵'],
+        shop: shop,
+        plus: plus,
+      );
+      duty.decor.start(day: day(21));
+      await tester.pumpAndSettle();
+      await tap(tester, inTray(find.text('내 소품')));
+      await tap(tester, inTray(find.text('관리')));
+      return duty;
+    }
+
+    Future<void> close(DutySpaceFixture duty) async {
+      if (Get.isRegistered<PlusPurchases>()) duty.purchases.onClose();
+      await tester.pumpWidget(const SizedBox());
+      closeDutySpace();
+    }
+
+    // Nobody is told of what cannot be had.
+    var duty = await manage();
+    expect(find.text('2/5칸 · 계정에 보관해요'), findsOneWidget);
+    expect(findTextContaining('플러스'), findsNothing);
+    await close(duty);
+
+    duty = await manage(shop: FakePlusShop());
+    expect(findText('소품 20칸, AI 하루 60번'), findsOneWidget);
+    expect(findText('듀잇 플러스 · 월 2,200원'), findsOneWidget);
+    await tap(tester, find.text('보기'));
+    await tap(tester, find.text('월 2,200원으로 시작하기'));
+    expect(find.text('쓰는 중이에요 · 다음 결제 1월 8일'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(PlusSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('2/20칸 · 계정에 보관해요'), findsOneWidget);
+    expect(findText('쓰는 중 · 다음 결제 1월 8일'), findsOneWidget);
+    await close(duty);
+  });
+
+  testWidgets('keeps more than there is room for', (tester) async {
+    final (:duty, ids: _) = await open(
+      tester,
+      items: [for (var i = 1; i < 8; i++) '소품 $i'],
+    );
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('관리')));
+    expect(find.text('7개 · 새로 만들 때만 5칸에 맞춰요'), findsOneWidget);
   });
 
   testWidgets('the newest is offered on the sheet of a day', (tester) async {

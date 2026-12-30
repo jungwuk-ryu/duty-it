@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
@@ -7,6 +8,9 @@ import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_places.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
+import 'package:duty_it/app/modules/plus/plus_now.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_box.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
@@ -40,10 +44,19 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
   /// The one that is to go, once somebody says so again.
   String? _asked;
 
+  /// How many have to go before there is a place for another. More than one
+  /// where 듀잇 플러스 is over, which takes nothing away.
+  int get _tooMany => switch (PlusService.current?.itemSlots) {
+    final slots? => max(0, _book.decor.value.own.length - slots + 1),
+    null => 0,
+  };
+
   void _delete(OwnItem item) {
     HapticFeedback.mediumImpact();
     _book.deleteItem(item);
-    if (widget.waiting != null) return Navigator.of(context).pop(true);
+    if (widget.waiting != null && _tooMany == 0) {
+      return Navigator.of(context).pop(true);
+    }
     setState(() => _asked = null);
   }
 
@@ -52,26 +65,46 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
     unawaited(makeOwnItem());
   }
 
+  /// Goes back to what waits as soon as there is room for it.
+  Future<void> _seePlus() async {
+    final isThere = await PlusSheet.show(context, goesOn: true);
+    if (isThere && mounted && _tooMany == 0) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) => Obx(() {
     final items = _book.decor.value.own.values.toList();
     final slots = PlusService.current?.itemSlots;
     final waiting = widget.waiting;
-    final hasRoom = slots == null || items.length < slots;
+    final tooMany = _tooMany;
+    final plus = tooMany == 0 || waiting == null ? null : PlusNow.current;
+    final offered = plus != null && plus.isOffered ? plus.plan.itemSlots : 0;
+    final isOffered = offered > items.length;
     return ConditionSheet(
       title: waiting == null
           ? '내 소품'
-          : hasRoom
+          : tooMany == 0
           ? '이제 저장할 수 있어요'
           : '$slots칸이 다 찼어요',
-      note: waiting == null
-          ? '${slots == null ? '' : '${items.length}/$slots칸 · '}계정에 보관해요'
-          : '하나를 지우면 바로 ‘$waiting’${KoreanParticle.object(waiting)} 저장해요',
-      applyLabel: waiting == null ? '사진으로 만들기' : '저장하기',
+      note: waiting != null
+          ? '${tooMany > 1 ? '$tooMany개를' : '하나를'} 지우면 바로 '
+                '‘$waiting’${KoreanParticle.object(waiting)} 저장해요'
+          : slots == null
+          ? '계정에 보관해요'
+          : items.length > slots
+          ? '${items.length}개 · 새로 만들 때만 $slots칸에 맞춰요'
+          : '${items.length}/$slots칸 · 계정에 보관해요',
+      applyLabel: waiting == null
+          ? '사진으로 만들기'
+          : isOffered
+          ? '듀잇 플러스로 $offered칸 쓰기'
+          : '저장하기',
       onApply: waiting == null
           ? _make
-          : hasRoom
+          : tooMany == 0
           ? () => Navigator.of(context).pop(true)
+          : isOffered
+          ? () => unawaited(_seePlus())
           : null,
       children: [
         for (final item in items)
@@ -81,12 +114,16 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
             days: _book.daysWith(item),
             isOnlyHere: _book.isOnlyHere(item),
             isAsked: item.id == _asked,
-            delete: waiting == null ? '지우기' : '지우고 저장',
+            delete: waiting != null && tooMany < 2 ? '지우고 저장' : '지우기',
             onAsk: () => setState(() => _asked = item.id),
             onKeep: () => setState(() => _asked = null),
             onDelete: () => _delete(item),
           ),
         if (items.isEmpty) const RecordNote('아직 만든 소품이 없어요', top: 0),
+        if (isOffered) RecordNote('듀잇 플러스는 ${plus!.perMonth}이고 언제든 해지해요'),
+        // One that is paid for and on its way is no longer offered.
+        if (waiting == null || !isOffered && plus?.hold != null)
+          const PlusBox(margin: EdgeInsets.only(top: 10)),
         const SizedBox(height: 4),
       ],
     );

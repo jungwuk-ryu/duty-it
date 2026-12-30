@@ -9,6 +9,8 @@ import 'package:duty_it/app/modules/decor/views/own_item_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_photo.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_places.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_box.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +24,7 @@ import '../../../helpers/memory_box.dart';
 import '../../../helpers/own_pictures.dart';
 import '../../../helpers/photo_table.dart';
 import '../../../helpers/plus_line.dart';
+import '../../../helpers/plus_shop.dart';
 import '../../../helpers/shown_text.dart';
 
 void main() {
@@ -53,6 +56,7 @@ void main() {
     FakeFinder? finder,
     Uint8List? file,
     String? uid = 'A',
+    FakePlusShop? shop,
     int items = 0,
     Size size = const Size(390, 844),
     double textScale = 1,
@@ -62,7 +66,7 @@ void main() {
     plus = PlusLine(uid: uid);
     await tester.runAsync(() async {
       photo = await PhotoTable.photo();
-      duty = await openDecorated(plus: plus, pictures: pictures);
+      duty = await openDecorated(plus: plus, shop: shop, pictures: pictures);
       for (var i = 0; i < items; i++) {
         await duty.decorBook.addItem(
           ownPicture(0x102030 * (i + 1)),
@@ -395,6 +399,73 @@ void main() {
     expect(names, contains('컵'));
     expect(names, isNot(contains('소품 2')));
     expect(duty.decorBook.decor.value.items.values, isNot(contains(first.id)));
+  });
+
+  testWidgets('or there is more room to be had', (tester) async {
+    await open(tester, items: 5, shop: FakePlusShop());
+    await pick(tester);
+    await tapPhoto(tester, 98, 110);
+    await makeLooks(tester);
+    await tap(tester, find.text('저장하기 · 5칸이 다 찼어요'));
+    expect(findText('듀잇 플러스는 월 2,200원이고 언제든 해지해요'), findsOneWidget);
+    expect(find.byTooltip('소품 2 지우기'), findsOneWidget);
+
+    // Whoever only looks is where they were.
+    await tap(tester, find.text('듀잇 플러스로 20칸 쓰기'));
+    expect(find.byType(PlusSheet), findsOneWidget);
+    Navigator.of(tester.element(find.byType(PlusSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(findText('하나를 지우면 바로 ‘컵’을 저장해요'), findsOneWidget);
+
+    await tap(tester, find.text('듀잇 플러스로 20칸 쓰기'));
+    await tester.tap(find.text('월 2,200원으로 시작하기'));
+    await work(tester, isLeft);
+    final names = [
+      for (final item in duty.decorBook.decor.value.own.values) item.name,
+    ];
+    expect(names, hasLength(6));
+    expect(names.last, '컵');
+    duty.purchases.onClose();
+  });
+
+  testWidgets('what was paid for is on its way', (tester) async {
+    await open(tester, items: 5, shop: FakePlusShop());
+    plus.answers[PlusLine.purchasesPath] = 503;
+    await pick(tester);
+    await tapPhoto(tester, 98, 110);
+    await makeLooks(tester);
+    await tap(tester, find.text('저장하기 · 5칸이 다 찼어요'));
+    expect(find.byType(PlusBox), findsNothing);
+    await tap(tester, find.text('듀잇 플러스로 20칸 쓰기'));
+    await tap(tester, find.text('월 2,200원으로 시작하기'));
+    Navigator.of(tester.element(find.byType(PlusSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('듀잇 플러스로 20칸 쓰기'), findsNothing);
+    expect(findText('결제를 확인하고 있어요'), findsOneWidget);
+    // There is still the other way.
+    expect(find.byTooltip('소품 2 지우기'), findsOneWidget);
+    duty.purchases.onClose();
+  });
+
+  testWidgets('more than one has to go once there is less room', (
+    tester,
+  ) async {
+    await open(tester, items: 6);
+    await pick(tester);
+    await tapPhoto(tester, 98, 110);
+    await makeLooks(tester);
+    await tap(tester, find.text('저장하기 · 5칸이 다 찼어요'));
+    expect(findText('2개를 지우면 바로 ‘컵’을 저장해요'), findsOneWidget);
+    await tap(tester, find.byTooltip('소품 2 지우기'));
+    await tap(tester, find.text('지우기'));
+    expect(findText('하나를 지우면 바로 ‘컵’을 저장해요'), findsOneWidget);
+    await tap(tester, find.byTooltip('소품 3 지우기'));
+    await tester.tap(find.text('지우고 저장'));
+    await work(tester, isLeft);
+    expect(
+      [for (final item in duty.decorBook.decor.value.own.values) item.name],
+      ['소품 1', '소품 4', '소품 5', '소품 6', '컵'],
+    );
   });
 
   testWidgets('stays where the phone has no room for it', (tester) async {
