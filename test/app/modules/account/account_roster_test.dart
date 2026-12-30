@@ -10,6 +10,7 @@ import 'package:get/get.dart';
 import '../../../helpers/duty_account.dart';
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/plus_line.dart';
 import '../../../helpers/shown_text.dart';
 
 class _Auth extends AuthService {
@@ -46,9 +47,11 @@ void main() {
     WidgetTester tester, {
     String ids = '',
     bool listsDevices = false,
+    PlusLine? plus,
   }) async {
     await DutySpaceFixture.open(
       ids: ids,
+      plus: plus,
       account: (now) => FakeDutyApi(now: now)
         ..devices = [
           SignedInDevice(
@@ -94,6 +97,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(findText('로그아웃하면 이 기기로 알림이 오지 않아요.'), findsOneWidget);
     expect(find.text('로그인한 기기'), findsNothing);
+  });
+
+  testWidgets('leaving does not end what is paid for elsewhere', (
+    tester,
+  ) async {
+    Future<void> leave(Map<String, Object?> subscription) async {
+      final plus = PlusLine();
+      plus.answers[PlusLine.minePath] = {
+        ...PlusLine.paying,
+        'subscription': {
+          ...PlusLine.paying['subscription']! as Map<String, Object?>,
+          ...subscription,
+        },
+      };
+      await open(tester, plus: plus);
+      await tester.tap(find.text('회원 탈퇴'));
+      await tester.pumpAndSettle();
+      expect(findTextContaining('되돌릴 수 없어요.'), findsOneWidget);
+    }
+
+    Future<void> close() async {
+      await tester.pumpWidget(const SizedBox());
+      closeDutySpace();
+    }
+
+    await leave({});
+    expect(
+      findTextContaining('듀잇 플러스는 앱스토어에서 따로 해지해야 결제가 멈춰요.'),
+      findsOneWidget,
+    );
+    await close();
+    await leave({'store': 'GOOGLE'});
+    expect(findTextContaining('구글 플레이에서 따로 해지해야'), findsOneWidget);
+    await close();
+    // It ends by itself.
+    await leave({'autoRenews': false});
+    expect(findTextContaining('플러스'), findsNothing);
+    await close();
+    await leave({'store': 'GIFT'});
+    expect(findTextContaining('플러스'), findsNothing);
   });
 
   testWidgets('lists the devices once the server can', (tester) async {
