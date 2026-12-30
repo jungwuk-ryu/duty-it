@@ -21,8 +21,10 @@ import 'package:duty_it/app/modules/duty/widgets/records/off_quota_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/pay_records.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/rest_together_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/year_map.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -79,6 +81,8 @@ class YearRecords extends StatelessWidget {
                 _Holidays(roster: roster, year: summary),
                 _Longest(year: summary),
                 if (summary.knownDays >= 28) _Weekdays(year: summary),
+                if (FriendService.current != null)
+                  RestTogetherSection(year: year, today: today),
                 ExportCard(
                   from: DateTime.utc(year),
                   to: DateTime.utc(year, 12, 31),

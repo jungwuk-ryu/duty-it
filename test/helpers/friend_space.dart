@@ -32,11 +32,14 @@ class FriendSpace {
     'N O O D D O O D E E O D D D',
   ];
 
+  /// They are friends from this month on, or [since] another day.
+  ///
   /// [before] sets the scene on the server while the phone has not seen it.
   /// The website has [pages] for links, such as `f`. The [wake] phone is there
   /// to ring for my duties.
   static Future<FriendSpace> open({
     List<String> names = const ['김서연', '박지우'],
+    Map<String, String> since = const {},
     String ids = _mine,
     String now = '2026-12-08 12:00',
     bool isSignedIn = true,
@@ -59,7 +62,11 @@ class FriendSpace {
         for (final (index, name) in names.indexed) {
           final person = space.meet(name)
             ..works('2026-12-08', _theirs[index % _theirs.length]);
-          space.numbers[name] = server.connect(space.me, person);
+          space.numbers[name] = server.connect(
+            space.me,
+            person,
+            since: since[name],
+          );
         }
         before?.call(space);
         return space.line = FriendLine(server, me: isSignedIn ? space.me : null)
