@@ -45,6 +45,40 @@ void main() {
     expect(open().hidesInvitation.value, isTrue);
   });
 
+  test('starts without what is no date, and with all the rest', () {
+    open()
+      ..setDuties({first: 'D'})
+      ..edit((records) {
+        for (final key in ['2026-02-30', '2026-13-01', 'soon', '']) {
+          records
+            ..create(DutyCollection.days, key, const {'typeId': 'N'})
+            ..create(DutyCollection.wakeDays, key, const {'enabled': false});
+        }
+        records
+          ..create(DutyCollection.wakeDays, '2026-12-01', const {
+            'enabled': false,
+          })
+          ..create(DutyCollection.months, '2026-13', const {
+            'wishDeadline': '2026-12-20',
+          })
+          ..create(DutyCollection.months, '2027-01', const {
+            'wishDeadline': 'soon',
+          })
+          ..create(DutyCollection.months, '2027-02', const {
+            'wishDeadline': '2027-01-20',
+          });
+        return true;
+      });
+    final store = open();
+    expect(store.roster.value.days.keys, [first]);
+    expect(store.wakeDays.keys, [first]);
+    expect(store.wishDeadlines, {
+      dutyDate('2027-02-01'): dutyDate('2027-01-20'),
+    });
+    // It is only not shown: a later app may know what it is.
+    expect(store.records.find(DutyCollection.days, 'soon'), isNotNull);
+  });
+
   test('puts whole days back as they were', () {
     final store = open()
       ..setDuties({first: 'D'})

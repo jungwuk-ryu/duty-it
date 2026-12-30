@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:flutter/foundation.dart';
 
@@ -72,7 +73,7 @@ class DutyMeeting {
   static List<DateTime> _missing(_Values from, _Values than) => [
     for (final MapEntry(key: date, :value) in from.entries)
       if (DutyDay.fromValue(value) != DutyDay.fromValue(than[date] ?? const {}))
-        _date(date),
+        ?AppUtils.parseIsoDate(date),
   ]..sort();
 
   /// Dates with a different duty on each side.
@@ -82,11 +83,9 @@ class DutyMeeting {
       for (final MapEntry(key: date, :value) in here.entries)
         if ((value['typeId'], _daysThere[date]?['typeId'])
             case (final mine?, final theirs?) when mine != theirs)
-          _date(date),
+          ?AppUtils.parseIsoDate(date),
     ]..sort();
   }
-
-  static DateTime _date(String iso) => DateTime.parse('${iso}T00:00:00Z');
 
   /// Whether only the person can say what to go on with. Where one side has
   /// all that the other does, putting them together loses nothing. What was
@@ -142,7 +141,7 @@ class DutyMeeting {
         for (final MapEntry(:key, :value) in there.entries)
           // The duty it was turned off for gives way to the one here.
           if (collection != DutyCollection.wakeDays ||
-              !inConflict.contains(_date(key)))
+              !inConflict.contains(AppUtils.parseIsoDate(key)))
             key: value,
         for (final MapEntry(:key, :value) in here.entries)
           key: collection == DutyCollection.days && there.containsKey(key)

@@ -17,6 +17,13 @@ class AppUtils {
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
 
+  /// The calendar date that [formatIsoDate] writes as [text], such as
+  /// `2026-12-08`. Null for anything else, a February 30 among it.
+  static DateTime? parseIsoDate(String text) {
+    final date = DateTime.tryParse('${text}T00:00:00Z');
+    return date != null && formatIsoDate(date) == text ? date : null;
+  }
+
   static DateTime endOfMonth(DateTime date) {
     return DateTime(date.year, date.month + 1, 0);
   }

@@ -138,13 +138,13 @@ class DutyStore extends GetxService {
     wakeDays.value = {
       for (final MapEntry(:key, :value)
           in records.valuesOf(DutyCollection.wakeDays).entries)
-        _date(key): WakeDay.fromValue(value),
+        ?AppUtils.parseIsoDate(key): WakeDay.fromValue(value),
     };
     wishDeadlines.value = {
       for (final MapEntry(key: month, :value)
           in records.valuesOf(DutyCollection.months).entries)
         if (value['wishDeadline'] case final String deadline)
-          _date('$month-01'): _date(deadline),
+          ?AppUtils.parseIsoDate('$month-01'): ?AppUtils.parseIsoDate(deadline),
     };
     revision.value++;
   }
@@ -153,7 +153,6 @@ class DutyStore extends GetxService {
   Map<String, dynamic>? _only(DutyCollection collection) =>
       records.find(collection, _main)?.value;
 
-  static DateTime _date(String iso) => DateTime.parse('${iso}T00:00:00Z');
   static String _key(DateTime day) => AppUtils.formatIsoDate(day);
 
   /// The records changed: show them and put them on disk.

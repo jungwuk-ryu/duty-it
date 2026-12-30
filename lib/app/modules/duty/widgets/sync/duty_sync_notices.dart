@@ -57,7 +57,7 @@ void _showOverruled(List<DutyOverruled> edits) {
   final days = {
     for (final edit in edits)
       if (edit.collection == DutyCollection.days)
-        DateTime.parse('${edit.key}T00:00:00Z'): edit.mine,
+        ?AppUtils.parseIsoDate(edit.key): edit.mine,
   };
   if (days.isEmpty) return;
   final dates = days.keys.toList()..sort();

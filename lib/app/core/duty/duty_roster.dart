@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 
 /// One stretch of work with its times, in Korea's wall-clock time kept in UTC
 /// fields: hours between two of them come out right wherever the phone is.
@@ -97,7 +98,8 @@ class DutyRoster {
   }) : types = Map.unmodifiable({...DutyType.builtInById, ...types}),
        days = Map.unmodifiable(days);
 
-  /// Reads what was saved or sent: duties by their id, days by their date.
+  /// Reads what was saved or sent: duties by their id, days by their date. A
+  /// date that is none is left out.
   factory DutyRoster.fromValues({
     required Map<String, Map<String, dynamic>> types,
     required Map<String, Map<String, dynamic>> days,
@@ -109,7 +111,7 @@ class DutyRoster {
     days: {
       for (final MapEntry(key: date, :value) in days.entries)
         if (DutyDay.fromValue(value) case final day when !day.isEmpty)
-          DateTime.parse('${date}T00:00:00Z'): day,
+          ?AppUtils.parseIsoDate(date): day,
     },
   );
 
