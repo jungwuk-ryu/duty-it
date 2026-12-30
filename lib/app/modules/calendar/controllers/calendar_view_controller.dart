@@ -328,6 +328,24 @@ class CalendarViewController extends GetxController {
     );
   }
 
+  /// The account's bookmarks in the months that were on the screen since the
+  /// app started, those that are over among them.
+  ({List<Event> events, List<JobPosting> jobs}) get bookmarksSeen {
+    final uid = _auth.currentUser?.uid;
+    final events = <int, Event>{};
+    final jobs = <int, JobPosting>{};
+    for (final MapEntry(key: scope, value: month) in _memory.entries) {
+      if (uid == null || !scope.startsWith('$uid|')) continue;
+      for (final event in month.events) {
+        if (month.bookmarks || event.isBookmarked) events[event.id] = event;
+      }
+      for (final job in month.jobs ?? const <JobPosting>[]) {
+        if (month.bookmarks || job.isBookmarked) jobs[job.id] = job;
+      }
+    }
+    return (events: [...events.values], jobs: [...jobs.values]);
+  }
+
   /// The month's entries for the layers turned on. An event the app put on
   /// the device's calendar shows once, as the Duit event. The device's
   /// [foreign] ones, by the IDs of their instances, are none of one's own.

@@ -729,6 +729,40 @@ void main() {
     await _until(() => page.entries.isEmpty);
   });
 
+  test('the bookmarks of the months looked at are known together', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    expect(calendar.bookmarksSeen.events, isEmpty);
+    api
+      ..events = (() async => [aOnly])
+      ..jobs = (() async => [job]);
+    await open(month);
+    final later = aOnly.copyWith(id: 2);
+    api
+      ..events = (() async => [aOnly, later])
+      ..jobs = (() async => []);
+    await open(DateTime(2026, 12));
+    // One that runs over both months is still one.
+    expect(calendar.bookmarksSeen.events.map((it) => it.id), [1, 2]);
+    expect(calendar.bookmarksSeen.jobs.map((it) => it.id), [7]);
+
+    BookmarkSync.event(aOnly.id, false);
+    expect(calendar.bookmarksSeen.events.map((it) => it.id), [2]);
+    auth.signInAs('B');
+    expect(calendar.bookmarksSeen.events, isEmpty);
+    expect(calendar.bookmarksSeen.jobs, isEmpty);
+  });
+
+  test('of everything on the calendar only bookmarks are told', () async {
+    settings.calendarBookmarkedOnly.value = false;
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [
+      aOnly,
+      aOnly.copyWith(id: 2, isBookmarked: false),
+    ];
+    await open(month);
+    expect(calendar.bookmarksSeen.events.map((it) => it.id), [1]);
+  });
+
   test('a month shows the selected day, or else today or its first', () {
     final year = DateTime.now().year + 2;
     final calendar = Get.put(
