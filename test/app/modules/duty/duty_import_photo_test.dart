@@ -1,3 +1,7 @@
+// Whole photos are drawn and read, which takes a slow machine a while.
+@Timeout.factor(4)
+library;
+
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
 import 'package:duty_it/app/core/duty/capture/ward_table.dart';

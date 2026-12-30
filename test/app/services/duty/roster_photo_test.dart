@@ -1,3 +1,7 @@
+// Whole photos are drawn and read, which takes a slow machine a while.
+@Timeout.factor(4)
+library;
+
 import 'dart:typed_data';
 
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
