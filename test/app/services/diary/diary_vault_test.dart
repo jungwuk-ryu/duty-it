@@ -787,6 +787,17 @@ void main() {
     expect(phone.status, DiaryVaultStatus.off);
     expect(await phone.turnOn(), DiaryTrouble.notOffered);
     expect(phone.status, DiaryVaultStatus.notOffered);
+
+    // It may have learned of them since.
+    server.isOld = false;
+    await phone.wait(const Duration(minutes: 9));
+    expect(await phone.vault.check(), DiaryTrouble.notOffered);
+    await phone.wait(const Duration(minutes: 1));
+    expect(await phone.vault.check(), isNull);
+    expect(phone.status, DiaryVaultStatus.off);
+    expect(await phone.turnOn(), isNull);
+    await phone.wait(Duration.zero);
+    expect(phone.status, DiaryVaultStatus.open);
     await phone.close();
   });
 

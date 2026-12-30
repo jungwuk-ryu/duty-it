@@ -143,8 +143,12 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   /// A person opened the app, and the server has not heard of it yet.
   bool _opened = false;
 
-  /// The server knows phones by name, and still keeps no rosters.
-  bool _isTurnedAway = false;
+  /// When the server, which knows phones by name, said that it keeps no
+  /// rosters. It may have been asked while it was just being renewed.
+  DateTime? _turnedAwayAt;
+
+  /// For how long it is taken at its word.
+  static const _turnedAwayFor = Duration(minutes: 10);
   Future<void>? _running;
   bool _runsAgain = false;
 
@@ -192,7 +196,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     _uid = uid;
     _failures = 0;
     _evenAt = null;
-    _isTurnedAway = false;
+    _turnedAwayAt = null;
     outage.value = null;
     meeting.value = null;
     _beforeMerge = null;
@@ -230,7 +234,12 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  bool get _isOn => _isOffered() && !_isTurnedAway;
+  bool get _isOn =>
+      _isOffered() &&
+      switch (_turnedAwayAt) {
+        null => true,
+        final at => _now().difference(at).abs() >= _turnedAwayFor,
+      };
 
   void _show() {
     unsent.value = _records.unsentCount;
@@ -322,7 +331,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
       case DutySyncFailure.refused:
         _failures++;
       case DutySyncFailure.notOffered:
-        _isTurnedAway = true;
+        _turnedAwayAt = _now();
       case DutySyncFailure.signedOut:
         // The screens leave the account; the roster stays.
         break;
@@ -439,11 +448,14 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
 
   static DutySyncFailure _failureOf(RequestResult<Object?> result) {
     if (SessionEnd.of(result) != null) return DutySyncFailure.signedOut;
-    final status = result is RequestFail ? result.response?.statusCode : null;
-    return switch (status) {
+    if (result is! RequestFail) return DutySyncFailure.unreachable;
+    return switch (result.response?.statusCode) {
       HttpStatus.notFound ||
-      HttpStatus.methodNotAllowed ||
-      HttpStatus.conflict => DutySyncFailure.notOffered,
+      HttpStatus.methodNotAllowed => DutySyncFailure.notOffered,
+      // Said of a phone without a name. Phones that write at the very same time
+      // may get another one, and only have to try again.
+      HttpStatus.conflict when result.serverFail?.code == 'CONFLICT' =>
+        DutySyncFailure.notOffered,
       HttpStatus.badRequest ||
       HttpStatus.forbidden ||
       HttpStatus.requestEntityTooLarge => DutySyncFailure.refused,

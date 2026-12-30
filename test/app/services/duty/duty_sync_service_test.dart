@@ -140,8 +140,13 @@ void main() {
     expect(phone.api.requests, isEmpty);
     phone.close();
 
-    for (final status in [404, 405, 409]) {
-      final older = _Phone(tester)..api.trouble = FakeDutyApi.fail(status);
+    for (final (status, code) in const [
+      (404, 'NOT_FOUND'),
+      (405, 'METHOD_NOT_ALLOWED'),
+      (409, 'CONFLICT'),
+    ]) {
+      final older = _Phone(tester)
+        ..api.trouble = FakeDutyApi.fail(status, code);
       await older.open();
       expect(older.status, DutySyncStatus.off);
       older.put('2026-12-01', 'D');
@@ -150,6 +155,43 @@ void main() {
       expect(older.dutyOn('2026-12-01'), 'D');
       older.close();
     }
+  });
+
+  testWidgets('asks anew after a while, as it may keep rosters by now', (
+    tester,
+  ) async {
+    final phone = _Phone(tester)..api.trouble = FakeDutyApi.fail(404);
+    await phone.open();
+    phone.put('2026-12-01', 'D');
+    await phone.wait(const Duration(minutes: 9));
+    phone.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await phone.wait(Duration.zero);
+    expect(phone.api.requests, hasLength(1));
+
+    phone.api.trouble = null;
+    await phone.wait(const Duration(minutes: 1));
+    expect(phone.status, DutySyncStatus.off);
+    phone.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await phone.wait(Duration.zero);
+    expect(phone.status, DutySyncStatus.saved);
+    expect(phone.inAccount('2026-12-01'), 'D');
+    phone.close();
+  });
+
+  testWidgets('tries again where two phones got in each other\'s way', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.open();
+    phone.api.trouble = FakeDutyApi.fail(409, 'DATA_INTEGRITY_VIOLATION');
+    phone.put('2026-12-01', 'D');
+    await phone.wait(_aSecond);
+    expect(phone.status, DutySyncStatus.waiting);
+    phone.api.trouble = null;
+    await phone.wait(_aSecond * 3);
+    expect(phone.status, DutySyncStatus.saved);
+    expect(phone.inAccount('2026-12-01'), 'D');
+    phone.close();
   });
 
   testWidgets('signs in as a device before it asks', (tester) async {

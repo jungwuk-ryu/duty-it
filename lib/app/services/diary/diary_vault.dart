@@ -243,8 +243,12 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
   /// Whether the phone has said if it has the key.
   bool _isKnown = false;
 
-  /// The server knows phones by name, and still keeps no diaries.
-  bool _isTurnedAway = false;
+  /// When the server, which knows phones by name, said that it keeps no
+  /// diaries. It may have been asked while it was just being renewed.
+  DateTime? _turnedAwayAt;
+
+  /// For how long it is taken at its word.
+  static const _turnedAwayFor = Duration(minutes: 10);
 
   /// Goes up whenever the diary is another one than before, or is opened or
   /// closed. An answer to a question from before that says nothing any more.
@@ -281,7 +285,11 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
 
   /// A diary that was there once is spoken of even while the server is silent.
   bool get _isOn =>
-      !_isTurnedAway && (_serverKeeps() || _ledger.vaultId != null);
+      (_serverKeeps() || _ledger.vaultId != null) &&
+      switch (_turnedAwayAt) {
+        null => true,
+        final at => _now().difference(at).abs() >= _turnedAwayFor,
+      };
 
   static Future<String> _readAppVersion() async {
     final info = await PackageInfo.fromPlatform();
@@ -541,7 +549,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     _failures = 0;
     _askedAt = null;
     _arrival = null;
-    _isTurnedAway = false;
+    _turnedAwayAt = null;
     takesAlong = false;
     _show();
     unawaited(_recallAndLook());
@@ -797,7 +805,7 @@ class DiaryVault extends GetxService with WidgetsBindingObserver {
     );
     if (_uid != uid || isClosed) return DiaryTrouble.signedOut;
     if (made == null) {
-      if (trouble == DiaryTrouble.notOffered) _isTurnedAway = true;
+      if (trouble == DiaryTrouble.notOffered) _turnedAwayAt = _now();
       if (trouble == DiaryTrouble.alreadyOn) await check();
       _show();
       return trouble;
