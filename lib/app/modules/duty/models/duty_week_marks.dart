@@ -42,7 +42,7 @@ class DutyWeekMarks {
         if (columnOf(chip.lastDay) >= firstColumn &&
             columnOf(chip.firstDay) <= lastColumn)
           chip,
-    ]..sort(_byWeight);
+    ]..sort(byWeight);
     for (final chip in ordered) {
       final first = math.max(firstColumn, columnOf(chip.firstDay));
       final last = math.min(lastColumn, columnOf(chip.lastDay));
@@ -83,13 +83,16 @@ class DutyWeekMarks {
     return last;
   }
 
-  static int _byWeight(CalendarChip a, CalendarChip b) {
+  /// The order in which names get their room.
+  static int byWeight(CalendarChip a, CalendarChip b) {
     final byOwner = _rank(a.type).compareTo(_rank(b.type));
     if (byOwner != 0) return byOwner;
     final byLength = b.dayCount.compareTo(a.dayCount);
     if (byLength != 0) return byLength;
     final byType = a.type.index.compareTo(b.type.index);
-    return byType != 0 ? byType : a.time.compareTo(b.time);
+    if (byType != 0) return byType;
+    final byTime = a.time.compareTo(b.time);
+    return byTime != 0 ? byTime : a.label.compareTo(b.label);
   }
 
   static int _rank(CalendarEntryType type) => switch (type) {
@@ -113,13 +116,13 @@ class DutyWeekMarks {
       );
 }
 
-/// Makes [text] fit where [fits] says how much does. The word that matters
-/// comes last in Korean, so words leave from the front (대학 동기 송년회 →
-/// 송년회), once what ends many titles without saying anything is gone (3기
-/// 신입회원 모집 → 신입회원). A word on its own that is too long loses its end.
-String shortenToFit(String text, bool Function(String text) fits) {
+/// What may stand for [text] where that is too long, the best first. The word
+/// that matters comes last in Korean, so words leave from the front (대학 동기
+/// 송년회 → 송년회), once what ends many titles without saying anything is gone
+/// (3기 신입회원 모집 → 신입회원). The last of them is one word.
+Iterable<String> shorterNames(String text) sync* {
   final whole = text.trim();
-  if (fits(whole)) return whole;
+  yield whole;
   // Brackets and what follows a dash say where or when.
   final name = whole
       .replaceAll(_brackets, ' ')
@@ -130,16 +133,28 @@ String shortenToFit(String text, bool Function(String text) fits) {
   while (words.length > 1 && _filler.hasMatch(words.last)) {
     words.removeLast();
   }
-  bool works(String rest) => rest.runes.length > 1 && fits(rest);
+  bool saysEnough(String rest) => rest.runes.length > 1;
   for (var i = 0; i < words.length; i++) {
     final rest = words.sublist(i).join(' ');
-    if (works(rest)) return rest;
+    if (saysEnough(rest)) yield rest;
   }
   for (var i = words.length - 1; i > 0; i--) {
     final rest = words.sublist(0, i).join(' ');
-    if (works(rest) && !_filler.hasMatch(rest)) return rest;
+    if (saysEnough(rest) && !_filler.hasMatch(rest)) yield rest;
   }
-  final letters = words.last.runes.toList();
+  yield words.last;
+}
+
+/// Makes [text] fit where [fits] says how much does: the first of its
+/// [shorterNames] that does stands for it, or as much as there is room for of
+/// the last one.
+String shortenToFit(String text, bool Function(String text) fits) {
+  var last = '';
+  for (final name in shorterNames(text)) {
+    if (fits(name)) return name;
+    last = name;
+  }
+  final letters = last.runes.toList();
   while (letters.length > 1 && !fits(String.fromCharCodes(letters))) {
     letters.removeLast();
   }

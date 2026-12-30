@@ -84,7 +84,7 @@ void main() {
     final marks = _marks([
       _chip('긴 행사', 7, 9),
       _chip('특강', 8),
-      _chip('모임', 8),
+      _chip('회의', 8),
     ], rows: 2);
     expect(marks.rows.first.single.chip.label, '긴 행사');
     expect(marks.rows.last.single.chip.label, '특강');
