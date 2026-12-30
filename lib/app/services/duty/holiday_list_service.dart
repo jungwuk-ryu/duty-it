@@ -67,7 +67,9 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
     final saved = _box.read<Map<String, dynamic>>(_key);
-    if (saved == null) return;
+    // A server that had no list may have one by now, and all that comes with
+    // it. It is asked again at every start.
+    if (saved == null || (saved['days'] as Map? ?? const {}).isEmpty) return;
     if (saved['at'] case final int at) {
       _askedAt = DateTime.fromMillisecondsSinceEpoch(at);
     }
@@ -112,7 +114,7 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
         _keep(data);
         if (_learn(data)) _onChanged();
         _onListed();
-      // An older server says that there is no such page, today and tomorrow.
+      // An older server says that there is no such page, and will all day.
       case RequestFail(response: final response?)
           when const {401, 403, 404, 405}.contains(response.statusCode):
         _askedAt = _now();

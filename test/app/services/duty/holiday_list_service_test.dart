@@ -88,6 +88,17 @@ void main() {
     expect((listed, changed), (2, 1));
   });
 
+  test('asks a server that had no list again at the next start', () async {
+    api.answer = FakeDutyApi.fail(404, 'NOT_FOUND');
+    await open();
+    now = now.add(const Duration(hours: 1));
+    api.answer = RequestSuccess(days);
+    await open();
+    expect(api.asked, 2);
+    expect(listed, 1);
+    expect(KoreanHolidays.nameOf(extra), '임시공휴일');
+  });
+
   test('leaves an older server alone for a day', () async {
     api.answer = FakeDutyApi.fail(404, 'NOT_FOUND');
     final service = await open();
