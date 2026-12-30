@@ -402,7 +402,7 @@ void main() {
     duty.calendar.data = CalendarMonthData(
       settled: true,
       deviceEvents: [
-        phoneEvent('토익 스터디', DateTime(2026, 12, 26), hours: '13:00-15:00'),
+        phoneEvent('토익 스터디', DateTime.utc(2026, 12, 26), hours: '13:00-15:00'),
         phoneEvent('엄마 생신', DateTime(2026, 12, 26)),
       ],
     );
@@ -430,13 +430,19 @@ void main() {
     );
     duty.calendar.data = CalendarMonthData(
       settled: true,
-      deviceEvents: [at('면접', '2026-12-26 15:00', '2026-12-26 16:00')],
+      deviceEvents: [
+        at('면접', '2026-12-26 15:00', '2026-12-26 16:00'),
+        // The day before, as that phone has it.
+        at('새벽 배송', '2026-12-27 07:00', '2026-12-27 08:00'),
+      ],
     );
     await add(tester);
     await write(tester, '26일 15:30 영화');
-    expect(findTextContaining('‘면접’'), findsOneWidget);
+    expect(findTextContaining('같은 시간에 ‘면접’'), findsOneWidget);
     await write(tester, '26일 18:30 영화');
-    expect(find.textContaining('겹쳐요'), findsNothing);
+    expect(findTextContaining('같은 시간에'), findsNothing);
+    await write(tester, '27일 07:30 조조 영화');
+    expect(findTextContaining('같은 시간에 ‘새벽 배송’'), findsOneWidget);
   });
 
   testWidgets('closed too early, it still says where it went', (tester) async {

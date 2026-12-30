@@ -169,16 +169,22 @@ abstract final class OwnDays {
   }) => (day) {
     final onDay = [
       for (final entry in entries)
-        if (entry.type.isOwn && entry.includesDay(day))
-          (
-            title: entry.title,
-            from: _wallTime(entry, entry.startDate),
-            to: _wallTime(entry, entry.endDate),
-            isAllDay: entry.isAllDay,
-          ),
+        if (entry.type.isOwn)
+          // Far from Korea, the phone may have it on another day.
+          if (_otherOf(entry) case final other
+              when !AppUtils.calendarDay(other.from).isAfter(day) &&
+                  !AppUtils.calendarDay(other.to).isBefore(day))
+            other,
     ];
     return onDay.isEmpty && !isAll ? null : onDay;
   };
+
+  static OtherPlan _otherOf(CalendarEntry entry) => (
+    title: entry.title,
+    from: _wallTime(entry, entry.startDate),
+    to: _wallTime(entry, entry.endDate),
+    isAllDay: entry.isAllDay,
+  );
 
   /// The phone tells the hours of its own time zone.
   static DateTime _wallTime(CalendarEntry entry, DateTime time) =>

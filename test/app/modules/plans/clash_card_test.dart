@@ -64,7 +64,7 @@ void main() {
       events: events,
       deviceEvents: [
         for (final MapEntry(key: day, value: (title, hours)) in onPhone.entries)
-          phoneEvent(title, DateTime(2026, 12, day), hours: hours),
+          phoneEvent(title, DateTime.utc(2026, 12, day), hours: hours),
       ],
     );
     await pumpDutyPage(
@@ -161,7 +161,7 @@ void main() {
         for (final day in [9, 16])
           phoneEvent(
             '필라테스',
-            DateTime(2026, 12, day),
+            DateTime.utc(2026, 12, day),
             hours: '19:00-20:00',
             series: 'pilates',
           ),
@@ -179,7 +179,7 @@ void main() {
       deviceEvents: [
         phoneEvent(
           '필라테스',
-          DateTime(2026, 12, 23),
+          DateTime.utc(2026, 12, 23),
           hours: '19:00-20:00',
           series: 'pilates',
         ),
@@ -286,18 +286,25 @@ void main() {
         page: const SizedBox.expand(),
       );
       final page = tester.element(find.byType(SizedBox).first);
-      unawaited(DutyDaySheet.show(page, dutyDate('2026-12-10')));
+      // Days and hours here are those of the phone, wherever it is.
+      final [dentist, bank] = [
+        for (final event in duty.calendar.data.deviceEvents)
+          CalendarEntry.forDeviceEvent(event),
+      ];
+      unawaited(DutyDaySheet.show(page, dentist.startDay));
       await tester.pumpAndSettle();
       expect(findText('이브닝 근무와 겹쳐요'), findsOneWidget);
       expect(
-        find.semantics.byLabel(RegExp('치과, 16:00 ~ 17:00, 이브닝 근무와 겹쳐요')),
+        find.semantics.byLabel(
+          RegExp(r'치과, \d\d:\d\d ~ \d\d:\d\d, 이브닝 근무와 겹쳐요'),
+        ),
         findsOne,
       );
       Navigator.of(page).pop();
       await tester.pumpAndSettle();
 
       // The sleep after a night, too, which the card leaves out.
-      unawaited(DutyDaySheet.show(page, dutyDate('2026-12-13')));
+      unawaited(DutyDaySheet.show(page, bank.startDay));
       await tester.pumpAndSettle();
       expect(findText('나이트 마치고 자는 시간이에요'), findsOneWidget);
       semantics.dispose();

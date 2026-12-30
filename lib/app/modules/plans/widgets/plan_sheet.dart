@@ -219,7 +219,10 @@ class _PlanSheetState extends State<PlanSheet> {
     if (month == null) return null;
     final data = month.data.value;
     return OwnDays.othersAmong(
-      month.entriesOn(day).where(_isAnother),
+      [
+        for (final entry in month.entries)
+          if (entry.type.isOwn && _isAnother(entry)) entry,
+      ]..sort(CalendarEntry.compareInDay),
       isAll:
           Get.find<AppSettingsService>().includeDeviceEvents.value &&
           _book.access.value == CalendarAccess.allowed &&

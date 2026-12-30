@@ -1,5 +1,6 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart';
 import 'package:duty_it/app/core/duty/duty_notes.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 
 /// Something in the phone's calendar, in December 2026 unless it says
 /// otherwise.
@@ -39,7 +40,9 @@ List<CalendarNote> notesOf(
 ];
 
 /// An event in the phone's calendar, all day long unless it has [hours] such
-/// as `07:00-15:00`. Those of one [series] are the same event again and again.
+/// as `07:00-15:00`, by the phone's clock. Of a [day] in UTC, as duties have
+/// it, they are by one in Korea, wherever the phone is. Those of one [series]
+/// are the same event again and again.
 Event phoneEvent(
   String title,
   DateTime day, {
@@ -52,7 +55,9 @@ Event phoneEvent(
 }) {
   DateTime at(DateTime day, String time) {
     final [hour, minute] = time.split(':').map(int.parse).toList();
-    return DateTime(day.year, day.month, day.day, hour, minute);
+    return day.isUtc
+        ? day.add(Duration(hours: hour, minutes: minute)).seoulInstant.toLocal()
+        : DateTime(day.year, day.month, day.day, hour, minute);
   }
 
   final last = to ?? day;

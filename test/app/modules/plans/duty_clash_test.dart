@@ -32,7 +32,7 @@ void main() {
 
   CalendarEntry phone(int day, String hours, {bool isForeign = false}) =>
       CalendarEntry.forDeviceEvent(
-        phoneEvent('치과', DateTime(2026, 12, day), hours: hours),
+        phoneEvent('치과', DateTime.utc(2026, 12, day), hours: hours),
         isForeign: isForeign,
       );
 
@@ -163,7 +163,7 @@ void main() {
       CalendarEntry pilates(int day) => CalendarEntry.forDeviceEvent(
         phoneEvent(
           '필라테스',
-          DateTime(2026, 12, day),
+          DateTime.utc(2026, 12, day),
           hours: '19:00-20:00',
           series: 'pilates',
         ),

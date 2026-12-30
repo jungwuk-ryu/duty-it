@@ -72,7 +72,7 @@ void main() {
   testWidgets('the phone’s appointments are looked at too', (tester) async {
     await open(DutyRole.nurse);
     duty.phoneCalendar.events = [
-      phoneEvent('치과', DateTime(2026, 12, 14), hours: '14:00-15:00'),
+      phoneEvent('치과', DateTime.utc(2026, 12, 14), hours: '14:00-15:00'),
     ];
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
     expect(findText('같은 시간에 ‘치과’가 있어요'), findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
     duty.phoneCalendar.events = [
       phoneEvent(
         '치과',
-        DateTime(2026, 12, 14),
+        DateTime.utc(2026, 12, 14),
         hours: '14:00-15:00',
         status: EventStatus.canceled,
       ),
@@ -107,8 +107,8 @@ void main() {
     await open(DutyRole.nurse);
     duty.phoneCalendar
       ..events = [
-        phoneEvent('간호 학술대회', DateTime(2026, 12, 14), hours: '10:00-17:00'),
-        phoneEvent('학회 가는 날', DateTime(2026, 12, 14), hours: '10:00-17:00'),
+        phoneEvent('간호 학술대회', DateTime.utc(2026, 12, 14), hours: '10:00-17:00'),
+        phoneEvent('학회 가는 날', DateTime.utc(2026, 12, 14), hours: '10:00-17:00'),
       ]
       ..registered['7'] = duty.phoneCalendar.events.last.eventId;
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
@@ -218,7 +218,7 @@ void main() {
     await open(DutyRole.nurse);
     final event = _event('2026-12-14 10:00', '2026-12-14 17:00');
     duty.phoneCalendar.events = [
-      phoneEvent('치과', DateTime(2026, 12, 14), hours: '14:00-15:00'),
+      phoneEvent('치과', DateTime.utc(2026, 12, 14), hours: '14:00-15:00'),
     ];
     expect(OwnDays.fitOf(event)?.kind, EventFitKind.free);
     expect(duty.phoneCalendar.checks, 0);
@@ -232,7 +232,7 @@ void main() {
       phoneEvent('이브닝', DateTime(2026, 12, 9), to: DateTime(2026, 12, 10)),
       phoneEvent('나이트', DateTime(2026, 12, 11)),
       phoneEvent('나이트', DateTime(2026, 12, 12)),
-      phoneEvent('은행', DateTime(2026, 12, 12), hours: '15:00-15:30'),
+      phoneEvent('은행', DateTime.utc(2026, 12, 12), hours: '15:00-15:30'),
     ];
     final others = await OwnDays.besides(
       _event('2026-12-12 10:00', '2026-12-12 12:00'),
