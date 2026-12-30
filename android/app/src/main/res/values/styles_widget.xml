@@ -69,6 +69,13 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <style name="DuitDuty.Name" parent="DuitWidget">
+        <item name="android:ellipsize">none</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:textSize">10dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
     <style name="DuitDuty.Note" parent="DuitWidget">
         <item name="android:textColor">@color/widget_muted</item>
         <item name="android:textSize">13dp</item>

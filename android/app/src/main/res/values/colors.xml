@@ -36,6 +36,26 @@
     <!-- Over a day gone by, or of another month. -->
     <color name="duty_veil">#99FFFFFF</color>
 
+    <!-- What stands under the duties, as the app's calendar has it: a fill, its ink, and text on it. -->
+    <color name="duty_application">#7442C8</color>
+    <color name="duty_application_ink">#7442C8</color>
+    <color name="duty_deadline">#FFE7E7</color>
+    <color name="duty_deadline_ink">#C63C33</color>
+    <color name="duty_deadline_text">#AE3831</color>
+    <color name="duty_event">#E1F0FF</color>
+    <color name="duty_event_ink">#395ADD</color>
+    <color name="duty_event_text">#3652C1</color>
+    <color name="duty_opening">#E2F5EA</color>
+    <color name="duty_opening_ink">#0E7C4B</color>
+    <color name="duty_opening_text">#116F45</color>
+    <color name="duty_neutral">#E7E7E7</color>
+    <color name="duty_neutral_ink">#74716F</color>
+    <color name="duty_neutral_text">#4B5563</color>
+    <color name="duty_shared">#0A765C</color>
+    <color name="duty_shared_faded">#660A765C</color>
+    <!-- Over a name of days gone by. -->
+    <color name="duty_name_veil">#47FFFFFF</color>
+
     <!-- Behind the page of a ringing alarm until it is drawn. -->
     <color name="wake_night">#0B1236</color>
 </resources>

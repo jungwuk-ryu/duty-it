@@ -45,6 +45,9 @@ internal class WidgetStore(private val directory: File) {
         /** Written by the app: the roster, and what to say of it when. */
         DUTY("duty"),
 
+        /** Written by the app: what stands under the duties. */
+        UNDER_DUTY("under_duty"),
+
         /** Written by the app: the days to come that friends have off as well. */
         TOGETHER("together"),
 
@@ -93,6 +96,7 @@ internal class WidgetStore(private val directory: File) {
 
     val schedule: Schedule? get() = Schedule.of(read(Name.SCHEDULE))
     val duty: DutyFile? get() = DutyFile.of(read(Name.DUTY))
+    val underDuties: UnderDuties get() = UnderDuties.of(read(Name.UNDER_DUTY))
     val together: TogetherFile? get() = TogetherFile.of(read(Name.TOGETHER))
     val settings: WidgetSettings? get() = WidgetSettings.of(read(Name.SETTINGS))
 

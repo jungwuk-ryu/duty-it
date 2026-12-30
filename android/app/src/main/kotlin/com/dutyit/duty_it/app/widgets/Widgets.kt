@@ -79,7 +79,9 @@ internal class Widgets(private val context: Context) {
     }
 
     private fun drawDuties(ids: List<Pair<Int, Pair<Int, Int>>>, roster: DutyFile?, now: Long) {
-        val views = DutyViews(context, roster, now, isTimely)
+        if (ids.isEmpty()) return
+        val hidesNames = store.settings?.hidesNames ?: true
+        val views = DutyViews(context, roster, store.underDuties, hidesNames, now, isTimely)
         for ((id, size) in ids) draw(id) { views.draw(id, store.dutyPage(id, now), it, size) }
     }
 

@@ -27,4 +27,22 @@
     <color name="duty_saturday">#7FA8FF</color>
     <color name="duty_button">#2C2C30</color>
     <color name="duty_veil">#991C1C1E</color>
+
+    <color name="duty_application">#6A45C2</color>
+    <color name="duty_application_ink">#A78BFA</color>
+    <color name="duty_deadline">#482C32</color>
+    <color name="duty_deadline_ink">#FF9286</color>
+    <color name="duty_deadline_text">#FDA197</color>
+    <color name="duty_event">#243A4C</color>
+    <color name="duty_event_ink">#A5B5FF</color>
+    <color name="duty_event_text">#B1BEFE</color>
+    <color name="duty_opening">#1F3A2C</color>
+    <color name="duty_opening_ink">#5CD49B</color>
+    <color name="duty_opening_text">#73D9A9</color>
+    <color name="duty_neutral">#303238</color>
+    <color name="duty_neutral_ink">#B5B1AE</color>
+    <color name="duty_neutral_text">#C3C8D2</color>
+    <color name="duty_shared">#4FD8B3</color>
+    <color name="duty_shared_faded">#664FD8B3</color>
+    <color name="duty_name_veil">#471C1C1E</color>
 </resources>

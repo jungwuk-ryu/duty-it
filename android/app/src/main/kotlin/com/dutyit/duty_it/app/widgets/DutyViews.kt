@@ -21,6 +21,9 @@ internal class DutyViews(
     context: Context,
     /** Null until the app has left one. */
     private val file: DutyFile?,
+    /** What stands under the duties where there are weeks of them. */
+    private val under: UnderDuties,
+    private val hidesNames: Boolean,
     private val now: Long,
     /** False on a phone that may not draw a widget again when its time has come. */
     private val isTimely: Boolean,
@@ -163,19 +166,32 @@ internal class DutyViews(
             val card = file?.card(now) ?: DutyCard.unopened
             return best(notices(MEDIUM, "내 근무", card.title, card.detail, card.link, WIDE), width, height)
         }
+        val under = if (isStrip) UnderDuties.Nothing else under(weeks.flatten())
         return views(R.layout.widget_duty_weeks).apply {
             setViewVisibility(R.id.header, visible(!isStrip))
             if (!isStrip) {
-                setTextViewText(R.id.title, file.weeksTitle(now, count))
-                setTextViewText(R.id.note, file.nextFree(now))
+                val title = file.weeksTitle(now, count)
+                setTextViewText(R.id.title, title)
+                val room = width - 40 - width(title, 15f, TypedValue.COMPLEX_UNIT_DIP)
+                setTextViewText(R.id.note, titleOf(under, room) ?: file.nextFree(now))
             }
             val namesDays = isStrip && height >= NAMED_HEIGHT
             weekdays(if (namesDays) weeks.single() else emptyList())
-            grid(
-                weeks, if (!isStrip) (height - 45) / count else height - (if (namesDays) 35 else 21), MEDIUM,
-            )
+            val rest = if (!isStrip) (height - 45) / count else height - (if (namesDays) 35 else 21)
+            grid(weeks, (width - 24) / 7f, rest, MEDIUM, under)
             opens(android.R.id.background, DutyFile.LINK, MEDIUM)
         }
+    }
+
+    /** What stands under the duties of these [days]: they get the room of what is not there. */
+    private fun under(days: List<DutyCell>): UnderDuties =
+        if (under.isOn(days.map { it.day })) under else UnderDuties.Nothing
+
+    /** Whose duties stand under mine, said in so much [room]. */
+    private fun titleOf(under: UnderDuties, room: Int): String? {
+        val friend = (under as? UnderDuties.Friend)?.friend ?: return null
+        val fits = !hidesNames && width(friend.title, 13f, TypedValue.COMPLEX_UNIT_DIP) <= room
+        return if (fits) friend.title else friend.plainTitle
     }
 
     private fun RemoteViews.weekdays(days: List<DutyCell>) {
@@ -207,7 +223,10 @@ internal class DutyViews(
             turns(R.id.next, id, month.offset, if (month.hasNext) 1 else 0)
             grid(
                 if (month.isEmpty) month.weeks.map { week -> week.map { it.copy(isFaded = true) } } else month.weeks,
-                (height - 85) / month.weeks.size, LARGE, isOpen = month.isEmpty,
+                (width - 26) / 7f, (height - 85) / month.weeks.size, LARGE,
+                // Its dates give way to the words in the middle of them.
+                if (month.isEmpty) UnderDuties.Nothing else under(month.weeks.flatten().filter { !it.isFaded }),
+                isMonth = true, isOpen = month.isEmpty,
             )
             setViewVisibility(R.id.empty, visible(month.isEmpty))
             setTextViewText(R.id.empty_title, "${month.title} 근무표가 아직 없어요")
@@ -222,39 +241,40 @@ internal class DutyViews(
         setOnClickPendingIntent(button, DutyMonthTurned.intent(context, id, button, offset + by))
     }
 
-    /** How large the parts of a day are, in weeks [height] dp high. */
-    private class Scale(height: Int) {
-        /** Before Android 12, heights are as the layouts have them. */
-        val isFree = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val date = if (!isFree || height < 50) 14f else if (height < 70) 16f else 19f
-        val dateText = if (date < 15) 11f else if (date < 17) 11.5f else 13f
-        val bar = if (isFree) (height * 0.43f).coerceIn(17f, 34f) else 20f
-
-        /** Sized so that "D", "교" and "D12" weigh the same. */
-        fun letter(text: String): Float {
-            val isHangul = text.any { it.code >= 0x1100 }
-            return bar * 0.6f * when (text.codePointCount(0, text.length)) {
-                1 -> if (isHangul) 0.875f else 1f
-                2 -> if (isHangul) 0.75f else 0.8125f
-                else -> if (isHangul) 0.625f else 0.6875f
-            }
-        }
-    }
-
-    /** With [isOpen], only the first and the last week show, and there is room between them. */
-    private fun RemoteViews.grid(weeks: List<List<DutyCell>>, height: Int, from: String, isOpen: Boolean = false) {
-        val scale = Scale(height)
+    /**
+     * Days [width] dp wide in weeks [height] dp high. In a month, only its own have names [under]
+     * them, not those beside it. With [isOpen], only the first and the last week show, and there is
+     * room between them.
+     */
+    private fun RemoteViews.grid(
+        weeks: List<List<DutyCell>>, width: Float, height: Int, from: String, under: UnderDuties,
+        isMonth: Boolean = false, isOpen: Boolean = false,
+    ) {
+        val room = DutyRoom(
+            height, isUnder = under != UnderDuties.Nothing,
+            isFree = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+        )
+        val lines = UnderDutiesViews(context, under, hidesNames, now)
         // The launcher draws this over the last one, days and all.
         removeAllViews(R.id.weeks)
         weeks.forEachIndexed { index, week ->
             val row = views(R.layout.widget_duty_week)
-            if (isOpen && index in 1 until weeks.lastIndex) row.setViewVisibility(R.id.week, View.INVISIBLE)
-            else week.forEach { row.addView(R.id.week, day(it, scale, from)) }
+            if (isOpen && index in 1 until weeks.lastIndex) {
+                row.setViewVisibility(R.id.week, View.INVISIBLE)
+            } else {
+                val own = week.indices.filter { !isMonth || !week[it].isFaded }
+                week.forEachIndexed { column, cell ->
+                    val more = if (column in own) under.spoken(cell.day, hidesNames) else ""
+                    row.addView(R.id.week, day(cell, room, more, from))
+                }
+                if (own.isNotEmpty()) lines.draw(row, week, own.first()..own.last(), room, width)
+            }
             addView(R.id.weeks, row)
         }
     }
 
-    private fun day(cell: DutyCell, scale: Scale, from: String): RemoteViews = views(
+    /** With [more] for a screen reader to say of what stands under it. */
+    private fun day(cell: DutyCell, room: DutyRoom, more: String, from: String): RemoteViews = views(
         when {
             cell.isToday -> R.layout.widget_duty_day_today
             cell.isRed -> R.layout.widget_duty_day_red
@@ -263,18 +283,19 @@ internal class DutyViews(
         },
     ).apply {
         setTextViewText(R.id.date, "${cell.number}")
-        setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, scale.dateText)
+        setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, room.dateText)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            setViewLayoutHeight(R.id.date, scale.date, TypedValue.COMPLEX_UNIT_DIP)
-            setViewLayoutHeight(R.id.bar, scale.bar, TypedValue.COMPLEX_UNIT_DIP)
+            setViewLayoutHeight(R.id.date, room.date, TypedValue.COMPLEX_UNIT_DIP)
+            setViewLayoutHeight(R.id.bar, room.bar, TypedValue.COMPLEX_UNIT_DIP)
         }
-        cell.duty?.let { addView(R.id.bar, bar(it, cell, scale)) }
+        if (room.lines > 0) setViewPadding(R.id.duty, 0, 0, 0, px(room.under))
+        cell.duty?.let { addView(R.id.bar, bar(it, cell, room)) }
         setViewVisibility(R.id.veil, visible(cell.isFaded))
         opens(R.id.duty_day, DutyFile.link(cell.day), from)
-        setContentDescription(R.id.duty_day, cell.spoken)
+        setContentDescription(R.id.duty_day, spoken(cell.spoken, more))
     }
 
-    private fun bar(duty: DutyDay, cell: DutyCell, scale: Scale): RemoteViews = views(
+    private fun bar(duty: DutyDay, cell: DutyCell, room: DutyRoom): RemoteViews = views(
         when (duty.kind) {
             DutyKind.DAY -> R.layout.widget_duty_bar_day
             DutyKind.EVENING -> R.layout.widget_duty_bar_evening
@@ -289,7 +310,7 @@ internal class DutyViews(
         fun side(joins: Boolean) = px(if (joins) -20f else 1.5f)
         setViewPadding(R.id.fill, side(cell.joinsPrevious), 0, side(cell.joinsNext), 0)
         setTextViewText(R.id.letter, duty.letter)
-        setTextViewTextSize(R.id.letter, TypedValue.COMPLEX_UNIT_DIP, scale.letter(duty.letter))
+        setTextViewTextSize(R.id.letter, TypedValue.COMPLEX_UNIT_DIP, room.letter(duty.letter))
     }
 
     companion object {
