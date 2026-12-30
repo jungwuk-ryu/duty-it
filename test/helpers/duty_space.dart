@@ -122,6 +122,9 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   ];
 
   @override
+  Future<bool> isGalaxy() async => false;
+
+  @override
   Future<Set<String>> hiddenCalendars() async => {
     for (final calendar in calendars)
       if (calendar.hidden) calendar.id,

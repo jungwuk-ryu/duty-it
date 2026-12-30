@@ -14,7 +14,10 @@ import 'package:get/get.dart';
 /// here by itself. It is there until the system lets us look, and goes for good
 /// once it was answered or sent away.
 class PhoneCalendarLine extends StatelessWidget {
-  const PhoneCalendarLine({super.key});
+  const PhoneCalendarLine({super.key, this.below = 0});
+
+  /// More room to what follows it, while it is there.
+  final double below;
 
   static bool get isDue =>
       Get.isRegistered<DutySpaceController>() &&
@@ -41,17 +44,20 @@ class PhoneCalendarLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(
     () => isDue
-        ? CalendarLine(
-            sign: Icon(
-              Icons.calendar_month_rounded,
-              size: 26,
-              color: context.colors.accent,
+        ? Padding(
+            padding: EdgeInsets.only(bottom: below),
+            child: CalendarLine(
+              sign: Icon(
+                Icons.calendar_month_rounded,
+                size: 26,
+                color: context.colors.accent,
+              ),
+              question: '내 일정이 안 보이나요?',
+              answer: '폰 캘린더 잇기',
+              onTap: _join,
+              closing: '다시 보지 않기',
+              onClose: Get.find<DutyStore>().hidePhoneOffer,
             ),
-            question: '내 일정이 안 보이나요?',
-            answer: '폰 캘린더 잇기',
-            onTap: _join,
-            closing: '다시 보지 않기',
-            onClose: Get.find<DutyStore>().hidePhoneOffer,
           )
         : const SizedBox(width: double.infinity),
   );

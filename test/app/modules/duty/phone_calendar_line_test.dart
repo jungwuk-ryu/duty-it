@@ -3,6 +3,7 @@ import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_invitation.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_months.dart';
+import 'package:duty_it/app/modules/settings/widgets/calendar_apps_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,18 @@ void main() {
     // The snack bar goes by itself.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('leads on to the calendars the phone does not have', (
+    tester,
+  ) async {
+    await open(tester, const DutyCalendarView());
+    await tester.tap(offer);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다른 캘린더 잇기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarAppsSheet), findsOneWidget);
+    expect(findText('폰 캘린더를 이었어요'), findsNothing);
   });
 
   testWidgets('takes a no for an answer', (tester) async {

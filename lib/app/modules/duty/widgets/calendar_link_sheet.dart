@@ -34,7 +34,7 @@ class CalendarLinkTile extends StatelessWidget {
       icon: Icons.sync_alt_rounded,
       title: '캘린더 연결',
       subtitle: Get.find<DutyStore>().phoneCalendarId.value == null
-          ? '근무를 폰 캘린더에서도 볼 수 있어요'
+          ? '다른 캘린더를 잇거나 근무를 내보내요'
           : '근무를 폰 캘린더에도 넣고 있어요',
       trailing: const SettingsChevron(),
       onTap: () => unawaited(CalendarLinkSheet.show(context)),

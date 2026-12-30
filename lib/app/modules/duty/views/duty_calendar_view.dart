@@ -429,7 +429,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         final offer = AppAnimatedSize(
           child: isWorkedOn
               ? const SizedBox(width: double.infinity)
-              : const PhoneCalendarLine(),
+              : const PhoneCalendarLine(below: 8),
         );
         final cards = [
           if (!isGuided) ...[
