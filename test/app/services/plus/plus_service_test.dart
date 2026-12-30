@@ -122,6 +122,27 @@ void main() {
     expect(service.itemSlots, 5);
   });
 
+  test('believes no answer from before a purchase', () async {
+    final service = await open();
+    await service.check();
+    final paying = MyPlus.fromValue(PlusLine.paying);
+    api.holdsBack = Completer();
+    final checking = service.check();
+    await pumpEventQueue();
+    // It is asked again, now that the server knows of it.
+    api.answers[PlusLine.minePath] = PlusLine.paying;
+    service
+      ..take('B', MyPlus.fromValue(PlusLine.free))
+      ..take('A', paying);
+    expect(service.mine.value, paying);
+    api.holdsBack!.complete();
+    api.holdsBack = null;
+    await checking;
+    expect(service.mine.value, paying);
+    service.take('B', MyPlus.fromValue(PlusLine.free));
+    expect(service.mine.value, paying);
+  });
+
   test('is not there where the server has nothing of it', () async {
     isOffered = false;
     final service = await open();

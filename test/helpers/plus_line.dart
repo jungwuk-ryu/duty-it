@@ -5,7 +5,8 @@ import 'package:get/get.dart';
 
 import 'duty_account.dart';
 
-/// The line to a server that knows what an account may use.
+/// The line to a server that knows what an account may use, and takes what was
+/// bought.
 class PlusLine extends GetxService implements ApiClient {
   PlusLine({this.uid = 'A'});
 
@@ -15,6 +16,7 @@ class PlusLine extends GetxService implements ApiClient {
 
   static const plansPath = '/v1/plus/plans';
   static const minePath = '/v1/plus';
+  static const purchasesPath = '/v1/plus/purchases';
 
   static const plans = {
     'free': {'itemSlots': 5, 'dailyQuestions': 30},
@@ -43,8 +45,18 @@ class PlusLine extends GetxService implements ApiClient {
   };
 
   /// By path; a number is the status of a failure.
-  final answers = <String, Object>{plansPath: plans, minePath: free};
+  final answers = <String, Object>{
+    plansPath: plans,
+    minePath: free,
+    purchasesPath: paying,
+  };
   final asked = <String>[];
+
+  /// What came with those that sent something.
+  final sent = <Map<String, Object?>>[];
+
+  /// What accounts have since they bought something.
+  final _bought = <String?, Object?>{};
   Completer<void>? holdsBack;
 
   @override
@@ -56,11 +68,15 @@ class PlusLine extends GetxService implements ApiClient {
     required T Function(Object? answer) read,
   }) async {
     asked.add(path);
-    final answer = answers[path];
+    if (body is Map<String, Object?>) sent.add(body);
+    final account = uid;
+    final answer = (path == minePath ? _bought[uid] : null) ?? answers[path];
     await holdsBack?.future;
-    return answer is int
-        ? FakeDutyApi.fail(answer)
-        : RequestSuccess(read(answer));
+    if (method != 'GET' && uid != account) return RequestFail(null);
+    if (answer is int) return FakeDutyApi.fail(answer);
+    if (answer is RequestFail) return answer;
+    if (path == purchasesPath) _bought[uid] = answer;
+    return RequestSuccess(read(answer));
   }
 
   @override

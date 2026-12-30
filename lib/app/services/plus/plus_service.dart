@@ -4,6 +4,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/plus/plus.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/server_answer.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,6 +20,7 @@ class PlusService extends GetxService with WidgetsBindingObserver {
     required this._isOffered,
     required this._currentUid,
     required this._authChanges,
+    this._onChange,
     this._now = DateTime.now,
   });
 
@@ -30,6 +32,10 @@ class PlusService extends GetxService with WidgetsBindingObserver {
       isOffered: () => Get.find<AuthService>().listsDevices,
       currentUid: () => auth.currentUser?.uid,
       authChanges: auth.authStateChanges().map((user) => user?.uid),
+      // It answers more often from now on, or not any more.
+      onChange: () => unawaited(
+        AssistantService.current?.refreshStatus(force: true) ?? Future.value(),
+      ),
     );
   }
 
@@ -43,6 +49,9 @@ class PlusService extends GetxService with WidgetsBindingObserver {
   final bool Function() _isOffered;
   final String? Function() _currentUid;
   final Stream<String?> _authChanges;
+
+  /// Is called when 듀잇 플러스 begins or ends for the account.
+  final void Function()? _onChange;
   final DateTime Function() _now;
 
   static const _key = 'local/plus';
@@ -55,12 +64,16 @@ class PlusService extends GetxService with WidgetsBindingObserver {
   /// the server has not said.
   final mine = Rxn<MyPlus>();
 
-  final _uid = RxnString();
+  /// Whom [mine] is about. Null for a guest.
+  final account = RxnString();
   DateTime? _askedAt;
+
+  /// Counts what was taken over, which an answer from before knows nothing of.
+  int _taken = 0;
   Future<void>? _running;
   StreamSubscription<String?>? _authSubscription;
 
-  bool get isSignedIn => _uid.value != null;
+  bool get isSignedIn => account.value != null;
 
   /// How many items of one's own there is room for; null while nobody knows.
   int? get itemSlots =>
@@ -70,7 +83,7 @@ class PlusService extends GetxService with WidgetsBindingObserver {
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    _uid.value = _currentUid();
+    account.value = _currentUid();
     _recall();
     _authSubscription = _authChanges.listen((_) => _checkAccount());
   }
@@ -101,9 +114,10 @@ class PlusService extends GetxService with WidgetsBindingObserver {
 
   void _checkAccount() {
     final uid = _currentUid();
-    if (isClosed || uid == _uid.value) return;
-    _uid.value = uid;
+    if (isClosed || uid == account.value) return;
+    // First, so that nobody who follows the account finds what another had.
     mine.value = null;
+    account.value = uid;
     unawaited(check());
   }
 
@@ -112,7 +126,7 @@ class PlusService extends GetxService with WidgetsBindingObserver {
       final kept = _box.read<Map<String, dynamic>>(_key);
       if (kept == null) return;
       plans.value = PlusPlans.fromValue(kept['plans'] as Map<String, dynamic>);
-      if (kept['owner'] != _uid.value) return;
+      if (kept['owner'] != account.value) return;
       if (kept['mine'] case final Map<String, dynamic> value) {
         mine.value = MyPlus.fromValue(value);
       }
@@ -128,11 +142,25 @@ class PlusService extends GetxService with WidgetsBindingObserver {
               ? _box.remove(_key)
               : _box.write(_key, {
                   'plans': plans.toValue(),
-                  'owner': _uid.value,
+                  'owner': account.value,
                   'mine': mine.value?.toValue(),
                 }))
           .catchError((_) {}),
     );
+  }
+
+  /// Takes over what the server said of [uid] besides, as after a purchase.
+  void take(String uid, MyPlus value) {
+    if (isClosed || uid != account.value) return;
+    _taken++;
+    _put(value);
+    _keep();
+  }
+
+  void _put(MyPlus value) {
+    final before = mine.value?.isPlus ?? false;
+    mine.value = value;
+    if (value.isPlus != before) _onChange?.call();
   }
 
   /// Asks the server how it stands now. Calls made meanwhile share the answer.
@@ -141,7 +169,8 @@ class PlusService extends GetxService with WidgetsBindingObserver {
 
   Future<void> _check() async {
     while (!isClosed && _isOffered()) {
-      final uid = _uid.value;
+      final uid = account.value;
+      final taken = _taken;
       final (offer, own) = await (
         _api.ask(
           'GET',
@@ -157,12 +186,12 @@ class PlusService extends GetxService with WidgetsBindingObserver {
               ),
       ).wait;
       if (isClosed) return;
-      if (uid != _uid.value) continue;
+      if (uid != account.value || taken != _taken) continue;
       switch (offer) {
         case RequestSuccess(:final data):
           _askedAt = _now();
           plans.value = data;
-          if (own case RequestSuccess(:final data)) mine.value = data;
+          if (own case RequestSuccess(:final data)) _put(data);
           _keep();
         // An older server knows of no such page.
         case RequestFail(response: final response?)
