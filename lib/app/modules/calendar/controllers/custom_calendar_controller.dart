@@ -219,12 +219,14 @@ class CustomCalendarController {
         CalendarEntry.forPlan(id, plan),
   ];
 
-  void _rebuild() {
-    final loaded = data.value;
-    _look =
-        _lookAt?.call(loaded?.deviceEvents ?? const []) ?? const PhoneLook();
-    final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
-    final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
+  /// What there is without loading from [first] to [last], and what was
+  /// [loaded] for them, as far as its layer is turned on.
+  static List<CalendarEntry> entriesBetween(
+    DateTime first,
+    DateTime last, {
+    CalendarMonthData? loaded,
+    PhoneLook look = const PhoneLook(),
+  }) {
     final known = [
       for (final entry in knownEntries())
         if (!entry.startDay.isAfter(last) && !entry.endDay.isBefore(first))
@@ -236,18 +238,27 @@ class CustomCalendarController {
         if (entry.application case (:final posting, step: null, place: _))
           posting,
     };
-    final all = [
+    return [
       ...known,
       if (loaded != null)
-        for (final entry in _calendar.entriesFor(
+        for (final entry in Get.find<CalendarViewController>().entriesFor(
           loaded,
-          foreign: _look.foreign,
+          foreign: look.foreign,
         ))
-          if (!_look.repeated.contains(entry.deviceEventId) &&
+          if (!look.repeated.contains(entry.deviceEventId) &&
               !(entry.type == CalendarEntryType.jobDeadline &&
                   deadlines.contains(entry.job?.id)))
             entry,
     ];
+  }
+
+  void _rebuild() {
+    final loaded = data.value;
+    _look =
+        _lookAt?.call(loaded?.deviceEvents ?? const []) ?? const PhoneLook();
+    final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
+    final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
+    final all = entriesBetween(first, last, loaded: loaded, look: _look);
     final days = <DateTime, List<CalendarEntry>>{};
     for (final entry in all) {
       var day = entry.startDay.isBefore(first) ? first : entry.startDay;
