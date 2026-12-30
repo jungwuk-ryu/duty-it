@@ -1,0 +1,118 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "ko",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "D5170F10",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "1100",
+      "familyShareable" : false,
+      "internalID" : "D5170F20",
+      "localizations" : [
+        {
+          "description" : "달마다 이어지지 않는 상품",
+          "displayName" : "한 번 사는 것",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "duit_once",
+      "referenceName" : "한 번 사는 것",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "ko",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "KOR",
+    "_storeKitErrors" : [
+
+    ],
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21700001",
+      "localizations" : [
+
+      ],
+      "name" : "듀잇 플러스",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2200",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "D5170F11",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "내 소품 칸과 듀잇 AI 질문을 더 써요",
+              "displayName" : "듀잇 플러스",
+              "locale" : "ko"
+            }
+          ],
+          "productID" : "duit_plus_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "듀잇 플러스",
+          "subscriptionGroupID" : "21700001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "22000",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "D5170F12",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "해마다 이어지는 상품",
+              "displayName" : "듀잇 플러스 1년",
+              "locale" : "ko"
+            }
+          ],
+          "productID" : "duit_plus_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "듀잇 플러스 1년",
+          "subscriptionGroupID" : "21700001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
