@@ -1,12 +1,11 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:flutter/material.dart';
 
-/// One thing about the diary in a line, with what to do about it at the end.
-class DiaryLine extends StatelessWidget {
-  const DiaryLine({
+/// One thing in a line behind its mark, with what to do about it at the end.
+class MarkedLine extends StatelessWidget {
+  const MarkedLine({
     super.key,
     required this.mark,
     required this.text,
@@ -77,15 +76,4 @@ class DiaryLine extends StatelessWidget {
           )
         : line;
   }
-}
-
-/// Between two such lines of a card.
-class DiaryDivider extends StatelessWidget {
-  const DiaryDivider({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 16),
-    child: RecordDivider(space: 0),
-  );
 }

@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -31,7 +31,7 @@ class DiaryLockRow extends StatelessWidget {
     if (lock.isLocked) {
       return Padding(
         padding: _padding,
-        child: DiaryLine(
+        child: MarkedLine(
           mark: const IconTile(Icons.lock_outline_rounded),
           title: '일지가 잠겨 있어요',
           text: way == null ? '' : '${way.by} 열려요',
@@ -46,7 +46,7 @@ class DiaryLockRow extends StatelessWidget {
     if (way == null) {
       return const Padding(
         padding: _padding,
-        child: DiaryLine(
+        child: MarkedLine(
           mark: IconTile(Icons.lock_open_rounded),
           title: '누구나 열 수 있어요',
           text: '기기에 화면 잠금을 정하면 일지도 잠겨요',
@@ -62,7 +62,7 @@ class DiaryLockRow extends StatelessWidget {
           onTap: () => unawaited(_turn()),
           child: Padding(
             padding: _padding,
-            child: DiaryLine(
+            child: MarkedLine(
               mark: IconTile(
                 isOn ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
               ),

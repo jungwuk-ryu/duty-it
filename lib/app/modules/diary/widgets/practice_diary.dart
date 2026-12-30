@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_divider.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_lock_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_shelf.dart';
@@ -20,6 +20,7 @@ import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -122,7 +123,7 @@ class _Day extends StatelessWidget {
     final page = this.page;
     final date = DutyWords.dateWithWeekday(at.day);
     final action = page == null ? '쓰기' : '펼쳐 보기';
-    return DiaryLine(
+    return MarkedLine(
       mark: const IconTile(Icons.edit_outlined),
       title: switch (page) {
         _ when !isToday => date,

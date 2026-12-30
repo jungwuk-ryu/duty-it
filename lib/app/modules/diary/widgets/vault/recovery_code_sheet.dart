@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/diary/recovery_code.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/recovery_card.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/secret_field.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/vault_words.dart';
@@ -15,6 +14,7 @@ import 'package:duty_it/app/services/pictures/photo_album.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -184,13 +184,13 @@ class _RecoveryCodeSheetState extends State<RecoveryCodeSheet> {
         children: [
           WhileInSight(child: RecoveryCard(widget.code, madeOn: _madeOn)),
           const SizedBox(height: 18),
-          const DiaryLine(
+          const MarkedLine(
             mark: IconTile(Icons.person_outline_rounded),
             title: '내 계정에서만 통해요',
             text: '코드를 주운 사람이 있어도 내 계정으로 로그인해야 써요',
           ),
           const SizedBox(height: 12),
-          const DiaryLine(
+          const MarkedLine(
             mark: IconTile(Icons.key_outlined),
             title: '둘 다 잃으면 아무도 못 열어요',
             text: '듀잇은 비밀번호도 이 코드도 갖고 있지 않아요',

@@ -4,7 +4,6 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/diary/recovery_code.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/recovery_entry_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/vault_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
@@ -12,6 +11,7 @@ import 'package:duty_it/app/services/auth/signed_in_device.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -100,7 +100,7 @@ class _ForgottenSheetState extends State<ForgottenSheet> {
     children: [
       const SizedBox(height: 6),
       if (_open case [final device, ...]) ...[
-        DiaryLine(
+        MarkedLine(
           mark: IconTile(
             device.isTablet ? Icons.tablet_rounded : Icons.smartphone_rounded,
           ),

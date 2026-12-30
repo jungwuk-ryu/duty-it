@@ -4,13 +4,13 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -55,7 +55,7 @@ class DiaryDaySection extends StatelessWidget {
               ),
             ),
             WhileInSight(
-              child: DiaryLine(
+              child: MarkedLine(
                 mark: isLocked
                     ? const MoodMark(null, size: 32, icon: Icons.lock_rounded)
                     : MoodMark(page?.mood, size: 32),

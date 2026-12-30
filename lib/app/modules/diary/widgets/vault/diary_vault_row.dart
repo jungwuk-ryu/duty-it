@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/vault_settings_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -74,7 +74,7 @@ class DiaryVaultRow extends StatelessWidget {
     };
     return Padding(
       padding: _padding,
-      child: DiaryLine(
+      child: MarkedLine(
         mark: _Lock(isOpen: status == DiaryVaultStatus.open),
         title: title,
         text: text,

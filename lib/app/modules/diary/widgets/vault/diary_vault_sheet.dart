@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/diary/widgets/diary_line.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/new_password.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/open_diary.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/recovery_code_sheet.dart';
@@ -13,6 +12,7 @@ import 'package:duty_it/app/services/diary/diary_lock.dart';
 import 'package:duty_it/app/services/diary/diary_vault.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
+import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -131,19 +131,19 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
       onApply: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
       children: const [
         SizedBox(height: 6),
-        DiaryLine(
+        MarkedLine(
           mark: IconTile(Icons.lock_outline_rounded),
           title: '듀잇도 못 읽어요',
           text: '내 비밀번호로 잠근 다음에만 보내요',
         ),
         SizedBox(height: 14),
-        DiaryLine(
+        MarkedLine(
           mark: IconTile(Icons.devices_rounded),
           title: '다른 기기에서도 그대로',
           text: '비밀번호 하나로 모든 일지가 열려요',
         ),
         SizedBox(height: 14),
-        DiaryLine(
+        MarkedLine(
           mark: IconTile(Icons.undo_rounded),
           title: '언제든 그만둬요',
           text: '계정에서 지우고 이 기기에만 둬요',
