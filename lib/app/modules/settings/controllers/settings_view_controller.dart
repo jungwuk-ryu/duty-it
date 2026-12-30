@@ -61,8 +61,12 @@ class SettingsViewController extends GetxController {
   /// Those there is something to show on.
   String get homeWidgetNames => [
     for (final kind in HomeWidgetKind.values)
-      if (kind != HomeWidgetKind.duty ||
-          (HomeWidgetService.current?.hasDuties ?? false))
+      if (switch (kind) {
+        HomeWidgetKind.duty => HomeWidgetService.current?.hasDuties ?? false,
+        HomeWidgetKind.together =>
+          HomeWidgetService.current?.hasFriends ?? false,
+        HomeWidgetKind.schedule || HomeWidgetKind.newJobs => true,
+      })
         kind.displayName,
   ].join(', ');
 

@@ -1,8 +1,12 @@
 import 'dart:convert';
 
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/together_widget_preview.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/settings/controllers/settings_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_together.dart';
@@ -15,6 +19,7 @@ import '../../../helpers/duty_space.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 import '../../../helpers/friend_space.dart';
 import '../../../helpers/memory_box.dart';
+import '../../../helpers/shown_text.dart';
 
 const _channel = MethodChannel('test/together_widgets');
 
@@ -156,6 +161,7 @@ void main() {
     expect(saved(), isEmpty);
     expect(duty.store.hasDuties, isTrue);
     expect(service.hasFriends, isFalse);
+    expect(SettingsViewController().homeWidgetNames, '내 근무, 내 일정, 새 공고');
     closeDutySpace();
   });
 
@@ -168,6 +174,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(space.duty.tabs.opened.last, MainViewController.dutyFriends);
     expect(space.duty.space.friends.scope.value, FriendScope.everyone);
+    await closeFriends(tester);
+  });
+
+  start('has its place among the widgets', (tester) async {
+    space.duty.store.saveSettings(
+      const DutySpaceSettings(role: DutyRole.nurse),
+    );
+    expect(
+      SettingsViewController().homeWidgetNames,
+      '내 근무, 같이 쉬는 날, 내 일정, 새 공고',
+    );
+    await pumpDutyPage(
+      tester,
+      const HomeWidgetSettingsView(),
+      size: const Size(390, 2200),
+    );
+    Finder shown(String text) => find.descendant(
+      of: find.byType(TogetherWidgetPreview),
+      matching: findText(text),
+    );
+    expect(shown('9'), findsOneWidget);
+    expect(shown('내일 · 수요일'), findsOneWidget);
+    expect(shown('김서연님과 같이 쉬어요'), findsOneWidget);
+
+    service.hidesNames.value = true;
+    await tester.pump();
+    expect(shown('김서연님과 같이 쉬어요'), findsNothing);
+    expect(shown('친구와 같이 쉬어요'), findsOneWidget);
     await closeFriends(tester);
   });
 }

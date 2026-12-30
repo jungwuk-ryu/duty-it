@@ -31,6 +31,18 @@ class HomeWidgetSettingsView extends StatelessWidget {
           _DutyWidgetCard(service: service),
           const SizedBox(height: 20),
         ],
+        if (service.hasFriends) ...[
+          _WidgetCard(
+            offer: const HomeWidgetOffer(HomeWidgetKind.together),
+            description: [
+              '친구와 다음에 언제 같이 쉬는지 보여요.',
+              if (defaultTargetPlatform == TargetPlatform.iOS)
+                '잠금 화면에도 놓을 수 있어요.',
+            ].join(' '),
+            service: service,
+          ),
+          const SizedBox(height: 20),
+        ],
         _WidgetCard(
           offer: const HomeWidgetOffer(HomeWidgetKind.schedule),
           description: '북마크한 행사와 공고가 며칠 남았는지 보여요.',
@@ -54,7 +66,9 @@ class HomeWidgetSettingsView extends StatelessWidget {
               () => SettingsToggleTile(
                 icon: Icons.visibility_off_outlined,
                 title: '이름 가리기',
-                subtitle: '병원과 행사 이름을 빼고 날짜만 보여요',
+                subtitle: service.hasFriends
+                    ? '병원과 행사, 친구 이름을 빼고 날짜만 보여요'
+                    : '병원과 행사 이름을 빼고 날짜만 보여요',
                 checked: service.hidesNames.value,
                 onToggle: () =>
                     service.setHidesNames(!service.hidesNames.value),
