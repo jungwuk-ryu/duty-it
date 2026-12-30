@@ -257,8 +257,8 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   final _calendarKey = GlobalKey();
 
   /// Between the bar on top, which blurs what is right under it, and the name
-  /// of the month.
-  static const _air = 14.0;
+  /// of the month. With any more the card over the month would show.
+  static const _air = _cardBottom;
 
   ScrollController get _calendarsPage => _hasColumn ? _calendarScroll : _scroll;
 
