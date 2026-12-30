@@ -122,6 +122,10 @@ class DutySpaceController extends GetxController {
   final _strokes = <Map<DateTime, String?>>[].obs;
   Map<DateTime, String?>? _stroke;
 
+  /// The days the finger has passed over in this stroke, on its way to where
+  /// it is.
+  final _sweep = <DateTime>[];
+
   /// More than anyone takes back one at a time.
   static const _maxStrokes = 60;
 
@@ -154,8 +158,27 @@ class DutySpaceController extends GetxController {
   }
 
   /// A day the finger passes over. Everything until [endStroke] is taken back
-  /// at once.
-  void sweepOver(DateTime day) => _put(day, brush.value);
+  /// at once. A finger that goes back the way it came has thought better of
+  /// it: what lies behind it then is as it was before.
+  void sweepOver(DateTime day) {
+    final at = _sweep.indexOf(day);
+    if (at == -1) {
+      _sweep.add(day);
+      _put(day, brush.value);
+    } else {
+      _leave(_sweep.sublist(at + 1));
+      _sweep.length = at + 1;
+    }
+  }
+
+  void _leave(List<DateTime> days) {
+    final stroke = _stroke;
+    if (stroke == null) return;
+    final changed = days.where(stroke.containsKey).toList();
+    if (changed.isEmpty) return;
+    HapticFeedback.selectionClick();
+    _store.setDuties({for (final day in changed) day: stroke.remove(day)});
+  }
 
   void _put(DateTime day, String? typeId) {
     final before = _store.setDuties({day: typeId});
@@ -170,6 +193,7 @@ class DutySpaceController extends GetxController {
   void endStroke() {
     final stroke = _stroke;
     _stroke = null;
+    _sweep.clear();
     if (stroke == null || stroke.isEmpty) return;
     _strokes.add(stroke);
     if (_strokes.length > _maxStrokes) _strokes.removeAt(0);

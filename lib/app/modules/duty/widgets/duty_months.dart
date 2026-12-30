@@ -454,7 +454,7 @@ bool _isIn(DateTime month, DateTime day) =>
     day.year == month.year && day.month == month.month;
 
 /// Turns touches on the month into strokes: every day the finger passes over
-/// takes the duty of the brush.
+/// takes the duty of the brush, and gives it back as the finger returns.
 class _DutyBrush extends StatefulWidget {
   const _DutyBrush({
     required this.month,

@@ -32,7 +32,7 @@ void main() {
     test('takes a whole stroke back at once', () async {
       final duty = await DutySpaceFixture.open(ids: 'D D D');
       final space = duty.space..startPainting(brush: 'O');
-      for (final d in [2, 3, 4, 3]) {
+      for (final d in [2, 3, 4]) {
         space.sweepOver(day(d));
       }
       space.endStroke();
@@ -50,6 +50,69 @@ void main() {
       expect(space.canUndo, isFalse);
       space.undo();
       expect(duty.dutyOn('2026-12-01'), 'D');
+    });
+
+    test('goes back with the finger that goes back', () async {
+      final duty = await DutySpaceFixture.open(ids: 'D E N O');
+      final space = duty.space..startPainting(brush: 'E');
+      List<String?> days() => [
+        for (var d = 1; d <= 6; d++) duty.dutyOn('2026-12-0$d'),
+      ];
+      void sweep(List<int> over) {
+        for (final d in over) {
+          space.sweepOver(day(d));
+        }
+      }
+
+      // Each day is as it was before, not merely empty.
+      sweep([1, 2, 3, 4, 5, 6, 5, 4]);
+      expect(days(), ['E', 'E', 'E', 'E', null, null]);
+      sweep([3, 2]);
+      expect(days(), ['E', 'E', 'N', 'O', null, null]);
+      // And on again, from where the finger turned.
+      sweep([3, 4]);
+      expect(days(), ['E', 'E', 'E', 'E', null, null]);
+      // A finger that is quick, or not quite on the line, skips a day.
+      sweep([1]);
+      expect(days(), ['E', 'E', 'N', 'O', null, null]);
+
+      space.endStroke();
+      expect(space.canUndo, isTrue);
+      space.undo();
+      expect(days(), ['D', 'E', 'N', 'O', null, null]);
+    });
+
+    test('nothing is left to take back of a stroke that went back', () async {
+      final duty = await DutySpaceFixture.open(ids: 'D');
+      final space = duty.space..startPainting(brush: 'D');
+      for (final d in [1, 2, 3, 2, 1]) {
+        space.sweepOver(day(d));
+      }
+      space.endStroke();
+      expect(duty.dutyOn('2026-12-02'), isNull);
+      expect(space.canUndo, isFalse);
+
+      // The next stroke knows nothing of the way this one went.
+      for (final d in [3, 2, 1]) {
+        space.sweepOver(day(d));
+      }
+      space.endStroke();
+      expect(duty.dutyOn('2026-12-03'), 'D');
+      expect(duty.dutyOn('2026-12-02'), 'D');
+    });
+
+    test('what was rubbed out comes back with the finger', () async {
+      final duty = await DutySpaceFixture.open(ids: 'D E N');
+      final space = duty.space..startPainting();
+      space.brush.value = null;
+      for (final d in [1, 2, 3, 2]) {
+        space.sweepOver(day(d));
+      }
+      space.endStroke();
+      expect(
+        [for (var d = 1; d <= 3; d++) duty.dutyOn('2026-12-0$d')],
+        [null, null, 'N'],
+      );
     });
 
     test('a stroke over what is there already is no stroke', () async {

@@ -209,6 +209,36 @@ void main() {
     expect(metrics(tester).lines, 1);
   });
 
+  testWidgets('a finger that goes back takes its duties with it', (
+    tester,
+  ) async {
+    await pumpDutyPage(tester, const DutyCalendarView());
+    duty.space.startPainting(brush: 'N');
+    await tester.pumpAndSettle();
+    String days() =>
+        [for (var d = 13; d <= 19; d++) duty.dutyOn('2026-12-$d') ?? '-']
+            .join();
+    final before = days();
+    Offset at(int day) => tester.getCenter(cell('12월 $day일'));
+
+    final finger = await tester.startGesture(at(13));
+    await finger.moveTo(at(19));
+    await tester.pump();
+    expect(days(), 'NNNNNNN');
+    felt.clear();
+    await finger.moveTo(at(14));
+    await tester.pump();
+    expect(days(), 'NN${before.substring(2)}');
+    // It is felt, as the way there is.
+    expect(felt, isNotEmpty);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(days(), 'NN${before.substring(2)}');
+
+    duty.space.undo();
+    expect(days(), before);
+  });
+
   testWidgets('leaves the days alone while they are decorated', (tester) async {
     duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
     await pumpDutyPage(tester, const DutyCalendarView());
