@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:synchronized/synchronized.dart';
 
 class CalendarSaveResult {
@@ -62,6 +63,17 @@ class CalendarService extends GetxService {
         CalendarAccess.unasked,
       _ => CalendarAccess.refused,
     };
+  }
+
+  /// Whether asking comes to nothing, so that only the settings can change it.
+  /// An Android that was never asked says so too: there it only counts once a
+  /// request was turned down.
+  Future<bool> isRefusedForGood() async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return await access() == CalendarAccess.refused;
+    }
+    return !await checkPermission() &&
+        !await Permission.calendarFullAccess.shouldShowRequestRationale;
   }
 
   Future<bool> requestPermission() async {

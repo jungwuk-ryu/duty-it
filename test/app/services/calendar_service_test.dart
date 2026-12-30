@@ -6,6 +6,8 @@ import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -152,6 +154,53 @@ void main() {
       expect(await restored.initStorage, isTrue);
       expect(restored.read('42'), 'siri-42');
     });
+  });
+
+  group('a no', () {
+    const permissions = MethodChannel(
+      'flutter.baseflow.com/permissions/methods',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(permissions, null);
+    });
+
+    for (final (status, isForGood) in const [
+      (CalendarPermissionStatus.granted, false),
+      (CalendarPermissionStatus.notDetermined, false),
+      (CalendarPermissionStatus.denied, true),
+    ]) {
+      test('to an iPhone at ${status.name} is one for good: $isForGood', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final phone = FakeDeviceCalendar()..permission = status;
+        expect(
+          CalendarService(plugin: phone).isRefusedForGood(),
+          completion(isForGood),
+        );
+      });
+    }
+
+    for (final (status, asksAgain, isForGood) in const [
+      (CalendarPermissionStatus.granted, false, false),
+      (CalendarPermissionStatus.denied, true, false),
+      (CalendarPermissionStatus.denied, false, true),
+    ]) {
+      test('to an Android at ${status.name} that asks '
+          '${asksAgain ? 'again' : 'no more'} is one for good: $isForGood', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        messenger.setMockMethodCallHandler(
+          permissions,
+          (call) async => asksAgain,
+        );
+        final phone = FakeDeviceCalendar()..permission = status;
+        expect(
+          CalendarService(plugin: phone).isRefusedForGood(),
+          completion(isForGood),
+        );
+      });
+    }
   });
 
   test('service methods can read storage immediately after registration', () {

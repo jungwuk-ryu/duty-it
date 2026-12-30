@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/duty/duty_setup.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
+import 'package:duty_it/app/modules/duty/widgets/calendar_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/month_cards.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -96,6 +97,7 @@ void main() {
     String ids = '$_november$_december',
     bool isAble = true,
     bool readsCalendar = false,
+    bool offersCalendar = false,
     List<String> friends = const [],
     bool isSignedIn = true,
     DutySetup setup = const DutySetup(),
@@ -113,6 +115,7 @@ void main() {
       duty = await DutySpaceFixture.open(ids: '');
     }
     duty.phoneCalendar.isAllowed = readsCalendar;
+    if (!offersCalendar) duty.store.hidePhoneOffer();
     duty.store
       ..saveSettings(const DutySpaceSettings(role: DutyRole.nurse))
       ..saveTiming(commuteMinutes: 40, prepareMinutes: 60, earlyMinutes: 0)
@@ -268,7 +271,20 @@ void main() {
       await open(tester, setup: before);
       duty.phoneCalendar.willAllow = false;
       await press(tester, '잇기');
+      expect(openedSettings, 0);
+      expectStep('약속도 같이 보기', done: 1);
+      // The system does not ask a second time.
+      await press(tester, '잇기');
       expect(openedSettings, 1);
+    });
+
+    setting('is not offered twice on one page', (tester) async {
+      await open(tester, setup: before, offersCalendar: true);
+      expect(find.byType(CalendarLine), findsOneWidget);
+      expect(findText('약속도 같이 보기'), findsNothing);
+      await tester.tap(find.byTooltip('다시 보지 않기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarLine), findsNothing);
       expectStep('약속도 같이 보기', done: 1);
     });
 

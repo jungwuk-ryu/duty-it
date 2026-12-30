@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -23,6 +24,11 @@ class DeviceCalendarSwitch {
   bool get isKnown =>
       !_settings.includeDeviceEvents.value || _access.value != null;
 
+  /// Nobody turned it off, and yet it does not show: the system was never
+  /// asked, or said no.
+  bool get isMissing =>
+      !kIsWeb && _settings.includeDeviceEvents.value && _access.value == false;
+
   /// Whether what is in the calendar [id] shows, where the phone's do at all.
   bool shows(String id) => !_settings.hiddenDeviceCalendars.value.contains(id);
 
@@ -36,24 +42,32 @@ class DeviceCalendarSwitch {
           ];
   }
 
-  Future<void> toggle() async {
-    if (_closed || _requesting) return;
+  /// Says whether it came to an answer, whichever that was.
+  Future<bool> toggle() async {
+    if (_closed || _requesting) return false;
     _revision++;
     final setting = _settings.includeDeviceEvents;
     if (isOn) {
       setting.value = false;
-      return;
+      return true;
     }
 
     _requesting = true;
     try {
-      final allowed = await Get.find<CalendarService>().requestPermission();
+      final calendars = Get.find<CalendarService>();
+      final wasRefused = await calendars.isRefusedForGood();
+      final allowed = await calendars.requestPermission();
       // Another account may have signed in while the system was asking.
-      if (_closed || !identical(setting, _settings.includeDeviceEvents)) return;
+      if (_closed || !identical(setting, _settings.includeDeviceEvents)) {
+        return false;
+      }
       _access.value = allowed;
       if (!allowed) {
-        await openAppSettings();
-        return;
+        // Whoever has just said no is not sent there to say it again.
+        if (wasRefused && await calendars.isRefusedForGood()) {
+          await openAppSettings();
+        }
+        return true;
       }
       if (setting.value) {
         // Calendar access was restored without a change of preference.
@@ -61,8 +75,10 @@ class DeviceCalendarSwitch {
       } else {
         setting.value = true;
       }
+      return true;
     } catch (_) {
       if (!_closed) AppUtils.showSnackBar('캘린더 권한을 확인하지 못했어요');
+      return false;
     } finally {
       _requesting = false;
     }

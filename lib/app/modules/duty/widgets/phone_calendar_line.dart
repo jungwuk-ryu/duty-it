@@ -1,0 +1,48 @@
+import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/calendar_line.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+/// Offers to show what is in the phone's calendar, which most expect to see
+/// here by itself. It is there until the system lets us look, and goes for good
+/// once it was answered or sent away.
+class PhoneCalendarLine extends StatelessWidget {
+  const PhoneCalendarLine({super.key});
+
+  static bool get isDue =>
+      Get.isRegistered<DutySpaceController>() &&
+      Get.find<DutySpaceController>().deviceCalendar.isMissing &&
+      !Get.find<DutyStore>().hidesPhoneOffer.value;
+
+  static Future<void> _join() async {
+    final calendar = Get.find<DutySpaceController>().deviceCalendar;
+    if (!await calendar.toggle()) return;
+    if (calendar.isMissing) {
+      // A no is not asked about again.
+      Get.find<DutyStore>().hidePhoneOffer();
+    } else {
+      AppUtils.showSnackBar('폰 캘린더를 이었어요');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => isDue
+        ? CalendarLine(
+            sign: Icon(
+              Icons.calendar_month_rounded,
+              size: 26,
+              color: context.colors.accent,
+            ),
+            question: '내 일정이 안 보이나요?',
+            answer: '폰 캘린더 잇기',
+            onTap: _join,
+            closing: '다시 보지 않기',
+            onClose: Get.find<DutyStore>().hidePhoneOffer,
+          )
+        : const SizedBox(width: double.infinity),
+  );
+}

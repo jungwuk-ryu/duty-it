@@ -2,10 +2,11 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
-import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/duty/widgets/calendar_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/phone_calendar_line.dart';
 import 'package:duty_it/app/modules/plans/own_days.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
@@ -35,7 +36,7 @@ class DutyInvitation extends StatelessWidget {
       final askedIn = store.askedStudentIn.value;
       return AppAnimatedSize(
         child: switch (store.settings.value.role) {
-          null when !store.hidesInvitation.value => _Line(
+          null when !store.hidesInvitation.value => CalendarLine(
             sign: const _Letters(),
             question: '병원에서 일하세요?',
             answer: '캘린더에 근무표 넣기',
@@ -44,7 +45,7 @@ class DutyInvitation extends StatelessWidget {
             onClose: store.hideInvitation,
           ),
           DutyRole.student when _isSpring(today) && askedIn != today.year =>
-            _Line(
+            CalendarLine(
               sign: const ItemPicture(
                 DecorItem.stethoscope,
                 pose: ItemPose.day,
@@ -60,92 +61,11 @@ class DutyInvitation extends StatelessWidget {
               closing: '올해는 그만 보기',
               onClose: () => store.noteAskedStudent(today.year),
             ),
-          _ => const SizedBox(width: double.infinity),
+          // One thing at a time.
+          _ => const PhoneCalendarLine(),
         },
       );
     });
-  }
-}
-
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.sign,
-    required this.question,
-    required this.answer,
-    required this.onTap,
-    required this.closing,
-    required this.onClose,
-  });
-
-  final Widget sign;
-  final String question;
-  final String answer;
-  final VoidCallback onTap;
-
-  /// What the button at the end does.
-  final String closing;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-      child: Material(
-        color: colors.subtleSurface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 11, 0, 11),
-                    child: Row(
-                      children: [
-                        sign,
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text.rich(
-                            TextSpan(
-                              text: '$question\n',
-                              children: [
-                                TextSpan(
-                                  text: AppUtils.keepWords(answer),
-                                  style: TextStyle(
-                                    color: colors.link,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            style: TextStyle(
-                              color: colors.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: closing,
-              onPressed: onClose,
-              icon: Icon(Icons.close_rounded, size: 18, color: colors.muted),
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

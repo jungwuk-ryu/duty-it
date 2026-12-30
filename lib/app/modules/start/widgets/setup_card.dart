@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/phone_calendar_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -88,7 +89,10 @@ class _SetupCardState extends State<SetupCard> {
       _ => null,
     },
     SetupStep.appointments =>
-      _space.deviceCalendar.isKnown ? _space.deviceCalendar.isOn : null,
+      // The line above the month offers it already.
+      _space.deviceCalendar.isKnown && !PhoneCalendarLine.isDue
+          ? _space.deviceCalendar.isOn
+          : null,
     SetupStep.friends => switch (FriendService.current) {
       final service? when service.isOffered.value =>
         service.book.value.friends.isNotEmpty,

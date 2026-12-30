@@ -223,6 +223,7 @@ void main() {
       ..saveCardFolded(false)
       ..saveNameLines(3)
       ..hideInvitation()
+      ..hidePhoneOffer()
       ..savePayslip(first, {'nights': '6', 'leaveDays': '0.5'});
     await store.records.save();
 
@@ -245,6 +246,7 @@ void main() {
     expect(next.cardFolded.value, isFalse);
     expect(next.nameLines.value, 3);
     expect(next.hidesInvitation.value, isTrue);
+    expect(next.hidesPhoneOffer.value, isTrue);
     expect(next.payslipOf(first), {'nights': '6', 'leaveDays': '0.5'});
     expect(next.payslipOf(dutyDate('2026-11-01')), isEmpty);
     next.savePayslip(first, const {});

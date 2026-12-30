@@ -139,6 +139,10 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
       ? CalendarAccess.refused
       : CalendarAccess.unasked;
 
+  @override
+  Future<bool> isRefusedForGood() async =>
+      await access() == CalendarAccess.refused;
+
   /// The appointments the app put into it, which the months show.
   List<dcp.Event> written = [];
 

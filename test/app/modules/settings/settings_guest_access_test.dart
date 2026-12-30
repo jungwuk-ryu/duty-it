@@ -54,6 +54,9 @@ class _Calendar extends GetxService implements CalendarService {
   Future<bool> checkPermission() async => check?.call() ?? true;
 
   @override
+  Future<bool> isRefusedForGood() async => false;
+
+  @override
   Future<bool> requestPermission() async {
     permissionRequests++;
     return request?.future ?? true;

@@ -22,6 +22,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/month_cards.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
+import 'package:duty_it/app/modules/duty/widgets/phone_calendar_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
@@ -34,6 +35,7 @@ import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
@@ -375,6 +377,12 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         onDay: _onDay,
         fills: _isWide,
       );
+      // Gives its room to the month while that is worked on.
+      final offer = AppAnimatedSize(
+        child: isWorkedOn
+            ? const SizedBox(width: double.infinity)
+            : const PhoneCalendarLine(),
+      );
       final cards = [..._cards(roster, now), const CandidacySection()];
       final foot = SliverPadding(
         padding: EdgeInsets.only(
@@ -402,6 +410,10 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                           ),
                           child: card,
                         ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: offer,
+                        ),
                         if (decorating?.hasDDay ?? false)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -422,6 +434,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                   ),
                   if (_isWide) ...[
                     SliverToBoxAdapter(child: _besideDDay(context, card)),
+                    SliverToBoxAdapter(child: offer),
                     _fitted(
                       context,
                       calendar,
@@ -448,6 +461,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                               ),
                               child: card,
                             ),
+                            offer,
                             calendar,
                             if (!isWorkedOn) ...cards,
                           ],
