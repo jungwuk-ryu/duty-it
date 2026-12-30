@@ -408,11 +408,11 @@ class _QuotaCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // Not to how many: there are fewer on the day of joining.
                 Text(
                   AppUtils.keepWords(
-                    quota.exhausted
-                        ? '오늘 질문을 모두 썼어요. $refill 다시 ${quota.limit}번으로 채워져요.'
-                        : '$refill 다시 ${quota.limit}번으로 채워져요.',
+                    '${quota.exhausted ? '오늘 질문을 모두 썼어요. ' : ''}'
+                    '$refill 다시 채워져요.',
                   ),
                   style: TextStyle(
                     fontSize: 12,
