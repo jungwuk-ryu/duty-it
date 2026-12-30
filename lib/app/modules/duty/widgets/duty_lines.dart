@@ -31,12 +31,16 @@ Iterable<Widget> nameLines(
     final isLast = row == marks.rows.length - 1;
     for (final mark in line) {
       final single = mark.first == mark.last;
+      final left = mark.first * width + (mark.fromBefore ? 0 : 2);
+      // The first of its days that says how many more it has.
+      final counted = [
+        if (isLast && !single)
+          for (var day = mark.first; day <= mark.last; day++)
+            if (marks.hidden[day] > 0) day,
+      ].firstOrNull;
       yield Positioned(
-        left: mark.first * width + (mark.fromBefore ? 0 : 2),
-        width:
-            (mark.last - mark.first + 1) * width -
-            (mark.fromBefore ? 0 : 2) -
-            (mark.goesOn ? 0 : 2),
+        left: left,
+        width: (mark.last + 1) * width - left - (mark.goesOn ? 0 : 2),
         top: top + row * step,
         height: height,
         child: DutyNameBand(
@@ -52,6 +56,12 @@ Iterable<Widget> nameLines(
               ...?signs.elementAtOrNull(mark.first),
           ],
           more: isLast && single ? marks.hidden[mark.first] : 0,
+          clear: counted == null
+              ? double.infinity
+              : (counted + 1) * width -
+                    left -
+                    _HiddenCount.margin * scale -
+                    _HiddenCount.widthOf(marks.hidden[counted], scale),
         ),
       );
     }
@@ -65,7 +75,7 @@ Iterable<Widget> nameLines(
       if (above != null && (hidesNames || above.first == above.last)) continue;
       yield Positioned(
         left: column * width,
-        width: width - 3 * scale,
+        width: width - _HiddenCount.margin * scale,
         top: top + row * step,
         height: height,
         child: Align(
@@ -179,6 +189,7 @@ class DutyNameBand extends StatelessWidget {
     this.hidesName = false,
     this.signs = const [],
     this.more = 0,
+    this.clear = double.infinity,
   });
 
   final DutyWeekMark mark;
@@ -199,6 +210,10 @@ class DutyNameBand extends StatelessWidget {
 
   /// How many entries of the same day it stands in front of.
   final int more;
+
+  /// How far it goes before something else lies on it, which would cut the name
+  /// off in the middle of a letter.
+  final double clear;
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +259,8 @@ class DutyNameBand extends StatelessWidget {
       return width;
     }
 
+    final bar = mark.fromBefore || isNew ? 0.0 : (isWide ? 3.0 : 2.5);
+    final gap = isWide ? 3.0 : 2.0;
     final count = more > 0
         ? Padding(
             padding: const EdgeInsets.only(left: 1, right: 2),
@@ -267,19 +284,21 @@ class DutyNameBand extends StatelessWidget {
             color: isNew ? AppColors.main : colors.toneFill(tone),
             child: Row(
               children: [
-                if (!mark.fromBefore && !isNew)
+                if (bar > 0)
                   SizedBox(
-                    width: isWide ? 3 : 2.5,
+                    width: bar,
                     height: double.infinity,
                     child: ColoredBox(color: ink),
                   ),
-                SizedBox(width: isWide ? 3 : 2),
+                SizedBox(width: gap),
                 if (!hidesName)
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final room =
-                            constraints.maxWidth - iconsWidth - countWidth;
+                            math.min(constraints.maxWidth, clear - bar - gap) -
+                            iconsWidth -
+                            countWidth;
                         // No room for a letter: the rest shrinks to fit.
                         if (room < 8 * scale) {
                           return FittedBox(
@@ -327,9 +346,16 @@ class _HiddenCount extends StatelessWidget {
     required this.isOverName,
   });
 
+  /// Between it and the end of its day.
+  static const margin = 3.0;
+
   final int count;
   final double scale;
   final bool isOverName;
+
+  /// How wide it is at the most.
+  static double widthOf(int count, double scale) =>
+      (4 + ('$count'.length + 1) * 6.5) * scale;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(

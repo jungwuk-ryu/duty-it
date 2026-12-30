@@ -202,4 +202,47 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('a name of several days keeps clear of the counts on it', (
+    tester,
+  ) async {
+    Future<Rect> nameOf(List<CalendarChip> chips) async {
+      await tester.pumpWidget(const SizedBox());
+      await pumpDutyPage(
+        tester,
+        Stack(
+          children: [
+            ...nameLines(
+              _marks(chips),
+              width: 54,
+              top: 0,
+              step: 16,
+              height: 15,
+              today: DateTime.utc(2026, 12, 6),
+            ),
+          ],
+        ),
+      );
+      final text = find.descendant(
+        of: find.byType(DutyNameBand).first,
+        matching: find.byType(RichText),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(text.first);
+      return tester.getTopLeft(text.first) &
+          Size(paragraph.getMaxIntrinsicWidth(double.infinity), 15);
+    }
+
+    final trip = _chip('제주 여행 사흘', 8, 10, CalendarEntryType.device);
+    await nameOf([trip]);
+    expect(find.text('제주 여행 사흘'), findsOneWidget);
+    // On the last day there is room for all of it before that.
+    for (final (day, name) in [(10, '제주 여행 사흘'), (8, '사흘')]) {
+      final rect = await nameOf([trip, _chip('특강', day)]);
+      expect(find.text(name), findsOneWidget, reason: '$day');
+      expect(
+        rect.right,
+        lessThanOrEqualTo(tester.getRect(find.text('+1')).left),
+      );
+    }
+  });
 }
