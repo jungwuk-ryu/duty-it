@@ -271,6 +271,51 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(text(file.week(at: at("2026-12-28T10:00"))), "28S 29 30 31 1 2 3")
   }
 
+  // MARK: The days off with friends
+
+  func testDaysOffWithFriends() throws {
+    let together = try XCTUnwrap(fixture["together"] as? [String: Any])
+    let file = try XCTUnwrap(DuitTogetherFile(json: together["file"]))
+    let shown = DuitJSON.list(together["shown"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(shown.isEmpty)
+    for item in shown {
+      let now = text(item, "now")
+      let face = file.face(at: at(now), hidesNames: item["hidesNames"] as? Bool ?? false)
+      XCTAssertEqual(face.title, text(item, "title"), now)
+      XCTAssertEqual(face.text, text(item, "text"), now)
+      XCTAssertEqual(face.number, text(item, "number"), now)
+      XCTAssertEqual(face.short, text(item, "short"), now)
+      XCTAssertNotNil(face.colors, now)
+    }
+    let days = file.days
+    XCTAssertEqual(file.changes.map { wall($0) }, days.map { wall($0.until) })
+    XCTAssertEqual(days.first?.colors.theirs, [0x8971BA, 0x654B9E])
+    XCTAssertEqual(days.last?.colors.theirs, [0x7F58C4, 0x5E37A6])
+  }
+
+  func testDaysOffItCannotUse() throws {
+    let day: [String: Any] = [
+      "day": "2026-12-31", "until": "2026-12-31T17:00", "text": "김서연님과 같이 쉬어요",
+    ]
+    XCTAssertNil(DuitTogetherFile(json: nil))
+    XCTAssertNil(DuitTogetherFile(json: ["version": 1, "days": [day]]))
+    XCTAssertNil(DuitTogetherFile(json: ["version": 2, "title": "", "days": [day]]))
+    let file = try XCTUnwrap(
+      DuitTogetherFile(json: [
+        "version": 1, "title": "친구를 추가해 주세요",
+        "days": [["day": "2026-12-30", "text": "언제까지인지 몰라요"], day],
+      ]))
+    // Nothing tells who it is, so nothing is said of it once names are hidden.
+    let face = file.face(at: at("2026-12-30T09:00"), hidesNames: true)
+    XCTAssertEqual(face.title, "내일 · 목요일")
+    XCTAssertEqual(face.date, "12월 31일")
+    XCTAssertEqual(face.text, "친구와 같이 쉬어요")
+    XCTAssertEqual(face.short, "친구")
+    XCTAssertEqual(face.colors, DuitTogetherColors())
+    // Nobody to have a day off with has no colour either.
+    XCTAssertNil(file.face(at: at("2027-01-01"), hidesNames: true).colors)
+  }
+
   // MARK: The schedule
 
   private func posting(
@@ -615,5 +660,6 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(DuitWidgetKind.schedule, "DuitScheduleWidget")
     XCTAssertEqual(DuitWidgetKind.newJobs, "DuitNewJobsWidget")
     XCTAssertEqual(DuitWidgetKind.duty, "DuitDutyWidget")
+    XCTAssertEqual(DuitWidgetKind.together, "DuitTogetherWidget")
   }
 }

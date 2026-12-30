@@ -7,5 +7,6 @@ struct DuitWidgetsBundle: WidgetBundle {
     DuitScheduleWidget()
     DuitNewJobsWidget()
     DuitDutyWidget()
+    DuitTogetherWidget()
   }
 }

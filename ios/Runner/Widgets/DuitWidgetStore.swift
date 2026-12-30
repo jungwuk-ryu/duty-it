@@ -6,6 +6,7 @@ enum DuitWidgetKind {
   static let schedule = "DuitScheduleWidget"
   static let newJobs = "DuitNewJobsWidget"
   static let duty = "DuitDutyWidget"
+  static let together = "DuitTogetherWidget"
 }
 
 /// When someone last saw the job list, and under what conditions; no
@@ -98,6 +99,8 @@ struct DuitWidgetStore: Sendable {
     case settings
     /// Written by the app: the roster, and what to say of it when.
     case duty
+    /// Written by the app: the days to come that friends have off as well.
+    case together
     /// Written by the app: when the job list was last seen.
     case seen
     /// Written by the widgets: this week's events.
