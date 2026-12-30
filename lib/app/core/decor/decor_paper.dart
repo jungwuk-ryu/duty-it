@@ -99,12 +99,14 @@ enum PixelScene implements DecorPaper {
   spa(
     '겨울 온천',
     focus: .79,
+    underfoot: 14,
     day: SceneSky(Color(0xFFC3DAF1), Color(0xFFE1EBF6), Color(0xFFCFDEEF)),
     night: SceneSky(Color(0xFF0A1030), Color(0xFF1A294F), Color(0xFF222E5A)),
   ),
   moon(
     '달 기지',
     focus: .44,
+    underfoot: 17,
     frames: 80,
     columns: 10,
     day: SceneSky(Color(0xFFDCD8F8), Color(0xFFF6E5F1), Color(0xFFFFF3EC)),
@@ -113,6 +115,7 @@ enum PixelScene implements DecorPaper {
   han(
     '한강 첫차',
     focus: .41,
+    underfoot: 12,
     frames: 80,
     columns: 10,
     day: SceneSky(Color(0xFFCFE2F6), Color(0xFFF1E5E5), Color(0xFFEDD6D0)),
@@ -121,12 +124,14 @@ enum PixelScene implements DecorPaper {
   bloom(
     '벚꽃 강가',
     focus: .15,
+    underfoot: 5,
     day: SceneSky(Color(0xFFFCDCE6), Color(0xFFF2EAF3), Color(0xFFE4DCEC)),
     night: SceneSky(Color(0xFF4A3266), Color(0xFF2B2255), Color(0xFF342E63)),
   ),
   park(
     '놀이공원',
     focus: .79,
+    underfoot: 11,
     frames: 80,
     columns: 10,
     still: 26,
@@ -136,12 +141,14 @@ enum PixelScene implements DecorPaper {
   rain(
     '비 오는 거리',
     focus: .62,
+    underfoot: 31,
     day: SceneSky(Color(0xFFD3DEF0), Color(0xFFDCE3ED), Color(0xFFCAD1D4)),
     night: SceneSky(Color(0xFF171736), Color(0xFF2D2B54), Color(0xFF3B3756)),
   ),
   reef(
     '바닷속',
     focus: .64,
+    underfoot: 5,
     frames: 80,
     columns: 10,
     day: SceneSky(Color(0xFFE2F7F6), Color(0xFFB6E4EB), Color(0xFF9ED8E4)),
@@ -150,30 +157,35 @@ enum PixelScene implements DecorPaper {
   sea(
     '여름 바다',
     focus: .74,
+    underfoot: 10,
     day: SceneSky(Color(0xFFBFE3F7), Color(0xFFE5F3F7), Color(0xFFFCF8EA)),
     night: SceneSky(Color(0xFF0D1430), Color(0xFF1C274E), Color(0xFF293862)),
   ),
   roof(
     '옥탑방 빨래',
     focus: .38,
+    underfoot: 9,
     day: SceneSky(Color(0xFFB9E0F8), Color(0xFFDEEFF7), Color(0xFFD0DADE)),
     night: SceneSky(Color(0xFF0F1634), Color(0xFF222952), Color(0xFF32355C)),
   ),
   maple(
     '단풍 든 한옥',
     focus: .13,
+    underfoot: 5,
     day: SceneSky(Color(0xFFFBD2B2), Color(0xFFEFE8E0), Color(0xFFEFD7C9)),
     night: SceneSky(Color(0xFF5A2C3A), Color(0xFF282346), Color(0xFF3F2F49)),
   ),
   camp(
     '호숫가 캠핑',
     focus: .36,
+    underfoot: 6,
     day: SceneSky(Color(0xFFC4E2F4), Color(0xFFE5ECEC), Color(0xFFBFD1DD)),
     night: SceneSky(Color(0xFF0A1230), Color(0xFF1C2850), Color(0xFF1C294C)),
   ),
   snow(
     '눈 오는 마을',
     focus: .18,
+    underfoot: 4,
     day: SceneSky(Color(0xFFCBDFF2), Color(0xFFE4EDF5), Color(0xFFD6E4F1)),
     night: SceneSky(Color(0xFF0E1530), Color(0xFF1C2749), Color(0xFF2A3760)),
   );
@@ -181,6 +193,7 @@ enum PixelScene implements DecorPaper {
   const PixelScene(
     this.label, {
     required this.focus,
+    required this.underfoot,
     required this._day,
     required this._night,
     this.frames = 64,
@@ -204,6 +217,10 @@ enum PixelScene implements DecorPaper {
 
   /// What to look at where only a part of it shows, from left to right.
   final double focus;
+
+  /// So many dots at the foot of the ground lie under 콩이's feet, and can be
+  /// left out where there is room for no more than 콩이.
+  final int underfoot;
   final SceneSky _day;
   final SceneSky _night;
   final int frames;

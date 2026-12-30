@@ -440,5 +440,152 @@
         {"day": "2027-01-07", "text": "", "hidden": ""}
       ]
     }
+  },
+  "paper": {
+    "about": "The paper of the calendar behind the widgets that show weeks: what was chosen, the file the app makes of it, and what a month gets on a light phone and on a dark one. There a look says whether it is one by night, its colors from top to foot, its pattern and what that is printed in, its picture and how much of it lies under 콩이's feet, and its inks: of the text, of what is said more quietly, of Sundays and of Saturdays. grounds is how much of a scene's ground there is room for under a number of weeks that begin height above the edge of a widget width wide, and how high above it they end.",
+    "cases": [
+      {
+        "paper": null, "isAlwaysNight": null,
+        "file": {"version": 1},
+        "shown": [
+          {"month": 12, "light": null, "dark": null}
+        ]
+      },
+      {
+        "paper": "grid", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": false, "ground": [16513780], "pattern": "grid", "ink": 14476784, "text": 1382172, "muted": 6117714, "sunday": 12593449, "saturday": 2580680},
+              "dark": {"isNight": true, "ground": [1513759], "pattern": "grid", "ink": 2567481, "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 12, "light": "day FBFAF4 grid DCE5F0 15171C 5D5952 C02929 2760C8", "dark": "night 17191F grid 272D39 F3F4F7 A3A8B2 FF8587 8DB2FF"}
+        ]
+      },
+      {
+        "paper": "night", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": true, "ground": [1251894, 1976408], "pattern": "night", "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399},
+              "dark": {"isNight": true, "ground": [1251894, 1976408], "pattern": "night", "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 1, "light": "night 131A36-1E2858 night - F3F4F7 A3A8B2 FF8587 8DB2FF", "dark": "night 131A36-1E2858 night - F3F4F7 A3A8B2 FF8587 8DB2FF"}
+        ]
+      },
+      {
+        "paper": "dusk", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": false, "ground": [16574686, 15655669], "text": 1382172, "muted": 6117714, "sunday": 12725034, "saturday": 2646474},
+              "dark": {"isNight": true, "ground": [2759200, 2038573], "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 3, "light": "day FCE8DE-EEE2F5 15171C 5D5952 C22B2A 2861CA", "dark": "night 2A1A20-1F1B2D F3F4F7 A3A8B2 FF8587 8DB2FF"}
+        ]
+      },
+      {
+        "paper": "pxmoon", "isAlwaysNight": true,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": true, "ground": [723492, 2367053, 3615332], "picture": "assets/decor/scenes/moon_night_still.webp", "underfoot": 17, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623},
+              "dark": {"isNight": true, "ground": [723492, 2367053, 3615332], "picture": "assets/decor/scenes/moon_night_still.webp", "underfoot": 17, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 2, "light": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF", "dark": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF"},
+          {"month": 9, "light": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF", "dark": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF"}
+        ]
+      },
+      {
+        "paper": "pxall", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+          "looks": [
+            {
+              "light": {"isNight": false, "ground": [12835569, 14806006, 13623023], "picture": "assets/decor/scenes/spa_day_still.webp", "underfoot": 14, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [659504, 1714511, 2240090], "picture": "assets/decor/scenes/spa_night_still.webp", "underfoot": 14, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [14473464, 16180721, 16774124], "picture": "assets/decor/scenes/moon_day_still.webp", "underfoot": 17, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [723492, 2367053, 3615332], "picture": "assets/decor/scenes/moon_night_still.webp", "underfoot": 17, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [13624054, 15853029, 15587024], "picture": "assets/decor/scenes/han_day_still.webp", "underfoot": 12, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [1054520, 2763607, 3683165], "picture": "assets/decor/scenes/han_night_still.webp", "underfoot": 12, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [16571622, 15919859, 14998764], "picture": "assets/decor/scenes/bloom_day_still.webp", "underfoot": 5, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [4862566, 2826837, 3419747], "picture": "assets/decor/scenes/bloom_night_still.webp", "underfoot": 5, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12575483, 15135221, 16314343], "picture": "assets/decor/scenes/park_day_still.webp", "underfoot": 11, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [986419, 2694228, 4073575], "picture": "assets/decor/scenes/park_night_still.webp", "underfoot": 11, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [13885168, 14476269, 13291988], "picture": "assets/decor/scenes/rain_day_still.webp", "underfoot": 31, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [1513270, 2960212, 3880790], "picture": "assets/decor/scenes/rain_night_still.webp", "underfoot": 31, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [14874614, 11986155, 10410212], "picture": "assets/decor/scenes/reef_day_still.webp", "underfoot": 5, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [529200, 1059151, 1258333], "picture": "assets/decor/scenes/reef_night_still.webp", "underfoot": 5, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12575735, 15070199, 16578794], "picture": "assets/decor/scenes/sea_day_still.webp", "underfoot": 10, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [857136, 1845070, 2701410], "picture": "assets/decor/scenes/sea_night_still.webp", "underfoot": 10, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12181752, 14610423, 13687518], "picture": "assets/decor/scenes/roof_day_still.webp", "underfoot": 9, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [988724, 2238802, 3290460], "picture": "assets/decor/scenes/roof_night_still.webp", "underfoot": 9, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [16503474, 15722720, 15718345], "picture": "assets/decor/scenes/maple_day_still.webp", "underfoot": 5, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [5909562, 2630470, 4140873], "picture": "assets/decor/scenes/maple_night_still.webp", "underfoot": 5, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12903156, 15068396, 12571101], "picture": "assets/decor/scenes/camp_day_still.webp", "underfoot": 6, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [660016, 1845328, 1845580], "picture": "assets/decor/scenes/camp_night_still.webp", "underfoot": 6, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [13361138, 15003125, 14083313], "picture": "assets/decor/scenes/snow_day_still.webp", "underfoot": 4, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [922928, 1845065, 2766688], "picture": "assets/decor/scenes/snow_night_still.webp", "underfoot": 4, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 1, "light": "day C3DAF1-E1EBF6-CFDEEF spa_day_still 14 15171C 514D46 A10009 0D47AD", "dark": "night 0A1030-1A294F-222E5A spa_night_still 14 F8F9FC C8CDD7 FFBCBC AAD0FF"},
+          {"month": 6, "light": "day D3DEF0-DCE3ED-CAD1D4 rain_day_still 31 15171C 514D46 A10009 0D47AD", "dark": "night 171736-2D2B54-3B3756 rain_night_still 31 F8F9FC C8CDD7 FFBCBC AAD0FF"},
+          {"month": 12, "light": "day CBDFF2-E4EDF5-D6E4F1 snow_day_still 4 15171C 514D46 A10009 0D47AD", "dark": "night 0E1530-1C2749-2A3760 snow_night_still 4 F8F9FC C8CDD7 FFBCBC AAD0FF"}
+        ]
+      }
+    ],
+    "grounds": [
+      {"weeks": 5, "width": 338, "height": 286, "ground": "strip", "leaves": 40},
+      {"weeks": 5, "width": 320, "height": 256, "ground": "strip", "leaves": 40},
+      {"weeks": 5, "width": 292, "height": 243, "ground": null, "leaves": 0},
+      {"weeks": 6, "width": 364, "height": 314, "ground": "strip", "leaves": 40},
+      {"weeks": 4, "width": 364, "height": 314, "ground": "strip", "leaves": 40},
+      {"weeks": 5, "width": 364, "height": 700, "ground": "whole", "leaves": 92},
+      {"weeks": 6, "width": 364, "height": 499, "ground": "strip", "leaves": 40},
+      {"weeks": 6, "width": 364, "height": 501, "ground": "whole", "leaves": 92},
+      {"weeks": 6, "width": 594, "height": 546, "ground": "whole", "leaves": 138},
+      {"weeks": 5, "width": 594, "height": 300, "ground": "strip", "leaves": 60},
+      {"weeks": 4, "width": 338, "height": 211, "ground": null, "leaves": 0}
+    ]
   }
 }
