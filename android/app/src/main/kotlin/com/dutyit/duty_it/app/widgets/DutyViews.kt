@@ -139,13 +139,18 @@ internal class DutyViews(
         for (id in listOf(R.id.state, R.id.caption)) setTextColor(id, ink and MUTED)
         setTextViewText(R.id.title, whole(duty.title))
 
-        val base = duty.to?.let { SystemClock.elapsedRealtime() + it - now }
-        setChronometerCountDown(R.id.clock, true)
-        setChronometer(R.id.clock, base ?: SystemClock.elapsedRealtime(), null, base != null)
-        setViewVisibility(R.id.clock, visible(base != null))
+        countDown(duty.to)
         setTextViewText(R.id.figure, duty.figure)
         setViewVisibility(R.id.figure, visible(duty.figure.isNotEmpty()))
         opens(android.R.id.background, duty.link, SMALL)
+    }
+
+    /** The clock runs by itself down [to] then, and is gone where there is nothing to count. */
+    private fun RemoteViews.countDown(to: Long?) {
+        val base = to?.let { SystemClock.elapsedRealtime() + it - now }
+        setChronometerCountDown(R.id.clock, true)
+        setChronometer(R.id.clock, base ?: SystemClock.elapsedRealtime(), null, base != null)
+        setViewVisibility(R.id.clock, visible(base != null))
     }
 
     private fun background(sky: DutySky): Int = when (sky) {
@@ -180,6 +185,23 @@ internal class DutyViews(
             val rest = if (!isStrip) (height - 45) / count else height - (if (namesDays) 35 else 21)
             grid(weeks, (width - 24) / 7f, rest, MEDIUM, under)
             opens(android.R.id.background, DutyFile.LINK, MEDIUM)
+        }
+    }
+
+    /**
+     * What [notice] says, over the seven days from today. It lies in the notification shade, whose
+     * ground it takes. Null while nothing is entered for these days.
+     */
+    fun week(notice: DutyNotice): RemoteViews? {
+        val week = file?.week(now)?.takeIf { days -> days.any { it.duty != null } } ?: return null
+        return views(R.layout.notice_duty).apply {
+            setTextViewText(R.id.title, notice.title)
+            setTextViewText(R.id.text, notice.text)
+            setViewVisibility(R.id.left, visible(notice.label.isNotEmpty()))
+            setTextViewText(R.id.caption, notice.label)
+            countDown(notice.to)
+            weekdays(week)
+            grid(listOf(week), NOTICE_DAY, NOTICE_HEIGHT, DutyNotices.FROM, UnderDuties.Nothing)
         }
     }
 
@@ -324,6 +346,10 @@ internal class DutyViews(
 
         /** And above the next seven days, for the names of the days. */
         private const val NAMED_HEIGHT = 74
+
+        /** A day in the notification shade, about as wide as it gets there and as high as notice_duty has it. */
+        private const val NOTICE_DAY = 44f
+        private const val NOTICE_HEIGHT = 46
 
         /** Two weeks share what is less than three times this. */
         private const val WEEK_HEIGHT = 74

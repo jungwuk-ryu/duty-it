@@ -69,7 +69,10 @@ internal fun BroadcastReceiver.draws(context: Context, work: Widgets.() -> Unit)
     Widgets.later(context, then = { broadcast?.finish() }, work = work)
 }
 
-/** Draws the widgets at midnight, when a date or a duty passes, and when the clock is set. */
+/**
+ * Draws the widgets at midnight, when a date or a duty passes, and when the clock is set. After a
+ * restart of the phone or an update of the app it also brings back the duty in the notification shade.
+ */
 class WidgetClock : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = draws(context) { refresh() }
 }

@@ -14,6 +14,8 @@ internal data class WidgetSettings(
     val hidesNames: Boolean,
     /** The regions of the app's job filter, which a new widget starts with. */
     val jobRegions: Set<String>,
+    /** Whether the next duty stays in the notification shade; null while the app cannot tell. */
+    val pinsDuty: Boolean?,
 ) {
     companion object {
         fun of(json: JSONObject?): WidgetSettings? = json?.takeIf { it.supportedWidgetFormat() }?.let {
@@ -22,6 +24,7 @@ internal data class WidgetSettings(
                 // Only an explicit choice to show names can make them visible.
                 hidesNames = it.opt("hidesNames") != false,
                 jobRegions = Regions.parse(it.text("jobRegions")),
+                pinsDuty = it.flag("pinsDuty"),
             )
         }
 
@@ -53,6 +56,9 @@ internal class WidgetStore(private val directory: File) {
 
         /** Which month each roster widget was turned to. */
         DUTY_PAGES("duty_pages"),
+
+        /** Which duty's notice was swiped away. */
+        DUTY_NOTICE("duty_notice"),
 
         /** Written by the app: the server and what to hide. */
         SETTINGS("settings"),
@@ -141,6 +147,14 @@ internal class WidgetStore(private val directory: File) {
             .forEach(pages::remove)
         write(Name.DUTY_PAGES, pages.put("$id", JSONObject().put("offset", offset).put("day", today)))
     }
+
+    /** What the notice was about that was swiped away last. */
+    var swipedNotice: Long?
+        get() = read(Name.DUTY_NOTICE)?.number("swiped")
+        set(about) {
+            if (about != null) write(Name.DUTY_NOTICE, JSONObject().put("swiped", about))
+            else file(Name.DUTY_NOTICE).delete()
+        }
 
     // The widgets on the home screen.
 

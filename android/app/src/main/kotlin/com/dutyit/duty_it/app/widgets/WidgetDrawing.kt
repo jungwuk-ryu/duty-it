@@ -43,16 +43,19 @@ internal abstract class WidgetDrawing(protected val context: Context) {
     private val taps = mutableMapOf<String, PendingIntent>()
 
     /** A tap opens [link] in the app; [from] says which widget, at which size, it came from. */
-    protected fun RemoteViews.opens(id: Int, link: String, from: String) {
+    protected fun RemoteViews.opens(id: Int, link: String, from: String) =
+        setOnClickPendingIntent(id, tap(link, from))
+
+    protected fun tap(link: String, from: String): PendingIntent {
         val address = "$link${if ('?' in link) '&' else '?'}from=$from"
         // The same day is drawn at several sizes, and the system is asked for each of these.
-        val tap = taps.getOrPut(address) {
+        return taps.getOrPut(address) {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(address), context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             PendingIntent.getActivity(
                 context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
-        setOnClickPendingIntent(id, tap)
     }
 
     /**

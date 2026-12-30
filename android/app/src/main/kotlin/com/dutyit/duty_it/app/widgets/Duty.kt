@@ -29,7 +29,13 @@ internal data class DutyDay(
     val isFree: Boolean,
     val isHoliday: Boolean,
 ) {
-    class Shift(val name: String, val start: Long, val end: Long)
+    class Shift(
+        val name: String,
+        val start: Long,
+        val end: Long,
+        /** When to set out for it, where the app knows how long the way takes. */
+        val leave: Long?,
+    )
 
     val isEntered: Boolean get() = letter.isNotEmpty()
 
@@ -44,7 +50,11 @@ internal data class DutyDay(
                 letter = letter,
                 name = name,
                 kind = DutyKind.of(json.text("kind")),
-                shift = if (start != null && end != null && start < end) Shift(name, start, end) else null,
+                shift = if (start != null && end != null && start < end) {
+                    Shift(name, start, end, leave = json.time("leave")?.takeIf { it < start })
+                } else {
+                    null
+                },
                 isFree = json.flag("isFree") ?: false,
                 isHoliday = json.flag("isHoliday") ?: false,
             )
@@ -108,6 +118,9 @@ internal data class NextDuty(
     val caption: String = "",
     val link: String = DutyFile.LINK,
 ) {
+    /** Whether the clock has given way to a word. */
+    val isSoon: Boolean get() = figure == SOON_WORD
+
     /** What there is time left until. */
     private enum class Goal(val label: String, val soon: String) {
         END("퇴근까지", "끝나요"), LEAVE("출발까지", "나설 시간이에요"), START("시작까지", "시작해요")
@@ -116,6 +129,7 @@ internal data class NextDuty(
     companion object {
         /** So long before the end the clock gives way to a word: it must not run below zero. */
         const val SOON = 10 * SeoulTime.MINUTE
+        private const val SOON_WORD = "곧"
 
         fun of(card: DutyCard) = NextDuty(title = card.title, text = card.detail, link = card.link)
 
@@ -139,9 +153,52 @@ internal data class NextDuty(
             return when {
                 isFar && !isOn -> duty.copy(figure = date)
                 !isTimely -> duty.copy(figure = SeoulTime.clock(to), caption = goal.label.removeSuffix("까지"))
-                to - now <= SOON -> duty.copy(figure = "곧", caption = goal.soon)
+                to - now <= SOON -> duty.copy(figure = SOON_WORD, caption = goal.soon)
                 else -> duty.copy(to = to, caption = goal.label)
             }
+        }
+    }
+}
+
+/**
+ * The next duty in the notification shade, for who keeps it there. It says what the smallest widget
+ * does, and no more than that about today.
+ */
+internal data class DutyNotice(
+    /** Which duty it is about; 0 for a sentence. One swiped away does not come back until the next. */
+    val about: Long,
+    /** "나이트 23:00–07:00". */
+    val title: String,
+    /** "12.28 월 · 22:20 출발". */
+    val text: String,
+    /** What [to] is counted down to, "출발까지", or what it is time for. */
+    val label: String = "",
+    val to: Long? = null,
+    /** The day it is about, null beside a sentence. */
+    val day: DutyDay? = null,
+    val link: String,
+) {
+    companion object {
+        fun of(next: NextDuty) = DutyNotice(about = 0, title = next.title, text = next.text, link = next.link)
+
+        /** [next] is what a widget says of the [shift] on [day]. */
+        fun of(day: DutyDay, shift: DutyDay.Shift, next: NextDuty, now: Long, isTimely: Boolean): DutyNotice {
+            val hours = "${SeoulTime.clock(shift.start)}–${SeoulTime.clock(shift.end)}"
+            val isOn = shift.start <= now && isTimely
+            // Told late, it is still when to leave.
+            val leave = shift.leave?.takeIf { it > now || !isTimely }?.let { "${SeoulTime.clock(it)} 출발" }
+            return DutyNotice(
+                about = shift.start,
+                title = if (isOn) "${shift.name} 근무 중" else "${shift.name} $hours",
+                text = if (isOn) hours
+                else listOfNotNull(SeoulTime.dayAndWeekday(shift.start), leave).joinToString(" · "),
+                label = when {
+                    next.isSoon -> "${next.figure} ${next.caption}"
+                    next.to != null -> next.caption
+                    else -> ""
+                },
+                to = next.to, day = day, link = next.link,
+            )
         }
     }
 }
@@ -216,6 +273,13 @@ internal class DutyFile(
             card.isEmpty || card == cards.last() -> NextDuty.of(card)
             else -> NextDuty(title = "다음 근무 미정", text = "근무표가 나왔으면 눌러서 넣어요", link = ADD_LINK)
         }
+    }
+
+    fun notice(now: Long, isTimely: Boolean = true): DutyNotice {
+        val next = next(now, isTimely)
+        val shift = shifts.firstOrNull { it.end > now } ?: return DutyNotice.of(next)
+        val day = days.values.first { it.shift == shift }
+        return DutyNotice.of(day, shift, next, now, isTimely)
     }
 
     /** When [next] says something else. */

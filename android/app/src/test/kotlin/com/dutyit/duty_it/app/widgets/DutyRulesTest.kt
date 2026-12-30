@@ -94,6 +94,12 @@ class DutyRulesTest {
                 assertFalse(words, Regex("오늘|내일|모레|어제").containsMatchIn(words))
                 // Drawn again in time or not, the clock does not run below zero.
                 next.to?.let { assertTrue(words, isTimely && it - now > NextDuty.SOON) }
+
+                val notice = file.notice(now, isTimely)
+                val told = "${notice.title} ${notice.text} ${notice.label}"
+                assertFalse(told, Regex("오늘|내일|모레|어제").containsMatchIn(told))
+                assertEquals(told, next.to, notice.to)
+                assertEquals(told, next.link, notice.link)
             }
             now += 7 * SeoulTime.MINUTE
         }
@@ -106,6 +112,7 @@ class DutyRulesTest {
         while (drawnAt < end) {
             val again = (file.changes + SeoulTime.midnight(drawnAt, 1)).filter { it > drawnAt }.min()
             assertEquals(wall(drawnAt), file.next(drawnAt), file.next(again - 1))
+            assertEquals(wall(drawnAt), file.notice(drawnAt), file.notice(again - 1))
             drawnAt = again
         }
     }
@@ -118,6 +125,40 @@ class DutyRulesTest {
         // It may still stand there hours after the duty.
         assertEquals("근무" to "12.28 월", working.state to working.date)
         assertEquals("1.1 금", file.next(at("2026-12-30T10:00"), isTimely = false).figure)
+
+        // The same goes for the one in the notification shade.
+        val late = file.notice(at("2026-12-29T03:00"), isTimely = false)
+        assertEquals("나이트 23:00–07:00" to "12.28 월 · 22:20 출발", late.title to late.text)
+        assertEquals("" to null, late.label to late.to)
+    }
+
+    @Test fun notices() = cases("notices").forEach {
+        val now = it.string("now")
+        val notice = file.notice(at(now))
+        assertEquals(now, it.string("title"), notice.title)
+        assertEquals(now, it.string("text"), notice.text)
+        assertEquals(now, it.string("label"), notice.label)
+        assertEquals(now, it.text("to"), wall(notice.to))
+        assertEquals(now, it.text("letter"), notice.day?.letter)
+    }
+
+    @Test fun withoutAWayToWorkANoticeOnlyTellsTheDay() {
+        val json = JSONObject("${duty.getJSONObject("file")}")
+        json.children("days").forEach { it.remove("leave") }
+        assertEquals("12.28 월", DutyFile.of(json)!!.notice(at("2026-12-28T09:00")).text)
+    }
+
+    @Test fun aNoticeSwipedAwayIsGoneUntilTheNextDuty() {
+        val store = WidgetStore(folder.root)
+        assertNull(store.swipedNotice)
+        store.swipedNotice = file.notice(at("2026-12-28T09:00")).about
+        assertEquals(store.swipedNotice, file.notice(at("2026-12-28T22:15")).about)
+        assertEquals(store.swipedNotice, file.notice(at("2026-12-29T03:00")).about)
+        assertFalse(store.swipedNotice == file.notice(at("2026-12-29T07:00")).about)
+        // A sentence comes back once there is a duty.
+        assertEquals(0, file.notice(at("2027-01-04T12:00")).about)
+        store.swipedNotice = null
+        assertNull(store.swipedNotice)
     }
 
     @Test fun weeks() = cases("weeks").forEach {

@@ -63,6 +63,11 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
                     }
                 },
             )
+            "isNoticeBlocked" -> result.success(DutyNotices(context).isBlocked)
+            "openNoticeSettings" -> {
+                DutyNotices(context).openSettings()
+                result.success(null)
+            }
             "canPin" -> result.success(canPin)
             "pin" -> result.success(pin(call))
             else -> result.notImplemented()

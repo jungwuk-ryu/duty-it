@@ -53,8 +53,10 @@ internal class Widgets(private val context: Context) {
     fun refresh(hurries: Boolean = false, now: Long = System.currentTimeMillis()) {
         val (scheduleIds, newJobsIds) = scheduleIds to newJobsIds
         val dutyIds = dutyIds
-        val roster = if (dutyIds.isEmpty()) null else store.duty
+        val pinsDuty = store.settings?.pinsDuty
+        val roster = if (dutyIds.isEmpty() && pinsDuty != true) null else store.duty
         drawDuties(dutyIds, roster, now)
+        pinDuty(pinsDuty, roster, now)
         val togetherIds = togetherIds
         val together = if (togetherIds.isEmpty()) null else store.together
         if (togetherIds.isNotEmpty()) {
@@ -71,7 +73,8 @@ internal class Widgets(private val context: Context) {
             draw(id) { WidgetViews(context).newJobs(face, it) }
         }
         val changes = listOfNotNull(
-            if (dutyIds.isEmpty()) null else rosterChanges(roster, now),
+            if (dutyIds.isEmpty()) null else roster?.changes.orEmpty() + listOfNotNull(DutySky.nextChange(now)),
+            if (pinsDuty == true) roster?.changes.orEmpty() else null,
             if (togetherIds.isEmpty()) null else together?.changes.orEmpty(),
         )
         setAlarm(now, scheduleIds, newJobsIds, if (changes.isEmpty()) null else changes.flatten())
@@ -83,6 +86,25 @@ internal class Widgets(private val context: Context) {
         val hidesNames = store.settings?.hidesNames ?: true
         val views = DutyViews(context, roster, store.underDuties, hidesNames, now, isTimely)
         for ((id, size) in ids) draw(id) { views.draw(id, store.dutyPage(id, now), it, size) }
+    }
+
+    /** Keeps the next duty in the notification shade, or takes it out. What cannot be read changes nothing. */
+    private fun pinDuty(pins: Boolean?, roster: DutyFile?, now: Long) {
+        val notices = DutyNotices(context)
+        if (pins == false) {
+            notices.hide()
+            // Turned on again, it is there again.
+            if (store.swipedNotice != null) store.swipedNotice = null
+        } else if (pins == true && roster != null) {
+            val notice = roster.notice(now, isTimely)
+            if (store.swipedNotice == notice.about) return
+            val views = DutyViews(context, roster, UnderDuties.Nothing, hidesNames = true, now, isTimely)
+            notices.show(notice, views.week(notice))
+        }
+    }
+
+    fun noticeSwiped(about: Long) {
+        store.swipedNotice = about
     }
 
     /** Turns roster widget [id], and no other, to the month [offset] months from now. */
@@ -136,13 +158,10 @@ internal class Widgets(private val context: Context) {
 
     // When to draw again.
 
-    /** When the next duty is told in other words, and when the sky behind it changes. */
-    private fun rosterChanges(roster: DutyFile?, now: Long): List<Long> =
-        roster?.changes.orEmpty() + listOfNotNull(DutySky.nextChange(now))
-
     /**
      * The next moment something changes: midnight, a deadline, a duty, or a time to load. There are no
-     * [changes] at all without a widget of the roster, or of the days off with friends.
+     * [changes] at all without a widget of the roster or of the days off with friends, and without a
+     * duty in the notification shade.
      */
     private fun setAlarm(now: Long, scheduleIds: IntArray, newJobsIds: IntArray, changes: List<Long>?) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return

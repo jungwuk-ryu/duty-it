@@ -45,7 +45,7 @@ abstract final class WidgetDuty {
     final day = AppUtils.calendarDay(today);
     return {
       'version': version,
-      'days': _days(shown, day),
+      'days': _days(shown, timing, day),
       'moments': _moments(shown, timing, day),
       'months': _months(shown, day),
     };
@@ -96,7 +96,11 @@ abstract final class WidgetDuty {
   }
 
   /// Each of them with a duty or a holiday.
-  static List<Map<String, Object?>> _days(DutyRoster roster, DateTime today) {
+  static List<Map<String, Object?>> _days(
+    DutyRoster roster,
+    DutyTiming timing,
+    DateTime today,
+  ) {
     final (:from, :to) = reach(roster, today);
     final lastDuty = _lastDay(roster, today);
     final days = <Map<String, Object?>>[];
@@ -114,6 +118,7 @@ abstract final class WidgetDuty {
           if (shift != null) ...{
             'start': _time(shift.start),
             'end': _time(shift.end),
+            if (timing.leaveFor(shift) case final leave?) 'leave': _time(leave),
           },
           // A day off to oneself: not one a night is slept away on.
           if (type.isOff && !roster.isRecovery(day)) 'isFree': true,

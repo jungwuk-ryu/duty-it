@@ -518,6 +518,10 @@ class WidgetRulesTest {
         assertTrue(settings.hidesNames)
         assertEquals(setOf("SEOUL", "GYEONGGI"), settings.jobRegions)
         assertNull(WidgetSettings.of(JSONObject("""{"server":"file:///etc"}"""))?.server)
+        // Not told, it is left as it is.
+        assertNull(settings.pinsDuty)
+        assertEquals(false, WidgetSettings.of(JSONObject("""{"pinsDuty":false}"""))?.pinsDuty)
+        assertEquals(true, WidgetSettings.of(JSONObject("""{"pinsDuty":true}"""))?.pinsDuty)
     }
 
     /** A renamed provider takes the widget off every home screen that has it. */
