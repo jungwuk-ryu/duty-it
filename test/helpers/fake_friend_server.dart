@@ -812,21 +812,11 @@ class FakeFriendServer {
   Map<String, Object?> _linkPreview(int? me, String token) {
     final link = _openLink(me, token);
     final owner = people[link.owner]!;
-    final today = isoDay(now());
     return {
       'ownerName': owner.name,
       'kind': link.kind,
       'instant': now().isBefore(link.instantUntil),
       'mine': me == owner.id,
-      'duties': link.kind == 'ONE' || link.kind == 'MANY'
-          ? shared(
-              owner.typeOn,
-              const {'duty': true, 'daysOff': true, 'sleep': false},
-              visibleFrom: today,
-              from: today,
-              to: isoDay(now().add(const Duration(days: 6))),
-            )['duties']
-          : const <Object>[],
     };
   }
 

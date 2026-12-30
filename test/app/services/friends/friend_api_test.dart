@@ -110,11 +110,58 @@ void main() {
         .split('/')
         .last;
     final shown = dataOf(await api.openLink(token));
-    expect(shown.roster.typeOn(dutyDate('2026-12-09'))?.letter, 'D');
-    expect(shown.roster.typeOn(dutyDate('2026-12-07')), isNull);
+    expect((shown.ownerName, shown.isInstant), ('서연', true));
     expect(dataOf(await api.acceptLink(token)), isNotNull);
     expect(server.areFriends(me, seoyeon), isTrue);
     expect(strangers, isEmpty);
+  });
+
+  test('every kind of invitation opens and leads to a friend', () async {
+    final api = await signIn(me);
+    for (final (kind, isInstant) in [
+      ('QR', true),
+      ('ONE', true),
+      ('MANY', false),
+    ]) {
+      final host = server.add('초대 $kind');
+      final (_, link) = server.answer(
+        host.id,
+        'POST',
+        '/v1/friend-links',
+        body: {'kind': kind},
+      );
+      final url = (link! as Map<String, dynamic>)['url'] as String;
+      final token = url.split('/').last;
+      final preview = dataOf(await api.openLink(token));
+      expect(preview.ownerName, host.name);
+      expect(preview.isInstant, isInstant, reason: kind);
+      final friend = dataOf(await api.acceptLink(token));
+      expect(friend != null, isInstant, reason: kind);
+      expect(server.areFriends(me, host), isInstant, reason: kind);
+    }
+  });
+
+  test('an invitation needs no duties, and takes none', () {
+    const answer = {
+      'ownerName': '서연',
+      'kind': 'ONE',
+      'instant': true,
+      'mine': false,
+    };
+    for (final value in [
+      answer,
+      // As the server gave it before.
+      {
+        ...answer,
+        'duties': [
+          {'type': <String, Object>{}, 'dates': <String>[]},
+        ],
+      },
+    ]) {
+      final preview = FriendLinkPreview.fromValue(value);
+      expect(preview.ownerName, '서연');
+      expect((preview.isInstant, preview.isMine), (true, false));
+    }
   });
 
   test('links and rooms open for somebody without an account', () async {

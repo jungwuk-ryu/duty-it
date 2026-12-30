@@ -1,5 +1,4 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
-import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:flutter/foundation.dart';
@@ -288,14 +287,14 @@ class FriendLink {
   final DateTime expiresAt;
 }
 
-/// What somebody who opened a link is shown before they say yes.
+/// What somebody who opened a link is shown before they say yes: who it is
+/// from, and none of their duties.
 @immutable
 class FriendLinkPreview {
   const FriendLinkPreview({
     required this.ownerName,
     required this.isInstant,
     required this.isMine,
-    required this.roster,
   });
 
   factory FriendLinkPreview.fromValue(Map<String, dynamic> value) =>
@@ -303,15 +302,11 @@ class FriendLinkPreview {
         ownerName: value['ownerName'] as String,
         isInstant: value['instant'] as bool,
         isMine: value['mine'] as bool,
-        roster: SharedRoster.fromValue({...value, 'sleeps': const []}),
       );
 
   final String ownerName;
   final bool isInstant;
   final bool isMine;
-
-  /// The coming week. Empty for a code that was scanned.
-  final SharedRoster roster;
 }
 
 enum FriendRoomStatus {

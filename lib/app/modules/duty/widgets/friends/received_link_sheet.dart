@@ -2,22 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
-import 'package:duty_it/app/core/duty/duty_words.dart';
-import 'package:duty_it/app/core/friends/free_time.dart';
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
-import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/sample_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/time_together_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
-import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
@@ -25,8 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// What somebody sent me, or whose code I scanned: who it is, when both of us
-/// are off, and a button that makes us friends.
+/// What somebody sent me, or whose code I scanned: who it is, what friends see
+/// of each other, and a button that makes us friends.
 class ReceivedLinkSheet extends StatefulWidget {
   const ReceivedLinkSheet({super.key, required this.token});
 
@@ -214,7 +208,15 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
     applyLabel: isSignedIn ? '친구 되기' : '로그인하고 친구 되기',
     onApply: isSignedIn ? () => unawaited(_accept()) : _signIn,
     children: [
-      if (!link.roster.isEmpty) ...[_Week(link), const SizedBox(height: 14)],
+      Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
+        decoration: BoxDecoration(
+          color: context.colors.mutedSurface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: const SampleTogether(),
+      ),
+      const SizedBox(height: 14),
       if (asksName) ...[MyNameField(_name), const SizedBox(height: 4)],
       RecordNote(
         isSignedIn
@@ -226,71 +228,4 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
       const SizedBox(height: 4),
     ],
   );
-}
-
-/// Their coming week, over mine where I have one.
-class _Week extends StatelessWidget {
-  const _Week(this.link);
-
-  final FriendLinkPreview link;
-
-  /// It has no number before we are friends.
-  static const _them = 0;
-
-  /// The first of [days] both of us have off, or else some hours on. Today is
-  /// too late to ask, as it is once we are friends.
-  static ({DateTime day, FreeTime time})? _next(
-    Together together,
-    List<DateTime> days,
-  ) {
-    ({DateTime day, FreeTime time})? next;
-    for (final day in days.skip(1)) {
-      final time = together.on(day, const [_them]).time;
-      if (time == null) continue;
-      if (time.isWholeDay) return (day: day, time: time);
-      next ??= (day: day, time: time);
-    }
-    return next;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final together = Together(
-      now: Get.find<DutySpaceController>().readNow(),
-      roster: Get.find<DutyStore>().roster.value,
-      rosters: {_them: link.roster},
-    );
-    final days = together.days.take(7).toList();
-    final nameWidth = DutyStrip.nameWidthOf(context);
-    final next = _next(together, days);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (next != null) ...[
-          TimeTogetherCard(
-            eyebrow: next.time.isWholeDay ? '같이 쉬는 날' : '볼 수 있는 때',
-            title:
-                '${DutyWords.dateWithWeekday(next.day)} '
-                '${FriendWords.free(next.time)}',
-          ),
-          const SizedBox(height: 14),
-        ],
-        DutyStrip(
-          days: days,
-          nameWidth: nameWidth,
-          cell: (day) => StripDate(day, today: together.today, size: 13),
-        ),
-        for (final (name, roster) in [
-          (link.ownerName, link.roster),
-          if (together.knowsMine) ('나', together.mine),
-        ])
-          DutyStrip(
-            days: days,
-            nameWidth: nameWidth,
-            name: StripName(name),
-            cell: (day) => StripDuty(roster.typeOn(day)),
-          ),
-      ],
-    );
-  }
 }

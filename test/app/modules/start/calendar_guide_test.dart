@@ -9,11 +9,11 @@ import 'package:duty_it/app/modules/duty/widgets/calendar_line.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/month_cards.dart';
 import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
+import 'package:duty_it/app/modules/duty/widgets/sample_mark.dart';
 import 'package:duty_it/app/modules/main/widgets/calendar_tray.dart';
 import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/modules/start/widgets/guide_starter.dart';
 import 'package:duty_it/app/modules/start/widgets/guide_tray.dart';
-import 'package:duty_it/app/modules/start/widgets/sample_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

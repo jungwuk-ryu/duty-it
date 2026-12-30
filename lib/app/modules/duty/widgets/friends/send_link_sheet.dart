@@ -8,8 +8,8 @@ import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/pass_link_on.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/sample_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
@@ -125,7 +125,9 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
         const SizedBox(height: 14),
         _Preview(
           line: line,
-          note: _showsDuties ? '누르면 같이 쉬는 날이 바로 보여요' : '근무표를 몰라도 날짜로 알 수 있어요',
+          note: _showsDuties
+              ? '친구가 되면 같이 쉬는 날을 볼 수 있어요'
+              : '근무표를 몰라도 날짜로 알 수 있어요',
           together: Together(
             now: _now,
             roster: _store.roster.value,
@@ -146,12 +148,12 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
         RecordNote(switch (_kind) {
           FriendLinkKind.many =>
             '들어온 사람은 함께 탭에서 한 명씩 확인해요. '
-                '듀잇이 없는 사람도 웹에서 먼저 볼 수 있어요.',
+                '내 근무는 친구가 된 뒤에만 보여요.',
           FriendLinkKind.daysOffOne ||
           FriendLinkKind.daysOffMany => '근무 글자 대신 쉬는 날만 보여요.',
           _ =>
             '받은 사람이 ‘친구 되기’를 누르면 바로 이어져요. '
-                '듀잇이 없어도 웹에서 먼저 볼 수 있어요.',
+                '내 근무는 친구가 된 뒤에만 보여요.',
         }, top: 14),
         const SizedBox(height: 4),
       ],
@@ -190,7 +192,7 @@ class _Preview extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-              child: showsDuties ? _week(context) : _daysOff(context),
+              child: showsDuties ? const SampleTogether() : _daysOff(context),
             ),
             Divider(height: 1, thickness: 1, color: colors.border),
             Padding(
@@ -222,23 +224,6 @@ class _Preview extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _week(BuildContext context) {
-    final days = together.days.take(7).toList();
-    return Column(
-      children: [
-        DutyStrip(
-          days: days,
-          cell: (day) => StripDate(day, today: together.today),
-        ),
-        const SizedBox(height: 2),
-        DutyStrip(
-          days: days,
-          cell: (day) => StripDuty(together.mine.typeOn(day), height: 32),
-        ),
-      ],
     );
   }
 

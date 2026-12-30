@@ -5,9 +5,11 @@ import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/duty_link_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/sample_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/send_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -145,6 +147,9 @@ void main() {
       final space = await FriendSpace.open(pages: _all);
       await _open(tester, SendLinkSheet.show);
       expect(find.text('나님이 근무를 같이 보자고 해요'), findsOneWidget);
+      // What they get to see has none of my duties, and nor has this.
+      expect(find.byType(SampleTogether), findsOneWidget);
+      expect(findTextContaining('내 근무는 친구가 된 뒤에만 보여요'), findsOneWidget);
       space.takeTold();
 
       await _tap(tester, find.text('보내기'));
@@ -271,21 +276,20 @@ void main() {
           },
         );
 
-    testWidgets('makes friends and shows the next day off together', (
+    testWidgets('makes friends and shows nobody’s duties before', (
       tester,
     ) async {
       final space = await scene();
       final token = _tokenFrom(space, '하은', 'ONE');
       await _open(tester, (context) => ReceivedLinkSheet.show(context, token));
       expect(find.text('하은님이 근무를 같이 보자고 해요'), findsOneWidget);
-      expect(find.text('같이 쉬는 날'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(ReceivedLinkSheet),
-          matching: findText('12월 13일 (일) 종일'),
-        ),
-        findsOneWidget,
-      );
+      // The week in it is a sample, and says so.
+      Finder inSheet(Finder what) =>
+          find.descendant(of: find.byType(ReceivedLinkSheet), matching: what);
+      expect(inSheet(find.byType(SampleTogether)), findsOneWidget);
+      expect(inSheet(find.text('예시')), findsOneWidget);
+      expect(inSheet(findTextContaining('12월')), findsNothing);
+      expect(tester.widgetList(inSheet(find.byType(StripDuty))), hasLength(14));
       expect(find.byType(DutyTextField), findsNothing);
       await _tap(tester, find.text('친구 되기'));
       expect(findText('하은님과 친구가 됐어요'), findsOneWidget);
