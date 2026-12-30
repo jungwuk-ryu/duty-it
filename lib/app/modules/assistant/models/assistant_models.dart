@@ -96,6 +96,14 @@ class AssistantQuota {
   }
 
   bool get exhausted => remaining <= 0;
+
+  /// The same day with nothing left of it.
+  AssistantQuota get usedUp => AssistantQuota(
+    limit: limit,
+    used: limit,
+    remaining: 0,
+    resetsAt: resetsAt,
+  );
 }
 
 class AssistantSuggestion {

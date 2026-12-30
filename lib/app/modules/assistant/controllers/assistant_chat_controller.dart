@@ -88,6 +88,7 @@ class AssistantChatController extends GetxController
     required this.backend,
     this.refreshStatus,
     this.onQuota,
+    this.onUsedUp,
     this.onUnsupported,
     this.onEffect,
     this.beforeAsking,
@@ -135,6 +136,9 @@ class AssistantChatController extends GetxController
   /// Reads the assistant's state again, as the app keeps it.
   final Future<AssistantStatus?> Function({bool force})? refreshStatus;
   final void Function(AssistantQuota quota)? onQuota;
+
+  /// The day's questions are used up.
+  final void Function()? onUsedUp;
 
   /// This server has no assistant after all.
   final void Function()? onUnsupported;
@@ -555,11 +559,12 @@ class AssistantChatController extends GetxController
   }
 
   /// Tries a turn that failed again: asks anew when the server turned it
-  /// down, and otherwise joins its answer again.
+  /// down, and otherwise joins its answer again. One the day had no room for
+  /// is asked anew once there is.
   void retry(ChatTurn turn) {
     if (isClosed || turn.phase != TurnPhase.failed) return;
     final error = turn.error;
-    if (error == null || !error.canRetry) return;
+    if (error == null || !error.canRetry && !error.isDailyLimit) return;
     if (busy && active.value != turn) {
       _toast(busyText);
       return;
@@ -571,6 +576,15 @@ class AssistantChatController extends GetxController
       turn.markSending();
     }
     _run(turn);
+  }
+
+  /// Takes back a question that was turned down, to ask it some other time.
+  void takeBack(ChatTurn turn) {
+    if (isClosed || turn.phase != TurnPhase.failed || turn.turnId != null) {
+      return;
+    }
+    _withdraw(turn);
+    _toast('질문은 입력칸에 적어 뒀어요');
   }
 
   void _run(ChatTurn turn) {
@@ -751,6 +765,7 @@ class AssistantChatController extends GetxController
         _withdraw(turn);
         _toast(message);
       case 'ASSISTANT_DAILY_LIMIT':
+        onUsedUp?.call();
         turn.fail(
           TurnError(code: error.code, message: message, canRetry: false),
         );

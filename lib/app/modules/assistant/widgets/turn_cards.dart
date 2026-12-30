@@ -7,7 +7,10 @@ import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/app/modules/plus/plus_now.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -436,10 +439,7 @@ class TurnErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (error.isDailyLimit) {
-      return DailyLimitCard(
-        message: error.message,
-        onOpenTab: handlers.openTab,
-      );
+      return DailyLimitCard(turn: turn, handlers: handlers);
     }
     final accepted = turn.turnId != null;
     final (title, button, action) = switch (error.code) {
@@ -756,17 +756,14 @@ class _SnoozingOrbState extends State<SnoozingOrb>
   }
 }
 
-/// Today's questions are used up: when they come back, and what still works
-/// meanwhile.
+/// Today's questions are used up: when they come back, how to have more of
+/// them, and what still works meanwhile.
 class DailyLimitCard extends StatefulWidget {
-  const DailyLimitCard({
-    super.key,
-    required this.message,
-    required this.onOpenTab,
-  });
+  const DailyLimitCard({super.key, required this.turn, required this.handlers});
 
-  final String message;
-  final void Function(int tab) onOpenTab;
+  /// The question the day had no room for.
+  final ChatTurn turn;
+  final TurnHandlers handlers;
 
   /// When the day's questions come back, as "자정에" or "9시 30분에".
   static String refillAt(DateTime? resetsAt) {
@@ -802,14 +799,36 @@ class _DailyLimitCardState extends State<DailyLimitCard>
     super.dispose();
   }
 
+  void _askAgain() => widget.handlers.chat.retry(widget.turn);
+
+  Future<void> _seePlus() async {
+    final isThere = await PlusSheet.show(context, goesOn: true);
+    if (!isThere || !mounted) return;
+    final questions = PlusService.current?.mine.value?.plan.dailyQuestions;
+    widget.handlers.toast(
+      '듀잇 플러스를 시작했어요${questions == null ? '' : '. 하루 $questions번 물어봐요'}',
+      done: true,
+    );
+    _askAgain();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
     return Obx(() {
       final quota = AssistantService.current?.status.value?.quota;
       final limit = quota?.limit ?? 30;
-      final used = quota == null ? limit : math.min(quota.used, limit);
-      final when = '${DailyLimitCard.refillAt(quota?.resetsAt)} 다시 채워져요';
+      // What is left counts: long answers can use up a day before its number.
+      final used = limit - (quota?.remaining ?? 0).clamp(0, limit);
+      // Another day has begun, or there is more to a day now.
+      final hasRoom = quota != null && !quota.exhausted;
+      final plus = PlusNow.current;
+      final offered = plus != null && plus.isOffered
+          ? plus.plan.dailyQuestions
+          : 0;
+      final when = hasRoom
+          ? '오늘 ${quota.remaining}번 남았어요'
+          : '${DailyLimitCard.refillAt(quota?.resetsAt)} 다시 채워져요';
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -843,12 +862,14 @@ class _DailyLimitCardState extends State<DailyLimitCard>
                       final p = ((_flip.value - .72) / .28).clamp(0.0, 1.0);
                       final turn = Curves.easeInOutCubic.transform(p);
                       return Transform.rotate(
-                        angle: math.pi * turn,
+                        angle: hasRoom ? 0 : math.pi * turn,
                         child: child,
                       );
                     },
                     child: Icon(
-                      Icons.hourglass_empty_rounded,
+                      hasRoom
+                          ? Icons.chat_bubble_outline_rounded
+                          : Icons.hourglass_empty_rounded,
                       size: 22,
                       color: colors.accent,
                     ),
@@ -860,7 +881,7 @@ class _DailyLimitCardState extends State<DailyLimitCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '오늘 질문을 모두 썼어요',
+                        hasRoom ? '다시 물어볼 수 있어요' : '오늘 질문을 모두 썼어요',
                         style: TextStyle(
                           fontSize: 15,
                           height: 1.45,
@@ -885,34 +906,50 @@ class _DailyLimitCardState extends State<DailyLimitCard>
             const SizedBox(height: 12),
             _QuotaTicks(limit: limit, used: used),
             const SizedBox(height: 12),
-            Text(
-              AppUtils.keepWords(
-                '듀잇 AI는 하루 $limit번까지 물어볼 수 있어요. '
-                '그동안 북마크와 캘린더는 그대로 쓸 수 있어요.',
-              ),
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.6,
-                color: colors.secondary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                PillButton(
-                  label: '북마크 보기',
-                  dense: true,
-                  onPressed: () => widget.onOpenTab(2),
+            if (!hasRoom) ...[
+              Text(
+                AppUtils.keepWords(
+                  '북마크와 캘린더는 지금도 그대로 쓸 수 있어요.'
+                  '${offered > limit ? ' 듀잇 플러스면 하루 $offered번까지 물어볼 수 있어요.' : ''}',
                 ),
-                PillButton(
-                  label: '캘린더 보기',
-                  dense: true,
-                  onPressed: () => widget.onOpenTab(3),
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  color: colors.secondary,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (hasRoom)
+              CardButton(label: '다시 물어보기', onPressed: _askAgain)
+            else if (offered > limit) ...[
+              CardButton(
+                label: '듀잇 플러스 보기 · ${plus!.perMonth}',
+                tone: CardButtonTone.accent,
+                onPressed: () => unawaited(_seePlus()),
+              ),
+              const SizedBox(height: 8),
+              CardButton(
+                label: '내일 물어볼게요',
+                onPressed: () => widget.handlers.chat.takeBack(widget.turn),
+              ),
+            ] else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  PillButton(
+                    label: '북마크 보기',
+                    dense: true,
+                    onPressed: () => widget.handlers.openTab(2),
+                  ),
+                  PillButton(
+                    label: '캘린더 보기',
+                    dense: true,
+                    onPressed: () => widget.handlers.openTab(3),
+                  ),
+                ],
+              ),
           ],
         ),
       );

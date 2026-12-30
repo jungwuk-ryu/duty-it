@@ -259,6 +259,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
       backend: backend,
       refreshStatus: ({bool force = false}) => refreshStatus(force: force),
       onQuota: applyQuota,
+      onUsedUp: _useUpQuota,
       onUnsupported: markUnsupported,
       onEffect: _applyEffect,
       // The server counts the duties it has: what was put in here a moment
@@ -367,6 +368,13 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     final current = status.value;
     if (current != null) status.value = current.copyWith(quota: quota);
     _scheduleReset(quota.resetsAt);
+  }
+
+  /// The server would not take another question today, whatever was known
+  /// of that.
+  void _useUpQuota() {
+    final quota = status.value?.quota;
+    if (quota != null && !quota.exhausted) applyQuota(quota.usedUp);
   }
 
   // Today's questions come back at midnight, without the chat reopening.

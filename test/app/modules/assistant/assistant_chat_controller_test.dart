@@ -321,6 +321,7 @@ void main() {
   late List<AssistantQuota> quotas;
   late List<AssistantEffect> effects;
   late List<ChatSignal> signals;
+  late int usedUp;
   AssistantStatus? status;
 
   setUp(() {
@@ -329,11 +330,13 @@ void main() {
     quotas = [];
     effects = [];
     signals = [];
+    usedUp = 0;
     status = null;
     chat = AssistantChatController(
       backend: backend,
       refreshStatus: ({bool force = false}) async => status,
       onQuota: quotas.add,
+      onUsedUp: () => usedUp++,
       onEffect: effects.add,
       retryDelays: const [Duration.zero, Duration.zero],
       unavailableRetryDelays: const [Duration.zero, Duration.zero],
@@ -568,17 +571,51 @@ void main() {
     });
   });
 
-  test('the daily limit cannot be retried', () async {
-    chat.send('질문');
-    backend.last.add(
-      const ErrorEvent(code: 'ASSISTANT_DAILY_LIMIT', message: '오늘은 다 썼어요'),
-    );
-    await _settle();
-    final turn = chat.recent.single;
-    expect(turn.error?.isDailyLimit, isTrue);
-    expect(turn.error?.canRetry, isFalse);
-    chat.retry(turn);
-    expect(backend.calls, hasLength(1));
+  group('a question the day has no room for', () {
+    Future<ChatTurn> ask() async {
+      chat.send('질문');
+      backend.last.add(
+        const ErrorEvent(code: 'ASSISTANT_DAILY_LIMIT', message: '오늘은 다 썼어요'),
+      );
+      await _settle();
+      return chat.recent.single;
+    }
+
+    test('is asked under a new id once there is room', () async {
+      final turn = await ask();
+      final first = backend.last.clientMessageId;
+      expect(turn.error?.isDailyLimit, isTrue);
+      expect(usedUp, 1);
+      // Trying again at once is of no use.
+      expect(turn.error?.canRetry, isFalse);
+      chat.retry(turn);
+      expect(backend.calls, hasLength(2));
+      expect(backend.last.kind, 'ask');
+      expect(backend.last.clientMessageId, isNot(first));
+    });
+
+    test('goes back to where it was typed', () async {
+      final turn = await ask();
+      chat.composer.text = '그리고';
+      chat.takeBack(turn);
+      await _settle();
+      expect(chat.recent, isEmpty);
+      expect(chat.pinned.value, isNull);
+      expect(chat.composer.text, '질문\n그리고');
+      expect(
+        signals.whereType<ToastSignal>().single.message,
+        '질문은 입력칸에 적어 뒀어요',
+      );
+      expect(backend.calls, hasLength(1));
+    });
+
+    test('one that is answered stays', () async {
+      chat.send('질문');
+      final turn = chat.recent.single;
+      chat.takeBack(turn);
+      expect(chat.recent, [turn]);
+      expect(chat.composer.text, isEmpty);
+    });
   });
 
   test('a refused question is asked anew under a new id', () async {
