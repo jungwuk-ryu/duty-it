@@ -35,15 +35,18 @@ class PlusPlan {
 
 /// Where 듀잇 플러스 comes from.
 enum PlusStore {
-  apple('APPLE'),
-  google('GOOGLE'),
+  apple('APPLE', '앱스토어'),
+  google('GOOGLE', '구글 플레이'),
 
   /// Given by 듀잇. No store knows of it.
-  gift('GIFT');
+  gift('GIFT', null);
 
-  const PlusStore(this.code);
+  const PlusStore(this.code, this.label);
 
   final String code;
+
+  /// What people know the store by.
+  final String? label;
 
   static PlusStore? fromCode(Object? code) =>
       values.where((store) => store.code == code).firstOrNull;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/plus/plus.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
@@ -74,6 +75,9 @@ class PlusService extends GetxService with WidgetsBindingObserver {
   StreamSubscription<String?>? _authSubscription;
 
   bool get isSignedIn => account.value != null;
+
+  /// The day in Korea.
+  DateTime get today => kstToday(now: _now());
 
   /// How many items of one's own there is room for; null while nobody knows.
   int? get itemSlots =>
