@@ -20,7 +20,7 @@ enum DuitWidgetBridge {
     case "save":
       guard let text = arguments["text"] as? String,
         let file = (arguments["file"] as? String).flatMap(DuitWidgetStore.File.init(rawValue:)),
-        [.schedule, .settings, .duty, .underDuty, .together].contains(file)
+        [.schedule, .settings, .duty, .underDuty, .paper, .together].contains(file)
       else { return result(FlutterMethodNotImplemented) }
       save(Data(text.utf8), file, result: result)
     case "jobsSeen":
@@ -52,7 +52,7 @@ enum DuitWidgetBridge {
     do {
       try DuitWidgetStore.shared.write(data, file)
       switch file {
-      case .duty, .underDuty: reload(DuitWidgetKind.duty)
+      case .duty, .underDuty, .paper: reload(DuitWidgetKind.duty)
       case .together: reload(DuitWidgetKind.together)
       case .settings:
         reload(DuitWidgetKind.schedule)

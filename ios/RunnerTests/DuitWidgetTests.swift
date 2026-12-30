@@ -368,6 +368,98 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(entries.first?.count, 1)
   }
 
+  // MARK: The paper of the calendar
+
+  /// As the shared cases tell of a look: its light, its ground, what is printed
+  /// or drawn on it, and its inks.
+  private func text(_ look: DuitPaperLook) -> String {
+    func hex(_ color: UInt32) -> String { String(format: "%06X", color) }
+    var parts = [look.isNight ? "night" : "day", look.ground.map(hex).joined(separator: "-")]
+    if let pattern = look.pattern { parts += [pattern.rawValue, look.ink.map(hex) ?? "-"] }
+    if let picture = look.picture {
+      let name = URL(fileURLWithPath: picture).deletingPathExtension().lastPathComponent
+      parts += [name, "\(look.underfoot)"]
+    }
+    parts += [look.text, look.muted, look.sunday, look.saturday].map(hex)
+    return parts.joined(separator: " ")
+  }
+
+  private func paperCases() throws -> [String: Any] {
+    try XCTUnwrap(fixture["paper"] as? [String: Any])
+  }
+
+  func testEachMonthHasItsPaper() throws {
+    let cases = try DuitJSON.list(paperCases()["cases"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(cases.isEmpty)
+    for item in cases {
+      let paper = DuitWidgetPaper(json: item["file"])
+      let shown = DuitJSON.list(item["shown"]).compactMap(DuitJSON.object)
+      XCTAssertFalse(shown.isEmpty)
+      for month in shown {
+        let number = try XCTUnwrap(month["month"] as? Int)
+        for day in ["01T00:00", "28T23:59"] {
+          let day = at(String(format: "2027-%02d-", number) + day)
+          for (mode, isDark) in [("light", false), ("dark", true)] {
+            let look = paper?.look(on: day, isDark: isDark)
+            XCTAssertEqual(look.map(text), month[mode] as? String, "\(number) \(mode)")
+            // The picture is where the widget looks for it.
+            guard let look, look.picture != nil else { continue }
+            let file = try XCTUnwrap(look.pictureFile)
+            let image = try XCTUnwrap(UIImage(contentsOfFile: file.path), file.path)
+            XCTAssertEqual(image.cgImage?.width, DuitPaperGround.width)
+            XCTAssertEqual(image.cgImage?.height, DuitPaperGround.height)
+          }
+        }
+      }
+    }
+  }
+
+  func testTheWeeksLeaveRoomForTheGround() throws {
+    let cases = try DuitJSON.list(paperCases()["grounds"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(cases.isEmpty)
+    for item in cases {
+      let weeks = try XCTUnwrap(item["weeks"] as? Int)
+      let width = try XCTUnwrap(item["width"] as? Double)
+      let height = try XCTUnwrap(item["height"] as? Double)
+      let ground = DuitPaperGround.under(weeks: weeks, width: width, height: height)
+      XCTAssertEqual(ground?.rawValue, item["ground"] as? String, "\(item)")
+      XCTAssertEqual(ground?.height(in: width) ?? 0, item["leaves"] as? Double, "\(item)")
+    }
+  }
+
+  func testAPaperItCannotUseLeavesTheWidgetPlain() throws {
+    let look: [String: Any] = [
+      "isNight": false, "ground": [0xFBFAF4], "text": 0x15171C, "muted": 0x5D5952,
+      "sunday": 0xC02929, "saturday": 0x2760C8,
+    ]
+    let year = [Int](repeating: 0, count: 12)
+    func paper(_ light: [String: Any], months: [Int]? = nil, version: Int = 1) -> DuitWidgetPaper? {
+      DuitWidgetPaper(json: [
+        "version": version, "months": months ?? year, "looks": [["light": light, "dark": look]],
+      ])
+    }
+    XCTAssertNotNil(paper(look))
+    XCTAssertNil(DuitWidgetPaper(json: nil))
+    XCTAssertNil(DuitWidgetPaper(json: ["version": 1]))
+    XCTAssertNil(DuitWidgetPaper(json: ["version": 1, "months": year, "looks": [["light": look]]]))
+    XCTAssertNil(paper(look, version: 2))
+    XCTAssertNil(paper(look, months: [0, 0, 0]))
+    XCTAssertNil(paper(look, months: [Int](repeating: 0, count: 11) + [1]))
+    for key in ["ground", "text", "muted", "sunday", "saturday"] {
+      for broken: Any? in [nil, 0x1000000, -1, "하양", [Int]()] {
+        var look = look
+        look[key] = broken
+        XCTAssertNil(paper(look), "\(key) \(String(describing: broken))")
+      }
+    }
+    // What is printed on a paper newer than this widget is left out.
+    var newer = look
+    newer["pattern"] = "waves"
+    let shown = try XCTUnwrap(paper(newer)?.look(on: at("2026-12-30"), isDark: false))
+    XCTAssertNil(shown.pattern)
+    XCTAssertEqual(shown.ground, [0xFBFAF4])
+  }
+
   // MARK: The days off with friends
 
   func testDaysOffWithFriends() throws {

@@ -45,6 +45,7 @@ struct DuitDutyRoom {
 /// wide.
 struct DuitUnderLines: View {
   @Environment(\.widgetRenderingMode) private var mode
+  @Environment(\.duitInk) private var ink
 
   let under: DuitUnderDuties
   let cells: [DuitDutyCell]
@@ -115,10 +116,10 @@ struct DuitUnderLines: View {
 
   private func count(_ left: Int, isOverName: Bool) -> some View {
     Text("+\(left)").font(.system(size: 9, weight: .bold)).monospacedDigit()
-      .foregroundStyle(mode == .accented ? .white : DuitUnderColors.count)
+      .foregroundStyle(mode == .accented ? .white : ink.count)
       .padding(.horizontal, 1.5)
       .background(
-        isOverName && mode != .accented ? DuitWidgetColor.surface : .clear,
+        isOverName && mode != .accented ? ink.card : .clear,
         in: .rect(cornerRadius: 4))
   }
 
@@ -141,8 +142,8 @@ struct DuitUnderLines: View {
         let days = run.last - run.first + 1
         ZStack {
           if !run.duty.isOff {
-            Capsule()
-              .fill(mode == .accented ? .white.opacity(0.18) : .duitGround(friend.colors))
+            let ground = Color.duitGround(friend.colors, on: ink.ground)
+            Capsule().fill(mode == .accented ? .white.opacity(0.18) : ground)
               .padding(.horizontal, 4)
           }
           HStack(spacing: 0) {
@@ -153,7 +154,7 @@ struct DuitUnderLines: View {
           }
           .foregroundStyle(
             mode == .accented
-              ? .white : run.duty.isOff ? DuitWidgetColor.muted : .duitInk(friend.colors))
+              ? .white : run.duty.isOff ? ink.muted : .duitInk(friend.colors))
         }
         .frame(width: CGFloat(days) * width, height: room.line)
         .opacity(cells[run.first].isFaded ? 0.4 : 1)
@@ -321,9 +322,12 @@ struct DuitUnderColors {
 
 extension Color {
   /// Behind a friend's duties, of the light and the dark one of their colour.
-  fileprivate static func duitGround(_ colors: [UInt32]) -> Color {
+  fileprivate static func duitGround(
+    _ colors: [UInt32], on ground: (light: UInt32, dark: UInt32)
+  ) -> Color {
     Color(
-      duitLight: duitMixed(0xFFFFFF, colors[0], 0.2), dark: duitMixed(0x1C1C1E, colors[0], 0.38))
+      duitLight: duitMixed(ground.light, colors[0], 0.2),
+      dark: duitMixed(ground.dark, colors[0], 0.38))
   }
 
   /// The letters on it.

@@ -15,6 +15,8 @@ struct DuitDutyEntry: TimelineEntry {
   let source: Source
   /// What stands under the duties where there are weeks of them.
   var under = DuitUnderDuties.nothing
+  /// The calendar's, for them to lie on.
+  var paper: DuitWidgetPaper?
   var hidesNames = false
   /// Which month the large size is turned to.
   var offset = 0
@@ -84,10 +86,12 @@ struct DuitDutyProvider: TimelineProvider {
       context.isPreview && !isWorthALook
         ? .sample(at: now)
         : DuitDutyEntry(
-          date: now, source: .file(file), under: under, hidesNames: store.settings.hidesNames))
+          date: now, source: .file(file), under: under, paper: paper,
+          hidesNames: store.settings.hidesNames))
   }
 
   private var under: DuitUnderDuties { DuitUnderDuties(json: store.json(.underDuty)) }
+  private var paper: DuitWidgetPaper? { DuitWidgetPaper(json: store.json(.paper)) }
 
   func getTimeline(
     in context: Context, completion: @escaping @Sendable (Timeline<DuitDutyEntry>) -> Void
@@ -112,10 +116,11 @@ struct DuitDutyProvider: TimelineProvider {
     }
     let page = store.read(DuitDutyPage.self, .dutyPage)
     let under = self.under
+    let paper = self.paper
     let hidesNames = store.settings.hidesNames
     let entries = DuitWidgetDay.moments(from: now, days: Self.days, changes: changes).map {
       DuitDutyEntry(
-        date: $0, source: .file(file), under: under, hidesNames: hidesNames,
+        date: $0, source: .file(file), under: under, paper: paper, hidesNames: hidesNames,
         offset: page?.offset(at: $0) ?? 0)
     }
     completion(
@@ -171,6 +176,15 @@ struct DuitDutyView: View {
 
   private var hidesNames: Bool { entry.hidesNames || environment.duitIsOffHomeScreen }
 
+  /// The calendar's paper in the month of [day], where a widget has colours of
+  /// its own and something behind it.
+  private func paper(on day: Date) -> DuitPaperLook? {
+    guard environment.widgetRenderingMode == .fullColor,
+      environment.showsWidgetContainerBackground
+    else { return nil }
+    return entry.paper?.look(on: day, isDark: environment.colorScheme == .dark)
+  }
+
   var body: some View {
     switch family {
     case .accessoryInline: DuitDutyInline(card: card, now: entry.date)
@@ -179,11 +193,23 @@ struct DuitDutyView: View {
     case .systemSmall: DuitDutySmall(card: card, now: entry.date)
     case .systemMedium:
       DuitDutyWeeks(
-        file: file, card: card, now: entry.date, under: entry.under, hidesNames: hidesNames)
+        file: file, card: card, now: entry.date, under: entry.under, hidesNames: hidesNames
+      )
+      .duitPaper(paper(on: entry.date))
     default:
+      let month = file?.month(at: entry.date, offset: entry.offset)
+      let look = paper(on: month?.first ?? entry.date)
+      let ground = { (size: CGSize) -> DuitPaperGround? in
+        guard let month, look?.picture != nil else { return nil }
+        return .under(
+          weeks: month.weeks.count, width: size.width,
+          height: size.height - DuitDutyMonthView.weeksTop)
+      }
       DuitDutyMonthView(
-        file: file, card: card, now: entry.date, offset: entry.offset, under: entry.under,
-        hidesNames: hidesNames)
+        month: month, card: card, now: entry.date, under: entry.under, hidesNames: hidesNames,
+        ground: ground
+      )
+      .duitPaper(look, ground: ground)
     }
   }
 }
@@ -229,6 +255,8 @@ private struct DuitDutySmall: View {
 private struct DuitDutyWeeks: View {
   private static let source = "duty_medium"
 
+  @Environment(\.duitInk) private var ink
+
   let file: DuitDutyFile?
   let card: DuitDutyCard
   let now: Date
@@ -246,66 +274,70 @@ private struct DuitDutyWeeks: View {
   }
 
   var body: some View {
-    Group {
-      if let file, weeks.joined().contains(where: { $0.duty != nil }) {
-        VStack(spacing: 4) {
-          HStack(spacing: 8) {
-            Text(file.weeksTitle(at: now, count: 2)).font(.system(size: 15, weight: .heavy))
-              .foregroundStyle(DuitWidgetColor.text)
-            Spacer(minLength: 0)
-            Text(
-              friend.map { hidesNames ? $0.plainTitle : $0.title } ?? file.nextFree(at: now)
-            )
-            .font(.system(size: 12.5, weight: .semibold)).duitMuted()
-            .minimumScaleFactor(0.8).privacySensitive(friend != nil)
-          }
-          .lineLimit(1).padding(.horizontal, 3)
-          DuitDutyGrid(
-            weeks: weeks, now: now, under: under, hidesNames: hidesNames, source: Self.source)
+    if let file, weeks.joined().contains(where: { $0.duty != nil }) {
+      VStack(spacing: 4) {
+        HStack(spacing: 8) {
+          Text(file.weeksTitle(at: now, count: 2)).font(.system(size: 15, weight: .heavy))
+            .foregroundStyle(ink.text)
+          Spacer(minLength: 0)
+          Text(
+            friend.map { hidesNames ? $0.plainTitle : $0.title } ?? file.nextFree(at: now)
+          )
+          .font(.system(size: 12.5, weight: .semibold)).duitMuted(ink)
+          .minimumScaleFactor(0.8).privacySensitive(friend != nil)
         }
-        .padding(.horizontal, 12).padding(.top, 13).padding(.bottom, 8)
-        .widgetURL(DuitDutyFile.link.from(Self.source))
-      } else {
-        DuitDutyNotice(card: card, source: Self.source)
+        .lineLimit(1).padding(.horizontal, 3)
+        DuitDutyGrid(
+          weeks: weeks, now: now, under: under, hidesNames: hidesNames, source: Self.source)
       }
+      .padding(.horizontal, 12).padding(.top, 13).padding(.bottom, 8)
+      .widgetURL(DuitDutyFile.link.from(Self.source))
+    } else {
+      DuitDutyNotice(card: card, source: Self.source)
     }
-    .containerBackground(DuitWidgetColor.surface, for: .widget)
   }
 }
 
 private struct DuitDutyMonthView: View {
   private static let source = "duty_large"
 
-  let file: DuitDutyFile?
+  /// The weeks begin here, under the heading and the names of the days.
+  static let weeksTop: CGFloat = 68
+
+  @Environment(\.duitInk) private var ink
+
+  let month: DuitDutyMonth?
   let card: DuitDutyCard
   let now: Date
-  let offset: Int
   let under: DuitUnderDuties
   let hidesNames: Bool
+  /// What shows under the weeks of the scene they lie on.
+  let ground: (CGSize) -> DuitPaperGround?
 
   var body: some View {
-    Group {
-      if let file {
-        month(file.month(at: now, offset: offset))
-      } else {
-        DuitDutyNotice(card: card, source: Self.source)
+    if let month {
+      GeometryReader { space in
+        page(month)
+          .padding(
+            .bottom, ground(space.size).map { $0.height(in: space.size.width) } ?? 9)
       }
+    } else {
+      DuitDutyNotice(card: card, source: Self.source)
     }
-    .containerBackground(DuitWidgetColor.surface, for: .widget)
   }
 
-  private func month(_ month: DuitDutyMonth) -> some View {
+  private func page(_ month: DuitDutyMonth) -> some View {
     VStack(spacing: 0) {
       HStack(spacing: 6) {
         Text(month.title).font(.system(size: 20, weight: .heavy))
-          .foregroundStyle(DuitWidgetColor.text)
+          .foregroundStyle(ink.text)
         Spacer(minLength: 0)
-        Text(month.note).font(.system(size: 13, weight: .semibold)).duitMuted()
+        Text(month.note).font(.system(size: 13, weight: .semibold)).duitMuted(ink)
         turn(to: month.offset - 1, "chevron.left", "이전 달", isOn: month.hasPrevious)
         turn(to: month.offset + 1, "chevron.right", "다음 달", isOn: month.hasNext)
       }
-      .lineLimit(1).padding(.leading, 3).padding(.bottom, 7)
-      weekdays.padding(.bottom, 4)
+      .lineLimit(1).frame(height: 30).padding(.leading, 3).padding(.bottom, 7)
+      weekdays.frame(height: 14).padding(.bottom, 4)
       if month.isEmpty {
         // The dates give way to the words in the middle of them.
         DuitDutyGrid(weeks: month.weeks, now: now, source: Self.source)
@@ -323,16 +355,16 @@ private struct DuitDutyMonthView: View {
           source: Self.source)
       }
     }
-    .padding(.horizontal, 13).padding(.top, 13).padding(.bottom, 9)
+    .padding(.horizontal, 13).padding(.top, 13)
     .widgetURL(DuitDutyFile.link.from(Self.source))
   }
 
   private func turn(to offset: Int, _ image: String, _ name: String, isOn: Bool) -> some View {
     Button(intent: DuitDutyMonthIntent(offset: offset)) {
       Image(systemName: image).font(.system(size: 13, weight: .heavy))
-        .foregroundStyle(DuitWidgetColor.text)
+        .foregroundStyle(ink.text)
         .frame(width: 30, height: 30)
-        .modifier(DuitDutyButtonFill(color: DuitDutyColor.button, radius: 11))
+        .modifier(DuitDutyButtonFill(color: ink.button, radius: 11))
         .contentShape(.rect)
     }
     .buttonStyle(.plain).disabled(!isOn).opacity(isOn ? 1 : 0.35)
@@ -344,9 +376,7 @@ private struct DuitDutyMonthView: View {
       ForEach(Array("일월화수목금토".enumerated()), id: \.offset) { index, name in
         Text(String(name)).font(.system(size: 11, weight: .bold))
           .foregroundStyle(
-            index == 0
-              ? DuitDutyColor.sunday
-              : index == 6 ? DuitDutyColor.saturday : DuitWidgetColor.muted
+            index == 0 ? ink.sunday : index == 6 ? ink.saturday : ink.muted
           )
           .frame(maxWidth: .infinity)
       }
@@ -357,7 +387,7 @@ private struct DuitDutyMonthView: View {
   private func empty(_ month: DuitDutyMonth) -> some View {
     VStack(spacing: 10) {
       Text("\(month.title) 근무표가 아직 없어요").font(.system(size: 15, weight: .bold))
-        .foregroundStyle(DuitWidgetColor.text)
+        .foregroundStyle(ink.text)
       Link(destination: DuitDutyFile.link(to: month.first, adds: true).from(Self.source)) {
         Text("근무표 넣기").font(.system(size: 14, weight: .bold))
           .foregroundStyle(.white).padding(.horizontal, 18).frame(height: 40)
@@ -410,6 +440,8 @@ private struct DuitDutyGrid: View {
 }
 
 private struct DuitDutyRow: View {
+  @Environment(\.duitInk) private var ink
+
   let cells: [DuitDutyCell]
   let height: CGFloat
   let today: Date
@@ -480,9 +512,7 @@ private struct DuitDutyRow: View {
         .foregroundStyle(
           cell.isToday
             ? .white
-            : cell.isRed
-              ? DuitDutyColor.sunday
-              : cell.isSaturday ? DuitDutyColor.saturday : DuitWidgetColor.text
+            : cell.isRed ? ink.sunday : cell.isSaturday ? ink.saturday : ink.text
         )
         .frame(minWidth: 21).frame(height: room.date)
         .background {
@@ -520,6 +550,7 @@ private struct DuitDutyToday: View {
 /// How a duty is filled in: in dashes for a letter nobody explained.
 private struct DuitDutyFill: View {
   @Environment(\.widgetRenderingMode) private var mode
+  @Environment(\.duitInk) private var ink
 
   let kind: DuitDutyKind
 
@@ -527,7 +558,7 @@ private struct DuitDutyFill: View {
     let tone = DuitDutyTone.of(kind)
     if kind == .unknown {
       Capsule().strokeBorder(
-        mode == .accented ? Color.white.opacity(0.6) : DuitDutyColor.outline,
+        mode == .accented ? Color.white.opacity(0.6) : ink.outline,
         style: StrokeStyle(lineWidth: 1.3, dash: [4, 3]))
     } else if mode == .accented {
       // Without colours, how full a bar is tells one duty from another.
