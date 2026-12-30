@@ -134,7 +134,8 @@ final class DuitPlusTests: XCTestCase {
     _ = await ask("finish", bought["id"])
     let owned = try await receipts("owned")
     XCTAssertEqual(owned.map { $0["id"] }, [bought["id"]])
-    try store.expireSubscription(productIdentifier: monthly)
+    let number = try XCTUnwrap(bought["id"].flatMap { UInt($0) })
+    try store.refundTransaction(identifier: number)
     try await until { try await self.receipts("owned").isEmpty }
   }
 
