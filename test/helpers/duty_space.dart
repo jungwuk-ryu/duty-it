@@ -244,6 +244,9 @@ class _Guest extends GetxService implements AuthService {
   bool isIn = false;
 
   @override
+  bool listsDevices = false;
+
+  @override
   bool isLoggined() => isIn;
   @override
   AppUser? get appUser => null;
@@ -318,6 +321,9 @@ class DutySpaceFixture {
   late final WakeKeeper wake;
 
   final _auth = _Guest();
+
+  /// Whether the server is one that knows of the duty space.
+  set hasNewServer(bool value) => _auth.listsDevices = value;
 
   /// Signs a guest in, as the login page does before it closes.
   void signIn(FriendLine line, FakePerson person) {

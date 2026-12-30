@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_control
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
+import 'package:duty_it/app/modules/calendar/widgets/deadline_section.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
@@ -132,6 +133,11 @@ class CalendarAgenda extends StatelessWidget {
                   ),
                 ),
               ),
+            const SliverToBoxAdapter(
+              child: DeadlineSection(
+                margin: EdgeInsets.fromLTRB(_padding, 20, _padding, 0),
+              ),
+            ),
             const SliverToBoxAdapter(
               child: CandidacySection(
                 margin: EdgeInsets.fromLTRB(_padding, 20, _padding, 0),
