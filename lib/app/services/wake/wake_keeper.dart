@@ -234,7 +234,7 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
   WakeAlarm? alarmOf(String key) {
     WakeAlarm? find(WakePlan plan) =>
         plan.alarms.where((alarm) => alarm.key == key).firstOrNull;
-    final day = DateTime.tryParse('${key.split(':').first}T00:00:00Z');
+    final day = AppUtils.parseIsoDate(key.split(':').first);
     return find(plan.value) ??
         (day == null
             ? null

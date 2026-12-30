@@ -98,7 +98,7 @@ class SelectionSchedule {
   }
 
   static DateTime? _day(Object? iso) =>
-      iso is String ? DateTime.tryParse('${iso}T00:00:00Z') : null;
+      iso is String ? AppUtils.parseIsoDate(iso) : null;
 
   @override
   bool operator ==(Object other) =>

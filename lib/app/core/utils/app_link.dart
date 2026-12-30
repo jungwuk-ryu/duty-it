@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:flutter/foundation.dart';
 
 /// A page of the app as the server writes it on an alarm, or a link people
@@ -42,18 +43,17 @@ sealed class AppLink {
       ['friends', final id] when _number.hasMatch(id) => FriendPageLink(
         int.parse(id),
       ),
-      ['meetups', final date] when _date.hasMatch(date) => switch (_dayOf(
-        date,
-      )) {
-        final day? => MeetupLink(
-          day,
-          isMine: '$type'.toUpperCase() == 'MEETUP_ANSWERED',
-        ),
-        null => null,
-      },
+      ['meetups', final date] when _date.hasMatch(date) =>
+        switch (AppUtils.parseIsoDate(date)) {
+          final day? => MeetupLink(
+            day,
+            isMine: '$type'.toUpperCase() == 'MEETUP_ANSWERED',
+          ),
+          null => null,
+        },
       ['ward'] => const WardLink(),
       ['ward', 'rosters', final month] when _month.hasMatch(month) => WardLink(
-        month: _dayOf('$month-01'),
+        month: AppUtils.parseIsoDate('$month-01'),
       ),
       ['job-applications', final id] when _number.hasMatch(id) => CandidacyLink(
         int.parse(id),
@@ -90,12 +90,6 @@ sealed class AppLink {
     } on ArgumentError {
       return const [];
     }
-  }
-
-  static DateTime? _dayOf(String date) {
-    final day = DateTime.tryParse('${date}T00:00:00Z');
-    // The 31st of November reads as the first of December.
-    return day != null && day.toIso8601String().startsWith(date) ? day : null;
   }
 }
 

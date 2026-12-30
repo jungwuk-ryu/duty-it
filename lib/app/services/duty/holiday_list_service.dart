@@ -74,7 +74,7 @@ class HolidayListService extends GetxService with WidgetsBindingObserver {
     _learn({
       for (final MapEntry(key: date, value: name)
           in (saved['days'] as Map<String, dynamic>? ?? const {}).entries)
-        if (DateTime.tryParse('${date}T00:00:00Z') case final day?
+        if (AppUtils.parseIsoDate(date) case final day?
             when name is String)
           day: name,
     });

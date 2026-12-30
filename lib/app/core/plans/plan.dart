@@ -39,7 +39,7 @@ class Plan {
   /// Reads what [toValue] gave, null for anything else.
   static Plan? fromValue(Map<String, dynamic> value) {
     final day = switch (value['day']) {
-      final String text => DateTime.tryParse('${text}T00:00:00Z'),
+      final String text => AppUtils.parseIsoDate(text),
       _ => null,
     };
     final title = value['title'];

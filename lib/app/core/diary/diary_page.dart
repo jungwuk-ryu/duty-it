@@ -87,9 +87,8 @@ class DiaryPage {
     final role = DiaryRole.fromCode(value[_role]);
     final date = value[_date];
     if (role == null || date is! String) return null;
-    final day = DateTime.tryParse('${date}T00:00:00Z');
-    if (day == null || AppUtils.formatIsoDate(day) != date) return null;
-    return DiaryPage._(value, role: role, day: day);
+    final day = AppUtils.parseIsoDate(date);
+    return day == null ? null : DiaryPage._(value, role: role, day: day);
   }
 
   static const _role = 'role';

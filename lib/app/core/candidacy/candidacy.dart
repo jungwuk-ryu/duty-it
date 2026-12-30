@@ -35,7 +35,7 @@ class Candidacy {
       Candidacy(
         postingId: postingId,
         appliedOn: switch (value[_appliedOn]) {
-          final String iso => DateTime.tryParse('${iso}T00:00:00Z'),
+          final String iso => AppUtils.parseIsoDate(iso),
           _ => null,
         },
         schedule: SelectionSchedule.fromJson(value),

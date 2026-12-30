@@ -70,7 +70,7 @@ String _nameOf(DiaryDay at) =>
 DiaryDay? _dayOf(String name) {
   final [code, ...rest] = name.split('/');
   final role = DiaryRole.fromCode(code);
-  final day = DateTime.tryParse('${rest.join('/')}T00:00:00Z');
+  final day = AppUtils.parseIsoDate(rest.join('/'));
   return role == null || day == null ? null : (role: role, day: day);
 }
 
