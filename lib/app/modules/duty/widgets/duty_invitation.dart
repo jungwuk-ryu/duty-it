@@ -42,7 +42,7 @@ class DutyInvitation extends StatelessWidget {
             sign: const _Letters(),
             question: '병원에서 일하세요?',
             answer: '캘린더에 근무표 넣기',
-            onTap: () => chooseDutyRole(DutyRole.nurse),
+            onTap: startRoster,
             closing: '다시 보지 않기',
             onClose: store.hideInvitation,
           ),

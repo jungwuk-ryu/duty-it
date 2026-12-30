@@ -46,7 +46,8 @@ class DutySettingsGroup extends StatelessWidget {
             title: '지금 상황',
             subtitle: settings.role?.label ?? '병원에서 일하면 캘린더에 근무표가 들어와요',
             trailing: const SettingsChevron(),
-            onTap: () => unawaited(DutyRoleSheet.show(context)),
+            onTap: () =>
+                unawaited(DutyRoleSheet.show(context, staysHere: true)),
           ),
           if (settings.role == DutyRole.nurse) ...[
             SettingsToggleTile(

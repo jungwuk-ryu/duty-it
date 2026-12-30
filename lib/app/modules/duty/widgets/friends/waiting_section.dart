@@ -202,7 +202,7 @@ class _Ahead extends StatelessWidget {
           icon: Icons.calendar_month_outlined,
           title: '첫 근무표를 받았어요',
           note: '넣으면 이 캘린더가 근무표로 바뀌어요. 북마크는 북마크 탭에 그대로 있어요',
-          onTap: () => chooseDutyRole(DutyRole.nurse),
+          onTap: startRoster,
         ),
       ],
     ),

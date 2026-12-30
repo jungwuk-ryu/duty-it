@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/shown_text.dart';
 
 void main() {
   tearDown(closeDutySpace);
@@ -57,13 +58,16 @@ void main() {
     await tester.tap(find.text('간호사'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyRoleSheet), findsOneWidget);
-    await tester.tap(find.text('간호학생이거나 취업을 준비해요'));
+    await tester.tap(findText('간호학생'));
     await tester.pumpAndSettle();
     expect(duty.store.settings.value.role, DutyRole.student);
     expect(find.text('간호학생'), findsOneWidget);
     duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.waiting));
     await tester.pumpAndSettle();
     expect(find.text('발령 대기'), findsOneWidget);
+    // Until what it said is gone.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('is not there before anybody has said', (tester) async {

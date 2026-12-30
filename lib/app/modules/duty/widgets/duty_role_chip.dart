@@ -32,7 +32,7 @@ class DutyRoleChip extends StatelessWidget {
     };
     return BarPill(
       label: '지금 상황 $name, 바꾸기',
-      onTap: () => unawaited(DutyRoleSheet.show(context)),
+      onTap: () => unawaited(DutyRoleSheet.show(context, staysHere: true)),
       height: 36,
       leading: DecoratedBox(
         decoration: BoxDecoration(color: colors.text, shape: BoxShape.circle),
