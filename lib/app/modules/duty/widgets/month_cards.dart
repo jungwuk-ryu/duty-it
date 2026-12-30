@@ -232,15 +232,25 @@ class MonthAheadCard extends StatelessWidget {
                 isLast: index == facts.length - 1,
               ),
             SizedBox(height: facts.isEmpty ? 14 : 6),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: DutyCardButton(
-                icon: left == 0
-                    ? Icons.calendar_month_rounded
-                    : Icons.brush_rounded,
-                label: left == 0 ? '${month.month}월 보기' : '이어서 채우기',
-                onTap: () => _open(isFilled: left == 0),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                DutyCardButton(
+                  icon: left == 0
+                      ? Icons.calendar_month_rounded
+                      : Icons.brush_rounded,
+                  label: left == 0 ? '${month.month}월 보기' : '이어서 채우기',
+                  onTap: () => _open(isFilled: left == 0),
+                ),
+                // A training is known long before the rest is announced.
+                if (!summary.isStarted)
+                  DutyCardButton(
+                    icon: Icons.favorite_border_rounded,
+                    label: '희망 오프',
+                    onTap: () => unawaited(WishSheet.show(context, month)),
+                  ),
+              ],
             ),
           ],
         ),

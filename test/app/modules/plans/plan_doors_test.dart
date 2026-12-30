@@ -60,7 +60,7 @@ void main() {
       await begin(tester);
       unawaited(DutyDaySheet.show(page, dutyDate('2026-12-24')));
       await tester.pumpAndSettle();
-      await tapDown(tester, find.text('일정 넣기'));
+      await tapDown(tester, findText('일정 넣기'));
       expect(
         tester.widget<PlanWeek>(find.byType(PlanWeek)).plan.day,
         dutyDate('2026-12-24'),
@@ -80,7 +80,7 @@ void main() {
       await begin(tester);
       unawaited(DutyDaySheet.show(page, dutyDate('2026-12-24')));
       await tester.pumpAndSettle();
-      await tapDown(tester, find.text('일정 넣기'));
+      await tapDown(tester, findText('일정 넣기'));
       await put(tester, '1월 2일 부산 1박 2일');
       expect(find.byType(DutyDaySheet), findsOneWidget);
       expect(find.text('1월 2일 (토)'), findsOneWidget);
@@ -105,7 +105,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tapDown(tester, find.text('일정 넣기'));
+      await tapDown(tester, findText('일정 넣기'));
     }
 
     DateTime opened(WidgetTester tester) =>

@@ -5,7 +5,6 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_settings_group.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
@@ -14,7 +13,6 @@ import 'package:duty_it/app/modules/wake/widgets/sheets/wake_alarm_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_offer_card.dart';
-import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -310,23 +308,6 @@ void main() {
       await open(tester, on: null, page: group);
       expect(find.text('출발 시각'), findsOneWidget);
       expect(find.text('근무별 알람'), findsNothing);
-    });
-
-    door('are found behind the plus as well', (tester) async {
-      await open(tester, on: FakeWakePhone());
-      final page = tester.element(find.byType(DutyCalendarView));
-      unawaited(
-        DutyAddSheet.show(
-          page,
-          visit: const AssistantVisit(screen: 'CALENDAR'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('출발 시각 맞추기'), findsNothing);
-      await tester.tap(find.text('근무별 알람'));
-      await tester.pumpAndSettle();
-      expect(find.byType(DutyAddSheet), findsNothing);
-      expect(find.byType(WakeSheet), findsOneWidget);
     });
   });
 }

@@ -268,7 +268,7 @@ void main() {
     );
     show();
     await tester.pumpAndSettle();
-    await tap(tester, find.text('근무 일지 쓰기'));
+    await tap(tester, findText('근무 일지 쓰기'));
     expect(
       tester.widget<DiaryPaper>(find.byType(DiaryPaper)).page.day,
       dutyDate('2026-12-09'),
@@ -284,8 +284,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('근무표 칠하기'), findsOneWidget);
-    expect(find.text('근무 일지 쓰기'), findsNothing);
+    expect(findText('손가락으로 칠하기'), findsOneWidget);
+    expect(findText('근무 일지 쓰기'), findsNothing);
   });
 
   testWidgets('has room for large text', (tester) async {

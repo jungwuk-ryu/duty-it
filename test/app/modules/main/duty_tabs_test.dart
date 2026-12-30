@@ -19,6 +19,7 @@ import '../../../helpers/duty_space.dart';
 import '../../../helpers/fake_friend_server.dart';
 import '../../../helpers/friend_line.dart';
 import '../../../helpers/main_tabs.dart';
+import '../../../helpers/shown_text.dart';
 
 void main() {
   mockAnalytics();
@@ -424,7 +425,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DutyAddButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('근무표 칠하기'));
+      await tester.tap(findText('손가락으로 칠하기'));
       await tester.pumpAndSettle();
       expect(main.pageIndex.value, MainViewController.dutyCalendar);
       expect(duty.space.isPainting.value, isTrue);

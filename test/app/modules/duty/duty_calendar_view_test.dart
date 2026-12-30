@@ -315,9 +315,25 @@ void main() {
     expect(findText('희망 오프 2일 중 1일 반영'), findsOneWidget);
     expect(findText('1/2 데이'), findsNWidgets(2));
     expect(findText('쉬는 시간이 짧은 근무 1번'), findsOneWidget);
+    expect(find.text('희망 오프'), findsNothing);
     await tapDown(tester, find.text('이어서 채우기'));
     expect(duty.calendar.currentDate.month, 1);
     expect(duty.space.isPainting.value, isTrue);
+  });
+
+  testWidgets('days are still asked for beside a training known early', (
+    tester,
+  ) async {
+    final duty = await DutySpaceFixture.open(ids: _december);
+    duty.store.setDuties({
+      dutyDate('2027-01-14'): 'T',
+      dutyDate('2027-01-15'): 'T',
+    });
+    await pumpDutyPage(tester, const DutyCalendarView());
+    expect(findText('31일 중 2일을 채웠어요'), findsOneWidget);
+    await tapDown(tester, find.text('희망 오프'));
+    expect(find.byType(WishSheet), findsOneWidget);
+    expect(find.text('1월 희망 오프'), findsOneWidget);
   });
 
   testWidgets('the bar on top takes over from the card', (tester) async {

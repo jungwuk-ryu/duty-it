@@ -211,13 +211,11 @@ void main() {
       );
       await tester.tap(find.text('add'));
       await tester.pumpAndSettle();
-      await expectOffered(tester, find.text('쓰던 달력에서 옮겨오기'));
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('add'));
-      await tester.pumpAndSettle();
-      await expectOffered(tester, find.text('근무표 사진으로 넣기'));
+      await expectOffered(tester, findText('근무표 넣기'));
       expect(find.text('사진 고르기'), findsOneWidget);
+      // The other places it may be are one tap on.
+      expect(find.text('캡처로 옮겨오기'), findsOneWidget);
+      expect(find.text('폰 캘린더에서 찾기'), findsOneWidget);
     });
 
     testWidgets('by the records of a month that has barely begun', (

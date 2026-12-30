@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
@@ -14,6 +13,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_settings_group.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_type_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/export_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/off_quota_sheet.dart';
@@ -29,6 +29,8 @@ import 'package:get/get.dart';
 
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/fake_friend_server.dart';
+import '../../../helpers/friend_line.dart';
 import '../../../helpers/shown_text.dart';
 
 void main() {
@@ -217,66 +219,64 @@ void main() {
   });
 
   group('adding', () {
-    Future<DutySpaceFixture> openSheet(WidgetTester tester) async {
-      final duty = await DutySpaceFixture.open();
-      await open(
-        tester,
-        (context) => DutyAddSheet.show(
-          context,
-          visit: const AssistantVisit(screen: 'CALENDAR'),
-        ),
-      );
-      return duty;
-    }
+    Future<void> openSheet(WidgetTester tester) => open(
+      tester,
+      (context) => DutyAddSheet.show(
+        context,
+        visit: const AssistantVisit(screen: 'CALENDAR'),
+      ),
+    );
 
     testWidgets('leads to painting', (tester) async {
-      final duty = await openSheet(tester);
-      // Nobody is signed in, so there is no assistant to ask.
-      expect(find.text('듀잇 AI에게 물어보기'), findsNothing);
-      await tester.tap(find.text('근무표 칠하기'));
+      final duty = await DutySpaceFixture.open();
+      await openSheet(tester);
+      // Nobody is signed in, so there is no assistant to ask, and nobody who
+      // has not said who they are decorates.
+      expect(findText('듀잇 AI에게 물어보기'), findsNothing);
+      expect(findText('친구 추가'), findsNothing);
+      expect(findText('달력 꾸미기'), findsNothing);
+      await tester.tap(findText('손가락으로 칠하기'));
       await tester.pumpAndSettle();
       expect(find.byType(DutyAddSheet), findsNothing);
       expect(duty.space.isPainting.value, isTrue);
     });
 
-    testWidgets('asks for days off in the first month not announced', (
-      tester,
-    ) async {
-      final january = DutyRoster.daysOf(dutyDate('2027-01-01')).toList();
-      for (final (known, row) in [
-        (<DateTime>[], '1월 희망 오프 고르기'),
-        // Those of a training are known long before the rest.
-        ([january[13], january[14]], '1월 희망 오프 고르기'),
-        (january, '2월 희망 오프 고르기'),
-      ]) {
-        final duty = await DutySpaceFixture.open();
-        duty.store.setDuties({for (final day in known) day: 'T'});
-        await open(
-          tester,
-          (context) => DutyAddSheet.show(
-            context,
-            visit: const AssistantVisit(screen: 'CALENDAR'),
-          ),
-        );
-        expect(find.text(row), findsOneWidget, reason: '${known.length} days');
-        await tester.pumpWidget(const SizedBox());
-        closeDutySpace();
-      }
+    testWidgets('leads to decorating the calendar', (tester) async {
+      final duty = await DutySpaceFixture.open();
+      duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+      duty.tabs.pageIndex.value = MainViewController.dutyRecords;
+      await openSheet(tester);
+      await tapDown(tester, findText('달력 꾸미기'));
+      expect(find.byType(DutyAddSheet), findsNothing);
+      expect(duty.decor.isOn.value, isTrue);
+      expect(duty.tabs.opened, [MainViewController.dutyCalendar]);
     });
 
-    testWidgets('leads to the sheets, in the place of its own', (tester) async {
-      for (final (row, sheet) in [
-        ('1월 희망 오프 고르기', WishSheet),
-        ('근무 종류', DutyTypesSheet),
-        ('출발 시각 맞추기', DutyTimingSheet),
-      ]) {
-        await openSheet(tester);
-        await tapDown(tester, find.text(row));
-        expect(find.byType(DutyAddSheet), findsNothing, reason: row);
-        expect(find.byType(sheet), findsOneWidget, reason: row);
-        await tester.pumpWidget(const SizedBox());
-        closeDutySpace();
-      }
+    testWidgets('leads to the friends, with an account or for one', (
+      tester,
+    ) async {
+      late FriendLine line;
+      late FakePerson me;
+      final duty = await DutySpaceFixture.open(
+        friends: (now) {
+          final server = FakeFriendServer(now: now);
+          me = server.add('나');
+          return line = FriendLine(server);
+        },
+      );
+      await openSheet(tester);
+      await tapDown(tester, findText('친구 추가'));
+      expect(find.byType(AddFriendSheet), findsNothing);
+      expect(duty.tabs.opened, [MainViewController.dutyFriends]);
+
+      duty.signIn(line, me);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await openSheet(tester);
+      await tapDown(tester, findText('친구 추가'));
+      expect(find.byType(DutyAddSheet), findsNothing);
+      expect(find.byType(AddFriendSheet), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 
