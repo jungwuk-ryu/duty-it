@@ -17,6 +17,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -321,6 +322,9 @@ class DutySpaceFixture {
   late final DecorBook decorBook;
   late final DecorController decor;
 
+  /// There for a fixture that is to be [open]ed with it.
+  late final CalendarGuide guide;
+
   /// There for a fixture opened with a line to what an account may use.
   late final PlusService plus;
   late final PlusPurchases purchases;
@@ -384,6 +388,7 @@ class DutySpaceFixture {
   /// and sells more room for them in the [shop].
   /// A [diary] keeps its photos there, and goes to the account over a [vault].
   /// The [wake] phone is there to ring, which it does not before it is turned on.
+  /// Whoever comes to the calendar for the first time [isGuided] through it.
   static Future<DutySpaceFixture> open({
     String now = '2026-12-08 12:00',
     String first = '2026-12-01',
@@ -399,6 +404,7 @@ class DutySpaceFixture {
     PhoneLock? phoneLock,
     VaultLine? vault,
     FakeWakePhone? wake,
+    bool isGuided = false,
   }) async {
     Get.testMode = true;
     final box = LocalBox.open(LocalBox.storageFactory('dutySpace'));
@@ -557,6 +563,7 @@ class DutySpaceFixture {
     }
     fixture.space = Get.put(DutySpaceController(clock: clock));
     fixture.decor = Get.put(DecorController());
+    if (isGuided) fixture.guide = Get.put(CalendarGuide());
     if (friends != null) {
       final line = friends(() => fixture.now);
       fixture.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));

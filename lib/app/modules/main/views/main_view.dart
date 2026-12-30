@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
+import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -133,7 +134,7 @@ class MainView extends GetView<MainViewController> {
         floatingActionButton: hasSideBar
             ? null
             : Obx(
-                () => controller.isInDutySpace
+                () => controller.isInDutySpace || CalendarGuide.isOn
                     ? const SizedBox.shrink()
                     : AssistantCoachSlot(visit: _assistantVisit),
               ),
@@ -160,14 +161,21 @@ class MainView extends GetView<MainViewController> {
     return Obx(() {
       final painting = space.isPainting.value;
       final decorating = decor?.isOn.value ?? false;
+      final isGuided = CalendarGuide.isOn;
       return PopScope(
-        canPop: !painting && !decorating && !controller.canGoBackInDuty,
+        canPop:
+            !painting &&
+            !decorating &&
+            !isGuided &&
+            !controller.canGoBackInDuty,
         onPopInvokedWithResult: (didPop, _) {
           // The menu closes first, by itself.
           if (didPop || (controller.sidebarKey.currentState?.isOpen ?? false)) {
             return;
           }
-          if (decorating) {
+          if (isGuided) {
+            CalendarGuide.current!.end();
+          } else if (decorating) {
             decor!.stop();
           } else if (painting) {
             space.stopPainting();

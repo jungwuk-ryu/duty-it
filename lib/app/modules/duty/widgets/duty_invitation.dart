@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/phone_calendar_line.dart';
 import 'package:duty_it/app/modules/plans/own_days.dart';
+import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +37,7 @@ class DutyInvitation extends StatelessWidget {
       final askedIn = store.askedStudentIn.value;
       return AppAnimatedSize(
         child: switch (store.settings.value.role) {
+          _ when CalendarGuide.isOn => const SizedBox(width: double.infinity),
           null when !store.hidesInvitation.value => CalendarLine(
             sign: const _Letters(),
             question: '병원에서 일하세요?',

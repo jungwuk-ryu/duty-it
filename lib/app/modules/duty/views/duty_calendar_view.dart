@@ -27,6 +27,9 @@ import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/plans/widgets/clash_card.dart';
+import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
+import 'package:duty_it/app/modules/start/widgets/guide_starter.dart';
+import 'package:duty_it/app/modules/start/widgets/sample_mark.dart';
 import 'package:duty_it/app/modules/start/widgets/setup_card.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_check_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
@@ -92,7 +95,13 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
           if (on) _closeSheets();
         }),
       _space.requestedDay.listen((_) => _openRequested()),
+      if (_guide case final guide?)
+        guide.step.listen((step) {
+          // The next duty is counted down to on top.
+          if (step == GuideStep.duties) _scrollTo(0);
+        }),
     ];
+    _guide?.leadToRoster = _showFirstRoster;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _openRequested();
@@ -156,6 +165,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   void dispose() {
     if (_space.scrollToTop == _scrollToTop) _space.scrollToTop = null;
     if (_space.findCard == _findCard) _space.findCard = null;
+    if (_guide?.leadToRoster == _showFirstRoster) _guide?.leadToRoster = null;
     for (final subscription in _listening) {
       unawaited(subscription.cancel());
     }
@@ -168,6 +178,23 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     final away = _scroll.offset > _cardTop + _cardHeight - 12;
     if (_space.isCardAway.value != away) _space.isCardAway.value = away;
   }
+
+  final _guide = CalendarGuide.current;
+  final _firstRosterKey = GlobalKey();
+
+  /// Once the guide has made way for it.
+  void _showFirstRoster() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final card = _firstRosterKey.currentContext;
+    if (card == null || !card.mounted) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        card,
+        alignment: .4,
+        duration: DuoMotion.durationOf(card),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  });
 
   final _cardKey = GlobalKey();
 
@@ -214,6 +241,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   void _openDay(DateTime day) => unawaited(DutyDaySheet.show(context, day));
 
   void _onDay(DateTime day) {
+    if (_guide?.step.value == GuideStep.duties) _guide!.end();
     if (decorating?.isOn.value ?? false) {
       decorating!.choose(day);
     } else if (_space.openedDay.value != null) {
@@ -338,145 +366,167 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   }
 
   @override
-  Widget build(BuildContext context) => DutyClock(
-    builder: (context, now) => Obx(() {
-      final roster = _store.roster.value;
-      final timing = _store.timing.value;
-      final diary = DiaryBook.current;
-      final state = DutyNow.at(
-        now,
-        roster,
-        timing: timing,
-        wroteOn: diary?.role == DiaryRole.nurse
-            ? (day) => diary?.find((role: DiaryRole.nurse, day: day)) != null
-            : null,
-        alarms: _alarms,
-      );
-      final isWorkedOn =
-          _space.isPainting.value || (decorating?.isOn.value ?? false);
-      final chip = _space.isCardAway.value
-          ? NextDutyChip(now: now, state: state, onTap: _scrollToTop)
-          : DutySyncChip.of(context);
-      final card = SizeReporter(
-        key: _cardKey,
-        onHeight: (height) => _cardHeight = height,
-        child: NextDutyCard(
-          now: now,
-          state: state,
-          ribbon: DutyRibbon.at(now, roster, timing: timing),
-          folded: _isFolded,
-          onFold: _staysOpen ? null : _store.saveCardFolded,
-          onHint: (hint) => _onHint(hint, state, now),
-          fill: (
-            icon: Icons.brush_rounded,
-            label: '근무표 채우기',
-            shortLabel: '채우기',
-            onTap: _space.startPainting,
-          ),
-        ),
-      );
-      final calendar = DutyCalendar(
-        key: _calendarKey,
-        today: AppUtils.calendarDay(now),
-        onDay: _onDay,
-        fills: _isWide,
-      );
-      // Gives its room to the month while that is worked on.
-      final offer = AppAnimatedSize(
-        child: isWorkedOn
-            ? const SizedBox(width: double.infinity)
-            : const PhoneCalendarLine(),
-      );
-      final cards = [..._cards(roster, now), const CandidacySection()];
-      final foot = SliverPadding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.paddingOf(context).bottom + 24,
-        ),
-      );
-      return SheetRoom(
-        hasColumn: _hasColumn,
-        child: _hasColumn
-            ? _besideColumn(
-                context,
-                chip: chip,
-                calendar: calendar,
-                column: [
-                  SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            12,
-                            _cardTop,
-                            12,
-                            0,
-                          ),
-                          child: card,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: offer,
-                        ),
-                        if (decorating?.hasDDay ?? false)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                            child: DDayCard.beside(onDay: _onDay),
-                          ),
-                        ...cards,
-                      ],
-                    ),
-                  ),
-                  foot,
-                ],
-              )
-            : CustomScrollView(
-                controller: _scroll,
-                slivers: [
-                  DuitTopAppBarSliver(
-                    child: HomeAppBar(section: '근무', middle: chip),
-                  ),
-                  if (_isWide) ...[
-                    SliverToBoxAdapter(child: _besideDDay(context, card)),
-                    SliverToBoxAdapter(child: offer),
-                    _fitted(
-                      context,
-                      calendar,
-                      foot: MediaQuery.viewPaddingOf(context).bottom + 18,
-                    ),
-                    if (!isWorkedOn)
-                      SliverToBoxAdapter(
-                        // Beside each other on an unfolded phone, too.
-                        child: CardColumns(least: 280, children: cards),
-                      ),
-                  ] else
-                    SliverToBoxAdapter(
-                      child: AdaptiveContent(
-                        maxWidth: 640,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                12,
-                                _cardTop,
-                                12,
-                                _cardBottom,
-                              ),
-                              child: card,
-                            ),
-                            offer,
-                            calendar,
-                            if (!isWorkedOn) ...cards,
-                          ],
-                        ),
-                      ),
-                    ),
-                  foot,
-                ],
+  Widget build(BuildContext context) => GuideStarter(
+    child: DutyClock(
+      builder: (context, now) => Obx(() {
+        final isGuided = CalendarGuide.isOn;
+        final isSample = _space.sample.value != null;
+        final roster = _space.shownRoster;
+        final timing = _store.timing.value;
+        final diary = DiaryBook.current;
+        final state = DutyNow.at(
+          now,
+          roster,
+          timing: timing,
+          wroteOn: diary?.role == DiaryRole.nurse
+              ? (day) => diary?.find((role: DiaryRole.nurse, day: day)) != null
+              : null,
+          alarms: isSample ? null : _alarms,
+        );
+        final isWorkedOn =
+            isGuided ||
+            _space.isPainting.value ||
+            (decorating?.isOn.value ?? false);
+        final chip = _space.isCardAway.value
+            ? NextDutyChip(now: now, state: state, onTap: _scrollToTop)
+            : DutySyncChip.of(context);
+        final card = SizeReporter(
+          key: _cardKey,
+          onHeight: (height) => _cardHeight = height,
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.passthrough,
+            children: [
+              NextDutyCard(
+                now: now,
+                state: state,
+                ribbon: DutyRibbon.at(now, roster, timing: timing),
+                folded: _isFolded,
+                onFold: _staysOpen ? null : _store.saveCardFolded,
+                // There is nothing to be done for a duty that is nobody's.
+                onHint: (hint) {
+                  if (!isSample) _onHint(hint, state, now);
+                },
+                fill: (
+                  icon: Icons.brush_rounded,
+                  label: '근무표 채우기',
+                  shortLabel: '채우기',
+                  onTap: _space.startPainting,
+                ),
               ),
-      );
-    }),
+              if (isSample)
+                const Positioned(top: -8, left: 20, child: SampleMark()),
+            ],
+          ),
+        );
+        final calendar = DutyCalendar(
+          key: _calendarKey,
+          today: AppUtils.calendarDay(now),
+          onDay: _onDay,
+          fills: _isWide,
+        );
+        // Gives its room to the month while that is worked on.
+        final offer = AppAnimatedSize(
+          child: isWorkedOn
+              ? const SizedBox(width: double.infinity)
+              : const PhoneCalendarLine(),
+        );
+        final cards = [
+          if (!isGuided) ...[
+            ..._cards(_store.roster.value, now),
+            const CandidacySection(),
+          ],
+        ];
+        final foot = SliverPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+          ),
+        );
+        return SheetRoom(
+          hasColumn: _hasColumn,
+          child: _hasColumn
+              ? _besideColumn(
+                  context,
+                  chip: chip,
+                  calendar: calendar,
+                  column: [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              12,
+                              _cardTop,
+                              12,
+                              0,
+                            ),
+                            child: card,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: offer,
+                          ),
+                          if (decorating?.hasDDay ?? false)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                              child: DDayCard.beside(onDay: _onDay),
+                            ),
+                          ...cards,
+                        ],
+                      ),
+                    ),
+                    foot,
+                  ],
+                )
+              : CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    DuitTopAppBarSliver(
+                      child: HomeAppBar(section: '근무', middle: chip),
+                    ),
+                    if (_isWide) ...[
+                      SliverToBoxAdapter(child: _besideDDay(context, card)),
+                      SliverToBoxAdapter(child: offer),
+                      _fitted(
+                        context,
+                        calendar,
+                        foot: MediaQuery.viewPaddingOf(context).bottom + 18,
+                      ),
+                      if (!isWorkedOn)
+                        SliverToBoxAdapter(
+                          // Beside each other on an unfolded phone, too.
+                          child: CardColumns(least: 280, children: cards),
+                        ),
+                    ] else
+                      SliverToBoxAdapter(
+                        child: AdaptiveContent(
+                          maxWidth: 640,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  _cardTop,
+                                  12,
+                                  _cardBottom,
+                                ),
+                                child: card,
+                              ),
+                              offer,
+                              calendar,
+                              if (!isWorkedOn) ...cards,
+                            ],
+                          ),
+                        ),
+                      ),
+                    foot,
+                  ],
+                ),
+        );
+      }),
+    ),
   );
 
   // ---------- In a wide window ----------
@@ -635,7 +685,9 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
 
   /// What the month on screen still needs.
   List<Widget> _cards(DutyRoster roster, DateTime now) {
-    if (FirstRosterCard.isFor(roster)) return const [FirstRosterCard()];
+    if (FirstRosterCard.isFor(roster)) {
+      return [FirstRosterCard(key: _firstRosterKey)];
+    }
     final month = _calendar.currentDate;
     final next = DateTime.utc(now.year, now.month + 1);
     return [

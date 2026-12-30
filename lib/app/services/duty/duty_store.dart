@@ -94,6 +94,7 @@ class DutyStore extends GetxService {
   static const _nameLinesKey = 'local/nameLines';
   static const _hidesInvitationKey = 'local/hidesInvitation';
   static const _hidesPhoneOfferKey = 'local/hidesPhoneOffer';
+  static const _guidedKey = 'local/guided';
   static const _askedStudentKey = 'local/askedStudent';
   static const _setupKey = 'local/setup';
   static const _phoneCalendarKey = 'local/phoneCalendar';
@@ -430,6 +431,10 @@ class DutyStore extends GetxService {
     hidesPhoneOffer.value = true;
     _keep(_hidesPhoneOfferKey, true);
   }
+
+  /// The guide through the calendar was here once.
+  bool get wasGuided => !isReadable || (_box.read<bool>(_guidedKey) ?? false);
+  void noteGuided() => _keep(_guidedKey, true);
 
   void noteAskedStudent(int year) {
     askedStudentIn.value = year;

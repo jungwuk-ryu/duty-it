@@ -401,7 +401,7 @@ class _MonthState extends State<_Month> {
       () => DutyMonthGrid(
         month: widget.month,
         metrics: widget.metrics,
-        roster: _store.roster.value,
+        roster: _space.shownRoster,
         today: widget.today,
         chips: _entries.chips.toList(),
         entriesOn: _entries.entriesOn,
@@ -434,7 +434,7 @@ class _MonthState extends State<_Month> {
                       builder: (context, constraints) => DecorLayer(
                         grid: _gridOf(constraints.maxWidth, decor),
                         poseOn: (day) =>
-                            ItemPoses.onRoster(day, _store.roster.value),
+                            ItemPoses.onRoster(day, _space.shownRoster),
                         tapeTopOn: _tapeTopOn,
                       ),
                     ),

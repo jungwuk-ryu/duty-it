@@ -2,6 +2,8 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/paint_tray.dart';
+import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
+import 'package:duty_it/app/modules/start/widgets/guide_tray.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
@@ -25,9 +27,12 @@ class CalendarTraySwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Obx(() {
+    final guide = CalendarGuide.current;
     final tray = Get.find<DutySpaceController>().isPainting.value
         ? const PaintTray()
         : !(DecorController.current?.isOn.value ?? false) ||
+              // It keeps to a card of its own.
+              CalendarGuide.isOn ||
               AdaptiveLayout.hasColumn(context)
         ? null
         : const DecorTray();
@@ -57,7 +62,15 @@ class CalendarTraySwitcher extends StatelessWidget {
       child: KeyedSubtree(
         key: ValueKey(tray.runtimeType),
         child: tray == null
-            ? child
+            ? guide == null || AdaptiveLayout.hasColumn(context)
+                  ? child
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(padding: margin, child: _GuideSlot(guide)),
+                        child,
+                      ],
+                    )
             : Padding(
                 padding: margin,
                 child: _Tray(child: tray),
@@ -65,6 +78,54 @@ class CalendarTraySwitcher extends StatelessWidget {
       ),
     );
   });
+}
+
+/// The guide, right above the tabs, which stay in reach all the while. The
+/// page makes room for it as it comes up.
+class _GuideSlot extends StatelessWidget {
+  const _GuideSlot(this.guide);
+
+  final CalendarGuide guide;
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => AnimatedSwitcher(
+      duration: DuoMotion.durationOf(context),
+      switchInCurve: DuoMotion.curve,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) => IgnorePointer(
+          ignoring: !animation.isForwardOrCompleted,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: animation.value,
+            // It would shine through the glass of the tabs from behind them.
+            child: Transform.translate(
+              offset: Offset(0, 16 * (1 - animation.value)),
+              child: child,
+            ),
+          ),
+        ),
+        child: FadeTransition(opacity: animation, child: child),
+      ),
+      child: guide.step.value == null
+          ? const SizedBox(width: double.infinity)
+          : SafeArea(
+              top: false,
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                child: GuideTray(guide),
+              ),
+            ),
+    ),
+  );
 }
 
 /// The [page] with the tools over its right side while its calendar is being
@@ -109,7 +170,18 @@ class CalendarPane extends StatelessWidget {
                 ),
                 child: FadeTransition(opacity: animation, child: child),
               ),
-              child: decor.isOn.value
+              child: CalendarGuide.isOn
+                  ? Padding(
+                      key: const ValueKey('guide'),
+                      padding: SheetColumn.marginIn(
+                        MediaQuery.paddingOf(context),
+                      ),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: GuideTray(CalendarGuide.current!),
+                      ),
+                    )
+                  : decor.isOn.value
                   ? Padding(
                       padding: SheetColumn.marginIn(
                         MediaQuery.paddingOf(context),

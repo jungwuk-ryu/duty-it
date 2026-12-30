@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_invitation.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
+import 'package:duty_it/app/modules/start/widgets/guide_starter.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -23,66 +24,68 @@ class CalendarView extends GetView<CalendarViewController> {
   @override
   Widget build(BuildContext context) {
     // Unlike the feeds, the calendar stays clear of the status bar.
-    return SafeArea(
-      left: false,
-      right: false,
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: DuitTopAppBar.height,
-            child: ColoredBox(
-              color: context.colors.canvas,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: HomeAppBar(),
+    return GuideStarter(
+      child: SafeArea(
+        left: false,
+        right: false,
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: DuitTopAppBar.height,
+              child: ColoredBox(
+                color: context.colors.canvas,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: HomeAppBar(),
+                ),
               ),
             ),
-          ),
-          const DutyInvitation(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Semantics(
-                      button: true,
-                      hint: '다른 달 보기',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: controller.showDateSelectionBottomModal,
-                        // The largest text makes room for the button beside.
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Obx(
-                            () => CalendarViewTitleSection(
-                              dt: controller.currentDate,
+            const DutyInvitation(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Semantics(
+                        button: true,
+                        hint: '다른 달 보기',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onTap: controller.showDateSelectionBottomModal,
+                          // The largest text makes room for the button beside.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Obx(
+                              () => CalendarViewTitleSection(
+                                dt: controller.currentDate,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Obx(
-                  () => _TodayButton(
-                    visible: !controller.isTodaySelected,
-                    onPressed: () => controller.showToday(
-                      animate: !MediaQuery.disableAnimationsOf(context),
+                  Obx(
+                    () => _TodayButton(
+                      visible: !controller.isTodaySelected,
+                      onPressed: () => controller.showToday(
+                        animate: !MediaQuery.disableAnimationsOf(context),
+                      ),
                     ),
                   ),
-                ),
-                const _DecorButtons(),
-              ],
+                  const _DecorButtons(),
+                ],
+              ),
             ),
-          ),
-          const _FilterBar(),
-          Divider(height: 1, thickness: 1, color: context.colors.border),
-          const Expanded(child: _MonthPages()),
-        ],
+            const _FilterBar(),
+            Divider(height: 1, thickness: 1, color: context.colors.border),
+            const Expanded(child: _MonthPages()),
+          ],
+        ),
       ),
     );
   }

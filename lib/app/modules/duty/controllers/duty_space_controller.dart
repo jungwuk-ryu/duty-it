@@ -57,6 +57,14 @@ class DutySpaceController extends GetxController {
   /// calendar opens it as soon as it is up.
   final requestedDay = Rxn<DateTime>();
 
+  /// A roster that is nobody's, for as long as it is shown what one is good
+  /// for.
+  final sample = Rxn<DutyRoster>();
+
+  /// What the calendar shows. All there is to do is done to the one in the
+  /// [DutyStore].
+  DutyRoster get shownRoster => sample.value ?? _store.roster.value;
+
   /// Whether the phone's own appointments are in the month.
   final deviceCalendar = DeviceCalendarSwitch();
 
