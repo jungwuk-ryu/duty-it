@@ -10,7 +10,8 @@ import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
 /// The names of a week, each over its days, for a stack seven times as wide as
-/// [width]. The last line says how many more a day has.
+/// [width]. The last line says how many more a day has, also where the line
+/// itself is free: a day with something on is never to look like one without.
 Iterable<Widget> nameLines(
   DutyWeekMarks marks, {
   required double width,
@@ -53,22 +54,25 @@ Iterable<Widget> nameLines(
           more: isLast && single ? marks.hidden[mark.first] : 0,
         ),
       );
-      // Over a run of days each says how many it leaves out.
-      if (isLast && !single && !hidesNames) {
-        for (var c = mark.first; c <= mark.last; c++) {
-          if (marks.hidden[c] == 0) continue;
-          yield Positioned(
-            left: c * width,
-            width: width - 3 * scale,
-            top: top + row * step,
-            height: height,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _HiddenCount(marks.hidden[c], scale: scale),
-            ),
-          );
-        }
-      }
+    }
+    if (!isLast) continue;
+    for (final (column, count) in marks.hidden.indexed) {
+      if (count == 0) continue;
+      final above = line
+          .where((mark) => mark.first <= column && column <= mark.last)
+          .firstOrNull;
+      // A name of one day says it itself, and a hidden one says no more.
+      if (above != null && (hidesNames || above.first == above.last)) continue;
+      yield Positioned(
+        left: column * width,
+        width: width - 3 * scale,
+        top: top + row * step,
+        height: height,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: _HiddenCount(count, scale: scale, isOverName: above != null),
+        ),
+      );
     }
   }
 }
@@ -317,19 +321,26 @@ class DutyNameBand extends StatelessWidget {
 
 /// As wide as its number, which on a busy day has two digits.
 class _HiddenCount extends StatelessWidget {
-  const _HiddenCount(this.count, {required this.scale});
+  const _HiddenCount(
+    this.count, {
+    required this.scale,
+    required this.isOverName,
+  });
 
   final int count;
   final double scale;
+  final bool isOverName;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
       padding: EdgeInsets.symmetric(horizontal: 2 * scale),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(4),
-      ),
+      decoration: isOverName
+          ? BoxDecoration(
+              color: context.colors.surface,
+              borderRadius: BorderRadius.circular(4),
+            )
+          : null,
       child: Center(
         widthFactor: 1,
         child: Text(

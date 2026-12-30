@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -157,6 +158,48 @@ void main() {
         greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity)),
         reason: count,
       );
+    }
+  });
+
+  testWidgets('a day whose line is free still says what it leaves out', (
+    tester,
+  ) async {
+    // The seminar finds no line over all of its days: the 7th has one, but
+    // the 8th is taken.
+    final marks = _marks([
+      _chip('제주 여행', 8, 10, CalendarEntryType.device),
+      _chip('학회', 7, 8),
+      _chip('치과', 12, 12, CalendarEntryType.device),
+      _chip('특강', 12),
+    ]);
+    expect(marks.hidden, [0, 1, 1, 0, 0, 0, 1]);
+    for (final hidesNames in [false, true]) {
+      await pumpDutyPage(
+        tester,
+        Stack(
+          children: [
+            ...nameLines(
+              marks,
+              width: 54,
+              top: 0,
+              step: 16,
+              height: 15,
+              today: DateTime.utc(2026, 12, 6),
+              hidesNames: hidesNames,
+            ),
+          ],
+        ),
+      );
+      // The bands of the other two days say no more where names are hidden.
+      expect(
+        [
+          for (final count in find.text('+1').evaluate())
+            tester.getCenter(find.byElementPredicate((it) => it == count)).dx ~/
+                54,
+        ]..sort(),
+        hidesNames ? [1] : [1, 2, 6],
+      );
+      await tester.pumpWidget(const SizedBox());
     }
   });
 }
