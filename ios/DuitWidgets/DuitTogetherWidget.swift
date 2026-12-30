@@ -163,7 +163,7 @@ private struct DuitTogetherBalls: View {
     let rect = ball.boundingRect
     let light = Color(duit: colors[0])
     let glow = Gradient(stops: [
-      .init(color: Color(duit: colors[0], whitened: 0.42), location: 0),
+      .init(color: Color(duit: duitMixed(colors[0], 0xFFFFFF, 0.42)), location: 0),
       .init(color: light, location: 0.45), .init(color: Color(duit: colors[1]), location: 1),
     ])
     context.fill(
@@ -172,17 +172,6 @@ private struct DuitTogetherBalls: View {
         glow,
         center: CGPoint(x: rect.minX + rect.width * 0.34, y: rect.minY + rect.height * 0.24),
         startRadius: 0, endRadius: rect.width * 0.9))
-  }
-}
-
-extension Color {
-  /// `value` with so much white in it.
-  fileprivate init(duit value: UInt32, whitened: Double) {
-    func mixed(_ shift: UInt32) -> Double {
-      let part = Double(value >> shift & 0xFF) / 255
-      return part + (1 - part) * whitened
-    }
-    self.init(red: mixed(16), green: mixed(8), blue: mixed(0))
   }
 }
 

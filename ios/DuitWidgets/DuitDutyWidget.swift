@@ -13,6 +13,9 @@ struct DuitDutyEntry: TimelineEntry {
 
   let date: Date
   let source: Source
+  /// What stands under the duties where there are weeks of them.
+  var under = DuitUnderDuties.nothing
+  var hidesNames = false
   /// Which month the large size is turned to.
   var offset = 0
 
@@ -33,6 +36,16 @@ struct DuitDutyEntry: TimelineEntry {
         day: day, letter: String(letter), name: duty.0, kind: duty.1,
         isFree: duty.1 == .off && pattern[(index + 27 + 28 * 2) % 28] != "N")
     }
+    let entries = [-28, 0, 28].flatMap { ahead in
+      [
+        ("치과", 5, 5, .neutral), ("제주 여행", 10, 11, .neutral), ("학술대회", 18, 18, .event),
+      ].map { (name: String, first: Int, last: Int, tone: DuitUnderTone) in
+        DuitUnderEntry(
+          first: DuitWidgetDay.midnight(sunday, plus: ahead + first),
+          last: DuitWidgetDay.midnight(sunday, plus: ahead + last), tone: tone, names: [name],
+          spoken: name)
+      }
+    }
     let start = now.addingTimeInterval(3 * 3600 + 20 * 60)
     let next = DuitDutyDay(
       day: today, letter: "N", name: "나이트", kind: .night, start: start,
@@ -47,7 +60,8 @@ struct DuitDutyEntry: TimelineEntry {
               title: "오늘 밤 나이트", detail: "23:00 – 07:00", label: "시작까지", line: "나이트 시작까지",
               to: start)
           ],
-          notes: [:])))
+          notes: [:])),
+      under: .entries(entries))
   }
 }
 
@@ -68,8 +82,12 @@ struct DuitDutyProvider: TimelineProvider {
     let isWorthALook = file.days.values.contains(where: \.isEntered) && !file.card(at: now).isEmpty
     completion(
       context.isPreview && !isWorthALook
-        ? .sample(at: now) : DuitDutyEntry(date: now, source: .file(file)))
+        ? .sample(at: now)
+        : DuitDutyEntry(
+          date: now, source: .file(file), under: under, hidesNames: store.settings.hidesNames))
   }
+
+  private var under: DuitUnderDuties { DuitUnderDuties(json: store.json(.underDuty)) }
 
   func getTimeline(
     in context: Context, completion: @escaping @Sendable (Timeline<DuitDutyEntry>) -> Void
@@ -93,8 +111,12 @@ struct DuitDutyProvider: TimelineProvider {
     default: changes = []
     }
     let page = store.read(DuitDutyPage.self, .dutyPage)
+    let under = self.under
+    let hidesNames = store.settings.hidesNames
     let entries = DuitWidgetDay.moments(from: now, days: Self.days, changes: changes).map {
-      DuitDutyEntry(date: $0, source: .file(file), offset: page?.offset(at: $0) ?? 0)
+      DuitDutyEntry(
+        date: $0, source: .file(file), under: under, hidesNames: hidesNames,
+        offset: page?.offset(at: $0) ?? 0)
     }
     completion(
       Timeline(
@@ -130,6 +152,7 @@ struct DuitDutyMonthIntent: AppIntent {
 
 struct DuitDutyView: View {
   @Environment(\.widgetFamily) private var family
+  @Environment(\.self) private var environment
 
   let entry: DuitDutyEntry
 
@@ -146,14 +169,21 @@ struct DuitDutyView: View {
     }
   }
 
+  private var hidesNames: Bool { entry.hidesNames || environment.duitIsOffHomeScreen }
+
   var body: some View {
     switch family {
     case .accessoryInline: DuitDutyInline(card: card, now: entry.date)
     case .accessoryCircular: DuitDutyCircular(ring: file?.ring(at: entry.date))
     case .accessoryRectangular: DuitDutyRectangular(week: file?.week(at: entry.date), card: card)
     case .systemSmall: DuitDutySmall(card: card, now: entry.date)
-    case .systemMedium: DuitDutyWeeks(file: file, card: card, now: entry.date)
-    default: DuitDutyMonthView(file: file, card: card, now: entry.date, offset: entry.offset)
+    case .systemMedium:
+      DuitDutyWeeks(
+        file: file, card: card, now: entry.date, under: entry.under, hidesNames: hidesNames)
+    default:
+      DuitDutyMonthView(
+        file: file, card: card, now: entry.date, offset: entry.offset, under: entry.under,
+        hidesNames: hidesNames)
     }
   }
 }
@@ -202,8 +232,18 @@ private struct DuitDutyWeeks: View {
   let file: DuitDutyFile?
   let card: DuitDutyCard
   let now: Date
+  let under: DuitUnderDuties
+  let hidesNames: Bool
 
   private var weeks: [[DuitDutyCell]] { file?.weeks(at: now, count: 2) ?? [] }
+
+  /// The friend whose duties stand under mine in these weeks.
+  private var friend: DuitUnderFriend? {
+    guard case .friend(let friend) = under, under.isOn(weeks.joined().map(\.day)) else {
+      return nil
+    }
+    return friend
+  }
 
   var body: some View {
     Group {
@@ -213,10 +253,15 @@ private struct DuitDutyWeeks: View {
             Text(file.weeksTitle(at: now, count: 2)).font(.system(size: 15, weight: .heavy))
               .foregroundStyle(DuitWidgetColor.text)
             Spacer(minLength: 0)
-            Text(file.nextFree(at: now)).font(.system(size: 12.5, weight: .semibold)).duitMuted()
+            Text(
+              friend.map { hidesNames ? $0.plainTitle : $0.title } ?? file.nextFree(at: now)
+            )
+            .font(.system(size: 12.5, weight: .semibold)).duitMuted()
+            .minimumScaleFactor(0.8).privacySensitive(friend != nil)
           }
           .lineLimit(1).padding(.horizontal, 3)
-          DuitDutyGrid(weeks: weeks, source: Self.source)
+          DuitDutyGrid(
+            weeks: weeks, now: now, under: under, hidesNames: hidesNames, source: Self.source)
         }
         .padding(.horizontal, 12).padding(.top, 13).padding(.bottom, 8)
         .widgetURL(DuitDutyFile.link.from(Self.source))
@@ -235,6 +280,8 @@ private struct DuitDutyMonthView: View {
   let card: DuitDutyCard
   let now: Date
   let offset: Int
+  let under: DuitUnderDuties
+  let hidesNames: Bool
 
   var body: some View {
     Group {
@@ -261,7 +308,7 @@ private struct DuitDutyMonthView: View {
       weekdays.padding(.bottom, 4)
       if month.isEmpty {
         // The dates give way to the words in the middle of them.
-        DuitDutyGrid(weeks: month.weeks, source: Self.source)
+        DuitDutyGrid(weeks: month.weeks, now: now, source: Self.source)
           .mask {
             LinearGradient(
               stops: [(0, 0.45), (0.3, 0), (0.7, 0), (1, 0.45)].map {
@@ -271,7 +318,9 @@ private struct DuitDutyMonthView: View {
           }
           .overlay { empty(month) }
       } else {
-        DuitDutyGrid(weeks: month.weeks, source: Self.source)
+        DuitDutyGrid(
+          weeks: month.weeks, now: now, under: under, isMonth: true, hidesNames: hidesNames,
+          source: Self.source)
       }
     }
     .padding(.horizontal, 13).padding(.top, 13).padding(.bottom, 9)
@@ -332,14 +381,28 @@ private struct DuitDutyNotice: View {
 /// Weeks of days with their duties, each day leading to itself in the app.
 private struct DuitDutyGrid: View {
   let weeks: [[DuitDutyCell]]
+  let now: Date
+  var under = DuitUnderDuties.nothing
+  /// Only its own days have names under them, not those beside it.
+  var isMonth = false
+  var hidesNames = false
   let source: String
+
+  /// The duties get the room of what is not there.
+  private var shown: DuitUnderDuties {
+    let days = weeks.joined().filter { !isMonth || !$0.isFaded }.map(\.day)
+    return under.isOn(days) ? under : .nothing
+  }
 
   var body: some View {
     GeometryReader { space in
       let height = space.size.height / CGFloat(max(weeks.count, 1))
+      let under = shown
       VStack(spacing: 0) {
         ForEach(weeks, id: \.first?.day) { week in
-          DuitDutyRow(cells: week, height: height, source: source)
+          DuitDutyRow(
+            cells: week, height: height, today: DuitWidgetDay.midnight(now, plus: 0),
+            under: under, isMonth: isMonth, hidesNames: hidesNames, source: source)
         }
       }
     }
@@ -349,10 +412,23 @@ private struct DuitDutyGrid: View {
 private struct DuitDutyRow: View {
   let cells: [DuitDutyCell]
   let height: CGFloat
+  let today: Date
+  let under: DuitUnderDuties
+  let isMonth: Bool
+  let hidesNames: Bool
   let source: String
 
-  private var dateHeight: CGFloat { height < 50 ? 14 : height < 70 ? 16 : 19 }
-  private var barHeight: CGFloat { min(30, max(17, height * 0.43)) }
+  private var room: DuitDutyRoom {
+    var isUnder = true
+    if case .nothing = under { isUnder = false }
+    return DuitDutyRoom(height: height, isUnder: isUnder)
+  }
+
+  /// Which days have names under them.
+  private var columns: ClosedRange<Int> {
+    let own = cells.indices.filter { !isMonth || !cells[$0].isFaded }
+    return (own.first ?? 0)...(own.last ?? 0)
+  }
 
   /// Where each bar starts, and how many days it covers.
   private var bars: [(start: Int, count: Int)] {
@@ -364,19 +440,27 @@ private struct DuitDutyRow: View {
   }
 
   var body: some View {
+    let room = self.room
     GeometryReader { space in
       let width = space.size.width / CGFloat(max(cells.count, 1))
       ZStack(alignment: .topLeading) {
         ForEach(bars, id: \.start) { bar in
           DuitDutyFill(kind: cells[bar.start].duty?.kind ?? .unknown)
-            .frame(width: width * CGFloat(bar.count) - 3, height: barHeight)
+            .frame(width: width * CGFloat(bar.count) - 3, height: room.bar)
             .opacity(cells[bar.start].isFaded ? 0.4 : 1)
-            .offset(x: width * CGFloat(bar.start) + 1.5, y: dateHeight + 1)
+            .offset(x: width * CGFloat(bar.start) + 1.5, y: room.date + 1)
         }
+        DuitUnderLines(
+          under: under, cells: cells, columns: columns, today: today, room: room, width: width,
+          height: height, hidesNames: hidesNames
+        )
+        .accessibilityHidden(true)
         HStack(spacing: 0) {
           ForEach(cells, id: \.day) { cell in
-            Link(destination: DuitDutyFile.link(to: cell.day).from(source)) { day(cell) }
-              .accessibilityLabel(cell.spoken)
+            Link(destination: DuitDutyFile.link(to: cell.day).from(source)) { day(cell, room) }
+              .accessibilityLabel(
+                [cell.spoken, isMonth && cell.isFaded ? "" : spoken(under: cell.day)]
+                  .filter { !$0.isEmpty }.joined(separator: ", "))
           }
         }
       }
@@ -384,10 +468,14 @@ private struct DuitDutyRow: View {
     .frame(height: height)
   }
 
-  private func day(_ cell: DuitDutyCell) -> some View {
+  private func spoken(under day: Date) -> String {
+    under.spoken(on: day, hidesNames: hidesNames)
+  }
+
+  private func day(_ cell: DuitDutyCell, _ room: DuitDutyRoom) -> some View {
     VStack(spacing: 1) {
       Text("\(cell.number)")
-        .font(.system(size: dateHeight < 16 ? 11 : dateHeight < 19 ? 11.5 : 13, weight: .bold))
+        .font(.system(size: room.date < 16 ? 11 : room.date < 19 ? 11.5 : 13, weight: .bold))
         .monospacedDigit()
         .foregroundStyle(
           cell.isToday
@@ -396,19 +484,19 @@ private struct DuitDutyRow: View {
               ? DuitDutyColor.sunday
               : cell.isSaturday ? DuitDutyColor.saturday : DuitWidgetColor.text
         )
-        .frame(minWidth: 21).frame(height: dateHeight)
+        .frame(minWidth: 21).frame(height: room.date)
         .background {
           if cell.isToday { DuitDutyToday() }
         }
         .opacity(cell.isFaded ? 0.4 : 1)
       ZStack {
         if let duty = cell.duty {
-          DuitDutyLetter(letter: duty.letter, size: barHeight * 0.6)
+          DuitDutyLetter(letter: duty.letter, size: room.bar * 0.6)
             .foregroundStyle(DuitDutyTone.of(duty.kind).ink)
             .opacity(cell.isFaded ? 0.5 : 1)
         }
       }
-      .frame(height: barHeight)
+      .frame(height: room.bar)
       Spacer(minLength: 0)
     }
     .frame(maxWidth: .infinity)

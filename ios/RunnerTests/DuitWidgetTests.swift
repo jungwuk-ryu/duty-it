@@ -271,6 +271,103 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(text(file.week(at: at("2026-12-28T10:00"))), "28S 29 30 31 1 2 3")
   }
 
+  // MARK: What stands under the duties
+
+  private func under(_ json: Any?) -> DuitUnderDuties { DuitUnderDuties(json: json) }
+
+  private func underCases() throws -> [String: Any] {
+    try XCTUnwrap(fixture["underDuties"] as? [String: Any])
+  }
+
+  /// Seven days from [sunday] on, some of them faded.
+  private func days(_ sunday: String, faded: [Int] = []) -> [DuitDutyCell] {
+    (0..<7).map { column in
+      DuitDutyCell(
+        day: DuitWidgetDay.midnight(at(sunday), plus: column), number: 0, duty: nil, isRed: false,
+        isSaturday: false, isToday: false, isFaded: faded.contains(column))
+    }
+  }
+
+  func testNamesFindTheirLines() throws {
+    let cases = try underCases()
+    guard case .entries(let entries) = under(cases["file"]) else { return XCTFail("entries") }
+    let weeks = DuitJSON.list(cases["weeks"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(weeks.isEmpty)
+    for item in weeks {
+      let days = days(text(item, "week")).map(\.day)
+      let lines = try XCTUnwrap(item["lines"] as? [[String]])
+      let first = try XCTUnwrap(item["first"] as? Int)
+      let last = try XCTUnwrap(item["last"] as? Int)
+      let week = DuitUnderWeek(entries, days: days, lines: lines.count, columns: first...last)
+      XCTAssertEqual(
+        week.lines.map { line in
+          line.map {
+            ($0.fromBefore ? "<" : "") + "\($0.entry.names[0]) \($0.first)-\($0.last)"
+              + ($0.goesOn ? ">" : "")
+          }
+        }, lines, "\(item)")
+      XCTAssertEqual(week.left, item["left"] as? [Int], "\(item)")
+    }
+    for item in DuitJSON.list(cases["spoken"]).compactMap(DuitJSON.object) {
+      let day = at(text(item, "day"))
+      XCTAssertEqual(
+        under(cases["file"]).spoken(on: day, hidesNames: false), text(item, "text"))
+      XCTAssertEqual(
+        under(cases["file"]).spoken(on: day, hidesNames: true), text(item, "hidden"))
+    }
+  }
+
+  func testAFriendsDutiesRunTogether() throws {
+    let cases = try XCTUnwrap(DuitJSON.object(underCases()["friend"]))
+    let file = under(cases["file"])
+    guard case .friend(let friend) = file else { return XCTFail("friend") }
+    XCTAssertEqual(friend.title, "아래는 김서연님 근무")
+    XCTAssertEqual(friend.plainTitle, "아래는 친구 근무")
+    XCTAssertEqual(friend.colors, [0x8971BA, 0x654B9E])
+    let weeks = DuitJSON.list(cases["runs"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(weeks.isEmpty)
+    for item in weeks {
+      let cells = days(text(item, "week"), faded: item["faded"] as? [Int] ?? [])
+      let runs = friend.runs(cells).map { "\($0.duty.letter) \($0.first)-\($0.last)" }
+      XCTAssertEqual(runs, item["runs"] as? [String], "\(item)")
+      XCTAssertEqual(file.isOn(cells.map(\.day)), !runs.isEmpty)
+    }
+    for item in DuitJSON.list(cases["spoken"]).compactMap(DuitJSON.object) {
+      let day = at(text(item, "day"))
+      XCTAssertEqual(file.spoken(on: day, hidesNames: false), text(item, "text"))
+      XCTAssertEqual(file.spoken(on: day, hidesNames: true), text(item, "hidden"))
+    }
+  }
+
+  func testWhatItCannotUseLeavesTheDutiesAlone() {
+    let days = days("2026-12-27").map(\.day)
+    let entry: [String: Any] = ["from": "2026-12-28", "to": "2026-12-28", "names": ["치과"]]
+    for json: Any? in [
+      nil, ["version": 1], ["version": 2, "entries": [entry]], ["version": 1, "friend": [:]],
+      ["version": 1, "friend": ["title": "아래는", "name": "김서연님"]],
+      [
+        "version": 1,
+        "entries": [
+          ["from": "2026-12-28", "to": "2026-12-27", "names": ["거꾸로"]],
+          ["from": "2026-12-28", "to": "2026-12-28", "names": []],
+          ["from": "언젠가", "to": "2026-12-28", "names": ["치과"]],
+        ],
+      ],
+    ] {
+      XCTAssertFalse(under(json).isOn(days), "\(String(describing: json))")
+      XCTAssertEqual(under(json).spoken(on: days[1], hidesNames: true), "")
+    }
+    // A kind newer than this widget has no colour of its own.
+    var newer = entry
+    newer["tone"] = "party"
+    guard case .entries(let entries) = under(["version": 1, "entries": [newer]]) else {
+      return XCTFail("entries")
+    }
+    XCTAssertEqual(entries.first?.tone, .neutral)
+    XCTAssertEqual(entries.first?.spoken, "치과")
+    XCTAssertEqual(entries.first?.count, 1)
+  }
+
   // MARK: The days off with friends
 
   func testDaysOffWithFriends() throws {

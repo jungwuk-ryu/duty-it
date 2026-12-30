@@ -17,6 +17,15 @@ extension Color {
   }
 }
 
+/// So much of [other] in [color], both `0xC63C33`.
+func duitMixed(_ color: UInt32, _ other: UInt32, _ part: Double) -> UInt32 {
+  [16, 8, 0].reduce(0) { mixed, shift in
+    let from = Double(color >> shift & 0xFF)
+    let to = Double(other >> shift & 0xFF)
+    return mixed | UInt32((from + (to - from) * part).rounded()) << shift
+  }
+}
+
 /// The colours a kind of duty wears, as the app's `DutyColors` has them.
 struct DuitDutyTone {
   let top: Color

@@ -99,6 +99,8 @@ struct DuitWidgetStore: Sendable {
     case settings
     /// Written by the app: the roster, and what to say of it when.
     case duty
+    /// Written by the app: what stands under the duties of a week.
+    case underDuty = "under_duty"
     /// Written by the app: the days to come that friends have off as well.
     case together
     /// Written by the app: when the job list was last seen.
