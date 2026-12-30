@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:duty_it/app/api_client.dart';
@@ -24,6 +23,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
+import 'package:duty_it/app/services/home_widget/widget_handover.dart';
 import 'package:duty_it/app/services/home_widget/widget_link.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
@@ -99,12 +99,10 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   Timer? _refreshTimer;
   Timer? _offerTimer;
 
-  final _dutiesLock = Lock();
-  List<StreamSubscription<Object?>> _dutyChanges = const [];
-  Timer? _dutiesTimer;
-
-  /// The roster as the widgets last got it.
-  String? _savedDuties;
+  late final _duties = WidgetHandover(
+    make: _dutiesNow,
+    save: platform.saveDuties,
+  );
   String? _uid;
   int _revision = 0;
 
@@ -178,7 +176,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _jobFilterWorker?.dispose();
     _refreshTimer?.cancel();
     _offerTimer?.cancel();
-    _stopFollowingDuties();
+    _duties.stop();
     _navigationReady = false;
     super.onClose();
   }
@@ -187,11 +185,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       // A duty just put in is on the home screen before its owner is.
-      if (_dutiesTimer?.isActive ?? false) unawaited(refreshDuties());
+      if (_duties.isWaiting) unawaited(_duties.refresh());
       return;
     }
     if (!_navigationReady) return;
-    unawaited(refreshDuties());
+    if (isSupported) unawaited(_duties.refresh());
     unawaited(refreshSchedule(olderThan: _resumeAge));
     unawaited(refreshInstalled());
   }
@@ -229,52 +227,29 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   /// The app starts over with another store when the account changes. The
   /// roster itself belongs to the phone, and stays on its home screen.
   void _followDuties() {
-    _stopFollowingDuties();
     final store = DutyStore.current;
-    if (store == null) return;
-    void onChange(Object? _) {
-      // A brush changes many days in a row.
-      _dutiesTimer?.cancel();
-      _dutiesTimer = Timer(
-        const Duration(milliseconds: 500),
-        () => unawaited(refreshDuties()),
-      );
-    }
-
-    _dutyChanges = [
-      store.roster.listen(onChange),
-      store.timing.listen(onChange),
-    ];
-    unawaited(refreshDuties());
+    if (store == null) return _duties.stop();
+    _duties.follow([store.roster, store.timing]);
   }
 
-  void _stopFollowingDuties() {
-    for (final changes in _dutyChanges) {
-      unawaited(changes.cancel());
-    }
-    _dutyChanges = const [];
-    _dutiesTimer?.cancel();
-  }
+  /// A roster that could not be read this time is still there, and so is what
+  /// the widgets have of it.
+  DutyStore? get _readable => switch (DutyStore.current) {
+    final store? when store.isReadable && !isClosed => store,
+    _ => null,
+  };
 
-  /// Hands the roster to the widgets, unless they have it as it is.
-  Future<void> refreshDuties() async {
-    _dutiesTimer?.cancel();
-    if (!isSupported) return;
-    await _dutiesLock.synchronized(() async {
-      final store = DutyStore.current;
-      // One that could not be read this time is still there, and so is what
-      // the widgets have of it.
-      if (isClosed || store == null || !store.isReadable) return;
-      final duties = WidgetDuty.of(
-        store.roster.value,
-        today: _now().toUtc().seoulWallTime,
-        timing: store.timing.value,
-      );
-      final text = jsonEncode(duties);
-      if (text == _savedDuties) return;
-      if (await platform.saveDuties(duties)) _savedDuties = text;
-    });
-  }
+  /// Now by Korea's wall clock.
+  DateTime readNow() => _now().toUtc().seoulWallTime;
+
+  Map<String, Object?>? _dutiesNow() => switch (_readable) {
+    final store? => WidgetDuty.of(
+      store.roster.value,
+      today: readNow(),
+      timing: store.timing.value,
+    ),
+    null => null,
+  };
 
   // ---------- Schedule ----------
 

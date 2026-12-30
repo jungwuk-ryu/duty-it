@@ -140,7 +140,8 @@ void main() {
       sent.clear();
       service.didChangeAppLifecycleState(AppLifecycleState.resumed);
       duty.now = dutyTime('2026-12-28 23:59');
-      await service.refreshDuties();
+      service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
       expect(saved(), isEmpty);
       // The next day it reaches a day further.
       duty.now = dutyTime('2026-12-29 00:00');
