@@ -1,6 +1,8 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/candidacy/selection_schedule.dart';
+import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -55,6 +57,8 @@ Future<DutySpaceFixture> openCandidacies(
     jobs.postings[posting.id] = posting;
   }
   final duty = await DutySpaceFixture.open(now: '2026-12-29 12:00', jobs: jobs);
+  JobPostingX.clock = () => duty.now.seoulInstant;
+  addTearDown(() => JobPostingX.clock = DateTime.now);
   Get.put<ApiClient>(jobs);
   for (final posting in applied) {
     duty.book.add(posting, hasApplied: true);

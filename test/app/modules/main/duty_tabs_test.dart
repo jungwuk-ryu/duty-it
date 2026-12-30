@@ -292,10 +292,10 @@ void main() {
     }
 
     // The next duty is today's card, with all there is to say of it.
-    duty.calendar.showMonth(DateTime(2027, 3));
+    duty.calendar.showMonth(DateTime(2025));
     await tap('dutyit://duty?from=duty_small');
     expect(main.pageIndex.value, MainViewController.dutyCalendar);
-    expect(duty.calendar.currentDate.month, 12);
+    expect(duty.calendar.isTodaySelected, isTrue);
     expect(duty.store.cardFolded.value, isFalse);
     expect(duty.space.requestedDay.value, isNull);
 
