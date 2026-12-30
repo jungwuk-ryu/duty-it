@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/glass.dart';
 
 abstract class _ControllerStub extends GetxController {
   @override
@@ -43,6 +45,17 @@ class _Main extends _ControllerStub implements MainViewController {
   bool get isNurse => false;
   @override
   bool get canGoBackInDuty => false;
+}
+
+class _MainWithGlass extends _Main {
+  @override
+  List<Widget> get pages => List.generate(
+    4,
+    (i) => Align(
+      key: ValueKey('page-$i'),
+      child: const DuitGlass(child: SizedBox.square(dimension: 48)),
+    ),
+  );
 }
 
 class _Home extends _ControllerStub implements HomeViewController {
@@ -112,6 +125,21 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the glass on a page is not gray while the tabs change', (
+    tester,
+  ) async {
+    final controller = Get.put<MainViewController>(_MainWithGlass());
+    await tester.pumpWidget(const MaterialApp(home: MainView()));
+    await tester.pumpAndSettle();
+    controller.changeTab(1);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expectNoGrayGlass(tester);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('page-1')), findsOneWidget);
+  });
 
   testWidgets('videos of other apps keep off the tab bar at the bottom', (
     tester,

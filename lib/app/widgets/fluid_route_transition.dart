@@ -7,6 +7,7 @@ import 'package:duty_it/app/widgets/touch_origin.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 /// Opens a route as a drop that spreads out of the touch that opened it, over
 /// the blurred screen below, and draws it back into that spot as it closes.
@@ -34,9 +35,18 @@ class FluidRouteTransition extends CustomTransition {
 /// spreads, one [order] after another, and leave before the surface draws
 /// back. Elsewhere it shows [child] as it is.
 class FluidEntrance extends StatelessWidget {
-  const FluidEntrance({super.key, required this.order, required this.child});
+  const FluidEntrance({super.key, required this.order, required this.child})
+    : _isGlass = false;
+
+  /// For a part made of [DuitGlass], which cannot be faded as others are.
+  const FluidEntrance.glass({
+    super.key,
+    required this.order,
+    required this.child,
+  }) : _isGlass = true;
 
   final int order;
+  final bool _isGlass;
   final Widget child;
 
   static const _rise = 18.0;
@@ -53,13 +63,13 @@ class FluidEntrance extends StatelessWidget {
       animation: progress,
       builder: (context, child) {
         final t = interval.transform(progress.value.clamp(0.0, 1.0));
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, _rise * (1 - t)),
-            child: child,
-          ),
+        final moved = Transform.translate(
+          offset: Offset(0, _rise * (1 - t)),
+          child: child,
         );
+        return _isGlass
+            ? LiquidGlassVisibility(visibility: t, child: moved)
+            : Opacity(opacity: t, child: moved);
       },
       child: child,
     );
@@ -186,7 +196,11 @@ class _FluidRouteFrameState extends State<_FluidRouteFrame> {
                 ),
                 child: Opacity(
                   opacity: still ? 1 : ((open - .1) / .4).clamp(0.0, 1.0),
-                  child: content,
+                  // Glass finds the background behind it while it fades.
+                  child: ColoredBox(
+                    color: context.colors.canvas,
+                    child: content,
+                  ),
                 ),
               ),
             ),

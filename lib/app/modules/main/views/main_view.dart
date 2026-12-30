@@ -92,12 +92,17 @@ class MainView extends GetView<MainViewController> {
                               transitionBuilder: (child, animation) {
                                 return FadeTransition(
                                   opacity: animation,
-                                  child: ScaleTransition(
-                                    scale: Tween<double>(
-                                      begin: 0.99,
-                                      end: 1.0,
-                                    ).animate(animation),
-                                    child: child,
+                                  // The glass on a page is to find its
+                                  // background behind it while it fades.
+                                  child: ColoredBox(
+                                    color: context.colors.canvas,
+                                    child: ScaleTransition(
+                                      scale: Tween<double>(
+                                        begin: 0.99,
+                                        end: 1.0,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
                                   ),
                                 );
                               },

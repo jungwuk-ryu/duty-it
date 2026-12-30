@@ -148,29 +148,32 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
         child: Pressable(
           scale: .9,
           onTap: _press,
-          child: FadeTransition(
-            opacity: _opacity,
-            child: ScaleTransition(
-              scale: _scale,
-              child: SizedBox.square(
-                dimension: extent,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // The orb sits over the glass rather than in it, so that
-                    // its motion does not redraw the glass.
-                    // The same glass as the tab bar it sits beside.
-                    const DuitGlass(
+          child: ScaleTransition(
+            scale: _scale,
+            child: SizedBox.square(
+              dimension: extent,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // The orb sits over the glass rather than in it, so that
+                  // its motion does not redraw the glass.
+                  // The same glass as the tab bar it sits beside.
+                  GlassFadeTransition(
+                    opacity: _opacity,
+                    child: const DuitGlass(
                       style: DuitGlassStyle.bar,
                       radius: extent / 2,
                       child: SizedBox.square(dimension: extent),
                     ),
-                    TickerMode(
+                  ),
+                  FadeTransition(
+                    opacity: _opacity,
+                    child: TickerMode(
                       enabled: _moving || widget.calling,
                       child: AssistantOrb(size: 30, halo: widget.calling),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

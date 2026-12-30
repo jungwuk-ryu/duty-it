@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/glass.dart';
+
 class _Server implements AssistantBackend {
   bool here = true;
 
@@ -106,6 +108,17 @@ void main() {
     await settle(tester);
 
     expect(opened, [const AssistantVisit(screen: 'JOBS')]);
+  });
+
+  testWidgets('its glass is not gray while it arrives', (tester) async {
+    register();
+    await tester.pumpWidget(bar());
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expectNoGrayGlass(tester);
+    }
+    expect(find.byType(DuitGlass), findsOneWidget);
+    await settle(tester);
   });
 
   testWidgets('assistive technology can press the button', (tester) async {

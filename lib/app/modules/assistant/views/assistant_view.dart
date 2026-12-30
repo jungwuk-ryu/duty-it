@@ -579,23 +579,20 @@ class _AssistantViewState extends State<AssistantView> {
               left: 0,
               right: 0,
               top: 0,
-              child: FluidEntrance(
-                order: 0,
-                child: SizeReporter(
-                  onHeight: (height) {
-                    final extent = height - media.padding.top;
-                    if ((extent - _headerHeight).abs() < .5) return;
-                    setState(() => _headerHeight = extent);
-                  },
-                  child: Obx(
-                    () => ChatHeader(
-                      title:
-                          _service.status.value?.name ??
-                          AssistantStatus.defaultName,
-                      subtitle: chat == null ? null : _statusLine(),
-                      onClose: _close,
-                      onMore: chat == null ? null : _openMemory,
-                    ),
+              child: SizeReporter(
+                onHeight: (height) {
+                  final extent = height - media.padding.top;
+                  if ((extent - _headerHeight).abs() < .5) return;
+                  setState(() => _headerHeight = extent);
+                },
+                child: Obx(
+                  () => ChatHeader(
+                    title:
+                        _service.status.value?.name ??
+                        AssistantStatus.defaultName,
+                    subtitle: chat == null ? null : _statusLine(),
+                    onClose: _close,
+                    onMore: chat == null ? null : _openMemory,
                   ),
                 ),
               ),
@@ -629,18 +626,21 @@ class _AssistantViewState extends State<AssistantView> {
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: FluidEntrance(
-                  order: 2,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(child: ChatToastHost(key: _toastKey)),
-                          if (chat != null)
-                            Center(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FluidEntrance(
+                          order: 2,
+                          child: Center(child: ChatToastHost(key: _toastKey)),
+                        ),
+                        if (chat != null)
+                          FluidEntrance.glass(
+                            order: 2,
+                            child: Center(
                               child: ValueListenableBuilder<bool>(
                                 valueListenable: _hasBelow,
                                 builder: (context, below, _) => Obx(
@@ -656,7 +656,10 @@ class _AssistantViewState extends State<AssistantView> {
                                 ),
                               ),
                             ),
-                          SizeReporter(
+                          ),
+                        FluidEntrance(
+                          order: 2,
+                          child: SizeReporter(
                             onHeight: (height) {
                               if ((height - _composerHeight).abs() < .5) return;
                               setState(() => _composerHeight = height);
@@ -665,8 +668,8 @@ class _AssistantViewState extends State<AssistantView> {
                                 ? _SignInButton(onPressed: _signIn)
                                 : _composer(chat),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

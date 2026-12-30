@@ -1,10 +1,13 @@
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/shown_text.dart';
+
+import '../../../helpers/glass.dart';
 
 void main() {
   testWidgets('a note is checked only when it confirms what was done', (
@@ -55,6 +58,28 @@ void main() {
 
     await tester.tap(find.text('보기'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the way down comes and goes without turning gray', (
+    tester,
+  ) async {
+    Widget button({required bool visible}) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: ScrollDownButton(visible: visible, onPressed: () {}),
+        ),
+      ),
+    );
+    await tester.pumpWidget(button(visible: false));
+    for (final visible in [true, false]) {
+      await tester.pumpWidget(button(visible: visible));
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        expectNoGrayGlass(tester);
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(DuitGlass), findsNothing);
   });
 
   testWidgets('assistive technology can press the way down', (tester) async {

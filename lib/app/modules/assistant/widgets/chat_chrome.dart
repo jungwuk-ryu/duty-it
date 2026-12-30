@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/fluid_route_transition.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
@@ -22,6 +23,9 @@ class ChatHeader extends StatelessWidget {
   /// From the bottom of the status bar to the bottom of the header.
   static const extent = DuitAppBarActions.extent + 12;
 
+  /// It is the first of the chat to arrive.
+  static const _order = 0;
+
   final String title;
   final String? subtitle;
   final VoidCallback onClose;
@@ -35,17 +39,20 @@ class ChatHeader extends StatelessWidget {
       required String tooltip,
       required IconData icon,
       required VoidCallback? onPressed,
-    }) => DuitAppBarActions(
-      children: [
-        IconButton(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          icon: Icon(icon, size: 26, color: colors.text),
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(DuitAppBarActions.buttonExtent),
+    }) => FluidEntrance.glass(
+      order: _order,
+      child: DuitAppBarActions(
+        children: [
+          IconButton(
+            tooltip: tooltip,
+            onPressed: onPressed,
+            icon: Icon(icon, size: 26, color: colors.text),
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(DuitAppBarActions.buttonExtent),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     final subtitle = this.subtitle;
     return Padding(
@@ -58,51 +65,54 @@ class ChatHeader extends StatelessWidget {
             onPressed: onClose,
           ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.4,
-                        fontWeight: FontWeight.w700,
-                        color: colors.text,
+            child: FluidEntrance(
+              order: _order,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.4,
+                          fontWeight: FontWeight.w700,
+                          color: colors.text,
+                        ),
                       ),
                     ),
-                  ),
-                  AppAnimatedSize(
-                    duration: const Duration(milliseconds: 300),
-                    alignment: Alignment.center,
-                    curve: AssistantMotion.arrive,
-                    child: RisingSwitcher(
+                    AppAnimatedSize(
+                      duration: const Duration(milliseconds: 300),
                       alignment: Alignment.center,
-                      child: subtitle == null
-                          ? const SizedBox(key: ValueKey(''), width: 0)
-                          : Semantics(
-                              key: ValueKey(subtitle),
-                              liveRegion: true,
-                              child: Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.icon,
+                      curve: AssistantMotion.arrive,
+                      child: RisingSwitcher(
+                        alignment: Alignment.center,
+                        child: subtitle == null
+                            ? const SizedBox(key: ValueKey(''), width: 0)
+                            : Semantics(
+                                key: ValueKey(subtitle),
+                                liveRegion: true,
+                                child: Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.4,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.icon,
+                                  ),
                                 ),
                               ),
-                            ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -335,7 +345,7 @@ class ScrollDownButton extends StatelessWidget {
       duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
       switchInCurve: AssistantMotion.arrive,
       switchOutCurve: Curves.easeIn,
-      transitionBuilder: (child, animation) => FadeTransition(
+      transitionBuilder: (child, animation) => GlassFadeTransition(
         opacity: animation,
         child: ScaleTransition(
           scale: Tween(begin: .8, end: 1.0).animate(animation),

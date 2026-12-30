@@ -54,7 +54,7 @@ class DuitGlass extends StatelessWidget {
           ]
         : const <BoxShadow>[];
     if (opaque) {
-      return DecoratedBox(
+      final fill = DecoratedBox(
         decoration: BoxDecoration(
           color: selected
               ? (dark ? context.colors.mutedSurface : const Color(0xFFE4E5E8))
@@ -70,6 +70,8 @@ class DuitGlass extends StatelessWidget {
           child: child,
         ),
       );
+      final visibility = LiquidGlassVisibility.of(context);
+      return visibility == 1 ? fill : Opacity(opacity: visibility, child: fill);
     }
 
     final brightness = Theme.of(context).brightness;
@@ -125,6 +127,27 @@ class DuitGlass extends StatelessWidget {
       child: LiquidGlassCapture(child: glass),
     );
   }
+}
+
+/// Fades [DuitGlass] in and out, with what lies in it.
+///
+/// Under a [FadeTransition] glass turns gray: whatever is faded is drawn by
+/// itself first, and glass in there finds nothing behind it to let through.
+/// Where a whole page fades, its own background inside of the fade does.
+class GlassFadeTransition extends AnimatedWidget {
+  const GlassFadeTransition({
+    super.key,
+    required Animation<double> opacity,
+    required this.child,
+  }) : super(listenable: opacity);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LiquidGlassVisibility(
+    visibility: (listenable as Animation<double>).value,
+    child: child,
+  );
 }
 
 /// Paints its child again as its route moves, while the child last painted

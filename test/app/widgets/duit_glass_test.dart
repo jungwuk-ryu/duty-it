@@ -11,7 +11,43 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
+import '../../helpers/glass.dart';
+
 void main() {
+  testWidgets('glass fades without being drawn by itself first', (
+    tester,
+  ) async {
+    Widget faded({required bool isOpaque}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(highContrast: isOpaque),
+        child: const Scaffold(
+          body: GlassFadeTransition(
+            opacity: AlwaysStoppedAnimation(.25),
+            child: DuitGlass(child: Text('메뉴')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(faded(isOpaque: false));
+    expectNoGrayGlass(tester);
+    expect(
+      LiquidGlassVisibility.of(tester.element(find.byType(DuitGlass))),
+      .25,
+    );
+
+    // A solid fill lets nothing through, and fades as anything else.
+    await tester.pumpWidget(faded(isOpaque: true));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.ancestor(of: find.text('메뉴'), matching: find.byType(Opacity)),
+          )
+          .opacity,
+      .25,
+    );
+  });
+
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     testWidgets('$platform opaque fallback preserves controls and semantics', (
       tester,
