@@ -136,6 +136,7 @@ class CustomCalendarController {
       deviceCalendar.revision.listen((_) => _load()),
       _settings.includeDeviceEvents.rxValue.listen((_) => _load()),
       _settings.hiddenDeviceCalendars.rxValue.listen((_) => _load()),
+      _settings.shownDeviceCalendars.rxValue.listen((_) => _load()),
       _calendar.openedScopeChanges.listen((_) => _load()),
       for (final setting in [
         _settings.calendarBookmarkedOnly,

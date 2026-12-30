@@ -506,10 +506,16 @@ class CalendarViewController extends GetxController {
       if (!await deviceCalendar.checkPermission().timeout(_deviceReadTimeout)) {
         return null;
       }
+      final hiddenOnPhone = _hiddenOnPhone(deviceCalendar);
       final events = await deviceCalendar
           .retrieveEvents(first, end)
           .timeout(_deviceReadTimeout);
-      final hidden = _settings.hiddenDeviceCalendars.value;
+      final hidden = {
+        ...(await hiddenOnPhone).difference(
+          _settings.shownDeviceCalendars.value.toSet(),
+        ),
+        ..._settings.hiddenDeviceCalendars.value,
+      };
       return [
         for (final event in events)
           if (!hidden.contains(event.calendarId)) event,
@@ -517,6 +523,16 @@ class CalendarViewController extends GetxController {
     } catch (e, st) {
       unawaited(reportError(e, st));
       return null;
+    }
+  }
+
+  /// Their events show where the phone does not say which these are.
+  Future<Set<String>> _hiddenOnPhone(CalendarService calendars) async {
+    try {
+      return await calendars.hiddenCalendars().timeout(_deviceReadTimeout);
+    } catch (e, st) {
+      unawaited(reportError(e, st));
+      return {};
     }
   }
 

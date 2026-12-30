@@ -27,6 +27,8 @@ class FakeAppSettings extends GetxService implements AppSettingsService {
   @override
   final hiddenDeviceCalendars = FakeSetting<List<dynamic>>(const []);
   @override
+  final shownDeviceCalendars = FakeSetting<List<dynamic>>(const []);
+  @override
   final calendarBookmarkedOnly = FakeSetting(true);
   @override
   final calendarEventDays = FakeSetting(true);

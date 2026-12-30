@@ -81,6 +81,7 @@ class UnderDutiesKeeper {
       ?_find<CalendarService>()?.revision,
       ?settings?.includeDeviceEvents.rxValue,
       ?settings?.hiddenDeviceCalendars.rxValue,
+      ?settings?.shownDeviceCalendars.rxValue,
     ];
     _phoneChanges = [
       for (final source in phone) source.listen((_) => _phone = null),

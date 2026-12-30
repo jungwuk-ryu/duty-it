@@ -183,6 +183,47 @@ void main() {
     expect(find.text('듀잇에서 볼 캘린더'), findsNothing);
   });
 
+  testWidgets('a calendar that is off on the phone can be on here', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      before: (duty) {
+        duty.phoneCalendar
+          ..calendars = [
+            const Calendar(
+              id: 'ward',
+              name: '병동',
+              readOnly: false,
+              accountName: 'me@example.com',
+              hidden: true,
+            ),
+            ...duty.phoneCalendar.calendars,
+          ]
+          ..events = [
+            ...duty.phoneCalendar.events,
+            _event('회식', 8, calendarId: 'ward'),
+          ];
+      },
+    );
+    // It is the last of them.
+    expect(findText('폰에서는 꺼 둔 캘린더예요 · 12월에 1개'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('병동')).dy,
+      greaterThan(tester.getTopLeft(find.text('가족')).dy),
+    );
+    expect(onStage('회식'), findsOneWidget);
+    await tester.tap(find.text('병동'));
+    await tester.pumpAndSettle();
+    expect(duty.settings.shownDeviceCalendars.value, ['ward']);
+    expect(onStage('회식'), findsNWidgets(2));
+    await tester.tap(find.text('병동'));
+    await tester.pumpAndSettle();
+    expect(duty.settings.shownDeviceCalendars.value, isEmpty);
+    expect(duty.settings.hiddenDeviceCalendars.value, ['ward']);
+    expect(onStage('회식'), findsOneWidget);
+  });
+
   testWidgets('tells that somebody deleted the calendar', (tester) async {
     await open(tester);
     await duty.duties.connect();

@@ -376,4 +376,45 @@ void main() {
         .retrieveEvents(DateTime(2026, 12), DateTime(2027));
     expect(events.map((event) => event.title), ['회식', '엄마 생신']);
   });
+
+  test('what was called off is no appointment', () async {
+    final plugin = FakeDeviceCalendar();
+    for (final status in EventStatus.values) {
+      plugin.events[status.name] = Event(
+        eventId: status.name,
+        instanceId: status.name,
+        calendarId: 'personal',
+        title: status.name,
+        startDate: DateTime(2026, 12, 9, 18),
+        endDate: DateTime(2026, 12, 9, 20),
+        isAllDay: false,
+        availability: EventAvailability.busy,
+        status: status,
+        isRecurring: false,
+      );
+    }
+    final events = await CalendarService(plugin: plugin)
+        .retrieveEvents(DateTime(2026, 12), DateTime(2027));
+    expect(
+      events.map((event) => event.status),
+      unorderedEquals([
+        for (final status in EventStatus.values)
+          if (status != EventStatus.canceled) status,
+      ]),
+    );
+  });
+
+  test('an Android tells which calendars are switched off', () async {
+    final service = CalendarService(
+      plugin: FakeDeviceCalendar()
+        ..calendars = const [
+          Calendar(id: 'off', name: '병동', readOnly: false, hidden: true),
+          Calendar(id: 'on', name: '개인', readOnly: false),
+        ],
+    );
+    expect(await service.hiddenCalendars(), {'off'});
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(await service.hiddenCalendars(), isEmpty);
+  });
 }

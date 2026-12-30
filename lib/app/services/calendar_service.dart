@@ -89,6 +89,16 @@ class CalendarService extends GetxService {
     return _plugin.listCalendars();
   }
 
+  /// The ids of those that are switched off in the phone's own calendar. Only
+  /// an Android tells, and still hands out what is in them.
+  Future<Set<String>> hiddenCalendars() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return {};
+    return {
+      for (final calendar in await _plugin.listCalendars())
+        if (calendar.hidden) calendar.id,
+    };
+  }
+
   /// Those one can save something to. The one for duties holds nothing else.
   Future<List<Calendar>> getWritableCalendars() async {
     final calendars = (await _plugin.listCalendars())
@@ -288,13 +298,16 @@ class CalendarService extends GetxService {
     }
   }
 
-  /// What somebody has in their calendars. The duties the app put there itself
-  /// are not among it: the roster shows them already.
+  /// What somebody has in their calendars, without what was called off. The
+  /// duties the app put there itself are not among it: the roster shows them
+  /// already.
   Future<List<Event>> retrieveEvents(DateTime start, DateTime end) async {
     if (kIsWeb) return [];
     return [
       for (final event in await _plugin.listEvents(start, end))
-        if (!DutyEntry.wrote(event.description)) event,
+        if (event.status != EventStatus.canceled &&
+            !DutyEntry.wrote(event.description))
+          event,
     ];
   }
 

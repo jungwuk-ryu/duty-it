@@ -122,6 +122,12 @@ class FakePhoneCalendar extends GetxService implements CalendarService {
   ];
 
   @override
+  Future<Set<String>> hiddenCalendars() async => {
+    for (final calendar in calendars)
+      if (calendar.hidden) calendar.id,
+  };
+
+  @override
   Future<List<dcp.Calendar>> getWritableCalendars() async => [
     for (final calendar in await getCalendars())
       if (!calendar.readOnly) calendar,

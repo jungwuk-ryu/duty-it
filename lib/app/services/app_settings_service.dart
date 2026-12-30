@@ -11,6 +11,9 @@ class AppSettingsService extends GetxService {
 
   /// The ids of the phone's calendars that stay out of the calendar here.
   late final AppSetting<List<dynamic>> hiddenDeviceCalendars;
+
+  /// Those that are in it although the phone's own calendar leaves them out.
+  late final AppSetting<List<dynamic>> shownDeviceCalendars;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;
   late final AppSetting<String> volunteerSortingType;
@@ -58,6 +61,11 @@ class AppSettingsService extends GetxService {
     );
     hiddenDeviceCalendars = AppSetting(
       key: 'hidden_device_calendars',
+      box: _box,
+      defaultValue: const [],
+    );
+    shownDeviceCalendars = AppSetting(
+      key: 'shown_device_calendars',
       box: _box,
       defaultValue: const [],
     );

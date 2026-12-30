@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/models/app_setting.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -30,16 +31,25 @@ class DeviceCalendarSwitch {
       !kIsWeb && _settings.includeDeviceEvents.value && _access.value == false;
 
   /// Whether what is in the calendar [id] shows, where the phone's do at all.
-  bool shows(String id) => !_settings.hiddenDeviceCalendars.value.contains(id);
+  /// One that [isHidden] in the phone's own calendar only does if somebody
+  /// wants it to.
+  bool shows(String id, {bool isHidden = false}) =>
+      !_settings.hiddenDeviceCalendars.value.contains(id) &&
+      (!isHidden || _settings.shownDeviceCalendars.value.contains(id));
 
-  void toggleCalendar(String id) {
-    final setting = _settings.hiddenDeviceCalendars;
-    setting.value = shows(id)
-        ? [...setting.value, id]
-        : [
-            for (final hidden in setting.value)
-              if (hidden != id) hidden,
-          ];
+  void toggleCalendar(String id, {bool isHidden = false}) {
+    final shows = this.shows(id, isHidden: isHidden);
+    void put(AppSetting<List<dynamic>> setting, {required bool isIn}) {
+      if (setting.value.contains(id) == isIn) return;
+      setting.value = [
+        for (final other in setting.value)
+          if (other != id) other,
+        if (isIn) id,
+      ];
+    }
+
+    put(_settings.shownDeviceCalendars, isIn: !shows && isHidden);
+    put(_settings.hiddenDeviceCalendars, isIn: shows);
   }
 
   /// Says whether it came to an answer, whichever that was.

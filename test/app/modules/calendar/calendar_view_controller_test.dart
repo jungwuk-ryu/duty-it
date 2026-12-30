@@ -31,6 +31,14 @@ class _Calendar extends CalendarService {
   final queries = <(DateTime, DateTime)>[];
   final registered = <String, String>{};
 
+  /// Those switched off in the phone's own calendar. Null where it does not
+  /// say.
+  Set<String>? switchedOff = {};
+
+  @override
+  Future<Set<String>> hiddenCalendars() async =>
+      switchedOff ?? (throw TypeError());
+
   @override
   Future<bool> checkPermission() async => permission?.future ?? granted;
 
@@ -425,6 +433,18 @@ void main() {
     expect(await titles(), ['치과', '회식']);
     settings.hiddenDeviceCalendars.value = ['ward', 'gone'];
     expect(await titles(), ['치과']);
+    settings.hiddenDeviceCalendars.value = [];
+
+    // One that is off in the phone's own calendar, unless it is wanted here.
+    device.switchedOff = {'ward'};
+    expect(await titles(), ['치과']);
+    settings.shownDeviceCalendars.value = ['ward'];
+    expect(await titles(), ['치과', '회식']);
+    settings.shownDeviceCalendars.value = [];
+
+    // Rather too much than nothing.
+    device.switchedOff = null;
+    expect(await titles(), ['치과', '회식']);
   });
 
   test(

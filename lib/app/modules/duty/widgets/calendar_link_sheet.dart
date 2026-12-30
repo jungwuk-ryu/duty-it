@@ -110,7 +110,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
       setState(() {
         _calendars = [
           for (final calendar in calendars)
-            if (!calendar.hidden && !isOurs(calendar)) calendar,
+            if (!isOurs(calendar)) calendar,
         ];
         _account = calendars.where(isOurs).firstOrNull?.accountName;
         _found = [
@@ -191,7 +191,10 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
                   firstDay: entry.startDay,
                   lastDay: entry.endDay,
                   color: byId[calendarId]?.color ?? usual,
-                  isShownHere: _appointments.shows(calendarId),
+                  isShownHere: _appointments.shows(
+                    calendarId,
+                    isHidden: byId[calendarId]?.hidden ?? false,
+                  ),
                 ),
             ],
             takesIn: takesIn,
@@ -308,6 +311,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
     }
     final calendars = [..._calendars]
       ..sort((a, b) {
+        if (a.hidden != b.hidden) return a.hidden ? 1 : -1;
         if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
         final byCount = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
@@ -321,15 +325,23 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
             iconColor: calendar.color ?? usual,
             title: calendar.name,
             subtitle: [
-              if (calendar.isOnlyHere)
+              if (calendar.hidden)
+                '폰에서는 꺼 둔 캘린더예요'
+              else if (calendar.isOnlyHere)
                 '이 기기에만 있어요'
               else if (calendar.accountName?.trim() case final account?
                   when account.isNotEmpty && account != calendar.name)
                 account,
               '${_today.month}월에 ${counts[calendar.id] ?? 0}개',
             ].join(' · '),
-            checked: _appointments.shows(calendar.id),
-            onToggle: () async => _appointments.toggleCalendar(calendar.id),
+            checked: _appointments.shows(
+              calendar.id,
+              isHidden: calendar.hidden,
+            ),
+            onToggle: () async => _appointments.toggleCalendar(
+              calendar.id,
+              isHidden: calendar.hidden,
+            ),
           ),
       ],
     );
