@@ -15,6 +15,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/models/app_setting.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -96,7 +97,23 @@ class CalendarViewController extends GetxController {
   Stream<bool?> get openedScopeChanges => _openedForBookmarks.stream;
 
   bool get _wantsBookmarksOnly =>
-      _openedForBookmarks.value ?? _settings.calendarBookmarkedOnly.value;
+      _openedForBookmarks.value ?? _own.bookmarkedOnly.value;
+
+  /// The person's own choices, of which a calendar under a roster has others:
+  /// whoever opens it looks for the duties.
+  _Choices get _own => _isUnderRoster
+      ? (
+          bookmarkedOnly: _settings.rosterBookmarkedOnly,
+          eventDays: _settings.rosterEventDays,
+          recruitment: _settings.rosterRecruitment,
+          jobs: _settings.rosterJobs,
+        )
+      : (
+          bookmarkedOnly: _settings.calendarBookmarkedOnly,
+          eventDays: _settings.calendarEventDays,
+          recruitment: _settings.calendarRecruitment,
+          jobs: _settings.calendarJobs,
+        );
 
   /// Whether the calendar shows only bookmarks.
   bool get showsBookmarksOnly => _keepsToBookmarks(_uid.value);
@@ -127,11 +144,32 @@ class CalendarViewController extends GetxController {
     return '${uid ?? '-'}|${_keepsToBookmarks(uid) ? 'bookmarks' : 'all'}';
   }
 
-  CalendarLayers get layers => CalendarLayers(
-    eventDays: _settings.calendarEventDays.value,
-    recruitment: _settings.calendarRecruitment.value,
-    jobs: _settings.calendarJobs.value,
-  );
+  /// The kinds of dates the calendar marks. A widget that opens it for an
+  /// event or a posting has them shown under a roster as well.
+  CalendarLayers get layers =>
+      _isUnderRoster && _openedForBookmarks.value != null
+      ? const CalendarLayers()
+      : ownLayers;
+
+  /// Those the person has turned on.
+  CalendarLayers get ownLayers {
+    final own = _own;
+    return CalendarLayers(
+      eventDays: own.eventDays.value,
+      recruitment: own.recruitment.value,
+      jobs: own.jobs.value,
+    );
+  }
+
+  /// Makes what a widget opened the person's own, before they change some of
+  /// it: the rest would leave with that.
+  void _keepWhatIsShown() {
+    final bookmarksOnly = _openedForBookmarks.value;
+    if (bookmarksOnly == null || !_isUnderRoster) return;
+    showAllLayers();
+    _own.bookmarkedOnly.value = bookmarksOnly;
+    returnToOwnScope();
+  }
 
   /// Switches between bookmarks and everything; without an account, offers
   /// to sign in instead, since bookmarks need one.
@@ -146,21 +184,25 @@ class CalendarViewController extends GetxController {
   void showEverything() => _setBookmarksOnly(false);
 
   void _setBookmarksOnly(bool on) {
-    _settings.calendarBookmarkedOnly.value = on;
+    _keepWhatIsShown();
+    _own.bookmarkedOnly.value = on;
     returnToOwnScope();
   }
 
   void showAllLayers() {
-    _settings.calendarEventDays.value = true;
-    _settings.calendarRecruitment.value = true;
-    _settings.calendarJobs.value = true;
+    final own = _own;
+    own.eventDays.value = true;
+    own.recruitment.value = true;
+    own.jobs.value = true;
   }
 
   void toggleLayer(CalendarLayer layer) {
+    _keepWhatIsShown();
+    final own = _own;
     final setting = switch (layer) {
-      CalendarLayer.eventDays => _settings.calendarEventDays,
-      CalendarLayer.recruitment => _settings.calendarRecruitment,
-      CalendarLayer.jobs => _settings.calendarJobs,
+      CalendarLayer.eventDays => own.eventDays,
+      CalendarLayer.recruitment => own.recruitment,
+      CalendarLayer.jobs => own.jobs,
     };
     setting.value = !setting.value;
   }
@@ -243,7 +285,7 @@ class CalendarViewController extends GetxController {
     final uid = _auth.currentUser?.uid;
     final revision = _sessionRevision.value;
     final bookmarks = _keepsToBookmarks(uid);
-    final withJobs = _settings.calendarJobs.value;
+    final withJobs = layers.jobs;
     bool isCurrentSession() =>
         !isClosed &&
         _auth.currentUser?.uid == uid &&
@@ -346,14 +388,15 @@ class CalendarViewController extends GetxController {
     return (events: [...events.values], jobs: [...jobs.values]);
   }
 
-  /// The month's entries for the layers turned on. An event the app put on
+  /// The month's entries for the [layers], or those shown. An event the app put on
   /// the device's calendar shows once, as the Duit event. The device's
   /// [foreign] ones, by the IDs of their instances, are none of one's own.
   List<CalendarEntry> entriesFor(
     CalendarMonthData data, {
     Set<String> foreign = const {},
+    CalendarLayers? layers,
   }) {
-    final layers = this.layers;
+    layers ??= this.layers;
     final deviceCalendar = Get.find<CalendarService>();
     final events = [
       for (final event in data.events)
@@ -639,6 +682,13 @@ class CalendarViewController extends GetxController {
     }
   }
 }
+
+typedef _Choices = ({
+  AppSetting<bool> bookmarkedOnly,
+  AppSetting<bool> eventDays,
+  AppSetting<bool> recruitment,
+  AppSetting<bool> jobs,
+});
 
 /// A month as last loaded for one account and scope.
 class _CachedMonth {

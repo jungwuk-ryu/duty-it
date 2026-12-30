@@ -48,7 +48,7 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
         onToggle: () async => _calendar.toggleLayer(layer),
       ),
     );
-    final rows = [
+    List<Widget> rows() => [
       // A wide window shows as many as the days have room for.
       if (!AdaptiveLayout.isWideWindow(context))
         Obx(
@@ -69,18 +69,17 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
             onSelected: _store.saveNameLines,
           ),
         ),
-      Obx(
-        () => SettingsToggleTile(
+      layer(CalendarLayer.recruitment, Icons.flag_outlined, '모집 시작과 마감'),
+      layer(CalendarLayer.eventDays, Icons.event_outlined, '행사가 열리는 날'),
+      layer(CalendarLayer.jobs, Icons.work_outline_rounded, '새 공고와 채용 마감'),
+      if (_calendar.layers.any)
+        SettingsToggleTile(
           icon: Icons.bookmark_border_rounded,
           title: '북마크만 보기',
           subtitle: '끄면 모든 행사와 공고가 들어와요',
           checked: _calendar.showsBookmarksOnly,
           onToggle: () async => _calendar.toggleBookmarksOnly(),
         ),
-      ),
-      layer(CalendarLayer.recruitment, Icons.flag_outlined, '모집 시작과 마감'),
-      layer(CalendarLayer.eventDays, Icons.event_outlined, '행사가 열리는 날'),
-      layer(CalendarLayer.jobs, Icons.work_outline_rounded, '새 공고와 채용 마감'),
       Obx(
         () => SettingsToggleTile(
           icon: Icons.calendar_month_outlined,
@@ -98,19 +97,21 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
       note: '근무는 늘 보여요',
       children: [
         SettingsCard(
-          child: Column(
-            children: [
-              for (final (index, row) in rows.indexed) ...[
-                if (index > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: SettingsTile.textInset,
-                    color: context.colors.border.withValues(alpha: .7),
-                  ),
-                row,
+          child: Obx(
+            () => Column(
+              children: [
+                for (final (index, row) in rows().indexed) ...[
+                  if (index > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: SettingsTile.textInset,
+                      color: context.colors.border.withValues(alpha: .7),
+                    ),
+                  row,
+                ],
               ],
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 8),

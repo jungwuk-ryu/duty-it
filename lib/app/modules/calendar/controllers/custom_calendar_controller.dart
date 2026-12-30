@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/friends/gathering.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
@@ -10,6 +11,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/phone_look.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
@@ -113,17 +115,33 @@ class CustomCalendarController {
       deviceCalendar.revision.listen((_) => _load()),
       _settings.includeDeviceEvents.rxValue.listen((_) => _load()),
       _settings.hiddenDeviceCalendars.rxValue.listen((_) => _load()),
-      _settings.calendarBookmarkedOnly.rxValue.listen((_) => _load()),
       _calendar.openedScopeChanges.listen((_) => _load()),
-      _settings.calendarJobs.rxValue.listen((on) {
-        if (on && data.value?.jobs == null) {
-          _load();
-        } else {
-          _rebuild();
-        }
-      }),
-      _settings.calendarEventDays.rxValue.listen((_) => _rebuild()),
-      _settings.calendarRecruitment.rxValue.listen((_) => _rebuild()),
+      for (final setting in [
+        _settings.calendarBookmarkedOnly,
+        _settings.rosterBookmarkedOnly,
+      ])
+        setting.rxValue.listen((_) => _load()),
+      for (final setting in [_settings.calendarJobs, _settings.rosterJobs])
+        setting.rxValue.listen((on) {
+          if (on && data.value?.jobs == null) {
+            _load();
+          } else {
+            _rebuild();
+          }
+        }),
+      for (final setting in [
+        _settings.calendarEventDays,
+        _settings.calendarRecruitment,
+        _settings.rosterEventDays,
+        _settings.rosterRecruitment,
+      ])
+        setting.rxValue.listen((_) => _rebuild()),
+      // A roster comes with choices of its own.
+      if (DutyStore.current case final store?)
+        store.settings.stream
+            .map((settings) => settings.role == DutyRole.nurse)
+            .distinct()
+            .listen((_) => _load()),
       _calendar.selectedDayChanges.listen((_) => expanded.clear()),
       if (CandidacyBook.current case final book?) ...[
         book.candidacies.listen((_) => _rebuild()),
@@ -220,12 +238,13 @@ class CustomCalendarController {
   ];
 
   /// What there is without loading from [first] to [last], and what was
-  /// [loaded] for them, as far as its layer is turned on.
+  /// [loaded] for them, as far as it is of the [layers], or of those shown.
   static List<CalendarEntry> entriesBetween(
     DateTime first,
     DateTime last, {
     CalendarMonthData? loaded,
     PhoneLook look = const PhoneLook(),
+    CalendarLayers? layers,
   }) {
     final known = [
       for (final entry in knownEntries())
@@ -244,6 +263,7 @@ class CustomCalendarController {
         for (final entry in Get.find<CalendarViewController>().entriesFor(
           loaded,
           foreign: look.foreign,
+          layers: layers,
         ))
           if (!look.repeated.contains(entry.deviceEventId) &&
               !(entry.type == CalendarEntryType.jobDeadline &&

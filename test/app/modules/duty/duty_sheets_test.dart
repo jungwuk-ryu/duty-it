@@ -439,9 +439,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(duty.store.nameLines.value, 0);
     expect(findText('점으로만 보여요'), findsOneWidget);
-    final jobs = duty.calendar.layers.contains(CalendarLayer.jobs);
+    // Whose events they are only matters once there are some.
+    expect(duty.calendar.layers.any, isFalse);
+    expect(find.text('북마크만 보기'), findsNothing);
     await tapDown(tester, find.text(CalendarLayer.jobs.label));
-    expect(duty.calendar.layers.contains(CalendarLayer.jobs), !jobs);
+    expect(duty.calendar.layers.contains(CalendarLayer.jobs), isTrue);
     // Without an account as well, a roster is not buried under everything.
     expect(duty.calendar.showsBookmarksOnly, isTrue);
     await tapDown(tester, find.text('북마크만 보기'));

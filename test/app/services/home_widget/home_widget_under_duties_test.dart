@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
@@ -189,6 +191,22 @@ void main() {
     duty.settings.includeDeviceEvents.value = false;
     await tester.pump(shortly);
     expect(entries(), isEmpty);
+  });
+
+  start('keep to the appointments of a nurse, as their calendar', (
+    tester,
+  ) async {
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    await show(tester);
+    expect(entries(), ['제주 여행 12-12~13', '치과 12-10']);
+    duty.calendar.toggleLayer(CalendarLayer.jobs);
+    await tester.pump(shortly);
+    expect(entries(), ['제주 여행 12-12~13', '치과 12-10', '이음병원 12-11']);
+    // Opened for a bookmark, the calendar shows more for the moment.
+    duty.calendar.openFor(bookmarksOnly: true);
+    await service.underDuties.again();
+    await tester.pump(shortly);
+    expect(entries(), hasLength(3));
   });
 
   start('look into the phone only when something is new there', (tester) async {

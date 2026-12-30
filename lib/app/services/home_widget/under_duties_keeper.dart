@@ -92,6 +92,11 @@ class UnderDutiesKeeper {
       _schedule,
       ...phone,
       ?_find<DutySpaceController>()?.looks,
+      ?settings?.rosterEventDays.rxValue,
+      ?settings?.rosterRecruitment.rxValue,
+      ?settings?.rosterJobs.rxValue,
+      // Without a roster the calendar has other choices.
+      store.settings,
       ?settings?.calendarEventDays.rxValue,
       ?settings?.calendarRecruitment.rxValue,
       ?settings?.calendarJobs.rxValue,
@@ -195,6 +200,8 @@ class UnderDutiesKeeper {
           ? null
           : CalendarMonthData(events: events, jobs: jobs, deviceEvents: phone),
       look: _find<DutySpaceController>()?.lookAt(phone) ?? const PhoneLook(),
+      // Not what another widget had it opened for.
+      layers: calendar?.ownLayers,
     );
     final own = <CalendarEntry>[];
     final bookmarked = <CalendarEntry>[];

@@ -35,6 +35,14 @@ class FakeAppSettings extends GetxService implements AppSettingsService {
   @override
   final calendarJobs = FakeSetting(true);
   @override
+  final rosterBookmarkedOnly = FakeSetting(true);
+  @override
+  final rosterEventDays = FakeSetting(false);
+  @override
+  final rosterRecruitment = FakeSetting(false);
+  @override
+  final rosterJobs = FakeSetting(false);
+  @override
   final eventSortingType = FakeSetting('latest');
   @override
   final jobSortingType = FakeSetting('latest');

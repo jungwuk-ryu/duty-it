@@ -595,6 +595,85 @@ void main() {
     expect(page.entries, isEmpty);
   });
 
+  group('under a roster', () {
+    late CalendarViewController calendar;
+    late DutyStore store;
+
+    setUp(() async {
+      final box = LocalBox.open(MemoryStorage());
+      await box.initStorage;
+      store = Get.put(DutyStore(box: box));
+      calendar = Get.put(CalendarViewController(auth: auth));
+      api
+        ..events = (() async => [aOnly])
+        ..jobs = (() async => [job]);
+    });
+
+    void become(DutyRole role) =>
+        store.saveSettings(DutySpaceSettings(role: role));
+
+    test('events and postings stay out until they are asked for', () async {
+      become(DutyRole.nurse);
+      final page = await open(month);
+      expect(calendar.layers.any, isFalse);
+      expect(page.entries, isEmpty);
+      expect(api.requests, [('events', 2026, 11, true)]);
+
+      // Bookmarks come first.
+      calendar.toggleLayer(CalendarLayer.recruitment);
+      await _until(() => page.entries.isNotEmpty);
+      expect(page.entries.every((entry) => entry.event != null), isTrue);
+      calendar.toggleLayer(CalendarLayer.jobs);
+      await _until(() => page.entries.any((entry) => entry.job != null));
+      expect(api.requests.last, ('jobs', 2026, 11, true));
+    });
+
+    test('what the other calendar shows is left as it is', () async {
+      become(DutyRole.student);
+      final page = await open(month);
+      expect(page.entries, isNotEmpty);
+      calendar.showEverything();
+
+      become(DutyRole.nurse);
+      await _until(() => page.entries.isEmpty);
+      expect(calendar.showsBookmarksOnly, isTrue);
+      calendar.toggleLayer(CalendarLayer.eventDays);
+
+      become(DutyRole.student);
+      expect(calendar.showsBookmarksOnly, isFalse);
+      expect(CalendarLayer.values.every(calendar.layers.contains), isTrue);
+      await _until(() => page.entries.any((entry) => entry.job != null));
+
+      become(DutyRole.nurse);
+      expect(CalendarLayer.values.where(calendar.layers.contains), [
+        CalendarLayer.eventDays,
+      ]);
+    });
+
+    test('a widget shows the event it opens the calendar for', () async {
+      become(DutyRole.nurse);
+      final page = await open(month);
+      expect(page.entries, isEmpty);
+
+      calendar.openFor(bookmarksOnly: true, day: DateTime.utc(2026, 11, 20));
+      await _until(() => page.entries.any((entry) => entry.job != null));
+      expect(page.entries.any((entry) => entry.event != null), isTrue);
+      expect(calendar.ownLayers.any, isFalse);
+
+      calendar.returnToOwnScope();
+      await _until(() => page.entries.isEmpty);
+
+      // What is on the screen stays when one part of it is taken off.
+      calendar.openFor(bookmarksOnly: true);
+      calendar.toggleLayer(CalendarLayer.jobs);
+      calendar.returnToOwnScope();
+      expect(CalendarLayer.values.where(calendar.layers.contains), [
+        CalendarLayer.eventDays,
+        CalendarLayer.recruitment,
+      ]);
+    });
+  });
+
   test(
     'everything is kept in memory alone, not stored for the account',
     () async {

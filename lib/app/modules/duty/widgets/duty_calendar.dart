@@ -291,7 +291,7 @@ class _LayersButton extends StatelessWidget {
             '${layers.contains(CalendarLayer.eventDays) || layers.contains(CalendarLayer.recruitment) ? '행사' : '공고'}',
       if (own) '내 일정',
     ];
-    return shown.isEmpty ? '일정 숨김' : shown.join(' · ');
+    return shown.isEmpty ? '근무만 표시' : shown.join(' · ');
   }
 
   @override

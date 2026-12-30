@@ -27,6 +27,13 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> calendarRecruitment;
   late final AppSetting<bool> calendarJobs;
 
+  /// The same for the calendar under a roster, which is there for the duties:
+  /// it marks none of these until it is asked to, and bookmarks first.
+  late final AppSetting<bool> rosterBookmarkedOnly;
+  late final AppSetting<bool> rosterEventDays;
+  late final AppSetting<bool> rosterRecruitment;
+  late final AppSetting<bool> rosterJobs;
+
   /// When the person agreed to the use of their location for nearby
   /// postings, as `v<terms version> <ISO time>`, or empty.
   late final AppSetting<String> locationConsent;
@@ -101,6 +108,22 @@ class AppSettingsService extends GetxService {
       box: _box,
       defaultValue: true,
     );
+    rosterBookmarkedOnly = AppSetting(
+      key: 'roster_bookmarked_only',
+      box: _box,
+      defaultValue: true,
+    );
+    rosterEventDays = AppSetting(
+      key: 'roster_event_days',
+      box: _box,
+      defaultValue: false,
+    );
+    rosterRecruitment = AppSetting(
+      key: 'roster_recruitment',
+      box: _box,
+      defaultValue: false,
+    );
+    rosterJobs = AppSetting(key: 'roster_jobs', box: _box, defaultValue: false);
     locationConsent = AppSetting(
       key: 'location_consent',
       box: _box,
