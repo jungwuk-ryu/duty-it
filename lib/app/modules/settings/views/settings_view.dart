@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_settings_group.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_group.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_profile_card.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
@@ -47,6 +48,7 @@ class SettingsView extends GetView<SettingsViewController> {
             onTap: controller.openAccount,
           ),
         ),
+        const PlusGroup(margin: EdgeInsets.only(top: 32)),
         const SizedBox(height: 32),
         // A guest who signs in from here gets the notification settings too.
         Obx(

@@ -101,14 +101,15 @@ class SettingsGroup extends StatelessWidget {
 class SettingsTile extends StatelessWidget {
   const SettingsTile({
     super.key,
-    required this.icon,
+    this.icon,
     this.iconColor,
+    this.mark,
     required this.title,
     this.subtitle,
     this.trailing,
     this.onTap,
     this.enabled = true,
-  });
+  }) : assert((icon == null) != (mark == null));
 
   static const _padding = 16.0;
   static const _iconGap = 14.0;
@@ -116,10 +117,13 @@ class SettingsTile extends StatelessWidget {
   /// Where the row's text starts, so group dividers line up beneath it.
   static const textInset = _padding + IconTile.size + _iconGap;
 
-  final IconData icon;
+  final IconData? icon;
 
   /// For a row that has a color of its own.
   final Color? iconColor;
+
+  /// A picture in place of the [icon] and its tile.
+  final Widget? mark;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -135,7 +139,13 @@ class SettingsTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 12),
         child: Row(
           children: [
-            IconTile(icon, enabled: enabled, color: iconColor),
+            if (icon case final icon?)
+              IconTile(icon, enabled: enabled, color: iconColor)
+            else
+              SizedBox.square(
+                dimension: IconTile.size,
+                child: Center(child: mark),
+              ),
             const SizedBox(width: _iconGap),
             Expanded(
               child: Column(
