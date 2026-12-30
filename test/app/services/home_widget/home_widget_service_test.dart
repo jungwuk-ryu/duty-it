@@ -352,6 +352,28 @@ void main() {
       expect(saved('schedule'), hasLength(2));
     });
 
+    test('lets go at once of a bookmark taken off', () async {
+      final service = start()..markNavigationReady();
+      await settle();
+      BookmarkSync.job(1, false);
+      expect([for (final item in service.schedule.value!.items) item.id], [2]);
+      service.onClose();
+    });
+
+    test('does not get it back from what was loading meanwhile', () async {
+      final loaded = await load();
+      final answer = Completer<WidgetSchedule?>();
+      load = () => answer.future;
+      final service = start()..markNavigationReady();
+      await settle();
+      BookmarkSync.job(1, false);
+      answer.complete(loaded);
+      await settle();
+      expect([for (final item in service.schedule.value!.items) item.id], [2]);
+      expect(savedIds(), [2]);
+      service.onClose();
+    });
+
     test('loads once for several bookmarks in a row', () async {
       start().markNavigationReady();
       await settle();

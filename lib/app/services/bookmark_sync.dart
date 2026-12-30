@@ -39,6 +39,7 @@ abstract final class BookmarkSync {
       SiriBridgeService.current?.reportBookmark('event', eventId, isBookmarked);
     }
     HomeWidgetService.current?.onBookmarkChanged(
+      item: (isEvent: true, id: eventId),
       isBookmarked: isBookmarked,
       fromSiri: fromSiri,
     );
@@ -63,6 +64,7 @@ abstract final class BookmarkSync {
       SiriBridgeService.current?.reportBookmark('job', jobId, isBookmarked);
     }
     HomeWidgetService.current?.onBookmarkChanged(
+      item: (isEvent: false, id: jobId),
       isBookmarked: isBookmarked,
       fromSiri: fromSiri,
     );

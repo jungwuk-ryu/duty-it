@@ -108,6 +108,9 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   String? _uid;
   int _revision = 0;
 
+  /// Taken off while the bookmarks load, whose answer may still have them.
+  final _letGo = <BookmarkedItem>{};
+
   bool _navigationReady = false;
   WidgetLink? _pendingLink;
 
@@ -292,12 +295,16 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       return false;
     }
     final revision = ++_revision;
+    _letGo.clear();
     bool isCurrent() =>
         !isClosed && revision == _revision && _auth.currentUser?.uid == uid;
     try {
-      final loaded = uid == null
+      var loaded = uid == null
           ? WidgetSchedule.signedOut(now: _now())
           : await _loadSchedule(_store);
+      for (final item in _letGo) {
+        loaded = loaded?.without(item);
+      }
       if (loaded == null ||
           !await _store.save(loaded, owner: uid, isCurrent: isCurrent) ||
           !isCurrent()) {
@@ -337,9 +344,18 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     if (_navigationReady) await refreshSchedule();
   }
 
-  /// A bookmark changed anywhere in the app, or through Siri.
-  void onBookmarkChanged({required bool isBookmarked, bool fromSiri = false}) {
+  /// A bookmark changed anywhere in the app, or through Siri: that of [item],
+  /// where it is known which.
+  void onBookmarkChanged({
+    required bool isBookmarked,
+    BookmarkedItem? item,
+    bool fromSiri = false,
+  }) {
     if (!isSupported) return;
+    if (item != null && !isBookmarked) {
+      _letGo.add(item);
+      schedule.value = schedule.value?.without(item);
+    }
     // Several in a row load once.
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(milliseconds: 700), () async {
