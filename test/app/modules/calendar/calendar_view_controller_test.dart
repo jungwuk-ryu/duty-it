@@ -620,7 +620,7 @@ void main() {
       expect(api.requests, [('events', 2026, 11, true)]);
 
       // Bookmarks come first.
-      calendar.toggleLayer(CalendarLayer.recruitment);
+      calendar.toggleLayer(CalendarLayer.eventDays);
       await _until(() => page.entries.isNotEmpty);
       expect(page.entries.every((entry) => entry.event != null), isTrue);
       calendar.toggleLayer(CalendarLayer.jobs);

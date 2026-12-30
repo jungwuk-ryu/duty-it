@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
+import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/plans/duty_clash.dart';
 import 'package:duty_it/app/modules/plans/own_days.dart';
 import 'package:duty_it/app/services/plans/plan_book.dart';
@@ -53,8 +56,9 @@ class _ClashCardState extends State<ClashCard> {
   Widget build(BuildContext context) => Obx(() {
     final seen = PlanBook.current?.seenClashes.value ?? const <String>{};
     final clashes = DutyClash.grouped([
-      // An event whose deadline is in this month may be in another one.
-      for (final entry in _month.entries)
+      // Whoever bookmarked an event is told, even where the calendar leaves
+      // events out. One whose deadline is in this month may be in another one.
+      for (final entry in _month.everyEntry)
         if (OwnDays.clashOf(entry) case final clash?
             when clash.isAtWork &&
                 DateUtils.isSameMonth(clash.day, widget.month) &&
@@ -86,8 +90,7 @@ class _ClashCardState extends State<ClashCard> {
               leading: DutyTile(clash.first.type),
               title: clash.first.entry.title,
               note: '${_when(clash)} · ${clash.first.words}',
-              onTap: () =>
-                  unawaited(DutyDaySheet.show(context, clash.first.day)),
+              onTap: () => _open(clash.first),
             ),
           const SizedBox(height: 10),
           Wrap(
@@ -114,6 +117,23 @@ class _ClashCardState extends State<ClashCard> {
         ],
       ),
     );
+  }
+
+  /// Its day, or the event itself where that day does not show it.
+  void _open(DutyClash clash) {
+    if (clash.entry.event case final event?
+        when !Get.find<CalendarViewController>().layers.eventDays) {
+      final eventRx = event.obs;
+      EventDetailView.open(
+        context,
+        eventRx: eventRx,
+        posterHeroTag: ('clash', ObjectKey(eventRx)),
+        onBookmarkTap: () =>
+            Get.find<HomeViewController>().onBookmarkButtonClick(eventRx),
+      );
+    } else {
+      unawaited(DutyDaySheet.show(context, clash.day));
+    }
   }
 
   /// The days, and the time where there is only one of them. The month is the

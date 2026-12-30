@@ -136,6 +136,8 @@ void main() {
 
   group('from the calendar', () {
     Future<void> open(WidgetTester tester) async {
+      // Nobody with a roster has this calendar.
+      duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.student));
       duty.settings.calendarBookmarkedOnly.value = false;
       final month = duty.space.openMonth(dutyDate('2026-12-01'));
       // The page before would stay up.

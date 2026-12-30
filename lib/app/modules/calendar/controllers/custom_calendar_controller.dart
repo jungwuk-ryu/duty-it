@@ -45,6 +45,27 @@ class CustomCalendarController {
   /// The month's entries for the layers turned on.
   final RxList<CalendarEntry> entries = RxList();
 
+  /// The [entries], and those of the layers turned off.
+  List<CalendarEntry> get everyEntry {
+    // They change along with those that are shown.
+    final shown = entries.toList();
+    if (CalendarLayer.values.every(_calendar.layers.contains)) return shown;
+    return entriesBetween(
+      _first,
+      _last,
+      loaded: data.value,
+      look: _look,
+      layers: const CalendarLayers(),
+    );
+  }
+
+  late final _first = DateTime.utc(calendarMonth.year, calendarMonth.month);
+  late final _last = DateTime.utc(
+    calendarMonth.year,
+    calendarMonth.month + 1,
+    0,
+  );
+
   /// The entries on each day of the month, in the order the agenda lists
   /// them.
   final Rx<Map<DateTime, List<CalendarEntry>>> byDay = Rx(const {});
@@ -276,8 +297,7 @@ class CustomCalendarController {
     final loaded = data.value;
     _look =
         _lookAt?.call(loaded?.deviceEvents ?? const []) ?? const PhoneLook();
-    final first = DateTime.utc(calendarMonth.year, calendarMonth.month);
-    final last = DateTime.utc(calendarMonth.year, calendarMonth.month + 1, 0);
+    final (first, last) = (_first, _last);
     final all = entriesBetween(first, last, loaded: loaded, look: _look);
     final days = <DateTime, List<CalendarEntry>>{};
     for (final entry in all) {

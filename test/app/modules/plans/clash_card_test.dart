@@ -1,17 +1,25 @@
+// ignore_for_file: depend_on_referenced_packages
+
 import 'dart:async';
 
+import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
+import 'package:duty_it/app/core/models/event_detail.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
+import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/plans/widgets/clash_card.dart';
 import 'package:duty_it/app/modules/plans/widgets/event_fit_line.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -46,9 +54,37 @@ class _Home extends GetxController implements HomeViewController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Events extends ApiClient {
+  @override
+  void onInit() {}
+
+  @override
+  Future<void> increaseViewCount(int eventId) async {}
+
+  @override
+  Future<RequestResult<EventDetail>> getEventDetail(int eventId) async =>
+      RequestSuccess(
+        EventDetail(
+          event: _event(eventId, '간호 학술대회', 15),
+          status: 'RECRUITING',
+          viewCount: 0,
+        ),
+      );
+}
+
 void main() {
   late DutySpaceFixture duty;
 
+  setUpAll(() async {
+    // The page of an event counts that it was looked at.
+    setupFirebaseCoreMocks();
+    await Firebase.initializeApp();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/firebase_analytics'),
+          (_) async => null,
+        );
+  });
   tearDown(closeDutySpace);
 
   Future<void> show(
@@ -148,6 +184,29 @@ void main() {
       ),
     );
     expect(findText('14일 (목) 10:00 · 데이 근무와 겹쳐요'), findsOneWidget);
+  });
+
+  testWidgets('leads to a day that shows the event, or to the event', (
+    tester,
+  ) async {
+    await show(tester, events: [_event(1, '간호 학술대회', 15)]);
+    await Get.delete<ApiClient>(force: true);
+    Get.put<ApiClient>(_Events());
+    // The calendar of a nurse leaves events out, this card does not.
+    expect(duty.calendar.layers.eventDays, isFalse);
+    await tester.tap(find.text('간호 학술대회'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventDetailView), findsOneWidget);
+    expect(find.byType(DutyDaySheet), findsNothing);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+
+    duty.calendar.toggleLayer(CalendarLayer.eventDays);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('간호 학술대회'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DutyDaySheet), findsOneWidget);
+    expect(find.byType(CalendarEntryCard), findsOneWidget);
   });
 
   testWidgets('a class every week is one thing', (tester) async {
