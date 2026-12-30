@@ -86,8 +86,63 @@ class HomeWidgetSettingsView extends StatelessWidget {
             ),
           ],
         ),
+        _Redraw(service),
       ],
     );
+  }
+}
+
+/// For somebody whose widgets stand still.
+class _Redraw extends StatelessWidget {
+  const _Redraw(this.service);
+
+  final HomeWidgetService service;
+
+  Future<void> _redraw() async {
+    final isDone = await service.redraw();
+    if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
+    AppUtils.showSnackBar(
+      isDone ? '위젯을 다시 그렸어요' : '위젯을 다시 그리지 못했어요. 다시 시도해 주세요.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    const note =
+        '안드로이드 15부터는 앱을 강제 종료하면 듀잇을 다시 열 때까지 위젯이 멈춰요. '
+        '갤럭시는 배터리 설정의 절전 예외에 듀잇을 넣어 두면 오래 안 열어도 멈추지 않아요.';
+    return Obx(() {
+      // There has to be one that can stand still.
+      if (service.installed.value?.isEmpty ?? true) return const SizedBox();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 20),
+          SettingsCard(
+            child: SettingsTile(
+              icon: Icons.refresh_rounded,
+              title: '위젯 다시 그리기',
+              subtitle: '${isAndroid ? '회색이거나 ' : ''}예전 모습 그대로일 때 눌러 주세요',
+              onTap: _redraw,
+            ),
+          ),
+          if (isAndroid)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+              child: Text(
+                AppUtils.keepWords(note),
+                semanticsLabel: note,
+                style: TextStyle(
+                  color: context.colors.muted,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+            ),
+        ],
+      );
+    });
   }
 }
 

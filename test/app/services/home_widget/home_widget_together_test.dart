@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
@@ -103,6 +104,17 @@ void main() {
       '12-20 김서연님과 같이\u00A0쉬어요',
       '12-21 박지우님과 같이\u00A0쉬어요',
     ]);
+  });
+
+  start('is handed over again when the widgets are to be drawn anew', (
+    tester,
+  ) async {
+    service.markNavigationReady();
+    await tester.pump();
+    sent.clear();
+    unawaited(service.redraw());
+    await tester.pump();
+    expect(saved(), hasLength(1));
   });
 
   start('follows both rosters', (tester) async {

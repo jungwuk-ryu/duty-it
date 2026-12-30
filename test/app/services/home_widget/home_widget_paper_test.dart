@@ -21,7 +21,8 @@ import '../../../helpers/shown_text.dart';
 
 const _channel = MethodChannel('test/paper_widgets');
 
-/// The paper of the calendar on its way to the widgets of the home screen.
+/// The paper of the calendar on its way to the widgets of the home screen, and
+/// drawing them anew.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
@@ -222,4 +223,35 @@ void main() {
       service.onClose();
     }, platform: TargetPlatform.android);
   }
+
+  group('drawing them anew', () {
+    start('hands over all there is, as it is now', (tester) async {
+      duty.decorBook.setPaper(PlainPaper.grid);
+      service.markNavigationReady();
+      await tester.pump(shortly);
+      sent.clear();
+      expect(await service.redraw(), isTrue);
+      await tester.pump();
+      for (final file in ['duty', 'under_duty', 'paper', 'settings']) {
+        expect(saved(file), hasLength(1), reason: file);
+      }
+      expect(saved(), [on(PlainPaper.grid)]);
+      // The settings have every widget drawn, so they come once all is there.
+      expect(
+        [
+          for (final call in sent)
+            if (call.method == 'save') call.arguments['file'],
+        ].where((file) => file != 'schedule').last,
+        'settings',
+      );
+    });
+
+    start('says so when it cannot', (tester) async {
+      service.markNavigationReady();
+      await tester.pump(shortly);
+      failsToSave = true;
+      expect(await service.redraw(), isFalse);
+      await tester.pump(shortly);
+    });
+  });
 }

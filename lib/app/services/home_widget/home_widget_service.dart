@@ -467,6 +467,25 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     publish: () => _paper.replace(WidgetPaper.of(shows ? papered : null)),
   );
 
+  /// Has the widgets drawn anew from what the app has now, for somebody whose
+  /// home screen kept an old picture. False if it could not be.
+  Future<bool> redraw() async {
+    if (!isSupported) return false;
+    await _ready.future;
+    if (isClosed) return false;
+    await Future.wait([
+      _duties.again(),
+      _together.again(),
+      _paper.again(),
+      underDuties.again(),
+    ]);
+    unawaited(refreshSchedule());
+    // All of them read the settings.
+    return _settingsLock.synchronized(
+      () async => !isClosed && await _publishSettings(),
+    );
+  }
+
   Future<bool> _change(
     String key,
     RxBool setting,

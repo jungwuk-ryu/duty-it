@@ -15,6 +15,7 @@ import 'package:get/get.dart';
 import '../../../helpers/duty_space.dart';
 import '../../../helpers/fake_firebase_auth.dart';
 import '../../../helpers/memory_box.dart';
+import '../../../helpers/shown_text.dart';
 
 const _channel = MethodChannel('test/widget_settings');
 
@@ -137,5 +138,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(paperRow, findsOneWidget);
     await close(tester);
+  });
+
+  group('widgets that stand still', () {
+    final row = find.widgetWithText(SettingsTile, '위젯 다시 그리기');
+
+    testWidgets('are drawn anew, with a word on that', (tester) async {
+      await open(tester);
+      saved.clear();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(findText('위젯을 다시 그렸어요'), findsOneWidget);
+      expect(saved, containsAll(['duty', 'paper', 'settings']));
+      failsToSave = true;
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(findText('위젯을 다시 그리지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('need to be there to stand still', (tester) async {
+      installed = [];
+      await open(tester);
+      expect(row, findsNothing);
+      installed = [
+        {'kind': 'schedule', 'size': 'small'},
+      ];
+      await service.refreshInstalled();
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget);
+      await close(tester);
+    });
+
+    for (final (platform, isAndroid) in [
+      (TargetPlatform.android, true),
+      (TargetPlatform.iOS, false),
+    ]) {
+      testWidgets('have their reasons told on $platform', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        await open(tester);
+        expect(
+          findTextContaining('강제 종료'),
+          isAndroid ? findsOneWidget : findsNothing,
+        );
+        expect(
+          findTextContaining('회색'),
+          isAndroid ? findsOneWidget : findsNothing,
+        );
+        await close(tester);
+      });
+    }
   });
 }

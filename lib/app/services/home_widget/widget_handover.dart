@@ -59,6 +59,12 @@ class WidgetHandover {
     });
   }
 
+  /// Hands it over even if the widgets should have it already.
+  Future<void> again() {
+    _saved = null;
+    return refresh();
+  }
+
   /// Has the file say [file], whatever is in it now. Whether it does then.
   Future<bool> replace(Map<String, Object?> file) {
     _timer?.cancel();

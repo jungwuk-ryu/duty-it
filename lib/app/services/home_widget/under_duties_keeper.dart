@@ -118,6 +118,12 @@ class UnderDutiesKeeper {
     return refresh();
   }
 
+  /// The same, though the widgets should have it already.
+  Future<void> again() {
+    _phone = null;
+    return _file.again();
+  }
+
   Future<void> choose(UnderDuties next) async {
     choice.value = next;
     final box = await _box;
