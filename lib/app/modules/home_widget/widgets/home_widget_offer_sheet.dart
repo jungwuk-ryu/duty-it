@@ -8,11 +8,13 @@ import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/together_widget_preview.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/app/services/home_widget/widget_together.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
@@ -89,6 +91,10 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
       HomeWidgetKind.duty => (
         '이 근무표, 홈 화면에서도 볼까요?',
         '앱을 열지 않아도 다음 근무와 쉬는 날이 보여요.',
+      ),
+      HomeWidgetKind.together => (
+        '같이 쉬는 날, 홈 화면에서도 볼까요?',
+        '앱을 열지 않아도 친구와 다음에 언제 같이 쉬는지 보여요.',
       ),
       HomeWidgetKind.schedule => (
         '이 마감, 홈 화면에서도 볼까요?',
@@ -202,11 +208,18 @@ class HomeWidgetPreviewStage extends StatelessWidget {
               final service = HomeWidgetService.current;
               final hidesNames = service?.hidesNames.value ?? false;
               final duties = DutyStore.current;
+              final now = service?.readNow();
               return switch (offer.kind) {
                 HomeWidgetKind.duty => DutyWidgetPreview(
                   roster: duties?.roster.value ?? DutyRoster.empty,
                   timing: duties?.timing.value ?? const DutyTiming(),
                   size: offer.size ?? HomeWidgetSize.small,
+                  now: now,
+                ),
+                HomeWidgetKind.together => TogetherWidgetPreview(
+                  together: service?.together ?? WidgetTogether.nobody,
+                  hidesNames: hidesNames,
+                  now: now,
                 ),
                 HomeWidgetKind.schedule => ScheduleWidgetPreview(
                   schedule: service?.schedule.value,

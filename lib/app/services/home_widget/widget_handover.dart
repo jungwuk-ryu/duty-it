@@ -53,10 +53,19 @@ class WidgetHandover {
   Future<void> refresh() {
     _timer?.cancel();
     return _lock.synchronized(() async {
-      final file = await _make();
-      final text = jsonEncode(file);
-      if (file == null || text == _saved) return;
-      if (await _save(file)) _saved = text;
+      if (await _make() case final file? when jsonEncode(file) != _saved) {
+        await _put(file);
+      }
     });
+  }
+
+  /// Has the file say [file], whatever is in it now.
+  Future<void> replace(Map<String, Object?> file) {
+    _timer?.cancel();
+    return _lock.synchronized(() => _put(file));
+  }
+
+  Future<void> _put(Map<String, Object?> file) async {
+    _saved = await _save(file) ? jsonEncode(file) : null;
   }
 }

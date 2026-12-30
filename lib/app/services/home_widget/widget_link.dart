@@ -40,6 +40,8 @@ sealed class WidgetLink {
         return _calendar(uri);
       case 'duty' when segments.isEmpty:
         return _duty(uri);
+      case 'together' when segments.isEmpty:
+        return const WidgetTogetherLink();
       case 'bookmarks' when segments.isEmpty:
         return const WidgetBookmarksLink();
       case 'wake' when segments.length == 1 && segments.single == 'alarms':
@@ -122,7 +124,7 @@ sealed class WidgetLink {
 
   static final _source = RegExp(
     r'^(?:(?:schedule|new_jobs)_(?:small|medium|lock)|'
-    r'duty_(?:small|medium|large|lock))$',
+    r'duty_(?:small|medium|large|lock)|together_(?:small|lock))$',
   );
 
   /// Which widget, at which size, opened the app: `schedule_small`.
@@ -179,6 +181,11 @@ final class WidgetDutyLink extends WidgetLink {
 
   /// To put duties in where there are none yet, from [day] on.
   final bool adds;
+}
+
+/// The friends I have days off with.
+final class WidgetTogetherLink extends WidgetLink {
+  const WidgetTogetherLink();
 }
 
 /// The bookmarked postings, to see whether those without a deadline are

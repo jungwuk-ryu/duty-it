@@ -4,11 +4,12 @@ import 'package:duty_it/app/core/friends/friend.dart';
 
 /// How friends and the time with them read in Korean.
 abstract final class FriendWords {
-  /// `지수님`, `지수 · 수아님`, `지수님 외 4명`. It ends in a consonant whatever
-  /// the names are, so that 과, 이 and 을 follow it.
-  static String names(Iterable<String> names) {
+  /// `지수님`, `지수 · 수아님`, or `지수님 외 4명` where there are more than
+  /// [most]. It ends in a consonant whatever the names are, so that 과, 이 and
+  /// 을 follow it.
+  static String names(Iterable<String> names, {int most = 3}) {
     final all = names.toList();
-    if (all.length > 3) return '${all.first}님 외 ${all.length - 1}명';
+    if (all.length > most) return '${all.first}님 외 ${all.length - 1}명';
     return '${all.join(' · ')}님';
   }
 

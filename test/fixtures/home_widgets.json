@@ -309,5 +309,36 @@
       {"now": "2026-12-28T10:00", "offset": 7, "shown": 2, "title": "2월", "note": "", "isEmpty": true, "rows": ["(31) 1 2 3 4 5 6!", "7 8! 9! 10 11 12 13", "14 15 16 17 18 19 20", "21 22 23 24 25 26 27", "28 (1!) (2) (3) (4) (5) (6)"]},
       {"now": "2026-12-28T10:00", "offset": -4, "shown": -1, "title": "11월", "note": "", "isEmpty": true, "rows": ["1 2 3 4 5 6 7", "8 9 10 11 12 13 14", "15 16 17 18 19 20 21", "22 23 24 25 26 27 28", "29 30 (1D)-(2D) (3E)-(4E) (5O)"]}
     ]
+  },
+  "together": {
+    "about": "The days I have off with friends: the rosters, one duty a day from first on, the file the app makes of them, and what the small widget and the round one on the lock screen show of it at a moment. Without a day to come the title and the text of the file stand there, without a number.",
+    "now": "2026-12-28T09:00",
+    "first": "2026-12-27",
+    "mine": "D N N O O E E D O O O",
+    "friends": [
+      {"name": "김서연", "ids": "D D E O O D D O O N N"},
+      {"name": "박지우", "ids": "N O O D O E E D O O D"}
+    ],
+    "file": {
+      "version": 1,
+      "days": [
+        {"day": "2026-12-31", "until": "2026-12-31T17:00", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "hiddenText": "친구 2명과 같이\u00a0쉬어요", "short": "서연 +1", "hiddenShort": "친구 2", "colors": [15627368, 12465709, 9007546, 6638494]},
+        {"day": "2027-01-04", "until": "2027-01-04T17:00", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "hiddenText": "친구 2명과 같이\u00a0쉬어요", "short": "서연 +1", "hiddenShort": "친구 2", "colors": [15627368, 12465709, 9007546, 6638494]},
+        {"day": "2027-01-05", "until": "2027-01-05T15:00", "text": "박지우님과 같이\u00a0쉬어요", "hiddenText": "친구와 같이\u00a0쉬어요", "short": "지우", "hiddenShort": "친구", "colors": [15627368, 12465709, 8345796, 6174630]}
+      ],
+      "title": "아직 같이 쉬는 날이 없어요",
+      "text": "근무표가 나오면 찾아 드려요",
+      "colors": [15627368, 12465709, 9007546, 6638494]
+    },
+    "shown": [
+      {"now": "2026-12-28T09:00", "title": "D-3 · 목요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "31", "short": "서연 +1"},
+      {"now": "2026-12-28T09:00", "hidesNames": true, "title": "D-3 · 목요일", "text": "친구 2명과 같이\u00a0쉬어요", "number": "31", "short": "친구 2"},
+      {"now": "2026-12-30T23:59", "title": "내일 · 목요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "31", "short": "서연 +1"},
+      {"now": "2026-12-31T16:59", "title": "오늘 · 목요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "31", "short": "서연 +1"},
+      {"now": "2026-12-31T17:00", "title": "D-4 · 월요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "4", "short": "서연 +1"},
+      {"now": "2027-01-04T17:00", "title": "내일 · 화요일", "text": "박지우님과 같이\u00a0쉬어요", "number": "5", "short": "지우"},
+      {"now": "2027-01-04T17:00", "hidesNames": true, "title": "내일 · 화요일", "text": "친구와 같이\u00a0쉬어요", "number": "5", "short": "친구"},
+      {"now": "2027-01-05T15:00", "title": "아직 같이 쉬는 날이 없어요", "text": "근무표가 나오면 찾아 드려요", "number": "", "short": ""}
+    ]
   }
 }

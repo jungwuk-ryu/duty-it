@@ -17,6 +17,7 @@ void main() {
       isA<WidgetJobLink>().having((link) => link.jobPostingId, 'id', 34),
     );
     expect(parse('dutyit://bookmarks'), isA<WidgetBookmarksLink>());
+    expect(parse('dutyit://together'), isA<WidgetTogetherLink>());
     expect(parse('dutyit://wake/alarms'), isA<WidgetWakeLink>());
     expect(parse('dutyit://wake'), isNull);
   });
@@ -85,6 +86,7 @@ void main() {
       'dutyit://user@jobs/12',
       'dutyit://jobs:80/12',
       'dutyit://duty/12',
+      'dutyit://together/12',
       'dutyit://duty?add=yes',
       'dutyit://duty?date=2026-02-30',
       'dutyit://settings',
@@ -99,7 +101,9 @@ void main() {
     expect(source('dutyit://jobs/34?from=new_jobs_medium'), 'new_jobs_medium');
     expect(source('dutyit://events/12?from=schedule_lock'), 'schedule_lock');
     expect(source('dutyit://duty?from=duty_large'), 'duty_large');
+    expect(source('dutyit://together?from=together_lock'), 'together_lock');
     expect(source('dutyit://duty?from=schedule_large'), isNull);
+    expect(source('dutyit://duty?from=together_medium'), isNull);
     expect(source('dutyit://events/12?from=hq@example.com'), isNull);
     expect(source('dutyit://events/12?from=%FF'), isNull);
     expect(source('dutyit://jobs/34?from=%E0'), isNull);

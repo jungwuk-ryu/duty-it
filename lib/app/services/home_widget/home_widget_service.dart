@@ -12,14 +12,17 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
@@ -28,6 +31,7 @@ import 'package:duty_it/app/services/home_widget/widget_link.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/app/services/home_widget/widget_together.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -103,6 +107,10 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     make: _dutiesNow,
     save: platform.saveDuties,
   );
+  late final _together = WidgetHandover(
+    make: () => together?.toJson(),
+    save: platform.saveTogether,
+  );
   String? _uid;
   int _revision = 0;
 
@@ -177,6 +185,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _refreshTimer?.cancel();
     _offerTimer?.cancel();
     _duties.stop();
+    _together.stop();
     _navigationReady = false;
     super.onClose();
   }
@@ -185,11 +194,16 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       // A duty just put in is on the home screen before its owner is.
-      if (_duties.isWaiting) unawaited(_duties.refresh());
+      for (final file in [_duties, _together]) {
+        if (file.isWaiting) unawaited(file.refresh());
+      }
       return;
     }
     if (!_navigationReady) return;
-    if (isSupported) unawaited(_duties.refresh());
+    if (isSupported) {
+      unawaited(_duties.refresh());
+      unawaited(_together.refresh());
+    }
     unawaited(refreshSchedule(olderThan: _resumeAge));
     unawaited(refreshInstalled());
   }
@@ -224,12 +238,21 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     null => false,
   };
 
+  /// Whether there are friends to have days off with, or a place for them.
+  bool get hasFriends =>
+      hasDuties && (FriendService.current?.isOffered.value ?? false);
+
   /// The app starts over with another store when the account changes. The
   /// roster itself belongs to the phone, and stays on its home screen.
   void _followDuties() {
     final store = DutyStore.current;
-    if (store == null) return _duties.stop();
+    if (store == null) {
+      _duties.stop();
+      _together.stop();
+      return;
+    }
     _duties.follow([store.roster, store.timing]);
+    _together.follow([store.roster, ?FriendService.current?.book]);
   }
 
   /// A roster that could not be read this time is still there, and so is what
@@ -249,6 +272,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       timing: store.timing.value,
     ),
     null => null,
+  };
+
+  /// The days off with friends, as far as they and I have rosters.
+  WidgetTogether? get together => switch ((_readable, FriendService.current)) {
+    (final store?, final friends?) => WidgetTogether.of(
+      now: readNow(),
+      roster: store.roster.value,
+      friends: friends.book.value.friends,
+      rosters: friends.book.value.rosters,
+    ),
+    _ => null,
   };
 
   // ---------- Schedule ----------
@@ -301,8 +335,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  /// Takes this account's bookmarks off the home screen, before anything
-  /// else can be shown there.
+  /// Takes this account's bookmarks and friends off the home screen, before
+  /// anything else can be shown there.
   Future<void> clear() async {
     if (!isSupported) return;
     await _ready.future;
@@ -311,12 +345,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _offerTimer?.cancel();
     schedule.value = null;
     showsBanner.value = false;
-    await _store.clear();
+    await Future.wait([
+      _store.clear(),
+      _together.replace(WidgetTogether.nobody.toJson()),
+    ]);
   }
 
   Future<void> _onAccountChanged() async {
     await clear();
-    if (_navigationReady) await refreshSchedule();
+    if (!_navigationReady) return;
+    unawaited(_together.refresh());
+    await refreshSchedule();
   }
 
   /// A bookmark changed anywhere in the app, or through Siri: that of [item],
@@ -462,6 +501,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         }
       case WidgetDutyLink(:final day, :final adds):
         _openRoster(day: day, adds: adds);
+      case WidgetTogetherLink():
+        unawaited(seeTogether(scope: FriendScope.everyone));
       case WidgetBookmarksLink():
         MainViewController.showTab(2);
         if (!Get.isRegistered<BookmarkViewController>()) return;
