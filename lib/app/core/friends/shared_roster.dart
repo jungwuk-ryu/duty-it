@@ -230,6 +230,9 @@ class SharedRoster {
   /// Whether nothing takes any of [day], not even sleep after a night.
   bool isFreeOn(DateTime day) => freedomOn(day).time?.isWholeDay ?? false;
 
+  /// All the days that [isFreeOn] is true for.
+  Set<DateTime> get freeDays => days.keys.where(isFreeOn).toSet();
+
   /// Those of [days], one after the other, that I have off as well by my
   /// [roster].
   Set<DateTime> offWith(DutyRoster roster, List<DateTime> days) {

@@ -17,6 +17,7 @@ import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_links.dart';
 import 'package:duty_it/app/services/friends/friend_room_visit.dart';
+import 'package:duty_it/app/services/friends/past_days_off.dart';
 import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
@@ -90,6 +91,32 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     for (final friend in book.value.friends)
       if (!friend.sharesWithMe.hidesRoster) friend,
   ];
+
+  /// The friends who show me when they are off.
+  List<Friend> get withDaysOff => [
+    for (final friend in book.value.friends)
+      if (friend.sharesWithMe.shows(SharePart.daysOff)) friend,
+  ];
+
+  late final _past = PastDaysOff(api: api, now: _now);
+
+  /// The days they have off, those of [year] all among them. Null while the
+  /// server has not told of all of them: of this month with everything else,
+  /// and of those before it once [lookAtDaysOff] asks.
+  Map<Friend, Set<DateTime>>? daysOffIn(int year) {
+    final book = this.book.value;
+    final at = book.at?.toUtc().seoulWallTime;
+    if (at == null || !AppUtils.calendarDay(at).isAfter(_span.from)) {
+      return null;
+    }
+    return _past.of(year, {
+      for (final friend in withDaysOff) friend: book.rosterOf(friend.id),
+    });
+  }
+
+  Future<void> lookAtDaysOff(int year) async {
+    if (_uid != null && isOffered.value) await _past.look(year, withDaysOff);
+  }
 
   /// The friend whose days stand under mine in the calendar.
   Friend? get beside => switch (_besideId.value) {
@@ -217,6 +244,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     room.leaveBehind();
     links.forget();
     ward.forget();
+    _past.forget();
     _recall();
     unawaited(check());
   }
@@ -362,27 +390,14 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   ) async {
     if (friends.isEmpty) return const {};
     final (:from, :to) = _span;
-    final days = to.difference(from).inDays + 1;
-    // Their numbers have to fit into one address as well.
-    final atOnce = (FriendApi.maxFriendDays ~/ days).clamp(1, 400);
     final ids = [for (final friend in friends) friend.id];
-    final parts = [
-      for (var i = 0; i < ids.length; i += atOnce)
-        ids.sublist(i, (i + atOnce).clamp(0, ids.length)),
-    ];
-    final answers = await Future.wait([
-      for (final part in parts)
-        api.getRosters(
-          ids: parts.length == 1 ? null : part,
-          from: from,
-          to: to,
-        ),
-    ]);
-    final found = <int, SharedRoster>{};
-    for (final answer in answers) {
-      if (answer is! RequestSuccess<Map<int, SharedRoster>>) return null;
-      found.addAll(answer.data);
-    }
+    final found = await api.readRosters(
+      ids,
+      from: from,
+      to: to,
+      isEverybody: true,
+    );
+    if (found == null) return null;
     return {
       for (final id in ids)
         id: (before[id] ?? SharedRoster.empty).updatedWith(

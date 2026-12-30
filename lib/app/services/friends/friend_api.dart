@@ -68,6 +68,35 @@ class FriendApi {
     },
   );
 
+  /// The same for all of [ids], in as many questions as that takes, or null
+  /// when one of them was not answered. [isEverybody] saves naming them.
+  Future<Map<int, SharedRoster>?> readRosters(
+    List<int> ids, {
+    required DateTime from,
+    required DateTime to,
+    bool isEverybody = false,
+  }) async {
+    final days = to.difference(from).inDays + 1;
+    // Their numbers have to fit into one address as well.
+    final atOnce = (maxFriendDays ~/ days).clamp(1, 400);
+    final answers = await Future.wait([
+      for (var i = 0; i < ids.length; i += atOnce)
+        getRosters(
+          ids: isEverybody && ids.length <= atOnce
+              ? null
+              : ids.sublist(i, (i + atOnce).clamp(0, ids.length)),
+          from: from,
+          to: to,
+        ),
+    ]);
+    final found = <int, SharedRoster>{};
+    for (final answer in answers) {
+      if (answer is! RequestSuccess<Map<int, SharedRoster>>) return null;
+      found.addAll(answer.data);
+    }
+    return found;
+  }
+
   // ---------- Groups ----------
 
   Future<RequestResult<List<FriendGroup>>> getGroups() => _client.ask(
