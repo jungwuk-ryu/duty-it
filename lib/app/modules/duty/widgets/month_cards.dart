@@ -29,33 +29,28 @@ class FirstRosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DutyCard(
-    title: '지금 근무표는 어디에 있어요?',
-    note: '옮겨 와도 원래 있던 근무표는 그대로예요',
+    title: '근무표가 어디에 있나요?',
     child: Column(
       spacing: 4,
       children: [
         RecordLink(
           icon: Icons.photo_library_outlined,
           title: '쓰던 달력 앱에 있어요',
-          note: '캡처 몇 장으로 한 번에 옮겨 와요',
           onTap: () => unawaited(bringInDuties()),
         ),
         RecordLink(
           icon: Icons.edit_calendar_rounded,
           title: '폰 캘린더에 적어 뒀어요',
-          note: '적어 둔 근무를 찾아 옮겨요',
           onTap: () => unawaited(bringInDuties(source: ImportSource.phone)),
         ),
         RecordLink(
           icon: Icons.document_scanner_outlined,
           title: '종이나 단톡방에 있어요',
-          note: '사진에서 내 줄만 누르면 돼요',
           onTap: () => unawaited(bringInDuties(source: ImportSource.photo)),
         ),
         RecordLink(
           icon: Icons.brush_rounded,
           title: '아직 없어요',
-          note: '근무를 고르고 칸을 쓸면 한 달이 금방 채워져요',
           onTap: Get.find<DutySpaceController>().startPainting,
         ),
       ],

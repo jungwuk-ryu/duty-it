@@ -524,7 +524,7 @@ class RecordLink extends StatelessWidget {
     this.icon,
     this.leading,
     required this.title,
-    required this.note,
+    this.note,
     required this.onTap,
     this.needsCare = false,
   }) : assert(icon != null || leading != null, 'It begins with a picture');
@@ -534,7 +534,7 @@ class RecordLink extends StatelessWidget {
   /// Stands in the place of the [icon].
   final Widget? leading;
   final String title;
-  final String note;
+  final String? note;
   final VoidCallback onTap;
 
   /// Whether the [note] tells of something to see to.
@@ -570,18 +570,19 @@ class RecordLink extends StatelessWidget {
                           height: 1.45,
                         ),
                       ),
-                      Text(
-                        AppUtils.keepWords(note),
-                        semanticsLabel: note,
-                        style: TextStyle(
-                          color: needsCare
-                              ? DutyColors.of(context).warnSurfaceInk
-                              : colors.muted,
-                          fontSize: 13,
-                          fontWeight: needsCare ? FontWeight.w600 : null,
-                          height: 1.45,
+                      if (note case final note?)
+                        Text(
+                          AppUtils.keepWords(note),
+                          semanticsLabel: note,
+                          style: TextStyle(
+                            color: needsCare
+                                ? DutyColors.of(context).warnSurfaceInk
+                                : colors.muted,
+                            fontSize: 13,
+                            fontWeight: needsCare ? FontWeight.w600 : null,
+                            height: 1.45,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

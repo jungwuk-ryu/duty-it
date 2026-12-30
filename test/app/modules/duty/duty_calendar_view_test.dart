@@ -258,7 +258,7 @@ void main() {
   testWidgets('asks somebody new where their roster is', (tester) async {
     final duty = await DutySpaceFixture.open(ids: 'D E');
     await pumpDutyPage(tester, const DutyCalendarView());
-    expect(find.text('지금 근무표는 어디에 있어요?'), findsOneWidget);
+    expect(find.text('근무표가 어디에 있나요?'), findsOneWidget);
     expect(find.text('쓰던 달력 앱에 있어요'), findsOneWidget);
     expect(find.text('1월 희망 오프'), findsNothing);
     await tapDown(tester, find.text('아직 없어요'));
@@ -266,7 +266,7 @@ void main() {
     duty.space.stopPainting();
     duty.fill('2026-12-03', 'N');
     await tester.pumpAndSettle();
-    expect(find.text('지금 근무표는 어디에 있어요?'), findsNothing);
+    expect(find.text('근무표가 어디에 있나요?'), findsNothing);
   });
 
   testWidgets('a month without duties offers to fill it', (tester) async {
