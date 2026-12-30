@@ -23,6 +23,14 @@ import 'package:get/get.dart';
 class DutySettingsGroup extends StatelessWidget {
   const DutySettingsGroup({super.key});
 
+  /// Without a roster, saving matters only while there is a question about it.
+  static bool _speaksOf(DutySyncStatus saving, DutyRole? role) =>
+      switch (saving) {
+        DutySyncStatus.off => false,
+        DutySyncStatus.undecided => true,
+        _ => role == DutyRole.nurse,
+      };
+
   @override
   Widget build(BuildContext context) {
     final store = Get.find<DutyStore>();
@@ -98,19 +106,19 @@ class DutySettingsGroup extends StatelessWidget {
               ),
             ),
             const CalendarLinkTile(),
-            if (DutySyncService.current case final sync?
-                when sync.status.value != DutySyncStatus.off)
-              SettingsTile(
-                icon: DutySyncWords.icon(sync.status.value),
-                title: '저장과 동기화',
-                subtitle: DutySyncWords.status(
-                  sync.status.value,
-                  sync.unsent.value,
-                ),
-                trailing: const SettingsChevron(),
-                onTap: () => unawaited(DutySyncSheet.show(context)),
-              ),
           ],
+          if (DutySyncService.current case final sync?
+              when _speaksOf(sync.status.value, settings.role))
+            SettingsTile(
+              icon: DutySyncWords.icon(sync.status.value),
+              title: '저장과 동기화',
+              subtitle: DutySyncWords.status(
+                sync.status.value,
+                sync.unsent.value,
+              ),
+              trailing: const SettingsChevron(),
+              onTap: () => unawaited(DutySyncSheet.show(context)),
+            ),
         ],
       );
     });

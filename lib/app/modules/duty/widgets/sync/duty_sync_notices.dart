@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_merge_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_words.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -18,12 +19,12 @@ const _reading = Duration(seconds: 5);
 void showDutySyncNews(DutySyncNews news) {
   switch (news) {
     case DutyTwoRosters():
-      final wasElsewhere =
-          DutySyncService.current?.meeting.value?.wasElsewhere ?? false;
+      final met = DutySyncService.current?.meeting.value;
+      if (met == null) return;
       AppUtils.showSnackBar(
-        wasElsewhere ? '이 기기에 다른 계정의 근무표가 있어요' : '계정에도 근무표가 있어요',
+        met.wasElsewhere ? '이 기기에 ${DutySyncWords.met(met)}' : '계정에도 근무표가 있어요',
         duration: _reading,
-        mainButton: _action(wasElsewhere ? '고르기' : '합치기', () {
+        mainButton: _action(met.wasElsewhere ? '고르기' : '합치기', () {
           if (Get.context case final context?) {
             unawaited(DutyMergeSheet.show(context));
           }

@@ -40,7 +40,7 @@ class DutySyncSheet extends StatelessWidget {
         note: isGuest
             ? '폰을 바꿔도, 태블릿에서 열어도 그대로 이어져요'
             : DutySyncWords.status(status, sync.unsent.value),
-        applyLabel: isGuest ? '로그인하기' : '근무표 합치기',
+        applyLabel: isGuest ? '로그인하기' : '고르기',
         onApply: switch (status) {
           DutySyncStatus.phoneOnly => () {
             Navigator.of(context).pop();

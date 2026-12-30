@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
-import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:flutter/foundation.dart';
 
 /// Which roster to go on with where there are two.
 enum DutyMerge {
@@ -24,7 +24,7 @@ class DutyMeeting {
   final DutyRecords _records;
   final DutyCopy _account;
 
-  /// The roster on this phone belongs with another account.
+  /// What is on this phone belongs with another account, at least in part.
   final bool wasElsewhere;
 
   /// What makes up a roster, and is kept or left as a whole. An alarm turned
@@ -35,9 +35,6 @@ class DutyMeeting {
     DutyCollection.months,
     DutyCollection.wakeDays,
   ];
-
-  /// How this phone is set up, whoever is signed in.
-  static const _settings = [DutyCollection.settings, DutyCollection.alarms];
 
   /// A decorated calendar fills up from both sides, a day with an item here
   /// and a tape there included.
@@ -56,16 +53,9 @@ class DutyMeeting {
       key: ?record.value,
   });
 
-  /// A day that was filled and cleared again is as good as one that never was.
   static _Values _something(DutyCollection collection, _Values values) => {
     for (final MapEntry(:key, :value) in values.entries)
-      if (switch (collection) {
-        DutyCollection.days => !DutyDay.fromValue(value).isEmpty,
-        DutyCollection.months => value['wishDeadline'] != null,
-        DutyCollection.wakeDays => WakeDay.fromValue(value) != WakeDay.none,
-        _ => true,
-      })
-        key: value,
+      if (!collection.saysNothing(value)) key: value,
   };
 
   late final _daysThere = _there(DutyCollection.days);
@@ -99,9 +89,45 @@ class DutyMeeting {
   static DateTime _date(String iso) => DateTime.parse('${iso}T00:00:00Z');
 
   /// Whether only the person can say what to go on with. Where one side has
-  /// all that the other does, putting them together loses nothing.
-  bool get needsAnswer =>
-      onlyHere.isNotEmpty && (wasElsewhere || onlyThere.isNotEmpty);
+  /// all that the other does, putting them together loses nothing. What was
+  /// made with another account neither goes to this one unasked, nor is it left
+  /// behind where that one does not have it.
+  bool get needsAnswer => wasElsewhere
+      ? onlyHere.isNotEmpty || onlyOnPhone > 0
+      : onlyHere.isNotEmpty && onlyThere.isNotEmpty;
+
+  /// How much of what somebody wrote down is on this phone alone. It would be
+  /// gone with the account's.
+  int get onlyOnPhone => [
+    for (final collection in DutyCollection.values)
+      if (!collection.isSetup)
+        ..._lackingThere(collection)
+            .where((key) => _records.find(collection, key)!.unsent.isNotEmpty),
+  ].length;
+
+  /// What there is here beside the roster that the account does not have, by
+  /// how many of each.
+  Map<DutyCollection, int> get alsoHere => {
+    for (final collection in DutyCollection.values)
+      if (!collection.isSetup && !_roster.contains(collection))
+        if (_lackingThere(collection).length case final count when count > 0)
+          collection: count,
+  };
+
+  /// The keys of what the account has nothing for, or something else.
+  Iterable<String> _lackingThere(DutyCollection collection) {
+    final there = _there(collection);
+    return _here(collection).entries
+        .where(
+          (mine) => switch (there[mine.key]) {
+            null => true,
+            final theirs when collection == DutyCollection.days =>
+              DutyDay.fromValue(mine.value) != DutyDay.fromValue(theirs),
+            final theirs => !mapEquals(mine.value, theirs),
+          },
+        )
+        .map((mine) => mine.key);
+  }
 
   /// What to do where there is nothing to ask.
   DutyMerge get plain => wasElsewhere ? DutyMerge.account : DutyMerge.both;
@@ -161,17 +187,14 @@ class DutyMeeting {
         _put(collection, key, value);
       }
     }
+    // Whoever goes on without what another account left here leaves all of it.
+    final startsAnew = wasElsewhere && choice == DutyMerge.account;
     for (final collection in DutyCollection.values) {
       if (_roster.contains(collection)) continue;
+      if (startsAnew && !collection.isSetup) continue;
       for (final MapEntry(:key, value: mine)
           in before.records[collection]!.entries) {
-        // What the other account knows of is safe there.
-        final staysBehind =
-            wasElsewhere &&
-            choice == DutyMerge.account &&
-            !_settings.contains(collection) &&
-            mine.unsent.isEmpty;
-        if (!staysBehind) _settle(collection, key, mine);
+        _settle(collection, key, mine);
       }
     }
   }

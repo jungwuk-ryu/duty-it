@@ -50,7 +50,11 @@ class _DutyMergeSheetState extends State<DutyMergeSheet> {
       if (!mounted) return;
       if (meeting != null) {
         // The other phone went on meanwhile.
-        setState(() => _met = meeting);
+        setState(() {
+          _met = meeting;
+          final isOffered = _choices.any((each) => each.value == _choice);
+          if (!isOffered) _choice = meeting.plain;
+        });
       } else if (ModalRoute.of(context)?.isCurrent ?? false) {
         Navigator.of(context).pop();
       }
@@ -77,14 +81,30 @@ class _DutyMergeSheetState extends State<DutyMergeSheet> {
     );
   }
 
+  List<AppSegment<DutyMerge>> get _choices => switch (_met) {
+    _ when _met.onlyHere.isEmpty => const [
+      AppSegment(value: DutyMerge.both, label: '가져오기'),
+      AppSegment(value: DutyMerge.account, label: '빼고 시작하기'),
+    ],
+    _ when _met.isAccountEmpty => const [
+      AppSegment(value: DutyMerge.phone, label: '가져오기'),
+      AppSegment(value: DutyMerge.account, label: '새로 시작하기'),
+    ],
+    _ => const [
+      AppSegment(value: DutyMerge.both, label: '합치기'),
+      AppSegment(value: DutyMerge.phone, label: '이 기기 것'),
+      AppSegment(value: DutyMerge.account, label: '계정 것'),
+    ],
+  };
+
   void _apply() {
-    final met = _met;
     final choice = _choice;
+    final done = DutySyncWords.done(_met, choice);
     unawaited(_changes.cancel());
     Navigator.of(context).pop();
     unawaited(_sync.merge(choice));
     AppUtils.showSnackBar(
-      DutySyncWords.done(met, choice),
+      done,
       // The account hears of it only once it cannot be taken back.
       duration: DutySyncService.undoTime - const Duration(seconds: 1),
       mainButton: SnackAction(
@@ -97,84 +117,81 @@ class _DutyMergeSheetState extends State<DutyMergeSheet> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
+  /// The calendar the choice leaves, month by month.
+  List<Widget> _calendar(Color color) {
     final all = _met.rosterAfter(DutyMerge.both);
     final roster = _met.rosterAfter(_choice);
     final first = all.firstDay;
     final last = all.lastDay;
     final before = DateTime.utc(_month.year, _month.month - 1);
     final after = DateTime.utc(_month.year, _month.month + 1);
-    final outcome = DutySyncWords.outcome(_met, _choice, _sync.unsent.value);
     final summary = DutyMonthSummary.of(roster, _month);
-    return ConditionSheet(
-      title: _met.wasElsewhere ? '다른 계정의 근무표가 있어요' : '근무표가 두 개예요',
-      note: _met.wasElsewhere
-          ? '이 기기에 남아 있던 근무표를 어떻게 할까요?'
-          : '이 기기와 계정에 서로 다르게 적혀 있어요',
-      applyLabel: '이대로 저장하기',
-      onApply: _apply,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${_month.month}월',
-                style: TextStyle(
-                  color: colors.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  height: 1.4,
-                ),
-              ),
-            ),
-            StepButton(
-              icon: Icons.chevron_left_rounded,
-              label: '이전 달',
-              onTap: first != null && _month.isAfter(_monthOf(first))
-                  ? () => setState(() => _month = before)
-                  : null,
-            ),
-            StepButton(
-              icon: Icons.chevron_right_rounded,
-              label: '다음 달',
-              onTap: last != null && _month.isBefore(_monthOf(last))
-                  ? () => setState(() => _month = after)
-                  : null,
-            ),
-          ],
-        ),
-        Semantics(
-          label:
-              '저장될 ${_month.month}월, '
-              '근무 ${summary.workDays}일, 쉬는 날 ${summary.restDays}일',
-          child: ExcludeSemantics(
-            child: IgnorePointer(
-              child: DutyMonthGrid(
-                month: _month,
-                metrics: DutyGridMetrics.of(context, lines: 0, month: _month),
-                roster: roster,
-                today: _today,
-                chips: const [],
-                entriesOn: (_) => const [],
-                onDay: (_) {},
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${_month.month}월',
+              style: TextStyle(
+                color: color,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                height: 1.4,
               ),
             ),
           ),
+          StepButton(
+            icon: Icons.chevron_left_rounded,
+            label: '이전 달',
+            onTap: first != null && _month.isAfter(_monthOf(first))
+                ? () => setState(() => _month = before)
+                : null,
+          ),
+          StepButton(
+            icon: Icons.chevron_right_rounded,
+            label: '다음 달',
+            onTap: last != null && _month.isBefore(_monthOf(last))
+                ? () => setState(() => _month = after)
+                : null,
+          ),
+        ],
+      ),
+      Semantics(
+        label:
+            '저장될 ${_month.month}월, '
+            '근무 ${summary.workDays}일, 쉬는 날 ${summary.restDays}일',
+        child: ExcludeSemantics(
+          child: IgnorePointer(
+            child: DutyMonthGrid(
+              month: _month,
+              metrics: DutyGridMetrics.of(context, lines: 0, month: _month),
+              roster: roster,
+              today: _today,
+              chips: const [],
+              entriesOn: (_) => const [],
+              onDay: (_) {},
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
+      ),
+      const SizedBox(height: 8),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final outcome = DutySyncWords.outcome(_met, _choice);
+    return ConditionSheet(
+      title: DutySyncWords.met(_met),
+      note: DutySyncWords.question(_met),
+      applyLabel: '이대로 저장하기',
+      onApply: _apply,
+      children: [
+        // Without a day of its own here, the calendar is not what it is about.
+        if (_met.onlyHere.isNotEmpty) ..._calendar(colors.text),
         AppSegmentedControl<DutyMerge>(
-          segments: _met.isAccountEmpty
-              ? const [
-                  AppSegment(value: DutyMerge.phone, label: '가져오기'),
-                  AppSegment(value: DutyMerge.account, label: '새로 시작하기'),
-                ]
-              : const [
-                  AppSegment(value: DutyMerge.both, label: '합치기'),
-                  AppSegment(value: DutyMerge.phone, label: '이 기기 것'),
-                  AppSegment(value: DutyMerge.account, label: '계정 것'),
-                ],
+          segments: _choices,
           selected: _choice,
           onSelected: (choice) => setState(() => _choice = choice),
         ),

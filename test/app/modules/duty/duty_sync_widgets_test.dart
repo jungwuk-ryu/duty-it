@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/modules/account/widgets/signed_in_devices.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/views/duty_records_view.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_settings_group.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_merge_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
@@ -9,6 +10,7 @@ import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/outage_sheet.dart';
 import 'package:duty_it/app/services/auth/signed_in_device.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +51,19 @@ void _elsewhere(
   },
 }, now: now.millisecondsSinceEpoch);
 
+/// Somebody applied for the job [id].
+bool Function(DutyRecords) _apply(String id) =>
+    (records) => records.edit(DutyCollection.applications, id, {
+      'appliedOn': '2026-12-01',
+    }, initial: const {});
+
+bool _countDown(DutyRecords records) => records.edit(
+  DutyCollection.dDays,
+  'main',
+  {'date': '2027-01-20', 'name': '강릉 여행', 'image': null},
+  initial: const {},
+);
+
 /// Room for the whole pill in the bar: the letters of the test font are wide.
 const _wide = Size(640, 900);
 
@@ -59,7 +74,6 @@ void main() {
   Future<DutySpaceFixture> open({
     String ids = 'D D E E O O N N O',
     Map<String, String?> account = const {},
-    String? owner,
     String? uid = 'A',
   }) => DutySpaceFixture.open(
     ids: ids,
@@ -219,6 +233,87 @@ void main() {
       expect(fixture.sync.status.value, DutySyncStatus.saved);
     });
 
+    testWidgets('and what else another account was used for is named', (
+      tester,
+    ) async {
+      final fixture = await open();
+      fixture.store.edit(_apply('1'));
+      await pumpDutyPage(tester, const DutyCalendarView(), size: _wide);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(fixture.sync.status.value, DutySyncStatus.saved);
+      // The last thing A did never got there.
+      api.trouble = FakeDutyApi.fail(503);
+      fixture.store
+        ..edit(_apply('2'))
+        ..edit(_countDown);
+      await tester.pump(const Duration(seconds: 2));
+      api
+        ..trouble = null
+        ..uid = 'B';
+      fixture.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(seconds: 7));
+      await tester.tap(find.text('다른 계정 기록이 있어요'));
+      await tester.pumpAndSettle();
+      expect(
+        findText('빈 달력으로 시작해요. 지원한 2곳과 디데이도 이 기기에서 빠져요. 이 기기에만 있는 2개는 사라져요.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('가져오기'));
+      await tester.pumpAndSettle();
+      expect(
+        findText('이 기기에 있던 근무표를 이 계정에도 저장해요. 지원한 2곳과 디데이도 함께 저장해요.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('새로 시작하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이대로 저장하기'));
+      await tester.pumpAndSettle();
+      expect(findText('빈 달력으로 시작해요'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 8));
+      expect(api.account.of('dutyDays'), isEmpty);
+      expect(api.account.of('jobApplications'), isEmpty);
+      expect(api.account.of('dDays'), isEmpty);
+    });
+
+    testWidgets('need not be there for a student to be asked', (tester) async {
+      // Applied for a job as A, while the server kept nothing yet.
+      final fixture = await open(ids: '', uid: null);
+      fixture.store
+        ..saveSettings(const DutySpaceSettings(role: DutyRole.student))
+        ..edit(_apply('1'))
+        ..records.noteKeeper('A');
+      await pumpDutyPage(
+        tester,
+        const SingleChildScrollView(child: DutySettingsGroup()),
+      );
+      expect(findText('저장과 동기화'), findsNothing);
+      api.uid = 'B';
+      fixture.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(findText('이 기기에 다른 계정에서 쓰던 기록이 있어요'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 7));
+
+      expect(findText('이 기기와 계정이 서로 달라요'), findsOneWidget);
+      await tester.tap(findText('저장과 동기화'));
+      await tester.pumpAndSettle();
+      expect(find.text('다른 계정에서 쓰던 기록이 있어요'), findsOneWidget);
+      expect(find.byType(DutyMonthGrid), findsNothing);
+      expect(
+        findText('지원한 1곳은 이 기기에서 빠져요. 이 기기에만 있는 1개는 사라져요.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('가져오기'));
+      await tester.pumpAndSettle();
+      expect(findText('지원한 1곳을 이 계정에도 저장해요.'), findsOneWidget);
+      await tester.tap(find.text('이대로 저장하기'));
+      await tester.pumpAndSettle();
+      expect(findText('이 계정으로 가져왔어요'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 8));
+      expect(api.account.of('jobApplications').keys, ['1']);
+      expect(findText('저장과 동기화'), findsNothing);
+    });
+
     testWidgets('show the months that differ', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(account: {'2027-01-03': 'N'});
@@ -341,7 +436,7 @@ void main() {
       _elsewhere(api, {'2026-12-20': 'N'}, now: api.now());
       await pumpSettings(tester);
       await tester.pumpAndSettle(const Duration(seconds: 7));
-      await tapDown(tester, findText('합칠 근무표가 있어요'));
+      await tapDown(tester, findText('이 기기와 계정이 서로 달라요'));
       expect(find.byType(DutyMergeSheet), findsOneWidget);
     });
 

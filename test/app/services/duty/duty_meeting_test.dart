@@ -356,14 +356,47 @@ void main() {
     test('stay with the account that knows of them', () async {
       apply(phone, '1', '2026-12-01');
       await phone.sync();
-      apply(phone, '2', '2026-12-02');
       server = FakeDutyServer();
       final moved = _Phone(server, 1)..records = phone.records;
       final met = await moved.meet(wasElsewhere: true);
+      expect(met.needsAnswer, isFalse);
       met.settle(met.plain);
-      expect(appliedOn(moved), {'2': '2026-12-02'});
+      expect(appliedOn(moved), isEmpty);
       await moved.sync();
-      expect(server.of('jobApplications').keys, ['2']);
+      expect(server.of('jobApplications'), isEmpty);
+    });
+
+    for (final (choice, there) in [
+      (DutyMerge.both, ['1', '2']),
+      (DutyMerge.account, <String>[]),
+    ]) {
+      test('go to another account only when told to: ${choice.name}', () async {
+        apply(phone, '1', '2026-12-01');
+        await phone.sync();
+        // This one the first account has not heard of. It is nowhere else.
+        apply(phone, '2', '2026-12-02');
+        server = FakeDutyServer();
+        final moved = _Phone(server, 1)..records = phone.records;
+        final met = await moved.meet(wasElsewhere: true);
+        expect(met.needsAnswer, isTrue);
+        expect(met.onlyHere, isEmpty);
+        expect(met.onlyOnPhone, 1);
+        expect(met.alsoHere, {DutyCollection.applications: 2});
+        met.settle(choice);
+        await moved.sync();
+        expect(server.of('jobApplications').keys, there);
+      });
+    }
+
+    test('are nothing to ask about where that account has them too', () async {
+      final other = await another(9);
+      apply(other, '1', '2026-12-01');
+      await other.sync();
+      apply(phone, '1', '2026-12-01');
+      final met = await phone.meet(wasElsewhere: true);
+      expect(met.needsAnswer, isFalse);
+      met.settle(met.plain);
+      expect(appliedOn(phone), {'1': '2026-12-01'});
     });
   });
 

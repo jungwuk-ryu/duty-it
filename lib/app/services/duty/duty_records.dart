@@ -1,4 +1,6 @@
+import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:flutter/foundation.dart';
 
 /// The kinds of records the duty space is made of, named as the server names
@@ -105,6 +107,22 @@ enum DutyCollection {
   /// Groups of fields that only make sense together, and so travel together.
   final List<List<String>> setTogether;
 
+  /// How this phone is set up, whoever is signed in, and nothing that somebody
+  /// wrote down.
+  bool get isSetup => switch (this) {
+    settings || alarms || decorSettings => true,
+    _ => false,
+  };
+
+  /// Whether a record is as good as none, such as a day that was filled and
+  /// cleared again.
+  bool saysNothing(Map<String, dynamic> value) => switch (this) {
+    days => DutyDay.fromValue(value).isEmpty,
+    months => value['wishDeadline'] == null,
+    wakeDays => WakeDay.fromValue(value) == WakeDay.none,
+    _ => false,
+  };
+
   static DutyCollection? fromCode(String code) =>
       values.where((collection) => collection.code == code).firstOrNull;
 }
@@ -192,6 +210,10 @@ class DutyRecords {
   static const _cursorKey = 'cursor';
   static const _knownKey = 'collections';
   static const _ownerKey = 'owner';
+  static const _keeperKey = 'keeper';
+
+  /// The keeper of what several accounts had a part in.
+  static const _several = '*';
 
   final LocalBox _box;
   final DateTime Function() _now;
@@ -226,6 +248,48 @@ class DutyRecords {
   /// with it when it is back.
   String? get owner => _box.read<String>(_ownerKey);
   set owner(String? value) => _box.writeInMemory(_ownerKey, value);
+
+  /// Whose records these are before any account has heard of them: of the one
+  /// that was signed in while they were made. Null where nobody was.
+  String? get _keeper => owner ?? _box.read<String>(_keeperKey);
+
+  /// Whether another account than [uid] had a part in what is here, so that it
+  /// does not go there unasked.
+  bool isAnothers(String uid) => switch (_keeper) {
+    null => false,
+    final keeper => keeper != uid,
+  };
+
+  /// Notes that [uid] is signed in, and whether it has just [edited] something.
+  /// Returns whether that makes a difference.
+  bool noteKeeper(String uid, {bool edited = false}) {
+    if (owner != null) return false;
+    final before = _keeper;
+    final after = switch (before) {
+      _ when !_hasSomething => null,
+      null => uid,
+      _ when edited && before != uid => _several,
+      _ => before,
+    };
+    if (after == before) return false;
+    _box.writeInMemory(_keeperKey, after);
+    return true;
+  }
+
+  bool get _hasSomething => DutyCollection.values.any(
+    (each) =>
+        !each.isSetup &&
+        valuesOf(each).values.any((value) => !each.saysNothing(value)),
+  );
+
+  /// The account is gone for good. What is here is on this phone alone now, and
+  /// goes to no other one unasked.
+  void forgetOwner() {
+    if (owner case final gone?) _box.writeInMemory(_keeperKey, gone);
+    owner = null;
+    cursor = null;
+    markAllUnsent();
+  }
 
   DutyCopy copy() => DutyCopy(
     {for (final MapEntry(:key, :value) in _records.entries) key: Map.of(value)},

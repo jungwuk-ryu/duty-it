@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/duty/duty_meeting.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
@@ -484,6 +485,150 @@ void main() {
     phone.close();
   });
 
+  group('a roster made while no server kept any', () {
+    /// Signed in as A, with the server as it is before it is renewed.
+    Future<_Phone> before(WidgetTester tester) async {
+      final phone = _Phone(tester)..isOffered = false;
+      await phone.open();
+      phone.put('2026-12-01', 'D');
+      await phone.wait(_aSecond * 2);
+      expect(phone.api.requests, isEmpty);
+      return phone;
+    }
+
+    testWidgets('goes to the account it was made with', (tester) async {
+      final phone = await before(tester);
+      phone.close();
+      final again = _Phone(tester, storage: phone.storage);
+      await again.open();
+      expect(again.status, DutySyncStatus.saved);
+      expect(again.inAccount('2026-12-01'), 'D');
+      again.close();
+    });
+
+    testWidgets('goes to no other without a question', (tester) async {
+      final phone = await before(tester);
+      phone.signIn(null);
+      await phone.wait(Duration.zero);
+      phone.signIn('B');
+      await phone.wait(Duration.zero);
+      phone.close();
+
+      final renewed = _Phone(tester, storage: phone.storage)..api.uid = 'B';
+      await renewed.open();
+      expect(renewed.status, DutySyncStatus.undecided);
+      expect(renewed.sync.meeting.value!.wasElsewhere, isTrue);
+      expect(renewed.api.account.of('dutyDays'), isEmpty);
+      renewed.close();
+
+      // Whoever made it is asked nothing.
+      final back = _Phone(tester, storage: phone.storage);
+      await back.open();
+      expect(back.status, DutySyncStatus.saved);
+      expect(back.inAccount('2026-12-01'), 'D');
+      back.close();
+    });
+
+    testWidgets('and gone on with by another belongs to neither alone', (
+      tester,
+    ) async {
+      final phone = await before(tester);
+      phone.signIn('B');
+      await phone.wait(Duration.zero);
+      phone.put('2026-12-02', 'E');
+      await phone.wait(_aSecond * 2);
+      phone.close();
+      for (final uid in ['A', 'B']) {
+        final renewed = _Phone(tester, storage: phone.storage)..api.uid = uid;
+        await renewed.open();
+        expect(renewed.status, DutySyncStatus.undecided, reason: uid);
+        renewed.close();
+      }
+    });
+
+    testWidgets('by a guest is of whoever signs in', (tester) async {
+      final phone = _Phone(tester)
+        ..isOffered = false
+        ..api.uid = null;
+      await phone.open();
+      phone.put('2026-12-01', 'D');
+      await phone.wait(_aSecond * 2);
+      phone.signIn('B');
+      await phone.wait(Duration.zero);
+      phone.close();
+      final renewed = _Phone(tester, storage: phone.storage)..api.uid = 'B';
+      await renewed.open();
+      expect(renewed.status, DutySyncStatus.saved);
+      expect(renewed.inAccount('2026-12-01'), 'D');
+      renewed.close();
+      // And of nobody who comes after them.
+      final next = _Phone(tester, storage: phone.storage)
+        ..isOffered = false
+        ..api.uid = 'C';
+      await next.open();
+      expect(next.store.records.isAnothers('C'), isTrue);
+      next.close();
+    });
+
+    testWidgets('by a guest is only of the first who signs in', (tester) async {
+      final phone = _Phone(tester)
+        ..isOffered = false
+        ..api.uid = null;
+      await phone.open();
+      phone.put('2026-12-01', 'D');
+      await phone.wait(_aSecond * 2);
+      for (final uid in ['A', null, 'B']) {
+        phone.signIn(uid);
+        await phone.wait(Duration.zero);
+      }
+      expect(phone.store.records.isAnothers('A'), isFalse);
+      expect(phone.store.records.isAnothers('B'), isTrue);
+      phone.close();
+    });
+
+    testWidgets('is noted as soon as the app starts with somebody signed in', (
+      tester,
+    ) async {
+      final phone = _Phone(tester)
+        ..isOffered = false
+        ..api.uid = null;
+      await phone.open();
+      phone.put('2026-12-01', 'D');
+      await phone.wait(_aSecond * 2);
+      phone.close();
+      final again = _Phone(tester, storage: phone.storage)..isOffered = false;
+      await again.open();
+      expect(again.store.records.isAnothers('B'), isTrue);
+      again.close();
+    });
+
+    for (final wasCleared in [false, true]) {
+      testWidgets('that came to nothing leaves nothing to ask, '
+          '${wasCleared ? 'cleared' : 'only set up'}', (tester) async {
+        final phone = _Phone(tester)..isOffered = false;
+        await phone.open();
+        phone.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+        if (wasCleared) {
+          phone
+            ..put('2026-12-01', 'D')
+            ..put('2026-12-01', null);
+        }
+        await phone.wait(_aSecond * 2);
+        phone.signIn('B');
+        await phone.wait(Duration.zero);
+        phone.put('2026-12-02', 'E');
+        await phone.wait(_aSecond * 2);
+        phone.close();
+        final renewed = _Phone(tester, storage: phone.storage)..api.uid = 'B';
+        await renewed.open();
+        expect(renewed.status, DutySyncStatus.saved);
+        expect(renewed.inAccount('2026-12-02'), 'E');
+        expect(renewed.news, isEmpty);
+        renewed.close();
+      });
+    }
+  });
+
   testWidgets('sends what is left when signing out', (tester) async {
     final phone = _Phone(tester);
     await phone.open();
@@ -547,6 +692,27 @@ void main() {
       phone.store.records.find(DutyCollection.days, '2026-12-01'),
       isNotNull,
     );
+    phone.close();
+  });
+
+  testWidgets('asks before the next account gets what a deleted one had', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.open();
+    phone.put('2026-12-01', 'D');
+    await phone.wait(_aSecond * 2);
+    await phone.sync.forgetAccount();
+    phone.signIn(null);
+    await phone.wait(Duration.zero);
+    phone.signIn('C');
+    await phone.wait(Duration.zero);
+    expect(phone.status, DutySyncStatus.undecided);
+    // Nobody else has it any more.
+    expect(phone.sync.meeting.value!.onlyOnPhone, 1);
+    await phone.sync.merge(DutyMerge.phone);
+    await phone.wait(DutySyncService.undoTime + _aSecond);
+    expect(phone.inAccount('2026-12-01'), 'D');
     phone.close();
   });
 }

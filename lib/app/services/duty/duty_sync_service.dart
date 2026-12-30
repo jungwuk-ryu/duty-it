@@ -156,6 +156,9 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   DutyCopy? _beforeMerge;
   DutyMeeting? _merged;
 
+  /// Whether a merge can still be taken back.
+  bool get _mayUndo => _undo?.isActive ?? false;
+
   @override
   void onInit() {
     super.onInit();
@@ -163,6 +166,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     _store.onEdit = _edited;
     _uid = _currentUid();
     _authSubscription = _authChanges.listen((_) => _checkAccount());
+    _noteKeeper();
     _show();
   }
 
@@ -191,7 +195,16 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     _isTurnedAway = false;
     outage.value = null;
     meeting.value = null;
+    _noteKeeper();
     unawaited(sync(opened: true));
+  }
+
+  /// Remembers whose roster this is, for the day the server offers to keep it:
+  /// somebody else may be signed in by then.
+  void _noteKeeper({bool edited = false}) {
+    if (_uid case final uid? when _records.noteKeeper(uid, edited: edited)) {
+      unawaited(_records.save().catchError((_) {}));
+    }
   }
 
   @override
@@ -232,6 +245,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   }
 
   void _edited() {
+    _noteKeeper(edited: true);
     _show();
     if (!_isOn || _uid == null || meeting.value != null) return;
     // While the server is silent, the attempts already planned will do.
@@ -248,7 +262,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   /// has just opened the app.
   Future<void> sync({bool opened = false}) {
     if (opened) _opened = true;
-    if (isClosed || (_undo?.isActive ?? false)) return Future.value();
+    if (isClosed || _mayUndo) return Future.value();
     _next?.cancel();
     if (_running case final running?) {
       _runsAgain = true;
@@ -364,7 +378,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
     final met = DutyMeeting(
       _records,
       account,
-      wasElsewhere: _records.owner != null,
+      wasElsewhere: _records.isAnothers(uid),
     );
     if (met.needsAnswer) {
       final isNews = meeting.value == null;
@@ -450,7 +464,7 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
 
   Future<void> undoMerge() async {
     final before = _beforeMerge;
-    if (before == null || !(_undo?.isActive ?? false)) return;
+    if (before == null || !_mayUndo) return;
     _undo?.cancel();
     _beforeMerge = null;
     _records.replaceWith(before);
@@ -470,17 +484,14 @@ class DutySyncService extends GetxService with WidgetsBindingObserver {
   /// far as that goes quickly. Null when there is nothing to wait for, as
   /// while a merge can still be undone.
   Future<void>? sendNow() {
-    final undoes = _undo?.isActive ?? false;
-    if (!_isOn || _uid == null || !_records.hasUnsent || undoes) return null;
+    if (!_isOn || _uid == null || !_records.hasUnsent || _mayUndo) return null;
     // What takes longer stays unsent.
     return sync().timeout(const Duration(seconds: 3), onTimeout: () {});
   }
 
   /// The account is gone for good, and what this phone was told of it with it.
   Future<void> forgetAccount() async {
-    _records
-      ..owner = null
-      ..cursor = null;
+    _records.forgetOwner();
     await _save();
   }
 }

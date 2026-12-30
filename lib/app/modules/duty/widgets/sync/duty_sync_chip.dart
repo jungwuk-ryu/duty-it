@@ -33,11 +33,12 @@ class DutySyncChip extends StatelessWidget {
         onTap: () => unawaited(OutageSheet.show(context)),
       );
     }
-    if (sync.meeting.value == null) return null;
+    final met = sync.meeting.value;
+    if (met == null) return null;
     return DutySyncChip._(
       icon: Icons.call_merge_rounded,
-      text: '근무표가 두 개예요',
-      shorter: '근무표 2개',
+      text: met.wasElsewhere ? '다른 계정 기록이 있어요' : DutySyncWords.met(met),
+      shorter: met.wasElsewhere ? '다른 계정 기록' : '근무표 2개',
       onTap: () => unawaited(DutyMergeSheet.show(context)),
     );
   }
