@@ -97,6 +97,10 @@ void main() {
       read('https://www.dutyit.net/w/$token'),
       const WardInviteLink(token),
     );
+    // From the page of the website, inside an app that keeps links to itself.
+    expect(read('dutyit://f/$token'), const InviteLink(token));
+    expect(read('dutyit://r/$token'), const RoomLink(token));
+    expect(read('dutyit://w/$token/'), const WardInviteLink(token));
     for (final other in [
       'http://www.dutyit.net/f/$token',
       'https://dutyit.net.example.com/f/$token',
@@ -110,7 +114,12 @@ void main() {
       'https://www.dutyit.net/o/$token',
       'https://www.dutyit.net/d/$token',
       'https://www.dutyit.net/events/7',
-      'dutyit://f/$token',
+      'dutyit://o/$token',
+      'dutyit://d/$token',
+      'dutyit://f/',
+      'dutyit://f/%ff%fe',
+      'dutyit://me@f/$token',
+      'dutyit://f:1/$token',
     ]) {
       expect(read(other), isNull, reason: other);
     }

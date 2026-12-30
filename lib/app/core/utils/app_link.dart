@@ -65,15 +65,20 @@ sealed class AppLink {
     };
   }
 
-  /// What a friend sent, as an address of the website.
+  /// What a friend sent, as an address of the website, or as its page hands it
+  /// on from within another app, where an iPhone does not open Duit by the
+  /// address: `dutyit://f/{token}`.
   static AppLink? fromUri(Uri uri) {
-    if (uri.scheme != 'https' ||
-        uri.host.toLowerCase() != 'www.dutyit.net' ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasPort && uri.port != 443) {
-      return null;
-    }
-    return switch (_segmentsOf(uri)) {
+    if (uri.userInfo.isNotEmpty) return null;
+    final segments = switch (uri.scheme) {
+      'https'
+          when uri.host.toLowerCase() == 'www.dutyit.net' &&
+              (!uri.hasPort || uri.port == 443) =>
+        _segmentsOf(uri),
+      'dutyit' when !uri.hasPort => [uri.host, ..._segmentsOf(uri)],
+      _ => const <String>[],
+    };
+    return switch (segments) {
       ['f', final token] when _token.hasMatch(token) => InviteLink(token),
       ['r', final token] when _token.hasMatch(token) => RoomLink(token),
       ['w', final token] when _token.hasMatch(token) => WardInviteLink(token),
