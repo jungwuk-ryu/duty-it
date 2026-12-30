@@ -1,3 +1,4 @@
+import 'package:duty_it/app/core/decor/given_names.dart';
 import 'package:flutter/foundation.dart';
 
 /// What in a text could tell who a patient is.
@@ -33,11 +34,19 @@ class PatientWords {
         add(match.start, match.end, clue);
       }
     }
-    for (final match in _addressed.allMatches(text)) {
-      final word = match[1]!;
-      if (_isName(word, address: match[2])) {
-        final start = match.start + match[0]!.indexOf(word);
+    for (final (pattern, isName) in _names) {
+      for (final match in pattern.allMatches(text)) {
+        final word = match[1]!;
+        if (!isName(word)) continue;
+        final start = match.start + match[0]!.lastIndexOf(word);
         add(start, start + word.length, PatientClue.name);
+      }
+    }
+    // Whoever was called by name once is meant wherever it stands.
+    for (final (:start, :end, :clue) in [...found]) {
+      if (clue != PatientClue.name || end - start < 3) continue;
+      for (final match in text.substring(start, end).allMatches(text)) {
+        add(match.start, match.end, clue);
       }
     }
     return PatientWords._(text, found);
@@ -94,103 +103,163 @@ class PatientWords {
   static final _digit = RegExp(r'\d');
   static final _coveredBefore = RegExp(
     r'(?<![가-힣])[가-힣]○{1,3}(?![○×xX])|(?<!○)○{3,4}\s?호|○{6,}|'
-    r'○{2,4}\s?년생|○{4}[./-]',
+    r'○{2,4}\s?년\s?○|○{4}[./-]',
   );
+
+  // ---------- Numbers ----------
 
   static final _numbers = [
     (RegExp(r'\d{6}\s?-?\s?[1-4]\d{6}'), PatientClue.residentNumber),
-    (
-      RegExp(r'(\d{2}|(?:19|20)\d{2})\s?년생|생년월일\s?:?\s?[\d./-]{6,10}'),
-      PatientClue.birthDate,
-    ),
-    // Laws and notices are numbered, too: '제2026-123호'.
-    (RegExp(r'(?<!\d|제\s?|제\s?\d{2,4}\s?-\s?)\d{3,4}\s?호'), PatientClue.room),
-    // So much of something is no number of somebody's: '3000000원'.
+    // The year alone tells no more than how old somebody is.
     (
       RegExp(
-        r'(?<!\d)\d{6,10}(?!\d|[명개회만억]|\s?원(?![무장내외인])|\s?단위|'
+        r'생년월일\s?:?\s?(?:[\d./-]{6,10}|'
+        '$_date)|$_date'
+        r'\s?생(?![가-힣])',
+      ),
+      PatientClue.birthDate,
+    ),
+    // Laws and notices are numbered, too: '제2026-123호'. And there is more
+    // that begins with '호': '2027 호주'.
+    (
+      RegExp(
+        r'(?<!\d|제\s?|\d{4}\s?-\s?|'
+        '$_otherRooms'
+        r'\s?)\d{3,4}(?:호(?![주텔출흡선봉])|\s호(?![가-힣])|\s호(?=[실에]))(?!\s?'
+        '$_otherRooms)',
+      ),
+      PatientClue.room,
+    ),
+    // So much of something is no number of somebody's, '3000000원', nor is a
+    // round sum or one of these days: '45000000', '260102'.
+    (
+      RegExp(
+        r'(?<!\d|(?:공고|접수|문서|주문)\s?번호\s?:?\s?|'
+        '$_money'
+        r'[은는이가을도만총약로]{0,2}\s?:?\s?)'
+        r'(?!\d+0000(?!\d)|(?:20)?(?:2[4-9]|3[0-5])(?:0[1-9]|1[0-2])'
+        r'(?:0[1-9]|[12]\d|3[01])(?!\d))'
+        r'\d{6,10}(?!\d|[명개회만억]|\s?원(?![무장내외인])|\s?단위|'
         r'\s?(?:IU|U|units?|mL|ml|cc|mg|mcg|kg|g)(?![a-zA-Z]))',
       ),
       PatientClue.recordNumber,
     ),
   ];
 
+  static const _date = r'(?:19|20)?\d{2}\s?년\s?\d{1,2}\s?월\s?\d{1,2}\s?일';
+
+  static const _otherRooms = '(?:강의실|세미나실|회의실|교육장|교육실|실습실|강당|교실|기숙사|숙소|관)';
+
+  static const _money =
+      '(?:연봉|월급|(?<!의료)급여|기본급|세전|세후|실수령|수당|상여금|퇴직금|시급|'
+      '일당|보증금|월세|전세|대출|학자금|장학금|등록금|지원금|회비|수강료|교육비|비용|'
+      '가격|금액|예산|보험료)';
+
   // ---------- Names ----------
 
-  /// A whole word, and after it what people are called by or how old they are.
-  /// The number of a room may stand right before it.
-  static final _addressed = RegExp(
-    '(?<![가-힣]|[가-힣]호)호?([가-힣]{2,4}?)(?:'
-    r'\s?(님|씨|환자|환아|환우|대상자|산모|아기|할머니|할아버지|어르신)|'
-    r'[\s(/,·]{0,2}(?:\d{1,3}\s?세(?!대|트)|[MF]\s?/\s?\d{2}|\d{2}\s?/\s?[MF]))',
-  );
+  /// Where a name stands, and what is taken for one there.
+  static final _names = [
+    // Before what people are called by hardly anything else stands.
+    (
+      RegExp(
+        '$_start([가-힣]{2,4}?)'
+        r'\s?(?:님|씨|할머니|할아버지|어르신)',
+      ),
+      _mayBeName,
+    ),
+    // Nor does it before 'F/82' or '(82세)'.
+    (
+      RegExp(
+        '$_start([가-힣]{3,4}?)'
+        r'(?:[\s(/,·]{0,2}(?:[MF]\s?/\s?\d{2}|\d{2}\s?/\s?[MF])|'
+        r'\s?\((?:만\s?)?\d{1,3}\s?세(?!대|트))',
+      ),
+      _mayBeName,
+    ),
+    // Before '환자' or an age stands something else far more often.
+    (
+      RegExp(
+        '$_start([가-힣]{3,4}?)'
+        r'(?:\s?(?:환자|환아|환우|대상자|산모|아기)|'
+        r'[\s/,·]{0,2}(?:만\s?)?\d{1,3}\s?세(?!대|트))',
+      ),
+      _isName,
+    ),
+    (
+      RegExp(
+        r'(?:환자|환아|환우|대상자|산모)(?:명|분|\s?이름|\s?성명)?[은는이가]?\s?:?\s?'
+        r'([가-힣]{3,4})(?![가-힣])',
+      ),
+      _isName,
+    ),
+  ];
 
-  static bool _isName(String word, {required String? address}) {
-    if (_isWord(word)) return false;
-    final isLong = _longFamilyNames.hasMatch(word);
-    // Before '환자' and the like stands what somebody has far more often than
-    // what they are called, so that a rare name is taken for none there.
-    final isFamily =
-        isLong ||
-        _familyNames.contains(word[0]) ||
-        _rareFamilyNames.contains(word[0]) && _afterNames.contains(address);
-    final given = word.substring(isLong ? 2 : 1);
-    return isFamily &&
-        given.length <= 2 &&
-        given.split('').every(_nameSyllables.contains);
+  /// The start of a word. The number of a room may stand right before it.
+  static const _start = '(?<![가-힣]|[가-힣]호)호?';
+
+  /// Whether [word] is a name in full that somebody has.
+  static bool _isName(String word) =>
+      isGivenName(_givenIn(word, _familyNames)) &&
+      !_nouns.contains(word) &&
+      !_phrases.contains(word);
+
+  /// Whether [word] could be one, be it short or rare.
+  static bool _mayBeName(String word) {
+    if (_nouns.contains(word) || _titles.hasMatch(word)) return false;
+    final given = _givenIn(word, '$_familyNames$_rareFamilyNames');
+    return isGivenName(given) ||
+        _shortNames.contains(given) ||
+        soundsLikeGivenName(given) && !_nounEndings.contains(given[1]);
   }
 
-  static const _afterNames = {'님', '씨', '할머니', '할아버지', '어르신'};
+  /// What follows the family name in [word].
+  static String _givenIn(String word, String families) {
+    if (word.length > 2 && _longFamilyNames.contains(word.substring(0, 2))) {
+      return word.substring(2);
+    }
+    return families.contains(word[0]) ? word.substring(1) : '';
+  }
 
-  static final _longFamilyNames = RegExp('^(남궁|황보|제갈|선우|독고|사공|서문)..?\$');
+  static const _longFamilyNames = {'남궁', '황보', '제갈', '선우', '독고', '사공', '서문'};
   static const _familyNames =
       '김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함';
   static const _rareFamilyNames = '변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경';
 
-  /// What given names are made of. Most words are not.
-  static const _nameSyllables =
-      '가갑강건걸겸경계고곤관광교구국군권귀규균근금기길나낙난남녀년노늘다단달담대덕도돈돌동두득들라락란람랑래량려련령례'
-      '로록롬룡루류륜률름리린림마막만말매명모목묘무묵문미민배범벽별병보복봄봉분비빈빛산삼상새샘서석선설섭성세소솔솜송수숙'
-      '순슬승시식신실심아안애야양언업여연열엽영예오옥온올완요용우욱운울웅원월위유윤율은을의이익인일임자장재점정제조종주준중'
-      '지직진찬창채천철청초춘출충치칠탁태택판팔평표풍필하학한해행향헌혁현협형혜호홍화환황회효후훈휘흔흠흥희끝꽃';
-
-  /// Whether it only looks like a name.
-  static bool _isWord(String word) =>
-      _words.contains(word) ||
-      // '고령의', '임신한'
-      word.length == 3 &&
-          (word.endsWith('의') || word.endsWith('한')) &&
-          _words.contains(word.substring(0, 2)) ||
-      _titles.hasMatch(word);
-
-  /// Those who work there are no patients: '박선생님', '이교수님'.
-  static final _titles = RegExp('(선생|교수|조교|실장|원장|주임|대리|대표|수간)\$');
-
-  static final _words = {
-    // What patients have, what is done with them and how they are:
-    ..._split('이동 이명 이상 이송 이식 이완 이전 이중 이차 이행 박리 정상 정신 정지 정형 정기 정규'),
-    ..._split('정서 강직 조기 조루 조산 조영 조영제 조현 조현병 장기 장루 장마비 장애 임신 임신중 임상'),
-    ..._split('임시 임의 임종 오심 오한 오진 신경 신경계 신경성 신인성 신장 신규 신환 신생아 황달 안구'),
-    ..._split('안면 안전 안정 안심 전기 전담 전동 전두엽 전문 전신 전실 전원 전이 전일 전치 홍조 고령'),
-    ..._split('고산병 고열 고위 고위험 고정 고환 문의 문제 문진 양성 양수 양안 양하지 양호 손목 손상'),
-    ..._split('백선 백신 백일해 백내장 허리 유도 유산 유선 유아 유전 유지 유지중 유치 유행 심근 심리'),
-    ..._split('심실 심인성 심장 심전도 심정지 노령 노숙 노숙자 노안 노화 노환 하지 성병 성인 성장 성형'),
-    ..._split('성홍열 주기 주의 우울 우상지 우하지 우회 구강 구루병 구순 나병 민원 진균 진단 진상 진성'),
-    ..._split('진정 진행 진행중 지방종 지병 지속 지연 지정 원인 원형 천명 천식 천자 방광 방문 방사선'),
-    ..._split('방수 방실 공복 공황 현훈 선천 설태 연하 위장 편도 용종 경도 이동중 이송중'),
-    // When, which and of what kind:
-    ..._split('이미 이제 이후 최근 최고 최고령 최대 최초 정오 오늘 오래 오신 오전 오후 조금 전주 주로'),
-    ..._split('주말 주산기 주어진 주요 주위 우리 우선 우수 원래 나중 지금 지난 지난주 방금 현재 하루'),
-    ..._split('서울 강남 강북 강동 강서 한국 지방 지역 고마운 고운 남은 심심 심한 강한 강인한 편안 편한'),
-    ..._split('정해진 조용한 한가한 노련한 유명 유별난 유순한 유일 성실 진지 원만한 원하신 위중한 연로한'),
-    ..._split('소중한 예민한 마지막'),
-    // Who and where, but nobody's name:
-    ..._split('이름 남녀 남성 남아 남자 여성 여아 여자 노년 노모 노인 노인정 성도 주인 지인 조원 조장'),
-    ..._split('하나 고모 이모 엄마 장모 장인 장로 도련 제수 임금 공주 기장 반장 선배 장애인 전문의 주치의'),
-    ..._split('고령자 고령인 고시원 고아원 구청 양로원 유치원 한의 한의원'),
+  /// Given names of one syllable.
+  static final _shortNames = {
+    ...'건걸결겸경관광구권규균근단담란령록린명문민범별빈산석선설섭솔송수숙순슬식신실심엽영예옥완'.split(''),
+    ...'용욱운웅원윤율은익인일정준중진찬창철탁택표필한헌혁현협형호홍환훈휘희'.split(''),
   };
 
-  static List<String> _split(String line) => line.split(' ');
+  /// Those who work there are no patients: '박선생님', '이교수님'.
+  static final _titles = RegExp('(?:선생|교수|조교|실장|원장|주임|대리|대표|수간)\$');
+
+  /// Many nouns end like this: '연구원', '구매자'.
+  static const _nounEndings = '원인자민주생관병식금용성기화의이은도';
+
+  /// What sounds like a name in full, and is none.
+  static final _nouns = {
+    ..._list('이용자 고용자 채용자 임용자 노동자 이민자 이수자 전수자 우수자 강연자 공연자 신청자 구인자'),
+    ..._list('전임자 신임자 장애자 노숙자 임종자 양성자 공상자 이상자 배신자 이주민 이재민 현지인 유태인'),
+    ..._list('구성원 조리원 방호원 고시원 임원진 고용주 안정화 최소화 정상화 양성화 이원화 정상아 남성용'),
+    ..._list('성인용 노인용 이동용 이미용 정상식 이동식 전동식 유동식 고정식 고형식 구강식 성인식 노인성'),
+    ..._list('심인성 신인성 조현성 유효성 이동성 전문성 지용성 유용성 성인기 임종기 안정기 성장기 전성기'),
+    ..._list('하한선 전환형 문진표 이미지 이용권 성홍열 유원지 노인정 이태원 유성구 권선구 신길동 양재동'),
+    ..._list('채용일 임용일 지정일 현충일 이주일 지난주'),
+    // Short ones, of what stands before '님' or '어르신':
+    ..._list('이용 신규 고령 노인 성인 지인 주인 장인 애인 신인 연인 조원 임원 위원 방문 전문 신환 지역'),
+    ..._list('주민 고운 공식 정식 전원 정원 민원 지원 공원 정신 임신 현재'),
+  };
+
+  /// The same of words with something added to them, that nobody is called by.
+  static final _phrases = {
+    ..._list('남성은 양성은 구성은 조성은 이상은 정상은 임상은 손상은 안정은 진정은 지정은 고정은 조정은'),
+    ..._list('배정은 공정은 신경은 안경은 배경은 이동은 전동은 남성만 양성만 이상만 지원만 채용만 임용만'),
+    ..._list('이용만 유형만 안정만 남성도 양성도 이상도 유형도 신경도 이상일 이하일 문제일 채용중 이용중'),
+    ..._list('지원중 이동한 전동한 강인한 구성한 조성한 정해진 전해진 심해진 강해진 안정인 심하나 정보라'),
+  };
+
+  static List<String> _list(String words) => words.split(' ');
 }
 
 typedef _Clue = ({int start, int end, PatientClue clue});
