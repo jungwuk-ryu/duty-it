@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/plus/plus.dart';
 import 'package:duty_it/app/services/plus/plus_shop.dart';
 
@@ -24,6 +26,9 @@ class FakePlusShop implements PlusShop {
 
   final asked = <String>[];
   bool canManage = true;
+
+  /// Keeps whoever buys busy with it.
+  Completer<void>? holdsBack;
   void Function()? _onChanged;
   int _sold = 0;
 
@@ -51,6 +56,7 @@ class FakePlusShop implements PlusShop {
 
   @override
   Future<PlusReceipt> buy(String id) async {
+    await holdsBack?.future;
     _answer('buy $id', null);
     return bring();
   }

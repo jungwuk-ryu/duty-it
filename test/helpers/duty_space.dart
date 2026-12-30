@@ -36,6 +36,7 @@ import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/pictures/picture_files.dart';
 import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/plans/plan_book.dart';
+import 'package:duty_it/app/services/plus/plus_purchases.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/services/server_outage.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
@@ -59,6 +60,7 @@ import 'job_line.dart';
 import 'memory_box.dart';
 import 'own_pictures.dart';
 import 'plus_line.dart';
+import 'plus_shop.dart';
 import 'vault_line.dart';
 
 /// The phone's own calendar, and whether the system lets us read it.
@@ -317,6 +319,7 @@ class DutySpaceFixture {
 
   /// There for a fixture opened with a line to what an account may use.
   late final PlusService plus;
+  late final PlusPurchases purchases;
 
   /// There for a fixture opened with photos for a diary.
   late final DiaryBook diary;
@@ -373,7 +376,8 @@ class DutySpaceFixture {
   /// Opens the space at [now] for the roster [ids] stand for from [first] on.
   /// With [account] the phone is signed in there, with [friends] it has the line
   /// to a server that knows of friends, with [jobs] to one of postings, and with
-  /// [plus] to one that takes items made of photos, whose [pictures] it keeps.
+  /// [plus] to one that takes items made of photos, whose [pictures] it keeps,
+  /// and sells more room for them in the [shop].
   /// A [diary] keeps its photos there, and goes to the account over a [vault].
   /// The [wake] phone is there to ring, which it does not before it is turned on.
   static Future<DutySpaceFixture> open({
@@ -385,6 +389,7 @@ class DutySpaceFixture {
     FriendLine Function(DateTime Function() now)? friends,
     JobLine? jobs,
     PlusLine? plus,
+    FakePlusShop? shop,
     PictureFiles? pictures,
     PictureFiles? diary,
     PhoneLock? phoneLock,
@@ -456,6 +461,18 @@ class DutySpaceFixture {
         ),
       );
       await fixture.plus.check();
+      if (shop != null) {
+        fixture.purchases = Get.put(
+          PlusPurchases(
+            plus: fixture.plus,
+            api: plus,
+            shop: shop,
+            box: box,
+            now: clock,
+          ),
+        );
+        await fixture.purchases.look();
+      }
     }
     fixture.decorBook = Get.put(
       DecorBook(
