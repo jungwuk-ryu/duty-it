@@ -194,8 +194,13 @@ void main() {
       }
     });
 
+    testWidgets('has nothing under a month without a roster', (tester) async {
+      await pump(tester, HomeWidgetSize.large, ids: '', under: entries);
+      expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+      expect(find.byType(DutyNameBand), findsNothing);
+    });
+
     testWidgets('has a friend’s duties under mine', (tester) async {
-      final mine = dutyRoster('2026-12-01', _ids);
       final theirs = SharedRoster.of(
         dutyRoster('2026-12-27', 'D D D O N N N O V E E'),
         from: dutyDate('2026-12-27'),
@@ -227,7 +232,6 @@ void main() {
 
       // The month has no word of whose they are, and room for its own note.
       await pump(tester, HomeWidgetSize.large, under: friend);
-      expect(mine.typeOn(dutyDate('2026-12-28')), isNotNull);
       expect(find.text('나이트 7 · 쉬는 날 11'), findsOneWidget);
     });
 

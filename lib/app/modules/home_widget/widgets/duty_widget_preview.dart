@@ -152,6 +152,7 @@ class DutyWidgetPreview extends StatelessWidget {
   Widget _month(BuildContext context, DutyRoster roster, DateTime today) {
     final month = DateTime.utc(today.year, today.month);
     final last = DateTime.utc(month.year, month.month + 1, 0);
+    final hasDuties = _hasDuties(roster, month, last);
     final duty = DutyColors.of(context);
     final weeks = Column(
       children: [
@@ -162,7 +163,7 @@ class DutyWidgetPreview extends StatelessWidget {
               start: start,
               today: today,
               isFaded: (day) => day.month != month.month,
-              under: _isUnder(month, last) ? under : null,
+              under: hasDuties && _isUnder(month, last) ? under : null,
               hidesNames: hidesNames,
               isIn: (day) => day.month == month.month,
             ),
@@ -201,11 +202,7 @@ class DutyWidgetPreview extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Expanded(
-          child: _hasDuties(roster, month, last)
-              ? weeks
-              : _empty(context, month, weeks),
-        ),
+        Expanded(child: hasDuties ? weeks : _empty(context, month, weeks)),
       ],
     );
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
@@ -123,14 +124,20 @@ void main() {
     });
 
     test('leave the farthest out when there are too many', () {
+      DateTime dayOf(int index) =>
+          DutyRoster.dayAfter(dutyDate('2026-12-01'), index ~/ 10);
       final made = entries([
         for (var i = 0; i < 600; i++)
-          chip('$i', AppDay.of(i ~/ 10), type: CalendarEntryType.eventDays),
+          chip(
+            '$i',
+            AppUtils.formatIsoDate(dayOf(i)),
+            type: CalendarEntryType.eventDays,
+          ),
       ]);
       expect(made.chips, hasLength(500));
       expect(
         made.chips.map((chip) => chip.firstDay).reduce(_later),
-        dutyDate(AppDay.of(49)),
+        dayOf(499),
       );
     });
   });
@@ -192,9 +199,3 @@ void main() {
 }
 
 DateTime _later(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
-
-abstract final class AppDay {
-  /// The day [ahead] days after the first of December 2026.
-  static String of(int ahead) =>
-      DateTime.utc(2026, 12, 1 + ahead).toIso8601String().substring(0, 10);
-}
