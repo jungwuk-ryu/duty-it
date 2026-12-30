@@ -13,6 +13,8 @@ class BarPill extends StatelessWidget {
     required this.onTap,
     this.leading,
     this.leadingInset = 5,
+    this.trailing,
+    this.height = 34,
   });
 
   /// What a screen reader says for all of it.
@@ -26,6 +28,10 @@ class BarPill extends StatelessWidget {
 
   /// How far [leading] is from the edge.
   final double leadingInset;
+
+  /// After [text], such as a sign that there is a choice.
+  final Widget? trailing;
+  final double height;
 
   /// Narrower than this there would be nothing to read on it.
   static const _leastWidth = 84.0;
@@ -59,7 +65,7 @@ class BarPill extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 34,
+          height: height,
           padding: EdgeInsets.fromLTRB(
             leading == null ? 12 : leadingInset,
             0,
@@ -68,7 +74,7 @@ class BarPill extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: colors.surface,
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(height / 2),
             border: Border.all(color: colors.border),
           ),
           child: Row(
@@ -92,6 +98,7 @@ class BarPill extends StatelessWidget {
                   ),
                 ),
               ),
+              ?trailing,
             ],
           ),
         ),

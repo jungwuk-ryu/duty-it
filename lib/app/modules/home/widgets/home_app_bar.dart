@@ -1,3 +1,4 @@
+import 'package:duty_it/app/modules/duty/widgets/duty_role_chip.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -28,7 +29,8 @@ class HomeAppBar extends StatelessWidget {
       return DuitTopAppBar(
         actionsOnly: actionsOnly,
         section: section,
-        middle: middle,
+        // The duty space is a nurse's alone and has more to tell there.
+        middle: section == null ? DutyRoleChip.current : middle,
         showNotifications: true,
         hasNewNotification: isLoggedIn && hasNewNotification,
         onNotificationsTap: () {
