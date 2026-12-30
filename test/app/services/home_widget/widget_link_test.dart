@@ -101,6 +101,7 @@ void main() {
     expect(source('dutyit://jobs/34?from=new_jobs_medium'), 'new_jobs_medium');
     expect(source('dutyit://events/12?from=schedule_lock'), 'schedule_lock');
     expect(source('dutyit://duty?from=duty_large'), 'duty_large');
+    expect(source('dutyit://duty?add=1&from=duty_notice'), 'duty_notice');
     expect(source('dutyit://together?from=together_lock'), 'together_lock');
     expect(source('dutyit://duty?from=schedule_large'), isNull);
     expect(source('dutyit://duty?from=together_medium'), isNull);

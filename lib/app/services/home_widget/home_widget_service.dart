@@ -69,6 +69,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   static const storageBoxName = 'homeWidget';
   static const _hideNamesKey = 'hideNames';
+  static const _pinsDutyKey = 'pinsDuty';
   static const _installedKey = 'installed';
 
   /// Coming back to the app loads the bookmarks again only after this long.
@@ -140,6 +141,9 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   /// Whether the widgets leave out the names of hospitals and events.
   final RxBool hidesNames = false.obs;
 
+  /// Whether the next duty stays in the notification shade.
+  final RxBool pinsDuty = false.obs;
+
   /// Whether the bookmark tab tells about the schedule widget.
   final RxBool showsBanner = false.obs;
 
@@ -175,6 +179,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     // A broken or newer setting must never turn off name hiding.
     final hides = _box.read<Object?>(_hideNamesKey);
     hidesNames.value = !opened || (hides != null && hides != false);
+    pinsDuty.value = _box.read<Object?>(_pinsDutyKey) == true;
     underDuties.recall(_box);
     _uid = _auth.currentUser?.uid;
     _ready.complete();
@@ -221,6 +226,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       unawaited(_duties.refresh());
       unawaited(_together.refresh());
       unawaited(underDuties.look());
+      // The system's settings may let it be seen only now.
+      if (pinsDuty.value) unawaited(_saveSettings());
     }
     unawaited(refreshSchedule(olderThan: _resumeAge));
     unawaited(refreshInstalled());
@@ -255,6 +262,10 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     final store? => store.isNurse || store.hasDuties,
     null => false,
   };
+
+  /// Whether the next duty can stay in the notification shade. Once there, it
+  /// can be taken out whatever became of the roster.
+  bool get canPinDuty => platform.hasNotices && (hasDuties || pinsDuty.value);
 
   /// Whether there are friends to have days off with, or a place for them.
   bool get hasFriends =>
@@ -402,37 +413,60 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   // ---------- Settings ----------
 
-  Future<void> setHidesNames(bool hides) => _saveSettings(hides: hides);
+  Future<void> setHidesNames(bool hides) => _change(
+    _hideNamesKey,
+    hidesNames,
+    hides,
+    publish: () => _publishSettings(hides: hides),
+  );
 
-  Future<void> _saveSettings({bool? hides}) async {
-    if (!isSupported) return;
+  /// False if it could not be kept, which the person is told.
+  Future<bool> setPinsDuty(bool pins) => _change(
+    _pinsDutyKey,
+    pinsDuty,
+    pins,
+    publish: () => _publishSettings(pins: pins),
+  );
+
+  Future<bool> _change(
+    String key,
+    RxBool setting,
+    bool value, {
+    required Future<bool> Function() publish,
+  }) async {
+    if (!isSupported) return false;
     await _ready.future;
-    await _settingsLock.synchronized(() async {
-      if (isClosed) return;
-      final previous = hidesNames.value;
-      if (hides == null) {
-        await _publishSettings(previous);
-        return;
-      }
-      final stored = _box.read<Object?>(_hideNamesKey);
+    return _settingsLock.synchronized(() async {
+      if (isClosed) return false;
+      final stored = _box.read<Object?>(key);
       try {
-        await _box.write(_hideNamesKey, hides);
-        if (await _publishSettings(hides)) {
-          hidesNames.value = hides;
-          return;
+        await _box.write(key, value);
+        if (await publish()) {
+          setting.value = value;
+          return true;
         }
       } catch (_) {
         // Restore the switch and the stored setting together.
       }
       final restore = stored == null
-          ? _box.remove(_hideNamesKey)
-          : _box.write(_hideNamesKey, stored);
+          ? _box.remove(key)
+          : _box.write(key, stored);
       await restore.catchError((_) {});
       if (!isClosed) AppUtils.showSnackBar('위젯 설정을 저장하지 못했어요. 다시 시도해 주세요.');
+      return false;
     });
   }
 
-  Future<bool> _publishSettings(bool hides) async {
+  /// The native side reads them again, and draws all it shows anew.
+  Future<void> _saveSettings() async {
+    if (!isSupported) return;
+    await _ready.future;
+    await _settingsLock.synchronized(() async {
+      if (!isClosed) await _publishSettings();
+    });
+  }
+
+  Future<bool> _publishSettings({bool? hides, bool? pins}) async {
     final server = dotenv.isInitialized ? dotenv.env['server'] : null;
     if (server == null) return false;
     final regions = Get.isRegistered<JobFilterService>()
@@ -441,8 +475,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     return platform.saveSettings({
       'version': WidgetSchedule.version,
       'server': server,
-      'hidesNames': hides,
+      'hidesNames': hides ?? hidesNames.value,
       'jobRegions': WidgetRegions.codes(regions),
+      // Not said where it could not be read: what is there stays then.
+      if (platform.hasNotices && _box.isAvailable)
+        'pinsDuty': pins ?? pinsDuty.value,
     });
   }
 

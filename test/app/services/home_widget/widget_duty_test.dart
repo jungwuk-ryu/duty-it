@@ -85,6 +85,39 @@ void main() {
     }
   });
 
+  test('says in the notification shade what an Android phone does', () {
+    final roster = dutyRoster(
+      duty['first'] as String,
+      duty['ids'] as String,
+      types: types,
+    );
+    const timing = DutyTiming(commuteMinutes: 40);
+    for (final value in list(duty['notices'])) {
+      final now = value['now'] as String;
+      final notice = WidgetDuty.noticeAt(
+        DateTime.parse('${now}Z'),
+        roster,
+        timing: timing,
+      );
+      expect(
+        {
+          'now': now,
+          'title': notice.title,
+          'text': notice.text,
+          'label': notice.label,
+          'to': notice.to?.toIso8601String().substring(0, 16),
+          'letter': notice.type?.letter,
+        },
+        value,
+      );
+    }
+    // Without a way to work, there is no time to leave.
+    expect(
+      WidgetDuty.noticeAt(dutyTime('2026-12-28 09:00'), roster).text,
+      '12.28 월',
+    );
+  });
+
   test('tells nobody at home why someone is away', () {
     const own = DutyType(
       id: 'own00001',

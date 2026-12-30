@@ -271,14 +271,20 @@ class HomeWidgetSurface extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(15),
     this.background,
+    this.label = '위젯 미리보기',
   });
 
   final double width;
-  final double height;
+
+  /// As high as the [child] if null.
+  final double? height;
   final EdgeInsets padding;
 
   /// In place of the plain card.
   final Widget? background;
+
+  /// What it is read out as.
+  final String label;
   final Widget child;
 
   @override
@@ -286,7 +292,7 @@ class HomeWidgetSurface extends StatelessWidget {
     final colors = context.colors;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
-      label: '위젯 미리보기',
+      label: label,
       container: true,
       excludeSemantics: true,
       child: MediaQuery.withNoTextScaling(
@@ -306,7 +312,7 @@ class HomeWidgetSurface extends StatelessWidget {
             ],
           ),
           child: Stack(
-            fit: StackFit.expand,
+            fit: height == null ? StackFit.passthrough : StackFit.expand,
             children: [
               ?background,
               Padding(padding: padding, child: child),

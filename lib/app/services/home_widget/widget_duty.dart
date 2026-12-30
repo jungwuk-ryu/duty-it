@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/duty/duty_now.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 
@@ -18,6 +19,20 @@ typedef WidgetDutyCard = ({
 
   /// Nothing for the day and nothing to come: a tap leads to putting it in.
   bool isEmpty,
+});
+
+/// What the next duty says in the notification shade of an Android phone. The
+/// native side says the same.
+typedef WidgetDutyNotice = ({
+  String title,
+  String text,
+
+  /// What [to] is counted down to, or what it is time for.
+  String label,
+  DateTime? to,
+
+  /// The duty it is about, null beside a sentence.
+  DutyType? type,
 });
 
 /// What the roster widgets get from the app.
@@ -228,6 +243,65 @@ abstract final class WidgetDuty {
       },
       to: state.countdownTo,
       isEmpty: false,
+    );
+  }
+
+  /// So long before the end a countdown gives way to a word.
+  static const _soon = Duration(minutes: 10);
+
+  /// It names the day, not "today": a phone that saves its battery may show it
+  /// for longer than it was meant for.
+  static WidgetDutyNotice noticeAt(
+    DateTime now,
+    DutyRoster roster, {
+    DutyTiming timing = const DutyTiming(),
+  }) {
+    final card = cardAt(now, roster, timing: timing);
+    final shift = roster.shifts
+        .where((shift) => shift.end.isAfter(now))
+        .firstOrNull;
+    if (shift == null) {
+      return (
+        title: card.isEmpty ? card.title : '다음 근무 미정',
+        text: card.isEmpty ? card.detail : '근무표가 나왔으면 눌러서 넣어요',
+        label: '',
+        to: null,
+        type: null,
+      );
+    }
+    final isOn = !shift.start.isAfter(now);
+    // The way there comes first, once the card counts down to it.
+    final leaving = switch (card.to) {
+      final to? when to.isAfter(now) && to.isBefore(shift.start) => to,
+      _ => null,
+    };
+    final (to, label, soon) = switch (leaving) {
+      _ when isOn => (shift.end, '퇴근까지', '끝나요'),
+      final leaving? => (leaving, '출발까지', '나설 시간이에요'),
+      null => (shift.start, '시작까지', '시작해요'),
+    };
+    final left = to.difference(now);
+    final isFar = !isOn && left > const Duration(days: 1);
+    final name = shift.type.name;
+    final hours = DutyWords.hours(shift.type)!;
+    final leave = timing.leaveFor(shift);
+    return (
+      title: isOn ? '$name 근무 중' : '$name $hours',
+      text: isOn
+          ? hours
+          : [
+              '${shift.start.month}.${shift.start.day} '
+                  '${AppUtils.weekDay2Text(shift.start.weekday)}',
+              if (leave != null && leave.isAfter(now))
+                '${DutyWords.clockOf(leave)} 출발',
+            ].join(' · '),
+      label: isFar
+          ? ''
+          : left <= _soon
+          ? '곧 $soon'
+          : label,
+      to: isFar || left <= _soon ? null : to,
+      type: shift.type,
     );
   }
 

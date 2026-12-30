@@ -7,6 +7,7 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
@@ -18,6 +19,8 @@ import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
+import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 
 /// The roster widget as it will look at home, with the person's own duties.
@@ -153,7 +156,6 @@ class DutyWidgetPreview extends StatelessWidget {
     final month = DateTime.utc(today.year, today.month);
     final last = DateTime.utc(month.year, month.month + 1, 0);
     final hasDuties = _hasDuties(roster, month, last);
-    final duty = DutyColors.of(context);
     final weeks = Column(
       children: [
         for (final start in dutyWeeksOf(month))
@@ -180,27 +182,7 @@ class DutyWidgetPreview extends StatelessWidget {
           turns: true,
         ),
         const SizedBox(height: 6),
-        Row(
-          children: [
-            for (final (index, name) in '일월화수목금토'.split('').indexed)
-              Expanded(
-                child: Text(
-                  name,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: switch (index) {
-                      0 => duty.sunday,
-                      6 => duty.saturday,
-                      _ => context.colors.muted,
-                    },
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        _Weekdays(dutyWeeksOf(month).first),
         const SizedBox(height: 4),
         Expanded(child: hasDuties ? weeks : _empty(context, month, weeks)),
       ],
@@ -417,6 +399,230 @@ class _SkyPainter extends CustomPainter {
   bool shouldRepaint(_SkyPainter oldDelegate) => sky != oldDelegate.sky;
 }
 
+/// The next duty as it stays in the notification shade of an Android phone,
+/// with the person's own duties. It opens as it does there.
+class DutyNoticePreview extends StatefulWidget {
+  const DutyNoticePreview({
+    super.key,
+    required this.roster,
+    this.timing = const DutyTiming(),
+    this.now,
+  });
+
+  final DutyRoster roster;
+  final DutyTiming timing;
+
+  /// Now by Korea's wall clock.
+  final DateTime? now;
+
+  @override
+  State<DutyNoticePreview> createState() => _DutyNoticePreviewState();
+}
+
+class _DutyNoticePreviewState extends State<DutyNoticePreview> {
+  static const _icon = 30.0;
+  static const _gap = 12.0;
+
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = widget.now ?? DateTime.now().toUtc().seoulWallTime;
+    final today = AppUtils.calendarDay(now);
+    final roster = WidgetDuty.forHomeScreen(widget.roster);
+    final notice = WidgetDuty.noticeAt(now, roster, timing: widget.timing);
+    final opens = DutyWidgetPreview._hasDuties(
+      roster,
+      today,
+      DutyRoster.dayAfter(today, 6),
+    );
+    final isOpen = _isOpen && opens;
+    final card = HomeWidgetSurface(
+      width: DutyWidgetPreview._width,
+      height: null,
+      label: '알림 미리보기',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _head(context, notice, isOpen: opens ? isOpen : null),
+          AppAnimatedSize(
+            child: isOpen
+                ? Padding(
+                    padding: const EdgeInsets.only(left: _icon + _gap),
+                    child: _week(context, notice, roster, now, today),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+    if (!opens) return card;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        expanded: isOpen,
+        child: GestureDetector(
+          onTap: () => setState(() => _isOpen = !_isOpen),
+          child: card,
+        ),
+      ),
+    );
+  }
+
+  static TextStyle _style(Color color, double size, FontWeight weight) =>
+      TextStyle(
+        color: color,
+        fontSize: size,
+        fontWeight: weight,
+        height: 1.4,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  /// [isOpen] is null where there is nothing to open.
+  Widget _head(
+    BuildContext context,
+    WidgetDutyNotice notice, {
+    required bool? isOpen,
+  }) {
+    final colors = context.colors;
+    return Row(
+      children: [
+        Container(
+          width: _icon,
+          height: _icon,
+          padding: const EdgeInsets.all(8),
+          decoration: const BoxDecoration(
+            color: AppColors.main,
+            shape: BoxShape.circle,
+          ),
+          child: Image.asset(Assets.icons.logo.path, color: AppColors.white),
+        ),
+        const SizedBox(width: _gap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                notice.title,
+                style: _style(colors.text, 14, FontWeight.w700),
+              ),
+              Text(
+                notice.text,
+                style: _style(colors.secondaryText, 13, FontWeight.w500),
+              ),
+            ],
+          ),
+        ),
+        if (notice.type case final type?) ...[
+          const SizedBox(width: 8),
+          // The system keeps the picture it got, whatever its look.
+          Theme(data: AppTheme.light, child: DutyTile(type)),
+        ],
+        if (isOpen != null) ...[
+          const SizedBox(width: 10),
+          AnimatedRotation(
+            turns: isOpen ? .5 : 0,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: colors.mutedSurface,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: colors.text,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _week(
+    BuildContext context,
+    WidgetDutyNotice notice,
+    DutyRoster roster,
+    DateTime now,
+    DateTime today,
+  ) {
+    final color = context.colors.secondaryText;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (notice.label.isNotEmpty)
+          Text.rich(
+            TextSpan(
+              text: notice.label,
+              children: [
+                if (notice.to case final to?)
+                  TextSpan(
+                    text:
+                        ' ${[for (final (count, unit) in DutyWords.countdown(to.difference(now).inMinutes)) '$count$unit'].join(' ')}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+              ],
+            ),
+            style: _style(color, 13, FontWeight.w500),
+          ),
+        const SizedBox(height: 10),
+        _Weekdays(today),
+        const SizedBox(height: 1),
+        SizedBox(
+          height: 46,
+          child: _Week(
+            roster: roster,
+            start: today,
+            today: today,
+            isFaded: (_) => false,
+            under: null,
+            hidesNames: false,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The names of seven days, from [start] on.
+class _Weekdays extends StatelessWidget {
+  const _Weekdays(this.start);
+
+  final DateTime start;
+
+  @override
+  Widget build(BuildContext context) {
+    final duty = DutyColors.of(context);
+    return Row(
+      children: [
+        for (var index = 0; index < 7; index++)
+          if (DutyRoster.dayAfter(start, index).weekday case final weekday)
+            Expanded(
+              child: Text(
+                AppUtils.weekDay2Text(weekday),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: switch (weekday) {
+                    DateTime.sunday => duty.sunday,
+                    DateTime.saturday => duty.saturday,
+                    _ => context.colors.muted,
+                  },
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
 /// Seven days with their duties, days alike in one bar.
 class _Week extends StatelessWidget {
   const _Week({
@@ -433,7 +639,7 @@ class _Week extends StatelessWidget {
 
   final DutyRoster roster;
 
-  /// Its Sunday.
+  /// The first of its days.
   final DateTime start;
   final DateTime today;
   final bool Function(DateTime day) isFaded;

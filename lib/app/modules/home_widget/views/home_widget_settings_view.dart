@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/pinned_duty_card.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
@@ -34,6 +35,10 @@ class HomeWidgetSettingsView extends StatelessWidget {
       children: [
         if (service.hasDuties) ...[
           _DutyWidgetCard(service: service),
+          const SizedBox(height: 20),
+        ],
+        if (service.canPinDuty) ...[
+          PinnedDutyCard(service),
           const SizedBox(height: 20),
         ],
         if (service.hasFriends) ...[

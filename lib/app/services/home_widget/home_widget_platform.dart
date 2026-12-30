@@ -58,6 +58,9 @@ class HomeWidgetPlatform {
       !kIsWeb &&
       (_platform == TargetPlatform.iOS || _platform == TargetPlatform.android);
 
+  /// Whether something can stay among the phone's notifications.
+  bool get hasNotices => _platform == TargetPlatform.android;
+
   /// False if the phone could not keep it, as when it has no room left.
   Future<bool> saveSchedule(Map<String, Object?> schedule) =>
       _save('schedule', schedule);
@@ -142,6 +145,13 @@ class HomeWidgetPlatform {
             (kind: kind, size: '${value['size']}'),
     ];
   }
+
+  /// Whether the phone's settings keep the duty out of its notifications.
+  Future<bool> isNoticeBlocked() async =>
+      await _send<bool>('isNoticeBlocked') ?? false;
+
+  /// Opens the page of the phone's settings that lets it in.
+  Future<void> openNoticeSettings() => _send<void>('openNoticeSettings');
 
   /// Whether the app can ask the system to add a widget, as some Android
   /// launchers let it.
