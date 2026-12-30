@@ -95,10 +95,10 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 4),
-                  DutyMonthBar(
-                    today: today,
+                  DutySpanBar(
+                    title: '기록',
                     isYearly: isYearly,
-                    trailing: _SpanSwitch(
+                    span: _SpanSwitch(
                       isYearly: isYearly,
                       onChanged: (value) => _space.isYearly.value = value,
                     ),

@@ -5,18 +5,22 @@ import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The month the duty space is on, or its year, and the ways to another. It
-/// is the same on every page of the space.
+/// Goes [by] as many months from the one the duty space is on.
+void _step(BuildContext context, int by) {
+  final calendar = Get.find<CalendarViewController>();
+  calendar.showDay(
+    calendar.selectedDayIn(
+      DateUtils.addMonthsToMonthDate(calendar.currentDate, by),
+    ),
+    animate: !MediaQuery.disableAnimationsOf(context),
+  );
+}
+
+/// The month the duty space is on, and the ways to another.
 class DutyMonthBar extends StatelessWidget {
-  const DutyMonthBar({
-    super.key,
-    required this.today,
-    this.isYearly = false,
-    this.trailing,
-  });
+  const DutyMonthBar({super.key, required this.today, this.trailing});
 
   final DateTime today;
-  final bool isYearly;
   final Widget? trailing;
 
   @override
@@ -28,40 +32,26 @@ class DutyMonthBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
       child: Obx(() {
         final month = calendar.currentDate;
-        final hasToday = isYearly
-            ? month.year == today.year
-            : DateUtils.isSameMonth(month, today);
-        void step(int by) => calendar.showDay(
-          calendar.selectedDayIn(
-            DateUtils.addMonthsToMonthDate(month, isYearly ? by * 12 : by),
-          ),
-          animate: animate,
-        );
         return Row(
           children: [
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: isYearly
-                    ? Semantics(
-                        header: true,
-                        child: _Label('${month.year}년', null),
-                      )
-                    : Semantics(
-                        button: true,
-                        header: true,
-                        hint: '다른 달 보기',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: calendar.showDateSelectionBottomModal,
-                          child: _Label('${month.month}월', '${month.year}'),
-                        ),
-                      ),
+                child: Semantics(
+                  button: true,
+                  header: true,
+                  hint: '다른 달 보기',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: calendar.showDateSelectionBottomModal,
+                    child: _Label('${month.month}월', '${month.year}'),
+                  ),
+                ),
               ),
             ),
             // The arrows keep their place, for a finger that steps through
             // the months.
-            if (!hasToday)
+            if (!DateUtils.isSameMonth(month, today))
               TextButton(
                 onPressed: () => calendar.showToday(animate: animate),
                 style: TextButton.styleFrom(
@@ -77,21 +67,10 @@ class DutyMonthBar extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(
-                  isYearly ? '올해' : '오늘',
-                  semanticsLabel: isYearly ? '올해로' : '오늘이 있는 달로',
-                ),
+                child: const Text('오늘', semanticsLabel: '오늘이 있는 달로'),
               ),
-            _Arrow(
-              icon: Icons.chevron_left_rounded,
-              label: isYearly ? '이전 해' : '이전 달',
-              onTap: () => step(-1),
-            ),
-            _Arrow(
-              icon: Icons.chevron_right_rounded,
-              label: isYearly ? '다음 해' : '다음 달',
-              onTap: () => step(1),
-            ),
+            _Arrow.back(label: '이전 달', onTap: () => _step(context, -1)),
+            _Arrow.on(label: '다음 달', onTap: () => _step(context, 1)),
             if (trailing case final trailing?) ...[
               const SizedBox(width: 2),
               trailing,
@@ -103,13 +82,119 @@ class DutyMonthBar extends StatelessWidget {
   }
 }
 
+/// The head of a page about a month or its year: what the page is, how much
+/// of time it is about, and which.
+class DutySpanBar extends StatelessWidget {
+  const DutySpanBar({
+    super.key,
+    required this.title,
+    required this.isYearly,
+    required this.span,
+  });
+
+  final String title;
+  final bool isYearly;
+
+  /// Changes between a month and the year.
+  final Widget span;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final calendar = Get.find<CalendarViewController>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
+      // Which month goes below on a small phone or in large letters.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: colors.text,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.8,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                span,
+              ],
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Obx(() {
+              final month = calendar.currentDate;
+              final label = Text(
+                isYearly ? '${month.year}년' : '${month.year}년 ${month.month}월',
+                style: TextStyle(
+                  color: colors.secondaryText,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.3,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _Arrow.back(
+                    label: isYearly ? '이전 해' : '이전 달',
+                    width: 36,
+                    onTap: () => _step(context, isYearly ? -12 : -1),
+                  ),
+                  if (isYearly)
+                    label
+                  else
+                    Semantics(
+                      button: true,
+                      hint: '다른 달 보기',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: calendar.showDateSelectionBottomModal,
+                        child: ConstrainedBox(
+                          // The arrows stay where they are from month to
+                          // month.
+                          constraints: const BoxConstraints(
+                            minWidth: 86,
+                            minHeight: 44,
+                          ),
+                          child: Center(widthFactor: 1, child: label),
+                        ),
+                      ),
+                    ),
+                  _Arrow.on(
+                    label: isYearly ? '다음 해' : '다음 달',
+                    width: 36,
+                    onTap: () => _step(context, isYearly ? 12 : 1),
+                  ),
+                ],
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Label extends StatelessWidget {
   const _Label(this.text, this.year);
 
   final String text;
 
-  /// Smaller beside a month that can be changed.
-  final String? year;
+  /// Smaller beside it.
+  final String year;
 
   @override
   Widget build(BuildContext context) {
@@ -126,16 +211,15 @@ class _Label extends StatelessWidget {
               TextSpan(
                 text: text,
                 children: [
-                  if (year case final year?)
-                    TextSpan(
-                      text: ' $year',
-                      style: TextStyle(
-                        color: colors.muted,
-                        fontSize: isWide ? 17 : 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
-                      ),
+                  TextSpan(
+                    text: ' $year',
+                    style: TextStyle(
+                      color: colors.muted,
+                      fontSize: isWide ? 17 : 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
                     ),
+                  ),
                 ],
               ),
               style: TextStyle(
@@ -146,12 +230,11 @@ class _Label extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            if (year != null)
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 20,
-                color: colors.muted,
-              ),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: colors.muted,
+            ),
           ],
         ),
       ),
@@ -160,11 +243,15 @@ class _Label extends StatelessWidget {
 }
 
 class _Arrow extends StatelessWidget {
-  const _Arrow({required this.icon, required this.label, required this.onTap});
+  const _Arrow.back({required this.label, required this.onTap, this.width = 40})
+    : icon = Icons.chevron_left_rounded;
+  const _Arrow.on({required this.label, required this.onTap, this.width = 40})
+    : icon = Icons.chevron_right_rounded;
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final double width;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -176,7 +263,7 @@ class _Arrow extends StatelessWidget {
       onTap: onTap,
       radius: 22,
       child: SizedBox(
-        width: 40,
+        width: width,
         height: 44,
         child: Icon(icon, size: 24, color: context.colors.secondaryText),
       ),

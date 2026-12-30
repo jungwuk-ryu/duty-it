@@ -107,6 +107,7 @@ void main() {
             ),
             reason: reason,
           );
+          await tester.pumpWidget(const SizedBox());
           closeDutySpace();
         }
       }
