@@ -56,25 +56,31 @@ internal abstract class WidgetDrawing(protected val context: Context) {
     }
 
     /**
-     * A sentence in place of a widget's content: one with the app's mark, and one without for where
-     * there is less room.
+     * A sentence in place of a widget's content: with the app's mark, and without it for where there
+     * is less room. It is there for each of the [widths], as its words take fewer lines, and so less
+     * height, where it is wider.
      */
     protected fun notices(
-        from: String, header: String, title: String, text: String, link: String, width: Int = NARROW,
-    ): List<Layout> = listOf(false to false, true to false, true to true).map { (hasText, hasMark) ->
-        Layout(
-            width,
-            views(R.layout.widget_notice).apply {
-                header(header)
-                setViewVisibility(R.id.header, visible(hasText))
-                setViewVisibility(R.id.mark, visible(hasMark))
-                setTextViewText(R.id.title, whole(title))
-                setTextViewText(R.id.caption, whole(text))
-                setViewVisibility(R.id.caption, visible(hasText && text.isNotEmpty()))
-                opens(android.R.id.background, link, from)
-                setContentDescription(android.R.id.background, spoken(header, title, text))
-            },
-        )
+        from: String, header: String, title: String, text: String, link: String,
+        vararg widths: Int = intArrayOf(NARROW, REGULAR, BROAD),
+    ): List<Layout> = widths.flatMap { width ->
+        listOf(false to false, true to false, true to true).map { (hasText, hasMark) ->
+            val notice = notice(header, title, text, hasText, hasMark)
+            notice.opens(android.R.id.background, link, from)
+            Layout(width, notice)
+        }
+    }
+
+    private fun notice(
+        header: String, title: String, text: String, hasText: Boolean, hasMark: Boolean,
+    ): RemoteViews = views(R.layout.widget_notice).apply {
+        header(header)
+        setViewVisibility(R.id.header, visible(hasText))
+        setViewVisibility(R.id.mark, visible(hasMark))
+        setTextViewText(R.id.title, whole(title))
+        setTextViewText(R.id.caption, whole(text))
+        setViewVisibility(R.id.caption, visible(hasText && text.isNotEmpty()))
+        setContentDescription(android.R.id.background, spoken(header, title, text))
     }
 
     // Which layout fits.
@@ -142,9 +148,10 @@ internal abstract class WidgetDrawing(protected val context: Context) {
     companion object {
         private val IN_WORD = Regex("""(?<=\S)(?=[가-힣])|(?<=[가-힣])(?=\S)""")
 
-        /** Two cells of a narrow grid, two of most, and what rows need. */
+        /** Two cells of a narrow grid, two of most, three of these, and what rows need. */
         const val NARROW = 100
         const val REGULAR = 136
+        const val BROAD = 190
         const val WIDE = 240
         const val UNPLACED = 110
     }

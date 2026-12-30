@@ -31,7 +31,7 @@ internal class TogetherViews(context: Context) : WidgetDrawing(context) {
         return fitted(
             narrow + listOf(
                 Layout(REGULAR, words(R.layout.widget_together, face, balls)),
-                Layout(BESIDE, words(R.layout.widget_together_line, face, balls)),
+                Layout(BROAD, words(R.layout.widget_together_line, face, balls)),
                 Layout(WIDE, words(R.layout.widget_together_wide, face, balls)),
             ),
             options,
@@ -91,9 +91,6 @@ internal class TogetherViews(context: Context) : WidgetDrawing(context) {
     private companion object {
         const val SMALL = "together_small"
         const val HEADER = "같이 쉬는 날"
-
-        /** From here on two words fit beside the balls. */
-        const val BESIDE = 190
 
         // The drawing, in dp.
         const val WIDTH = 118f
