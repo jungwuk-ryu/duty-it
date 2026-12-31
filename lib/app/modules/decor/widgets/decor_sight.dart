@@ -49,6 +49,9 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   /// of the month.
   static const air = 16.0;
 
+  /// Enough for the title above it to be clear of that blur as well.
+  static const _titleAir = 40.0;
+
   @override
   void initState() {
     super.initState();
@@ -120,7 +123,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
           target = math.max(target, calendar.atFoot + 18);
         }
       case DecorTool.text when decor.writesTitle.value:
-        break;
+        target = calendar.atTop - _titleAir;
       case DecorTool.dDay:
         if (!countsOnCalendar) continue day;
         if (placeOf(decor.countKey) case final count?) {

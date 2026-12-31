@@ -16,6 +16,7 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tape_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/main/widgets/calendar_tray.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -265,6 +266,22 @@ void main() {
           matching: find.text('새해 준비'),
         ),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('has it stand clear of the bar', (tester) async {
+      await openDecorated();
+      await pump(tester, keyboard: 336);
+      await tap(tester, find.byType(MonthTitleTape));
+      final bar = DuitTopAppBarSliver.extentOf(
+        tester.element(find.byType(DutyCalendarView)),
+      );
+      final title = tester.getRect(find.byType(MonthTitleTape));
+      // The bar blurs what is right under it.
+      expect(title.top, greaterThanOrEqualTo(bar + 32));
+      expect(
+        title.bottom,
+        lessThan(tester.getRect(find.byType(DecorTray)).top),
       );
     });
 
