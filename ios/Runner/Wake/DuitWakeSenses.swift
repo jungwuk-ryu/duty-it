@@ -14,15 +14,15 @@ final class WakeSenses: NSObject {
   private let motion = CMMotionManager()
   private var timer: Timer?
   private var known: String?
-  fileprivate private(set) var session: AVCaptureSession?
+  private(set) var session: AVCaptureSession?
 
   /// What this phone has, and may use.
   var kinds: [String] {
     var kinds: [String] = []
-    let mayLook = ![.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video))
-    if mayLook, camera(.front) != nil { kinds.append("light") }
+    let mayLook = !DuitCamera.isRefused
+    if mayLook, DuitCamera.device(.front) != nil { kinds.append("light") }
     if motion.isAccelerometerAvailable { kinds.append("motion") }
-    if mayLook, camera(.back) != nil { kinds.append("code") }
+    if mayLook, DuitCamera.device(.back) != nil { kinds.append("code") }
     return kinds
   }
 
@@ -66,43 +66,28 @@ final class WakeSenses: NSObject {
     timer = nil
     if let session {
       self.session = nil
-      // It takes a while, and nobody waits for it.
-      Self.work.async { session.stopRunning() }
+      DuitCamera.stop(session)
     }
   }
 
   // MARK: Camera
 
-  private static let work = DispatchQueue(label: "com.dutyit.app.wake")
   private static let codes: Set<AVMetadataObject.ObjectType> = [
     .qr, .dataMatrix, .aztec, .pdf417, .code128, .code39, .code39Mod43, .code93, .codabar, .ean13,
     .ean8, .upce, .itf14, .interleaved2of5,
   ]
 
-  private func camera(_ side: AVCaptureDevice.Position) -> AVCaptureDevice? {
-    AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: side)
-  }
-
   private func openCamera(
     _ side: AVCaptureDevice.Position, output: AVCaptureOutput
   ) async -> AVCaptureDevice? {
-    guard let device = camera(side), await AVCaptureDevice.requestAccess(for: .video),
-      let input = try? AVCaptureDeviceInput(device: device)
-    else { return nil }
-    let session = AVCaptureSession()
-    guard session.canAddInput(input), session.canAddOutput(output) else { return nil }
-    session.addInput(input)
-    session.addOutput(output)
-    self.session = session
-    await withCheckedContinuation { done in
-      Self.work.async {
-        session.startRunning()
-        done.resume()
-      }
+    guard let (session, device) = await DuitCamera.session(side, output: output) else {
+      return nil
     }
+    self.session = session
+    await DuitCamera.start(session)
     // Turned off again while the camera was starting.
     guard self.session === session else {
-      Self.work.async { session.stopRunning() }
+      DuitCamera.stop(session)
       return nil
     }
     return device
@@ -155,32 +140,4 @@ extension AVCaptureDevice {
       log2(aperture * aperture / seconds) - log2(Double(iso) / 100) + Double(exposureTargetOffset)
     return 2.5 * exp2(exposure)
   }
-}
-
-/// What the camera on the back sees, for holding something before it.
-final class WakeCameraFactory: NSObject, FlutterPlatformViewFactory {
-  func create(
-    withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?
-  ) -> FlutterPlatformView {
-    MainActor.assumeIsolated { WakeCameraView(session: WakeSenses.shared.session) }
-  }
-}
-
-private final class WakeCameraView: NSObject, FlutterPlatformView {
-  private final class Preview: UIView {
-    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-  }
-
-  private let preview = Preview()
-
-  init(session: AVCaptureSession?) {
-    super.init()
-    preview.backgroundColor = .black
-    preview.isUserInteractionEnabled = false
-    let layer = preview.layer as? AVCaptureVideoPreviewLayer
-    layer?.videoGravity = .resizeAspectFill
-    layer?.session = session
-  }
-
-  func view() -> UIView { preview }
 }

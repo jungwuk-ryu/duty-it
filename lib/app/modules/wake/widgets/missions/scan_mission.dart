@@ -1,9 +1,9 @@
 import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/modules/wake/controllers/wake_session.dart';
-import 'package:duty_it/app/modules/wake/widgets/missions/code_camera.dart';
 import 'package:duty_it/app/modules/wake/widgets/missions/senses_phone.dart';
 import 'package:duty_it/app/modules/wake/widgets/wake_card.dart';
 import 'package:duty_it/app/services/wake/wake_phone.dart';
+import 'package:duty_it/app/widgets/code_camera.dart';
 import 'package:flutter/material.dart';
 
 /// Holds something before the camera that lies far from the bed.
@@ -70,7 +70,11 @@ class _ScanMissionState extends State<ScanMission> with SensesPhone {
       noteColor: _isOther && !isWon ? WakeColors.wrong : WakeColors.quiet,
       children: [
         const SizedBox(height: 14),
-        CodeCamera(isOpen: isSensing, isFound: isWon),
+        CodeCamera(
+          view: WakePhone.cameraView,
+          isOpen: isSensing,
+          isFound: isWon,
+        ),
         widget.aside,
       ],
     );

@@ -1,28 +1,41 @@
-import 'package:duty_it/app/modules/wake/widgets/wake_card.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// What the camera sees, with a frame to hold the code into.
 class CodeCamera extends StatelessWidget {
-  const CodeCamera({super.key, required this.isOpen, required this.isFound});
+  const CodeCamera({
+    super.key,
+    required this.view,
+    required this.isOpen,
+    required this.isFound,
+    this.height = 228,
+  });
 
+  /// The part of the phone whose camera it is.
+  final String view;
   final bool isOpen;
   final bool isFound;
+  final double height;
+
+  static const _right = Color(0xFF1FAF78);
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: SizedBox(
-        height: 228,
+        height: height,
         child: Stack(
           fit: StackFit.expand,
           children: [
             const ColoredBox(color: Color(0xFF2E2925)),
             if (isOpen && defaultTargetPlatform == TargetPlatform.iOS)
-              const UiKitView(viewType: 'com.dutyit.app/wake_camera'),
+              UiKitView(viewType: view),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 26),
+              padding: EdgeInsets.symmetric(
+                horizontal: 42,
+                vertical: height * 26 / 228,
+              ),
               child: CustomPaint(
                 painter: _CornersPainter(
                   isFound ? const Color(0xFF54E0A6) : Colors.white,
@@ -33,7 +46,7 @@ class CodeCamera extends StatelessWidget {
               const Center(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: WakeColors.right,
+                    color: _right,
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox.square(

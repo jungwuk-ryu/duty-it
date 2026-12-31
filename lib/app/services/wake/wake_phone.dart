@@ -12,6 +12,9 @@ class WakePhone {
 
   final MethodChannel _channel;
 
+  /// Shows what the camera sees while it looks for a code.
+  static const cameraView = 'com.dutyit.app/wake_camera';
+
   /// Something rings, or does not any more.
   VoidCallback? onChanged;
 

@@ -20,7 +20,8 @@ enum DuitWake {
 
   static func attach(to registrar: FlutterBaseRegistrar) {
     DuitWakeCourier.comeBack()
-    registrar.register(WakeCameraFactory(), withId: "com.dutyit.app/wake_camera")
+    registrar.register(
+      DuitCameraFactory { WakeSenses.shared.session }, withId: "com.dutyit.app/wake_camera")
     let channel = listen(on: registrar.messenger()) {
       isAppReady = true
       DuitWakeCourier.comeBack()

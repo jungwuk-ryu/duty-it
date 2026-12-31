@@ -4,10 +4,10 @@ import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
-import 'package:duty_it/app/modules/wake/widgets/missions/code_camera.dart';
 import 'package:duty_it/app/modules/wake/widgets/missions/senses_phone.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_phone.dart';
+import 'package:duty_it/app/widgets/code_camera.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -90,7 +90,11 @@ class _WakeThingSheetState extends State<WakeThingSheet> with SensesPhone {
             '폰 설정에서 듀잇의 카메라를 켜면 $label${KoreanParticle.object(label)} 등록할 수 있어요',
           )
         else
-          CodeCamera(isOpen: isSensing, isFound: isSeen),
+          CodeCamera(
+            view: WakePhone.cameraView,
+            isOpen: isSensing,
+            isFound: isSeen,
+          ),
         const SizedBox(height: 12),
       ],
     );
