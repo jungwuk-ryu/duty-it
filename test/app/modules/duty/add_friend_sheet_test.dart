@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/friends/friend.dart';
+import 'package:duty_it/app/core/friends/friend_invite.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
@@ -19,6 +20,7 @@ import 'package:get/get.dart';
 
 import '../../../helpers/code_phone.dart';
 import '../../../helpers/friend_space.dart';
+import '../../../helpers/sharing_phone.dart';
 import '../../../helpers/shown_text.dart';
 import '../../../helpers/ward_space.dart';
 
@@ -95,14 +97,14 @@ void main() {
       );
       // Nothing was opened that others would have to come to.
       expect(space.takeTold(), ['POST /v1/friend-links {"kind":"QR"}']);
-      // The website has no page for a link yet, and this phone cannot scan.
-      expect(find.text('링크 보내기'), findsNothing);
-      expect(find.text('QR 찍기'), findsNothing);
+      // This phone cannot scan.
+      expect(findText('QR 찍기'), findsNothing);
       expect(findTextContaining('‘QR 찍기’로 비추면'), findsOneWidget);
       expect(find.text('12:10까지 쓸 수 있어요'), findsOneWidget);
 
       await _tap(tester, find.text('나').last);
       expect(find.byType(MyNameSheet), findsOneWidget);
+      expect(findTextContaining('닉네임과 따로예요'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -168,9 +170,9 @@ void main() {
       for (final (way, sheet) in [
         ('코드 입력', FriendRoomSheet),
         ('여럿이 한꺼번에', FriendRoomSheet),
-        ('링크 보내기', SendLinkSheet),
+        ('카톡·문자 초대', SendLinkSheet),
       ]) {
-        await _tap(tester, find.text(way));
+        await _tap(tester, findText(way));
         expect(find.byType(sheet), findsOneWidget, reason: way);
         expect(find.byType(ConditionSheet), findsOneWidget);
         await _tap(tester, find.byTooltip('뒤로'));
@@ -194,7 +196,7 @@ void main() {
         },
       );
       await _open(tester);
-      await _tap(tester, find.text('QR 찍기'));
+      await _tap(tester, findText('QR 찍기'));
       return (space, phone);
     }
 
@@ -275,7 +277,7 @@ void main() {
       );
       final id = _gather(space, '하은');
       await _open(tester);
-      await _tap(tester, find.text('코드 입력'));
+      await _tap(tester, findText('코드 입력'));
       await tester.enterText(find.byType(TextField), '9999');
       await tester.pumpAndSettle();
       expect(findTextContaining('9999 코드가 없어요'), findsOneWidget);
@@ -299,6 +301,59 @@ void main() {
       await _tap(tester, find.text('함께에서 보기'));
       expect(space.service.book.value.groups, isEmpty);
       expect(space.duty.space.friends.scope.value, isNull);
+      await closeFriends(tester);
+    });
+
+    testWidgets('may be a whole message, which leads to who sent it', (
+      tester,
+    ) async {
+      final phone = SharingPhone(tester);
+      final space = await FriendSpace.open(
+        names: const [],
+        before: (space) =>
+            space.meet('하은').works('2026-12-08', 'D D D D D O O'),
+      );
+      final link = space.asks('하은', 'POST', '/v1/friend-links', {
+        'kind': 'ONE',
+      });
+      final token = Uri.parse((link! as Map)['url'] as String)
+          .pathSegments
+          .last;
+      final message = FriendInvite.messageFor(token, line: '하은님이 불러요');
+      await _open(tester);
+      await _tap(tester, findText('코드 입력'));
+      await _tap(tester, find.text('받은 메시지 붙여넣기'));
+      expect(findTextContaining('복사한 초대가 없어요'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Put into the field itself it is the same.
+      await tester.enterText(find.byType(TextField), message);
+      await tester.pumpAndSettle();
+      expect(find.text('하은님이 근무를 같이 보자고 해요'), findsOneWidget);
+      await _tap(tester, find.byTooltip('뒤로'));
+      expect(find.byType(TextField), findsOneWidget);
+
+      phone.copied.add(message);
+      await _tap(tester, find.text('받은 메시지 붙여넣기'));
+      await _tap(tester, find.text('친구 되기'));
+      expect(find.text('하은님과 친구가 됐어요'), findsOneWidget);
+      expect(space.server.areFriends(space.me, space.people['하은']!), isTrue);
+      await closeFriends(tester);
+    });
+
+    testWidgets('may be four digits among other words', (tester) async {
+      final phone = SharingPhone(tester);
+      final space = await FriendSpace.open(
+        names: const [],
+        before: (space) => space.meet('하은'),
+      );
+      final id = _gather(space, '하은');
+      phone.copied.add('코드 ${space.server.codeOf(id)}이야');
+      await _open(tester);
+      await _tap(tester, findText('코드 입력'));
+      await _tap(tester, find.text('받은 메시지 붙여넣기'));
+      expect(find.text('하은님과 친구 되기'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -337,7 +392,7 @@ void main() {
   group('several at once', () {
     Future<void> gather(WidgetTester tester) async {
       await _open(tester);
-      await _tap(tester, find.text('여럿이 한꺼번에'));
+      await _tap(tester, findText('여럿이 한꺼번에'));
     }
 
     testWidgets('become friends without a word about a room', (tester) async {
@@ -384,7 +439,7 @@ void main() {
 
       // Adding a friend starts afresh, whatever was open.
       expect(find.byType(QrView), findsOneWidget);
-      await _tap(tester, find.text('여럿이 한꺼번에'));
+      await _tap(tester, findText('여럿이 한꺼번에'));
       expect(space.service.room.room.value!.id, isNot(id));
       Navigator.of(tester.element(find.byType(ConditionSheet))).pop();
       await tester.pumpAndSettle();
@@ -498,7 +553,7 @@ void main() {
       await _open(tester);
       expect(find.text('별명입니다'), findsOneWidget);
       expect(find.text('바꾸기'), findsOneWidget);
-      await _tap(tester, find.text('여럿이 한꺼번에'));
+      await _tap(tester, findText('여럿이 한꺼번에'));
       await _tap(tester, find.text('이름 정하기'));
       await tester.enterText(find.byType(TextField), '김듀잇');
       await tester.pumpAndSettle();
@@ -567,21 +622,32 @@ void main() {
       textScale: 2,
       isDark: true,
     );
-    await space.service.links.leads('https://www.dutyit.net/f/x');
     final context = tester.element(find.byType(DutyFriendsView));
-    for (final way in AddFriendWay.values) {
-      if (way == AddFriendWay.gathering) continue;
+    Future<void> fits(AddFriendWay way, [String? yes]) async {
       unawaited(AddFriendSheet.show(context, way: way));
       await tester.pumpAndSettle();
-      if (way == AddFriendWay.gather) {
+      if (yes != null) {
         _come(space, '독고하늘이');
         await _wait(tester, 3);
-        await _tap(tester, find.text('1명과 친구 되기'));
+        await _tap(tester, find.text(yes));
       }
       expect(tester.takeException(), isNull, reason: way.name);
       Navigator.of(context).pop();
       await tester.pumpAndSettle();
     }
+
+    // As a message first, and as a link once there is a page.
+    await fits(AddFriendWay.message);
+    await space.service.links.leads('https://www.dutyit.net/f/x');
+    for (final way in [
+      AddFriendWay.mine,
+      AddFriendWay.scan,
+      AddFriendWay.code,
+      AddFriendWay.message,
+    ]) {
+      await fits(way);
+    }
+    await fits(AddFriendWay.gather, '1명과 친구 되기');
     await closeFriends(tester);
   });
 }

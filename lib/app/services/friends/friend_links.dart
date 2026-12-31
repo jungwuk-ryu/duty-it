@@ -126,6 +126,10 @@ class FriendLinks {
     return RequestFail(null);
   }
 
+  /// One to be put into the app itself, which needs no page.
+  Future<RequestResult<FriendLink>> createForApp(FriendLinkKind kind) =>
+      _api.createLink(kind);
+
   Future<void> close(FriendLink link) => _api.closeLink(link.id);
 
   // ---------- My roster without the app ----------

@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart'
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/scan_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/send_link_sheet.dart';
@@ -38,8 +39,11 @@ enum AddFriendWay {
   /// I scan theirs.
   scan,
 
-  /// I put in the digits on their screen.
+  /// I put in the digits on their screen, or the message they sent.
   code,
+
+  /// I found somebody by such a message.
+  received,
 
   /// Several come together at once.
   gather,
@@ -48,7 +52,7 @@ enum AddFriendWay {
   gathering,
 
   /// They are somewhere else.
-  link,
+  message,
 }
 
 /// Adds a friend. My code is in front for somebody who stands beside me, with
@@ -77,6 +81,9 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
 
   /// The one whose code I scanned.
   (String, int)? _made;
+
+  /// The invitation I put in.
+  String? _token;
 
   Set<int> get _friendIds => {
     for (final friend in _service.book.value.friends) friend.id,
@@ -165,8 +172,16 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
         _ => RoomEntrance.stay,
       },
       onBack: _startOver,
+      onInvite: (token) => setState(() {
+        _token = token;
+        _way = AddFriendWay.received;
+      }),
     ),
-    AddFriendWay.link => SendLinkSheet(onBack: _startOver),
+    AddFriendWay.received => ReceivedLinkSheet(
+      token: _token!,
+      onBack: () => _go(AddFriendWay.code),
+    ),
+    AddFriendWay.message => SendLinkSheet(onBack: _startOver),
   };
 
   /// Null while nobody has become a friend here.
@@ -230,9 +245,8 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
         _Ways([
           if (scans) (LineIcons.scan, 'QR 찍기', () => _go(AddFriendWay.scan)),
           (LineIcons.keys, '코드 입력', () => _go(AddFriendWay.code)),
+          (LineIcons.message, '카톡·문자 초대', () => _go(AddFriendWay.message)),
           (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
-          if (hasLinks)
-            (LineIcons.link, '링크 보내기', () => _go(AddFriendWay.link)),
         ]),
         _Colleagues(_service),
         const SizedBox(height: 14),
@@ -442,7 +456,11 @@ class _Way extends StatelessWidget {
         spacing: 7,
         children: [
           LineIcon(icon, color: colors.text, width: 1.9),
-          Text(label, textAlign: TextAlign.center),
+          Text(
+            AppUtils.keepWords(label),
+            semanticsLabel: label,
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );

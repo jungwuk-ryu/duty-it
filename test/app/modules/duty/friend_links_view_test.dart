@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/core/friends/friend_invite.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
@@ -41,7 +43,7 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 Future<void> _sendLink(BuildContext context) =>
-    AddFriendSheet.show(context, way: AddFriendWay.link);
+    AddFriendSheet.show(context, way: AddFriendWay.message);
 
 /// Has [name] make a link, and gives what stands at its end.
 String _tokenFrom(FriendSpace space, String name, String kind) {
@@ -121,8 +123,49 @@ void main() {
       await _open(tester, _sendLink);
       space.line.trouble = 0;
       await _tap(tester, find.text('링크 복사'));
-      expect(findText('링크를 만들지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
+      expect(findText('초대를 만들지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
       expect(phone.copied, isEmpty);
+      await closeFriends(tester);
+    });
+  });
+
+  group('a message while the website has no page', () {
+    testWidgets('has all that is needed in it', (tester) async {
+      final phone = SharingPhone(tester);
+      final space = await FriendSpace.open(before: (it) => it.meet('하은'));
+      await _open(tester, _sendLink);
+      expect(find.text('다른 일 하는 친구'), findsNothing);
+      expect(findTextContaining('보낼 때 만들어져요'), findsOneWidget);
+      space.takeTold();
+      await _tap(tester, find.text('보내기'));
+      await _tap(tester, find.text('메시지 복사'));
+      expect(space.takeTold(), [
+        'POST /v1/friend-links {"kind":"ONE"}',
+        'POST /v1/friend-links {"kind":"ONE"}',
+      ]);
+      final message = phone.shared.single;
+      expect(message, startsWith('나님이 근무를 같이 보자고 해요\n'));
+      // An address would lead to nothing.
+      expect(message, isNot(contains('http')));
+      expect(phone.copied.single, isNot(message));
+
+      final invite = FriendInvite.findIn(message)! as InviteLink;
+      space.asks('하은', 'POST', '/v1/friend-links/open/${invite.token}/accept');
+      expect(space.server.areFriends(space.me, space.people['하은']!), isTrue);
+      await closeFriends(tester);
+    });
+
+    testWidgets('becomes a link as soon as there is one', (tester) async {
+      final phone = SharingPhone(tester);
+      final space = await FriendSpace.open(pages: _all);
+      await _open(
+        tester,
+        (context) => AddFriendSheet.show(context, way: AddFriendWay.message),
+      );
+      expect(find.text('링크 복사'), findsOneWidget);
+      await _tap(tester, find.text('링크 복사'));
+      expect(phone.copied.single, startsWith('https://www.dutyit.net/f/'));
+      expect(space.service.links.isOpen.value, isTrue);
       await closeFriends(tester);
     });
   });
@@ -279,7 +322,7 @@ void main() {
       final space = await scene();
       final token = _tokenFrom(space, '하은', 'ONE');
       await _open(tester, (context) => ReceivedLinkSheet.show(context, 'none'));
-      expect(find.text('닫혔거나 없는 링크예요'), findsOneWidget);
+      expect(find.text('닫혔거나 없는 초대예요'), findsOneWidget);
       await _tap(tester, find.text('확인'));
 
       final made = space.server.answer(
@@ -292,13 +335,13 @@ void main() {
       final context = tester.element(find.byType(DutyFriendsView));
       unawaited(ReceivedLinkSheet.show(context, mine.pathSegments.last));
       await tester.pumpAndSettle();
-      expect(find.text('내가 만든 링크예요'), findsOneWidget);
+      expect(find.text('내가 만든 초대예요'), findsOneWidget);
       await _tap(tester, find.text('확인'));
 
       space.line.trouble = 0;
       unawaited(ReceivedLinkSheet.show(context, token));
       await tester.pumpAndSettle();
-      expect(find.text('링크를 열지 못했어요'), findsOneWidget);
+      expect(find.text('초대를 열지 못했어요'), findsOneWidget);
       space.line.trouble = null;
       await _tap(tester, find.text('다시 열기'));
       expect(find.text('하은님이 근무를 같이 보자고 해요'), findsOneWidget);
@@ -306,7 +349,7 @@ void main() {
       // Somebody else was faster.
       space.asks('김서연', 'POST', '/v1/friend-links/open/$token/accept');
       await _tap(tester, find.text('친구 되기'));
-      expect(find.text('닫혔거나 없는 링크예요'), findsOneWidget);
+      expect(find.text('닫혔거나 없는 초대예요'), findsOneWidget);
       await closeFriends(tester);
     });
 

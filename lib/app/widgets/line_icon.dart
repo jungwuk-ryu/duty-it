@@ -165,32 +165,21 @@ abstract final class LineIcons {
       ..relativeLineTo(16, 0);
   }();
 
-  static final link = () {
-    const bend = Radius.circular(4.5);
-    return Path()
-      ..moveTo(10, 14)
-      ..relativeArcToPoint(const Offset(6.4, 0), radius: bend, clockwise: false)
-      ..relativeLineTo(3, -3)
-      ..relativeArcToPoint(
-        const Offset(-6.4, -6.4),
-        radius: bend,
-        clockwise: false,
-      )
-      ..relativeLineTo(-1.1, 1.1)
-      ..moveTo(14, 10)
-      ..relativeArcToPoint(
-        const Offset(-6.4, 0),
-        radius: bend,
-        clockwise: false,
-      )
-      ..relativeLineTo(-3, 3)
-      ..relativeArcToPoint(
-        const Offset(6.4, 6.4),
-        radius: bend,
-        clockwise: false,
-      )
-      ..relativeLineTo(1.1, -1.1);
-  }();
+  /// Something said to somebody who is not here.
+  static final message = Path()
+    ..moveTo(6.5, 4.5)
+    ..relativeLineTo(11, 0)
+    ..arcToPoint(const Offset(20.5, 7.5), radius: const Radius.circular(3))
+    ..relativeLineTo(0, 6.5)
+    ..arcToPoint(const Offset(17.5, 17), radius: const Radius.circular(3))
+    ..relativeLineTo(-5.5, 0)
+    ..relativeLineTo(-4.5, 3.5)
+    ..relativeLineTo(0, -3.5)
+    ..relativeLineTo(-1, 0)
+    ..arcToPoint(const Offset(3.5, 14), radius: const Radius.circular(3))
+    ..relativeLineTo(0, -6.5)
+    ..arcToPoint(const Offset(6.5, 4.5), radius: const Radius.circular(3))
+    ..close();
 
   /// The keys for a code.
   static final keys = () {

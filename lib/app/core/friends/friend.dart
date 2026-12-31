@@ -281,6 +281,9 @@ class FriendLink {
   final FriendLinkKind kind;
   final String url;
 
+  /// What makes [url] this one.
+  String get token => Uri.parse(url).pathSegments.last;
+
   /// Whoever uses it until then is a friend at once. Later the one who made
   /// it is asked first.
   final DateTime instantUntil;

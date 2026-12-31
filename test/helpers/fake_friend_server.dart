@@ -785,7 +785,8 @@ class FakeFriendServer {
         .firstOrNull;
     final number = _next;
     final link =
-        known ?? _Link(number, me, kind! as String, 'linktoken$number', now());
+        known ??
+        _Link(number, me, kind! as String, _token('link', number), now());
     _links[link.id] = link;
     return {
       'id': link.id,
@@ -797,6 +798,10 @@ class FakeFriendServer {
       'expiresAt': isoTime(link.expiresAt),
     };
   }
+
+  /// As long as those of the real one.
+  static String _token(String of, int id) =>
+      '${of}token_${'$id'.padLeft(12, '0')}';
 
   _Link _openLink(int? me, String token) {
     final link = _links.values.where((link) => link.token == token).firstOrNull;
@@ -855,7 +860,7 @@ class FakeFriendServer {
       me,
       name,
       '${4800 + id % 1000}',
-      'roomtoken$id',
+      _token('room', id),
       now(),
     );
     if (body['groupId'] case final int group) {

@@ -19,15 +19,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// What somebody sent me, or whose code I scanned: who it is, what friends see
-/// of each other, and a button that makes us friends.
+/// What somebody sent me, as a link or as a message I put in, or whose code I
+/// scanned: who it is, what friends see of each other, and a button that makes
+/// us friends.
 class ReceivedLinkSheet extends StatefulWidget {
-  const ReceivedLinkSheet({super.key, required this.token});
+  const ReceivedLinkSheet({super.key, required this.token, this.onBack});
 
   static Future<void> show(BuildContext context, String token) =>
       ConditionSheet.show(context, (_) => ReceivedLinkSheet(token: token));
 
   final String token;
+
+  /// To where it was put in.
+  final VoidCallback? onBack;
 
   @override
   State<ReceivedLinkSheet> createState() => _ReceivedLinkSheetState();
@@ -132,36 +136,40 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
     // Read here: what is asked for changes with it.
     final asksName = _asksName;
     return switch (_opened) {
-      null => const ConditionSheet(
-        title: '친구가 보낸 링크',
+      null => ConditionSheet(
+        onBack: widget.onBack,
+        title: '친구가 보낸 초대',
         note: '누가 보냈는지 보고 있어요',
         applyLabel: '친구 되기',
         isBusy: true,
         onApply: _nothing,
-        children: [SizedBox(height: 4)],
+        children: const [SizedBox(height: 4)],
       ),
       RequestFail(:final response)
           when response?.statusCode == HttpStatus.notFound =>
         ConditionSheet(
-          title: '닫혔거나 없는 링크예요',
-          note: '한 사람이 열면 닫히는 링크도 있어요',
+          onBack: widget.onBack,
+          title: '닫혔거나 없는 초대예요',
+          note: '한 사람만 쓸 수 있는 초대도 있어요',
           applyLabel: '확인',
           onApply: _close,
           children: const [
-            RecordNote('친구에게 새 링크를 보내 달라고 해 주세요.', top: 0),
+            RecordNote('친구에게 새로 보내 달라고 해 주세요.', top: 0),
             SizedBox(height: 4),
           ],
         ),
       RequestFail() => ConditionSheet(
-        title: '링크를 열지 못했어요',
+        onBack: widget.onBack,
+        title: '초대를 열지 못했어요',
         note: '연결을 확인하고 다시 해 주세요',
         applyLabel: '다시 열기',
         onApply: () => unawaited(_open()),
         children: const [SizedBox(height: 4)],
       ),
       RequestSuccess(:final data) when data.isMine => ConditionSheet(
-        title: '내가 만든 링크예요',
-        note: '친구가 이 링크를 누르면 서로 친구가 돼요',
+        onBack: widget.onBack,
+        title: '내가 만든 초대예요',
+        note: '친구가 열면 서로 친구가 돼요',
         applyLabel: '확인',
         onApply: _close,
         children: const [SizedBox(height: 4)],
@@ -198,6 +206,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
     required bool isSignedIn,
     required bool asksName,
   }) => ConditionSheet(
+    onBack: widget.onBack,
     leading: FriendFace(name: link.ownerName),
     title: '${link.ownerName}님이 근무를 같이 보자고 해요',
     note: link.isInstant

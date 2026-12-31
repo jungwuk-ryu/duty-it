@@ -4,6 +4,7 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
+import 'package:duty_it/app/core/friends/friend_invite.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
@@ -20,8 +21,11 @@ import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// Sends a link to friends who are not here: one that makes friends of those
-/// who have the app, or one that shows the days off to anybody else.
+/// Sends something to friends who are not here: a link that makes friends of
+/// those who have the app, or one that shows the days off to anybody else.
+///
+/// While the website has no page for either, it is a message instead, which
+/// whoever gets it puts into the app.
 class SendLinkSheet extends StatefulWidget {
   const SendLinkSheet({super.key, required this.onBack});
 
@@ -37,6 +41,8 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
   final _store = Get.find<DutyStore>();
   final _now = Get.find<DutySpaceController>().readNow();
 
+  /// Whether a link leads anywhere.
+  bool get _hasPages => _service.links.isOpen.value;
   bool _showsDuties = true;
   bool _isForMany = false;
   bool _isBusy = false;
@@ -80,11 +86,14 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
     if (_isBusy) return;
     setState(() => _isBusy = true);
     if (_ready == null) {
-      final result = await _service.links.create(_kind);
+      final links = _service.links;
+      final result = _hasPages
+          ? await links.create(_kind)
+          : await links.createForApp(_kind);
       if (result is RequestSuccess<FriendLink>) _ready = result.data;
       if (result is RequestFail) {
         AppUtils.showSnackBar(
-          result.serverFail?.message ?? '링크를 만들지 못했어요. 잠시 뒤 다시 해 주세요',
+          result.serverFail?.message ?? '초대를 만들지 못했어요. 잠시 뒤 다시 해 주세요',
         );
       }
     }
@@ -100,48 +109,75 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
     final line = _showsDuties ? '$from 근무를 같이 보자고 해요' : '$from 쉬는 날을 보냈어요';
     return ConditionSheet(
       onBack: widget.onBack,
-      title: '링크 보내기',
-      note: _showsDuties ? '멀리 있어도 한 번 누르면 이어져요' : '앱이 없어도 바로 볼 수 있어요',
+      title: '카톡·문자 초대',
+      note: !_hasPages
+          ? '친구가 듀잇에 붙여 넣으면 이어져요'
+          : _showsDuties
+          ? '멀리 있어도 한 번 누르면 이어져요'
+          : '앱이 없어도 바로 볼 수 있어요',
       footer: TwoButtons(
-        quiet: '링크 복사',
+        quiet: _hasPages ? '링크 복사' : '메시지 복사',
         onQuiet: _isBusy
             ? null
-            : () => unawaited(_pass((link) => copyLink(link.url))),
+            : () => unawaited(
+                _pass(
+                  (link) => _hasPages
+                      ? copyLink(link.url)
+                      : copyText(
+                          FriendInvite.messageFor(link.token, line: line),
+                          noun: '메시지',
+                        ),
+                ),
+              ),
         main: '보내기',
         onMain: _isBusy
             ? null
-            : () =>
-                  unawaited(_pass((link) => sendLink(context, line, link.url))),
+            : () => unawaited(
+                _pass(
+                  (link) => _hasPages
+                      ? sendLink(context, line, link.url)
+                      : sendText(
+                          context,
+                          FriendInvite.messageFor(link.token, line: line),
+                          subject: line,
+                        ),
+                ),
+              ),
       ),
       children: [
-        AppSegmentedControl<bool>(
-          segments: const [
-            AppSegment(value: true, label: '간호사 친구'),
-            AppSegment(value: false, label: '다른 일 하는 친구'),
-          ],
-          selected: _showsDuties,
-          onSelected: (showsDuties) =>
-              _choose(() => _showsDuties = showsDuties),
-        ),
-        const SizedBox(height: 14),
-        _Preview(
-          line: line,
-          note: _showsDuties
-              ? '친구가 되면 같이 쉬는 날을 볼 수 있어요'
-              : '근무표를 몰라도 날짜로 알 수 있어요',
-          together: Together(
-            now: _now,
-            roster: _store.roster.value,
-            rosters: const {},
+        if (_hasPages) ...[
+          AppSegmentedControl<bool>(
+            segments: const [
+              AppSegment(value: true, label: '간호사 친구'),
+              AppSegment(value: false, label: '다른 일 하는 친구'),
+            ],
+            selected: _showsDuties,
+            onSelected: (showsDuties) =>
+                _choose(() => _showsDuties = showsDuties),
           ),
-          showsDuties: _showsDuties,
-        ),
+          const SizedBox(height: 14),
+        ],
+        if (!_hasPages)
+          _Message(FriendInvite.messageFor('보낼 때 만들어져요', line: line))
+        else
+          _Preview(
+            line: line,
+            note: _showsDuties
+                ? '친구가 되면 같이 쉬는 날을 볼 수 있어요'
+                : '근무표를 몰라도 날짜로 알 수 있어요',
+            together: Together(
+              now: _now,
+              roster: _store.roster.value,
+              rosters: const {},
+            ),
+            showsDuties: _showsDuties,
+          ),
         const SizedBox(height: 10),
         SettingsCard(
           child: SettingsToggleTile(
             icon: Icons.groups_outlined,
             title: '여러 명에게 보내기',
-            subtitle: _isForMany ? '7일 동안 열려 있어요' : '지금은 한 사람만 열 수 있어요',
+            subtitle: _isForMany ? '7일 동안 열려 있어요' : '지금은 한 사람만 쓸 수 있어요',
             checked: _isForMany,
             onToggle: () async => _choose(() => _isForMany = !_isForMany),
           ),
@@ -153,13 +189,49 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
           FriendLinkKind.daysOffOne ||
           FriendLinkKind.daysOffMany => '근무 글자 대신 쉬는 날만 보여요.',
           _ =>
-            '받은 사람이 ‘친구 되기’를 누르면 바로 이어져요. '
-                '내 근무는 친구가 된 뒤에만 보여요.',
+            _hasPages
+                ? '7일 동안 쓸 수 있어요. 내 근무는 친구가 된 뒤에만 보여요.'
+                : '내 근무는 친구가 된 뒤에만 보여요.',
         }, top: 14),
         const SizedBox(height: 4),
       ],
     );
   });
+}
+
+/// What is going to stand in the chat.
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    const corner = Radius.circular(20);
+    return Semantics(
+      container: true,
+      label: '받는 사람에게 보이는 메시지',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+        decoration: BoxDecoration(
+          color: colors.mutedSurface,
+          borderRadius: const BorderRadius.only(
+            topLeft: corner,
+            topRight: corner,
+            bottomLeft: corner,
+            // Where it comes out of me.
+            bottomRight: Radius.circular(5),
+          ),
+        ),
+        child: Text(
+          AppUtils.keepWords(text),
+          semanticsLabel: text,
+          style: TextStyle(color: colors.text, fontSize: 14.5, height: 1.5),
+        ),
+      ),
+    );
+  }
 }
 
 /// What they will see, before it is on its way.

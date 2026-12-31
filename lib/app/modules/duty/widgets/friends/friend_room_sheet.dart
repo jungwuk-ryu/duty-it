@@ -5,6 +5,8 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
+import 'package:duty_it/app/core/friends/friend_invite.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/while_shown.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
@@ -54,6 +56,7 @@ class FriendRoomSheet extends StatefulWidget {
     this.group,
     this.name,
     this.onBack,
+    this.onInvite,
   });
 
   /// Has others come to me: into [group], or into a new one, which is called
@@ -81,6 +84,9 @@ class FriendRoomSheet extends StatefulWidget {
 
   /// To the other ways to add a friend.
   final VoidCallback? onBack;
+
+  /// What was put in is no digits but an invitation, by its token.
+  final ValueChanged<String>? onInvite;
 
   @override
   State<FriendRoomSheet> createState() => _FriendRoomSheetState();
@@ -261,6 +267,33 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
 
   bool get _hasCode => _code.text.length == 4;
 
+  /// A message somebody sent, with whatever else is in it.
+  void _onInvite(AppLink link) {
+    if (!mounted) return;
+    switch (link) {
+      case InviteLink(:final token):
+        widget.onInvite?.call(token);
+      case RoomLink(:final token):
+        _code.clear();
+        unawaited(_find(() => _service.api.openRoomLink(token)));
+      case _:
+        break;
+    }
+  }
+
+  static final _digits = RegExp(r'(?<!\d)\d{4}(?!\d)');
+
+  Future<void> _paste() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!mounted) return;
+    if (FriendInvite.findIn(text) case final link?) return _onInvite(link);
+    if (_digits.firstMatch(text)?[0] case final code?) {
+      _code.text = code;
+      return;
+    }
+    AppUtils.showSnackBar('복사한 초대가 없어요. 카톡에서 메시지를 복사해 주세요');
+  }
+
   void _findByCode() {
     final code = _code.text;
     unawaited(_find(() => _service.api.findRoom(code), code: code));
@@ -271,7 +304,10 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
     String? code,
   }) async {
     if (!mounted) return;
-    setState(() => _isBusy = true);
+    setState(() {
+      _isBusy = true;
+      _problem = null;
+    });
     final result = await ask();
     if (!mounted) return;
     setState(() {
@@ -461,7 +497,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
             length: 4,
             hint: '0000',
             keyboardType: TextInputType.number,
-            formatter: FilteringTextInputFormatter.digitsOnly,
+            formatter: _DigitsOrInvite(_onInvite),
           ),
         if (_problem case final problem?)
           Semantics(
@@ -471,6 +507,15 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
         if (found != null) ...[
           if (!hasLink) const SizedBox(height: 14),
           _Found(found),
+        ] else if (!hasLink) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: DutyCardButton(
+              icon: Icons.content_paste_rounded,
+              label: '받은 메시지 붙여넣기',
+              onTap: () => unawaited(_paste()),
+            ),
+          ),
         ],
         const SizedBox(height: 4),
       ],
@@ -609,4 +654,27 @@ class _Found extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Lets digits through, and keeps a message that was put in for [onInvite].
+class _DigitsOrInvite extends TextInputFormatter {
+  const _DigitsOrInvite(this.onInvite);
+
+  final ValueChanged<AppLink> onInvite;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (FriendInvite.findIn(newValue.text) case final link?) {
+      // Not while the field is changing.
+      scheduleMicrotask(() => onInvite(link));
+      return oldValue;
+    }
+    return FilteringTextInputFormatter.digitsOnly.formatEditUpdate(
+      oldValue,
+      newValue,
+    );
+  }
 }

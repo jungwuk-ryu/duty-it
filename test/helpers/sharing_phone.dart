@@ -30,6 +30,9 @@ class SharingPhone {
         if (call.method == 'Clipboard.setData') {
           copied.add((call.arguments as Map)['text'] as String);
         }
+        if (call.method == 'Clipboard.getData') {
+          return copied.isEmpty ? null : {'text': copied.last};
+        }
         return null;
       });
     addTearDown(() {

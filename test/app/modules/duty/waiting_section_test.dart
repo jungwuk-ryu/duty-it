@@ -152,7 +152,7 @@ void main() {
           id = room['id'] as int;
         },
       );
-      await _tap(tester, find.text('코드 입력'));
+      await _tap(tester, findText('코드 입력'));
       expect(space.line.asked, isEmpty);
       await tester.enterText(find.byType(TextField), space.server.codeOf(id));
       await tester.pumpAndSettle();
