@@ -212,8 +212,12 @@ void main() {
   });
 
   testWidgets('goes by the name the phone has for it', (tester) async {
-    phone.has = UnlockWay.screen;
+    phone.has = UnlockWay.finger;
     await open(tester, const DutyRecordsView());
+    expect(findText('지문으로 열려요'), findsOneWidget);
+    // The finger was taken off the phone meanwhile.
+    phone.has = UnlockWay.screen;
+    await leaveFor(tester, const Duration(minutes: 2));
     expect(findText('화면 잠금으로 열려요'), findsOneWidget);
   });
 }

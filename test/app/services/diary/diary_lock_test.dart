@@ -190,6 +190,8 @@ void main() {
     expect(await const PhoneLock().way(), isNull);
     for (final (told, way) in const [
       ('face', UnlockWay.face),
+      ('finger', UnlockWay.finger),
+      ('biometric', UnlockWay.biometric),
       ('screen', UnlockWay.screen),
       ('something new', null),
       (null, null),

@@ -2,6 +2,8 @@ package com.dutyit.app
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
@@ -21,8 +23,7 @@ internal class LockBridge(private val activity: Activity) : MethodChannel.Method
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            // A finger, a face, a pattern or a number: which of them, the owner decides when asked.
-            "way" -> result.success(if (keyguard.isDeviceSecure) "screen" else null)
+            "way" -> result.success(way)
             "unlock" -> unlock(call.arguments() ?: "", result)
             "stayOutOfRecents" -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -32,6 +33,36 @@ internal class LockBridge(private val activity: Activity) : MethodChannel.Method
             }
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * What owners are asked for first. A pattern or a number does as well at any time. Null on a
+     * phone without a lock.
+     */
+    private val way: String?
+        get() {
+            if (!keyguard.isDeviceSecure) return null
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !knowsOwner()) return "screen"
+            val phone = activity.packageManager
+            val onlyFinger =
+                phone.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) &&
+                    !phone.hasSystemFeature(PackageManager.FEATURE_FACE) &&
+                    !phone.hasSystemFeature(PackageManager.FEATURE_IRIS)
+            return if (onlyFinger) "finger" else "biometric"
+        }
+
+    /** Whether the owner has enrolled a finger or a face that apps may ask for. */
+    @Suppress("DEPRECATION")
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun knowsOwner(): Boolean {
+        val biometrics = activity.getSystemService(BiometricManager::class.java) ?: return false
+        val answer =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                biometrics.canAuthenticate(Authenticators.BIOMETRIC_WEAK)
+            } else {
+                biometrics.canAuthenticate()
+            }
+        return answer == BiometricManager.BIOMETRIC_SUCCESS
     }
 
     private fun unlock(title: String, result: MethodChannel.Result) {

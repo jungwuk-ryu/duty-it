@@ -7,7 +7,13 @@ enum UnlockWay {
   optic('Optic ID', 'Optic ID로'),
   passcode('기기 암호', '기기 암호로'),
 
-  /// Android has a finger, a face, a pattern and a number behind one name.
+  /// Android phones with a finger enrolled, which know no face.
+  finger('지문', '지문으로'),
+
+  /// Android does not say whether it is going to look for a finger or a face.
+  biometric('생체 인식', '생체 인식으로'),
+
+  /// A pattern or a number, on Android.
   screen('화면 잠금', '화면 잠금으로');
 
   const UnlockWay(this.label, this.by);
