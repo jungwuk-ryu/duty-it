@@ -183,6 +183,84 @@ void main() {
     });
   });
 
+  group('my digits', () {
+    Future<void> digits(WidgetTester tester) async {
+      await _open(tester);
+      await _tap(tester, find.text('내 코드'));
+    }
+
+    testWidgets('are for one friend, whom I say yes to', (tester) async {
+      final space = await FriendSpace.open(names: const []);
+      await digits(tester);
+      final room = space.service.room.room.value!;
+      expect(find.text(room.code), findsOneWidget);
+      expect(find.byType(QrView), findsNothing);
+      expect(find.text('12:10까지 쓸 수 있어요'), findsOneWidget);
+      // Every other way stays where it was.
+      expect(findText('여럿이 한꺼번에'), findsOneWidget);
+
+      _come(space, '하은');
+      await _wait(tester, 3);
+      expect(find.text('하은님이 들어왔어요'), findsOneWidget);
+      await _tap(tester, find.text('하은님과 친구 되기'));
+      expect(find.text('하은님과 친구가 됐어요'), findsOneWidget);
+      await _tap(tester, find.text('더 추가하기'));
+      expect(find.byType(QrView), findsOneWidget);
+      expect(space.service.book.value.friends.single.name, '하은');
+      // Two alone are no group.
+      expect(space.service.book.value.groups, isEmpty);
+      await closeFriends(tester);
+    });
+
+    testWidgets('go on when it was somebody I do not know', (tester) async {
+      final space = await FriendSpace.open(names: const []);
+      await digits(tester);
+      final code = space.service.room.room.value!.code;
+      _come(space, '하은');
+      await _wait(tester, 3);
+      await _tap(tester, find.byTooltip('하은님 내보내기'));
+      expect(find.text(code), findsOneWidget);
+      expect(space.server.areFriends(space.me, space.people['하은']!), isFalse);
+      await closeFriends(tester);
+    });
+
+    testWidgets('are over once I show my QR code again', (tester) async {
+      final space = await FriendSpace.open(names: const []);
+      await digits(tester);
+      final id = space.service.room.room.value!.id;
+      await _tap(tester, find.text('내 QR'));
+      expect(find.byType(QrView), findsOneWidget);
+      expect(space.service.room.room.value, isNull);
+      expect(space.line.told.last, startsWith('DELETE /v1/friend-rooms/$id/'));
+      await closeFriends(tester);
+    });
+
+    testWidgets('are renewed when their time is over', (tester) async {
+      final space = await FriendSpace.open(names: const []);
+      await digits(tester);
+      final before = space.service.room.room.value!;
+      space.duty.now = space.duty.now.add(const Duration(minutes: 11));
+      await _wait(tester, 3);
+      final after = space.service.room.room.value!;
+      expect(after.id, isNot(before.id));
+      expect(find.text(after.code), findsOneWidget);
+      expect(find.text('12:21까지 쓸 수 있어요'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('say so when there are none', (tester) async {
+      final space = await FriendSpace.open(names: const []);
+      await _open(tester);
+      space.line.trouble = 0;
+      await _tap(tester, find.text('내 코드'));
+      expect(findTextContaining('연결하지 못했어요'), findsOneWidget);
+      space.line.trouble = null;
+      await _tap(tester, find.text('다시 하기'));
+      expect(find.text(space.service.room.room.value!.code), findsOneWidget);
+      await closeFriends(tester);
+    });
+  });
+
   group('scanning', () {
     Future<(FriendSpace, CodePhone)> scene(
       WidgetTester tester, {
@@ -507,7 +585,7 @@ void main() {
       space.duty.now = space.duty.now.add(const Duration(minutes: 11));
       await _wait(tester, 3);
       expect(find.text('10분이 지났어요'), findsOneWidget);
-      await _tap(tester, find.text('다시 모으기'));
+      await _tap(tester, find.text('새 코드 받기'));
       expect(find.text('친구를 기다리고 있어요'), findsOneWidget);
       await closeFriends(tester);
     });
@@ -641,6 +719,7 @@ void main() {
     await space.service.links.leads('https://www.dutyit.net/f/x');
     for (final way in [
       AddFriendWay.mine,
+      AddFriendWay.digits,
       AddFriendWay.scan,
       AddFriendWay.code,
       AddFriendWay.message,

@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/friend_invite.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/core/utils/while_shown.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
@@ -18,6 +19,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/gathered_faces.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/my_code.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/way_in.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
@@ -33,6 +35,9 @@ import 'package:get/get.dart';
 const newColleagues = '입사 동기';
 
 enum RoomEntrance {
+  /// Has one friend come to me, by the digits I tell them.
+  alone,
+
   /// Has others come to me.
   gather,
 
@@ -55,6 +60,8 @@ class FriendRoomSheet extends StatefulWidget {
     this.token,
     this.group,
     this.name,
+    this.above = const [],
+    this.below = const [],
     this.onBack,
     this.onInvite,
   });
@@ -81,6 +88,10 @@ class FriendRoomSheet extends StatefulWidget {
   final String? token;
   final FriendGroup? group;
   final String? name;
+
+  /// What stands around my digits while nobody came.
+  final List<Widget> above;
+  final List<Widget> below;
 
   /// To the other ways to add a friend.
   final VoidCallback? onBack;
@@ -109,10 +120,11 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
   /// I had others come already, and some did.
   bool get _hasMine {
     final room = _visit.room.value;
-    return _entrance == RoomEntrance.gather &&
+    return _isGathering &&
         room != null &&
         _visit.isOpen &&
         room.isHosting &&
+        room.others.isNotEmpty &&
         room.name == _name;
   }
 
@@ -395,17 +407,77 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
   Widget build(BuildContext context) => Obx(() {
     final room = _visit.room.value;
     final isSignedIn = _service.isSignedIn.value;
+    final isAlone = _entrance == RoomEntrance.alone;
     if (!_isIn) {
-      return _isGathering ? _gathering(null, isSignedIn) : _coming(isSignedIn);
+      return isAlone
+          ? _mine(null)
+          : _isGathering
+          ? _gathering(null, isSignedIn)
+          : _coming(isSignedIn);
     }
     return switch (room?.status) {
+      FriendRoomStatus.open when isAlone && room!.isHosting =>
+        room.others.isEmpty ? _mine(room) : _came(room),
       FriendRoomStatus.open when !room!.isHosting => _waiting(room),
       FriendRoomStatus.open => _gathering(room, isSignedIn),
       FriendRoomStatus.completed => _done(room!),
-      _ when room != null && _isStale(room) => _gathering(null, isSignedIn),
+      _ when room != null && _isStale(room) =>
+        isAlone ? _mine(null) : _gathering(null, isSignedIn),
       _ => _over(room),
     };
   });
+
+  /// [room] is null until there are digits.
+  Widget _mine(FriendRoom? room) => ConditionSheet(
+    title: '친구 추가',
+    children: [
+      ...widget.above,
+      if (_problem case final problem?) ...[
+        Semantics(liveRegion: true, child: RecordNote(problem, top: 0)),
+        const SizedBox(height: 10),
+        Center(
+          child: DutyCardButton(
+            icon: Icons.refresh_rounded,
+            label: '다시 하기',
+            onTap: () => unawaited(_open()),
+          ),
+        ),
+      ] else
+        MyCode.digits(
+          digits: room?.code,
+          me: _service.profile.value,
+          note: '친구가 듀잇에서 ‘코드 입력’에 넣으면 돼요',
+          until: room?.expiresAt,
+        ),
+      ...widget.below,
+    ],
+  );
+
+  /// Digits are few enough to be put in by mistake, so I say who it is.
+  Widget _came(FriendRoom room) {
+    final others = room.others;
+    final who = others.length == 1
+        ? '${others.single.name}님'
+        : '${others.length}명';
+    return ConditionSheet(
+      onBack: widget.onBack,
+      title: '$who${KoreanParticle.subject(who)} 들어왔어요',
+      note: '아는 친구가 맞으면 눌러 주세요',
+      isBusy: _isBusy,
+      applyLabel: '$who${KoreanParticle.and(who)} 친구 되기',
+      onApply: () => unawaited(_complete(room)),
+      children: [
+        CodeGround(
+          child: GatheredFaces(
+            members: room.members,
+            asksMyName: _asksMyName,
+            onRemove: (member) => unawaited(_remove(member)),
+          ),
+        ),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
 
   /// [room] is null until there is a code.
   Widget _gathering(FriendRoom? room, bool isSignedIn) {
@@ -441,9 +513,11 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
           CodeGround(
             child: Column(
               children: [
-                _Digits(room?.code),
+                CodeDigits(room?.code),
                 const SizedBox(height: 12),
-                CodeCard(url: room?.url, label: '친구들이 찍을 QR', size: 140),
+                CodeCard(
+                  child: CardQr(room?.url, label: '친구들이 찍을 QR', size: 140),
+                ),
                 if (room != null)
                   RecordNote(
                     '${DutyWords.clockOf(room.expiresAt)}까지 쓸 수 있어요',
@@ -567,9 +641,9 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
     return ConditionSheet(
       onBack: widget.onBack,
       title: isMine ? '10분이 지났어요' : '지금은 이어지지 않아요',
-      note: isMine ? '친구들이 한 번 더 들어와야 해요' : '친구에게 다시 불러 달라고 해 주세요',
+      note: isMine ? '친구가 한 번 더 들어와야 해요' : '친구에게 다시 불러 달라고 해 주세요',
       applyLabel: isMine
-          ? '다시 모으기'
+          ? '새 코드 받기'
           : hasLink
           ? '확인'
           : '코드 입력하기',
@@ -585,49 +659,6 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
         });
       },
       children: const [SizedBox(height: 4)],
-    );
-  }
-}
-
-/// The code for those who are too far away to scan it.
-class _Digits extends StatelessWidget {
-  const _Digits(this.code);
-
-  final String? code;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Semantics(
-      container: true,
-      label: code == null ? '코드를 준비하고 있어요' : '코드 ${code!.split('').join(' ')}',
-      excludeSemantics: true,
-      child: Column(
-        children: [
-          Text(
-            '코드',
-            style: TextStyle(
-              color: colors.secondaryText,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              height: 1.4,
-            ),
-          ),
-          FittedBox(
-            child: Text(
-              code ?? '····',
-              style: TextStyle(
-                color: code == null ? colors.disabled : colors.text,
-                fontSize: 58,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 5,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                height: 1.15,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

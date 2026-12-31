@@ -2,17 +2,15 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/while_shown.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/code_ground.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/my_code.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/scan_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
@@ -22,9 +20,9 @@ import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/code_reader.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/line_icon.dart';
-import 'package:duty_it/app/widgets/qr_view.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +33,9 @@ import 'package:get/get.dart';
 enum AddFriendWay {
   /// They scan my code, which is in front from the start.
   mine,
+
+  /// They put in my digits, where nothing can be scanned.
+  digits,
 
   /// I scan theirs.
   scan,
@@ -161,28 +162,37 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
             onFriend: (name, id) => setState(() => _made = (name, id)),
           ),
     ),
-    // Each has its own state, however alike they are.
-    AddFriendWay.code ||
-    AddFriendWay.gather ||
-    AddFriendWay.gathering => FriendRoomSheet(
-      key: ValueKey(_way),
-      entrance: switch (_way) {
-        AddFriendWay.code => RoomEntrance.code,
-        AddFriendWay.gather => RoomEntrance.gather,
-        _ => RoomEntrance.stay,
-      },
-      onBack: _startOver,
-      onInvite: (token) => setState(() {
-        _token = token;
-        _way = AddFriendWay.received;
-      }),
+    AddFriendWay.digits => Obx(
+      () => _service.isSignedIn.value
+          ? _room(RoomEntrance.alone, above: _above(), below: _below())
+          : _mine(),
     ),
+    AddFriendWay.code => _room(RoomEntrance.code),
+    AddFriendWay.gather => _room(RoomEntrance.gather),
+    AddFriendWay.gathering => _room(RoomEntrance.stay),
     AddFriendWay.received => ReceivedLinkSheet(
       token: _token!,
       onBack: () => _go(AddFriendWay.code),
     ),
     AddFriendWay.message => SendLinkSheet(onBack: _startOver),
   };
+
+  /// Each has its own state, however alike they are.
+  Widget _room(
+    RoomEntrance entrance, {
+    List<Widget> above = const [],
+    List<Widget> below = const [],
+  }) => FriendRoomSheet(
+    key: ValueKey(entrance),
+    entrance: entrance,
+    above: above,
+    below: below,
+    onBack: _startOver,
+    onInvite: (token) => setState(() {
+      _token = token;
+      _way = AddFriendWay.received;
+    }),
+  );
 
   /// Null while nobody has become a friend here.
   Widget? _madeNow() {
@@ -211,185 +221,84 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
       );
     }
     final links = _service.links;
-    final hasLinks = links.isOpen.value;
     final code = links.code.value;
-    final scans = CodeReader.isOffered;
-    final room = _service.room.room.value;
     return ConditionSheet(
       title: '친구 추가',
-      note: scans ? '내 QR을 보여 주거나 친구의 QR을 찍어요' : '친구에게 이 QR을 보여 주세요',
       children: [
-        _MyCode(
+        ..._above(),
+        MyCode.qr(
           url: code?.url,
           me: _service.profile.value,
           // Only a page on the web lets the phone's own camera lead here.
-          note: hasLinks
+          note: links.isOpen.value
               ? '친구가 카메라로 비추면 바로 친구가 돼요'
               : '친구가 듀잇에서 ‘QR 찍기’로 비추면 친구가 돼요',
           until: code?.instantUntil,
         ),
-        const SizedBox(height: 10),
-        if (room != null && _isTogether(room)) ...[
-          SettingsCard(
-            child: SettingsTile(
-              icon: Icons.group_outlined,
-              title: room.isHosting
-                  ? '친구 ${room.others.length}명이 들어와 있어요'
-                  : '${room.host?.name ?? '친구'}님을 기다리고 있어요',
-              trailing: const SettingsChevron(),
-              onTap: () => _go(AddFriendWay.gathering),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        _Ways([
-          if (scans) (LineIcons.scan, 'QR 찍기', () => _go(AddFriendWay.scan)),
-          (LineIcons.keys, '코드 입력', () => _go(AddFriendWay.code)),
-          (LineIcons.message, '카톡·문자 초대', () => _go(AddFriendWay.message)),
-          (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
-        ]),
-        _Colleagues(_service),
-        const SizedBox(height: 14),
-        Text(
-          AppUtils.keepWords('친구에게는 근무와 쉬는 날만 보여요'),
-          semanticsLabel: '친구에게는 근무와 쉬는 날만 보여요',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: context.colors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 8),
+        ..._below(),
       ],
     );
+  }
+
+  /// What my code is to be. It stands over it either way.
+  List<Widget> _above() => [
+    AppSegmentedControl<AddFriendWay>(
+      segments: const [
+        AppSegment(value: AddFriendWay.mine, label: '내 QR'),
+        AppSegment(value: AddFriendWay.digits, label: '내 코드'),
+      ],
+      selected: _way,
+      onSelected: (way) =>
+          way == AddFriendWay.mine ? _startOver() : _go(AddFriendWay.digits),
+    ),
+    const SizedBox(height: 12),
+  ];
+
+  /// Every other way, under my code.
+  List<Widget> _below() {
+    final room = _service.room.room.value;
+    return [
+      const SizedBox(height: 10),
+      if (room != null && _isTogether(room)) ...[
+        SettingsCard(
+          child: SettingsTile(
+            icon: Icons.group_outlined,
+            title: room.isHosting
+                ? '친구 ${room.others.length}명이 들어와 있어요'
+                : '${room.host?.name ?? '친구'}님을 기다리고 있어요',
+            trailing: const SettingsChevron(),
+            onTap: () => _go(AddFriendWay.gathering),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+      _Ways([
+        if (CodeReader.isOffered)
+          (LineIcons.scan, 'QR 찍기', () => _go(AddFriendWay.scan)),
+        (LineIcons.keys, '코드 입력', () => _go(AddFriendWay.code)),
+        (LineIcons.message, '카톡·문자 초대', () => _go(AddFriendWay.message)),
+        (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
+      ]),
+      _Colleagues(_service),
+      const SizedBox(height: 14),
+      Text(
+        AppUtils.keepWords('친구에게는 근무와 쉬는 날만 보여요'),
+        semanticsLabel: '친구에게는 근무와 쉬는 날만 보여요',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: context.colors.muted,
+          fontSize: 13,
+          height: 1.5,
+        ),
+      ),
+      const SizedBox(height: 8),
+    ];
   }
 
   /// Whether somebody is in it with me. One of mine nobody came to is no
   /// matter.
   static bool _isTogether(FriendRoom room) =>
       room.status == FriendRoomStatus.open && room.others.isNotEmpty;
-}
-
-/// What a friend beside me scans, with the name they are going to see.
-class _MyCode extends StatelessWidget {
-  const _MyCode({
-    required this.url,
-    required this.me,
-    required this.note,
-    required this.until,
-  });
-
-  /// Null while there is none to scan.
-  final String? url;
-  final MyProfile? me;
-  final String note;
-
-  /// How long it is good for, by Korea's clock.
-  final DateTime? until;
-
-  static const _size = 172.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final note = url == null ? 'QR을 준비하고 있어요' : this.note;
-    return CodeGround(
-      hasDuties: true,
-      child: Column(
-        children: [
-          CodeCard(
-            url: url,
-            label: '내 친구 추가 QR',
-            size: _size,
-            foot: _Name(me, width: _size),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            AppUtils.keepWords(note),
-            semanticsLabel: note,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: context.colors.text,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -.3,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            until == null || url == null
-                ? ''
-                : '${DutyWords.clockOf(until!)}까지 쓸 수 있어요',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: context.colors.secondaryText,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              height: 1.45,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Name extends StatelessWidget {
-  const _Name(this.me, {required this.width});
-
-  final MyProfile? me;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: '친구에게 보이는 이름${me == null ? '' : ' ${me!.name}'}, 바꾸기',
-    excludeSemantics: true,
-    child: InkWell(
-      onTap: () => unawaited(MyNameSheet.show(context)),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: width,
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 5,
-          children: [
-            Flexible(
-              child: Text(
-                me?.name ?? '내 이름',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: QrPainter.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.4,
-                  height: 1.4,
-                ),
-              ),
-            ),
-            // Until they say it, friends see the account's nickname.
-            if (me?.isChosen ?? true)
-              const Icon(Icons.edit_rounded, size: 14, color: AppColors.g04)
-            else
-              const Text(
-                '바꾸기',
-                style: TextStyle(
-                  color: AppColors.main,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  height: 1.4,
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// What else there is to do, side by side as far as the names fit.

@@ -80,22 +80,11 @@ class _WeeksPainter extends CustomPainter {
   bool shouldRepaint(_WeeksPainter oldDelegate) => oldDelegate.colors != colors;
 }
 
-/// A QR code on a card of its own, with whose it is under it.
+/// A code on a card of its own, with whose it is under it.
 class CodeCard extends StatelessWidget {
-  const CodeCard({
-    super.key,
-    required this.url,
-    required this.label,
-    required this.size,
-    this.foot,
-  });
+  const CodeCard({super.key, required this.child, this.foot});
 
-  /// Null while there is none yet.
-  final String? url;
-
-  /// What a screen reader calls it.
-  final String label;
-  final double size;
+  final Widget child;
   final Widget? foot;
 
   @override
@@ -114,22 +103,64 @@ class CodeCard extends StatelessWidget {
         ),
       ],
     ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (url case final url?)
-          QrView(url, label: label, size: size, quiet: 0)
-        else
-          SizedBox.square(
-            dimension: size,
-            child: const Icon(
-              Icons.qr_code_2_rounded,
-              size: 72,
-              color: AppColors.g03,
-            ),
-          ),
-        ?foot,
-      ],
+    child: Column(mainAxisSize: MainAxisSize.min, children: [child, ?foot]),
+  );
+}
+
+/// A QR code for a [CodeCard], or the place of one that is not there yet.
+class CardQr extends StatelessWidget {
+  const CardQr(this.url, {super.key, required this.label, required this.size});
+
+  final String? url;
+
+  /// What a screen reader calls it.
+  final String label;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => switch (url) {
+    final url? => QrView(url, label: label, size: size, quiet: 0),
+    null => SizedBox.square(
+      dimension: size,
+      child: const Icon(
+        Icons.qr_code_2_rounded,
+        size: 72,
+        color: AppColors.g03,
+      ),
+    ),
+  };
+}
+
+/// A few digits to be read out, as large as there is room for.
+class CodeDigits extends StatelessWidget {
+  const CodeDigits(this.code, {super.key, this.color, this.size = 58});
+
+  /// Null while there are none yet.
+  final String? code;
+
+  /// Null for that of any text.
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: code == null ? '코드를 준비하고 있어요' : '코드 ${code!.split('').join(' ')}',
+    excludeSemantics: true,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        code ?? '····',
+        style: TextStyle(
+          color: code == null
+              ? context.colors.disabled
+              : color ?? context.colors.text,
+          fontSize: size,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 5,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          height: 1.15,
+        ),
+      ),
     ),
   );
 }
