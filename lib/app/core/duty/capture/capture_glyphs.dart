@@ -47,6 +47,31 @@ class GlyphMask {
   double at(int x, int y) => x < 0 || y < 0 || x >= width || y >= height
       ? 0
       : opacity[y * width + x] / 255;
+
+  /// The digit 1 standing on a foot, as in handwriting: the stroke of this one
+  /// with a line under it.
+  GlyphMask onFoot() {
+    final foot = math.max(1, (height * .1).round());
+    // Where the stroke meets the line, and how far that goes on either side.
+    var stroke = 0.0, ink = 0.0;
+    for (var x = 0; x < width; x++) {
+      stroke += at(x, height - 1) * x;
+      ink += at(x, height - 1);
+    }
+    final middle = ink == 0 ? width / 2 : stroke / ink;
+    final reach = (height * .27).round();
+    final left = math.min(0, middle.round() - reach);
+    final right = math.max(width, middle.round() + reach);
+    final wide = right - left;
+    final standing = Uint8List(wide * height);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < wide; x++) {
+        final isFoot = y >= height - foot && (x + left - middle).abs() <= reach;
+        standing[y * wide + x] = isFoot ? 255 : (at(x + left, y) * 255).round();
+      }
+    }
+    return GlyphMask(standing, width: wide, height: height);
+  }
 }
 
 /// What digits and the words of a calendar look like in the fonts of this
@@ -63,6 +88,7 @@ class CaptureGlyphs {
       for (final mask in drawn) {
         if (int.tryParse(text) case final digit? when text.length == 1) {
           digits.add(_DigitShape.of(digit, mask));
+          if (digit == 1) digits.add(_DigitShape.of(digit, mask.onFoot()));
         }
         final shape = CaptureShape.of(mask.at, 0, 0, mask.width, mask.height);
         final isKnown = shapes.any(

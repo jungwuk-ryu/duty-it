@@ -243,21 +243,37 @@ class _MarkReader {
   }
 
   void _lookForTints() {
+    ({CaptureColor color, double share}) commonOf(
+      CaptureCell cell,
+      double top,
+      num bottom,
+    ) => image.commonColor(
+      CaptureBox(
+        math.max(0, cell.box.left + 3),
+        math.max(0, top.round()),
+        math.min(image.width, cell.box.right - 3),
+        math.min(image.height, bottom.round()),
+      ),
+      step: 2,
+    );
+
     final common = [
       for (final cell in cells)
-        image.commonColor(
-          CaptureBox(
-            math.max(0, cell.box.left + 3),
-            (cell.baseline + 3).round(),
-            math.min(image.width, cell.box.right - 3),
-            math.min(image.height, cell.box.bottom - 3),
-          ),
-          step: 2,
-        ),
+        commonOf(cell, cell.baseline + 3, cell.box.bottom - 3),
     ];
-    final tinted = common.where(
-      (cell) => cell.share > .3 && cell.color.distanceTo(_ground) > 30,
-    );
+    // What only lies under the date is a mark of its own, however large.
+    final tinted = [
+      for (final (i, cell) in cells.indexed)
+        if (common[i] case (:final color, :final share)
+            when share > .3 && color.distanceTo(_ground) > 30)
+          if (commonOf(
+                cell,
+                cell.baseline - _dateHeight,
+                cell.baseline,
+              ).color.distanceTo(color) <
+              30)
+            color,
+    ];
     if (tinted.length < cells.length * .35) return;
     final tints = _tints = [for (final cell in common) cell.color];
     _found = [

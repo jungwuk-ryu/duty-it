@@ -111,6 +111,31 @@ void main() {
     );
   });
 
+  test('reads dates in a font it does not know', () async {
+    for (final isDark in [false, true]) {
+      final reading = await read(
+        DrawnCalendar(
+          2026,
+          12,
+          december,
+          look: MarkLook.tile,
+          isDark: isDark,
+          isByHand: true,
+        ),
+      );
+      expect(reading, isNotNull);
+      expect(reading!.length, 31);
+      expect(reading.months, contains(DateTime.utc(2026, 12)));
+      expect(asRead(reading, december), december);
+      expect(
+        [
+          for (final day in [1, 3, 4, 6]) typeOf(reading, day),
+        ],
+        ['D', 'E', 'N', 'O'],
+      );
+    }
+  });
+
   test('opens a picture as large as it is needed', () async {
     for (final (width, shown) in [(1170.0, 900), (360.0, 360)]) {
       final calendar = DrawnCalendar(2026, 12, december, width: width);

@@ -42,10 +42,9 @@ class CaptureReader {
       return null;
     }
     final ink = CaptureInk.of(image);
-    final digits = CaptureDigit.read(ink, glyphs);
-    final numbers = CaptureNumbers.of(digits);
-    final grid = CaptureGrid.fit(numbers.dates, image.width);
-    if (grid == null || !_isCalendar(grid, digits, image)) return null;
+    final found = _find(image, ink);
+    if (found == null) return null;
+    final (digits, numbers, grid) = found;
 
     final left = _leftEdge(grid, image.width);
     final title = CaptureTitle.read(ink, digits, numbers, grid, glyphs);
@@ -79,6 +78,30 @@ class CaptureReader {
       ground: marks.ground,
     );
   }
+
+  /// The dates and where they stand. Somebody may have chosen a font for the
+  /// whole phone that is unlike those known here: then what only just looks like
+  /// a digit counts as well, and where the dates stand tells which are.
+  (List<CaptureDigit>, CaptureNumbers, CaptureGrid)? _find(
+    CaptureImage image,
+    CaptureInk ink,
+  ) {
+    (List<CaptureDigit>, CaptureNumbers, CaptureGrid)? best;
+    for (final surely in const [.55, .36]) {
+      final digits = CaptureDigit.read(ink, glyphs, surely: surely);
+      final numbers = CaptureNumbers.of(digits);
+      final grid = CaptureGrid.fit(numbers.dates, image.width);
+      if (grid == null || !_isCalendar(grid, digits, image)) continue;
+      if (grid.dates.length > (best?.$3.dates.length ?? 0)) {
+        best = (digits, numbers, grid);
+      }
+      if (grid.dates.length >= _plenty) break;
+    }
+    return best;
+  }
+
+  /// With this many dates read there is no need to look any closer.
+  static const _plenty = 18;
 
   /// Nine dates that fit are enough. Six are, if the others are there too but
   /// hard to read.

@@ -155,11 +155,13 @@ class CaptureDigit {
   int get height => bottom - top;
 
   /// The digits among [ink]. Smaller ones than [least] are left out: what is
-  /// read on a whole calendar is no smaller than its dates.
+  /// read on a whole calendar is no smaller than its dates. One that looks like
+  /// a digit by [surely] or less is taken for none.
   static List<CaptureDigit> read(
     CaptureInk ink,
     CaptureGlyphs glyphs, {
     double? least,
+    double surely = .55,
   }) {
     final digits = <CaptureDigit>[];
     final width = ink.image.width;
@@ -192,7 +194,7 @@ class CaptureDigit {
           right: right,
           top: box.top,
           bottom: box.bottom,
-          value: isSure || read.score > .55 ? read.value : null,
+          value: isSure || read.score > surely ? read.value : null,
           score: read.score,
           blob: blob.id,
         );

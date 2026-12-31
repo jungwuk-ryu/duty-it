@@ -6,7 +6,20 @@ import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/services.dart';
 
 /// How a calendar shows the duty of a day.
-enum MarkLook { pill, bar, square, circle, soft, outline, writing, tint, color }
+enum MarkLook {
+  pill,
+  bar,
+  square,
+
+  /// As wide as the cell, with some of the ground above and below it.
+  tile,
+  circle,
+  soft,
+  outline,
+  writing,
+  tint,
+  color,
+}
 
 /// A month as a calendar app may show it, drawn for a test. None of it is
 /// taken from a real one.
@@ -23,6 +36,7 @@ class DrawnCalendar {
     this.inOneColor = false,
     this.hasNotes = false,
     this.coveredDay,
+    this.isByHand = false,
     this.width = 1170,
   });
 
@@ -69,6 +83,10 @@ class DrawnCalendar {
 
   /// A day a button floats over.
   final int? coveredDay;
+
+  /// Whether the phone writes its dates as if by hand, in a font of its own:
+  /// they lean, and every 1 stands on a foot.
+  final bool isByHand;
   final double width;
 
   static const _colors = {
@@ -161,14 +179,15 @@ class DrawnCalendar {
     }
     final isTinted =
         duty != '.' && (look == MarkLook.tint || look == MarkLook.color);
-    _write(
-      canvas,
-      '$day',
-      Offset(box.center.dx, box.top + 15 * u),
-      13 * u,
-      isTinted ? letter : _dateColor((column + (startsOnMonday ? 1 : 0)) % 7),
-      isBold: true,
-    );
+    final dateColor = isTinted
+        ? letter
+        : _dateColor((column + (startsOnMonday ? 1 : 0)) % 7);
+    final date = Offset(box.center.dx, box.top + 15 * u);
+    if (isByHand) {
+      _writeByHand(canvas, day, date, dateColor);
+    } else {
+      _write(canvas, '$day', date, 13 * u, dateColor, isBold: true);
+    }
     if (hasNotes && day % 5 == 0) {
       _write(
         canvas,
@@ -188,13 +207,24 @@ class DrawnCalendar {
         ? _ink
         : Color.lerp(fill, isDark ? _ink : const Color(0xFF000000), .35)!;
     switch (look) {
-      case MarkLook.pill || MarkLook.bar || MarkLook.square || MarkLook.soft:
+      case MarkLook.pill ||
+          MarkLook.bar ||
+          MarkLook.square ||
+          MarkLook.tile ||
+          MarkLook.soft:
         final area = Rect.fromCenter(
-          center: center,
-          width: look == MarkLook.square
-              ? 34 * u
-              : box.width - (look == MarkLook.bar ? 1 : 8) * u,
-          height: (look == MarkLook.square ? 34 : 24) * u,
+          center: center.translate(0, look == MarkLook.tile ? 6 * u : 0),
+          width: switch (look) {
+            MarkLook.square => 34 * u,
+            MarkLook.bar => box.width - u,
+            MarkLook.tile => box.width - 4 * u,
+            _ => box.width - 8 * u,
+          },
+          height: switch (look) {
+            MarkLook.square => 34 * u,
+            MarkLook.tile => 46 * u,
+            _ => 24 * u,
+          },
         );
         if (look == MarkLook.soft) {
           paint.color = isDark
@@ -212,7 +242,7 @@ class DrawnCalendar {
         _write(
           canvas,
           word,
-          center,
+          area.center,
           size,
           look == MarkLook.soft ? onGround : letter,
           isBold: true,
@@ -248,6 +278,30 @@ class DrawnCalendar {
         );
       case MarkLook.color:
         break;
+    }
+  }
+
+  void _writeByHand(Canvas canvas, int day, Offset center, Color color) {
+    final u = _unit;
+    final digits = '$day'.split('');
+    for (final (index, digit) in digits.indexed) {
+      final x = (index - (digits.length - 1) / 2) * 9.5 * u;
+      canvas
+        ..save()
+        ..translate(center.dx + x, center.dy)
+        ..skew(-.16, 0)
+        ..scale(.86, 1.05);
+      _write(canvas, digit, Offset.zero, 13 * u, color);
+      if (digit == '1') {
+        canvas.drawLine(
+          Offset(-2.6 * u, 4.4 * u),
+          Offset(3.6 * u, 4.4 * u),
+          Paint()
+            ..color = color
+            ..strokeWidth = 1.1 * u,
+        );
+      }
+      canvas.restore();
     }
   }
 
