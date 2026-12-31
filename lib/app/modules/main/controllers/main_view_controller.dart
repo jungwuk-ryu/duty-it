@@ -209,6 +209,9 @@ class MainViewController extends GetxController {
       if (index == 2 && Get.isRegistered<BookmarkViewController>()) {
         Get.find<BookmarkViewController>().scrollUpBookmarkList();
       }
+      if (index == calendar && Get.isRegistered<CalendarViewController>()) {
+        Get.find<CalendarViewController>().scrollToTop?.call();
+      }
       if (isInDutySpace && Get.isRegistered<DutySpaceController>()) {
         Get.find<DutySpaceController>().scrollToTop?.call();
       }

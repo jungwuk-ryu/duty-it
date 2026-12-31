@@ -142,7 +142,10 @@ void main() {
       final month = duty.space.openMonth(dutyDate('2026-12-01'));
       // The page before would stay up.
       await tester.pumpWidget(const SizedBox());
-      await pumpDutyPage(tester, CalendarAgenda(controller: month));
+      await pumpDutyPage(
+        tester,
+        SingleChildScrollView(child: CalendarAgenda(controller: month)),
+      );
     }
 
     testWidgets('it goes on the day that is chosen', (tester) async {

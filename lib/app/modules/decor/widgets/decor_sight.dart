@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -15,6 +17,10 @@ class _Room with WidgetsBindingObserver {
   @override
   void didChangeMetrics() => _onChange();
 }
+
+/// Where something would have to be scrolled to for it to stand right under
+/// the bar on top, and right over what is at the foot.
+typedef PlaceOnPage = ({double atTop, double atFoot});
 
 /// Has a page keep in sight what its calendar is decorated with right now,
 /// also when the tools or the keyboard take more of the page.
@@ -30,9 +36,18 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   /// How much of the page is covered at its foot.
   double? _covered;
 
-  /// Scrolls to it. Called when things have their places, and once more after
-  /// they stopped moving.
-  void seeDecor(DecorController decor);
+  /// For the calendar.
+  final calendarKey = GlobalKey();
+
+  /// Of the page the calendar is on, under a [DuitTopAppBarSliver].
+  ScrollController get calendarsPage;
+
+  /// Whether the day that is counted down to stands on the calendar.
+  bool get countsOnCalendar;
+
+  /// Between the bar on top, which blurs what is right under it, and the name
+  /// of the month.
+  static const air = 16.0;
 
   @override
   void initState() {
@@ -89,7 +104,64 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Once things have their places, and once more after they stopped moving.
   void _see() {
-    if (mounted && decorating!.isOn.value) seeDecor(decorating!);
+    if (!mounted || !decorating!.isOn.value || !calendarsPage.hasClients) {
+      return;
+    }
+    final decor = decorating!;
+    final calendar = placeOf(calendarKey);
+    if (calendar == null) return;
+    var target = calendar.atTop - air;
+    switch (decor.tool.value) {
+      case DecorTool.paper:
+        // The ground of a scene is at the calendar's foot.
+        if (decor.decor.sceneOf(decor.month) != null) {
+          target = math.max(target, calendar.atFoot + 18);
+        }
+      case DecorTool.text when decor.writesTitle.value:
+        break;
+      case DecorTool.dDay:
+        if (!countsOnCalendar) continue day;
+        if (placeOf(decor.countKey) case final count?) {
+          target = math.max(target, count.atFoot + 12);
+        }
+        continue day;
+      day:
+      case _:
+        if (placeOf(decor.frameKey) case final frame?) {
+          target = math.max(target, frame.atFoot + 12);
+          target = math.min(target, frame.atTop - 40);
+        }
+    }
+    scrollTo(math.max(0, target), calendarsPage);
+  }
+
+  PlaceOnPage? placeOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    final page = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || page is! RenderBox) return null;
+    final at =
+        box.localToGlobal(Offset.zero, ancestor: page).dy +
+        calendarsPage.offset;
+    final foot = page.size.height - MediaQuery.paddingOf(context).bottom;
+    return (
+      atTop: at - DuitTopAppBarSliver.extentOf(context),
+      atFoot: at + box.size.height - foot,
+    );
+  }
+
+  void scrollTo(double offset, ScrollController scroll) {
+    if (!scroll.hasClients) return;
+    final target = math.min(offset, scroll.position.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(target);
+    } else {
+      scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 }

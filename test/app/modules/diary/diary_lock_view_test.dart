@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
-import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
+import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/locked_pages.dart';
@@ -170,7 +170,7 @@ void main() {
   testWidgets('a student’s day keeps it to itself', (tester) async {
     await open(
       tester,
-      CustomCalendar(date: DateTime(2026, 12)),
+      const CalendarView(),
       role: DutyRole.student,
       size: const Size(390, 1500),
     );

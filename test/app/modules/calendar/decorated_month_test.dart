@@ -6,17 +6,17 @@ import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_agenda.dart';
-import 'package:duty_it/app/modules/calendar/widgets/calendar_month.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_filter_bar.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_week_cell.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
-import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
+import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:flutter/material.dart';
@@ -78,10 +78,6 @@ void main() {
     return duty;
   }
 
-  Finder onMonth(Type type) => find.descendant(
-    of: find.byType(CalendarMonth),
-    matching: find.byType(type),
-  );
   Finder onLayer(Type type) =>
       find.descendant(of: find.byType(DecorLayer), matching: find.byType(type));
   Finder header(int of) => find.byWidgetPredicate(
@@ -173,6 +169,8 @@ void main() {
 
     testWidgets('can be seen without anything on it', (tester) async {
       await open(tester, paper: PlainPaper.grid);
+      await tester.ensureVisible(find.bySemanticsLabel('깔끔 보기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('깔끔 보기'));
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
@@ -196,39 +194,34 @@ void main() {
   });
 
   group('a paper', () {
-    testWidgets('lies under the month, not under the day', (tester) async {
+    testWidgets('lies under the month and under what its day has', (
+      tester,
+    ) async {
       await open(tester, paper: PlainPaper.night);
       final month = paletteAt(tester, header(10));
-      final agenda = paletteAt(
-        tester,
-        find.descendant(
-          of: find.byType(CalendarAgenda),
-          matching: find.byType(CustomScrollView),
-        ),
-      );
-      expect(month.text, isNot(agenda.text));
-      expect(agenda.text, AppPalette.light.text);
-      // It goes on behind the agenda, whose corners are round.
+      final agenda = paletteAt(tester, find.text('일정 없음'));
+      expect(month.text, isNot(AppPalette.light.text));
+      expect(agenda.text, month.text);
       final paper = tester.getRect(find.byType(PaperFill));
-      expect(paper.width, 390);
+      expect(paper.width, 390 - 2 * CalendarPaper.side);
       expect(
         paper.bottom,
-        greaterThan(tester.getRect(find.byType(CustomScrollView)).top + 20),
+        greaterThan(tester.getRect(find.byType(CalendarAgenda)).bottom),
       );
     });
 
-    testWidgets('of a scene shows its ground before more than one row', (
+    testWidgets('of a scene has its ground whole under everything', (
       tester,
     ) async {
       final duty = await open(tester, isBare: true);
-      double agenda() => tester.getRect(find.byType(CustomScrollView)).top;
-      double foot() => tester.getRect(week(27)).bottom;
-      expect(agenda() - foot(), lessThan(2));
+      final before = tester.getSize(week(20)).height;
       duty.decorBook.setPaper(PixelScene.snow);
       await tester.pumpAndSettle();
-      expect(find.byType(PixelSceneView), findsOneWidget);
-      expect(agenda() - foot(), greaterThan(90));
-      // A posting and what is in the phone are both still told.
+      final scene = tester.getRect(find.byType(PixelSceneView));
+      final agenda = tester.getRect(find.byType(CalendarAgenda));
+      expect(scene.bottom - agenda.bottom, greaterThan(90));
+      // The weeks are no lower for it.
+      expect(tester.getSize(week(20)).height, before);
       expect(
         find.descendant(of: week(6), matching: find.textContaining('성인')),
         findsOneWidget,
@@ -242,7 +235,10 @@ void main() {
         tester.widget<PixelSceneView>(find.byType(PixelSceneView)).moves,
         isTrue,
       );
-      await tester.tap(find.bySemanticsLabel('배경 움직임 멈추기'));
+      final button = find.bySemanticsLabel('배경 움직임 멈추기');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
       await tester.pumpAndSettle();
       expect(
         tester.widget<PixelSceneView>(find.byType(PixelSceneView)).moves,
@@ -251,44 +247,34 @@ void main() {
       expect(duty.decorBook.scenesMove.value, isFalse);
       expect(find.bySemanticsLabel('배경 움직이기'), findsOneWidget);
     });
-
-    testWidgets('leaves an agenda alone that was pulled up', (tester) async {
-      final duty = await open(tester, isBare: true);
-      double agenda() => tester.getRect(find.byType(CustomScrollView)).top;
-      await tester.drag(
-        find.text('12월 9일  수요일', findRichText: true),
-        const Offset(0, -260),
-      );
-      await tester.pumpAndSettle();
-      final pulled = agenda();
-      duty.decorBook.setPaper(PixelScene.snow);
-      await tester.pumpAndSettle();
-      expect(agenda(), closeTo(pulled, 40));
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('while it is decorated', () {
     testWidgets('the month has the page to itself', (tester) async {
       final duty = await open(tester, paper: PlainPaper.grid);
-      final agenda = tester.getRect(find.byType(CustomScrollView));
+      final weeks = [
+        for (final sunday in [6, 13, 20, 27]) tester.getRect(week(sunday)),
+      ];
       await tester.tap(find.bySemanticsLabel('꾸미기'));
       await tester.pumpAndSettle();
       expect(duty.decor.isOn.value, isTrue);
       expect(find.byType(DecorTray), findsOneWidget);
       expect(find.bySemanticsLabel('꾸미기'), findsNothing);
       expect(find.byType(CalendarAgenda), findsNothing);
-      // Down to the tools, over which the paper has its corners.
+      expect(find.byType(CalendarFilterBar), findsNothing);
+      // The days are where they were, and none stays behind the tools.
+      expect([
+        for (final sunday in [6, 13, 20, 27]) tester.getRect(week(sunday)),
+      ], weeks);
+      await tester.ensureVisible(week(27));
+      await tester.pumpAndSettle();
       final tools = tester.getRect(find.byType(DecorTray));
-      final month = tester.getRect(find.byType(CalendarMonth));
-      expect(month.width, 390);
-      expect(tools.top - month.bottom, inInclusiveRange(2, 16));
-      expect(tester.getRect(week(27)).bottom, lessThanOrEqualTo(month.bottom));
+      expect(tester.getRect(week(27)).bottom, lessThanOrEqualTo(tools.top));
 
-      // The agenda comes back to where it was.
       await tester.tap(find.text('완료'));
       await tester.pumpAndSettle();
-      expect(tester.getRect(find.byType(CustomScrollView)), agenda);
+      expect(find.byType(CalendarAgenda), findsOneWidget);
+      expect(find.byType(CalendarFilterBar), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -327,13 +313,15 @@ void main() {
       );
       duty.decor.start(day: day(31));
       await tester.pumpAndSettle();
-      final month = tester.getRect(find.byType(CalendarMonth));
+      final tools = tester.getRect(find.byType(DecorTray));
+      final bar = tester.getRect(find.byType(HomeAppBar));
       Rect frame() => tester.getRect(find.byKey(duty.decor.frameKey));
-      expect(frame().bottom, lessThanOrEqualTo(month.bottom));
-      expect(frame().top, greaterThanOrEqualTo(month.top));
+      expect(frame().bottom, lessThanOrEqualTo(tools.top));
+      expect(frame().top, greaterThanOrEqualTo(bar.bottom));
       duty.decor.choose(day(1));
       await tester.pumpAndSettle();
-      expect(frame().top, greaterThanOrEqualTo(month.top));
+      expect(frame().bottom, lessThanOrEqualTo(tools.top));
+      expect(frame().top, greaterThanOrEqualTo(bar.bottom));
       expect(tester.takeException(), isNull);
     });
 
@@ -343,12 +331,12 @@ void main() {
       final duty = await open(tester, paper: PixelScene.camp);
       duty.decor.start(tool: DecorTool.paper);
       await tester.pumpAndSettle();
-      final month = tester.getRect(find.byType(CalendarMonth));
+      final tools = tester.getRect(find.byType(DecorTray));
       final paper = tester.getRect(find.byType(PixelSceneView));
       // All of it: its foot is on the page.
-      expect(paper.bottom, closeTo(month.bottom, 1));
+      expect(paper.bottom, inInclusiveRange(tools.top - 40, tools.top));
       expect(
-        month.bottom - tester.getRect(week(27)).bottom,
+        paper.bottom - tester.getRect(week(27)).bottom,
         greaterThanOrEqualTo(120),
       );
     });
@@ -370,28 +358,40 @@ void main() {
   });
 
   group('the day counted down to', () {
-    Finder card({Finder? within}) => find.descendant(
-      of: within ?? find.byType(CalendarAgenda),
-      matching: find.bySemanticsLabel(RegExp('^디데이, 크리스마스 이브까지 16일')),
-    );
+    Finder card() => find.bySemanticsLabel(RegExp('^디데이, 크리스마스 이브까지 16일'));
 
     testWidgets('stands after what the day has', (tester) async {
       await open(tester, size: const Size(390, 1400));
       expect(card(), findsOneWidget);
-      expect(find.byType(DDayCard), findsOneWidget);
+      expect(
+        tester.getRect(card()).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.byType(CalendarAgenda)).bottom,
+        ),
+      );
     });
 
     testWidgets('stands under the month while it is chosen', (tester) async {
       final duty = await open(tester);
       duty.decor.start(tool: DecorTool.dDay);
       await tester.pumpAndSettle();
-      final here = card(within: find.byType(CalendarMonth));
-      expect(here, findsOneWidget);
-      final month = tester.getRect(find.byType(CalendarMonth));
-      expect(tester.getRect(here).bottom, lessThanOrEqualTo(month.bottom));
-      duty.decor.take(DecorTool.item);
+      final tools = tester.getRect(find.byType(DecorTray));
+      expect(
+        tester.getRect(card()).top,
+        greaterThanOrEqualTo(tester.getRect(week(27)).bottom),
+      );
+      expect(tester.getRect(card()).bottom, lessThanOrEqualTo(tools.top));
+    });
+
+    testWidgets('brings its day back into sight', (tester) async {
+      final duty = await open(tester);
+      await tester.ensureVisible(card());
       await tester.pumpAndSettle();
-      expect(card(within: find.byType(CalendarMonth)), findsNothing);
+      expect(tester.getRect(week(6)).top, lessThan(100));
+      await tester.tapAt(tester.getRect(card()).center);
+      await tester.pumpAndSettle();
+      expect(duty.calendar.selectedDay, day(24));
+      expect(tester.getRect(week(6)).top, greaterThan(100));
     });
 
     testWidgets('is not in months before today or after it', (tester) async {
@@ -409,7 +409,6 @@ void main() {
 
     testWidgets('a paper is a sheet beside the day', (tester) async {
       await open(tester, size: size, paper: PixelScene.bloom);
-      expect(onMonth(PaperFill), findsOneWidget);
       final paper = tester.getRect(find.byType(PaperCard));
       final agenda = tester.getRect(find.byType(CalendarAgenda));
       expect(paper.right, lessThan(agenda.left));
@@ -432,14 +431,16 @@ void main() {
       duty.decor.start();
       await tester.pumpAndSettle();
       expect(find.byType(CalendarAgenda), findsOneWidget);
-      final tools = tester.getRect(find.byType(DecorTray));
-      expect(
-        tester.getRect(find.byType(PaperCard)).bottom,
-        lessThanOrEqualTo(tools.top),
-      );
       await tester.tapAt(tester.getRect(header(3)).center);
       await tester.pumpAndSettle();
       expect(duty.decor.day, day(3));
+      // All of it can be brought over them.
+      await tester.ensureVisible(week(27));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(week(27)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(DecorTray)).top),
+      );
       expect(tester.takeException(), isNull);
     });
   });

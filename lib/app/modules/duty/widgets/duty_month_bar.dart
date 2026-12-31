@@ -18,9 +18,18 @@ void _step(BuildContext context, int by) {
 
 /// The month the duty space is on, and the ways to another.
 class DutyMonthBar extends StatelessWidget {
-  const DutyMonthBar({super.key, required this.today, this.trailing});
+  const DutyMonthBar({
+    super.key,
+    required this.today,
+    this.choosesDay = false,
+    this.trailing,
+  });
 
   final DateTime today;
+
+  /// Whether one day of the month is always told of, which can be another than
+  /// today in the same month.
+  final bool choosesDay;
   final Widget? trailing;
 
   @override
@@ -51,7 +60,9 @@ class DutyMonthBar extends StatelessWidget {
             ),
             // The arrows keep their place, for a finger that steps through
             // the months.
-            if (!DateUtils.isSameMonth(month, today))
+            if (choosesDay
+                ? !calendar.isTodaySelected
+                : !DateUtils.isSameMonth(month, today))
               TextButton(
                 onPressed: () => calendar.showToday(animate: animate),
                 style: TextButton.styleFrom(
@@ -67,7 +78,10 @@ class DutyMonthBar extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Text('오늘', semanticsLabel: '오늘이 있는 달로'),
+                child: Text(
+                  '오늘',
+                  semanticsLabel: choosesDay ? '오늘로' : '오늘이 있는 달로',
+                ),
               ),
             _Arrow.back(label: '이전 달', onTap: () => _step(context, -1)),
             _Arrow.on(label: '다음 달', onTap: () => _step(context, 1)),

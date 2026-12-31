@@ -155,6 +155,39 @@ class _PaperScope extends InheritedWidget {
   bool updateShouldNotify(_PaperScope oldWidget) => oldWidget._isOn != _isOn;
 }
 
+/// What moves sideways comes and goes at the sides of the paper, where there
+/// is one. Above and below, what stands on it may reach over.
+class PaperEdges extends CustomClipper<Rect> {
+  const PaperEdges({required this.isUnder});
+
+  static const _over = 80.0;
+
+  /// Whether there is a paper under it.
+  final bool isUnder;
+
+  @override
+  Rect getClip(Size size) {
+    final side = isUnder ? CalendarPaper.side : -_over;
+    return Rect.fromLTRB(side, -_over, size.width - side, size.height + _over);
+  }
+
+  @override
+  bool shouldReclip(PaperEdges oldClipper) => oldClipper.isUnder != isUnder;
+}
+
+/// Comes a little further in on a paper, from its edges.
+class PaperInset extends StatelessWidget {
+  const PaperInset({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: CalendarPaper.insetOf(context)),
+    child: child,
+  );
+}
+
 /// The shape of a paper that lies on the page, around what is on it.
 class PaperCard extends StatelessWidget {
   const PaperCard({super.key, required this.look, required this.child});

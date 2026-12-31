@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
+import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/gathering_sheet.dart';
@@ -28,7 +29,7 @@ import 'package:get/get.dart';
 /// page; an event of the device's calendar opens there, and an appointment
 /// kept in Duit alone where it was written down.
 class CalendarEntryCard extends StatefulWidget {
-  const CalendarEntryCard(this.entry, {super.key, this.kind});
+  const CalendarEntryCard(this.entry, {super.key, this.kind, this.hue});
 
   static const radius = 14.0;
   static const minHeight = 64.0;
@@ -38,6 +39,21 @@ class CalendarEntryCard extends StatefulWidget {
   /// What screen readers call it, when not its kind of date: an event that
   /// only runs on through the day, say.
   final String? kind;
+
+  /// The color of the bar beside it, when not that of what it asks for.
+  final CalendarHue? hue;
+
+  /// What the card lies on the page with. On a picture it has to hide more of
+  /// what is behind it to be read.
+  static Color groundOf(BuildContext context) {
+    final colors = context.colors;
+    if (CalendarPaper.isUnder(context)) {
+      return colors.surface.withValues(alpha: .8);
+    }
+    return Theme.of(context).brightness == Brightness.dark
+        ? colors.mutedSurface
+        : colors.mutedSurface.withValues(alpha: .65);
+  }
 
   @override
   State<CalendarEntryCard> createState() => _CalendarEntryCardState();
@@ -72,6 +88,8 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
   void _open() {
     final event = _event;
     final job = _job;
+    // What opens is not written on the paper the card may lie on.
+    final context = Navigator.of(this.context).context;
     if (event != null) {
       EventDetailView.open(
         context,
@@ -131,13 +149,10 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final entry = widget.entry;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final detail = entryDetailText(entry);
     final hasBookmark = _event != null || _job != null;
     return Material(
-      color: dark
-          ? colors.mutedSurface
-          : colors.mutedSurface.withValues(alpha: .65),
+      color: CalendarEntryCard.groundOf(context),
       borderRadius: BorderRadius.circular(CalendarEntryCard.radius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -158,7 +173,7 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
                 width: 3,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.toneInk(entry.type.tone),
+                    color: colors.hueInk(widget.hue ?? entry.type.tone.hue),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),

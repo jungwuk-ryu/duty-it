@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
+import 'package:duty_it/app/modules/calendar/controllers/open_months.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_news.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
@@ -218,7 +219,7 @@ class DutySpaceController extends GetxController {
 
   /// The events, postings and appointments of the months in use, loaded once
   /// however many places show them.
-  final _months = <DateTime, _OpenMonth>{};
+  late final _months = OpenMonths(lookAt: lookAt);
   late final StreamSubscription<DutyRoster> _rosterChanges;
 
   /// What titles in the phone's calendar stand for, by what was said when the
@@ -280,32 +281,15 @@ class DutySpaceController extends GetxController {
 
   void _compareAgain() {
     looks.value++;
-    for (final open in _months.values) {
-      open.controller.compareAgain();
+    for (final month in _months.all) {
+      month.compareAgain();
     }
   }
 
-  CustomCalendarController openMonth(DateTime month) {
-    final open = _months.putIfAbsent(
-      DateTime(month.year, month.month),
-      () => _OpenMonth(
-        CustomCalendarController(
-          DateTime(month.year, month.month),
-          lookAt: lookAt,
-        )..init(),
-      ),
-    );
-    open.users++;
-    return open.controller;
-  }
+  CustomCalendarController openMonth(DateTime month) => _months.open(month);
 
-  void closeMonth(CustomCalendarController controller) {
-    final open = _months[controller.calendarMonth];
-    if (open == null || open.controller != controller) return;
-    if (--open.users > 0) return;
-    _months.remove(controller.calendarMonth);
-    controller.dispose();
-  }
+  void closeMonth(CustomCalendarController controller) =>
+      _months.close(controller);
 
   @override
   void onClose() {
@@ -315,17 +299,7 @@ class DutySpaceController extends GetxController {
     _lifecycle.dispose();
     unawaited(_rosterChanges.cancel());
     deviceCalendar.close();
-    for (final open in _months.values) {
-      open.controller.dispose();
-    }
-    _months.clear();
+    _months.dispose();
     super.onClose();
   }
-}
-
-class _OpenMonth {
-  _OpenMonth(this.controller);
-
-  final CustomCalendarController controller;
-  int users = 0;
 }

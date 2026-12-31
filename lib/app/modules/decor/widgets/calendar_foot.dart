@@ -5,7 +5,6 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
-import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/duty_link_sheet.dart';
@@ -92,15 +91,9 @@ class CalendarFoot extends StatelessWidget {
 
 /// Shows the calendar without anything on it, and back.
 class CleanViewButton extends StatelessWidget {
-  const CleanViewButton(this.decor, {super.key, this.isRound = false});
+  const CleanViewButton(this.decor, {super.key});
 
   final DecorController decor;
-
-  /// For a bar that has no room for its name.
-  final bool isRound;
-
-  static const _label = '깔끔 보기';
-  static const _icon = Icons.visibility_off_outlined;
 
   void _switch() {
     final isClean = decor.isClean.value = !decor.isClean.value;
@@ -114,25 +107,14 @@ class CleanViewButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Obx(() {
-    final isOn = decor.isClean.value;
-    if (!isRound) {
-      return FootButton(
-        icon: const Icon(_icon, size: 16),
-        label: _label,
-        isOn: isOn,
-        onTap: _switch,
-      );
-    }
-    final colors = context.colors;
-    return BarCircle(
-      label: _label,
-      isOn: isOn,
+  Widget build(BuildContext context) => Obx(
+    () => FootButton(
+      icon: const Icon(Icons.visibility_off_outlined, size: 16),
+      label: '깔끔 보기',
+      isOn: decor.isClean.value,
       onTap: _switch,
-      color: isOn ? colors.text : colors.mutedSurface,
-      child: Icon(_icon, size: 18, color: isOn ? colors.canvas : colors.text),
-    );
-  });
+    ),
+  );
 }
 
 /// A small pill that is as easy to hit as a large one.

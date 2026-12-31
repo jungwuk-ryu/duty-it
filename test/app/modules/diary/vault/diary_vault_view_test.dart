@@ -4,7 +4,7 @@ import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/diary/locked_key.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
-import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
+import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/locked_pages.dart';
 import 'package:duty_it/app/modules/diary/widgets/small_page.dart';
@@ -853,7 +853,7 @@ void main() {
       final (server, _) = await turnedOn([3]);
       await open(
         tester,
-        view: CustomCalendar(date: DateTime(2026, 12)),
+        view: const CalendarView(),
         role: DutyRole.student,
         server: server,
         isWritten: false,

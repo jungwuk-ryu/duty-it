@@ -8,6 +8,7 @@ class LineIcon extends StatelessWidget {
     this.size = extent,
     this.width = 1.8,
     this.color,
+    this.isFilled = false,
   });
 
   /// The side of the square a [path] is laid out in.
@@ -22,6 +23,9 @@ class LineIcon extends StatelessWidget {
   /// As the theme around it says where it is not said.
   final Color? color;
 
+  /// Whether what the line goes around has its color as well.
+  final bool isFilled;
+
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size.square(size),
@@ -29,35 +33,49 @@ class LineIcon extends StatelessWidget {
       path,
       color ?? IconTheme.of(context).color ?? Colors.black,
       width,
+      isFilled: isFilled,
     ),
   );
 }
 
 class _LinePainter extends CustomPainter {
-  const _LinePainter(this.path, this.color, this.width);
+  const _LinePainter(
+    this.path,
+    this.color,
+    this.width, {
+    required this.isFilled,
+  });
 
   final Path path;
   final Color color;
   final double width;
+  final bool isFilled;
 
   @override
-  void paint(Canvas canvas, Size size) => canvas
-    ..save()
-    ..scale(size.width / LineIcon.extent)
-    ..drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    )
-    ..restore();
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / LineIcon.extent);
+    if (isFilled) canvas.drawPath(path, Paint()..color = color);
+    canvas
+      ..drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore();
+  }
 
   @override
   bool shouldRepaint(_LinePainter old) =>
-      old.path != path || old.color != color || old.width != width;
+      old.path != path ||
+      old.color != color ||
+      old.width != width ||
+      old.isFilled != isFilled;
 }
 
 abstract final class LineIcons {

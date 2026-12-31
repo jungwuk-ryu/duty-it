@@ -61,7 +61,7 @@ class DutyCalendar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Inset(
+          PaperInset(
             child: DutyMonthBar(
               today: today,
               trailing: Obx(() {
@@ -108,7 +108,7 @@ class DutyCalendar extends StatelessWidget {
             ),
           ),
           if (fills && !stacks)
-            const _Inset(
+            const PaperInset(
               child: AppAnimatedSize(
                 child: SizedBox(
                   width: double.infinity,
@@ -120,28 +120,15 @@ class DutyCalendar extends StatelessWidget {
               ),
             )
           else ...[
-            const _Inset(child: _Legend()),
+            const PaperInset(child: _Legend()),
             // It has a place of its own in a wide window.
-            if (!fills) _Inset(child: DDayCard(onDay: onDay)),
-            const _Inset(child: CalendarFoot()),
+            if (!fills) PaperInset(child: DDayCard(onDay: onDay)),
+            const PaperInset(child: CalendarFoot()),
           ],
         ],
       ),
     );
   }
-}
-
-/// Comes a little further in on a paper, from its edges.
-class _Inset extends StatelessWidget {
-  const _Inset({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(horizontal: CalendarPaper.insetOf(context)),
-    child: child,
-  );
 }
 
 class _BrushButton extends StatelessWidget {

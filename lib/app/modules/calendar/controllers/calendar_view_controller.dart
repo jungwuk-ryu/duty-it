@@ -60,6 +60,9 @@ class CalendarViewController extends GetxController {
   /// The month pages, while the calendar is up.
   PageController? _pages;
 
+  /// Brings its page back to the top and to today, while it is up.
+  VoidCallback? scrollToTop;
+
   late Future<LocalBox?> _cacheStorageFuture;
   // Kept in the order used, so that the least recent leaves first.
   final _memory = <String, _CachedMonth>{};

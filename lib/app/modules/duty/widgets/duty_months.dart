@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:duty_it/app/core/decor/day_plans.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
+import 'package:duty_it/app/modules/calendar/widgets/month_pages.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
 import 'package:duty_it/app/modules/decor/models/month_decor.dart';
@@ -58,7 +58,6 @@ class _DutyMonthsState extends State<DutyMonths>
 
   /// Where among the [_sizes] the days are, or between which.
   late final AnimationController _size;
-  late final Listenable _shape;
   late final Worker _choices;
   _Pinch? _pinch;
 
@@ -69,8 +68,7 @@ class _DutyMonthsState extends State<DutyMonths>
       vsync: this,
       upperBound: _sizes.length - 1.0,
       value: _chosenSize.toDouble(),
-    )..addListener(() => _pinch?.hold(_height(null)));
-    _shape = Listenable.merge([_pages, _size]);
+    )..addListener(() => _pinch?.hold(_height));
     _choices = ever(_store.nameLines, (_) => _settle());
   }
 
@@ -121,28 +119,18 @@ class _DutyMonthsState extends State<DutyMonths>
     return DutyGridMetrics.lerp(of(step), of(size.ceil()), size - step);
   }
 
-  double _height(Decor? decor) {
-    final page = _pages.hasClients && _pages.position.haveDimensions
-        ? _pages.page!
-        : _pages.initialPage.toDouble();
-    double heightAt(int page) {
-      final month = _calendar.monthForPage(page);
-      return _metrics(month, decor).heightOf(month) + _tapesOf(month, decor);
-    }
+  double _heightOf(DateTime month, Decor? decor) =>
+      _metrics(month, decor).heightOf(month) + _tapesOf(month, decor);
 
-    return lerpDouble(
-      heightAt(page.floor()),
-      heightAt(page.ceil()),
-      page - page.floor(),
-    )!;
-  }
+  double get _height =>
+      MonthPages.heightIn(_pages, (month) => _heightOf(month, null));
 
   void _startPinch(Offset between) {
     _size.stop();
     final months = context.findRenderObject()! as RenderBox;
     _pinch = _Pinch(
       size: _size.value,
-      height: _height(null),
+      height: _height,
       at: (months.globalToLocal(between).dy / months.size.height).clamp(0, 1),
       page: Scrollable.maybeOf(context)?.position,
     );
@@ -209,55 +197,36 @@ class _DutyMonthsState extends State<DutyMonths>
         !painting &&
         !isBesideFriend &&
         !(decorating?.isOn.value ?? false);
-    return AnimatedBuilder(
-      animation: _shape,
-      builder: (context, child) =>
-          SizedBox(height: _height(decor), child: child),
-      child: RawGestureDetector(
-        behavior: HitTestBehavior.translucent,
-        // The size can be chosen in a sheet as well.
-        excludeFromSemantics: true,
-        gestures: {
-          if (canPinch)
-            PinchRecognizer:
-                GestureRecognizerFactoryWithHandlers<PinchRecognizer>(
-                  PinchRecognizer.new,
-                  (recognizer) => recognizer
-                    ..onStart = _startPinch
-                    ..onUpdate = _pinchTo
-                    ..onEnd = _endPinch,
-                ),
-        },
-        child: ClipRect(
-          clipper: const _PaperEdges(),
-          clipBehavior: CalendarPaper.isUnder(context)
-              ? Clip.hardEdge
-              : Clip.none,
-          child: PageView.builder(
-            controller: _pages,
-            physics: painting ? const NeverScrollableScrollPhysics() : null,
-            clipBehavior: Clip.none,
-            onPageChanged: _calendar.onPageChanged,
-            itemBuilder: (context, page) {
-              final month = _calendar.monthForPage(page);
-              return OverflowBox(
-                alignment: Alignment.topCenter,
-                minHeight: 0,
-                maxHeight: double.infinity,
-                child: AnimatedBuilder(
-                  animation: _size,
-                  builder: (context, _) => _Month(
-                    key: ValueKey(month),
-                    month: month,
-                    metrics: _metrics(month, decor),
-                    today: widget.today,
-                    painting: painting,
-                    decor: decor,
-                    onDay: widget.onDay,
-                  ),
-                ),
-              );
-            },
+    return RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      // The size can be chosen in a sheet as well.
+      excludeFromSemantics: true,
+      gestures: {
+        if (canPinch)
+          PinchRecognizer:
+              GestureRecognizerFactoryWithHandlers<PinchRecognizer>(
+                PinchRecognizer.new,
+                (recognizer) => recognizer
+                  ..onStart = _startPinch
+                  ..onUpdate = _pinchTo
+                  ..onEnd = _endPinch,
+              ),
+      },
+      child: MonthPages(
+        pages: _pages,
+        shape: _size,
+        heightOf: (month) => _heightOf(month, decor),
+        physics: painting ? const NeverScrollableScrollPhysics() : null,
+        builder: (context, month) => AnimatedBuilder(
+          animation: _size,
+          builder: (context, _) => _Month(
+            key: ValueKey(month),
+            month: month,
+            metrics: _metrics(month, decor),
+            today: widget.today,
+            painting: painting,
+            decor: decor,
+            onDay: widget.onDay,
           ),
         ),
       ),
@@ -298,25 +267,6 @@ class _Pinch {
       (offset + grown * at).clamp(least, math.max(least, farthest + grown)),
     );
   }
-}
-
-/// The months come and go at the sides of the paper. Above and below, what
-/// stands on them may reach over.
-class _PaperEdges extends CustomClipper<Rect> {
-  const _PaperEdges();
-
-  static const _over = 80.0;
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(
-    CalendarPaper.side,
-    -_over,
-    size.width - CalendarPaper.side,
-    size.height + _over,
-  );
-
-  @override
-  bool shouldReclip(_PaperEdges oldClipper) => false;
 }
 
 class _Month extends StatefulWidget {

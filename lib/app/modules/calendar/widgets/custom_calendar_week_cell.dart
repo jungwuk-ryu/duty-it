@@ -22,42 +22,29 @@ class CalendarGridMetrics {
 
   final TextScaler _scaler;
 
-  double get diameter => math.max(22, _scaler.scale(12) * 1.3 + 6);
+  double get diameter => math.max(23, _scaler.scale(13) * 1.3 + 6);
 
   double get dayRow => diameter + 3;
 
-  double get chipHeight => _scaler.scale(9) * 1.2 + 3;
+  double get chipHeight => _scaler.scale(11) * 1.2 + 4.8;
 
   double get rowExtent => chipHeight + 2;
 
   /// How much larger than usual what lies on the month is.
   double get decorScale => (_scaler.scale(12) / 12).clamp(1.0, 1.5);
 
-  /// A week with only its numbers and dots.
-  double get compactWeek => math.max(40, dayRow + 12);
-
-  /// A week with [rows] rows of marks, or a compact one for none.
-  double weekHeight(int rows) =>
-      rows == 0 ? compactWeek : dayRow + 2 + rows * rowExtent + 1;
+  /// A week with [rows] rows of marks.
+  double weekHeight(int rows) => dayRow + 2 + rows * rowExtent + 1;
 
   /// Where the marks of a row begin, from the top of the week.
   double markTop(int row) => dayRow + 2 + row * rowExtent;
-
-  /// How far down the number of a day reaches, in a compact week too.
-  double numberFoot({required bool isCompact}) =>
-      isCompact ? (compactWeek + diameter - dotsHeight) / 2 : dayRow - 1;
-
-  /// The dots under the number of a day in a compact week, and the room to
-  /// it.
-  static const dotsHeight = 7.0;
 
   /// The rows of marks a week of [height] has room for.
   int rowsFor(double height) =>
       ((height - dayRow - 3 + .01) / rowExtent).floor().clamp(0, maxRows);
 }
 
-/// One week of the month: its days, and the marks of what they hold. Where
-/// there is no room for a row of marks, each day shows dots instead.
+/// One week of the month: its days, and the marks of what they hold.
 class CustomCalendarWeekCell extends StatelessWidget {
   const CustomCalendarWeekCell({
     super.key,
@@ -109,7 +96,7 @@ class CustomCalendarWeekCell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (i, day) in days.indexed)
-          Expanded(child: _dayHeader(day, inMonth[i], compact: rows == 0)),
+          Expanded(child: _dayHeader(day, inMonth[i])),
       ],
     );
     return SizedBox(
@@ -126,22 +113,20 @@ class CustomCalendarWeekCell extends StatelessWidget {
                 6,
               )],
             ),
-            child: rows == 0
-                ? Align(alignment: Alignment.topCenter, child: header)
-                : Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(top: 0, left: 0, right: 0, child: header),
-                      ..._marks(rows, columnWidth),
-                    ],
-                  ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(top: 0, left: 0, right: 0, child: header),
+                ..._marks(rows, columnWidth),
+              ],
+            ),
           );
         },
       ),
     );
   }
 
-  Widget _dayHeader(DateTime day, bool inMonth, {required bool compact}) {
+  Widget _dayHeader(DateTime day, bool inMonth) {
     final entries = inMonth ? entriesOn(day) : const <CalendarEntry>[];
     return DayHeader(
       date: day,
@@ -153,16 +138,15 @@ class CustomCalendarWeekCell extends StatelessWidget {
       hasItem: decor?.hasItem(day) ?? false,
       notes: decor?.spokenOn(day) ?? const [],
       onTap: () => onSelect(day),
-      tones: compact
-          ? [
-              for (final tone in CalendarTone.values)
-                if (entries.any(
-                  (e) => e.type.tone == tone && !e.isOngoingOn(day),
-                ))
-                  tone,
-            ]
-          : null,
     );
+  }
+
+  Widget _dotsOf(DateTime day) {
+    final hues = {for (final entry in entriesOn(day)) entry.type.hue};
+    return _Dots([
+      for (final hue in CalendarHue.values)
+        if (hues.contains(hue)) hue,
+    ], isPast: day.isBefore(today));
   }
 
   Iterable<Widget> _marks(int rows, double columnWidth) sync* {
@@ -174,20 +158,66 @@ class CustomCalendarWeekCell extends StatelessWidget {
           width: (segment.last - segment.first + 1) * columnWidth,
           top: metrics.markTop(row),
           height: metrics.chipHeight,
-          child: ExcludeSemantics(child: _Mark(segment, isOutlined: isOnScene)),
+          child: ExcludeSemantics(
+            // A number by itself would tell nothing of a day.
+            child: segment.chip == null && rows == 1
+                ? _dotsOf(weekStart.add(Duration(days: segment.first)))
+                : _Mark(
+                    segment,
+                    isPast: segment.chip?.lastDay.isBefore(today) ?? false,
+                    isOnScene: isOnScene,
+                  ),
+          ),
         );
       }
     }
   }
 }
 
+/// What kinds of dates a day has, where there is no room to name them.
+class _Dots extends StatelessWidget {
+  const _Dots(this.hues, {required this.isPast});
+
+  final List<CalendarHue> hues;
+  final bool isPast;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 3,
+      children: [
+        for (final hue in hues)
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: isPast ? colors.disabled : colors.hueInk(hue),
+              shape: BoxShape.circle,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// A mark over one or more days, or the count of those a day has no room
-/// for.
+/// for. What begins is only outlined, for what ends or takes place to stand
+/// out from it, and what is over has lost its color.
 class _Mark extends StatelessWidget {
-  const _Mark(this.segment, {required this.isOutlined});
+  const _Mark(this.segment, {required this.isPast, required this.isOnScene});
 
   final CalendarSegment segment;
-  final bool isOutlined;
+  final bool isPast;
+  final bool isOnScene;
+
+  static const _style = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    height: 1.20,
+    letterSpacing: -.3,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -199,17 +229,25 @@ class _Mark extends StatelessWidget {
           '+${segment.more}',
           maxLines: 1,
           softWrap: false,
-          style: TextStyle(
-            color: colors.secondaryText,
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            height: 1.20,
-          ),
+          style: _style.copyWith(color: colors.secondaryText),
         ),
       );
     }
-    final tone = chip.type.tone;
-    const radius = Radius.circular(3);
+    final hue = chip.type.hue;
+    final isOpening = chip.type.tone == CalendarTone.opening;
+    final ink = colors.hueText(hue);
+    // On a picture everything needs a ground of its own.
+    final ground = colors.surface.withValues(alpha: isOnScene ? .55 : 0);
+    final (fill, line, color) = switch ((isPast, isOpening)) {
+      (true, _) => (ground, colors.muted.withValues(alpha: .42), colors.muted),
+      (_, true) => (ground, ink.withValues(alpha: .45), ink),
+      _ => (
+        colors.hueFill(hue),
+        isOnScene ? colors.text.withValues(alpha: .16) : null,
+        ink,
+      ),
+    };
+    const radius = Radius.circular(7);
     return Padding(
       padding: EdgeInsets.only(
         left: segment.startsHere ? 2 : 0,
@@ -217,10 +255,8 @@ class _Mark extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.toneFill(tone),
-          border: isOutlined
-              ? Border.all(color: colors.text.withValues(alpha: .16))
-              : null,
+          color: fill,
+          border: line == null ? null : Border.all(color: line),
           borderRadius: BorderRadius.horizontal(
             left: segment.startsHere ? radius : Radius.zero,
             right: segment.endsHere ? radius : Radius.zero,
@@ -228,20 +264,12 @@ class _Mark extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Align(
-            alignment: Alignment.centerLeft,
+          child: Center(
             child: Text(
               chip.label,
               maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.clip,
-              style: TextStyle(
-                color: colors.toneText(tone),
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                height: 1.20,
-                letterSpacing: -.2,
-              ),
+              overflow: TextOverflow.ellipsis,
+              style: _style.copyWith(color: color),
             ),
           ),
         ),

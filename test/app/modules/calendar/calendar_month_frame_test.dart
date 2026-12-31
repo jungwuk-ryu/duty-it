@@ -23,54 +23,16 @@ void main() {
     return metrics;
   }
 
-  testWidgets(
-    'a month has as many rows of marks as fit, up to those it needs',
-    (tester) async {
-      final metrics = await measure(tester);
-      final frame = CalendarMonthFrame(metrics: metrics, weeks: 5, head: 30);
+  testWidgets('a week has as many rows of marks as fit in its height', (
+    tester,
+  ) async {
+    for (final textScale in [1.0, 1.5]) {
+      final metrics = await measure(tester, textScale: textScale);
       for (var rows = 1; rows <= CalendarGridMetrics.maxRows; rows++) {
-        expect(frame.heightWith(rows), 30 + 5 * metrics.weekHeight(rows));
-        expect(frame.rowsIn(frame.heightWith(rows)), rows);
-        expect(frame.rowsIn(frame.heightWith(rows) - 1), rows - 1);
+        expect(metrics.rowsFor(metrics.weekHeight(rows)), rows);
+        expect(metrics.rowsFor(metrics.weekHeight(rows) - 1), rows - 1);
       }
-      expect(frame.rowsIn(100), 0);
-      final sparse = CalendarMonthFrame(
-        metrics: metrics,
-        weeks: 5,
-        head: 30,
-        mostRows: 2,
-      );
-      expect(sparse.rowsIn(2000), 2);
-      expect(sparse.groundIn(2000, rows: 2), 0);
-    },
-  );
-
-  testWidgets('one row of marks comes before the ground of a scene, more after '
-      'it', (tester) async {
-    final metrics = await measure(tester);
-    final frame = CalendarMonthFrame(
-      metrics: metrics,
-      weeks: 5,
-      head: 30,
-      mostGround: 120,
-    );
-    // Room for the first row, and a little of the ground.
-    final small = frame.heightWith(1) + 50;
-    expect(frame.rowsIn(small), 1);
-    expect(frame.groundIn(small, rows: 1), closeTo(50, .01));
-    // Two rows would take from the ground.
-    final larger = frame.heightWith(2) + 119;
-    expect(frame.rowsIn(larger), 1);
-    expect(frame.groundIn(larger, rows: 1), 120);
-    expect(frame.rowsIn(frame.heightWith(2) + 120), 2);
-    // Without room for any row, there may still be some for the ground.
-    final compact = frame.heightWith(1) - 1;
-    expect(frame.rowsIn(compact), 0);
-    expect(
-      frame.groundIn(compact, rows: 0),
-      closeTo(compact - frame.heightWith(0), .01),
-    );
-    expect(frame.groundIn(100, rows: 0), 0);
+    }
   });
 
   testWidgets('its weeks share the room, within what they can be read in', (
@@ -78,19 +40,38 @@ void main() {
   ) async {
     for (final textScale in [1.0, 2.0, 3.2]) {
       final metrics = await measure(tester, textScale: textScale);
-      final frame = CalendarMonthFrame(metrics: metrics, weeks: 6, head: 30);
-      final room = 30 + 6 * (metrics.compactWeek + 1);
+      double heightIn(double room, {int? mostRows}) => CalendarMonthFrame(
+        metrics: metrics,
+        room: room,
+        mostRows: mostRows,
+      ).weekHeightIn(6);
+      final two = metrics.weekHeight(2);
+      final share = two + 1;
       expect(
-        frame.weekHeightIn(room),
-        closeTo(metrics.compactWeek + 1, .01),
+        heightIn(6 * share, mostRows: 3),
+        closeTo(share, .01),
         reason: '$textScale',
       );
-      expect(frame.weekHeightIn(room, ground: 60), metrics.compactWeek);
-      expect(frame.weekHeightIn(10), metrics.compactWeek);
+      // However little room there is, a day can name what it has.
+      expect(heightIn(10), metrics.weekHeight(1));
       expect(
-        frame.weekHeightIn(5000),
+        heightIn(5000),
         greaterThanOrEqualTo(CalendarGridMetrics.maxWeekHeight),
       );
+      // What is under them can use the rest.
+      expect(heightIn(5000, mostRows: 3), metrics.weekHeight(3));
     }
+  });
+
+  testWidgets('a page goes a little further down for a second mark a day', (
+    tester,
+  ) async {
+    final metrics = await measure(tester);
+    double heightIn(double share) =>
+        CalendarMonthFrame(metrics: metrics, room: 5 * share).weekHeightIn(5);
+    final two = metrics.weekHeight(2);
+    expect(heightIn(two * .9), two);
+    expect(heightIn(two * .8), closeTo(two * .8, .01));
+    expect(metrics.rowsFor(heightIn(two * .8)), 1);
   });
 }

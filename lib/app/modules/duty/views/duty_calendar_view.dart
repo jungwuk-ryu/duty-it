@@ -7,8 +7,8 @@ import 'package:duty_it/app/core/duty/duty_ribbon.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_beside.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
-import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
@@ -98,7 +98,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       if (_guide case final guide?)
         guide.step.listen((step) {
           // The next duty is counted down to on top.
-          if (step == GuideStep.duties) _scrollTo(0);
+          if (step == GuideStep.duties) scrollTo(0, _scroll);
         }),
     ];
     _guide?.leadToRoster = _showFirstRoster;
@@ -144,17 +144,18 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   /// The whole month has to be in reach of the brush.
   void _reachMonth() {
     if (!_isWide) {
-      _scrollTo(_cardTop + _cardHeight + _cardBottom - _air);
+      scrollTo(_cardTop + _cardHeight + _cardBottom - DecorSight.air, _scroll);
     } else if (!_hasColumn) {
       // Above the brushes, once they are there.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) return;
-        if (_placeOf(_calendarKey) case final calendar?) {
-          _scrollTo(
+        if (placeOf(calendarKey) case final calendar?) {
+          scrollTo(
             math.max(
               _scroll.offset,
-              math.min(calendar.atFoot + 6, calendar.atTop - _air),
+              math.min(calendar.atFoot + 6, calendar.atTop - DecorSight.air),
             ),
+            _scroll,
           );
         }
       });
@@ -218,24 +219,9 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   }
 
   void _scrollToTop() {
-    _scrollTo(0);
-    if (_hasColumn) _scrollTo(0, _calendarScroll);
+    scrollTo(0, _scroll);
+    if (_hasColumn) scrollTo(0, _calendarScroll);
     _calendar.showToday();
-  }
-
-  void _scrollTo(double offset, [ScrollController? controller]) {
-    final scroll = controller ?? _scroll;
-    if (!scroll.hasClients) return;
-    final target = math.min(offset, scroll.position.maxScrollExtent);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      scroll.jumpTo(target);
-    } else {
-      scroll.animateTo(
-        target,
-        duration: const Duration(milliseconds: 360),
-        curve: Curves.easeOutCubic,
-      );
-    }
   }
 
   void _openDay(DateTime day) => unawaited(DutyDaySheet.show(context, day));
@@ -252,63 +238,11 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     }
   }
 
-  // ---------- In sight while the calendar is decorated ----------
-
-  final _calendarKey = GlobalKey();
-
-  /// Between the bar on top, which blurs what is right under it, and the name
-  /// of the month. With any more the card over the month would show.
-  static const _air = _cardBottom;
-
-  ScrollController get _calendarsPage => _hasColumn ? _calendarScroll : _scroll;
-
-  /// Where the calendar's page has to be for something to stand right under
-  /// the bar on top, and right over the tools at the foot.
-  ({double atTop, double atFoot})? _placeOf(GlobalKey key) {
-    final box = key.currentContext?.findRenderObject();
-    final page = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || page is! RenderBox) return null;
-    final at =
-        box.localToGlobal(Offset.zero, ancestor: page).dy +
-        _calendarsPage.offset;
-    final foot = page.size.height - MediaQuery.paddingOf(context).bottom;
-    return (
-      atTop: at - DuitTopAppBarSliver.extentOf(context),
-      atFoot: at + box.size.height - foot,
-    );
-  }
-
-  /// Scrolls to what is worked on, if it is not between the bar on top and the
-  /// tools at the foot.
   @override
-  void seeDecor(DecorController decor) {
-    if (!_calendarsPage.hasClients) return;
-    final calendar = _placeOf(_calendarKey);
-    if (calendar == null) return;
-    var target = calendar.atTop - _air;
-    switch (decor.tool.value) {
-      case DecorTool.paper:
-        // The ground of a scene is at the calendar's foot.
-        if (decor.decor.sceneOf(decor.month) != null) {
-          target = math.max(target, calendar.atFoot + 18);
-        }
-      case DecorTool.text when decor.writesTitle.value:
-        break;
-      case DecorTool.dDay:
-        if (_isWide) continue day;
-        if (_placeOf(decor.countKey) case final count?) {
-          target = math.max(target, count.atFoot + 12);
-        }
-        continue day;
-      day:
-      case _:
-        if (_placeOf(decor.frameKey) case final frame?) {
-          target = math.max(target, frame.atFoot + 12);
-          target = math.min(target, frame.atTop - 40);
-        }
-    }
-    _scrollTo(math.max(0, target), _calendarsPage);
-  }
+  ScrollController get calendarsPage => _hasColumn ? _calendarScroll : _scroll;
+
+  @override
+  bool get countsOnCalendar => !_isWide;
 
   /// How the alarms of this phone stand, null where it has none of ours.
   DutyAlarms? get _alarms {
@@ -420,7 +354,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
           ),
         );
         final calendar = DutyCalendar(
-          key: _calendarKey,
+          key: calendarKey,
           today: AppUtils.calendarDay(now),
           onDay: _onDay,
           fills: _isWide,
@@ -445,10 +379,13 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         return SheetRoom(
           hasColumn: _hasColumn,
           child: _hasColumn
-              ? _besideColumn(
-                  context,
-                  chip: chip,
-                  calendar: calendar,
+              ? CalendarBeside(
+                  bar: _barOverColumn(chip),
+                  calendarScroll: _calendarScroll,
+                  calendar: (context, bottom) =>
+                      _fitted(context, calendar, foot: bottom + 12),
+                  scroll: _scroll,
+                  isCovered: decorating?.isOn.value ?? false,
                   column: [
                     SliverToBoxAdapter(
                       child: Column(
@@ -531,89 +468,20 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
 
   // ---------- In a wide window ----------
 
-  /// The calendar stands still at the left, and everything else goes by beside
-  /// it.
-  Widget _besideColumn(
-    BuildContext context, {
-    required Widget? chip,
-    required Widget calendar,
-    required List<Widget> column,
-  }) {
-    const width = SheetColumn.width;
-    final top = DuitTopAppBarSliver.extentOf(context);
-    return Stack(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              // Makes room for the brushes as they come up.
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: MediaQuery.paddingOf(context).bottom),
-                duration: DuoMotion.durationOf(context),
-                curve: DuoMotion.curve,
-                builder: (context, bottom, _) => CustomScrollView(
-                  controller: _calendarScroll,
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.only(top: top + _cardTop),
-                    ),
-                    _fitted(context, calendar, foot: bottom + 12),
-                    SliverPadding(padding: EdgeInsets.only(bottom: bottom)),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(
-              width: width,
-              child: SheetColumn(
-                isCovered: decorating?.isOn.value ?? false,
-                child: CustomScrollView(
-                  controller: _scroll,
-                  slivers: [
-                    // For its blur over what goes by. The bar itself spans
-                    // the page.
-                    const DuitTopAppBarSliver(child: SizedBox.shrink()),
-                    ...column,
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: top,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              MediaQuery.paddingOf(context).top,
-              16,
-              0,
-            ),
-            child: HomeAppBar(
-              section: '근무',
-              middle: chip == null
-                  ? null
-                  : Align(
-                      alignment: Alignment.centerRight,
-                      child: SizedBox(
-                        // Over the column, up to the buttons.
-                        width: width - 14 - 26 - DuitAppBarActions.extent * 2,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: chip,
-                        ),
-                      ),
-                    ),
+  /// The bar on top of both the calendar and its column. What it tells of the
+  /// next duty stands over the column, up to the buttons.
+  Widget _barOverColumn(Widget? chip) => HomeAppBar(
+    section: '근무',
+    middle: chip == null
+        ? null
+        : Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: SheetColumn.width - 14 - 26 - DuitAppBarActions.extent * 2,
+              child: Align(alignment: Alignment.centerLeft, child: chip),
             ),
           ),
-        ),
-      ],
-    );
-  }
+  );
 
   /// The [calendar] as high as there is room for between what is above it and
   /// the [foot] of the screen.
