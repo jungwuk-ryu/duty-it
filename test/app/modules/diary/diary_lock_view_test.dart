@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/duty/views/duty_records_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/services/diary/phone_lock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/duty_rosters.dart';
@@ -202,6 +203,37 @@ void main() {
     await tap(tester, findText('Face ID로 열기'));
     expect(duty.diaryLock.isOn.value, isTrue);
     handle.dispose();
+  });
+
+  testWidgets('leads to Face ID after it was refused', (tester) async {
+    var openedSettings = 0;
+    const permissions = MethodChannel(
+      'flutter.baseflow.com/permissions/methods',
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      permissions,
+      (call) async {
+        if (call.method == 'openAppSettings') openedSettings++;
+        return true;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        permissions,
+        null,
+      ),
+    );
+    phone.has = UnlockWay.faceOff;
+    await open(tester, const DutyRecordsView());
+    expect(findText('기기 암호로 열려요'), findsOneWidget);
+    expect(findText('Face ID로 바로 열기'), findsOneWidget);
+    await tap(tester, find.text('설정'));
+    expect(openedSettings, 1);
+
+    phone.has = UnlockWay.face;
+    await leaveFor(tester, const Duration(seconds: 20));
+    expect(findText('Face ID로 바로 열기'), findsNothing);
+    expect(findText('Face ID로 열려요'), findsOneWidget);
   });
 
   testWidgets('a phone without a lock says so', (tester) async {

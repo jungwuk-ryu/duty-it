@@ -7,6 +7,9 @@ enum UnlockWay {
   optic('Optic ID', 'Optic ID로'),
   passcode('기기 암호', '기기 암호로'),
 
+  /// The passcode as well, on an iPhone whose owner said no to Face ID here.
+  faceOff('기기 암호', '기기 암호로'),
+
   /// Android phones with a finger enrolled, which know no face.
   finger('지문', '지문으로'),
 
