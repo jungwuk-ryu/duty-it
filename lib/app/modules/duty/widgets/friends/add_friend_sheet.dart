@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -196,6 +197,7 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
     }
     final links = _service.links;
     final hasLinks = links.isOpen.value;
+    final code = links.code.value;
     final scans = CodeReader.isOffered;
     final room = _service.room.room.value;
     return ConditionSheet(
@@ -203,12 +205,13 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
       note: scans ? '내 QR을 보여 주거나 친구의 QR을 찍어요' : '친구에게 이 QR을 보여 주세요',
       children: [
         _MyCode(
-          url: links.code.value?.url,
+          url: code?.url,
           me: _service.profile.value,
           // Only a page on the web lets the phone's own camera lead here.
           note: hasLinks
               ? '친구가 카메라로 비추면 바로 친구가 돼요'
               : '친구가 듀잇에서 ‘QR 찍기’로 비추면 친구가 돼요',
+          until: code?.instantUntil,
         ),
         const SizedBox(height: 10),
         if (room != null && _isTogether(room)) ...[
@@ -256,12 +259,20 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
 
 /// What a friend beside me scans, with the name they are going to see.
 class _MyCode extends StatelessWidget {
-  const _MyCode({required this.url, required this.me, required this.note});
+  const _MyCode({
+    required this.url,
+    required this.me,
+    required this.note,
+    required this.until,
+  });
 
   /// Null while there is none to scan.
   final String? url;
   final MyProfile? me;
   final String note;
+
+  /// How long it is good for, by Korea's clock.
+  final DateTime? until;
 
   static const _size = 172.0;
 
@@ -288,6 +299,20 @@ class _MyCode extends StatelessWidget {
               fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: -.3,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            until == null || url == null
+                ? ''
+                : '${DutyWords.clockOf(until!)}까지 쓸 수 있어요',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.colors.secondaryText,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              fontFeatures: const [FontFeature.tabularFigures()],
               height: 1.45,
             ),
           ),

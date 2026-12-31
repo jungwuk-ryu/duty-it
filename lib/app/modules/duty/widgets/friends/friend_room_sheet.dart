@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/while_shown.dart';
@@ -407,6 +408,11 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
                 _Digits(room?.code),
                 const SizedBox(height: 12),
                 CodeCard(url: room?.url, label: '친구들이 찍을 QR', size: 140),
+                if (room != null)
+                  RecordNote(
+                    '${DutyWords.clockOf(room.expiresAt)}까지 쓸 수 있어요',
+                    top: 14,
+                  ),
                 const SizedBox(height: 20),
                 GatheredFaces(
                   members: room?.members ?? const [],

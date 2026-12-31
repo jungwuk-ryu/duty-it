@@ -99,6 +99,7 @@ void main() {
       expect(find.text('링크 보내기'), findsNothing);
       expect(find.text('QR 찍기'), findsNothing);
       expect(findTextContaining('‘QR 찍기’로 비추면'), findsOneWidget);
+      expect(find.text('12:10까지 쓸 수 있어요'), findsOneWidget);
 
       await _tap(tester, find.text('나').last);
       expect(find.byType(MyNameSheet), findsOneWidget);
