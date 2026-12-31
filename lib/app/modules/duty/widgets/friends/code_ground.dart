@@ -1,76 +1,83 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/widgets/qr_view.dart';
 import 'package:flutter/material.dart';
 
-/// The light a code stands in for others to see it.
+/// The ground a code stands on for others to see it.
 class CodeGround extends StatelessWidget {
   const CodeGround({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(14, 24, 14, 18),
-    this.hasRings = false,
+    this.hasDuties = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
 
-  /// Whether rings go out from the middle of it.
-  final bool hasRings;
+  /// Whether a month of duties goes past behind it.
+  final bool hasDuties;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: RadialGradient(
-          center: const Alignment(0, -.1),
-          radius: .9,
-          stops: const [0, .5, 1],
-          colors: isDark
-              ? const [Color(0xFF323C55), Color(0xFF212940), Color(0xFF171C2A)]
-              : const [Colors.white, Color(0xFFE9F0FC), Color(0xFFD9E4F8)],
-        ),
-      ),
-      child: CustomPaint(
-        painter: hasRings
-            ? _RingsPainter(
-                isDark ? const Color(0xFF8FAAEB) : const Color(0xFF6E90DC),
-              )
-            : null,
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(28),
+      color: context.colors.mutedSurface,
+    ),
+    child: CustomPaint(
+      painter: hasDuties ? _WeeksPainter(DutyColors.of(context)) : null,
+      child: Padding(padding: padding, child: child),
+    ),
+  );
 }
 
-class _RingsPainter extends CustomPainter {
-  const _RingsPainter(this.color);
+/// Weeks as the calendar draws them, days alike in one capsule.
+class _WeeksPainter extends CustomPainter {
+  const _WeeksPainter(this.colors);
 
-  final Color color;
+  final DutyColors colors;
+
+  static const _weeks = <List<(DutyKind?, int)>>[
+    [(DutyKind.off, 1), (DutyKind.day, 3), (null, 1), (DutyKind.evening, 2)],
+    [(DutyKind.night, 2), (null, 3), (DutyKind.off, 2)],
+    [(DutyKind.day, 1), (DutyKind.off, 1), (null, 3), (DutyKind.night, 2)],
+    [(DutyKind.evening, 2), (null, 3), (DutyKind.day, 2)],
+    [(DutyKind.off, 2), (null, 3), (DutyKind.evening, 1), (DutyKind.off, 1)],
+  ];
+
+  static const _step = 47.0;
+  static const _height = 30.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height * .46);
-    for (final (radius, strength) in const [
-      (128.0, .34),
-      (172.0, .24),
-      (218.0, .14),
-    ]) {
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = color.withValues(alpha: strength),
-      );
+    final day = size.width / 7;
+    for (final (week, runs) in _weeks.indexed) {
+      var from = 0;
+      for (final (kind, length) in runs) {
+        if (kind != null) {
+          final box = Rect.fromLTWH(
+            from * day + 4,
+            18 + week * _step,
+            length * day - 8,
+            _height,
+          );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(box, const Radius.circular(_height / 2)),
+            Paint()
+              // Quiet enough for the card to be what is looked at.
+              ..color = const Color(0x80000000)
+              ..shader = colors.toneOf(kind).fill.createShader(box),
+          );
+        }
+        from += length;
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_RingsPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_WeeksPainter oldDelegate) => oldDelegate.colors != colors;
 }
 
 /// A QR code on a card of its own, with whose it is under it.
@@ -100,10 +107,10 @@ class CodeCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       boxShadow: const [
         BoxShadow(
-          color: Color(0x33182650),
+          color: Color(0x2B17191F),
           blurRadius: 30,
           spreadRadius: -8,
-          offset: Offset(0, 16),
+          offset: Offset(0, 14),
         ),
       ],
     ),

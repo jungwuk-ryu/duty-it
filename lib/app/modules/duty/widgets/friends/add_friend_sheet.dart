@@ -269,7 +269,7 @@ class _MyCode extends StatelessWidget {
   Widget build(BuildContext context) {
     final note = url == null ? 'QR을 준비하고 있어요' : this.note;
     return CodeGround(
-      hasRings: true,
+      hasDuties: true,
       child: Column(
         children: [
           CodeCard(
@@ -284,7 +284,7 @@ class _MyCode extends StatelessWidget {
             semanticsLabel: note,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: context.colors.secondaryText,
+              color: context.colors.text,
               fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: -.3,
