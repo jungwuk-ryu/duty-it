@@ -141,6 +141,68 @@ abstract final class LineIcons {
       ..arcToPoint(const Offset(21.5, 20), radius: shoulders);
   }();
 
+  /// The corners of a code with the line that reads it.
+  static final scan = () {
+    const corner = Radius.circular(2);
+    return Path()
+      ..moveTo(4, 8)
+      ..lineTo(4, 6)
+      ..arcToPoint(const Offset(6, 4), radius: corner)
+      ..relativeLineTo(2, 0)
+      ..moveTo(16, 4)
+      ..relativeLineTo(2, 0)
+      ..arcToPoint(const Offset(20, 6), radius: corner)
+      ..relativeLineTo(0, 2)
+      ..moveTo(20, 16)
+      ..relativeLineTo(0, 2)
+      ..arcToPoint(const Offset(18, 20), radius: corner)
+      ..relativeLineTo(-2, 0)
+      ..moveTo(8, 20)
+      ..relativeLineTo(-2, 0)
+      ..arcToPoint(const Offset(4, 18), radius: corner)
+      ..relativeLineTo(0, -2)
+      ..moveTo(4, 12)
+      ..relativeLineTo(16, 0);
+  }();
+
+  static final link = () {
+    const bend = Radius.circular(4.5);
+    return Path()
+      ..moveTo(10, 14)
+      ..relativeArcToPoint(const Offset(6.4, 0), radius: bend, clockwise: false)
+      ..relativeLineTo(3, -3)
+      ..relativeArcToPoint(
+        const Offset(-6.4, -6.4),
+        radius: bend,
+        clockwise: false,
+      )
+      ..relativeLineTo(-1.1, 1.1)
+      ..moveTo(14, 10)
+      ..relativeArcToPoint(
+        const Offset(-6.4, 0),
+        radius: bend,
+        clockwise: false,
+      )
+      ..relativeLineTo(-3, 3)
+      ..relativeArcToPoint(
+        const Offset(6.4, 6.4),
+        radius: bend,
+        clockwise: false,
+      )
+      ..relativeLineTo(1.1, -1.1);
+  }();
+
+  /// The keys for a code.
+  static final keys = () {
+    final path = Path();
+    for (final y in [6.0, 12.0, 18.0]) {
+      for (final x in [6.0, 12.0, 18.0]) {
+        path.addOval(Rect.fromCircle(center: Offset(x, y), radius: .5));
+      }
+    }
+    return path;
+  }();
+
   static final bars = Path()
     ..moveTo(4, 20.5)
     ..relativeLineTo(16, 0)

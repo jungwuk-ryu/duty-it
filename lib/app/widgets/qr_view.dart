@@ -4,7 +4,13 @@ import 'package:flutter/material.dart';
 /// [text] as a QR code. It is dark on white in the dark theme as well: many
 /// readers do not take it the other way round.
 class QrView extends StatelessWidget {
-  const QrView(this.text, {super.key, required this.label, this.size = 188});
+  const QrView(
+    this.text, {
+    super.key,
+    required this.label,
+    this.size = 188,
+    this.quiet = QrPainter.quietZone,
+  });
 
   final String text;
 
@@ -12,17 +18,22 @@ class QrView extends StatelessWidget {
   final String label;
   final double size;
 
+  /// How many light modules it keeps around itself. On something white that
+  /// goes on around it, it needs none of its own.
+  final int quiet;
+
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
     label: label,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(quiet == 0 ? 0 : 18),
       child: CustomPaint(
         size: Size.square(size),
         painter: QrPainter(
           text,
           pixelRatio: MediaQuery.devicePixelRatioOf(context),
+          quiet: quiet,
         ),
       ),
     ),
@@ -30,14 +41,16 @@ class QrView extends StatelessWidget {
 }
 
 class QrPainter extends CustomPainter {
-  QrPainter(this.text, {this.pixelRatio = 1}) : code = QrCode.of(text);
+  QrPainter(this.text, {this.pixelRatio = 1, this.quiet = quietZone})
+    : code = QrCode.of(text);
 
   final QrCode code;
   final String text;
   final double pixelRatio;
+  final int quiet;
 
   /// So many light modules a reader needs around the code.
-  static const _quiet = 4;
+  static const quietZone = 4;
 
   /// The side of the squares in three of the corners.
   static const _corner = 7;
@@ -48,7 +61,7 @@ class QrPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
     // Whole pixels, so that no module comes out thinner than the next.
-    final count = code.size + _quiet * 2;
+    final count = code.size + quiet * 2;
     final unit = (size.width * pixelRatio / count).floor() / pixelRatio;
     final start = (size.width - code.size * unit) / 2;
     canvas.translate(start, start);
@@ -91,5 +104,7 @@ class QrPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(QrPainter oldDelegate) =>
-      text != oldDelegate.text || pixelRatio != oldDelegate.pixelRatio;
+      text != oldDelegate.text ||
+      pixelRatio != oldDelegate.pixelRatio ||
+      quiet != oldDelegate.quiet;
 }

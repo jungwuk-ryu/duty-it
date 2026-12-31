@@ -18,6 +18,7 @@ class ConditionSheet extends StatelessWidget {
     this.note,
     this.leading,
     this.trailing,
+    this.onBack,
     this.rowCount = 0,
     this.rowBuilder,
     this.onApply,
@@ -60,6 +61,9 @@ class ConditionSheet extends StatelessWidget {
   /// Controls beside the title.
   final Widget? trailing;
 
+  /// Goes back to what this one came out of, in the same sheet.
+  final VoidCallback? onBack;
+
   /// More rows under [children] than are worth building at once.
   final int rowCount;
   final IndexedWidgetBuilder? rowBuilder;
@@ -98,7 +102,11 @@ class ConditionSheet extends StatelessWidget {
                 (trailing == null ? 9.5 : 18) +
                 (shape == SheetShape.float ? 8 : 0),
             right: shape == SheetShape.float ? 6 : 12,
-            child: const _CloseButton(),
+            child: _RoundButton(
+              icon: Icons.close_rounded,
+              tooltip: '닫기',
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
           ),
       ],
     );
@@ -152,13 +160,27 @@ class ConditionSheet extends StatelessWidget {
       children: [
         Padding(
           padding: (reachesEdges ? _sides : EdgeInsets.zero).add(
-            EdgeInsets.only(right: hasClose ? _CloseButton.room : 0),
+            EdgeInsets.only(right: hasClose ? _RoundButton.room : 0),
           ),
           child: Row(
             crossAxisAlignment: leading == null
                 ? CrossAxisAlignment.start
                 : CrossAxisAlignment.center,
             children: [
+              if (onBack case final onBack?) ...[
+                // As far from the edge as what is under it, and in line with
+                // the button that closes the sheet.
+                Transform.translate(
+                  offset: Offset(-6, floats ? -10 : -8),
+                  child: _RoundButton(
+                    icon: Icons.chevron_left_rounded,
+                    iconSize: 24,
+                    tooltip: '뒤로',
+                    onTap: onBack,
+                  ),
+                ),
+                const SizedBox(width: 2),
+              ],
               if (leading case final leading?) ...[
                 leading,
                 const SizedBox(width: 12),
@@ -246,9 +268,19 @@ class ConditionSheet extends StatelessWidget {
   }
 }
 
-/// Closes a sheet that stands free of the edges.
-class _CloseButton extends StatelessWidget {
-  const _CloseButton();
+/// Closes a sheet that stands free of the edges, or goes back within it.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.iconSize = 18,
+  });
+
+  final IconData icon;
+  final double iconSize;
+  final String tooltip;
+  final VoidCallback onTap;
 
   /// What it takes of the title's line.
   static const room = 38.0;
@@ -259,8 +291,8 @@ class _CloseButton extends StatelessWidget {
     final floats = SheetScope.floatsIn(context);
     final size = floats ? 36.0 : 32.0;
     return IconButton(
-      tooltip: '닫기',
-      onPressed: () => Navigator.of(context).maybePop(),
+      tooltip: tooltip,
+      onPressed: onTap,
       style: IconButton.styleFrom(
         backgroundColor: colors.mutedSurface,
         foregroundColor: floats ? colors.text : colors.secondaryText,
@@ -269,7 +301,7 @@ class _CloseButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.padded,
       ),
-      icon: const Icon(Icons.close_rounded, size: 18),
+      icon: Icon(icon, size: iconSize),
     );
   }
 }
