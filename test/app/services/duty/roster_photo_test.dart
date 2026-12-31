@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/drawn_calendar.dart';
 import '../../../helpers/drawn_roster.dart';
+import '../../../helpers/drawn_tiles.dart';
 
 Matcher _beginsOn(int weekday) =>
     predicate<DateTime>((first) => first.weekday == weekday);
@@ -71,6 +72,34 @@ void main() {
       }
     });
   }
+
+  test('reads a roster that has its duties on tiles', () async {
+    // 31 days from a Wednesday: July 2026.
+    final rows = ward(31, cycle: 'DDEENNXXDDEOONNXXDDDEEOOEO');
+    // The last one was sent through a chat, which makes pictures smaller.
+    for (final width in [2000.0, 1500.0, 1080.0]) {
+      final table = await service.readTable(
+        await DrawnTiles(2026, 7, rows, width: width).toPng(),
+        meanings: CaptureMeaning.usual,
+        now: now,
+      );
+      expect(table, isNotNull, reason: '$width wide');
+      expect((table!.length, table.shown), (31, 31));
+      expect(table.months, contains(DateTime.utc(2026, 7)));
+      // The sums under the dates are nobody's row.
+      expect(table.rows, hasLength(rows.length));
+      expect(table.namesWidth, greaterThan(table.dayWidth * 1.5));
+      for (final (index, row) in table.rows.indexed) {
+        final (:reading, picture: _) = table.monthOf(row);
+        expect(
+          asRead(reading),
+          rows[index].replaceAll('X', 'O'),
+          reason: '$width wide, row $index',
+        );
+        expect(unsureIn(reading), isEmpty, reason: '$width wide, row $index');
+      }
+    }
+  });
 
   test('reads the Korean words for the duties', () async {
     final rows = ward(30);

@@ -102,6 +102,15 @@ class CaptureGlyphs {
     return CaptureGlyphs._(digits, words);
   }
 
+  /// These, and the words in narrow letters as well. Screens with little room
+  /// for a day use such.
+  CaptureGlyphs get alsoNarrow => CaptureGlyphs._(_digits, {
+    for (final MapEntry(key: word, value: shapes) in _words.entries)
+      word: [...shapes, for (final shape in shapes) shape.narrowed(_narrow)],
+  });
+
+  static const _narrow = .76;
+
   static const digitWidth = 12;
   static const digitHeight = 18;
 

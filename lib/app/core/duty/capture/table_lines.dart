@@ -8,6 +8,13 @@ import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
 class TableLine {
   TableLine._(this.first, this.heights, {required this.hits});
 
+  /// One from end to end of a picture that is [length] wide, as level as only
+  /// a screen draws them.
+  factory TableLine.level(double height, {required int length}) {
+    final steps = math.max(1, length ~/ step);
+    return TableLine._(0, List.filled(steps, height), hits: steps);
+  }
+
   /// How wide a step is.
   static const step = 40;
 

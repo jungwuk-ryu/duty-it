@@ -112,6 +112,34 @@ class CaptureShape {
     );
   }
 
+  /// The same in letters that are only [share] as wide.
+  CaptureShape narrowed(double share) {
+    final paper = values.reduce(math.min);
+    // How much of the height a place is, before and after.
+    double sizeOf(double aspect) => math.max(aspect / width, 1 / height);
+    final own = sizeOf(aspect);
+    final its = sizeOf(aspect * share);
+    double at(int x, int y) => x < 0 || y < 0 || x >= width || y >= height
+        ? paper
+        : values[y * width + x];
+
+    final out = Float32List(length);
+    for (var j = 0; j < height; j++) {
+      final y = (j + .5 - height / 2) * its / own + height / 2 - .5;
+      final top = y.floor();
+      final v = y - top;
+      for (var i = 0; i < width; i++) {
+        final x = (i + .5 - width / 2) * its / share / own + width / 2 - .5;
+        final left = x.floor();
+        final u = x - left;
+        out[j * width + i] =
+            (at(left, top) * (1 - u) + at(left + 1, top) * u) * (1 - v) +
+            (at(left, top + 1) * (1 - u) + at(left + 1, top + 1) * u) * v;
+      }
+    }
+    return CaptureShape(normalized(out), aspect * share);
+  }
+
   static const width = 44;
   static const height = 20;
   static const length = width * height;

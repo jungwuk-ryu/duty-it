@@ -12,6 +12,7 @@ class TableWriting {
     this.shape,
     this.ink, {
     this.tint = 0,
+    this.tile,
     this.isRinged = false,
     this.isCrossed = false,
   });
@@ -22,6 +23,10 @@ class TableWriting {
 
   /// How much of it is in a colour and not in black, up to 1.
   final double tint;
+
+  /// The colour of the tile it stands on, as on a screen. Null for one on
+  /// paper.
+  final CaptureColor? tile;
 
   /// Whether somebody drew a ring around it.
   final bool isRinged;
@@ -56,14 +61,20 @@ class TableWriting {
     return [for (final line in lines) _read(image, line, area.ground)];
   }
 
-  /// All that is written in [cell]. Null where it is empty.
-  static TableWriting? inCell(CaptureImage image, CaptureBox cell) {
-    final area = _inside(image, cell);
+  /// All that is written in [cell], [onTiles] if it is a table on a screen.
+  /// Null where it is empty.
+  static TableWriting? inCell(
+    CaptureImage image,
+    CaptureBox cell, {
+    bool onTiles = false,
+  }) {
+    final area = _inside(image, cell, onTiles: onTiles);
     if (area == null) return null;
     return _read(
       image,
       area.parts.reduce(_around),
       area.ground,
+      tile: area.isTile ? area.ground : null,
       isRinged: area.isRinged,
       isCrossed: area.isCrossed,
     );
@@ -73,6 +84,7 @@ class TableWriting {
     CaptureImage image,
     CaptureBox box,
     CaptureColor ground, {
+    CaptureColor? tile,
     bool isRinged = false,
     bool isCrossed = false,
   }) {
@@ -86,6 +98,7 @@ class TableWriting {
       shape,
       ink ?? ground,
       tint: _tintOf(image, own, ground),
+      tile: tile,
       isRinged: isRinged,
       isCrossed: isCrossed,
     );
@@ -132,11 +145,12 @@ class TableWriting {
   static ({
     List<CaptureBox> parts,
     CaptureColor ground,
+    bool isTile,
     bool isRinged,
     bool isCrossed,
   })?
-  _inside(CaptureImage image, CaptureBox cell) {
-    final box = CaptureBox(
+  _inside(CaptureImage image, CaptureBox cell, {bool onTiles = false}) {
+    var box = CaptureBox(
       cell.left + _edge,
       cell.top + _edge,
       cell.right - _edge,
@@ -144,6 +158,12 @@ class TableWriting {
     );
     if (box.width < 8 || box.height < 8) return null;
     final ground = image.commonColor(box).color;
+    // One may be hardly darker than the table it is on.
+    final tile = onTiles
+        ? _tileIn(image, cell, ground, reach: 26) ??
+              _tileIn(image, cell, ground, reach: 11)
+        : null;
+    box = tile ?? box;
     final light = math.max(ground.red, math.max(ground.green, ground.blue));
     final ink = _Ink(image, box, ground);
     // A ring drawn around faint writing hides it at first.
@@ -155,8 +175,10 @@ class TableWriting {
         return (
           parts: parts,
           ground: ground,
+          isTile: tile != null,
           isRinged: isRinged,
-          isCrossed: ink.wasCrossed,
+          // Nothing of the table gets onto a tile, only its own edge does.
+          isCrossed: tile == null && ink.wasCrossed,
         );
       }
       if (!wasCleared) return null;
@@ -166,6 +188,51 @@ class TableWriting {
 
   /// How far the lines of the table reach into its cells.
   static const _edge = 3;
+
+  /// The tile the writing stands on in [cell], without its edges: what is no
+  /// further than [reach] from [color]. Null where it has none.
+  static CaptureBox? _tileIn(
+    CaptureImage image,
+    CaptureBox cell,
+    CaptureColor color, {
+    required double reach,
+  }) {
+    // Without the lines of the table, which may be in much the same colour.
+    final CaptureBox(:left, :top) = cell;
+    final w = cell.width - 1;
+    final h = cell.height - 1;
+    final columns = Int32List(w);
+    final rows = Int32List(h);
+    for (var y = 1; y < h; y++) {
+      for (var x = 1; x < w; x++) {
+        if (image.contrast(x + left, y + top, color) > reach) continue;
+        columns[x]++;
+        rows[y]++;
+      }
+    }
+    final x0 = columns.indexWhere((count) => count > h * .5);
+    final x1 = columns.lastIndexWhere((count) => count > h * .5) + 1;
+    final y0 = rows.indexWhere((count) => count > w * .5);
+    final y1 = rows.lastIndexWhere((count) => count > w * .5) + 1;
+    if (x0 < 2 || y0 < 2 || x1 >= w || y1 >= h) return null;
+    final (wide, high) = (x1 - x0, y1 - y0);
+    if (wide < w * .55 || high < h * .55) return null;
+    // Its corners may be round, but its sides are straight.
+    final isStraight = [
+      columns[x0 + 1] / high,
+      columns[x1 - 2] / high,
+      rows[y0 + 1] / wide,
+      rows[y1 - 2] / wide,
+    ].every((share) => share > .7);
+    if (!isStraight) return null;
+    final edge = math.max(2, math.min(wide, high) ~/ 10);
+    return CaptureBox(
+      left + x0 + edge,
+      top + y0 + edge,
+      left + x1 - edge,
+      top + y1 - edge,
+    );
+  }
 }
 
 /// How much each pixel of a cell differs from its ground.

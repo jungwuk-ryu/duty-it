@@ -19,6 +19,19 @@ class TableMark {
   late double width;
   late double height;
 
+  /// The colour of its tiles. Null for one on paper.
+  CaptureColor? tile;
+
+  /// Whether both are on tiles, of what surely is one colour.
+  bool isOnSameTile(TableMark other) {
+    final (own, its) = (tile, other.tile);
+    return own != null && its != null && own.distanceTo(its) < tilesApart;
+  }
+
+  /// How far the colours of two tiles are from each other that are not the
+  /// same.
+  static const tilesApart = 30;
+
   /// Whether so few cells have it that it may be nothing but chance.
   bool isRare = false;
 
@@ -53,6 +66,14 @@ class TableMark {
     );
     width = middle((cell) => cell.writing.box.width.toDouble());
     height = middle((cell) => cell.writing.box.height.toDouble());
+    final tiles = [for (final cell in cells) ?cell.writing.tile];
+    tile = tiles.length * 2 < cells.length
+        ? null
+        : CaptureColor(
+            medianOf([for (final tile in tiles) tile.red]),
+            medianOf([for (final tile in tiles) tile.green]),
+            medianOf([for (final tile in tiles) tile.blue]),
+          );
     _tint = middle((cell) => cell.writing.tint);
     final off = sortedBy([
       for (final cell in cells) (cell.writing.tint - _tint).abs(),
@@ -177,7 +198,9 @@ class _MarkSorter {
       }
       final usual = medianOf([for (final cell in mark.cells) cell.distance]);
       for (final cell in mark.cells) {
-        if (cell.distance > math.max(.025, usual * 5)) cell.isUnsure = true;
+        // The colour of its tile speaks for one as well.
+        final least = cell.writing.tile == null ? .025 : .07;
+        if (cell.distance > math.max(least, usual * 5)) cell.isUnsure = true;
       }
     }
     return TableMarks._(sortedBy(marks, (mark) => -mark.cells.length));
@@ -269,9 +292,11 @@ class _MarkSorter {
           one.shape,
           one.width,
           one.height,
+          one.tile,
           other.shape,
           other.width,
           other.height,
+          other.tile,
         );
         if (apart >= .5) continue;
         other.cells.forEach(one._add);
@@ -340,9 +365,11 @@ class _MarkSorter {
     cell.writing.shape,
     cell.writing.box.width.toDouble(),
     cell.writing.box.height.toDouble(),
+    cell.writing.tile,
     mark.shape,
     mark.width,
     mark.height,
+    mark.tile,
   );
 
   /// Below 1 for two that may be the same. All are written in one size, so how
@@ -351,10 +378,18 @@ class _MarkSorter {
     CaptureShape shape,
     double width,
     double height,
+    CaptureColor? tile,
     CaptureShape other,
     double otherWidth,
     double otherHeight,
+    CaptureColor? otherTile,
   ) {
+    // A screen draws the tiles of a duty in one colour, and no photo changes
+    // that.
+    if (tile != null && otherTile != null) {
+      final apart = tile.distanceTo(otherTile) / TableMark.tilesApart;
+      if (apart >= 1) return 1 + apart;
+    }
     final wide = math.max(width, otherWidth);
     final high = math.max(height, otherHeight);
     final unlike = math.max(

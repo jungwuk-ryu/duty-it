@@ -14,6 +14,7 @@ import 'package:duty_it/app/core/duty/capture/table_header.dart';
 import 'package:duty_it/app/core/duty/capture/table_lattice.dart';
 import 'package:duty_it/app/core/duty/capture/table_lines.dart';
 import 'package:duty_it/app/core/duty/capture/table_marks.dart';
+import 'package:duty_it/app/core/duty/capture/table_tiles.dart';
 import 'package:duty_it/app/core/duty/capture/table_title.dart';
 import 'package:duty_it/app/core/duty/capture/table_writing.dart';
 
@@ -122,8 +123,14 @@ class WardTable {
     required DateTime now,
   }) {
     WardTable? best;
-    // A phone that lay flat over the paper may have taken it from the side.
-    for (final quarters in const [0, 1, 3, 2]) {
+    // Most are ruled, but one on a screen may have tiles instead. And a phone
+    // that lay flat over the paper may have taken it from the side.
+    for (final (quarters, onTiles) in [
+      (0, false),
+      (0, true),
+      for (final onTiles in [false, true])
+        for (final quarters in [1, 3, 2]) (quarters, onTiles),
+    ]) {
       final turned = photo.turned(quarters);
       final table = read(
         turned.width == photoWidth
@@ -137,6 +144,7 @@ class WardTable {
         glyphs,
         meanings,
         now: now,
+        onTiles: onTiles,
       );
       if (table == null) continue;
       // Numbers that stand on their heads still look a little like dates.
@@ -151,13 +159,15 @@ class WardTable {
   static const _upright = .66;
 
   /// The roster on [photo], which is [photoWidth] wide and the right way up.
+  /// Those of a screen may be [onTiles], with hardly a line between them.
   static WardTable? read(
     CaptureImage photo,
     CaptureGlyphs glyphs,
     List<CaptureMeaning> meanings, {
     required DateTime now,
+    bool onTiles = false,
   }) {
-    final lattice = _latticeOf(photo);
+    final lattice = onTiles ? TableTiles.latticeOf(photo) : _latticeOf(photo);
     if (lattice == null) return null;
     final header = TableHeader.find(
       lattice.flatten(
@@ -189,7 +199,11 @@ class WardTable {
     for (var row = 0; row + 1 < flat.rows.length; row++) {
       final cells = [
         for (var day = 0; day < shown; day++)
-          switch (TableWriting.inCell(flat.image, flat.cell(day, row))) {
+          switch (TableWriting.inCell(
+            flat.image,
+            flat.cell(day, row),
+            onTiles: onTiles,
+          )) {
             final writing? => TableCell(row, day, writing),
             null => null,
           },
@@ -215,8 +229,27 @@ class WardTable {
           written.where((cell) => !cell.mark.isRare && !cell.isUnsure).length <
               _leastWritten;
     });
+    // Sums stand on the table itself.
+    if (onTiles) {
+      double tiled(WardRow row) {
+        final written = row._cells.nonNulls;
+        return written.where((cell) => cell.writing.tile != null).length /
+            written.length;
+      }
+
+      if (rows.where((row) => tiled(row) > .8).length > rows.length * .6) {
+        rows.removeWhere((row) => tiled(row) < .2);
+      }
+    }
     if (rows.isEmpty) return null;
-    final (places, signs) = _named(marks.marks, CaptureNames(glyphs, meanings));
+    final (places, signs) = _named(
+      marks.marks,
+      CaptureNames(
+        onTiles ? glyphs.alsoNarrow : glyphs,
+        meanings,
+        isClear: onTiles,
+      ),
+    );
     return WardTable._(
       photo,
       lattice,
@@ -253,6 +286,7 @@ class WardTable {
     return TableLattice.fit(
       TableLine.find(luma, width, height),
       TableLine.find(turned, height, width),
+      height: height,
     );
   }
 
@@ -338,6 +372,19 @@ class WardTable {
     CaptureNames names,
   ) {
     final guesses = names.ofMonth([for (final mark in marks) mark.shape]);
+    // One that is a little hard to read is known by the colour of its tile.
+    for (final (i, mark) in marks.indexed) {
+      final guess = guesses[i];
+      if (guess == null || guess.isSure || guess.score < .6) continue;
+      final isKnown = marks.indexed.any((other) {
+        final (j, its) = other;
+        return guesses[j] != null &&
+            guesses[j]!.isSure &&
+            guesses[j]!.meaning == guess.meaning &&
+            its.isOnSameTile(mark);
+      });
+      if (isKnown) guesses[i] = guess.surely();
+    }
     final places = <TableMark, int>{};
     final known = <TableSign>[];
     for (final (i, mark) in marks.indexed) {

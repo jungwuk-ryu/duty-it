@@ -6,7 +6,7 @@ enum CaptureDuty {
   day('D', ['D', 'Day', 'DAY', '데이', '데', '주간', '낮']),
   evening('E', ['E', 'Eve', 'EVE', '이브닝', '이브', '이', '저녁']),
   night('N', ['N', 'Nig', 'NIG', 'Night', '나이트', '나', '야간', '밤']),
-  off('O', ['O', 'Off', 'OFF', '오프', '오', '휴무', '휴', '비번']),
+  off('O', ['O', 'OF', 'Off', 'OFF', 'NO', '오프', '오', '휴무', '휴', '비번']),
   leave('V', ['V', 'VAC', 'Vac', '연차', '연', '휴가', 'H-Vac']),
   training('T', ['T', 'Tra', 'EDU', '교육', '교']),
   mid(null, ['M', 'Mid', 'MID', '미드', '중간']),
@@ -18,6 +18,9 @@ enum CaptureDuty {
   /// The id of the duty every roster has for it, if any.
   final String? builtIn;
   final List<String> words;
+
+  /// Whether it is one of the three that go around the clock.
+  bool get isShift => this == day || this == evening || this == night;
 }
 
 /// Something a mark may stand for: a duty of the roster, or one that many
@@ -36,6 +39,30 @@ class CaptureMeaning {
     for (final duty in CaptureDuty.values)
       CaptureMeaning(duty.words.toSet(), duty: duty, typeId: duty.builtIn),
   ];
+
+  /// [meanings] as the roster of a ward writes them, which puts the number of a
+  /// team behind the letter of a shift, as in `D1`. A duty that is called so
+  /// itself keeps the word.
+  static List<CaptureMeaning> inTeams(List<CaptureMeaning> meanings) {
+    final taken = {for (final meaning in meanings) ...meaning.words};
+    return [
+      for (final meaning in meanings)
+        CaptureMeaning(
+          {
+            ...meaning.words,
+            if (meaning.duty case final duty? when duty.isShift)
+              for (var team = 1; team <= _teams; team++)
+                if ('${duty.words.first}$team' case final word
+                    when !taken.contains(word))
+                  word,
+          },
+          duty: meaning.duty,
+          typeId: meaning.typeId,
+        ),
+    ];
+  }
+
+  static const _teams = 4;
 
   @override
   bool operator ==(Object other) =>
@@ -65,14 +92,20 @@ class CaptureGuess {
 
   CaptureGuess unsure() =>
       CaptureGuess(meaning, word, score: score, isSure: false);
+  CaptureGuess surely() =>
+      CaptureGuess(meaning, word, score: score, isSure: true);
 }
 
 /// Tells marks by the words written in them.
 class CaptureNames {
-  const CaptureNames(this.glyphs, this.meanings);
+  const CaptureNames(this.glyphs, this.meanings, {this.isClear = false});
 
   final CaptureGlyphs glyphs;
   final List<CaptureMeaning> meanings;
+
+  /// Whether the writing is as sharp as on a screen, so that two words for one
+  /// duty, such as `D1` and `D2`, can be told from one that was misread.
+  final bool isClear;
 
   CaptureGuess guess(CaptureShape shape) {
     final guesses = sortedBy([
@@ -83,7 +116,7 @@ class CaptureNames {
       meaning,
       word,
       score: score,
-      isSure: score > .74 && score - guesses[1].$3 > .045,
+      isSure: score > .74 && score - guesses[1].$3 > (isClear ? .03 : .045),
     );
   }
 
@@ -117,11 +150,11 @@ class CaptureNames {
       final guess = guesses[i]!;
       final other = first.putIfAbsent(guess.meaning, () => i);
       if (other == i || shapes[i]!.likeness(shapes[other]!) > .86) continue;
-      if (guess.score < .9 ||
-          guess.word == guesses[other]!.word ||
-          guess.word.length < 2) {
-        guesses[i] = guess.unsure();
-      }
+      final isShort = guess.word.length < 2;
+      final mayBeOther = isClear
+          ? isShort && guess.score < .9
+          : isShort || guess.score < .9 || guess.word == guesses[other]!.word;
+      if (mayBeOther) guesses[i] = guess.unsure();
     }
     return guesses;
   }

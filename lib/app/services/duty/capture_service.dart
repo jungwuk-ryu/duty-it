@@ -70,7 +70,8 @@ class CaptureService {
     required DateTime now,
   }) async {
     final (pixels, width, height) = await _open(encoded, WardTable.photoWidth);
-    final glyphs = await _glyphsFor(WardTable.wordsFor(meanings));
+    final inTeams = CaptureMeaning.inTeams(meanings);
+    final glyphs = await _glyphsFor(WardTable.wordsFor(inTeams));
     return compute(
       (pixels) => WardTable.find(
         CaptureImage.fit(
@@ -80,7 +81,7 @@ class CaptureService {
           columns: WardTable.photoWidth,
         ),
         glyphs,
-        meanings,
+        inTeams,
         now: now,
       ),
       pixels,

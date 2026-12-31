@@ -8,16 +8,20 @@ import 'package:duty_it/app/core/duty/capture/table_lines.dart';
 /// Where a column or a row of a table begins. Each stands for a line of the
 /// photo, or for one between two of them where it was not seen.
 class _Edge {
-  const _Edge(this._line) : _next = null, _share = 0;
+  const _Edge(this._line) : _next = null, _share = 0, _off = 0;
 
-  const _Edge.between(this._line, this._next, this._share);
+  const _Edge.between(this._line, this._next, this._share) : _off = 0;
+
+  /// Where the photo ends, as far from the nearest line as [_off].
+  const _Edge.beside(this._line, this._off) : _next = null, _share = 0;
 
   final TableLine _line;
   final TableLine? _next;
   final double _share;
+  final double _off;
 
   double at(double place) {
-    final own = _line.at(place);
+    final own = _line.at(place) + _off;
     final next = _next;
     return next == null ? own : own + (next.at(place) - own) * _share;
   }
@@ -29,17 +33,22 @@ class TableLattice {
   TableLattice._(this._columns, this._rows, this._others, this.gap);
 
   /// By [level] lines, and by [upright] ones that say how far from the left
-  /// they are at each height. Null where they make up no month.
-  static TableLattice? fit(List<TableLine> level, List<TableLine> upright) {
+  /// they are at each height, on a photo that is [height] high. Null where they
+  /// make up no month.
+  static TableLattice? fit(
+    List<TableLine> level,
+    List<TableLine> upright, {
+    required int height,
+  }) {
     if (upright.length < _leastColumns || level.length < 3) return null;
-    final height = _busiest(upright);
+    final busiest = _busiest(upright);
     final across = _distinct([
       for (final line in upright)
-        if (line.left - TableLine.step <= height &&
-            line.right + TableLine.step >= height)
+        if (line.left - TableLine.step <= busiest &&
+            line.right + TableLine.step >= busiest)
           line,
-    ], height);
-    final columns = _evenlySpaced(across, height);
+    ], busiest);
+    final columns = _evenlySpaced(across, busiest);
     if (columns == null) return null;
 
     double middleOf(double Function(TableLine line) value) => medianOf([
@@ -48,10 +57,14 @@ class TableLattice {
     ]);
     // An upright line is not always seen up to where it ends, and the row with
     // the dates is there.
-    final top = middleOf((line) => line.left) - TableLine.step * 2.5;
-    final bottom = middleOf((line) => line.right) + TableLine.step;
-    final left = columns.first.at(height);
-    final right = columns.last.at(height);
+    final (start, end) = (
+      middleOf((line) => line.left),
+      middleOf((line) => line.right),
+    );
+    final top = start - TableLine.step * 2.5;
+    final bottom = end + TableLine.step;
+    final left = columns.first.at(busiest);
+    final right = columns.last.at(busiest);
     final middle = (left + right) / 2;
     final rows = _distinct([
       for (final line in level)
@@ -64,16 +77,44 @@ class TableLattice {
     if (rows.length < 3) return null;
     return TableLattice._(
       columns,
-      [for (final row in rows) _Edge(row)],
+      _withEnds(rows, left, right, height, from: start, to: end),
       [
         for (final line in across)
-          if (line.at(height) < left || line.at(height) > right) line,
+          if (line.at(busiest) < left || line.at(busiest) > right) line,
       ],
       medianOf([
         for (var i = 1; i < columns.length; i++)
-          columns[i].at(height) - columns[i - 1].at(height),
+          columns[i].at(busiest) - columns[i - 1].at(busiest),
       ]),
     );
+  }
+
+  /// [rows], and the ones a capture cuts off right at the table's edge, so that
+  /// no line is before or after them. The columns are seen [from] there on, or
+  /// up [to] there.
+  static List<_Edge> _withEnds(
+    List<TableLine> rows,
+    double left,
+    double right,
+    int height, {
+    required double from,
+    required double to,
+  }) {
+    final middle = (left + right) / 2;
+    final usual = medianOf([
+      for (var i = 1; i < rows.length; i++)
+        rows[i].at(middle) - rows[i - 1].at(middle),
+    ]);
+    final (first, last) = (rows.first, rows.last);
+    final above = math.min(first.at(left), first.at(right));
+    final double below = height - math.max(last.at(left), last.at(right));
+    bool isRow(double high) => high > usual * .7 && high < usual * 2.5;
+    return [
+      if (from <= TableLine.step && isRow(above)) _Edge.beside(first, -above),
+      for (final row in rows) _Edge(row),
+      if (to > height - TableLine.step * 3 && isRow(below))
+        _Edge.beside(last, below),
+    ];
   }
 
   /// A month has at least 28 of them. Some may not have been seen.
@@ -91,6 +132,10 @@ class TableLattice {
   /// How many columns and rows there are.
   int get columns => _columns.length - 1;
   int get rows => _rows.length - 1;
+
+  /// How far from the left the columns begin at the top, and where the last one
+  /// ends.
+  List<double> get edges => [for (final column in _columns) column.at(0)];
 
   /// The row a place on the photo is in. Beyond the last one it is as many
   /// rows as there are, and -1 above the first.
