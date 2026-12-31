@@ -18,7 +18,7 @@ void main() {
     await tester.tap(find.text('근무표 쓰기'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyRoleSheet), findsOneWidget);
-    await tester.tap(findText('병원에서 일해요'));
+    await tester.tap(findText('간호사'));
     await tester.pumpAndSettle();
     expect(duty.store.settings.value.role, DutyRole.nurse);
     expect(find.text('근무표 쓰기'), findsNothing);

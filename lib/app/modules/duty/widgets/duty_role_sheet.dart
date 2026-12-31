@@ -19,7 +19,8 @@ extension DutyRoleWords on DutyRole {
   };
 }
 
-/// Asks where somebody stands, which decides what the calendar tab holds.
+/// Asks whom the app is to be set up for, which decides what the calendar tab
+/// holds.
 class DutyRoleSheet extends StatelessWidget {
   const DutyRoleSheet({super.key, this.staysHere = false});
 
@@ -30,20 +31,11 @@ class DutyRoleSheet extends StatelessWidget {
 
   final bool staysHere;
 
+  /// What each of them has the app for, in one line.
   static const _choices = [
-    (DutyRole.student, Icons.school_outlined, '간호학생', '북마크한 행사의 모집 마감을 챙겨요'),
-    (
-      DutyRole.waiting,
-      Icons.schedule_rounded,
-      '합격했고 발령을 기다려요',
-      '교육 신청 마감을 챙기고, 발령 나면 근무표 한 장으로 근무 공간을 열어요',
-    ),
-    (
-      DutyRole.nurse,
-      Icons.calendar_today_outlined,
-      '병원에서 일해요',
-      '근무표와 함께, 기록이 있는 근무 공간에서 시작해요',
-    ),
+    (DutyRole.student, Icons.school_outlined, '행사, 봉사, 채용 일정을 모아 봐요'),
+    (DutyRole.waiting, Icons.schedule_rounded, '합격하고 첫 출근을 기다려요'),
+    (DutyRole.nurse, Icons.calendar_today_outlined, '근무표를 쓰고 친구와 맞춰 봐요'),
   ];
 
   @override
@@ -52,15 +44,14 @@ class DutyRoleSheet extends StatelessWidget {
     return Obx(() {
       final settings = store.settings.value;
       return ConditionSheet(
-        title: '지금 어떤 상황이에요?',
-        note: '고른 대로 캘린더와 시작 화면이 바뀌어요',
+        title: '어떤 화면으로 쓸까요?',
         children: [
-          for (final (role, icon, title, note) in _choices)
+          for (final (role, icon, note) in _choices)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _RoleCard(
                 icon: icon,
-                title: title,
+                title: role.label,
                 note: note,
                 isChosen: settings.role == role,
                 onTap: () {
@@ -69,25 +60,10 @@ class DutyRoleSheet extends StatelessWidget {
                 },
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: Text(
-              AppUtils.keepWords(_promise),
-              semanticsLabel: _promise,
-              style: TextStyle(
-                color: context.colors.muted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                height: 1.5,
-              ),
-            ),
-          ),
         ],
       );
     });
   }
-
-  static const _promise = '바꿔도 북마크와 일정은 그대로 남아요.';
 
   void _change(DutyRole role) {
     if (!_settleOn(role)) return;
@@ -189,9 +165,9 @@ class _RoleCard extends StatelessWidget {
         AppUtils.keepWords(note),
         semanticsLabel: note,
         style: TextStyle(
-          color: colors.muted,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+          color: colors.secondaryText,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
           height: 1.45,
         ),
       ),

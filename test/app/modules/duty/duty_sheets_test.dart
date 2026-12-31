@@ -139,7 +139,7 @@ void main() {
       final duty = await asStudent(tester, '2027-03-02');
       await tester.tap(question);
       await tester.pumpAndSettle();
-      await tester.tap(findText('합격했고 발령을 기다려요'));
+      await tester.tap(findText('발령 대기'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.role, DutyRole.waiting);
       expect(question, findsNothing);
@@ -185,7 +185,7 @@ void main() {
   testWidgets('who came for a roster lands on it as a nurse', (tester) async {
     final duty = await DutySpaceFixture.open();
     await open(tester, DutyRoleSheet.show);
-    await tester.tap(findText('병원에서 일해요'));
+    await tester.tap(findText('간호사'));
     await tester.pumpAndSettle();
     expect(duty.store.settings.value.role, DutyRole.nurse);
     expect(duty.store.settings.value.opensFirst, isTrue);
@@ -202,7 +202,7 @@ void main() {
       tester,
       (context) => DutyRoleSheet.show(context, staysHere: true),
     );
-    await tester.tap(findText('병원에서 일해요'));
+    await tester.tap(findText('간호사'));
     await tester.pumpAndSettle();
     expect(duty.store.settings.value.role, DutyRole.nurse);
     expect(duty.tabs.opened, isEmpty);
@@ -211,7 +211,7 @@ void main() {
     // The same again changes nothing, and says nothing.
     await tester.pumpWidget(const SizedBox());
     await open(tester, DutyRoleSheet.show);
-    await tester.tap(findText('병원에서 일해요'));
+    await tester.tap(findText('간호사'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyRoleSheet), findsNothing);
     expect(find.byType(GetSnackBar), findsNothing);
@@ -497,11 +497,11 @@ void main() {
         tester,
         const SingleChildScrollView(child: DutySettingsGroup()),
       );
-      expect(find.text('지금 상황'), findsOneWidget);
+      expect(find.text('내 화면'), findsOneWidget);
       expect(find.text('근무 종류'), findsNothing);
-      await tester.tap(find.text('지금 상황'));
+      await tester.tap(find.text('내 화면'));
       await tester.pumpAndSettle();
-      await tester.tap(findText('병원에서 일해요'));
+      await tester.tap(findText('간호사'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.role, DutyRole.nurse);
       expect(findText('근무표를 넣은 뒤부터 그렇게 열려요'), findsOneWidget);

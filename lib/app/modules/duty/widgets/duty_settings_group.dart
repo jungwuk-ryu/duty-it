@@ -43,7 +43,7 @@ class DutySettingsGroup extends StatelessWidget {
         children: [
           SettingsTile(
             icon: Icons.badge_outlined,
-            title: '지금 상황',
+            title: '내 화면',
             subtitle: settings.role?.label ?? '병원에서 일하면 캘린더에 근무표가 들어와요',
             trailing: const SettingsChevron(),
             onTap: () =>

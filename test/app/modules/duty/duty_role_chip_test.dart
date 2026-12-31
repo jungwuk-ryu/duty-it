@@ -49,7 +49,7 @@ void main() {
   ) async {
     await open(tester, role: DutyRole.nurse);
     expect(find.text('간호사'), findsOneWidget);
-    expect(find.bySemanticsLabel('지금 상황 간호사, 바꾸기'), findsOneWidget);
+    expect(find.bySemanticsLabel('간호사 화면, 바꾸기'), findsOneWidget);
     expect(tester.getCenter(find.byType(BarPill)).dx, closeTo(195, .5));
   });
 

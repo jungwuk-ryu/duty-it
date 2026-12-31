@@ -31,7 +31,7 @@ class DutyRoleChip extends StatelessWidget {
       DutyRole.waiting => ('발령 대기', Icons.schedule_rounded),
     };
     return BarPill(
-      label: '지금 상황 $name, 바꾸기',
+      label: '$name 화면, 바꾸기',
       onTap: () => unawaited(DutyRoleSheet.show(context, staysHere: true)),
       height: 36,
       leading: DecoratedBox(

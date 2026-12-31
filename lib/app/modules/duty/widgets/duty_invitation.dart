@@ -54,7 +54,7 @@ class DutyInvitation extends StatelessWidget {
                 unit: 18,
               ),
               question: '병원에 합격했나요?',
-              answer: '지금 상황 바꾸기',
+              answer: '화면 바꾸기',
               onTap: () async {
                 await DutyRoleSheet.show(context);
                 // Whatever they said to it.
