@@ -53,11 +53,7 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
   Future<void> _befriend(WardMember member) async {
     if (_isBusy) return;
     setState(() => _isBusy = true);
-    // They know me by my name in the roster, not by my nickname.
-    if (_service.profile.value case final profile? when !profile.isChosen) {
-      await _service.saveMyName(_keeper.ward!.me.name);
-    }
-    final result = await _keeper.befriend(member);
+    final result = await _service.askColleague(member);
     if (!mounted) return;
     setState(() => _isBusy = false);
     // That it was sent, or that we are friends by now, shows by itself.
@@ -69,15 +65,9 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
   }
 
   Future<void> _takeBack(WardMember member) async {
-    final request = _service.book.value.requests.sent
-        .where((request) => request.id == member.friendRequestId)
-        .firstOrNull;
-    if (request == null) return unawaited(_service.refresh());
-    final result = await _service.dropRequest(request);
-    if (result is RequestFail) {
+    if (await _service.takeBackFrom(member) is RequestFail) {
       AppUtils.showSnackBar('요청을 거두지 못했어요. 잠시 뒤 다시 해 주세요');
     }
-    await _keeper.refresh();
   }
 
   void _remove(WardMember member) {

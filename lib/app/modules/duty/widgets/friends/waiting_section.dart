@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/first_days.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
@@ -103,12 +104,13 @@ class _Together extends StatelessWidget {
   Widget build(BuildContext context) => DutyCard(
     title: '입사 동기와 먼저 모여 볼까요?',
     note:
-        '한 명이 방을 열고 번호를 불러주면 돼요. '
-        '누가 언제 시작하는지 서로 보이고, 나중엔 같이 쉬는 날도 찾아드려요.',
+        '한 명이 동기를 모으고, 나머지는 QR을 찍거나 코드를 입력해요. '
+        '누가 언제 시작하는지 서로 보여요.',
     child: TwoButtons(
-      quiet: '번호 넣기',
-      onQuiet: () => unawaited(FriendRoomSheet.show(context, joins: true)),
-      main: '방 열기',
+      quiet: '코드 입력',
+      onQuiet: () =>
+          unawaited(AddFriendSheet.show(context, way: AddFriendWay.code)),
+      main: '동기 모으기',
       onMain: () =>
           unawaited(FriendRoomSheet.show(context, name: newColleagues)),
     ),

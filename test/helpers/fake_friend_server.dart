@@ -785,7 +785,7 @@ class FakeFriendServer {
         .firstOrNull;
     final number = _next;
     final link =
-        known ?? _Link(number, me, kind! as String, 'link$number', now());
+        known ?? _Link(number, me, kind! as String, 'linktoken$number', now());
     _links[link.id] = link;
     return {
       'id': link.id,
@@ -850,7 +850,14 @@ class FakeFriendServer {
       if (room.host == me && !room.isCompleted) room.isClosed = true;
     }
     final id = _next;
-    final room = _Room(id, me, name, '${4800 + id % 1000}', 'room$id', now());
+    final room = _Room(
+      id,
+      me,
+      name,
+      '${4800 + id % 1000}',
+      'roomtoken$id',
+      now(),
+    );
     if (body['groupId'] case final int group) {
       room.gathering = _groups[group]?.gathering;
     }

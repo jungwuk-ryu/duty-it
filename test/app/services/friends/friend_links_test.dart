@@ -38,14 +38,11 @@ void main() {
   String code() => links.code.value!.url;
 
   group('while the website has no page for them', () {
-    test('no code is shown, and what was made is closed again', () async {
+    test('a code is shown for others to scan in the app', () async {
       await links.renewCode();
-      expect(links.code.value, isNull);
+      expect(links.code.value?.url, startsWith('https://www.dutyit.net/f/'));
       expect(links.isOpen.value, isFalse);
-      expect(line.told, [
-        'POST /v1/friend-links {"kind":"QR"}',
-        startsWith('DELETE /v1/friend-links/'),
-      ]);
+      expect(line.told, ['POST /v1/friend-links {"kind":"QR"}']);
     });
 
     test('no link is handed out', () async {

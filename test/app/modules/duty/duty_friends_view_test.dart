@@ -35,7 +35,7 @@ void main() {
     expect(find.byType(FriendsNow), findsNothing);
     await tester.tap(find.text('친구 추가').last);
     await tester.pumpAndSettle();
-    expect(find.text('번호 불러주기'), findsOneWidget);
+    expect(find.text('여럿이 한꺼번에'), findsOneWidget);
     await closeFriends(tester);
   });
 

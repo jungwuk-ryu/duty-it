@@ -1,39 +1,85 @@
 import 'dart:async';
 
+import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
+import 'package:duty_it/app/core/friends/ward.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/while_shown.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/code_ground.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/my_name_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/scan_friend_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/send_link_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/code_reader.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
+import 'package:duty_it/app/widgets/line_icon.dart';
 import 'package:duty_it/app/widgets/qr_view.dart';
+import 'package:duty_it/app/widgets/sign_in_refresh.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// The ways to become friends, with my code in front for somebody who stands
-/// beside me.
-class AddFriendSheet extends StatefulWidget {
-  const AddFriendSheet({super.key});
+/// The ways to add a friend.
+enum AddFriendWay {
+  /// They scan my code, which is in front from the start.
+  mine,
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const AddFriendSheet());
+  /// I scan theirs.
+  scan,
+
+  /// I put in the digits on their screen.
+  code,
+
+  /// Several come together at once.
+  gather,
+
+  /// Goes on with those I am together with already.
+  gathering,
+
+  /// They are somewhere else.
+  link,
+}
+
+/// Adds a friend. My code is in front for somebody who stands beside me, with
+/// every other way right under it.
+class AddFriendSheet extends StatefulWidget {
+  const AddFriendSheet({super.key, this.way = AddFriendWay.mine});
+
+  static Future<void> show(
+    BuildContext context, {
+    AddFriendWay way = AddFriendWay.mine,
+  }) => ConditionSheet.show(context, (_) => AddFriendSheet(way: way));
+
+  final AddFriendWay way;
 
   @override
   State<AddFriendSheet> createState() => _AddFriendSheetState();
 }
 
-class _AddFriendSheetState extends State<AddFriendSheet> {
+class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
   final _service = Get.find<FriendService>();
   late final WhileShown _looking;
+  late AddFriendWay _way = widget.way;
 
   /// Whoever is a friend and not among them scanned my code just now.
-  late final Set<int> _before;
+  late Set<int> _before = _friendIds;
+
+  /// The one whose code I scanned.
+  (String, int)? _made;
+
+  Set<int> get _friendIds => {
+    for (final friend in _service.book.value.friends) friend.id,
+  };
 
   /// Soon enough for two who wait for it together.
   static const _lookEvery = Duration(seconds: 4);
@@ -41,18 +87,29 @@ class _AddFriendSheetState extends State<AddFriendSheet> {
   @override
   void initState() {
     super.initState();
-    _before = {for (final friend in _service.book.value.friends) friend.id};
-    unawaited(_service.loadProfile());
+    _prepare();
     unawaited(_service.room.look());
-    unawaited(_service.links.renewCode());
     _looking = WhileShown(_lookEvery, _look);
+  }
+
+  void _prepare() {
+    if (!_service.isSignedIn.value) return;
+    unawaited(_service.loadProfile());
+    unawaited(_service.links.renewCode());
+  }
+
+  @override
+  void onSignedIn() {
+    _before = _friendIds;
+    _prepare();
   }
 
   bool _isLooking = false;
 
   /// Keeps the code fresh, and sees who scanned it.
   Future<void> _look() async {
-    if (_isLooking || !_service.links.isOpen.value) return;
+    if (_isLooking || !_service.isSignedIn.value) return;
+    if (_way != AddFriendWay.mine && _way != AddFriendWay.scan) return;
     _isLooking = true;
     await _service.links.renewCode();
     final count = _service.book.value.friends.length;
@@ -69,162 +126,414 @@ class _AddFriendSheetState extends State<AddFriendSheet> {
     super.dispose();
   }
 
-  /// The next sheet takes this one's place.
-  void _go(Future<void> Function(BuildContext context) open) {
-    final navigator = Navigator.of(context)..pop();
-    unawaited(open(navigator.context));
+  void _go(AddFriendWay way) => setState(() => _way = way);
+
+  /// Everybody so far was told of already.
+  void _startOver() => setState(() {
+    _before = _friendIds;
+    _made = null;
+    _way = AddFriendWay.mine;
+  });
+
+  void _seeTogether() {
+    Navigator.of(context).pop();
+    unawaited(seeTogether());
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (_way) {
+    AddFriendWay.mine => Obx(() => _madeNow() ?? _mine()),
+    AddFriendWay.scan => Obx(
+      () =>
+          _madeNow() ??
+          ScanFriendSheet(
+            onBack: _startOver,
+            onCode: () => _go(AddFriendWay.code),
+            onGathering: () => _go(AddFriendWay.gathering),
+            onFriend: (name, id) => setState(() => _made = (name, id)),
+          ),
+    ),
+    // Each has its own state, however alike they are.
+    AddFriendWay.code ||
+    AddFriendWay.gather ||
+    AddFriendWay.gathering => FriendRoomSheet(
+      key: ValueKey(_way),
+      entrance: switch (_way) {
+        AddFriendWay.code => RoomEntrance.code,
+        AddFriendWay.gather => RoomEntrance.gather,
+        _ => RoomEntrance.stay,
+      },
+      onBack: _startOver,
+    ),
+    AddFriendWay.link => SendLinkSheet(onBack: _startOver),
+  };
+
+  /// Null while nobody has become a friend here.
+  Widget? _madeNow() {
+    final came = [
+      for (final friend in _service.book.value.friends)
+        if (!_before.contains(friend.id)) (friend.name, friend.id),
+    ];
+    final made = came.isEmpty ? [?_made] : came;
+    if (made.isEmpty) return null;
+    return FriendsMade(
+      names: [for (final (name, _) in made) name],
+      friendIds: [for (final (_, id) in made) id],
+      onDone: _seeTogether,
+      onMore: _startOver,
+    );
+  }
+
+  Widget _mine() {
+    if (!_service.isSignedIn.value) {
+      return ConditionSheet(
+        title: '친구 추가',
+        note: '로그인하면 내 QR이 나와요',
+        applyLabel: '로그인',
+        onApply: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
+        children: const [SizedBox(height: 4)],
+      );
+    }
+    final links = _service.links;
+    final hasLinks = links.isOpen.value;
+    final scans = CodeReader.isOffered;
+    final room = _service.room.room.value;
+    return ConditionSheet(
+      title: '친구 추가',
+      note: scans ? '내 QR을 보여 주거나 친구의 QR을 찍어요' : '친구에게 이 QR을 보여 주세요',
+      children: [
+        _MyCode(
+          url: links.code.value?.url,
+          me: _service.profile.value,
+          // Only a page on the web lets the phone's own camera lead here.
+          note: hasLinks
+              ? '친구가 카메라로 비추면 바로 친구가 돼요'
+              : '친구가 듀잇에서 ‘QR 찍기’로 비추면 친구가 돼요',
+        ),
+        const SizedBox(height: 10),
+        if (room != null && _isTogether(room)) ...[
+          SettingsCard(
+            child: SettingsTile(
+              icon: Icons.group_outlined,
+              title: room.isHosting
+                  ? '친구 ${room.others.length}명이 들어와 있어요'
+                  : '${room.host?.name ?? '친구'}님을 기다리고 있어요',
+              trailing: const SettingsChevron(),
+              onTap: () => _go(AddFriendWay.gathering),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        _Ways([
+          if (scans) (LineIcons.scan, 'QR 찍기', () => _go(AddFriendWay.scan)),
+          (LineIcons.keys, '코드 입력', () => _go(AddFriendWay.code)),
+          (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
+          if (hasLinks)
+            (LineIcons.link, '링크 보내기', () => _go(AddFriendWay.link)),
+        ]),
+        _Colleagues(_service),
+        const SizedBox(height: 14),
+        Text(
+          AppUtils.keepWords('친구에게는 근무와 쉬는 날만 보여요'),
+          semanticsLabel: '친구에게는 근무와 쉬는 날만 보여요',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: context.colors.muted,
+            fontSize: 13,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  /// Whether somebody is in it with me. One of mine nobody came to is no
+  /// matter.
+  static bool _isTogether(FriendRoom room) =>
+      room.status == FriendRoomStatus.open && room.others.isNotEmpty;
+}
+
+/// What a friend beside me scans, with the name they are going to see.
+class _MyCode extends StatelessWidget {
+  const _MyCode({required this.url, required this.me, required this.note});
+
+  /// Null while there is none to scan.
+  final String? url;
+  final MyProfile? me;
+  final String note;
+
+  static const _size = 172.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = url == null ? 'QR을 준비하고 있어요' : this.note;
+    return CodeGround(
+      hasRings: true,
+      child: Column(
+        children: [
+          CodeCard(
+            url: url,
+            label: '내 친구 추가 QR',
+            size: _size,
+            foot: _Name(me, width: _size),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            AppUtils.keepWords(note),
+            semanticsLabel: note,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.colors.secondaryText,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.3,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Name extends StatelessWidget {
+  const _Name(this.me, {required this.width});
+
+  final MyProfile? me;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '친구에게 보이는 이름${me == null ? '' : ' ${me!.name}'}, 바꾸기',
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: () => unawaited(MyNameSheet.show(context)),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: width,
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 5,
+          children: [
+            Flexible(
+              child: Text(
+                me?.name ?? '내 이름',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: QrPainter.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.4,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            // Until they say it, friends see the account's nickname.
+            if (me?.isChosen ?? true)
+              const Icon(Icons.edit_rounded, size: 14, color: AppColors.g04)
+            else
+              const Text(
+                '바꾸기',
+                style: TextStyle(
+                  color: AppColors.main,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  height: 1.4,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// What else there is to do, side by side as far as the names fit.
+class _Ways extends StatelessWidget {
+  const _Ways(this.ways);
+
+  final List<(Path, String, VoidCallback)> ways;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = stacksForText(context)
+        ? 1
+        : ways.length == 4
+        ? 2
+        : ways.length;
+    return Column(
+      spacing: 8,
+      children: [
+        for (var i = 0; i < ways.length; i += columns)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                for (final (icon, label, onTap) in ways.skip(i).take(columns))
+                  Expanded(child: _Way(icon, label, onTap)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Way extends StatelessWidget {
+  const _Way(this.icon, this.label, this.onTap);
+
+  final Path icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: colors.text,
+        backgroundColor: colors.mutedSurface,
+        minimumSize: const Size(0, 78),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        textStyle: const TextStyle(
+          // A button's own style replaces the theme's font.
+          fontFamily: FontFamily.pretendard,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -.4,
+          height: 1.35,
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 7,
+        children: [
+          LineIcon(icon, color: colors.text, width: 1.9),
+          Text(label, textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+}
+
+/// Those of my ward who are no friends of mine yet.
+class _Colleagues extends StatefulWidget {
+  const _Colleagues(this.service);
+
+  final FriendService service;
+
+  @override
+  State<_Colleagues> createState() => _ColleaguesState();
+}
+
+class _ColleaguesState extends State<_Colleagues> {
+  /// Whom something is being sent to.
+  int? _busyId;
+  bool _showsAll = false;
+
+  /// A ward may have more than one looks through here.
+  static const _few = 4;
+
+  Future<void> _change(WardMember member) async {
+    if (_busyId != null) return;
+    setState(() => _busyId = member.id);
+    final isAsked = member.friendRequestId != null;
+    final result = isAsked
+        ? await widget.service.takeBackFrom(member)
+        : await widget.service.askColleague(member);
+    if (!mounted) return;
+    setState(() => _busyId = null);
+    if (result case RequestFail(:final serverFail)) {
+      AppUtils.showSnackBar(
+        serverFail?.message ??
+            (isAsked
+                ? '요청을 거두지 못했어요. 잠시 뒤 다시 해 주세요'
+                : '친구 요청을 보내지 못했어요. 잠시 뒤 다시 해 주세요'),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final came = [
-      for (final friend in _service.book.value.friends)
-        if (!_before.contains(friend.id)) friend,
+    final ward = widget.service.ward.ward;
+    final members = [
+      ...?ward?.others.where((member) => member.friendId == null),
     ];
-    if (came.isNotEmpty) {
-      return FriendsMade(
-        names: [for (final friend in came) friend.name],
-        friendIds: [for (final friend in came) friend.id],
-        onDone: Navigator.of(context).pop,
-      );
-    }
-    final room = _service.room.room.value;
-    final isInRoom = room?.status == FriendRoomStatus.open;
-    final hasLinks = _service.links.isOpen.value;
-    final myName = _service.profile.value?.name;
-    final tiles = [
-      if (isInRoom)
-        SettingsTile(
-          icon: Icons.meeting_room_outlined,
-          title: '‘${room!.name}’ 방이 열려 있어요',
-          subtitle: '${room.members.length}명이 들어와 있어요',
-          trailing: const SettingsChevron(),
-          onTap: () => _go(FriendRoomSheet.show),
-        )
-      else ...[
-        SettingsTile(
-          icon: Icons.campaign_outlined,
-          title: '번호 불러주기',
-          subtitle: '네 자리만 불러주면 모두 친구가 돼요',
-          trailing: const SettingsChevron(),
-          onTap: () => _go(FriendRoomSheet.show),
-        ),
-        SettingsTile(
-          icon: Icons.dialpad_rounded,
-          title: '불러준 번호 넣기',
-          subtitle: '옆 사람이 연 방에 들어가요',
-          trailing: const SettingsChevron(),
-          onTap: () =>
-              _go((context) => FriendRoomSheet.show(context, joins: true)),
-        ),
-      ],
-      if (hasLinks)
-        SettingsTile(
-          icon: Icons.link_rounded,
-          title: '링크 보내기',
-          subtitle: '멀리 있는 친구와 이어져요',
-          trailing: const SettingsChevron(),
-          onTap: () => _go(SendLinkSheet.show),
-        ),
-      SettingsTile(
-        icon: Icons.badge_outlined,
-        title: '친구에게 보이는 이름',
-        subtitle: myName ?? '닉네임과 다르게 정할 수 있어요',
-        trailing: const SettingsChevron(),
-        onTap: () => unawaited(MyNameSheet.show(context)),
-      ),
-    ];
-    return ConditionSheet(
-      title: '친구 추가',
-      note: '처음엔 근무와 쉬는 날만 서로 보여요',
+    if (ward == null || members.isEmpty) return const SizedBox.shrink();
+    final shown = _showsAll ? members : members.take(_few).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasLinks) ...[
-          _MyCode(url: _service.links.code.value?.url, name: myName),
-          const SizedBox(height: 14),
-        ],
-        SettingsCard(
-          child: Column(
-            children: [
-              for (final (index, tile) in tiles.indexed) ...[
-                if (index > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: SettingsTile.textInset,
-                    color: context.colors.border,
-                  ),
-                tile,
-              ],
-            ],
-          ),
-        ),
-        const RecordNote(
-          '개인 일정은 누구에게도 보이지 않아요. 보이는 것은 친구마다 바꿀 수 있어요.',
-          top: 14,
-        ),
         const SizedBox(height: 8),
+        RowsHeading('${ward.name}에서 듀잇을 쓰는 동료'),
+        for (final member in shown)
+          FriendRow(
+            key: ValueKey(member.id),
+            face: FriendFace(name: member.name),
+            name: member.name,
+            note: member.friendRequestId == null ? null : '수락을 기다리고 있어요',
+            onTap: () => unawaited(_change(member)),
+            hint: member.friendRequestId == null ? '친구 추가' : '요청 취소',
+            trailing: _Ask(
+              isAsked: member.friendRequestId != null,
+              isBusy: _busyId == member.id,
+            ),
+          ),
+        if (members.length > shown.length)
+          TextButton(
+            onPressed: () => setState(() => _showsAll = true),
+            style: TextButton.styleFrom(
+              foregroundColor: context.colors.secondaryText,
+              minimumSize: const Size(0, 44),
+              textStyle: const TextStyle(
+                fontFamily: FontFamily.pretendard,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: Text('${members.length - shown.length}명 더 보기'),
+          ),
       ],
     );
   });
 }
 
-/// What the camera of a friend beside me reads.
-class _MyCode extends StatelessWidget {
-  const _MyCode({required this.url, required this.name});
+/// What tapping the row does, as a small button in it.
+class _Ask extends StatelessWidget {
+  const _Ask({required this.isAsked, required this.isBusy});
 
-  /// Null while there is none to scan.
-  final String? url;
-  final String? name;
-
-  static const _size = 188.0;
+  final bool isAsked;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      decoration: BoxDecoration(
-        color: colors.mutedSurface,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          if (url case final url?)
-            QrView(url, label: '내 친구 추가 QR', size: _size)
-          else
-            SizedBox.square(
-              dimension: _size,
-              child: Icon(
-                Icons.qr_code_2_rounded,
-                size: 72,
-                color: colors.disabled,
-              ),
-            ),
-          if (name case final name?) ...[
-            const SizedBox(height: 12),
-            Text(
-              name,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.3,
-                height: 1.4,
-              ),
-            ),
-          ],
-          const SizedBox(height: 2),
-          Text(
-            url == null ? 'QR을 준비하고 있어요' : '친구 휴대폰의 카메라로 비추면 바로 친구가 돼요',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.secondaryText,
-              fontSize: 13,
-              height: 1.5,
-            ),
+    return AnimatedOpacity(
+      opacity: isBusy ? .4 : 1,
+      duration: const Duration(milliseconds: 140),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isAsked ? colors.mutedSurface : colors.text,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          isAsked ? '요청 취소' : '추가',
+          style: TextStyle(
+            color: isAsked ? colors.secondaryText : colors.surface,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            height: 1.3,
           ),
-        ],
+        ),
       ),
     );
   }

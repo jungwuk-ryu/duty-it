@@ -20,17 +20,34 @@ class FriendRoomVisit {
 
   bool get isOpen => room.value?.status == FriendRoomStatus.open;
 
+  /// Opens one of my own. The server closes the one I had before.
   Future<RequestResult<FriendRoom>> open(String name, {int? groupId}) =>
       _enter(_api.openRoom(name, groupId: groupId));
 
-  Future<RequestResult<FriendRoom>> join(String token) =>
-      _enter(_api.joinRoom(token));
+  Future<RequestResult<FriendRoom>> join(String token) async {
+    final before = room.value;
+    final result = await _enter(_api.joinRoom(token));
+    // Nobody is to wait for a host who went to another room.
+    if (result is RequestSuccess<FriendRoom> &&
+        before != null &&
+        before.isHosting &&
+        before.id != result.data.id) {
+      await _goOut(before);
+    }
+    return result;
+  }
+
+  /// Counts the rooms I went to. Only the last one is where I am.
+  int _visits = 0;
 
   Future<RequestResult<FriendRoom>> _enter(
     Future<RequestResult<FriendRoom>> asked,
   ) async {
+    final visit = ++_visits;
     final result = await asked;
-    if (result is RequestSuccess<FriendRoom>) _show(result.data);
+    if (result is RequestSuccess<FriendRoom> && visit == _visits) {
+      _show(result.data);
+    }
     return result;
   }
 
@@ -98,9 +115,29 @@ class FriendRoomVisit {
   Future<void> leave() async {
     final left = room.value;
     room.value = null;
-    final me = left?.members.where((member) => member.isMe).firstOrNull;
-    if (left == null || me == null) return;
-    if (left.status != FriendRoomStatus.open) return;
+    if (left != null) await _goOut(left);
+  }
+
+  /// Closes a room of mine that nobody came to. One with people in it waits
+  /// for me to come back.
+  Future<void> leaveEmpty() async {
+    final left = room.value;
+    if (left == null || !isOpen) return;
+    if (!left.isHosting || left.others.isNotEmpty) return;
+    room.value = null;
+    // Somebody may have come in since the last look.
+    final result = await _api.getRoom(left.id);
+    if (result case RequestSuccess(:final data)
+        when data.others.isNotEmpty && room.value == null) {
+      _show(data);
+    } else {
+      await _goOut(left);
+    }
+  }
+
+  Future<void> _goOut(FriendRoom left) async {
+    final me = left.members.where((member) => member.isMe).firstOrNull;
+    if (me == null || left.status != FriendRoomStatus.open) return;
     // Without an answer it is over in ten minutes by itself.
     await _api.removeFromRoom(left.id, me.id);
   }

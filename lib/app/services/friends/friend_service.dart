@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
+import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
@@ -494,6 +495,31 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   Future<RequestResult<int?>> acceptLink(String token) async {
     final result = await api.acceptLink(token);
     if (result is RequestSuccess<int?> && result.data != null) await _again();
+    return result;
+  }
+
+  /// Asks [member] of my ward to be friends, who may have asked me before:
+  /// then we are.
+  Future<RequestResult<int?>> askColleague(WardMember member) async {
+    await loadProfile();
+    // They know me by my name in the roster, not by my nickname.
+    if (profile.value case final profile? when !profile.isChosen) {
+      if (ward.ward case final ward?) await saveMyName(ward.me.name);
+    }
+    return ward.befriend(member);
+  }
+
+  /// Takes back what [member] was asked and has not answered.
+  Future<RequestResult<bool>> takeBackFrom(WardMember member) async {
+    final request = book.value.requests.sent
+        .where((request) => request.id == member.friendRequestId)
+        .firstOrNull;
+    if (request == null) {
+      await refresh();
+      return RequestSuccess(true);
+    }
+    final result = await dropRequest(request);
+    await ward.refresh();
     return result;
   }
 

@@ -265,7 +265,7 @@ class _FriendListViewState extends State<FriendListView> {
                                 icon: Icons.group_outlined,
                                 title: '아직 친구가 없어요',
                                 message: isWaiting
-                                    ? '캘린더 아래에서 방을 열면 한 번에 모일 수 있어요.'
+                                    ? '캘린더 아래에서 입사 동기를 한 번에 모을 수 있어요.'
                                     : '함께 탭에서 친구를 추가할 수 있어요.',
                               )
                             : EmptyStateMessage(

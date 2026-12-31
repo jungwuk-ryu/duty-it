@@ -103,12 +103,8 @@ void main() {
       final space = await _open(tester, isGathered: false);
       expect(findText('입사 동기와 먼저 모여 볼까요?'), findsOneWidget);
       expect(find.textContaining('친구 '), findsNothing);
-      await _tap(tester, find.text('방 열기'));
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        '입사 동기',
-      );
-      await _tap(tester, find.text('방 열기').last);
+      await _tap(tester, find.text('동기 모으기'));
+      expect(find.text('입사 동기 모으기'), findsOneWidget);
       expect(space.service.room.room.value!.name, '입사 동기');
 
       final id = space.service.room.room.value!.id;
@@ -130,14 +126,14 @@ void main() {
 
     testWidgets('a room is opened over a login', (tester) async {
       final space = await _open(tester, isGathered: false, isSignedIn: false);
-      await _tap(tester, find.text('방 열기'));
-      await _tap(tester, find.text('로그인하고 방 열기'));
+      await _tap(tester, find.text('동기 모으기'));
+      await _tap(tester, find.text('로그인하고 시작하기'));
       expect(find.text('로그인 화면'), findsOneWidget);
       space.signIn();
       Get.back<void>();
       await tester.pumpAndSettle();
       expect(space.service.room.room.value!.name, '입사 동기');
-      expect(find.text('들어오길 기다리고 있어요'), findsOneWidget);
+      expect(find.text('친구를 기다리고 있어요'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -156,19 +152,18 @@ void main() {
           id = room['id'] as int;
         },
       );
-      await _tap(tester, find.text('번호 넣기'));
+      await _tap(tester, find.text('코드 입력'));
       expect(space.line.asked, isEmpty);
       await tester.enterText(find.byType(TextField), space.server.codeOf(id));
       await tester.pumpAndSettle();
       expect(space.line.asked, isEmpty);
-      await _tap(tester, find.text('로그인하고 들어가기'));
+      await _tap(tester, find.text('로그인하고 친구 되기'));
       space.signIn();
       Get.back<void>();
       await tester.pumpAndSettle();
-      // Whose room it is is looked at before going in.
-      expect(findText('김서연님이 열었어요 · 1명'), findsOneWidget);
-      await _tap(tester, find.text('들어가기'));
-      expect(findText('김서연님이 누르면 모두 친구가 돼요'), findsOneWidget);
+      // Whose it is is looked at before anything comes of it.
+      await _tap(tester, find.text('김서연님과 친구 되기'));
+      expect(findText('김서연님을 기다리고 있어요'), findsOneWidget);
       await closeFriends(tester);
     });
 

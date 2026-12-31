@@ -12,8 +12,8 @@ import 'package:http/http.dart' as http;
 /// The addresses that lead to me on the web, as a code on the screen or as a
 /// link to send.
 ///
-/// None is handed out before the website has a page for it: a link that leads
-/// nowhere is worse than none.
+/// None is sent before the website has a page for it: a link that leads nowhere
+/// is worse than none.
 class FriendLinks {
   FriendLinks({
     required this._api,
@@ -32,7 +32,8 @@ class FriendLinks {
   /// The website knows what to do with those who come to be friends.
   final isOpen = false.obs;
 
-  /// The code for others to scan, as long as it makes friends at once.
+  /// The code for others to scan, as long as it makes friends at once. Within
+  /// Duit it can be scanned before there is a page.
   final code = Rxn<FriendLink>();
 
   /// Where my roster can be seen without the app. Null until it was asked for.
@@ -106,10 +107,11 @@ class FriendLinks {
       return;
     }
     final account = _accounts;
-    final result = await create(FriendLinkKind.qr);
+    final result = await _api.createLink(FriendLinkKind.qr);
     if (account != _accounts) return;
     if (result is RequestSuccess<FriendLink>) {
       code.value = result.data;
+      if (!isOpen.value) unawaited(leads(result.data.url));
     } else if (before != null && !before.instantUntil.isAfter(_today)) {
       code.value = null;
     }

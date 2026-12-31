@@ -391,6 +391,14 @@ class FriendRoom {
   /// The group I got of it, once everybody is friends.
   final int? groupId;
 
+  List<FriendRoomMember> get others => [
+    for (final member in members)
+      if (!member.isMe) member,
+  ];
+
+  FriendRoomMember? get host =>
+      members.where((member) => member.isHost).firstOrNull;
+
   FriendRoom without(int memberId) => FriendRoom(
     id: id,
     name: name,

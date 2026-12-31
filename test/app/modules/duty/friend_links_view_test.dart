@@ -6,14 +6,10 @@ import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/duty_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friends_made.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/sample_together.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/send_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
-import 'package:duty_it/app/widgets/qr_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -44,6 +40,9 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _sendLink(BuildContext context) =>
+    AddFriendSheet.show(context, way: AddFriendWay.link);
+
 /// Has [name] make a link, and gives what stands at its end.
 String _tokenFrom(FriendSpace space, String name, String kind) {
   final link = space.asks(name, 'POST', '/v1/friend-links', {'kind': kind});
@@ -51,101 +50,11 @@ String _tokenFrom(FriendSpace space, String name, String kind) {
 }
 
 void main() {
-  group('adding a friend', () {
-    testWidgets('has no code or link before the website has a page', (
-      tester,
-    ) async {
-      final space = await FriendSpace.open();
-      await _open(tester, AddFriendSheet.show);
-      expect(find.text('번호 불러주기'), findsOneWidget);
-      expect(find.byType(QrView), findsNothing);
-      expect(find.text('링크 보내기'), findsNothing);
-      expect(space.takeTold(), hasLength(2));
-      // And the server is not asked again and again for nothing.
-      await tester.pump(const Duration(seconds: 13));
-      expect(space.line.asked, isEmpty);
-      await closeFriends(tester);
-    });
-
-    testWidgets('sees who scanned my code', (tester) async {
-      final space = await FriendSpace.open(
-        pages: _all,
-        before: (space) => space.meet('하은').works('2026-12-08', 'O O O'),
-      );
-      await _open(tester, AddFriendSheet.show);
-      final code = tester.widget<QrView>(find.byType(QrView));
-      expect(code.text, startsWith('https://www.dutyit.net/f/'));
-      expect(
-        find.descendant(
-          of: find.byType(AddFriendSheet),
-          matching: find.text('나'),
-        ),
-        findsNWidgets(2), // Under the code, and in the row that changes it.
-      );
-
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(find.byType(FriendsMade), findsNothing);
-      final token = Uri.parse(code.text).pathSegments.last;
-      space.asks('하은', 'POST', '/v1/friend-links/open/$token/accept');
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(findText('하은님과 친구가 됐어요'), findsOneWidget);
-      expect(space.service.book.value.friends, hasLength(3));
-
-      await _tap(tester, find.text('함께에서 보기'));
-      expect(find.byType(ConditionSheet), findsNothing);
-      await closeFriends(tester);
-    });
-
-    testWidgets('leads on to every other way', (tester) async {
-      final space = await FriendSpace.open(pages: _all);
-      await _open(tester, AddFriendSheet.show);
-      for (final (row, sheet) in [
-        ('번호 불러주기', FriendRoomSheet),
-        ('불러준 번호 넣기', FriendRoomSheet),
-        ('링크 보내기', SendLinkSheet),
-      ]) {
-        await _tap(tester, find.text(row));
-        expect(find.byType(sheet), findsOneWidget, reason: row);
-        expect(find.byType(AddFriendSheet), findsNothing);
-        expect(tester.takeException(), isNull);
-        final context = tester.element(find.byType(DutyFriendsView));
-        Navigator.of(context).pop();
-        await tester.pumpAndSettle();
-        unawaited(AddFriendSheet.show(context));
-        await tester.pumpAndSettle();
-      }
-
-      // A room that is over stands in nobody's way.
-      await space.service.room.open('입사 동기');
-      space.duty.now = space.duty.now.add(const Duration(minutes: 11));
-      await space.service.room.look();
-      await tester.pumpAndSettle();
-      await _tap(tester, find.text('번호 불러주기'));
-      expect(tester.takeException(), isNull);
-      expect(find.text('여럿이 한꺼번에'), findsOneWidget);
-      await closeFriends(tester);
-    });
-
-    testWidgets('changes the code while the sheet stays open', (tester) async {
-      final space = await FriendSpace.open(pages: _all);
-      await _open(tester, AddFriendSheet.show);
-      String code() => tester.widget<QrView>(find.byType(QrView)).text;
-      final first = code();
-      space.duty.now = space.duty.now.add(const Duration(minutes: 6));
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(code(), isNot(first));
-      await closeFriends(tester);
-    });
-  });
-
   group('sending a link', () {
     testWidgets('gives each person one of their own', (tester) async {
       final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
-      await _open(tester, SendLinkSheet.show);
+      await _open(tester, _sendLink);
       expect(find.text('나님이 근무를 같이 보자고 해요'), findsOneWidget);
       // What they get to see has none of my duties, and nor has this.
       expect(find.byType(SampleTogether), findsOneWidget);
@@ -173,7 +82,7 @@ void main() {
     ) async {
       final phone = SharingPhone(tester)..takes = false;
       final space = await FriendSpace.open(pages: _all);
-      await _open(tester, SendLinkSheet.show);
+      await _open(tester, _sendLink);
       space.takeTold();
       await _tap(tester, find.text('보내기'));
       await _tap(tester, find.text('보내기'));
@@ -190,7 +99,7 @@ void main() {
     testWidgets('shows the days off the others will see', (tester) async {
       final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
-      await _open(tester, SendLinkSheet.show);
+      await _open(tester, _sendLink);
       await _tap(tester, find.text('다른 일 하는 친구'));
       // E O D E E O O D D D E E O O from the 8th on, and today is over.
       expect(find.text('9일 수'), findsOneWidget);
@@ -209,7 +118,7 @@ void main() {
     testWidgets('says so when there is none to send', (tester) async {
       final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
-      await _open(tester, SendLinkSheet.show);
+      await _open(tester, _sendLink);
       space.line.trouble = 0;
       await _tap(tester, find.text('링크 복사'));
       expect(findText('링크를 만들지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
@@ -416,56 +325,6 @@ void main() {
     });
   });
 
-  group('a room', () {
-    testWidgets('has a code to scan beside its number', (tester) async {
-      await FriendSpace.open(pages: _all);
-      await _open(tester, FriendRoomSheet.show);
-      await _tap(tester, find.text('방 열기').last);
-      expect(find.byType(QrView), findsNothing);
-      await _tap(tester, find.text('QR로 보기'));
-      expect(
-        tester.widget<QrView>(find.byType(QrView)).text,
-        startsWith('https://www.dutyit.net/r/'),
-      );
-      await _tap(tester, find.text('번호로 보기'));
-      expect(find.byType(QrView), findsNothing);
-      await closeFriends(tester);
-    });
-
-    testWidgets('has only its number while the website has no page', (
-      tester,
-    ) async {
-      await FriendSpace.open();
-      await _open(tester, FriendRoomSheet.show);
-      await _tap(tester, find.text('방 열기').last);
-      expect(find.text('방 번호'), findsOneWidget);
-      expect(find.text('QR로 보기'), findsNothing);
-      await closeFriends(tester);
-    });
-
-    testWidgets('is gone into over a login', (tester) async {
-      final space = await FriendSpace.open(
-        isSignedIn: false,
-        before: (space) => space.meet('하은'),
-      );
-      final room =
-          space.asks('하은', 'POST', '/v1/friend-rooms', {'name': '입사 동기'})!
-              as Map;
-      final token = Uri.parse(room['url'] as String).pathSegments.last;
-      await _open(
-        tester,
-        (context) => FriendRoomSheet.show(context, token: token),
-      );
-      expect(find.text('‘입사 동기’ 방'), findsOneWidget);
-      await _tap(tester, find.text('로그인하고 들어가기'));
-      space.signIn();
-      Get.back<void>();
-      await tester.pumpAndSettle();
-      expect(find.text('방에서 나가기'), findsOneWidget);
-      await closeFriends(tester);
-    });
-  });
-
   testWidgets('fits large text on a narrow screen', (tester) async {
     final space = await FriendSpace.open(
       pages: _all,
@@ -481,8 +340,7 @@ void main() {
     await space.service.links.leads('https://www.dutyit.net/f/x');
     final context = tester.element(find.byType(DutyFriendsView));
     for (final show in [
-      AddFriendSheet.show,
-      SendLinkSheet.show,
+      _sendLink,
       DutyLinkSheet.show,
       (BuildContext context) => ReceivedLinkSheet.show(context, token),
     ]) {

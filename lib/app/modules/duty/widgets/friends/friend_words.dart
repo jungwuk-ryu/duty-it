@@ -13,6 +13,15 @@ abstract final class FriendWords {
     return '${all.join(' · ')}님';
   }
 
+  /// What people who came together on [day] are called until somebody gives
+  /// them a name.
+  static String gathering(DateTime day) => '${DutyWords.date(day)} 모임';
+
+  static final _unnamed = RegExp(r'^\d{1,2}월 \d{1,2}일 모임$');
+
+  /// Whether nobody gave them a name yet.
+  static bool isUnnamed(String gathering) => _unnamed.hasMatch(gathering);
+
   /// What somebody is shown: `근무 · 쉬는 날`.
   static String sharing(Sharing sharing) {
     if (sharing.parts.isEmpty) return '아무것도 안 보여요';

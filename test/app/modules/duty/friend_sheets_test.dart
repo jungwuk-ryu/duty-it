@@ -1,11 +1,8 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/friends/friend.dart';
-import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/views/duty_friends_view.dart';
 import 'package:duty_it/app/modules/duty/views/friend_list_view.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friend_room_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/group_sheet.dart';
@@ -246,161 +243,6 @@ void main() {
     await closeFriends(tester);
   });
 
-  group('a room', () {
-    Future<void> join(FriendSpace space, String name) async {
-      space.meet(name).works('2026-12-08', 'D D D D D O O D D D D D O O');
-      final id = space.service.room.room.value!.id;
-      space.asks(
-        name,
-        'POST',
-        '/v1/friend-rooms/open/${space.server.tokenOf(id)}/join',
-      );
-    }
-
-    testWidgets('makes friends of everybody in it', (tester) async {
-      final space = await FriendSpace.open(names: const []);
-      await _open(tester, FriendRoomSheet.show);
-      // It has a name already that is right for anybody.
-      expect(find.text('12월 8일 모임'), findsOneWidget);
-      await _tap(tester, find.text('입사 동기'));
-      await _tap(tester, find.text('방 열기').last);
-      final room = space.service.room.room.value!;
-      expect(room.name, '입사 동기');
-      expect(find.text(room.code), findsOneWidget);
-      expect(find.text('들어오길 기다리고 있어요'), findsOneWidget);
-
-      await join(space, '문가람');
-      await join(space, '남도현');
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      expect(find.text('2명과 친구 되기'), findsOneWidget);
-
-      await _tap(tester, find.byTooltip('남도현님 내보내기'));
-      expect(find.text('1명과 친구 되기'), findsOneWidget);
-      await _tap(tester, find.text('1명과 친구 되기'));
-      expect(findText('문가람님과 친구가 됐어요'), findsOneWidget);
-      expect(findText('문가람님과 같이 쉬는 날'), findsOneWidget);
-      expect(findText('12월 13일 (일) 종일'), findsOneWidget);
-      expect(space.server.areFriends(space.me, space.people['남도현']!), isFalse);
-
-      await _tap(tester, find.text('함께에서 보기'));
-      final group = space.service.book.value.groups.single;
-      expect(space.duty.space.friends.scope.value, FriendScope.group(group.id));
-      await closeFriends(tester);
-    });
-
-    testWidgets('waits for me while its sheet is away', (tester) async {
-      final space = await FriendSpace.open(names: const []);
-      await _open(tester, FriendRoomSheet.show);
-      await _tap(tester, find.text('방 열기').last);
-      final code = space.service.room.room.value!.code;
-      Navigator.of(tester.element(find.byType(ConditionSheet))).pop();
-      await tester.pumpAndSettle();
-
-      unawaited(
-        AddFriendSheet.show(tester.element(find.byType(DutyFriendsView))),
-      );
-      await tester.pumpAndSettle();
-      await _tap(tester, findText('‘12월 8일 모임’ 방이 열려 있어요'));
-      expect(find.text(code), findsOneWidget);
-
-      await _tap(tester, find.text('방 닫기'));
-      expect(space.service.room.room.value, isNull);
-      expect(space.line.told.last, startsWith('DELETE /v1/friend-rooms/'));
-      await closeFriends(tester);
-    });
-
-    testWidgets('does not take in somebody who was not seen', (tester) async {
-      final space = await FriendSpace.open(names: const []);
-      await _open(tester, FriendRoomSheet.show);
-      await _tap(tester, find.text('방 열기').last);
-      await join(space, '문가람');
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      await join(space, '남도현');
-      await _tap(tester, find.text('1명과 친구 되기'));
-      expect(findTextContaining('남도현님이 막 들어왔어요'), findsOneWidget);
-      expect(find.text('2명과 친구 되기'), findsOneWidget);
-      expect(space.server.areFriends(space.me, space.people['문가람']!), isFalse);
-      await closeFriends(tester);
-    });
-
-    testWidgets('is found by its number, and gone into after a look', (
-      tester,
-    ) async {
-      late int id;
-      final space = await FriendSpace.open(
-        names: const [],
-        before: (space) {
-          space.meet('문가람');
-          final room =
-              space.asks('문가람', 'POST', '/v1/friend-rooms', {'name': '61병동'})!
-                  as Map;
-          id = room['id'] as int;
-        },
-      );
-      final code = space.server.codeOf(id);
-      await _open(
-        tester,
-        (context) => FriendRoomSheet.show(context, joins: true),
-      );
-      await tester.enterText(
-        find.byType(TextField),
-        code == '9999' ? '9998' : '9999',
-      );
-      await tester.pumpAndSettle();
-      expect(findTextContaining('번 방이 없어요'), findsOneWidget);
-
-      await tester.enterText(find.byType(TextField), code);
-      await tester.pumpAndSettle();
-      expect(findTextContaining('번 방이 없어요'), findsNothing);
-      expect(findText('문가람님이 열었어요 · 1명'), findsOneWidget);
-      await _tap(tester, find.text('들어가기'));
-      expect(findText('문가람님이 누르면 모두 친구가 돼요'), findsOneWidget);
-
-      space.asks('문가람', 'POST', '/v1/friend-rooms/$id/complete', {
-        'memberIds': [
-          for (final member in space.service.room.room.value!.members)
-            member.id,
-        ],
-      });
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      expect(findText('문가람님과 친구가 됐어요'), findsOneWidget);
-      await closeFriends(tester);
-    });
-
-    testWidgets('says that it is over', (tester) async {
-      final space = await FriendSpace.open(names: const []);
-      await _open(tester, FriendRoomSheet.show);
-      await _tap(tester, find.text('방 열기').last);
-      space.duty.now = space.duty.now.add(const Duration(minutes: 11));
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      expect(find.text('방이 닫혔어요'), findsOneWidget);
-      await _tap(tester, find.text('처음부터 다시 하기'));
-      expect(find.text('방 이름'), findsOneWidget);
-      await closeFriends(tester);
-    });
-
-    testWidgets('asks for a name before others see it', (tester) async {
-      final space = await FriendSpace.open(
-        names: const [],
-        before: (space) => space.me
-          ..name = '별명입니다'
-          ..hasChosen = false,
-      );
-      await _open(tester, FriendRoomSheet.show);
-      expect(find.text('내 이름'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, '김듀잇');
-      await tester.pumpAndSettle();
-      await _tap(tester, find.text('방 열기').last);
-      expect(space.me.name, '김듀잇');
-      expect(find.text('김듀잇 (나)'), findsOneWidget);
-      await closeFriends(tester);
-    });
-  });
-
   testWidgets('changes the name friends see', (tester) async {
     final space = await FriendSpace.open();
     await _open(tester, MyNameSheet.show);
@@ -459,9 +301,6 @@ void main() {
       ),
       (context) => SharingSheet.show(context, [space.numbers['남궁다솜이']!]),
       GroupSheet.show,
-      AddFriendSheet.show,
-      FriendRoomSheet.show,
-      (context) => FriendRoomSheet.show(context, joins: true),
       MyNameSheet.show,
     ]) {
       await _open(tester, show, size: const Size(320, 640), textScale: 2);

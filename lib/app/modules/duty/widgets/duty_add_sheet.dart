@@ -140,7 +140,7 @@ class DutyAddSheet extends StatelessWidget {
                 way(
                   const Icon(Icons.people_outline_rounded),
                   '친구 추가',
-                  'QR이나 번호, 링크로 이어져요',
+                  'QR이나 코드로 바로 이어져요',
                   () => _addFriend(page),
                 ),
               if (decor != null && decor.isOffered)

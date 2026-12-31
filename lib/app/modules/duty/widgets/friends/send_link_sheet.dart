@@ -23,10 +23,10 @@ import 'package:get/get.dart';
 /// Sends a link to friends who are not here: one that makes friends of those
 /// who have the app, or one that shows the days off to anybody else.
 class SendLinkSheet extends StatefulWidget {
-  const SendLinkSheet({super.key});
+  const SendLinkSheet({super.key, required this.onBack});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const SendLinkSheet());
+  /// To the other ways to add a friend.
+  final VoidCallback onBack;
 
   @override
   State<SendLinkSheet> createState() => _SendLinkSheetState();
@@ -99,6 +99,7 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
     final from = name == null ? '친구가' : '$name님이';
     final line = _showsDuties ? '$from 근무를 같이 보자고 해요' : '$from 쉬는 날을 보냈어요';
     return ConditionSheet(
+      onBack: widget.onBack,
       title: '링크 보내기',
       note: _showsDuties ? '멀리 있어도 한 번 누르면 이어져요' : '앱이 없어도 바로 볼 수 있어요',
       footer: TwoButtons(

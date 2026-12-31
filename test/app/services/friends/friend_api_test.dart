@@ -197,8 +197,16 @@ void main() {
     expect(room.code, hasLength(4));
     expect((room.isHosting, room.status), (true, FriendRoomStatus.open));
     server
-      ..answer(jiu.id, 'POST', '/v1/friend-rooms/open/room${room.id}/join')
-      ..answer(seoyeon.id, 'POST', '/v1/friend-rooms/open/room${room.id}/join');
+      ..answer(
+        jiu.id,
+        'POST',
+        '/v1/friend-rooms/open/${server.tokenOf(room.id)}/join',
+      )
+      ..answer(
+        seoyeon.id,
+        'POST',
+        '/v1/friend-rooms/open/${server.tokenOf(room.id)}/join',
+      );
     expect(
       statusOf(await api.completeRoom(room.id, [room.members.single.id])),
       409,
