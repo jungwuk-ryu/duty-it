@@ -5,6 +5,7 @@ import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
+import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
@@ -18,11 +19,13 @@ class AssistantEntrySlot extends StatelessWidget {
     super.key,
     required this.visit,
     this.axis = Axis.horizontal,
+    this.extent = MainTabBar.extent,
   });
 
   /// Where the chat opens from: the tab showing when it is pressed.
   final AssistantVisit Function() visit;
   final Axis axis;
+  final double extent;
 
   @override
   Widget build(BuildContext context) {
@@ -40,9 +43,10 @@ class AssistantEntrySlot extends StatelessWidget {
             ? const SizedBox.shrink()
             : Padding(
                 padding: horizontal
-                    ? const EdgeInsets.only(left: 10)
-                    : const EdgeInsets.only(top: 10),
+                    ? const EdgeInsets.only(left: MainTabBar.gap)
+                    : const EdgeInsets.only(top: MainTabBar.gap),
                 child: AssistantEntryButton(
+                  extent: extent,
                   calling: calling,
                   onPressed: () => unawaited(service.open(visit: visit())),
                 ),
@@ -58,11 +62,13 @@ class AssistantEntryButton extends StatefulWidget {
     super.key,
     required this.onPressed,
     this.calling = false,
+    this.extent = MainTabBar.extent,
   });
 
-  static const extent = 56.0;
-
   final VoidCallback onPressed;
+
+  /// As high as the tab bar it sits beside.
+  final double extent;
 
   /// Calls for attention with a ring, before the user has found it.
   final bool calling;
@@ -139,14 +145,14 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
 
   @override
   Widget build(BuildContext context) {
-    const extent = AssistantEntryButton.extent;
+    final extent = widget.extent;
     return Semantics(
       button: true,
       label: '듀잇 AI 열기',
       onTap: _press,
       child: ExcludeSemantics(
         child: Pressable(
-          scale: .9,
+          scale: .96,
           onTap: _press,
           child: ScaleTransition(
             scale: _scale,
@@ -160,7 +166,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
                   // The same glass as the tab bar it sits beside.
                   GlassFadeTransition(
                     opacity: _opacity,
-                    child: const DuitGlass(
+                    child: DuitGlass(
                       style: DuitGlassStyle.bar,
                       radius: extent / 2,
                       child: SizedBox.square(dimension: extent),
@@ -170,7 +176,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
                     opacity: _opacity,
                     child: TickerMode(
                       enabled: _moving || widget.calling,
-                      child: AssistantOrb(size: 30, halo: widget.calling),
+                      child: AssistantOrb(size: 34, halo: widget.calling),
                     ),
                   ),
                 ],
@@ -328,7 +334,7 @@ class _AssistantCoachState extends State<AssistantCoach>
         ),
         // The tail points at the middle of the button below.
         Positioned(
-          right: AssistantEntryButton.extent / 2 - 6,
+          right: MainTabBar.extent / 2 - 8,
           bottom: -5,
           child: Transform.rotate(
             angle: math.pi / 4,

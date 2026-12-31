@@ -1,7 +1,9 @@
 import 'dart:ui' show SemanticsRole, Tristate;
 
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
+import 'package:duty_it/app/widgets/line_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +52,58 @@ void main() {
           .first,
     );
     expect(glass.style, DuitGlassStyle.bar);
+  });
+
+  testWidgets('the tab one is on is told by its ink, not by a color', (
+    tester,
+  ) async {
+    await showBar(tester, []);
+
+    LineIcon iconOver(String label) => tester.widget<LineIcon>(
+      find.descendant(
+        of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+        matching: find.byType(LineIcon),
+      ),
+    );
+    final colors = tester.element(find.byType(MainTabBar)).colors;
+    expect(iconOver('행사').color, colors.text);
+    expect(iconOver('채용').color, colors.secondaryText);
+    expect(iconOver('행사').width, greaterThan(iconOver('채용').width));
+    expect(tester.getSize(find.byType(MainTabBar)).height, MainTabBar.extent);
+  });
+
+  testWidgets('the tabs of another place rise into the bar', (tester) async {
+    Future<void> show(List<MainTab> tabs) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: MainTabBar(
+            tabs: tabs,
+            selectedIndex: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    double shown(String label) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Opacity))
+              .first,
+        )
+        .opacity;
+
+    await show(mainTabs);
+    expect(shown('행사'), 1);
+    final others = [
+      for (final label in ['함께', '기록'])
+        MainTab(label: label, icon: LineIcons.bars),
+    ];
+    await show(others);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(shown('함께'), inExclusiveRange(0, 1));
+    expect(shown('기록'), lessThan(shown('함께')));
+    await tester.pumpAndSettle();
+    expect(shown('기록'), 1);
   });
 
   testWidgets('tap, reselect, and refused tab match the active page', (

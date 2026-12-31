@@ -2,23 +2,24 @@ import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
+import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_navigation.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
+import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
+import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
 import 'package:duty_it/app/modules/main/widgets/calendar_tray.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/end_drawer.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
-import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
-import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
-import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
-import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/line_icon.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
-import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -151,8 +152,19 @@ class MainView extends GetView<MainViewController> {
                 ),
                 child: SizedBox(height: media.padding.bottom),
               )
-            : BottomBarSafeArea(
-                child: CalendarTraySwitcher(child: _bottomBar()),
+            : Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _PageFade(),
+                  ),
+                  BottomBarSafeArea(
+                    child: CalendarTraySwitcher(child: _bottomBar()),
+                  ),
+                ],
               ),
       ),
     );
@@ -196,7 +208,7 @@ class MainView extends GetView<MainViewController> {
   /// The tabs, with the assistant beside them. In the duty space they give way
   /// to its own, between the way back and what can be added.
   Widget _bottomBar() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+    padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
     child: Obx(() {
       final inDuty = controller.isInDutySpace;
       return Row(
@@ -205,7 +217,7 @@ class MainView extends GetView<MainViewController> {
             isOpen: inDuty,
             isLeading: true,
             child: Padding(
-              padding: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.only(right: MainTabBar.gap),
               child: _backButton(),
             ),
           ),
@@ -213,7 +225,7 @@ class MainView extends GetView<MainViewController> {
           BarSlot(
             isOpen: inDuty,
             child: Padding(
-              padding: const EdgeInsets.only(left: 10),
+              padding: const EdgeInsets.only(left: MainTabBar.gap),
               child: DutyAddButton(visit: _assistantVisit),
             ),
           ),
@@ -227,7 +239,7 @@ class MainView extends GetView<MainViewController> {
   );
 
   Widget _backButton() => DutyRoundButton(
-    icon: Icons.arrow_back_rounded,
+    icon: LineIcon(LineIcons.back, width: 2.1),
     label: '행사와 채용으로 돌아가기',
     onTap: controller.leaveDutySpace,
   );
@@ -300,15 +312,12 @@ class MainView extends GetView<MainViewController> {
     double bottom, {
     required bool showActions,
   }) {
+    final (before, after) = showActions ? (8.0, 8.0) : (16.0, 10.0);
+    final extent = math.min(MainTabBar.extent, width - before - after);
     return SizedBox(
       width: width,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          showActions ? 8 : 16,
-          top + 8,
-          showActions ? 8 : 10,
-          8 + bottom,
-        ),
+        padding: EdgeInsets.fromLTRB(before, top + 8, after, 8 + bottom),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Scroll if the keyboard or Split View leaves too little vertical room.
@@ -335,14 +344,20 @@ class MainView extends GetView<MainViewController> {
                             _places(controller.pageIndex.value),
                             AssistantEntrySlot(
                               axis: Axis.vertical,
+                              extent: extent,
                               visit: _assistantVisit,
                             ),
                             BarSlot(
                               axis: Axis.vertical,
                               isOpen: controller.isNurse,
                               child: Padding(
-                                padding: const EdgeInsets.only(top: 10),
-                                child: DutyAddButton(visit: _assistantVisit),
+                                padding: const EdgeInsets.only(
+                                  top: MainTabBar.gap,
+                                ),
+                                child: DutyAddButton(
+                                  visit: _assistantVisit,
+                                  extent: extent,
+                                ),
                               ),
                             ),
                           ],
@@ -355,6 +370,39 @@ class MainView extends GetView<MainViewController> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Lets the page fade out behind the bar at its foot.
+class _PageFade extends StatelessWidget {
+  const _PageFade();
+
+  /// Above the bar.
+  static const _over = 28.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = context.colors.canvas;
+    return IgnorePointer(
+      child: SizedBox(
+        height:
+            BottomBarSafeArea.insetOf(context) + 8 + MainTabBar.extent + _over,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [
+                page,
+                page.withValues(alpha: .84),
+                page.withValues(alpha: 0),
+              ],
+              stops: const [0, .28, 1],
+            ),
+          ),
         ),
       ),
     );

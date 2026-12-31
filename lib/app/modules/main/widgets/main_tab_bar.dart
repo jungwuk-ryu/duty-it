@@ -1,77 +1,28 @@
+import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/widgets/app_asset_icon.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
-import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/app/widgets/line_icon.dart';
 import 'package:flutter/material.dart';
 
-/// One place in a [MainTabBar], drawn with an asset or an outline.
+/// One place in a [MainTabBar].
 class MainTab {
-  const MainTab({required this.label, this.icon, this.outline})
-    : assert((icon == null) != (outline == null));
+  const MainTab({required this.label, required this.icon});
 
   final String label;
-  final String? icon;
 
-  /// Drawn as a line, in a square of [outlineExtent].
-  final Path? outline;
-
-  static const outlineExtent = 24.0;
+  /// Of [LineIcons].
+  final Path icon;
 }
 
 final mainTabs = [
-  MainTab(label: '행사', icon: Assets.icons.paper.path),
-  MainTab(label: '채용', icon: Assets.icons.job.path),
-  MainTab(label: '북마크', icon: Assets.icons.bookmark.path),
-  MainTab(label: '캘린더', icon: Assets.icons.calendar.path),
+  MainTab(label: '행사', icon: LineIcons.paper),
+  MainTab(label: '채용', icon: LineIcons.briefcase),
+  MainTab(label: '북마크', icon: LineIcons.bookmark),
+  MainTab(label: '캘린더', icon: LineIcons.calendar),
 ];
-
-class MainTabIcon extends StatelessWidget {
-  const MainTabIcon({
-    super.key,
-    required this.tab,
-    required this.color,
-    this.isSelected = false,
-  });
-
-  final MainTab tab;
-  final Color color;
-  final bool isSelected;
-
-  @override
-  Widget build(BuildContext context) => switch (tab) {
-    MainTab(:final icon?) => AppAssetIcon(asset: icon, color: color),
-    MainTab(:final outline) => CustomPaint(
-      size: const Size.square(MainTab.outlineExtent),
-      painter: _OutlinePainter(outline!, color, isSelected ? 2.1 : 1.8),
-    ),
-  };
-}
-
-class _OutlinePainter extends CustomPainter {
-  const _OutlinePainter(this.outline, this.color, this.width);
-
-  final Path outline;
-  final Color color;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    outline,
-    Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round,
-  );
-
-  @override
-  bool shouldRepaint(_OutlinePainter old) =>
-      old.outline != outline || old.color != color || old.width != width;
-}
 
 class MainTabBar extends StatefulWidget {
   MainTabBar({
@@ -94,13 +45,32 @@ class MainTabBar extends StatefulWidget {
   final ValueChanged<int> onSelected;
   final Axis axis;
 
+  /// How high a horizontal bar is, and the round buttons beside it.
+  static const extent = 64.0;
+
+  /// Between the bar and a button beside it.
+  static const gap = 8.0;
+
+  static const _inset = 4.0;
+
   @override
   State<MainTabBar> createState() => _MainTabBarState();
 }
 
-class _MainTabBarState extends State<MainTabBar> {
+class _MainTabBarState extends State<MainTabBar>
+    with SingleTickerProviderStateMixin {
   int? _pressed;
   double? _dragPosition;
+
+  /// The tabs of another place rise into the bar one after the other.
+  late final AnimationController _arrival = AnimationController(
+    vsync: this,
+    duration: _rise + _stagger * 3,
+    value: 1,
+  );
+
+  static const _rise = Duration(milliseconds: 420);
+  static const _stagger = Duration(milliseconds: 50);
 
   int get _count => widget.tabs.length;
 
@@ -120,6 +90,17 @@ class _MainTabBarState extends State<MainTabBar> {
       _pressed = null;
       _dragPosition = null;
     }
+    if (oldWidget.axis == widget.axis &&
+        oldWidget.tabs.first.label != widget.tabs.first.label &&
+        DuoMotion.durationOf(context) > Duration.zero) {
+      _arrival.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _arrival.dispose();
+    super.dispose();
   }
 
   void _clearTouch() {
@@ -153,8 +134,9 @@ class _MainTabBarState extends State<MainTabBar> {
       explicitChildNodes: true,
       child: DuitGlass(
         style: DuitGlassStyle.bar,
+        radius: MainTabBar.extent / 2,
         child: Padding(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(MainTabBar._inset),
           child: LayoutBuilder(
             builder: (context, constraints) {
               double slotAt(double x) {
@@ -241,11 +223,25 @@ class _MainTabBarState extends State<MainTabBar> {
     if (!vertical) return bar;
     // A finite height also allows this bar inside the rail's IntrinsicHeight.
     final slotHeight =
-        (20 + 3 + MediaQuery.textScalerOf(context).scale(11) * 1.2 + 16).clamp(
+        (24 + 1 + MediaQuery.textScalerOf(context).scale(11) * 1.2 + 16).clamp(
           64.0,
           double.infinity,
         );
-    return SizedBox(height: slotHeight * _count + _gap + 8, child: bar);
+    return SizedBox(
+      height: slotHeight * _count + _gap + 2 * MainTabBar._inset,
+      child: bar,
+    );
+  }
+
+  /// How large what is touched is.
+  static const _held = .96;
+
+  static Color _selected(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isStrong = MediaQuery.highContrastOf(context);
+    return isDark
+        ? Color.fromRGBO(255, 255, 255, isStrong ? .2 : .1)
+        : Color.fromRGBO(21, 23, 28, isStrong ? .14 : .07);
   }
 
   Widget _selectionLens({
@@ -270,12 +266,16 @@ class _MainTabBarState extends State<MainTabBar> {
         widthFactor: vertical ? 1 : 1 / _count,
         heightFactor: vertical ? slot / height : 1,
         child: AnimatedScale(
-          scale: touching && feedback != Duration.zero ? 1.035 : 1,
+          scale: touching && feedback != Duration.zero ? _held : 1,
           duration: feedback,
-          child: const DuitGlass(
-            style: DuitGlassStyle.selection,
-            showShadow: false,
-            child: SizedBox.expand(),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _selected(context),
+              borderRadius: BorderRadius.circular(
+                MainTabBar.extent / 2 - MainTabBar._inset,
+              ),
+            ),
+            child: const SizedBox.expand(),
           ),
         ),
       ),
@@ -303,49 +303,84 @@ class _MainTabBarState extends State<MainTabBar> {
         onTap: () => _select(i),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: widget.axis == Axis.vertical ? 64 : 48,
+            minHeight: widget.axis == Axis.vertical
+                ? 64
+                : MainTabBar.extent - 2 * MainTabBar._inset,
           ),
-          child: TweenAnimationBuilder<Color?>(
-            duration: feedback,
-            tween: ColorTween(
-              end: active
-                  ? (Theme.of(context).brightness == Brightness.dark
-                        ? context.colors.accent
-                        : const Color(0xFFA63129))
-                  : context.colors.secondaryText,
+          child: _Rising(
+            arrival: CurvedAnimation(
+              parent: _arrival,
+              curve: Interval(
+                (_stagger * i).inMilliseconds /
+                    _arrival.duration!.inMilliseconds,
+                math.min(
+                  1,
+                  (_stagger * i + _rise).inMilliseconds /
+                      _arrival.duration!.inMilliseconds,
+                ),
+                curve: const Cubic(.2, .8, .2, 1),
+              ),
             ),
-            builder: (context, color, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedScale(
-                  duration: feedback,
-                  scale: lifted && feedback != Duration.zero ? 1.1 : 1,
-                  child: MainTabIcon(
-                    tab: widget.tabs[i],
-                    color: color ?? context.colors.secondaryText,
-                    isSelected: active,
-                  ),
+            child: AnimatedScale(
+              duration: feedback,
+              scale: lifted && feedback != Duration.zero ? _held : 1,
+              child: TweenAnimationBuilder<Color?>(
+                duration: feedback,
+                tween: ColorTween(
+                  end: active
+                      ? context.colors.text
+                      : context.colors.secondaryText,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  widget.tabs[i].label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
+                builder: (context, color, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 1,
+                  children: [
+                    LineIcon(
+                      widget.tabs[i].icon,
+                      color: color,
+                      width: active ? 2.1 : 1.8,
+                    ),
+                    Text(
+                      widget.tabs[i].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
       ),
     ),
   );
+}
+
+/// Comes up to its place, a little smaller at first.
+class _Rising extends AnimatedWidget {
+  const _Rising({required Animation<double> arrival, required this.child})
+    : super(listenable: arrival);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final way = (listenable as Animation<double>).value;
+    return Opacity(
+      opacity: way.clamp(0, 1),
+      child: Transform.translate(
+        offset: Offset(0, 8 * (1 - way)),
+        child: Transform.scale(scale: .9 + .1 * way, child: child),
+      ),
+    );
+  }
 }
 
 /// Sets one group of tabs apart from the next.
