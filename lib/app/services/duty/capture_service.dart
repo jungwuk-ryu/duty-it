@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
 import 'package:duty_it/app/core/duty/capture/ward_table.dart';
+import 'package:duty_it/app/services/duty/text_reader.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/foundation.dart';
 
@@ -13,10 +14,17 @@ import 'package:flutter/foundation.dart';
 /// this phone: a picture is opened, read and forgotten, and nothing of it is
 /// sent anywhere.
 class CaptureService {
-  CaptureService({List<String?>? fonts}) : _fonts = fonts ?? _usualFonts;
+  CaptureService({List<String?>? fonts, this._texts = const TextReader()})
+    : _fonts = fonts ?? _usualFonts;
 
   /// Null is whatever font the phone itself writes with.
   final List<String?> _fonts;
+
+  /// Reads what is in none of them.
+  final TextReader _texts;
+
+  /// How long that may take. Without it people are asked instead.
+  static const _patience = Duration(seconds: 5);
 
   static List<String?> get _usualFonts => [
     FontFamily.pretendard,
@@ -52,13 +60,23 @@ class CaptureService {
       CaptureImage.captureWidth * 2,
     );
     final glyphs = await _glyphsFor(CaptureReader.wordsFor(meanings));
-    return compute(
+    final reading = await compute(
       (pixels) => CaptureReader(glyphs, meanings).read(
         CaptureImage.fit(pixels, width: width, height: height),
         now: now,
       ),
       pixels,
       debugLabel: 'capture',
+    );
+    if (reading == null || !reading.hasRiddles) return reading;
+    final texts = await _texts
+        .read(CaptureImage(pixels, width: width, height: height))
+        .timeout(_patience, onTimeout: () => null);
+    if (texts == null) return reading;
+    return reading.explainedBy(
+      texts,
+      meanings,
+      scale: width / CaptureImage.captureWidth,
     );
   }
 

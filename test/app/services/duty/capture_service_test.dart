@@ -1,12 +1,17 @@
 import 'dart:typed_data';
 
+import 'package:duty_it/app/core/duty/capture/capture_image.dart';
+import 'package:duty_it/app/core/duty/capture/capture_marks.dart'
+    show CaptureDay;
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
+import 'package:duty_it/app/core/duty/capture/table_names.dart';
 import 'package:duty_it/app/services/duty/capture_service.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/drawn_calendar.dart';
+import '../../../helpers/fake_captures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -134,6 +139,83 @@ void main() {
         ['D', 'E', 'N', 'O'],
       );
     }
+  });
+
+  group('has the phone read what it is not sure of', () {
+    // As some write the nights, and a word nobody explained.
+    const words = {'D': 'D', 'E': 'E', 'N': 'Nuit', 'O': 'Off', 'V': 'XY'};
+    const duties = 'DDENNOODDEEOONNNOODDDOEEVVONNOO';
+    const calendar = DrawnCalendar(2026, 12, duties, words: words);
+
+    /// What is on each day that [says] something, in the pixels of the picture.
+    Future<FakeTexts> texts(String? Function(int day) says) async {
+      final picture = await calendar.toPng();
+      final reading = await service.read(
+        picture,
+        meanings: CaptureMeaning.usual,
+        now: now,
+      );
+      final scale = calendar.width / CaptureImage.captureWidth;
+      int at(int place) => (place * scale).round();
+      return FakeTexts([
+        for (final CaptureDay(:cell, :box) in reading!.days)
+          if ((box, says(cell.day)) case (final box?, final said?))
+            FoundText(
+              said,
+              CaptureBox(
+                at(box.left),
+                at(box.top),
+                at(box.right),
+                at(box.bottom),
+              ),
+            ),
+      ]);
+    }
+
+    Future<CaptureReading> readWith(FakeTexts texts) async =>
+        (await CaptureService(
+          fonts: [FontFamily.pretendard],
+          texts: texts,
+        ).read(
+          await calendar.toPng(),
+          meanings: CaptureMeaning.usual,
+          now: now,
+        ))!;
+
+    bool isSure(CaptureReading reading, int day) =>
+        reading.guesses[reading.days[day - 1].mark!]!.isSure;
+
+    test('and takes its word for a duty', () async {
+      final reading = await readWith(
+        await texts(
+          (day) => switch (duties[day - 1]) {
+            // Not every day is read as well as the others.
+            'N' => day == 14 ? 'Mig' : 'nig',
+            final letter => words[letter],
+          },
+        ),
+      );
+      expect(typeOf(reading, 4), 'N');
+      expect(isSure(reading, 4), isTrue);
+      // Read as well, but no duty.
+      expect(isSure(reading, 25), isFalse);
+      expect(asRead(reading, duties), duties);
+    });
+
+    test('but not where it says this and that', () async {
+      final reading = await readWith(
+        await texts((day) => day.isEven ? 'Nig' : 'Day'),
+      );
+      expect(isSure(reading, 4), isFalse);
+      // What was sure stays so.
+      expect(typeOf(reading, 1), 'D');
+    });
+
+    test('and does without where it cannot', () async {
+      final reading = await readWith(FakeTexts());
+      expect(isSure(reading, 4), isFalse);
+      expect(asRead(reading, duties), duties);
+    });
   });
 
   test('opens a picture as large as it is needed', () async {

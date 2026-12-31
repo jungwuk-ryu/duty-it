@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_patches.dart';
 import 'package:duty_it/app/core/duty/capture/capture_shape.dart';
 import 'package:duty_it/app/core/duty/capture/capture_title.dart';
+import 'package:duty_it/app/core/duty/capture/table_names.dart';
 
 /// Reads a month off a picture of a calendar: which month it is, and which
 /// mark each day has. It works on the pixels alone, on the phone, and knows no
@@ -341,4 +342,76 @@ class CaptureReading {
   /// writing.
   final List<CaptureGuess?> guesses;
   final CaptureColor ground;
+
+  /// Whether something is written on a mark of several days that could not be
+  /// told for sure.
+  bool get hasRiddles => [
+    for (final (index, mark) in marks.indexed)
+      if (mark.days.length > 1) guesses[index]?.isSure ?? true,
+  ].contains(false);
+
+  /// With what the phone itself read on the picture, [scale] times as large as
+  /// this one, for the marks that could not be told for sure. It knows more
+  /// fonts, but says of a letter it cannot read that it is another. So most of
+  /// the days have to say the same, and that has to be a duty.
+  CaptureReading explainedBy(
+    List<FoundText> texts,
+    List<CaptureMeaning> meanings, {
+    required double scale,
+  }) {
+    String? on(CaptureDay day) {
+      final box = day.box;
+      if (box == null) return null;
+      final here = [
+        for (final FoundText(:text, box: its) in texts)
+          if (its.centerX / scale case final x
+              when x > box.left && x < box.right)
+            if (its.centerY / scale case final y
+                when y > box.top && y < box.bottom)
+              _plain(text),
+      ];
+      return here.length == 1 ? here.single : null;
+    }
+
+    CaptureGuess? told(CaptureMark mark) {
+      final said = <String, int>{};
+      for (final day in mark.days) {
+        final word = on(days[day - 1]);
+        if (word != null) said.update(word, (n) => n + 1, ifAbsent: () => 1);
+      }
+      for (final MapEntry(key: word, value: count) in said.entries) {
+        if (count < 2 || count * 3 < mark.days.length * 2) continue;
+        final own = [
+          for (final meaning in meanings)
+            for (final its in meaning.words)
+              if (_plain(its) == word) (meaning, its),
+        ];
+        if ({for (final (meaning, _) in own) meaning}.length != 1) continue;
+        final (meaning, its) = own.first;
+        return CaptureGuess(meaning, its, score: 1, isSure: true);
+      }
+      return null;
+    }
+
+    return CaptureReading(
+      area: area,
+      length: length,
+      months: months,
+      isMonthWritten: isMonthWritten,
+      days: days,
+      marks: marks,
+      guesses: [
+        for (final (index, mark) in marks.indexed)
+          switch (guesses[index]) {
+            final guess? when !guess.isSure => told(mark) ?? guess,
+            final guess => guess,
+          },
+      ],
+      ground: ground,
+    );
+  }
+
+  /// [text] without what is easily taken for something else.
+  static String _plain(String text) =>
+      text.replaceAll(RegExp(r'\s'), '').toUpperCase().replaceAll('0', 'O');
 }
