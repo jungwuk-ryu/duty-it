@@ -75,6 +75,8 @@ internal class LockBridge(private val activity: Activity) : MethodChannel.Method
     private fun ask(title: String) = BiometricPrompt.Builder(activity)
         .setTitle(title)
         .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
+        // Whoever wanted the diary open needs not say so again once their face is known.
+        .setConfirmationRequired(false)
         .build()
         .authenticate(
             CancellationSignal(),
