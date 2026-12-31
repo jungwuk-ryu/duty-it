@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
@@ -239,6 +240,70 @@ void main() {
       duty.decor.decor.titleOf(DateTime(2026, 12))?.pattern,
       TapePattern.dot,
     );
+  });
+
+  group('a tap on the title of the month', () {
+    TextField field(WidgetTester tester) =>
+        tester.widget<TextField>(inTray(find.byType(TextField)));
+
+    testWidgets('has it typed anew right away', (tester) async {
+      final duty = await openDecorated();
+      await pump(tester);
+      expect(duty.decor.isOn.value, isFalse);
+      await tap(tester, find.byType(MonthTitleTape));
+      expect(duty.decor.isOn.value, isTrue);
+      expect(duty.decor.tool.value, DecorTool.text);
+      expect(field(tester).controller?.text, '올해의 끝자락');
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      tester.testTextInput.enterText('새해 준비');
+      await tester.pumpAndSettle();
+      expect(duty.decor.decor.titleOf(DateTime(2026, 12))?.text, '새해 준비');
+      expect(
+        find.descendant(
+          of: find.byType(MonthTitleTape),
+          matching: find.text('새해 준비'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leads there from another tool as well', (tester) async {
+      final duty = await openDecorated();
+      await pump(tester);
+      duty.decor.start(tool: DecorTool.text, day: day(14));
+      await tester.pumpAndSettle();
+      expect(field(tester).controller?.text, '치과');
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tap(tester, find.byType(MonthTitleTape));
+      expect(field(tester).controller?.text, '올해의 끝자락');
+      expect(tester.testTextInput.isVisible, isTrue);
+      // Once more, while it is typed in.
+      await tap(tester, find.byType(MonthTitleTape));
+      expect(tester.testTextInput.isVisible, isTrue);
+      // The steps back are still those of the whole visit.
+      tester.testTextInput.enterText('');
+      await tester.pumpAndSettle();
+      expect(find.byType(MonthTitleTape), findsNothing);
+      await tap(tester, find.byTooltip('되돌리기'));
+      expect(field(tester).controller?.text, '올해의 끝자락');
+    });
+
+    testWidgets('is offered to a screen reader', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openDecorated();
+      await pump(tester);
+      expect(
+        tester.getSemantics(find.byType(MonthTitleTape)),
+        isSemantics(
+          label: '이달 제목, 올해의 끝자락',
+          isButton: true,
+          hasTapAction: true,
+          onTapHint: '고치기',
+        ),
+      );
+      semantics.dispose();
+    });
   });
 
   testWidgets('what could tell who a patient is can be covered', (

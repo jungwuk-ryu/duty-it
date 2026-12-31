@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -120,7 +121,11 @@ class CalendarPaper extends StatelessWidget {
                   top: -_lift,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: MonthTitleTape(title, isNight: look?.inks.isNight),
+                    child: MonthTitleTape(
+                      title,
+                      isNight: look?.inks.isNight,
+                      onTap: decor.chooseTitle,
+                    ),
                   ),
                 ),
               if (look?.scene != null)
@@ -246,12 +251,18 @@ class PaperFill extends StatelessWidget {
   };
 }
 
-/// What somebody calls the month, on a strip of tape.
+/// What somebody calls the month, on a strip of tape. A tap changes it.
 class MonthTitleTape extends StatelessWidget {
-  const MonthTitleTape(this.title, {super.key, this.isNight});
+  const MonthTitleTape(
+    this.title, {
+    super.key,
+    this.isNight,
+    required this.onTap,
+  });
 
   final MonthTitle title;
   final bool? isNight;
+  final VoidCallback onTap;
 
   static double _scaleOf(BuildContext context) =>
       (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 1.5);
@@ -260,15 +271,23 @@ class MonthTitleTape extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    header: true,
+    button: true,
     label: '이달 제목, ${title.text}',
+    onTapHint: '고치기',
+    onTap: onTap,
     excludeSemantics: true,
-    child: TapeStrip.title(
-      pattern: title.pattern,
-      text: title.text,
-      height: heightOf(context),
-      fontSize: 16 * _scaleOf(context),
-      isNight: isNight,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: TapScale(
+        child: TapeStrip.title(
+          pattern: title.pattern,
+          text: title.text,
+          height: heightOf(context),
+          fontSize: 16 * _scaleOf(context),
+          isNight: isNight,
+        ),
+      ),
     ),
   );
 }

@@ -261,6 +261,7 @@ class TrayField extends StatefulWidget {
     required this.maxLength,
     required this.text,
     required this.onChanged,
+    this.focusNode,
   });
 
   final String label;
@@ -272,6 +273,8 @@ class TrayField extends StatefulWidget {
 
   /// Without spaces around it.
   final ValueChanged<String> onChanged;
+
+  final FocusNode? focusNode;
 
   @override
   State<TrayField> createState() => _TrayFieldState();
@@ -302,6 +305,7 @@ class _TrayFieldState extends State<TrayField> {
   Widget build(BuildContext context) => DutyTextField(
     label: widget.label,
     controller: _controller,
+    focusNode: widget.focusNode,
     hint: widget.hint,
     maxLength: widget.maxLength,
     onChanged: (text) => widget.onChanged(text.trim()),

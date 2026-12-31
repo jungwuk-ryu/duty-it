@@ -59,6 +59,9 @@ class DecorController extends GetxController {
   /// What is written goes above the month rather than on the day.
   final writesTitle = false.obs;
 
+  /// Of the field for that title.
+  final titleFocus = FocusNode(debugLabel: 'title of the month');
+
   /// Whether the papers to choose from are the moving scenes; null until
   /// somebody looks at the others.
   final _showsScenes = Rxn<bool>();
@@ -85,6 +88,7 @@ class DecorController extends GetxController {
   void onClose() {
     unawaited(_paintings?.cancel());
     _months.close();
+    titleFocus.dispose();
     super.onClose();
   }
 
@@ -215,6 +219,19 @@ class DecorController extends GetxController {
   void chooseTape(DateTime day) {
     if (tool.value != DecorTool.text) tool.value = DecorTool.tape;
     choose(day);
+  }
+
+  /// Goes to work on the title of the month, ready to be typed: whoever taps
+  /// on it has something else to say.
+  void chooseTitle() {
+    if (isOn.value) {
+      take(DecorTool.text);
+    } else {
+      start(tool: DecorTool.text);
+    }
+    writesTitle.value = true;
+    // Waits for the field, which comes with the tray.
+    titleFocus.requestFocus();
   }
 
   void undo() => _step(book.undo);

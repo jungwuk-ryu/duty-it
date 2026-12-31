@@ -52,6 +52,7 @@ class TextTray extends StatelessWidget {
                 maxLength: writesTitle ? MonthTitle.maxText : DecorTape.maxText,
                 text: text,
                 onChanged: write,
+                focusNode: writesTitle ? decor.titleFocus : null,
               ),
             ),
           ],
