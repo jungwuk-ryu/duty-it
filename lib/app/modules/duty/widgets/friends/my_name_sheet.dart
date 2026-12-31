@@ -53,14 +53,13 @@ class _MyNameSheetState extends State<MyNameSheet> {
   @override
   Widget build(BuildContext context) => ConditionSheet(
     title: '친구에게 보이는 이름',
-    note: '닉네임과 따로예요. 친구들이 알아볼 이름을 적어 주세요',
     applyLabel: '저장',
     canApply: _name.text.trim().isNotEmpty,
     isBusy: _isBusy,
     onApply: () => unawaited(_save()),
     children: [
       MyNameField(_name, label: null),
-      const RecordNote('이름을 바꿔도 친구에게 알림은 가지 않아요.'),
+      const RecordNote('닉네임과 따로예요. 친구들이 알아볼 이름을 적어 주세요.'),
       const SizedBox(height: 8),
     ],
   );
