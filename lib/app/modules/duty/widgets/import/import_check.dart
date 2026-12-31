@@ -1,18 +1,17 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
-import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_compare.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_day_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
@@ -43,8 +42,9 @@ class _ImportCheckState extends State<ImportCheck> {
   final _scroll = ScrollController();
   final _grid = GlobalKey();
 
-  /// Whether the picture is shown in place of the month read from it.
-  bool _showsPicture = false;
+  /// Whether each day has what is on the picture over what was read from it, in
+  /// place of the calendar as it will be.
+  bool _compares = true;
 
   /// Whether another month can be chosen.
   bool _choosesMonth = false;
@@ -77,7 +77,7 @@ class _ImportCheckState extends State<ImportCheck> {
 
   void _show(ImportMonth month) {
     HapticFeedback.selectionClick();
-    setState(() => _showsPicture = _choosesMonth = false);
+    setState(() => _choosesMonth = false);
     _controller.show(month);
   }
 
@@ -106,6 +106,21 @@ class _ImportCheckState extends State<ImportCheck> {
     final duties = _controller.duties;
     final open = _controller.openDaysOf(month);
     final change = import.differenceFrom(roster, month);
+    final origin = import.source.origin;
+    final compares = _compares && month.reading != null;
+    final preview = DutyPreview(
+      openDays: {for (final day in open) month.dateOf(day)},
+      before: {
+        if (!month.keepsRoster)
+          for (final day in change.changed)
+            month.dateOf(day): ?roster.typeOn(month.dateOf(day)),
+      },
+    );
+    void onDay(int day) {
+      HapticFeedback.selectionClick();
+      _controller.toggleDay(day);
+    }
+
     final above = [
       if (import.months.length > 1)
         _Months(controller: _controller, import: import, onShow: _show),
@@ -119,10 +134,10 @@ class _ImportCheckState extends State<ImportCheck> {
           onOpen: () => setState(() => _choosesMonth = !_choosesMonth),
           other: month.picture == null
               ? null
-              : _showsPicture
+              : _compares
               ? '달력 보기'
-              : '${import.source.origin} 보기',
-          onOther: () => setState(() => _showsPicture = !_showsPicture),
+              : '$origin${KoreanParticle.and(origin)} 비교하기',
+          onOther: () => setState(() => _compares = !_compares),
         )
       else
         MonthQuestion(
@@ -131,18 +146,20 @@ class _ImportCheckState extends State<ImportCheck> {
               : '그림에 몇 월인지 안 적혀 있어요. 맞는 달을 골라주세요',
           choices: _choices(import, month),
         ),
-      if (month.reading case final reading? when _showsPicture)
-        _Picture(
-          image: _controller.imageOf(month),
-          reading: reading,
-          label: import.source == ImportSource.photo
-              ? '사진에서 내 줄만 모은 달력'
-              : '캡처에서 달력 부분',
-        )
-      else
-        Column(
-          children: [
-            const DutyWeekdays(),
+      Column(
+        children: [
+          const DutyWeekdays(),
+          if (compares)
+            ImportCompare(
+              key: _grid,
+              controller: _controller,
+              import: import,
+              month: month,
+              preview: preview,
+              selectedDay: day,
+              onDay: onDay,
+            )
+          else
             DutyMonthGrid(
               key: _grid,
               month: month.month,
@@ -153,21 +170,13 @@ class _ImportCheckState extends State<ImportCheck> {
               entriesOn: (_) => const [],
               onDay: (date) {
                 if (!DateUtils.isSameMonth(date, month.month)) return;
-                HapticFeedback.selectionClick();
-                _controller.toggleDay(date.day);
+                onDay(date.day);
               },
               selectedDay: day == null ? null : month.dateOf(day),
-              preview: DutyPreview(
-                openDays: {for (final day in open) month.dateOf(day)},
-                before: {
-                  if (!month.keepsRoster)
-                    for (final day in change.changed)
-                      month.dateOf(day): ?roster.typeOn(month.dateOf(day)),
-                },
-              ),
+              preview: preview,
             ),
-          ],
-        ),
+        ],
+      ),
     ];
     return KeptInSight(
       what: _controller.openDay,
@@ -175,7 +184,9 @@ class _ImportCheckState extends State<ImportCheck> {
       child: QuestionPage(
         title: '이렇게 옮길게요',
         question: '이렇게 옮길게요',
-        note: '칸을 누르면 바꿀 수 있어요',
+        note: compares
+            ? '위가 $origin, 아래가 읽은 결과예요. 다르면 눌러서 바꿔요'
+            : '칸을 누르면 바꿀 수 있어요',
         sectionGap: 16,
         controller: _scroll,
         sections: [
@@ -581,37 +592,6 @@ class MonthQuestion extends StatelessWidget {
           ),
           choices,
         ],
-      ),
-    );
-  }
-}
-
-/// The part of the picture the month was read from.
-class _Picture extends StatelessWidget {
-  const _Picture({
-    required this.image,
-    required this.reading,
-    required this.label,
-  });
-
-  final ui.Image? image;
-  final CaptureReading reading;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final area = reading.area;
-    return Semantics(
-      image: true,
-      label: label,
-      child: AspectRatio(
-        aspectRatio: area.width / area.height,
-        child: CapturePiece(
-          image: image,
-          box: area,
-          ground: reading.ground,
-          radius: 18,
-        ),
       ),
     );
   }

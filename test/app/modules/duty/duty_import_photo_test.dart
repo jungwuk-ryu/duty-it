@@ -10,7 +10,9 @@ import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart
 import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/modules/duty/views/duty_import_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
-import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_compare.dart';
 import 'package:duty_it/app/services/duty/capture_service.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
@@ -133,15 +135,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The letters the chosen row begins with.
-  String firstWeek(WidgetTester tester) => tester
-      .widgetList<DutyTile>(
-        find.descendant(
-          of: find.byType(ImportDays),
-          matching: find.byType(DutyTile),
-        ),
-      )
-      .map((tile) => tile.type?.letter ?? '.')
+  /// What was read from the chosen row, which has opened to show it. Empty
+  /// before one is chosen.
+  String opened(WidgetTester tester) => tester
+      .widgetList<DutyTile>(find.byType(DutyTile))
+      .map((tile) => tile.type?.id ?? '.')
       .join();
 
   testWidgets('brings in the row somebody points at', (tester) async {
@@ -164,13 +162,13 @@ void main() {
       tester.widget<AppNormalButton>(find.byType(AppNormalButton)).enabled,
       isFalse,
     );
-    expect(firstWeek(tester), '.......');
+    expect(opened(tester), isEmpty);
     expect(visit.left, isNull);
 
     await choose(tester, 3);
-    expect(firstWeek(tester), rows[2].substring(0, 7));
+    expect(opened(tester), rows[2]);
     await choose(tester, 2);
-    expect(firstWeek(tester), rows[1].substring(0, 7));
+    expect(opened(tester), rows[1]);
     await tester.tap(button('이 줄로 계속하기'));
     await tester.pumpAndSettle();
 
@@ -220,9 +218,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(findText('1월 9일 (토)'), findsOneWidget);
     expect(button('30칸 옮기기'), findsOneWidget);
-    await tester.tap(find.text('사진 보기'));
+    // Each day has what is on the photo over what was read from it.
+    expect(find.byType(CapturePiece), findsAtLeast(31));
+    await tester.tap(find.text('달력 보기'));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('사진에서 내 줄만 모은 달력'), findsOneWidget);
+    expect(find.byType(ImportCompare), findsNothing);
+    expect(find.byType(DutyMonthGrid), findsOneWidget);
+    await tester.tap(find.text('사진과 비교하기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ImportCompare), findsOneWidget);
   });
 
   testWidgets('leads back to the rows, and keeps what was put right', (
@@ -241,7 +245,7 @@ void main() {
 
     // The same row again is where it was.
     await goBack(tester);
-    expect(firstWeek(tester), rows[1].substring(0, 7));
+    expect(opened(tester), rows[1]);
     await tester.tap(button('이 줄로 계속하기'));
     await tester.pumpAndSettle();
     expect(cell('1월 4일 \\(월\\), 이브닝'), findsOneWidget);
@@ -265,7 +269,7 @@ void main() {
     final asked = rows.indexWhere((duties) => duties.startsWith('V')) + 1;
     expect(asked, isPositive, reason: 'nobody begins with it');
     await choose(tester, asked);
-    expect(firstWeek(tester), startsWith('?'));
+    expect(find.text('?'), findsWidgets);
     await tester.tap(button('이 줄로 계속하기'));
     await tester.pumpAndSettle();
     expect(findTextContaining('이 표시는 어떤 근무예요?'), findsWidgets);
@@ -353,7 +357,8 @@ void main() {
       );
       await read(tester);
       expect(button('31칸 옮기기'), findsOneWidget);
-      expect(find.text('캡처 보기'), findsOneWidget);
+      expect(find.text('달력 보기'), findsOneWidget);
+      expect(findTextContaining('위가 캡처'), findsOneWidget);
     });
 
     testWidgets('for a photo', (tester) async {
@@ -363,7 +368,8 @@ void main() {
       await choose(tester, 2);
       await tester.tap(button('이 줄로 계속하기'));
       await tester.pumpAndSettle();
-      expect(find.text('사진 보기'), findsOneWidget);
+      expect(find.text('달력 보기'), findsOneWidget);
+      expect(findTextContaining('위가 사진'), findsOneWidget);
     });
   });
 

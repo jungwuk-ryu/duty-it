@@ -52,6 +52,7 @@ class CapturePiece extends StatelessWidget {
     this.width = CaptureImage.captureWidth,
     this.margin = 0,
     this.radius = 10,
+    this.isFramed = true,
   });
 
   /// Null leaves only the ground.
@@ -70,11 +71,14 @@ class CapturePiece extends StatelessWidget {
   final double margin;
   final double radius;
 
+  /// Whether it has a line around it.
+  final bool isFramed;
+
   @override
   Widget build(BuildContext context) => DecoratedBox(
     position: DecorationPosition.foreground,
     decoration: BoxDecoration(
-      border: Border.all(color: context.colors.border),
+      border: isFramed ? Border.all(color: context.colors.border) : null,
       borderRadius: BorderRadius.circular(radius),
     ),
     child: ClipRRect(

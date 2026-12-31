@@ -94,7 +94,7 @@ void main() {
     expect(find.text('2026년 12월'), findsOneWidget);
     expect(cell('12월 1일 \\(화\\), 데이'), findsOneWidget);
     // There is no picture to look at.
-    expect(find.text('캡처 보기'), findsNothing);
+    expect(find.textContaining('비교하기'), findsNothing);
     expect(find.text('다른 달이에요'), findsNothing);
 
     await tester.tap(button('2달 61칸 옮기기'));

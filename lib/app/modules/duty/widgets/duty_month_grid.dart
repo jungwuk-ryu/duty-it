@@ -285,6 +285,25 @@ class DutyPreview {
   final Map<DateTime, DutyType> before;
 }
 
+/// On a day that is about to get another duty than it has.
+class DutyChangeDot extends StatelessWidget {
+  const DutyChangeDot({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: AppColors.main,
+      shape: BoxShape.circle,
+      // Its own edge, on whichever duty it lies.
+      boxShadow: [BoxShadow(color: context.colors.canvas, spreadRadius: 1.5)],
+    ),
+  );
+}
+
 /// Somebody else's days, to stand under mine.
 class DutyBeside {
   const DutyBeside({
@@ -939,18 +958,9 @@ class _Day extends StatelessWidget {
     } else if (preview.before.containsKey(day)) {
       yield Align(
         alignment: Alignment.topRight,
-        child: Container(
-          width: 9 * scale,
-          height: 9 * scale,
-          margin: const EdgeInsets.only(right: 4),
-          decoration: BoxDecoration(
-            color: AppColors.main,
-            shape: BoxShape.circle,
-            // Its own edge, on whichever duty it lies.
-            boxShadow: [
-              BoxShadow(color: context.colors.canvas, spreadRadius: 1.5),
-            ],
-          ),
+        child: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: DutyChangeDot(size: 9 * scale),
         ),
       );
     }

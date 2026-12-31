@@ -4,6 +4,7 @@ import 'package:duty_it/app/modules/duty/models/import_visit.dart';
 import 'package:duty_it/app/modules/duty/views/duty_import_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/import_compare.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +106,7 @@ void main() {
     // Nothing was left to ask.
     expect(findText('이렇게 옮길게요'), findsWidgets);
     expect(picker.forgot, isTrue);
-    expect(find.byType(DutyMonthGrid), findsOneWidget);
+    expect(find.byType(ImportCompare), findsOneWidget);
     expect(cell('11월 1일 \\(일\\), 데이'), findsOneWidget);
     expect(cell('11월 5일 \\(목\\), 나이트'), findsOneWidget);
     expect(duty.dutyOn('2026-11-01'), isNull);
@@ -309,6 +310,11 @@ void main() {
     );
     await read(tester);
     expect(cell('11월 1일 \\(일\\), 데이.*지금은 오프'), findsOneWidget);
+    expect(find.byType(DutyChangeDot), findsNWidgets(2));
+    await tester.tap(find.text('달력 보기'));
+    await tester.pumpAndSettle();
+    expect(cell('11월 1일 \\(일\\), 데이.*지금은 오프'), findsOneWidget);
+    expect(find.byType(DutyChangeDot), findsNWidgets(2));
     expect(button('2칸 옮기기'), findsOneWidget);
     await tapDown(tester, find.text('지금 그대로 두기'));
     expect(button('이미 다 들어 있어요, 닫기'), findsOneWidget);
