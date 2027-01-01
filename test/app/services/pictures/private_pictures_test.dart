@@ -56,6 +56,28 @@ void main() {
     expect(line.asked, isEmpty);
   });
 
+  test(
+    'brings many of them a few at a time, and tells of them together',
+    () async {
+      final all = [for (var i = 0; i < 100; i++) ownPicture(i * 0x020301)];
+      for (final file in all) {
+        line.stored[('A', hashOf(file))] = file;
+      }
+      for (final file in all) {
+        pictures.find(hashOf(file));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(line.asked.length, lessThanOrEqualTo(4));
+
+      for (final file in all) {
+        expect(await come(hashOf(file)), isNotNull);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(line.asked.length, 100);
+      expect(pictures.revision.value, inInclusiveRange(1, 40));
+    },
+  );
+
   test('has it darker by night, and warmer towards the ground', () async {
     final hash = await pictures.keep(ownPicture(0xFFFFFF));
     final data = await pictures.find(hash)!.night.toByteData();

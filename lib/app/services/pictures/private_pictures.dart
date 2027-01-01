@@ -43,7 +43,15 @@ class PrivatePictures extends GetxService {
   final revision = 0.obs;
 
   final _ready = <String, OwnPicture>{};
+
+  /// Those on their way, and those that wait for one of them to be here: a
+  /// hundred at once would hold up everything else.
   final _coming = <String>{};
+  final _next = <String>{};
+  static const _atOnce = 4;
+
+  /// Since when one of the [_ready] has not been told of.
+  Stopwatch? _untold;
 
   /// Nowhere to be found, as far as the account it was looked for in goes.
   final _missing = <(String? account, String hash)>{};
@@ -75,9 +83,14 @@ class PrivatePictures extends GetxService {
     if (isClosed ||
         _missing.contains(at) ||
         _waiting.contains(hash) ||
-        !_coming.add(hash)) {
+        _coming.contains(hash)) {
       return;
     }
+    if (_coming.length >= _atOnce) {
+      _next.add(hash);
+      return;
+    }
+    _coming.add(hash);
     try {
       final file = await _files.read(hash) ?? await _fetch(hash);
       if (file != null) {
@@ -92,8 +105,27 @@ class PrivatePictures extends GetxService {
       );
     } finally {
       _coming.remove(hash);
+      _tell();
+      while (_next.isNotEmpty && _coming.length < _atOnce) {
+        final next = _next.first;
+        _next.remove(next);
+        unawaited(_bring(next));
+      }
     }
   }
+
+  /// Everything that shows one of them is built again when it has come. So
+  /// those that come close together are told of at once.
+  void _tell() {
+    final since = _untold;
+    if (since == null || isClosed) return;
+    final areMoreComing = _coming.isNotEmpty || _next.isNotEmpty;
+    if (areMoreComing && since.elapsed < _together) return;
+    _untold = null;
+    revision.value++;
+  }
+
+  static const _together = Duration(milliseconds: 150);
 
   Future<Uint8List?> _fetch(String hash) async {
     if (_line.account == null) return null;
@@ -127,7 +159,7 @@ class PrivatePictures extends GetxService {
 
   Future<void> _show(String hash, Uint8List file) async {
     _ready[hash] = await open(file);
-    if (!isClosed) revision.value++;
+    _untold ??= Stopwatch()..start();
   }
 
   /// [file] as it is to be seen on the calendar. Throws where it is no picture.
@@ -195,7 +227,11 @@ class PrivatePictures extends GetxService {
   Future<String> keep(Uint8List file) async {
     final hash = _hashOf(file);
     await _files.write(hash, file);
-    if (!_ready.containsKey(hash)) await _show(hash, file);
+    if (!_ready.containsKey(hash)) {
+      await _show(hash, file);
+      _untold = null;
+      if (!isClosed) revision.value++;
+    }
     return hash;
   }
 
