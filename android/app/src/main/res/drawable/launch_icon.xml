@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo on the phone's own start since Android 12, which draws this 288dp wide and high: as large
+     there as SplashView has it. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launch_logo"
+    android:insetLeft="35.417%"
+    android:insetTop="36.111%"
+    android:insetRight="35.417%"
+    android:insetBottom="36.111%" />

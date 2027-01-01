@@ -56,6 +56,9 @@
     <!-- Over a name of days gone by. -->
     <color name="duty_name_veil">#47FFFFFF</color>
 
+    <!-- Behind the logo while the app starts, as AppPalette's canvas. -->
+    <color name="launch_ground">#FFFFFF</color>
+
     <!-- Behind the page of a ringing alarm until it is drawn. -->
     <color name="wake_night">#0B1236</color>
 </resources>
