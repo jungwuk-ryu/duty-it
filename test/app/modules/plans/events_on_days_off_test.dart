@@ -301,14 +301,14 @@ void main() {
     await show(tester, [_event(1, '세미나', 14), _event(2, '강의', 17)]);
     expect(
       tester.getSemantics(bookmark('세미나')),
-      isSemantics(isButton: true, isToggled: false),
+      isSemantics(isButton: true, isEnabled: true, isToggled: false),
     );
     expect(duty.calendar.layers.eventDays, isFalse);
     await tester.tap(bookmark('세미나'));
     await tester.pumpAndSettle();
     expect(
       tester.getSemantics(bookmark('세미나')),
-      isSemantics(isButton: true, isToggled: true),
+      isSemantics(isButton: true, isEnabled: true, isToggled: true),
     );
     expect(findText('북마크에 담았어요'), findsOneWidget);
     await tester.tap(find.text('달력에도 보기'));
@@ -324,7 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getSemantics(bookmark('강의')),
-      isSemantics(isButton: true, isToggled: false),
+      isSemantics(isButton: true, isEnabled: true, isToggled: false),
     );
     expect(rows(tester), hasLength(2));
   });

@@ -88,6 +88,7 @@ class _Toggle extends StatelessWidget {
     final colors = context.colors;
     return Semantics(
       button: true,
+      enabled: true,
       toggled: isOn,
       label: name,
       excludeSemantics: true,

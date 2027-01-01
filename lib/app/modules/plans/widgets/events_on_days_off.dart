@@ -298,6 +298,7 @@ class _BookmarkButton extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
+      enabled: true,
       toggled: isOn,
       label: '$title 북마크',
       excludeSemantics: true,
