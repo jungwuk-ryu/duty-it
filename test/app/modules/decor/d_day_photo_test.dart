@@ -80,7 +80,7 @@ void main() {
   testWidgets('a photo goes beside the day, and off again', (tester) async {
     await open(tester);
     expect(onCard(find.byType(OwnImage)), findsNothing);
-    expect(inTray(findText('사진 한 장을 곁들여요')), findsOneWidget);
+    expect(inTray(findText('사진 넣기')), findsOneWidget);
 
     await pick(tester, '사진 고르기');
     expect(picker.most, 1);
@@ -146,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
     duty.decor.take(DecorTool.dDay);
     await tester.pumpAndSettle();
-    expect(inTray(findText('카드에 곁들인 사진')), findsOneWidget);
+    expect(inTray(findText('카드에 넣은 사진')), findsOneWidget);
   });
 
   testWidgets('what went wrong is said beside it', (tester) async {

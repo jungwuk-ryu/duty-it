@@ -28,7 +28,7 @@ class PaperTray extends StatelessWidget {
           child: AppSegmentedControl(
             isCompact: true,
             segments: const [
-              AppSegment(value: true, label: '움직이는 픽셀'),
+              AppSegment(value: true, label: '움직이는 배경'),
               AppSegment(value: false, label: '종이 속지'),
             ],
             selected: shown,

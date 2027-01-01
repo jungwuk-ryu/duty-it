@@ -29,7 +29,7 @@ class SceneChoices extends StatelessWidget {
     );
     const every = SceneOfTheMonth();
     return TrayChoices(
-      label: '움직이는 픽셀 속지',
+      label: '움직이는 배경',
       perRow: 3,
       children: [
         NoPaperCell(decor),
