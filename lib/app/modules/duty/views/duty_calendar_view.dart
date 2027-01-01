@@ -19,6 +19,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/days_off_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/month_cards.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
@@ -565,9 +566,9 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       // It came to this phone after the rest was set up.
       else if (WakeOfferCard.isDue(roster, now))
         const WakeOfferCard(),
-      if (!roster.hasMonth(month))
-        EmptyMonthCard(month: month, now: now)
-      else if (DateUtils.isSameMonth(month, now))
+      if (!roster.hasMonth(month)) EmptyMonthCard(month: month, now: now),
+      DaysOffTogether(now: now, roster: roster),
+      if (roster.hasMonth(month) && DateUtils.isSameMonth(month, now))
         if (roster.hasMonth(next))
           MonthAheadCard(month: next)
         else
