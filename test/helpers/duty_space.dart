@@ -224,8 +224,14 @@ class FakeTabs extends GetxController implements MainViewController {
     pageIndex.value = index;
   }
 
+  int menuClosures = 0;
+
   @override
-  void closeEndDrawer() {}
+  void closeEndDrawer() => menuClosures++;
+
+  @override
+  String getUserName() => userName.value;
+  final userName = '나이트요정'.obs;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

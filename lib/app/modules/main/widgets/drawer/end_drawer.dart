@@ -1,32 +1,32 @@
+import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
+import 'package:duty_it/app/modules/main/widgets/drawer/drawer_profile.dart';
 import 'package:flutter/material.dart';
 
-import 'package:duty_it/app/modules/main/widgets/drawer/drawer_accout_section.dart';
-import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
-
-/// The main menu's items, shown full-screen over the main view.
+/// The main menu, over the main view and below the button that opened it: who
+/// is using the app, the places without a tab of their own, and what else
+/// there is.
 class EndDrawer extends StatelessWidget {
   const EndDrawer({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Align(
-        alignment: AlignmentDirectional.topStart,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: const SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DrawerCategorySection(),
-                SizedBox(height: 36),
-                DrawerAccoutSection(),
-              ],
-            ),
+  Widget build(BuildContext context) => SafeArea(
+    child: Align(
+      alignment: AlignmentDirectional.topEnd,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: const SingleChildScrollView(
+          // As the bar with the menu button.
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DrawerProfile(),
+              SizedBox(height: 20),
+              DrawerCategorySection(),
+            ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

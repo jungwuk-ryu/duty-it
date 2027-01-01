@@ -269,7 +269,7 @@ class MainViewController extends GetxController {
   String getUserName() {
     String? username = Get.find<AuthService>().appUser?.nickname;
     if (!Get.find<AuthService>().isLoggined()) {
-      return '로그인 해주세요';
+      return '로그인해 주세요';
     }
     return username ?? '';
   }
