@@ -317,7 +317,7 @@ void main() {
       expect(files.files, hasLength(1));
     });
 
-    test('leaves the days it stood on, for good', () async {
+    test('leaves the days it stood on', () async {
       final id = await make();
       final other = dutyDate('2026-12-11');
       book
@@ -332,12 +332,90 @@ void main() {
       expect(decor().own, isEmpty);
       expect(items(), {'12/11': 'heart'});
       expect(decor().tapes, hasLength(1));
-      expect(book.canUndo, isFalse);
-      expect(book.canRedo, isFalse);
       // Nothing names the picture any more.
       await store.records.save();
       await open();
       expect(files.files, isEmpty);
+    });
+
+    test('comes back with a step, and stands where it stood', () async {
+      final id = await make();
+      book
+        ..putItem(day, id)
+        ..putItem(dutyDate('2026-12-20'), id);
+      final item = decor().own[id]!;
+      book
+        ..deleteItem(item)
+        ..undo();
+      expect(decor().own[id], item);
+      expect(decor().own[id]!.picture, isNotNull);
+      expect(items(), {'12/10': id, '12/20': id});
+      book.redo();
+      expect(decor().own, isEmpty);
+      expect(items(), isEmpty);
+    });
+
+    test('does not once another one may have its place', () async {
+      final id = await make();
+      book
+        ..putItem(day, 'heart')
+        ..deleteItem(decor().own[id]!)
+        ..putItem(day, 'kong');
+      now = now.add(const Duration(minutes: 1));
+      final next = await make('둘');
+      // What was done since can still be taken back.
+      book.undo();
+      expect(items(), {'12/10': 'heart'});
+      expect(book.canUndo, isFalse);
+      expect(decor().own.keys, [next]);
+    });
+
+    test('goes where it is put among the others', () async {
+      final ids = <String>[];
+      for (final name in ['하나', '둘', '셋', '넷']) {
+        ids.add(await make(name));
+        now = now.add(const Duration(minutes: 1));
+      }
+      List<String> names() =>
+          decor().own.values.map((item) => item.name).toList();
+      expect(names(), ['넷', '셋', '둘', '하나']);
+      final times = {for (final item in decor().own.values) item.madeAt};
+      book.orderItems([ids[0], ids[3], ids[2], ids[1]]);
+      expect(names(), ['하나', '넷', '셋', '둘']);
+      expect({for (final item in decor().own.values) item.madeAt}, times);
+      book.undo();
+      expect(names(), ['넷', '셋', '둘', '하나']);
+      expect(book.canUndo, isFalse);
+      book.redo();
+      expect(names(), ['하나', '넷', '셋', '둘']);
+      // The next one is the first all the same, whatever the clock says.
+      now = now.subtract(const Duration(hours: 1));
+      await make('다섯');
+      expect(names().first, '다섯');
+      // One that went in the meantime is passed over.
+      book
+        ..deleteItem(decor().own[ids[2]]!)
+        ..orderItems([ids[1], ids[2], ids[0], ids[3]]);
+      expect(names().skip(1), ['둘', '하나', '넷']);
+    });
+
+    test('can be put in order where all are of one moment', () {
+      const ids = ['myAAAAAAAA', 'myBBBBBBBB', 'myCCCCCCCC'];
+      store.edit((records) {
+        for (final id in ids) {
+          records.create(DutyCollection.myItems, id, {
+            'name': id,
+            'image': 'aa',
+            'madeAt': 5,
+          });
+        }
+        return true;
+      });
+      expect(decor().own.keys, ids);
+      for (final order in [ids.reversed.toList(), ids]) {
+        book.orderItems(order);
+        expect(decor().own.keys, order);
+      }
     });
 
     test('is none without room for its picture', () async {

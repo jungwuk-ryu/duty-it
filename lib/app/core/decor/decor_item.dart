@@ -376,7 +376,8 @@ class OwnItem extends DecorItem {
   /// The hash of the picture.
   final String image;
 
-  /// In milliseconds since 1970.
+  /// In milliseconds since 1970. It is what the account orders them by, so one
+  /// that was put elsewhere has the time of the place it stands in.
   final int madeAt;
 
   /// Null until it is on this phone. The item is not to be seen before.

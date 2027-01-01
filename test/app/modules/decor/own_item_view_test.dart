@@ -532,7 +532,7 @@ void main() {
       for (final item in duty.decorBook.decor.value.own.values) item.name,
     ];
     expect(names, hasLength(6));
-    expect(names.last, '컵');
+    expect(names.first, '컵');
     duty.purchases.onClose();
   });
 
@@ -572,7 +572,7 @@ void main() {
     await takeIt(tester);
     expect(
       [for (final item in duty.decorBook.decor.value.own.values) item.name],
-      ['스티커 1', '스티커 4', '스티커 5', '스티커 6', '컵'],
+      ['컵', '스티커 6', '스티커 5', '스티커 4', '스티커 1'],
     );
   });
 

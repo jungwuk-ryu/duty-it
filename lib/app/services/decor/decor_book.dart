@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:duty_it/app/core/decor/decor.dart';
-import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_ideas.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/decor/decor_tape.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
@@ -138,13 +138,31 @@ class DecorBook extends GetxService {
       name: name,
       look: look,
       image: image,
-      madeAt: _now().millisecondsSinceEpoch,
+      // Before all others, also those of a phone whose clock is ahead.
+      madeAt: math.max(
+        _now().millisecondsSinceEpoch,
+        (decor.value.own.values.firstOrNull?.madeAt ?? 0) + 1,
+      ),
     );
     _store.edit((records) {
       records.create(DutyCollection.myItems, id, item.toValue());
       return true;
     });
+    _letGo();
     return id;
+  }
+
+  /// Has no step back lead to an item that was thrown away: the new one may
+  /// have taken its place.
+  void _letGo() {
+    final last = _done.lastIndexWhere(
+      (step) => step.before.keys.any(
+        (at) =>
+            at.collection == DutyCollection.myItems &&
+            !decor.value.own.containsKey(at.key),
+      ),
+    );
+    _done.removeRange(0, last + 1);
   }
 
   /// How many days [item] stands on.
@@ -156,21 +174,30 @@ class DecorBook extends GetxService {
   bool isOnlyHere(OwnItem item) =>
       _store.records.isTurnedDown(DutyCollection.myItems, item.id);
 
-  /// Throws [item] away for good, and off the days it stands on. No step back
-  /// leads past that.
-  void deleteItem(OwnItem item) {
-    _store.edit((records) {
-      for (final MapEntry(key: day, value: id) in decor.value.items.entries) {
-        if (id != item.id) continue;
-        final (:collection, :key) = _dayKey(day);
-        records.edit(collection, key, const {
-          'sticker': null,
-        }, initial: const {});
-      }
-      records.delete(DutyCollection.myItems, item.id);
-      return true;
+  static DutyRecordKey _itemKey(String id) =>
+      (collection: DutyCollection.myItems, key: id);
+
+  /// Throws [item] away, and off the days it stands on.
+  void deleteItem(OwnItem item) => _change({
+    for (final MapEntry(key: day, value: id) in decor.value.items.entries)
+      if (id == item.id) _dayKey(day): const {'sticker': null},
+    _itemKey(item.id): null,
+  });
+
+  /// Has the items stand in the order of [ids]. The account goes by when they
+  /// were made, so it is those times that change places.
+  void orderItems(List<String> ids) {
+    final own = decor.value.own;
+    final known = ids.where(own.containsKey).toList();
+    final times = [for (final id in known) own[id]!.madeAt]..sort();
+    for (var i = 1; i < times.length; i++) {
+      // Of one moment, neither would come first.
+      times[i] = math.max(times[i], times[i - 1] + 1);
+    }
+    _change({
+      for (final (index, id) in known.reversed.indexed)
+        _itemKey(id): {'madeAt': times[index]},
     });
-    forgetSteps();
   }
 
   // ---------- Tapes ----------

@@ -106,7 +106,7 @@ class Decor {
     final ownItems = [
       for (final MapEntry(key: id, :value) in own.entries)
         ?OwnItem.fromValue(id, value, pictureOf: pictureOf),
-    ]..sort((a, b) => b.madeAt.compareTo(a.madeAt));
+    ]..sort(_inOrder);
     return Decor(
       items: items,
       own: {for (final item in ownItems) item.id: item},
@@ -144,6 +144,12 @@ class Decor {
 
   static OwnPicture? _noPicture(String image) => null;
 
+  /// The same on every phone, also for two of one moment.
+  static int _inOrder(OwnItem a, OwnItem b) => switch (b.madeAt - a.madeAt) {
+    0 => a.id.compareTo(b.id),
+    final later => later,
+  };
+
   static const _day = 'day';
   static const _night = 'night';
 
@@ -151,7 +157,8 @@ class Decor {
   /// of the app, or a deleted one of one's own.
   final Map<DateTime, String> items;
 
-  /// What somebody made of photos, by its id, the newest first.
+  /// What somebody made of photos, by its id: the newest first, until they put
+  /// it in another order.
   final Map<String, OwnItem> own;
 
   /// By the day each starts on.

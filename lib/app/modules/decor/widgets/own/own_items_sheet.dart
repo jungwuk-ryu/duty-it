@@ -53,7 +53,10 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
 
   void _delete(OwnItem item) {
     HapticFeedback.mediumImpact();
-    _book.deleteItem(item);
+    _book
+      ..deleteItem(item)
+      // It said that there is no way back.
+      ..forgetSteps();
     if (widget.waiting != null && _tooMany == 0) {
       return Navigator.of(context).pop(true);
     }
