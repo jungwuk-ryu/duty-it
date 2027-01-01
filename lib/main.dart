@@ -15,6 +15,8 @@ import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
+import 'package:duty_it/app/modules/splash/bindings/splash_binding.dart';
+import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.dart';
 import 'package:duty_it/app/modules/splash/views/app_startup.dart';
 import 'package:duty_it/app/modules/wake/views/wake_app.dart';
 import 'package:duty_it/app/modules/wake/views/wake_layer.dart';
@@ -26,6 +28,7 @@ import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/first_start.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
@@ -214,11 +217,17 @@ Future<void> _prepare() async {
   await Future.wait([
     _loadEnvironment(),
     _initFirebase(),
-    LocalBox.init(AuthService.storageBoxName),
-    LocalBox.init(AppSettingsService.storageBoxName),
-    LocalBox.init(DutyRecords.boxName),
+    for (final name in {
+      ...SplashViewController.storageBoxNames,
+      DutyRecords.boxName,
+    })
+      LocalBox.init(name),
   ], eagerError: true);
+  _readAt = DateTime.now();
 }
+
+/// When what is kept on this phone was read.
+DateTime? _readAt;
 
 Future<void> _loadEnvironment() async {
   if (!dotenv.isInitialized) await dotenv.load();
@@ -241,9 +250,12 @@ Future<void> _optional(Future<void> Function() action) async {
 Future<Widget> _start() async {
   if (!Get.isRegistered<AuthService>()) Get.put(AuthService(), permanent: true);
   final themeMode = ThemeModeService.ensureRegistered();
-  // Keep the first screen attributed to this account. AuthService bounds
-  // the wait if the native analytics plugin never replies.
-  await Get.find<AuthService>().syncAnalyticsUserId();
+  // Keep the first screen attributed to this account, as long as the native
+  // analytics plugin does not take its time.
+  final identity = Get.find<AuthService>().syncAnalyticsUserId().timeout(
+    const Duration(milliseconds: 300),
+    onTimeout: () {},
+  );
 
   final observers = <NavigatorObserver>[BottomBarSafeArea.pageObserver];
   try {
@@ -279,6 +291,19 @@ Future<Widget> _start() async {
   HomeWidgetService.ensureRegistered();
   if (!_hasStarted.isCompleted) _hasStarted.complete();
 
+  // Out of sight, as when a push woke it up, the app goes no further.
+  await Future.wait([identity, WidgetsBinding.instance.endOfFrame]);
+  final isLate =
+      DateTime.now().difference(_readAt!) > const Duration(seconds: 2);
+  // What was changed on another device since came in without it: see
+  // DuitWakeCourier.swift.
+  if (isLate && WakeKeeper.isBuiltIn) {
+    await LocalBox(DutyRecords.boxName).refresh();
+  }
+  SplashBinding.putServices();
+  final first = FirstStart.current!;
+  await first.look(SplashViewController.storageBoxNames);
+
   return GetMaterialApp(
     useInheritedMediaQuery: true,
     theme: AppTheme.light,
@@ -286,7 +311,9 @@ Future<Widget> _start() async {
     themeMode: themeMode.mode,
     debugShowCheckedModeBanner: false,
     title: "듀잇 - Du it!",
-    initialRoute: AppPages.INITIAL,
+    // Everything is read by now. Only a phone new to the app goes by the splash
+    // once more, for what it is asked first.
+    initialRoute: first.isAsking.value ? Routes.SPLASH : Routes.MAIN,
     getPages: AppPages.routes,
     builder: (context, child) {
       return TouchOrigin(

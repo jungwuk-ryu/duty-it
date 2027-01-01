@@ -11,6 +11,12 @@ import '../controllers/splash_view_controller.dart';
 class SplashBinding extends Bindings {
   @override
   void dependencies() {
+    putServices();
+    Get.put<SplashViewController>(SplashViewController());
+  }
+
+  /// What the main page finds already there.
+  static void putServices() {
     EventDeepLinkService.ensureRegistered();
     if (!Get.isRegistered<AuthService>()) {
       Get.put(AuthService(), permanent: true);
@@ -29,6 +35,5 @@ class SplashBinding extends Bindings {
         reportError(error, stack);
       }
     }
-    Get.put<SplashViewController>(SplashViewController());
   }
 }

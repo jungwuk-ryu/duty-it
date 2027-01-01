@@ -21,6 +21,23 @@ class AppStartup extends StatefulWidget {
 class _AppStartupState extends State<AppStartup> {
   late Future<Widget> _attempt = _launch();
   bool _running = false;
+  bool _hasLogo = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasLogo) return;
+    _hasLogo = true;
+    // The phone shows the logo until the first frame, which would blink
+    // without it.
+    final binding = WidgetsBinding.instance..deferFirstFrame();
+    unawaited(
+      precacheImage(
+        SplashView.logo,
+        context,
+      ).whenComplete(binding.allowFirstFrame),
+    );
+  }
 
   Future<Widget> _launch() async {
     _running = true;
