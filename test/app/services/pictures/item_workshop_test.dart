@@ -86,6 +86,38 @@ void main() {
     expect(await workshop.outline(pixels, [(5, 5), (6, 5), (6, 6)]), isNull);
   });
 
+  test('shows an item as large as a screen', () async {
+    final (:pixels, image: _) = await workshop.open(await _ball(240, 200));
+    final ball = (await workshop.touch(pixels, 100, 90))!.mask;
+    const finish = StickerFinish(edge: StickerEdge.mint);
+    for (final look in OwnLook.values) {
+      final large = await workshop.portrait(pixels, ball, look, finish);
+      // Large pixels are as good as they get.
+      if (look == OwnLook.pixel) {
+        expect(large, isNull);
+        continue;
+      }
+      expect(large!.width, inInclusiveRange(600, 900));
+      expect(large.width / large.height, closeTo(1, .05));
+      final data = await large.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
+      final drawn = Pixels(
+        data!.buffer.asUint8List(),
+        width: large.width,
+        height: large.height,
+      );
+      expect(at(drawn, 0, 0)[3], lessThan(30));
+      final [red, green, _, all] = at(
+        drawn,
+        large.width ~/ 2,
+        large.height ~/ 2,
+      );
+      expect(red, greaterThan(green + 90));
+      expect(all, 255);
+    }
+  });
+
   test('finds the thing under a finger', () async {
     final (:pixels, image: _) = await workshop.open(await _ball(240, 200));
     final ball = (await workshop.touch(pixels, 100, 90))!;

@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/outline_cut.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
+import 'package:duty_it/app/core/pictures/solid_image.dart';
 import 'package:duty_it/app/core/pictures/thing_choice.dart';
 import 'package:duty_it/app/core/pictures/touch_cut.dart';
 import 'package:flutter/foundation.dart';
@@ -113,6 +114,27 @@ class ItemWorkshop {
         debugLabel: 'finish',
       );
 
+  /// The finished item, large enough to fill a screen. Null where the item
+  /// itself does.
+  Future<ui.Image?> portrait(
+    Pixels photo,
+    CutMask mask,
+    OwnLook look,
+    StickerFinish finish,
+  ) async {
+    final large = await compute(
+      (finish) => switch (ItemMaker.portrait(photo, mask, look, finish)) {
+        final large? => (large..mixIn()),
+        null => null,
+      },
+      finish,
+      debugLabel: 'portrait',
+    );
+    return large == null
+        ? null
+        : imageOfPixels(large.bytes, large.width, large.height);
+  }
+
   /// The small square of it that goes beside a D-day.
   Future<Uint8List> square(Pixels photo) =>
       compute(DDayPhoto.of, photo, debugLabel: 'square');
@@ -125,14 +147,6 @@ class ItemWorkshop {
     for (var i = 0; i < parts.length; i++) {
       pixels[i] = parts[i] * 0x01010101;
     }
-    final made = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      pixels.buffer.asUint8List(),
-      width,
-      height,
-      ui.PixelFormat.rgba8888,
-      made.complete,
-    );
-    return made.future;
+    return imageOfPixels(pixels.buffer.asUint8List(), width, height);
   }
 }

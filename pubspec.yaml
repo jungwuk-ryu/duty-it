@@ -133,8 +133,11 @@ flutter:
     - assets/fonts/
     - assets/lottie/
     - assets/decor/items/
+    - assets/decor/pack/
     - assets/decor/scenes/
     - .env
+  shaders:
+    - shaders/sticker_pack.frag
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

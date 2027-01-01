@@ -60,11 +60,9 @@ class OwnItemController extends GetxController with PictureAsking {
 
   final step = MakeStep.photo.obs;
 
-  /// Whether going back leaves the page.
-  bool get isFirstStep => switch (step.value) {
-    MakeStep.photo || MakeStep.made => true,
-    _ => false,
-  };
+  /// Whether a swipe from the edge leaves the page. Where a finger tears a
+  /// pack open it does not.
+  bool get isFirstStep => step.value == MakeStep.photo;
 
   @override
   void onInit() {
@@ -77,6 +75,7 @@ class OwnItemController extends GetxController with PictureAsking {
     _run++;
     forgetPictures();
     _dropPhoto();
+    _portrait?.dispose();
     name.dispose();
     super.onClose();
   }
@@ -85,8 +84,10 @@ class OwnItemController extends GetxController with PictureAsking {
   /// nothing left to go back to.
   bool back() {
     switch (step.value) {
-      case MakeStep.photo || MakeStep.made:
+      case MakeStep.photo:
         return false;
+      case MakeStep.made:
+        AppUtils.back();
       case MakeStep.cut when canUndo:
         undo();
       case MakeStep.cut:
@@ -512,6 +513,7 @@ class OwnItemController extends GetxController with PictureAsking {
       isSaving.value = false;
       return;
     }
+    final portrait = _drawPortrait();
     try {
       visit.made = await _book.addItem(
         ready.file,
@@ -525,8 +527,31 @@ class OwnItemController extends GetxController with PictureAsking {
       problem.value = '기기에 저장하지 못했어요. 저장 공간을 확인해주세요';
       return;
     }
+    await portrait;
     if (isClosed) return;
     step.value = MakeStep.made;
+  }
+
+  /// The item that was kept, as large as it can be shown.
+  ui.Image? _portrait;
+  ui.Image get shownLarge => _portrait ?? ready!.picture.day;
+
+  Future<void> _drawPortrait() async {
+    final (pixels, mask) = (_pixels, this.mask);
+    if (pixels == null || mask == null) return;
+    try {
+      final drawn = await _workshop.portrait(
+        pixels,
+        mask,
+        look.value,
+        finish.value,
+      );
+      if (isClosed) return drawn?.dispose();
+      _portrait = drawn;
+    } catch (error, stack) {
+      // The item itself does as well.
+      unawaited(reportError(error, stack));
+    }
   }
 
   /// Knows what the account that signed in just now has room for.

@@ -1,492 +1,454 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/beads.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/new_sticker.dart';
-import 'package:duty_it/app/modules/decor/widgets/own/reveal/peel.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_pack.dart';
 import 'package:flutter/material.dart';
 
-/// What happens when, in seconds.
-abstract final class RevealTimes {
-  static const feed = (.2, 1.1);
-
-  /// How many times the sheet is pulled on.
-  static const pulls = 4;
-  static const cut = (1.15, 1.75);
-  static const peel = (1.8, 3.0);
-  static const fly = (2.8, 3.5);
-  static const burst = (3.35, 4.6);
-  static const end = 4.6;
+/// When what happens once the pack is torn open, in seconds.
+abstract final class OpenTimes {
+  static const gape = (.0, .38);
+  static const strip = (.0, .75);
+  static const rise = (.16, 1.02);
+  static const spill = (.96, 2.1);
+  static const fall = (.92, 1.62);
+  static const fly = (.98, 1.66);
+  static const ring = (1.42, 2.05);
+  static const shine = (1.55, 2.35);
+  static const words = (1.62, 2.1);
+  static const end = 2.4;
 }
 
-/// A sticker comes out of a printer on its sheet, is cut out by a light, peels
-/// off and flies up to whoever made it.
+/// What the table looks like, going by the colour of the sticker.
+class RevealRoom {
+  RevealRoom({required double? hue, required this.isNight})
+    : color = switch (isNight) {
+        true => const HSLColor.fromAHSL(1, 252, .20, .145).toColor(),
+        // Something grey lies on pink.
+        false => HSLColor.fromAHSL(1, hue ?? _plain, .72, .925).toColor(),
+      };
+
+  static const _plain = 346.0;
+
+  final bool isNight;
+  final Color color;
+
+  /// How much light there is.
+  double get light => isNight ? .84 : 1;
+  Color get ink => isNight ? const Color(0xFFF7F4F8) : const Color(0xFF26232B);
+
+  /// What lies in the dark.
+  Color get shade =>
+      HSLColor.fromColor(color)
+          .withLightness(isNight ? .03 : .30)
+          .withSaturation(.35)
+          .toColor();
+}
+
+/// Where things are on a screen of some size.
+class RevealStage {
+  RevealStage(Size size, {required this.pack, required NewSticker sticker})
+    : field = Rect.fromLTRB(
+        0,
+        math.min(84, size.height * .10),
+        size.width,
+        size.height - math.min(236, size.height * .36),
+      ),
+      wide = math.min(
+        math.min(size.width, 520) * .74,
+        size.height * .47 / pack.high,
+      ),
+      _size = size {
+    final fitted = applyBoxFit(
+      BoxFit.contain,
+      sticker.size,
+      Size(math.min(size.width, 520) * .70, field.height * .70),
+    );
+    goal = Alignment.center.inscribe(fitted.destination, field);
+  }
+
+  final Size _size;
+  final StickerPack pack;
+
+  /// Where there are no words.
+  final Rect field;
+
+  /// How wide the pack is.
+  final double wide;
+
+  /// Where the sticker ends up.
+  late final Rect goal;
+
+  /// The pack as it lies there.
+  Rect get lies => Rect.fromCenter(
+    center: Offset(_size.width / 2, _size.height * .47),
+    width: wide,
+    height: wide * pack.high,
+  );
+
+  /// How far the sticker has to come up to be out of it, in widths.
+  double get out => pack.goods.bottom - pack.tear + .02;
+}
+
+/// A pack is laid on the table, torn open, and a sticker comes out of it.
 class RevealPainter extends CustomPainter {
   RevealPainter({
     required this.sticker,
+    required this.pack,
+    required this.beads,
+    required this.room,
     required this.isHologram,
-    required this.time,
+    required this.arrival,
+    required this.wait,
+    required this.tear,
+    required this.opening,
     required this.sway,
     required this.tilt,
-  }) : super(repaint: Listenable.merge([time, sway, tilt]));
+  }) : super(
+         repaint: Listenable.merge([arrival, wait, tear, opening, sway, tilt]),
+       );
 
   final NewSticker sticker;
-
-  /// Whether the light breaks on it.
+  final StickerPack pack;
+  final Beads beads;
+  final RevealRoom room;
   final bool isHologram;
 
-  /// From 0 to 1 for all of it.
-  final Animation<double> time;
+  /// How far the pack has come, from 0 to 1.
+  final Animation<double> arrival;
 
-  /// Goes on after that, from 0 to 1 once.
+  /// How long it has been waiting to be torn.
+  final Animation<double> wait;
+  final Animation<double> tear;
+
+  /// What happens afterwards.
+  final Animation<double> opening;
+
+  /// It moves a little while it is looked at.
   final Animation<double> sway;
-
-  /// How far somebody tilts it, across and down.
   final ValueNotifier<Offset> tilt;
 
-  double get _now => time.value * RevealTimes.end;
-
   double _part((double, double) span, [Curve curve = Curves.linear]) =>
-      curve.transform(((_now - span.$1) / (span.$2 - span.$1)).clamp(0.0, 1.0));
+      curve.transform(
+        ((opening.value * OpenTimes.end - span.$1) / (span.$2 - span.$1)).clamp(
+          0.0,
+          1.0,
+        ),
+      );
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stage = _Stage(size, sticker.size);
-    _paintRoom(canvas, size, stage);
-    final fly = _part(RevealTimes.fly, Curves.easeInOutCubic);
-    if (fly < 1) _paintPress(canvas, stage, fly);
-    if (_now >= RevealTimes.fly.$1) _paintFlight(canvas, stage, fly);
+    final stage = RevealStage(size, pack: pack, sticker: sticker);
+    _paintTable(canvas, size, stage);
+    final fly = _part(OpenTimes.fly);
+    _paintPack(canvas, size, stage, holdsSticker: fly == 0);
+    final ring = _part(OpenTimes.ring);
+    if (ring > 0 && ring < 1) _paintRing(canvas, stage, ring);
+    beads.paint(
+      canvas,
+      spilt: _part(OpenTimes.spill),
+      mouth: stage.lies.topCenter + Offset(0, stage.wide * pack.tear),
+      field: stage.field,
+      light: room.light,
+    );
+    if (fly > 0) _paintSticker(canvas, stage, fly);
   }
 
-  // ---------- The room ----------
-
-  void _paintRoom(Canvas canvas, Size size, _Stage stage) {
-    final lit = _part(RevealTimes.burst, Curves.easeOutCubic);
-    final glow = sticker.glow;
-    final room = Color.lerp(const Color(0xFF12141D), glow, .10 + .14 * lit)!;
-    final at = Alignment(0, stage.goal.dy / size.height * 2 - 1);
+  void _paintTable(Canvas canvas, Size size, RevealStage stage) {
+    final color = room.color;
+    final bright = HSLColor.fromColor(color);
     canvas.drawRect(
       Offset.zero & size,
       Paint()
-        ..shader = RadialGradient(
-          center: at,
-          radius: 1.15,
-          colors: [room, const Color(0xFF0B0C12)],
-        ).createShader(Offset.zero & size),
-    );
-    if (lit <= 0) return;
-
-    // Rays that turn slowly behind it.
-    final reach = size.longestSide * .62 * (.55 + .45 * lit);
-    const rays = 14;
-    canvas
-      ..save()
-      ..translate(stage.goal.dx, stage.goal.dy)
-      ..rotate(.35 * lit + .9 * sway.value);
-    final ray = Paint()
-      ..blendMode = BlendMode.plus
-      ..shader = ui.Gradient.radial(
-        Offset.zero,
-        reach,
-        [
-          glow.withValues(alpha: .26 * lit),
-          glow.withValues(alpha: .08 * lit),
-          glow.withValues(alpha: 0),
-        ],
-        const [0, .5, 1],
-      );
-    for (var i = 0; i < rays; i++) {
-      final wide = i.isEven ? .13 : .07;
-      final angle = i * 2 * math.pi / rays;
-      canvas.drawPath(
-        Path()
-          ..lineTo(
-            math.cos(angle - wide) * reach,
-            math.sin(angle - wide) * reach,
-          )
-          ..lineTo(
-            math.cos(angle + wide) * reach,
-            math.sin(angle + wide) * reach,
-          )
-          ..close(),
-        ray,
-      );
-    }
-    canvas.restore();
-  }
-
-  // ---------- The printer and its sheet ----------
-
-  /// How far the sheet is out.
-  double get _fed {
-    final at = _part(RevealTimes.feed) * RevealTimes.pulls;
-    final done = at.floorToDouble();
-    return (done + Curves.easeInOutCubic.transform(at - done)) /
-        RevealTimes.pulls;
-  }
-
-  void _paintPress(Canvas canvas, _Stage stage, double fly) {
-    final fed = _fed;
-    final peeled = _part(RevealTimes.peel, Curves.easeInOutSine);
-    final sheet = stage.sheet.shift(
-      Offset(0, (fed - 1) * (stage.sheet.height + 4)),
-    );
-    canvas
-      ..save()
-      ..clipRect(
-        Rect.fromLTRB(
-          -stage.size.width,
-          stage.slot,
-          stage.size.width * 2,
-          stage.size.height * 2,
+        ..shader = ui.Gradient.radial(
+          stage.field.center,
+          size.longestSide * .72,
+          [
+            bright
+                .withLightness((bright.lightness + .035).clamp(0.0, 1.0))
+                .toColor(),
+            bright
+                .withLightness((bright.lightness - .035).clamp(0.0, 1.0))
+                .toColor(),
+          ],
         ),
-      );
-    // It drops once the sticker is off.
-    canvas
-      ..translate(0, fly * fly * stage.size.height * .8)
-      ..translate(sheet.center.dx, sheet.center.dy)
-      ..rotate(.16 * fly)
-      ..translate(-sheet.center.dx, -sheet.center.dy);
-    _paintSheet(canvas, stage, sheet, fed);
-    final place = stage.placeOn(sheet);
-    _paintGap(canvas, place, peeled);
-    _paintSticker(canvas, place, peeled);
-    _paintCut(canvas, place);
-    canvas.restore();
-    _paintPrinter(canvas, stage, fed, fly);
+    );
+    const step = 26.0;
+    canvas.drawPoints(
+      ui.PointMode.points,
+      [
+        for (var y = step / 2; y < size.height; y += step)
+          for (var x = (size.width / 2) % step; x < size.width; x += step)
+            Offset(x, y),
+      ],
+      Paint()
+        ..color = room.ink.withValues(alpha: room.isNight ? .10 : .09)
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
-  void _paintSheet(Canvas canvas, _Stage stage, Rect sheet, double fed) {
-    final shape = RRect.fromRectAndRadius(sheet, const Radius.circular(18));
+  // ---------- The pack ----------
+
+  void _paintPack(
+    Canvas canvas,
+    Size size,
+    RevealStage stage, {
+    required bool holdsSticker,
+  }) {
+    final fall = _part(OpenTimes.fall, Curves.easeInCubic);
+    if (fall == 1 || arrival.value == 0) return;
+    final wide = stage.wide;
+    final came = Curves.easeOutBack.transform(arrival.value);
+    final landed = Curves.easeOutCubic.transform(arrival.value);
+    final gape = _part(OpenTimes.gape, Curves.easeOutCubic);
+    final rise = _part(OpenTimes.rise, Curves.easeInOutCubic);
+    final pull = math.sin(rise * math.pi);
+
+    // It gives way a little to being torn, and to what comes out of it.
+    final tug = math.sin(tear.value * math.pi);
+    final center =
+        stage.lies.center +
+        Offset(
+          3 * tug,
+          (1 - came) * -(stage.lies.bottom + 60) +
+              rise * wide * .20 +
+              fall * (size.height - stage.lies.top),
+        );
+    final turn =
+        .42 * (1 - came) -
+        .045 * (1 - gape) +
+        .018 * tug +
+        .012 * math.sin(rise * 5 * math.pi) * pull +
+        .30 * fall;
+    final idle = wait.value * 2 * math.pi;
+    final calm = math.sin(math.min(1, wait.value) * math.pi);
+    final held =
+        Offset(
+          .10 * math.sin(idle) * calm,
+          -.07 * math.sin(idle * 1.5) * calm,
+        ) +
+        tilt.value * (1 - gape);
+    final at = (
+      torn: tear.value,
+      open: gape * (1 + .25 * pull),
+      tilt:
+          held * 1.5 +
+          Offset(
+            (1 - landed) * .9 + .10 * tug,
+            (1 - landed) * -.5 - .12 * pull,
+          ),
+      risen: rise * stage.out,
+    );
+
     canvas
-      ..drawRRect(
-        shape.shift(const Offset(0, 14)),
-        Paint()
-          ..color = const Color(0x8C000000)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
-      )
-      ..drawRRect(
-        shape,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFF1F4FC), Color(0xFFD6DDF0)],
-          ).createShader(sheet),
-      )
       ..save()
-      ..clipRRect(shape);
-    final dot = Paint()..color = const Color(0x1F5A6CA8);
-    for (var y = sheet.top + 12; y < sheet.bottom; y += 14) {
-      for (var x = sheet.left + 12; x < sheet.right; x += 14) {
-        canvas.drawCircle(Offset(x, y), .9, dot);
+      ..translate(center.dx, center.dy)
+      ..transform(
+        (Matrix4.identity()
+              ..setEntry(3, 2, .0011)
+              ..rotateX(-held.dy)
+              ..rotateY(held.dx)
+              ..rotateZ(turn))
+            .storage,
+      )
+      ..translate(-wide / 2, -wide * pack.high / 2);
+    _paintShade(canvas, wide, landed);
+    void piece(PackPiece piece) => pack.paint(
+      canvas,
+      piece,
+      wide: wide,
+      sticker: sticker,
+      at: at,
+      room: room.color,
+      light: room.light,
+    );
+    if (gape > 0) {
+      piece(PackPiece.back);
+      if (holdsSticker) {
+        final goods = pack.goods.shift(Offset(0, -at.risen));
+        final place = Rect.fromLTRB(
+          goods.left * wide,
+          goods.top * wide,
+          goods.right * wide,
+          goods.bottom * wide,
+        );
+        _drawImage(canvas, sticker.front, place, Paint());
       }
     }
-    canvas
-      ..restore()
-      ..drawRRect(
-        shape.deflate(.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = const Color(0xB3FFFFFF),
-      );
+    piece(PackPiece.front);
+    _paintStrip(canvas, wide, () => piece(PackPiece.strip));
+    if (wait.value > 0 && tear.value == 0) _paintWay(canvas, wide);
+    canvas.restore();
   }
 
-  /// What the sticker leaves behind.
-  void _paintGap(Canvas canvas, Rect place, double peeled) {
-    if (peeled <= 0) return;
-    _drawImage(
-      canvas,
-      sticker.light,
-      place,
+  void _paintShade(Canvas canvas, double wide, double landed) {
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        wide * .03,
+        wide * (opening.value > 0 ? pack.tear + .05 : .03),
+        wide * .94,
+        wide * (pack.high - .05 - (opening.value > 0 ? pack.tear + .02 : 0)),
+      ),
+      Radius.circular(wide * .03),
+    );
+    for (final (drop, soft, alpha) in const [
+      (.018, .018, .30),
+      (.075, .070, .26),
+    ]) {
+      canvas.drawRRect(
+        body.shift(Offset(wide * drop * .25, wide * drop * (2 - landed))),
+        Paint()
+          ..color = room.shade.withValues(
+            alpha: alpha * landed * (room.isNight ? 2 : 1),
+          )
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, wide * soft),
+      );
+    }
+  }
+
+  /// The strip stays where it is until it is off.
+  void _paintStrip(Canvas canvas, double wide, VoidCallback draw) {
+    if (tear.value == 0) return;
+    final off = _part(OpenTimes.strip);
+    if (off == 1) return;
+    if (off == 0) return draw();
+    final from = Offset(wide * .5, wide * pack.tear * .5);
+    final gone = Offset(
+      wide * .62 * off,
+      wide * (-1.25 * off + 1.15 * off * off),
+    );
+    final isFading = off > .6;
+    if (isFading) {
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromRGBO(0, 0, 0, (1 - off) / .4),
+      );
+    }
+    canvas
+      ..save()
+      ..translate(from.dx + gone.dx, from.dy + gone.dy)
+      ..rotate(1.15 * off)
+      ..translate(-from.dx, -from.dy);
+    draw();
+    canvas.restore();
+    if (isFading) canvas.restore();
+  }
+
+  /// A light runs along the line where it can be torn.
+  void _paintWay(Canvas canvas, double wide) {
+    final round = (wait.value * 2.4) % 1;
+    if (wait.value * 2.4 > 2) return;
+    final t = Curves.easeInOutCubic.transform(round);
+    final head = wide * (-.15 + 1.5 * t);
+    final y = wide * pack.tear;
+    final line = Rect.fromLTWH(0, y - 1.2, wide, 2.4);
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTWH(wide * .035, y - 14, wide * .93, 28));
+    for (final (high, alpha) in const [(13.0, .35), (2.4, 1.0)]) {
+      canvas.drawRect(
+        Rect.fromCenter(center: line.center, width: wide, height: high),
+        Paint()
+          ..maskFilter = high > 3
+              ? const MaskFilter.blur(BlurStyle.normal, 5)
+              : null
+          ..shader = ui.Gradient.linear(
+            Offset(head - wide * .40, y),
+            Offset(head, y),
+            [
+              const Color(0x00FFFFFF),
+              Colors.white.withValues(alpha: alpha),
+              const Color(0x00FFFFFF),
+            ],
+            const [0, .86, 1],
+          ),
+      );
+    }
+    canvas.restore();
+  }
+
+  // ---------- The sticker ----------
+
+  void _paintSticker(Canvas canvas, RevealStage stage, double fly) {
+    final wide = stage.wide;
+    final goods = pack.goods;
+    final from =
+        stage.lies.topLeft +
+        Offset(goods.center.dx, goods.center.dy - stage.out + .20) * wide;
+    final lands = Curves.easeOutBack.transform(fly);
+    final center = Offset.lerp(from, stage.goal.center, lands)!;
+    final scale = ui.lerpDouble(
+      goods.width * wide / stage.goal.width,
+      1,
+      lands,
+    )!;
+    final calm = 1 - Curves.easeIn.transform(sway.value);
+    final wave = sway.value * 4 * math.pi;
+    final turnY =
+        .55 * math.sin(fly * math.pi) +
+        .16 * math.sin(wave) * calm +
+        tilt.value.dx;
+    final turnX = .07 * math.sin(wave * .5) * calm - tilt.value.dy;
+    final place = Rect.fromCenter(
+      center: Offset.zero,
+      width: stage.goal.width,
+      height: stage.goal.height,
+    );
+
+    // It hovers over the table, and its shadow keeps off it where it turns.
+    final high = .35 + .65 * lands;
+    canvas
+      ..save()
+      ..translate(center.dx - turnY * 26, center.dy + 20 * high + turnX * 26)
+      ..scale(scale * 1.01);
+    canvas.drawImageRect(
+      sticker.frosted,
+      Offset.zero &
+          Size(
+            sticker.frosted.width.toDouble(),
+            sticker.frosted.height.toDouble(),
+          ),
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: place.width * NewSticker.spread,
+        height: place.height * NewSticker.spread,
+      ),
       Paint()
-        ..colorFilter = const ColorFilter.mode(
-          Color(0x2E3A4A80),
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = ColorFilter.mode(
+          room.shade.withValues(alpha: (room.isNight ? .75 : .36)),
           BlendMode.srcIn,
         ),
     );
-  }
-
-  void _paintSticker(Canvas canvas, Rect place, double peeled) {
-    if (peeled <= 0) {
-      _drawImage(canvas, sticker.front, place, Paint());
-      return;
-    }
-    if (_now >= RevealTimes.fly.$1) return;
-    _paintPeel(canvas, place, peeled);
-  }
-
-  void _paintPeel(Canvas canvas, Rect place, double peeled) {
-    final peel = Peel(
-      place: place,
-      part: peeled,
-      curl: 5.6 * (1 - Curves.easeInCubic.transform(peeled)),
-    );
-    final size = sticker.size;
-    Paint inked(ui.Image image) => Paint()
-      ..filterQuality = sticker.quality
-      ..shader = ui.ImageShader(
-        image,
-        TileMode.decal,
-        TileMode.decal,
-        Matrix4.identity().storage,
-        filterQuality: sticker.quality,
-      );
-    if (peel.shade(size) case final shade?) {
-      canvas
-        ..saveLayer(
-          place.inflate(place.longestSide * .6),
-          Paint()
-            ..imageFilter = ui.ImageFilter.blur(
-              sigmaX: 7,
-              sigmaY: 7,
-              tileMode: TileMode.decal,
-            )
-            ..colorFilter = const ColorFilter.mode(
-              Color(0x66101838),
-              BlendMode.srcIn,
-            ),
-        )
-        ..drawVertices(shade, BlendMode.modulate, inked(sticker.light))
-        ..restore();
-    }
-    canvas.drawVertices(
-      peel.front(size),
-      BlendMode.modulate,
-      inked(sticker.front),
-    );
-    if (peel.back(size) case final back?) {
-      canvas.drawVertices(back, BlendMode.modulate, inked(sticker.back));
-    }
-  }
-
-  /// A light runs along the line and leaves it cut.
-  void _paintCut(Canvas canvas, Rect place) {
-    final cut = _part(RevealTimes.cut, Curves.easeInOutSine);
-    final fades = 1 - _part((RevealTimes.cut.$2, RevealTimes.cut.$2 + .25));
-    if (cut <= 0 || fades <= 0) return;
-    final line = sticker.cut.transform(
-      (Matrix4.translationValues(
-        place.left,
-        place.top,
-        0,
-      )..scaleByDouble(place.width, place.height, 1, 1)).storage,
-    );
-    const tail = .30;
-    Paint pen(double width, Color color, [double blur = 0]) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = width
-      ..color = color
-      ..maskFilter = blur == 0 ? null : MaskFilter.blur(BlurStyle.normal, blur);
-    for (final metric in line.computeMetrics()) {
-      final length = metric.length;
-      final head = length * cut;
-      canvas.drawPath(
-        metric.extractPath(0, head),
-        pen(1.2, const Color(0xFFFFFFFF).withValues(alpha: .7 * fades)),
-      );
-      for (final (share, width, alpha) in const [
-        (1.0, 2.0, .35),
-        (.6, 2.6, .6),
-        (.25, 3.2, 1.0),
-      ]) {
-        final trace = metric.extractPath(
-          math.max(0, head - length * tail * share),
-          head,
-        );
-        canvas
-          ..drawPath(
-            trace,
-            pen(
-              width * 4,
-              sticker.glow.withValues(alpha: .55 * alpha * fades),
-              7,
-            ),
-          )
-          ..drawPath(
-            trace,
-            pen(width, Colors.white.withValues(alpha: alpha * fades)),
-          );
-      }
-      if (cut >= 1) continue;
-      final tip = metric.getTangentForOffset(head)?.position;
-      if (tip == null) continue;
-      _glowAt(canvas, tip, 26, Colors.white, .9);
-      for (var i = 0; i < 7; i++) {
-        final life = (_now * 5 + i / 7) % 1;
-        final way = Offset.fromDirection(
-          _random(i, (_now * 5 + i / 7).floor()) * 2 * math.pi,
-          26 * life,
-        );
-        canvas.drawCircle(
-          tip + way + Offset(0, 10 * life * life),
-          1.5 * (1 - life),
-          Paint()..color = Colors.white.withValues(alpha: 1 - life),
-        );
-      }
-    }
-  }
-
-  void _paintPrinter(Canvas canvas, _Stage stage, double fed, double fly) {
-    final isFeeding = fed > 0 && fed < 1;
-    // It hums while it prints.
-    final hum = isFeeding ? .7 * math.sin(_now * 95) : 0.0;
-    final work = _part((.05, .25)) * (1 - _part((1.1, 1.4)));
-    final body = Rect.fromLTRB(
-      stage.sheet.left - 26,
-      stage.slot - 52,
-      stage.sheet.right + 26,
-      stage.slot + 12,
-    ).shift(Offset(hum, -fly * (stage.slot + 90)));
-    final shape = RRect.fromRectAndRadius(body, const Radius.circular(20));
-    final slit = RRect.fromRectAndRadius(
-      Rect.fromLTRB(
-        body.left + 18,
-        body.bottom - 16,
-        body.right - 18,
-        body.bottom - 9,
-      ),
-      const Radius.circular(4),
-    );
-    if (work > 0 && fed > 0) {
-      // The light of the slit falls on what comes out of it.
-      final under = Rect.fromLTRB(
-        stage.sheet.left,
-        body.bottom - 2,
-        stage.sheet.right,
-        body.bottom + 54,
-      );
-      canvas.drawRect(
-        under,
-        Paint()
-          ..blendMode = BlendMode.srcATop
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.white.withValues(alpha: .9 * work * math.min(1, fed * 5)),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ).createShader(under),
-      );
-    }
     canvas
-      ..drawRRect(
-        shape.shift(const Offset(0, 10)),
-        Paint()
-          ..color = const Color(0x99000000)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-      )
-      ..drawRRect(
-        shape,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF555B70), Color(0xFF2C303E), Color(0xFF1B1E28)],
-            stops: [0, .45, 1],
-          ).createShader(body),
-      )
-      ..drawRRect(
-        shape.deflate(.6),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x80FFFFFF), Color(0x0DFFFFFF)],
-          ).createShader(body),
-      )
-      ..drawRRect(slit, Paint()..color = const Color(0xFF05060A));
-    if (work > 0) {
-      canvas.drawRRect(
-        slit.deflate(1.5),
-        Paint()
-          ..color = sticker.glow.withValues(alpha: work)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      );
-    }
-    final lamp = Offset(body.right - 26, body.top + 19);
-    final isOn = !isFeeding || (_now * 7).floor().isEven;
-    final green = isFeeding ? const Color(0xFFFFC85A) : const Color(0xFF6BF0A4);
-    if (isOn) _glowAt(canvas, lamp, 12, green, .8);
-    canvas.drawCircle(
-      lamp,
-      3,
-      Paint()..color = isOn ? green : const Color(0xFF4A4E5E),
-    );
-  }
-
-  // ---------- The sticker on its own ----------
-
-  void _paintFlight(Canvas canvas, _Stage stage, double fly) {
-    final from = stage.placeOn(stage.sheet);
-    final peeled = _part(RevealTimes.peel, Curves.easeInOutSine);
-    if (_now < RevealTimes.fly.$1) return;
-    final lands = Curves.easeOutBack.transform(fly);
-    final center = Offset.lerp(from.center, stage.goal, lands)!;
-    final calm = 1 - Curves.easeIn.transform(sway.value);
-    final wave = sway.value * 4 * math.pi;
-    final bob = -5 * math.sin(wave) * calm;
-    final turnY =
-        2 * math.pi * _part(RevealTimes.fly, Curves.easeInOutCubic) +
-        .20 * math.sin(wave) * calm +
-        tilt.value.dx;
-    final turnX = .08 * math.sin(wave * .5) * calm - tilt.value.dy;
-    final scale = ui.lerpDouble(1, stage.grows, lands)!;
-    final place = Rect.fromCenter(
-      center: Offset.zero,
-      width: from.width,
-      height: from.height,
-    );
-    final burst = _part(RevealTimes.burst);
-
-    _paintRing(canvas, stage, burst);
-    // What it stands over is far below.
-    final high = ((fly - .75) / .25).clamp(0.0, 1.0);
-    _glowAt(
-      canvas,
-      center + Offset(0, place.height * .5 * scale + 34),
-      place.width * .5 * scale,
-      Colors.black,
-      .5 * high,
-      flat: .22,
-    );
-
-    canvas
+      ..restore()
       ..save()
-      ..translate(center.dx, center.dy + bob)
+      ..translate(center.dx, center.dy)
       ..transform(
         (Matrix4.identity()
               ..setEntry(3, 2, .0011)
               ..rotateX(turnX)
               ..rotateY(turnY)
-              ..rotateZ(-.05 * math.sin(fly * math.pi))
+              ..rotateZ(-.10 * math.sin(fly * math.pi))
               ..scaleByDouble(scale, scale, scale, 1))
             .storage,
       );
-    final isBack = math.cos(turnY) < 0;
-    if (peeled < 1) {
-      _paintPeel(canvas, place, peeled);
-    } else {
-      _drawImage(canvas, isBack ? sticker.back : sticker.front, place, Paint());
-    }
-    if (!isBack) _paintShine(canvas, place, turnY, turnX);
+    _drawImage(canvas, sticker.front, place, Paint());
+    _paintShine(canvas, place, turnY, turnX);
     canvas.restore();
-    _paintSparks(canvas, stage, burst);
   }
 
   /// Light that runs over it once, and then wherever it is tilted to.
   void _paintShine(Canvas canvas, Rect place, double turnY, double turnX) {
-    final sweep = _part((3.4, 4.15), Curves.easeInOut);
+    final sweep = _part(OpenTimes.shine, Curves.easeInOut);
     final lean = math.sin(turnY) + .6 * math.sin(turnX);
     final isSweeping = sweep > 0 && sweep < 1;
     final at = isSweeping ? -.35 + 1.7 * sweep : .5 + 1.9 * lean;
     final strength = isSweeping
-        ? (isHologram ? .5 : .68)
-        : (lean.abs() * 2.6).clamp(0.0, 1.0) * .5;
+        ? (isHologram ? .5 : .62)
+        : sweep * (lean.abs() * 2.6).clamp(0.0, 1.0) * .45;
     if (strength < .01) return;
     const wide = .17;
     final box = place.deflate(1);
@@ -540,62 +502,22 @@ class RevealPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _paintRing(Canvas canvas, _Stage stage, double burst) {
-    if (burst <= 0 || burst >= .6) return;
-    final at = Curves.easeOutCubic.transform(burst / .6);
+  void _paintRing(Canvas canvas, RevealStage stage, double ring) {
+    final reach =
+        stage.goal.longestSide *
+        (.42 + .55 * Curves.easeOutCubic.transform(ring));
     canvas.drawCircle(
-      stage.goal,
-      stage.side * (.45 + .75 * at),
+      stage.goal.center,
+      reach,
       Paint()
+        ..color = Colors.white.withValues(
+          alpha: (1 - ring) * (room.isNight ? .35 : .9),
+        )
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 14 * (1 - at) + .5
-        ..color = Color.lerp(
-          Colors.white,
-          sticker.glow,
-          at,
-        )!.withValues(alpha: .7 * (1 - at)),
-    );
-    _glowAt(
-      canvas,
-      stage.goal,
-      stage.side * 1.1,
-      Colors.white,
-      .8 * (1 - at) * (1 - at),
+        ..strokeWidth = 26 * (1 - ring) + 1
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 * (1 - ring) + .5),
     );
   }
-
-  static const _sparks = 34;
-
-  void _paintSparks(Canvas canvas, _Stage stage, double burst) {
-    if (burst <= 0 || burst >= 1) return;
-    for (var i = 0; i < _sparks; i++) {
-      final starts = .14 * _random(i, 1);
-      final life = ((burst - starts) / (.5 + .36 * _random(i, 2))).clamp(
-        0.0,
-        1.0,
-      );
-      if (life <= 0 || life >= 1) continue;
-      final far = Curves.easeOutCubic.transform(life);
-      final way = Offset.fromDirection(
-        (i + _random(i, 3)) * 2 * math.pi / _sparks,
-        stage.side * (.42 + (.28 + .62 * _random(i, 4)) * far),
-      );
-      final at = stage.goal + way + Offset(0, 46 * life * life);
-      final size =
-          (i % 3 == 0 ? 11 : 6) *
-          (.6 + .6 * _random(i, 5)) *
-          math.sin(math.pi * math.sqrt(life));
-      final color = Color.lerp(
-        Colors.white,
-        sticker.glow,
-        i.isEven ? .15 : .65,
-      )!;
-      canvas.drawPath(_star(at, size), Paint()..color = color);
-      if (i % 3 == 0) _glowAt(canvas, at, size * 1.8, color, .35);
-    }
-  }
-
-  // ---------- Parts ----------
 
   void _drawImage(Canvas canvas, ui.Image image, Rect place, Paint paint) =>
       canvas.drawImageRect(
@@ -605,87 +527,7 @@ class RevealPainter extends CustomPainter {
         paint..filterQuality = sticker.quality,
       );
 
-  static Path _star(Offset at, double size) {
-    final path = Path()..moveTo(at.dx, at.dy - size);
-    for (var i = 1; i <= 4; i++) {
-      final to = at + Offset.fromDirection(math.pi / 2 * (i - 1), size);
-      path.quadraticBezierTo(at.dx, at.dy, to.dx, to.dy);
-    }
-    return path..close();
-  }
-
-  static void _glowAt(
-    Canvas canvas,
-    Offset at,
-    double reach,
-    Color color,
-    double alpha, {
-    double flat = 1,
-  }) {
-    if (alpha <= 0 || reach <= 0) return;
-    canvas
-      ..save()
-      ..translate(at.dx, at.dy)
-      ..scale(reach, reach * flat)
-      ..drawCircle(
-        Offset.zero,
-        1,
-        Paint()
-          ..shader = ui.Gradient.radial(
-            Offset.zero,
-            1,
-            [
-              color.withValues(alpha: alpha),
-              color.withValues(alpha: alpha * .35),
-              color.withValues(alpha: 0),
-            ],
-            const [0, .4, 1],
-          ),
-      )
-      ..restore();
-  }
-
-  static double _random(int a, int b) {
-    final x = math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-    return x - x.floorToDouble();
-  }
-
   @override
-  bool shouldRepaint(RevealPainter oldDelegate) =>
-      oldDelegate.sticker != sticker || oldDelegate.isHologram != isHologram;
-}
-
-/// Where everything is on a screen of [size].
-class _Stage {
-  _Stage(this.size, Size picture)
-    : side = math.min(300, math.min(size.width * .58, size.height * .34)) {
-    final scale = side / picture.longestSide;
-    _own = picture * scale;
-  }
-
-  final Size size;
-
-  /// The longest side of the sticker on its sheet.
-  final double side;
-  late final Size _own;
-
-  /// Where the printer lets the sheet out.
-  late final double slot = size.height * .5 - side * .86;
-
-  late final Rect sheet = Rect.fromLTWH(
-    size.width / 2 - side * .68,
-    slot - 10,
-    side * 1.36,
-    side * 1.5,
-  );
-
-  Rect placeOn(Rect sheet) => Rect.fromCenter(
-    center: sheet.center + const Offset(0, 5),
-    width: _own.width,
-    height: _own.height,
-  );
-
-  /// Where the sticker ends up, and how much larger.
-  Offset get goal => Offset(size.width / 2, size.height * .42);
-  double get grows => 1.24;
+  bool shouldRepaint(RevealPainter old) =>
+      old.pack != pack || old.room.color != room.color;
 }

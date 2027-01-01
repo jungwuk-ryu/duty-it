@@ -1,16 +1,20 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/utils/report_error.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/beads.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/new_sticker.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/reveal_painter.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_pack.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Shows how a new sticker comes off its sheet. A tap goes to the end of it,
-/// where it can be tilted in the light.
+/// A new sticker comes in a pack, to be torn open with a finger. It opens by
+/// itself when it is tapped or left alone. A tap while the sticker comes out
+/// goes to the end, where it can be tilted in the light.
 class StickerReveal extends StatefulWidget {
   const StickerReveal({
     super.key,
@@ -18,6 +22,7 @@ class StickerReveal extends StatefulWidget {
     required this.name,
     required this.isHologram,
     required this.onDone,
+    this.pack,
   });
 
   final ui.Image picture;
@@ -25,30 +30,37 @@ class StickerReveal extends StatefulWidget {
   final bool isHologram;
   final VoidCallback onDone;
 
+  /// What it comes in; another one each time where nothing is said.
+  final PackKind? pack;
+
   @override
   State<StickerReveal> createState() => _StickerRevealState();
 }
 
+typedef _Scene = ({NewSticker sticker, StickerPack pack, Beads beads});
+
 class _StickerRevealState extends State<StickerReveal>
     with TickerProviderStateMixin {
-  late final _time = AnimationController(
+  AnimationController _timed(int milliseconds) => AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: (RevealTimes.end * 1000).round()),
-  )..addListener(_feel);
-
-  /// It floats for a while and comes to rest.
-  late final _sway = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 9),
+    duration: Duration(milliseconds: milliseconds),
   );
-  late final _release = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..addListener(_settle);
+
+  late final _arrival = _timed(780);
+  late final _wait = _timed(4200)..addStatusListener(_onWaited);
+  late final _tear = _timed(480)
+    ..addListener(_feelTear)
+    ..addStatusListener(_onTorn);
+  late final _opening = _timed((OpenTimes.end * 1000).round())
+    ..addListener(_feelOpening);
+
+  /// It hovers for a while and comes to rest.
+  late final _sway = _timed(9000);
+  late final _release = _timed(900)..addListener(_settle);
   final _tilt = ValueNotifier(Offset.zero);
   Offset _letGo = Offset.zero;
 
-  NewSticker? _sticker;
+  _Scene? _scene;
   bool _hasStarted = false;
 
   @override
@@ -61,68 +73,119 @@ class _StickerRevealState extends State<StickerReveal>
 
   @override
   void dispose() {
-    _time.dispose();
-    _sway.dispose();
-    _release.dispose();
+    for (final each in [_arrival, _wait, _tear, _opening, _sway, _release]) {
+      each.dispose();
+    }
     _tilt.dispose();
-    _sticker?.dispose();
+    _forget(_scene);
     super.dispose();
   }
 
+  static void _forget(_Scene? scene) {
+    scene?.sticker.dispose();
+    scene?.pack.dispose();
+    scene?.beads.dispose();
+  }
+
+  Future<_Scene> _set() async {
+    final sticker = await NewSticker.of(widget.picture);
+    final (pack, beads) = await (
+      StickerPack.of(
+        widget.pack ?? PackKind.next(math.Random()),
+        sticker,
+        name: widget.name,
+      ),
+      Beads.open(),
+    ).wait;
+    return (sticker: sticker, pack: pack, beads: beads);
+  }
+
   Future<void> _start() async {
-    NewSticker? sticker;
+    _Scene? scene;
     try {
-      sticker = await NewSticker.of(widget.picture);
+      scene = await _set();
     } catch (error, stack) {
       unawaited(reportError(error, stack));
     }
-    if (!mounted) return sticker?.dispose();
-    setState(() => _sticker = sticker);
-    if (sticker == null || DuoMotion.durationOf(context) == Duration.zero) {
-      _time.value = 1;
+    if (!mounted) return _forget(scene);
+    setState(() => _scene = scene);
+    if (scene == null || DuoMotion.durationOf(context) == Duration.zero) {
+      _opening.value = 1;
       return;
     }
-    unawaited(_time.forward());
-    unawaited(_sway.forward());
+    await _arrival.forward().orCancel.catchError((_) {});
+    if (!mounted || _tear.value > 0) return;
+    unawaited(HapticFeedback.lightImpact());
+    unawaited(_wait.forward());
   }
 
-  // ---------- What a hand feels of it ----------
+  // ---------- Tearing it open ----------
 
-  static final _beats = <(double, Future<void> Function())>[
-    for (var i = 0; i < RevealTimes.pulls; i++)
-      (
-        RevealTimes.feed.$1 +
-            (RevealTimes.feed.$2 - RevealTimes.feed.$1) *
-                (i + .5) /
-                RevealTimes.pulls,
-        HapticFeedback.selectionClick,
-      ),
-    (RevealTimes.cut.$1, HapticFeedback.lightImpact),
-    (RevealTimes.peel.$1 + .15, HapticFeedback.mediumImpact),
-    (RevealTimes.burst.$1, HapticFeedback.heavyImpact),
-  ];
-  double _felt = 0;
+  /// How far a finger has gone over it.
+  double _pulled = 0;
+  bool get _isClosed => _scene != null && _opening.value == 0;
+  bool get _canTear => _isClosed && _arrival.value > .6;
 
-  void _feel() {
-    final now = _time.value * RevealTimes.end;
-    // Of what was skipped only the last is felt.
-    final due = _beats.where((beat) => beat.$1 > _felt && beat.$1 <= now);
-    if (due.isNotEmpty && _time.isAnimating) unawaited(due.last.$2());
+  void _onWaited(AnimationStatus status) {
+    if (status.isCompleted && _pulled == 0) _tearOff();
+  }
+
+  void _tearOff() {
+    if (!_canTear || _tear.isAnimating) return;
+    unawaited(_tear.animateTo(1, curve: Curves.easeInOut));
+  }
+
+  int _felt = 0;
+
+  void _feelTear() {
+    final now = (_tear.value * 11).floor();
+    if (now <= _felt) return;
     _felt = now;
+    unawaited(HapticFeedback.selectionClick());
   }
 
-  void _skip() {
-    final at = (RevealTimes.fly.$1 + RevealTimes.fly.$2) / 2 / RevealTimes.end;
-    if (_sticker == null || _time.value >= at) return;
-    _time.forward(from: at);
+  void _onTorn(AnimationStatus status) {
+    if (!status.isCompleted || _opening.value > 0) return;
+    unawaited(HapticFeedback.mediumImpact());
+    unawaited(_opening.forward());
   }
 
-  // ---------- Tilting it ----------
+  static const _beats = [
+    ((.98 / OpenTimes.end), HapticFeedback.lightImpact),
+    ((1.44 / OpenTimes.end), HapticFeedback.heavyImpact),
+  ];
+  double _shown = 0;
+
+  void _feelOpening() {
+    final now = _opening.value;
+    final due = _beats.where((beat) => beat.$1 > _shown && beat.$1 <= now);
+    if (due.isNotEmpty && _opening.isAnimating) {
+      unawaited(due.last.$2());
+      if (due.last == _beats.last) unawaited(_sway.forward());
+    }
+    _shown = now;
+  }
+
+  void _tap() {
+    if (_isClosed) return _tearOff();
+    const at = 1.3 / OpenTimes.end;
+    if (_scene == null || _opening.value >= at) return;
+    _opening.forward(from: at);
+  }
+
+  // ---------- A finger on it ----------
 
   static const _most = .55;
 
   void _pull(DragUpdateDetails details) {
-    if (_time.value < 1) return;
+    if (_isClosed) {
+      if (!_canTear || _tear.isAnimating) return;
+      final wide = math.min(MediaQuery.widthOf(context), 520) * .58;
+      _pulled += details.delta.dx.abs();
+      _tear.value = _pulled / wide;
+      return;
+    }
+    if (_opening.value < 1) return;
     _release.stop();
     final next = _tilt.value + details.delta / 220;
     _tilt.value = Offset(
@@ -132,6 +195,8 @@ class _StickerRevealState extends State<StickerReveal>
   }
 
   void _let(DragEndDetails _) {
+    // What is begun is finished.
+    if (_isClosed) return _tear.value > 0 ? _tearOff() : null;
     _letGo = _tilt.value;
     _release.forward(from: 0);
   }
@@ -141,37 +206,51 @@ class _StickerRevealState extends State<StickerReveal>
 
   @override
   Widget build(BuildContext context) {
-    final sticker = _sticker;
+    final scene = _scene;
+    final isNight = Theme.of(context).brightness == Brightness.dark;
+    final room = RevealRoom(hue: scene?.sticker.hue, isNight: isNight);
+    const from = OpenTimes.words;
     final shown = CurvedAnimation(
-      parent: _time,
-      curve: const Interval(.8, .95, curve: Curves.easeOutCubic),
+      parent: _opening,
+      curve: Interval(
+        from.$1 / OpenTimes.end,
+        from.$2 / OpenTimes.end,
+        curve: Curves.easeOutCubic,
+      ),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: isNight ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Material(
-        color: const Color(0xFF0B0C12),
+        color: room.color,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _skip,
+          onTap: _tap,
           onPanUpdate: _pull,
           onPanEnd: _let,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (sticker != null)
+              if (scene != null)
                 ExcludeSemantics(
                   child: RepaintBoundary(
                     child: CustomPaint(
                       painter: RevealPainter(
-                        sticker: sticker,
+                        sticker: scene.sticker,
+                        pack: scene.pack,
+                        beads: scene.beads,
+                        room: room,
                         isHologram: widget.isHologram,
-                        time: _time,
+                        arrival: _arrival,
+                        wait: _wait,
+                        tear: _tear,
+                        opening: _opening,
                         sway: _sway,
                         tilt: _tilt,
                       ),
                     ),
                   ),
                 ),
+              _Hint(wait: _wait, tear: _tear, ink: room.ink),
               AnimatedBuilder(
                 animation: shown,
                 builder: (context, child) => IgnorePointer(
@@ -184,7 +263,11 @@ class _StickerRevealState extends State<StickerReveal>
                     ),
                   ),
                 ),
-                child: _Words(name: widget.name, onDone: widget.onDone),
+                child: _Words(
+                  name: widget.name,
+                  ink: room.ink,
+                  onDone: widget.onDone,
+                ),
               ),
             ],
           ),
@@ -194,10 +277,71 @@ class _StickerRevealState extends State<StickerReveal>
   }
 }
 
+/// How to open it, for as long as it is closed.
+class _Hint extends StatelessWidget {
+  const _Hint({required this.wait, required this.tear, required this.ink});
+
+  final Animation<double> wait;
+  final Animation<double> tear;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: IgnorePointer(
+      child: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 24, 16, 48),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([wait, tear]),
+            builder: (context, child) {
+              final there =
+                  (wait.value * 9).clamp(0.0, 1.0) *
+                  (1 - tear.value * 6).clamp(0.0, 1.0);
+              return Opacity(
+                opacity: there,
+                child: Transform.translate(
+                  offset: Offset(
+                    7 * math.sin(wait.value * 2.4 * 2 * math.pi),
+                    0,
+                  ),
+                  child: child,
+                ),
+              );
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Text(
+                  '밀어서 뜯기',
+                  style: TextStyle(
+                    color: ink.withValues(alpha: .72),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.3,
+                    height: 1.4,
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 20,
+                  color: ink.withValues(alpha: .72),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _Words extends StatelessWidget {
-  const _Words({required this.name, required this.onDone});
+  const _Words({required this.name, required this.ink, required this.onDone});
 
   final String name;
+  final Color ink;
   final VoidCallback onDone;
 
   @override
@@ -208,15 +352,15 @@ class _Words extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
-          spacing: 6,
+          spacing: 4,
           children: [
             Semantics(
               liveRegion: true,
-              child: const Text(
+              child: Text(
                 '스티커 완성!',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: ink,
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -.6,
@@ -228,14 +372,14 @@ class _Words extends StatelessWidget {
               name,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: .7),
+                color: ink.withValues(alpha: .66),
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -.3,
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             AppNormalButton(text: '붙이러 가기', onTap: onDone),
           ],
         ),

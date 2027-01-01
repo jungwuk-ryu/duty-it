@@ -31,6 +31,17 @@ class Pixels {
     return out;
   }
 
+  /// Leaves only as much of each colour as can be seen, as a screen wants it.
+  void mixIn() {
+    for (var at = 0; at < bytes.length; at += 4) {
+      final part = bytes[at + 3];
+      if (part == 255) continue;
+      for (var i = at; i < at + 3; i++) {
+        bytes[i] = bytes[i] * part ~/ 255;
+      }
+    }
+  }
+
   /// The least box around all that can be seen well.
   PixelBox? get bounds =>
       PixelBox.around(width, height, (at) => bytes[at * 4 + 3] > 24);

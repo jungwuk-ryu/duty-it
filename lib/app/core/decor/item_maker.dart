@@ -31,8 +31,31 @@ abstract final class ItemMaker {
 
   /// The thing under [mask] on [photo] made to look like [look], and not
   /// finished yet; null where there is nothing.
-  static Pixels? plain(Pixels photo, CutMask mask, OwnLook look) {
-    final side = _sides.first;
+  static Pixels? plain(Pixels photo, CutMask mask, OwnLook look) =>
+      _plain(photo, mask, look, side: _sides.first);
+
+  /// How large it gets to be looked at by itself.
+  static const _portrait = 720;
+
+  /// The same as [finished], but large enough to fill a screen. Null where
+  /// there is nothing more to see of it: pixels stay as they are.
+  static Pixels? portrait(
+    Pixels photo,
+    CutMask mask,
+    OwnLook look,
+    StickerFinish finish,
+  ) {
+    if (look == OwnLook.pixel) return null;
+    final large = _plain(photo, mask, look, side: _portrait);
+    return large == null ? null : trim(finish.of(large));
+  }
+
+  static Pixels? _plain(
+    Pixels photo,
+    CutMask mask,
+    OwnLook look, {
+    required int side,
+  }) {
     final cut = switch (look) {
       // Room to grow into.
       OwnLook.soft => mask.cutOut(photo, side: side, margin: side ~/ 12),
