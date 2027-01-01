@@ -241,6 +241,8 @@ class WardTable {
         rows.removeWhere((row) => tiled(row) < .2);
       }
     }
+    if (!onTiles) _clean(rows);
+    rows.removeWhere((row) => row._cells.nonNulls.length < _leastWritten);
     if (rows.isEmpty) return null;
     final (places, signs) = _named(
       marks.marks,
@@ -271,6 +273,22 @@ class WardTable {
 
   /// Nor are there ever as many specks in one as this.
   static const _surelyWritten = 12;
+
+  /// Empties the cells of [rows] with nothing in them but what a screen looks
+  /// like on a photo. That is far paler than any writing.
+  static void _clean(List<WardRow> rows) {
+    final written = sortedBy([
+      for (final row in rows)
+        for (final cell in row._cells.nonNulls) cell.writing.strength,
+    ], (strength) => strength);
+    if (written.isEmpty) return;
+    final least = written[written.length * 3 ~/ 4] * .22;
+    for (final WardRow(_cells: cells) in rows) {
+      for (final (i, cell) in cells.indexed) {
+        if (cell != null && cell.writing.strength < least) cells[i] = null;
+      }
+    }
+  }
 
   static TableLattice? _latticeOf(CaptureImage photo) {
     final CaptureImage(:bytes, :width, :height) = photo;

@@ -11,6 +11,7 @@ class TableWriting {
     this.box,
     this.shape,
     this.ink, {
+    required this.strength,
     this.tint = 0,
     this.tile,
     this.isRinged = false,
@@ -20,6 +21,9 @@ class TableWriting {
   final CaptureBox box;
   final CaptureShape shape;
   final CaptureColor ink;
+
+  /// How much it differs from what it is on, where it does so most.
+  final double strength;
 
   /// How much of it is in a colour and not in black, up to 1.
   final double tint;
@@ -58,7 +62,10 @@ class TableWriting {
       }
       lines[i - 1] = _around(lines[i - 1], lines.removeAt(i));
     }
-    return [for (final line in lines) _read(image, line, area.ground)];
+    return [
+      for (final line in lines)
+        _read(image, line, area.ground, strength: area.strength),
+    ];
   }
 
   /// All that is written in [cell], [onTiles] if it is a table on a screen.
@@ -74,6 +81,7 @@ class TableWriting {
       image,
       area.parts.reduce(_around),
       area.ground,
+      strength: area.strength,
       tile: area.isTile ? area.ground : null,
       isRinged: area.isRinged,
       isCrossed: area.isCrossed,
@@ -84,6 +92,7 @@ class TableWriting {
     CaptureImage image,
     CaptureBox box,
     CaptureColor ground, {
+    required double strength,
     CaptureColor? tile,
     bool isRinged = false,
     bool isCrossed = false,
@@ -97,6 +106,7 @@ class TableWriting {
       own,
       shape,
       ink ?? ground,
+      strength: strength,
       tint: _tintOf(image, own, ground),
       tile: tile,
       isRinged: isRinged,
@@ -145,6 +155,7 @@ class TableWriting {
   static ({
     List<CaptureBox> parts,
     CaptureColor ground,
+    double strength,
     bool isTile,
     bool isRinged,
     bool isCrossed,
@@ -166,24 +177,38 @@ class TableWriting {
     box = tile ?? box;
     final light = math.max(ground.red, math.max(ground.green, ground.blue));
     final ink = _Ink(image, box, ground);
+    // How strong the pen was that went through it, if one did.
+    var struck = 0.0;
     // A ring drawn around faint writing hides it at first.
     for (var i = 0; i < 3; i++) {
       final strongest = ink.strongest;
-      if (strongest < math.max(8, light * .085)) return null;
+      if (strongest < math.max(8, light * .085)) break;
+      final wasStruck = ink.wasStruck;
       final (:parts, :isRinged, :wasCleared) = ink.partsAbove(strongest * .4);
+      if (ink.wasStruck && !wasStruck) struck = strongest;
       if (parts.isNotEmpty) {
         return (
           parts: parts,
           ground: ground,
+          strength: math.max(strongest, struck),
           isTile: tile != null,
           isRinged: isRinged,
           // Nothing of the table gets onto a tile, only its own edge does.
           isCrossed: tile == null && ink.wasCrossed,
         );
       }
-      if (!wasCleared) return null;
+      if (!wasCleared) break;
     }
-    return null;
+    // It took all of the writing along.
+    if (struck == 0) return null;
+    return (
+      parts: [box],
+      ground: ground,
+      strength: struck,
+      isTile: false,
+      isRinged: false,
+      isCrossed: true,
+    );
   }
 
   /// How far the lines of the table reach into its cells.
@@ -261,6 +286,9 @@ class _Ink {
   /// of the table.
   bool wasCrossed = false;
 
+  /// Whether that goes through the middle of it.
+  bool wasStruck = false;
+
   /// Taken over nine pixels each, as the grain of a photo is as strong as faint
   /// writing in one.
   double get strongest {
@@ -317,6 +345,12 @@ class _Ink {
       if (isFromOutside) {
         wasCleared = true;
         if (right - left > _deep && bottom - top > _deep) wasCrossed = true;
+        if (left < _w * .4 &&
+            right > _w * .6 &&
+            top < _h * .4 &&
+            bottom > _h * .6) {
+          wasStruck = true;
+        }
         for (final at in piece) {
           _around(at, 2, (near) => _values[near] = 0);
         }

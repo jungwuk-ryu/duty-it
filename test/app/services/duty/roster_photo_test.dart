@@ -266,6 +266,16 @@ void main() {
     }
   });
 
+  test('takes what a screen looks like on a photo for nothing', () async {
+    final rows = [for (final duties in ward(31)) duties.replaceAll('O', '.')];
+    final table = (await read(
+      DrawnRoster(2027, 1, rows, title: '2027년 1월', hasGrain: true),
+    ))!;
+    expect([
+      for (final row in table.rows) asRead(table.monthOf(row).reading),
+    ], rows);
+  });
+
   test('believes the year over a roster, however long ago', () async {
     // It began on the same day of the week as this January.
     final table = (await read(
