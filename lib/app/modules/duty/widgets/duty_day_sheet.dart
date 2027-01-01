@@ -210,6 +210,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
         ] else
           const SizedBox(height: 8),
         AddPlanButton(day: _day),
+        DayCountRow(key: ValueKey(('count', _day)), day: _day),
         DiaryDaySection(day: _day, now: now),
         DayDecorSection(key: ValueKey(('decor', _day)), day: _day),
       ],

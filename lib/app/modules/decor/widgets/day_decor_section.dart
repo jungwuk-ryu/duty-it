@@ -13,8 +13,54 @@ import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// At the foot of a day's sheet: whether to count down to it, and a few items
-/// that go with it.
+/// Whether to count down to a day, in its sheet.
+class DayCountRow extends StatefulWidget {
+  const DayCountRow({super.key, required this.day});
+
+  final DateTime day;
+
+  @override
+  State<DayCountRow> createState() => _DayCountRowState();
+}
+
+class _DayCountRowState extends State<DayCountRow> {
+  final _months = MonthsInUse();
+
+  @override
+  void dispose() {
+    _months.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final decor = DecorController.current;
+    if (decor == null) return const SizedBox.shrink();
+    return Obx(() {
+      final day = widget.day;
+      final isCounted = decor.dDay?.date == day;
+      if (!decor.isOffered || !isCounted && !day.isAfter(decor.today)) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: CheckRow(
+          icon: isCounted ? Icons.flag_rounded : Icons.flag_outlined,
+          title: '디데이로 세기',
+          note:
+              '${isCounted ? '달력 아래에 보여요 · ' : ''}'
+              '${decor.countOf(DDay(date: day), months: _months).summary}',
+          isOn: isCounted,
+          onTap: () => isCounted
+              ? decor.stopCounting()
+              : decor.pickDDay(day, months: _months),
+        ),
+      );
+    });
+  }
+}
+
+/// At the foot of a day's sheet: a few items that go with it.
 class DayDecorSection extends StatefulWidget {
   const DayDecorSection({super.key, required this.day});
 
@@ -50,34 +96,15 @@ class _DayDecorSectionState extends State<DayDecorSection> {
     return Obx(() {
       if (!decor.isOffered) return const SizedBox.shrink();
       final day = widget.day;
-      final isCounted = decor.dDay?.date == day;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (isCounted || day.isAfter(decor.today))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: CheckRow(
-                icon: isCounted ? Icons.flag_rounded : Icons.flag_outlined,
-                title: '디데이로 세기',
-                note:
-                    '${isCounted ? '달력 아래에 보여요 · ' : ''}'
-                    '${decor.countOf(DDay(date: day), months: _months).summary}',
-                isOn: isCounted,
-                onTap: () => isCounted
-                    ? decor.stopCounting()
-                    : decor.pickDDay(day, months: _months),
-              ),
-            ),
-          const SizedBox(height: 20),
-          _Items(
-            decor,
-            day: day,
-            pose: decor.poseOn(day, months: _months),
-            ideas: decor.ideasFrom(_months).on(day),
-            onMore: () => _decorate(decor),
-          ),
-        ],
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: _Items(
+          decor,
+          day: day,
+          pose: decor.poseOn(day, months: _months),
+          ideas: decor.ideasFrom(_months).on(day),
+          onMore: () => _decorate(decor),
+        ),
       );
     });
   }
