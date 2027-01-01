@@ -13,6 +13,7 @@ import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -208,6 +209,7 @@ void main() {
       expect(inCard('지금은 알람이 울리지 않아요'), findsOneWidget);
       expect(inCard('폰에서 듀잇을 열고 알람 권한을 켜 주세요'), findsOneWidget);
       expect(find.text('설정 열기'), findsNothing);
+      expect(find.byType(AppToggleButton), findsNothing);
       expect(findText('iPhone 17e · 1가지만 더 하면 돼요'), findsOneWidget);
       expect(wakeEntry()!.note, '폰에서 알람 권한이 꺼져 있어요');
     });
