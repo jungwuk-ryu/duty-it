@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
@@ -152,7 +153,48 @@ void main() {
     await tap(tester, cellOf('사진으로 내 스티커 만들기'));
     await tap(tester, find.text('스티커 만들기 화면'));
     expect(duty.decorBook.decor.value.items[day(10)], DecorItem.kong.id);
-    expect(inTray(findText('저장했어요. 붙일 날을 눌러요')), findsOneWidget);
+    expect(inTray(findText('빈 날을 누르면 붙어요')), findsOneWidget);
+  });
+
+  testWidgets('a new one waits for a day of its own', (tester) async {
+    final (:duty, :ids) = await open(tester, items: ['보리', '컵']);
+    Map<DateTime, String> items() => duty.decorBook.decor.value.items;
+    Future<void> makeOn(DateTime day) async {
+      duty.decor.start(day: day);
+      await tester.pumpAndSettle();
+      await tap(tester, cellOf('사진으로 내 스티커 만들기'));
+      await tap(tester, find.text('스티커 만들기 화면'));
+    }
+
+    // It is the one that is chosen, not the one on the day.
+    await makeOn(day(10));
+    expect(tester.widget<TrayCell>(cellOf('컵')).isOn, isTrue);
+    expect(inTray(find.text('떼기')), findsNothing);
+    duty.decor.choose(day(21));
+    await tester.pumpAndSettle();
+    expect(items()[day(21)], ids.last);
+    expect(items()[day(10)], DecorItem.kong.id);
+    expect(inTray(findText('만든 스티커를 붙였어요')), findsOneWidget);
+    // Only once.
+    duty.decor.choose(day(22));
+    await tester.pumpAndSettle();
+    expect(items()[day(22)], isNull);
+
+    // A day that has one is gone to as ever, and nothing waits any more.
+    await makeOn(day(10));
+    duty.decor.choose(day(21));
+    duty.decor.choose(day(22));
+    await tester.pumpAndSettle();
+    expect(items()[day(21)], ids.last);
+    expect(items()[day(22)], isNull);
+
+    // Nor does it after something else was done.
+    await makeOn(day(10));
+    duty.decor.take(DecorTool.tape);
+    duty.decor.take(DecorTool.item);
+    duty.decor.choose(day(22));
+    await tester.pumpAndSettle();
+    expect(items()[day(22)], isNull);
   });
 
   testWidgets('one can be made from any pack', (tester) async {

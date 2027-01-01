@@ -69,6 +69,16 @@ class DecorController extends GetxController {
   /// What came of the last thing done, in place of what is chosen.
   final news = RxnString();
 
+  /// The item that was made just now, while it waits for its day.
+  final _waiting = RxnString();
+  DecorItem? get waiting => decor.own[_waiting.value];
+
+  /// Whatever was said, or waits, is over with the next thing done.
+  void _moveOn() {
+    news.value = null;
+    _waiting.value = null;
+  }
+
   /// Shows the calendar as it is without anything on it. Only until the app
   /// is closed: nobody is to wonder where it all went.
   final isClean = false.obs;
@@ -130,7 +140,7 @@ class DecorController extends GetxController {
     pack.value = null;
     writesTitle.value = false;
     _showsScenes.value = null;
-    news.value = null;
+    _moveOn();
     this.tool.value = tool;
     isOn.value = true;
     _calendar.showDay(day ?? this.day, animate: false);
@@ -194,14 +204,16 @@ class DecorController extends GetxController {
   final countKey = GlobalKey(debugLabel: 'days to the D-day');
 
   void take(DecorTool next) {
-    news.value = null;
+    _moveOn();
     tool.value = next;
     HapticFeedback.selectionClick();
   }
 
-  /// Goes to work on [day].
+  /// Goes to work on [day]. An item that waits for its day stands there then,
+  /// unless another one does.
   void choose(DateTime day) {
-    news.value = null;
+    final waiting = this.waiting;
+    _moveOn();
     HapticFeedback.selectionClick();
     switch (tool.value) {
       case DecorTool.dDay:
@@ -210,6 +222,8 @@ class DecorController extends GetxController {
         tool.value = DecorTool.item;
       case DecorTool.text:
         writesTitle.value = false;
+      case DecorTool.item when waiting != null && itemOn(day) == null:
+        _standNew(waiting, on: day);
       case DecorTool.item || DecorTool.tape:
     }
     _calendar.showDay(day);
@@ -238,7 +252,7 @@ class DecorController extends GetxController {
   void redo() => _step(book.redo);
 
   void _step(VoidCallback step) {
-    news.value = null;
+    _moveOn();
     HapticFeedback.selectionClick();
     step();
   }
@@ -303,7 +317,7 @@ class DecorController extends GetxController {
   }
 
   void _stand(DecorItem? next, {required DateTime on}) {
-    news.value = null;
+    _moveOn();
     // It is to be seen where it was put.
     isClean.value = false;
     HapticFeedback.selectionClick();
@@ -316,7 +330,7 @@ class DecorController extends GetxController {
       PlusService.current?.plans.value != null || decor.own.isNotEmpty;
 
   /// Has the item [id], made just now, stand on the day. One that is there
-  /// already stays, and another day is to be picked.
+  /// already stays, and the new one waits for another day.
   void takeOwnItem(String id) {
     final item = decor.own[id];
     if (item == null) return;
@@ -324,11 +338,16 @@ class DecorController extends GetxController {
     tool.value = DecorTool.item;
     pack.value = DecorPack.own;
     if (this.item == null) {
-      putItem(item);
-      news.value = '만든 스티커를 붙였어요';
+      _standNew(item, on: day);
     } else {
-      news.value = '저장했어요. 붙일 날을 눌러요';
+      _waiting.value = id;
+      news.value = '빈 날을 누르면 붙어요';
     }
+  }
+
+  void _standNew(DecorItem item, {required DateTime on}) {
+    _stand(item, on: on);
+    news.value = '만든 스티커를 붙였어요';
   }
 
   bool canMoveItem(int days) => isInMonth(DutyRoster.dayAfter(day, days));
@@ -338,7 +357,7 @@ class DecorController extends GetxController {
   /// Has the item of [from] stand on [to], and follows it there.
   void moveItem(DateTime from, DateTime to) {
     if (from == to) return;
-    news.value = null;
+    _moveOn();
     HapticFeedback.selectionClick();
     book.moveItem(from, to);
     _calendar.selectDay(to);
@@ -352,6 +371,7 @@ class DecorController extends GetxController {
     HapticFeedback.selectionClick();
     book.putIdeas(ideas);
     final put = [if (items > 0) '스티커 $items개', if (tapes > 0) '테이프 $tapes개'];
+    _moveOn();
     news.value = put.isEmpty ? '더 붙일 추천이 없어요' : '${put.join('와 ')}를 붙였어요';
   }
 
@@ -365,7 +385,7 @@ class DecorController extends GetxController {
 
   /// Gives the tape over the day another [pattern], or puts one on from there.
   void putTape(TapePattern pattern) {
-    news.value = null;
+    _moveOn();
     HapticFeedback.selectionClick();
     final at = tape;
     book.putTape(
@@ -526,7 +546,7 @@ class DecorController extends GetxController {
   }
 
   void pickDDay(DateTime day, {MonthsInUse? months}) {
-    news.value = null;
+    _moveOn();
     isClean.value = false;
     HapticFeedback.selectionClick();
     countTo(day, months: months);
@@ -540,14 +560,14 @@ class DecorController extends GetxController {
 
   void dropDDayPicture() {
     if (dDay case final dDay?) {
-      news.value = null;
+      _moveOn();
       HapticFeedback.selectionClick();
       book.setDDay(dDay.copyWith(image: () => null));
     }
   }
 
   void stopCounting() {
-    news.value = null;
+    _moveOn();
     HapticFeedback.selectionClick();
     book.setDDay(null);
   }
@@ -558,7 +578,7 @@ class DecorController extends GetxController {
   set showsScenes(bool value) => _showsScenes.value = value;
 
   void putPaper(DecorPaper? paper) {
-    news.value = null;
+    _moveOn();
     HapticFeedback.selectionClick();
     book.setPaper(paper);
   }

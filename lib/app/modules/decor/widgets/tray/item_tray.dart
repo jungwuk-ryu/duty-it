@@ -46,7 +46,8 @@ class ItemTray extends StatelessWidget {
       DecorPack.own when !offersOwn => null,
       final pack => pack,
     };
-    final chosen = decor.item;
+    // What is on the day has to wait for the one that is to get its own.
+    final chosen = decor.waiting == null ? decor.item : null;
     final ideas = decor.ideas.on(day);
     final items = pack == null
         ? const <DecorItem>[]
@@ -177,7 +178,7 @@ Widget _pick(DecorController decor, DecorItem item) {
     child: ItemCell(
       item,
       pose: pose,
-      isOn: item == decor.item,
+      isOn: item == (decor.waiting ?? decor.item),
       onTap: () => decor.putItem(item),
     ),
   );
