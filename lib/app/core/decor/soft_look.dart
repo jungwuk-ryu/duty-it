@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:duty_it/app/core/pictures/distances.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 
 /// Makes something flat look like the items of the app: blown up like a
@@ -24,7 +25,7 @@ abstract final class SoftLook {
     for (var i = 0; i < count; i++) {
       shape[i] = cut.bytes[i * 4 + 3] / 255;
     }
-    final depth = _depths(shape, side);
+    final depth = distancesTo((i) => shape[i] <= .5, width: side, height: side);
     final rim = _rimOf(cut, depth, scale);
 
     // Points are rounded off, and all of it grows a little.
@@ -156,60 +157,6 @@ abstract final class SoftLook {
   }
 
   // ---------- The shape ----------
-
-  /// How far each pixel is from the edge of the thing it is in, after
-  /// Felzenszwalb and Huttenlocher.
-  static Float32List _depths(Float32List shape, int side) {
-    const far = 1e9;
-    final depths = Float32List(shape.length);
-    for (var i = 0; i < shape.length; i++) {
-      depths[i] = shape[i] > .5 ? far : 0;
-    }
-    final line = Float64List(side);
-    final lowest = Int32List(side);
-    final meets = Float64List(side + 1);
-    for (final (step, next) in [(side, 1), (1, side)]) {
-      for (var j = 0; j < side; j++) {
-        final start = j * next;
-        for (var i = 0; i < side; i++) {
-          line[i] = depths[start + i * step];
-        }
-        var k = 0;
-        lowest[0] = 0;
-        meets[0] = -far;
-        meets[1] = far;
-        for (var q = 1; q < side; q++) {
-          double meeting() {
-            final p = lowest[k];
-            return (line[q] + q * q - line[p] - p * p) / (2 * q - 2 * p);
-          }
-
-          var at = meeting();
-          while (at <= meets[k] && k > 0) {
-            k--;
-            at = meeting();
-          }
-          if (at <= meets[k]) at = meets[k];
-          k++;
-          lowest[k] = q;
-          meets[k] = at;
-          meets[k + 1] = far;
-        }
-        k = 0;
-        for (var q = 0; q < side; q++) {
-          while (meets[k + 1] < q) {
-            k++;
-          }
-          final p = lowest[k];
-          depths[start + q * step] = (q - p) * (q - p) + line[p];
-        }
-      }
-    }
-    for (var i = 0; i < depths.length; i++) {
-      depths[i] = math.sqrt(depths[i]);
-    }
-    return depths;
-  }
 
   static const _coarsest = 8;
 
