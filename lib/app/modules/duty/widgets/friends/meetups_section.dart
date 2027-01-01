@@ -1,11 +1,9 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/duty/duty_colors.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/day_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/invitation_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meetup_sheet.dart';
@@ -110,72 +108,26 @@ class _MeetupRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final duty = DutyColors.of(context);
     final left = day.difference(today).inDays;
     final when = switch (left) {
       0 => '오늘',
       1 => '내일',
       _ => '$left일 뒤',
     };
-    return Semantics(
-      container: true,
-      button: true,
-      label: [
-        DutyWords.dateWithWeekday(day),
-        when,
-        title,
-        if (note.isNotEmpty) note,
-      ].join(', '),
-      excludeSemantics: true,
+    return DayRow(
+      day: day,
+      today: today,
+      title: title,
+      spoken: [when, title, if (note.isNotEmpty) note],
+      isSettled: isSettled,
       onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: MediaQuery.textScalerOf(context).scale(46).clamp(46, 60),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: BoxDecoration(
-                  color: isSettled ? duty.okSurface : colors.mutedSurface,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: StripDate(day, today: today, size: 17),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppUtils.keepWords(title),
-                      style: TextStyle(
-                        color: colors.text,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.2,
-                        height: 1.4,
-                      ),
-                    ),
-                    Text(
-                      AppUtils.keepWords(
-                        [when, if (note.isNotEmpty) note].join(' · '),
-                      ),
-                      style: TextStyle(
-                        color: colors.secondaryText,
-                        fontSize: 13,
-                        height: 1.45,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: colors.muted),
-            ],
-          ),
+      child: Text(
+        AppUtils.keepWords([when, if (note.isNotEmpty) note].join(' · ')),
+        style: TextStyle(
+          color: context.colors.secondaryText,
+          fontSize: 13,
+          height: 1.45,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
