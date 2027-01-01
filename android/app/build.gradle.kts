@@ -64,18 +64,18 @@ android {
 }
 
 /**
- * Whether a build has the wake-up alarms. A store build leaves them out, with every permission they
- * need, until it is made with `--dart-define=WAKE_ALARMS=true`, by which the Flutter side goes too.
+ * Whether a build has the wake-up alarms. One made with `--dart-define=WAKE_ALARMS=false` leaves them
+ * out, with every permission they need. The Flutter side goes by it too.
  */
-fun hasWakeAlarms(isRelease: Boolean): Boolean =
+fun hasWakeAlarms(): Boolean =
     (project.findProperty("dart-defines") as String?).orEmpty().split(",").filter(String::isNotEmpty)
         .map { String(Base64.getDecoder().decode(it)) }
         .lastOrNull { it.startsWith("WAKE_ALARMS=") }
-        ?.endsWith("=true") ?: !isRelease
+        ?.endsWith("=true") ?: true
 
 androidComponents {
     onVariants { variant ->
-        if (hasWakeAlarms(isRelease = variant.buildType == "release")) {
+        if (hasWakeAlarms()) {
             variant.sources.manifests.addStaticManifestFile("src/wake/AndroidManifest.xml")
         }
     }

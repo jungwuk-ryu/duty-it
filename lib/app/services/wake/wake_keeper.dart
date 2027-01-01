@@ -28,11 +28,11 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
   }) : watch = watch ?? WakeWatch.app,
        _askForNotices = askForNotices ?? Permission.notification.request;
 
-  /// A store build has no alarms before they have rung for a month on phones
-  /// of real people. `android/app/build.gradle.kts` goes by the same name.
+  /// Every build has them, unless it is made with `WAKE_ALARMS=false`.
+  /// `android/app/build.gradle.kts` goes by the same name.
   static const isBuiltIn = bool.fromEnvironment(
     'WAKE_ALARMS',
-    defaultValue: !kReleaseMode,
+    defaultValue: true,
   );
 
   static WakeKeeper? get current =>
