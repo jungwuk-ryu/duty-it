@@ -89,6 +89,7 @@ void main() {
     ImportSource source = ImportSource.photo,
     bool hasCamera = false,
     bool isRefused = false,
+    List<int> picks = const [1, 1],
     String ids = '',
     Size size = const Size(390, 844),
     double textScale = 1,
@@ -96,7 +97,7 @@ void main() {
   }) async {
     duty = await DutySpaceFixture.open(ids: ids);
     visit = ImportVisit(source: source);
-    picker = FakePicker(const [1, 1], hasCamera, isRefused);
+    picker = FakePicker(picks, hasCamera, isRefused);
     captures = FakeCaptures(readings, tables: tables);
     await pumpDutyPage(
       tester,
@@ -418,6 +419,22 @@ void main() {
       expect(find.text('달력 보기'), findsOneWidget);
       expect(findTextContaining('위가 사진'), findsOneWidget);
     });
+  });
+
+  testWidgets('takes rosters one by one', (tester) async {
+    await open(
+      tester,
+      tables: [null, titled],
+      readings: [null, null],
+      source: ImportSource.captures,
+      picks: const [2, 2],
+    );
+    await read(tester, '캡처 고르기');
+    expect(findText('병동 근무표 사진은 한 장씩 골라주세요'), findsOneWidget);
+
+    captures.tables = const [];
+    await read(tester, '캡처 고르기');
+    expect(findTextContaining('고른 그림에서 달력을 못 찾았어요'), findsOneWidget);
   });
 
   testWidgets('leads to the other pages and back', (tester) async {

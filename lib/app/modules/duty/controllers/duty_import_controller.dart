@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/ward_table.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_notes.dart';
@@ -287,7 +288,14 @@ class DutyImportController extends GetxController with PictureAsking {
       types: types,
     );
     if (import.months.isEmpty) {
-      problem.value = _problemOf(import, own);
+      final hasRoster =
+          source == ImportSource.captures &&
+          own.length > 1 &&
+          await _hasRoster(loaders, meanings);
+      if (isOver()) return;
+      problem.value = hasRoster
+          ? '병동 근무표 사진은 한 장씩 골라주세요'
+          : _problemOf(import, own);
       step.value = _startOf(source);
       _dropPictures();
       return;
@@ -297,6 +305,29 @@ class DutyImportController extends GetxController with PictureAsking {
       if (!used.contains(index)) picture.dispose();
     }
     _hold(import);
+  }
+
+  /// Whether the ward's roster is on any of several pictures that were to be
+  /// calendars.
+  Future<bool> _hasRoster(
+    List<PictureLoader> loaders,
+    List<CaptureMeaning> meanings,
+  ) async {
+    for (final load in loaders) {
+      try {
+        final encoded = await load();
+        if (encoded == null) continue;
+        final table = await _captures.readTable(
+          encoded,
+          meanings: meanings,
+          now: _space.readNow(),
+        );
+        if (table != null) return true;
+      } catch (_) {
+        // It could not be opened the first time either.
+      }
+    }
+    return false;
   }
 
   // ---------- The ward's roster ----------
