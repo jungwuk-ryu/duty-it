@@ -295,11 +295,12 @@ void main() {
     );
     await tap(tester, cellOf('기타'));
     expect(duty.decor.item?.name, '기타');
-    expect(inTray(findText('내가 만든 스티커')), findsOneWidget);
-    // Only while nothing is chosen there is room for it.
-    expect(inTray(find.text('관리')), findsNothing);
+    // They can be managed whatever is on the day, and from the same place.
+    final manage = inTray(find.text('관리'));
+    final at = tester.getCenter(manage);
     await tap(tester, inTray(find.text('떼기')));
-    expect(inTray(find.text('관리')), findsOneWidget);
+    expect(inTray(find.text('떼기')), findsNothing);
+    expect(tester.getCenter(manage), at);
   });
 
   testWidgets('more places than fit are only counted', (tester) async {

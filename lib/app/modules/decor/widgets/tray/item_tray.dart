@@ -95,12 +95,12 @@ class ItemTray extends StatelessWidget {
           cells(pack, items),
         _DayLine(
           decor,
-          note: chosen != null
-              ? _reasonOf(chosen, ideas)
-              : pack == DecorPack.own
+          note: pack == DecorPack.own
               ? items.isEmpty
                     ? '사진 속 물건으로 만들어요'
-                    : '계정에 보관해요'
+                    : null
+              : chosen != null
+              ? _reasonOf(chosen, ideas)
               : pack == null
               ? DecorIdeas.reasonsOf(ideas) ?? '자주 쓰는 스티커'
               : null,
@@ -110,7 +110,8 @@ class ItemTray extends StatelessWidget {
               TrayAction(label: '떼기', onTap: () => decor.putItem(chosen))
             else if (pack == null)
               TrayAction(label: '이달 추천 한 번에', onTap: decor.putIdeas),
-            if (pack == DecorPack.own && items.isNotEmpty && chosen == null)
+            // Whatever is on the day: it is about all of them.
+            if (pack == DecorPack.own && items.isNotEmpty)
               TrayAction(
                 label: '관리',
                 spoken: '내 스티커 관리',
