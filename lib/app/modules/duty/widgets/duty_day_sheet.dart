@@ -20,7 +20,7 @@ import 'package:duty_it/app/modules/duty/widgets/call_out_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/check_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/friends_on_day.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
@@ -182,8 +182,6 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
                   ),
                 ),
         ),
-        if (friendBesideMe() case final friend?)
-          BesideMeRow(friend, day: _day, now: now, roster: roster),
         ..._rest(roster, shift),
         ..._alarms(now),
         if (type != null && type.kind == DutyKind.call)
@@ -211,6 +209,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
           const SizedBox(height: 8),
         AddPlanButton(day: _day),
         DayCountRow(key: ValueKey(('count', _day)), day: _day),
+        FriendsOnDay(day: _day, now: now, roster: roster),
         DiaryDaySection(day: _day, now: now),
         DayDecorSection(key: ValueKey(('decor', _day)), day: _day),
       ],

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
-import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/together.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
@@ -10,8 +9,6 @@ import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -253,54 +250,6 @@ class BesideMeSheet extends StatelessWidget {
       rowCount: rows.length,
       rowBuilder: (context, index) => rows[index],
       children: const [],
-    );
-  });
-}
-
-/// What the friend beside me does on [day], and when we both have time.
-class BesideMeRow extends StatelessWidget {
-  const BesideMeRow(
-    this.friend, {
-    super.key,
-    required this.day,
-    required this.now,
-    required this.roster,
-  });
-
-  final Friend friend;
-  final DateTime day;
-  final DateTime now;
-  final DutyRoster roster;
-
-  @override
-  Widget build(BuildContext context) => Obx(() {
-    final together = Together(
-      now: now,
-      roster: roster,
-      rosters: Get.find<FriendService>().book.value.rosters,
-    );
-    final type = together.rosterOf(friend.id).typeOn(day);
-    final time = day.isBefore(together.today)
-        ? null
-        : together.on(day, [friend.id]).time;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: FriendRow(
-        face: FriendFace(name: friend.name, size: 36),
-        name: [
-          friend.name,
-          if (type == null) '아직 몰라요' else type.name,
-          if (type != null && !type.isOff) ?DutyWords.hours(type),
-        ].join(' · '),
-        note: switch (time) {
-          null => null,
-          final time when time.isWholeDay => '종일 같이 쉬어요',
-          final time => '${FriendWords.free(time)} 같이 비어요',
-        },
-        trailing: const SettingsChevron(),
-        hint: '친구 보기',
-        onTap: () => unawaited(FriendSheet.show(context, friend.id)),
-      ),
     );
   });
 }

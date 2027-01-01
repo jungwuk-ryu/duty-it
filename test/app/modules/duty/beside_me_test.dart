@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
@@ -113,43 +112,6 @@ void main() {
     await tester.tap(cell('12월 9일').first);
     await tester.pumpAndSettle();
     expect(find.text('치과'), findsOneWidget);
-    await closeFriends(tester);
-  });
-
-  testWidgets('says in a day what the friend does and when both are free', (
-    tester,
-  ) async {
-    final space = await FriendSpace.open();
-    await pump(tester);
-    Finder row() => find.descendant(
-      of: find.byType(DutyDaySheet),
-      matching: find.byType(FriendRow),
-    );
-    Future<void> open(String day) async {
-      unawaited(
-        DutyDaySheet.show(
-          tester.element(find.byType(DutyCalendarView)),
-          dutyDate(day),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    await open('2026-12-13');
-    expect(row(), findsNothing);
-    space.service.layBeside(space.numbers['김서연']);
-    await tester.pumpAndSettle();
-    expect(find.text('김서연 · 쉬는 날'), findsOneWidget);
-    expect(findText('종일 같이 쉬어요'), findsOneWidget);
-
-    // They work in the morning; the evening is left.
-    await tester.tap(find.byTooltip('다음 날'));
-    await tester.pumpAndSettle();
-    expect(find.text('김서연 · 데이 · 07:00–15:00'), findsOneWidget);
-    expect(findText('15:40–21:00 같이 비어요'), findsOneWidget);
-    await tester.tap(row());
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendSheet), findsOneWidget);
     await closeFriends(tester);
   });
 
