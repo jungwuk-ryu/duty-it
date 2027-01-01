@@ -63,6 +63,13 @@ abstract final class DutyWords {
     ];
   }
 
+  /// `쓰옾 3일 중 2일차`, where a day off is one of three or more in a row.
+  static String? restRun(DutyRun run) => run.length < 3
+      ? null
+      // 쓰옾 is what nurses call three days off in a row.
+      : '${run.length == 3 ? '쓰옾' : '이어서 쉬는'} ${run.length}일 중 '
+            '${run.index}일차';
+
   /// `12월 8일`.
   static String date(DateTime day) => '${day.month}월 ${day.day}일';
 

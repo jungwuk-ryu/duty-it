@@ -618,17 +618,14 @@ class _DutyNowReader {
   DutyNow _free() {
     final type = roster.typeOn(today);
     final ended = previous != null && previous!.day == today;
-    final run = roster.offRun(today);
+    final run = DutyWords.restRun(roster.offRun(today));
     final off = type != null && type.isOff;
     return _card(
       moment: DutyMoment.free,
       type: type,
       eyebrow: switch (type) {
         _ when off && roster.isRecovery(today) => '나이트 회복일 · 오후부터 내 시간',
-        // 쓰옾 is what nurses call three days off in a row.
-        _ when off && run.length >= 3 =>
-          '${run.length == 3 ? '쓰옾' : '이어서 쉬는'} ${run.length}일 중 '
-              '${run.index}일차',
+        _ when off && run != null => run,
         DutyType(kind: DutyKind.unknown) => '아직 모르는 글자예요',
         DutyType(kind: DutyKind.call, hasTimes: true) =>
           '${DutyWords.dateWithWeekday(today)} · 대기 ${DutyWords.hours(type)}',
