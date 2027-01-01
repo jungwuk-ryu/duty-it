@@ -839,6 +839,8 @@ class HomeWidgetOffer {
 
   /// How large, where that decides what the widget says.
   final HomeWidgetSize? size;
+
+  bool get isForLockScreen => size == HomeWidgetSize.lock;
   final Set<WorkRegion> regions;
   final Set<FacilityType> facilities;
 }

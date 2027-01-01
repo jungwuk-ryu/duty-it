@@ -27,7 +27,8 @@ enum HomeWidgetKind {
 }
 
 /// How large a widget is, for a kind that says something else at each size.
-enum HomeWidgetSize { small, medium, large }
+/// The ones for a locked iPhone count as one.
+enum HomeWidgetSize { small, medium, large, lock }
 
 /// A widget on the home screen: which, and at what size.
 typedef InstalledWidget = ({HomeWidgetKind kind, String size});

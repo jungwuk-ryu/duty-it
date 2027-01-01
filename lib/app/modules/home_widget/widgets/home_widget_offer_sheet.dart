@@ -6,10 +6,12 @@ import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/ios_version.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/duty_lock_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/together_widget_preview.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
@@ -56,7 +58,7 @@ class HomeWidgetOfferSheet extends StatefulWidget {
 }
 
 class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
-  late bool _showsGuide = widget.showsGuide;
+  late bool _showsGuide = widget.showsGuide || _offer.isForLockScreen;
 
   HomeWidgetOffer get _offer => widget.offer;
 
@@ -132,11 +134,16 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
 
   List<Widget> _guide() => [
     const SizedBox(height: 8),
-    _title('‘${_offer.kind.displayName}’ 위젯 추가하기'),
+    _title(
+      _offer.isForLockScreen
+          ? '잠금 화면에 놓기'
+          : '‘${_offer.kind.displayName}’ 위젯 추가하기',
+    ),
     const SizedBox(height: 24),
     for (final (index, step) in HomeWidgetGuide.steps(
       _offer.kind,
       size: _offer.size,
+      hasAssistant: AssistantService.current?.available.value ?? false,
     ).indexed) ...[
       NumberedStep(number: index + 1, text: step),
       const SizedBox(height: 16),
@@ -197,6 +204,11 @@ class HomeWidgetPreviewStage extends StatelessWidget {
       final duties = DutyStore.current;
       final now = service?.readNow();
       return switch (offer.kind) {
+        HomeWidgetKind.duty when offer.isForLockScreen => DutyLockPreview(
+          roster: duties?.roster.value ?? DutyRoster.empty,
+          timing: duties?.timing.value ?? const DutyTiming(),
+          now: now,
+        ),
         HomeWidgetKind.duty => DutyWidgetPreview(
           roster: duties?.roster.value ?? DutyRoster.empty,
           timing: duties?.timing.value ?? const DutyTiming(),
@@ -231,14 +243,26 @@ abstract final class HomeWidgetGuide {
   static List<String> steps(
     HomeWidgetKind kind, {
     HomeWidgetSize? size,
+    bool hasAssistant = false,
     TargetPlatform? platform,
     String? systemVersion,
   }) {
+    final version = systemVersion ?? Platform.operatingSystemVersion;
+    if (size == HomeWidgetSize.lock) {
+      return [
+        '잠금 화면을 길게 눌러 ‘사용자화’를 눌러요.',
+        '시계 아래 칸을 눌러 ‘듀잇’을 찾아요.',
+        '옆으로 넘겨 ‘${kind.displayName}’나 ‘이번 주’를 골라요.',
+        // Before iOS 18 nothing else could go there.
+        if (hasAssistant && iosVersionOf(version) >= 18)
+          '맨 아래 손전등이나 카메라 자리에는 ‘AI 콩이’도 놓을 수 있어요.',
+      ];
+    }
     if ((platform ?? defaultTargetPlatform) == TargetPlatform.iOS) {
       return [
         '홈 화면의 빈 곳을 길게 눌러요.',
         // iOS 18 moved it from a plus button into a menu.
-        iosVersionOf(systemVersion ?? Platform.operatingSystemVersion) >= 18
+        iosVersionOf(version) >= 18
             ? '왼쪽 위 ‘편집’에서 ‘위젯 추가’를 눌러요.'
             : '왼쪽 위 + 버튼을 눌러요.',
         if (size == null)

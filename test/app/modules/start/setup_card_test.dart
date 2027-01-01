@@ -187,7 +187,7 @@ void main() {
     await open(tester);
     expectStep('11월 돌아보기', done: 1);
     expect(onCard('나이트 4번, 쉰 날 11일을 벌써 세어 뒀어요'), findsOneWidget);
-    for (final title in ['출근 알람 맞추기', '홈 화면에 놓기', '약속도 같이 보기', '친구 부르기']) {
+    for (final title in ['출근 알람 맞추기', '홈·잠금 화면에 놓기', '약속도 같이 보기', '친구 부르기']) {
       await press(tester, '나중에');
       expectStep(title, done: 1);
     }
@@ -223,13 +223,13 @@ void main() {
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byType(WakeSheet))).pop();
     await tester.pumpAndSettle();
-    expectStep('홈 화면에 놓기', done: 3);
+    expectStep('홈·잠금 화면에 놓기', done: 3);
 
     // Turned off again they are no reason to start over.
     unawaited(duty.wake.turnOff());
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expectStep('홈 화면에 놓기', done: 3);
+    expectStep('홈·잠금 화면에 놓기', done: 3);
   });
 
   setting('looks whether a widget was put on the home screen', (tester) async {
@@ -237,13 +237,13 @@ void main() {
       tester,
       setup: const DutySetup(putOff: {SetupStep.records, SetupStep.alarm}),
     );
-    expectStep('홈 화면에 놓기', done: 1);
+    expectStep('홈·잠금 화면에 놓기', done: 1);
     await press(tester, '고르기');
     expect(find.text('위젯 화면'), findsOneWidget);
     Get.back<void>();
     await tester.pumpAndSettle();
     // Looking at them is not having one.
-    expectStep('홈 화면에 놓기', done: 1);
+    expectStep('홈·잠금 화면에 놓기', done: 1);
 
     installed = [
       {'kind': 'duty', 'size': 'medium'},

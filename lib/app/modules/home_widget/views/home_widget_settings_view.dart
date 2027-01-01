@@ -163,15 +163,17 @@ class _DutyWidgetCardState extends State<_DutyWidgetCard> {
   Widget build(BuildContext context) => _WidgetCard(
     offer: HomeWidgetOffer(HomeWidgetKind.duty, size: _size),
     choice: AppSegmentedControl(
-      segments: const [
-        AppSegment(value: HomeWidgetSize.small, label: '다음 근무'),
-        AppSegment(value: HomeWidgetSize.medium, label: '2주'),
-        AppSegment(value: HomeWidgetSize.large, label: '한 달'),
+      segments: [
+        const AppSegment(value: HomeWidgetSize.small, label: '다음 근무'),
+        const AppSegment(value: HomeWidgetSize.medium, label: '2주'),
+        const AppSegment(value: HomeWidgetSize.large, label: '한 달'),
+        if (defaultTargetPlatform == TargetPlatform.iOS)
+          const AppSegment(value: HomeWidgetSize.lock, label: '잠금 화면'),
       ],
       selected: _size,
       onSelected: (size) => setState(() => _size = size),
     ),
-    below: _size == HomeWidgetSize.small
+    below: _size == HomeWidgetSize.small || _size == HomeWidgetSize.lock
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,10 +182,7 @@ class _DutyWidgetCardState extends State<_DutyWidgetCard> {
               _PaperSwitch(widget.service),
             ],
           ),
-    description: [
-      if (defaultTargetPlatform == TargetPlatform.iOS) '잠금 화면에도 놓을 수 있어요.',
-      '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
-    ].join(' '),
+    description: '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
     service: widget.service,
   );
 }
@@ -342,7 +341,9 @@ class _WidgetCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 Obx(
                   () => AppNormalButton(
-                    text: service.isInstalled(offer.kind)
+                    text: offer.isForLockScreen
+                        ? '잠금 화면에 놓는 법'
+                        : service.isInstalled(offer.kind)
                         ? '하나 더 추가하기'
                         : '홈 화면에 추가하기',
                     onTap: () => HomeWidgetOfferSheet.add(offer),

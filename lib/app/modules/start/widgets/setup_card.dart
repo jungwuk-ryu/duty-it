@@ -27,6 +27,7 @@ import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -209,7 +210,13 @@ class _SetupCardState extends State<SetupCard> {
         '보기',
       ),
       SetupStep.alarm => ('출근 알람 맞추기', '근무마다 일어날 시각이 달라요', '맞추기'),
-      SetupStep.widget => ('홈 화면에 놓기', '앱을 열지 않아도 다음 근무가 보여요', '고르기'),
+      SetupStep.widget => (
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? '홈·잠금 화면에 놓기'
+            : '홈 화면에 놓기',
+        '앱을 열지 않아도 다음 근무가 보여요',
+        '고르기',
+      ),
       SetupStep.appointments => ('약속도 같이 보기', '폰 캘린더를 이으면 근무 옆에 나와요', '잇기'),
       SetupStep.friends => ('친구 부르기', '같이 쉬는 날이 저절로 보여요', '부르기'),
     };
