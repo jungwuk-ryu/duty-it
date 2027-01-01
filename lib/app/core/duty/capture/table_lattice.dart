@@ -12,6 +12,16 @@ class _Edge {
 
   const _Edge.between(this._line, this._next, this._share) : _off = 0;
 
+  /// As far beyond [outermost], a line that was seen, as [other] is before it.
+  factory _Edge.beyond(_Edge outermost, _Edge other) {
+    final line = outermost._line;
+    final next = other._next;
+    if (next == null) return _Edge.between(line, other._line, -1);
+    return other._line == line
+        ? _Edge.between(line, next, -other._share)
+        : _Edge.between(line, other._line, other._share - 1);
+  }
+
   /// Where the photo ends, as far from the nearest line as [_off].
   const _Edge.beside(this._line, this._off) : _next = null, _share = 0;
 
@@ -34,10 +44,11 @@ class TableLattice {
 
   /// By [level] lines, and by [upright] ones that say how far from the left
   /// they are at each height, on a photo that is [height] high. Null where they
-  /// make up no month.
+  /// make up no month, nor what the edges of a photo left of one.
   static TableLattice? fit(
     List<TableLine> level,
     List<TableLine> upright, {
+    required int width,
     required int height,
   }) {
     if (upright.length < _leastColumns || level.length < 3) return null;
@@ -48,8 +59,9 @@ class TableLattice {
             line.right + TableLine.step >= busiest)
           line,
     ], busiest);
-    final columns = _evenlySpaced(across, busiest);
-    if (columns == null) return null;
+    final seen = _evenlySpaced(across, busiest);
+    if (seen == null) return null;
+    final columns = _withSides(seen, busiest, width);
 
     double middleOf(double Function(TableLine line) value) => medianOf([
       for (final column in columns)
@@ -117,8 +129,23 @@ class TableLattice {
     ];
   }
 
-  /// A month has at least 28 of them. Some may not have been seen.
-  static const _leastColumns = 22;
+  /// [columns], and those the edge of the photo cuts through, where most of
+  /// them is on it. Their other line is beyond that.
+  static List<_Edge> _withSides(List<_Edge> columns, double height, int width) {
+    final [first, second, ...] = columns;
+    final (last, before) = (columns.last, columns[columns.length - 2]);
+    bool isCut(double rest, double gap) => rest > gap * .6 && rest < gap * 1.03;
+    return [
+      if (isCut(first.at(height), second.at(height) - first.at(height)))
+        _Edge.beyond(first, second),
+      ...columns,
+      if (isCut(width - last.at(height), last.at(height) - before.at(height)))
+        _Edge.beyond(last, before),
+    ];
+  }
+
+  /// A photo may show a third of a month and nothing else of it.
+  static const _leastColumns = 10;
 
   final List<_Edge> _columns;
   final List<_Edge> _rows;
@@ -147,19 +174,51 @@ class TableLattice {
     return row;
   }
 
+  /// Whether there is anything before [column] on the photo: some other column,
+  /// or as much as a day takes.
+  bool hasRoomBefore(int column) =>
+      _columns[column].at(_rows[_rows.length ~/ 2].at(0)) > gap * .6;
+
   /// Whether the whole cell in [column] and [row] is on [photo].
   bool shows(CaptureImage photo, {required int column, required int row}) {
+    for (final (x, y) in _cornersOf(column, row)) {
+      if (x < 0 || y < 0 || x > photo.width || y > photo.height) return false;
+    }
+    return true;
+  }
+
+  /// How much of the cell in [column] and [row] is on [photo], from the left to
+  /// the right of it. Null where nothing is, or a part is missing above or
+  /// below.
+  ({double from, double to})? partOn(
+    CaptureImage photo, {
+    required int column,
+    required int row,
+  }) {
+    final [(ax, ay), (cx, cy), (bx, by), (dx, dy)] = _cornersOf(column, row);
+    final slack = (cy - ay) * .12;
+    if (math.min(ay, by) < -slack || math.max(cy, dy) > photo.height + slack) {
+      return null;
+    }
+    var (from, to) = (0.0, 1.0);
+    for (final (left, right) in [(ax, bx), (cx, dx)]) {
+      from = math.max(from, -left / (right - left));
+      to = math.min(to, (photo.width - left) / (right - left));
+    }
+    return from < to ? (from: from, to: to) : null;
+  }
+
+  /// Both on the left side of the cell in [column] and [row], then those on the
+  /// right.
+  List<(double, double)> _cornersOf(int column, int row) {
     // Beyond the last column it would be as wide as that.
     double Function(double y) edge(int column) => column < _columns.length
         ? _columns[column].at
         : (y) => _columns.last.at(y) * 2 - _columns[_columns.length - 2].at(y);
-    for (final side in [edge(column), edge(column + 1)]) {
-      for (final line in [_rows[row], _rows[row + 1]]) {
-        final (x, y) = _corner(side, line.at);
-        if (x < 0 || y < 0 || x > photo.width || y > photo.height) return false;
-      }
-    }
-    return true;
+    return [
+      for (final side in [edge(column), edge(column + 1)])
+        for (final line in [_rows[row], _rows[row + 1]]) _corner(side, line.at),
+    ];
   }
 
   /// The height at which most of [lines] are.

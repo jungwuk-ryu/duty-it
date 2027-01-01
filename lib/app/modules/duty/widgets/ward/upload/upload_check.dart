@@ -129,6 +129,11 @@ class _UploadCheckState extends State<UploadCheck> {
         controller: _scroll,
         sections: [
           ...above,
+          if (hidden.isEmpty && draft.cutCells > 0)
+            RecordNote(
+              '사진에서 잘린 ${draft.cutCells}칸은 비워 둬요. 칸을 눌러 채워도 돼요.',
+              top: 0,
+            ),
           if (hidden.isNotEmpty)
             RecordNote(
               '사진에 안 나온 '
@@ -259,6 +264,7 @@ class _UploadCheckState extends State<UploadCheck> {
         '사진은 ${asked.month}월이 아니라 ${month.month}월 근무표예요.',
       if (isKnown)
         '지금 올라와 있는 ${month.month}월 근무표를 이걸로 바꿔요. '
+            '${_controller.draft!.hiddenDays.isEmpty ? '' : '사진에 안 나온 날은 비게 돼요. '}'
             '각자 직접 고친 날은 그대로 남아요.',
     ];
     return lines.isEmpty ? null : RecordNote(lines.join(' '), top: 0);
@@ -382,9 +388,9 @@ class _CellCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final duty = _draft.dutyAt(cell);
     return DayToSettle(
-      origin: cell.day > _draft.table.shown
-          ? const DutyTile(null, size: 48)
-          : RosterPiece(controller, cell: cell),
+      origin: _draft.isShown(cell)
+          ? RosterPiece(controller, cell: cell)
+          : const DutyTile(null, size: 48),
       title:
           '${_draft.nameOf(cell.row)}님 '
           '${DutyWords.dateWithWeekday(_dateOf(month, cell.day))}',
@@ -404,7 +410,7 @@ class _CellCard extends StatelessWidget {
   /// Why it is as it is.
   String get _reason {
     if (_draft.isCorrected(cell)) return '직접 골랐어요';
-    if (cell.day > _draft.table.shown) return '사진에 안 나온 날이에요';
+    if (!_draft.isShown(cell)) return '사진에 안 나온 날이에요';
     switch (_draft.doubtAt(cell)) {
       case CellDoubt.unclear:
         final guess = controller.roster.types[_draft.guessAt(cell)];

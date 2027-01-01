@@ -85,7 +85,13 @@ class CaptureMark {
 
 /// What a day says.
 class CaptureDay {
-  const CaptureDay(this.cell, {this.mark, this.box, this.isUnsure = false});
+  const CaptureDay(
+    this.cell, {
+    this.mark,
+    this.box,
+    this.isUnsure = false,
+    this.isHidden = false,
+  });
 
   final CaptureCell cell;
 
@@ -96,6 +102,9 @@ class CaptureDay {
   /// Whether the mark is only like the others of its kind, or, without one,
   /// whether something else is where it would be.
   final bool isUnsure;
+
+  /// Whether the picture does not show it at all.
+  final bool isHidden;
 }
 
 /// The marks of a month, the most common first, and which day has which.

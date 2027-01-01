@@ -221,8 +221,8 @@ void main() {
       (cell.top, cell.bottom),
       (table.rows[3].box.top, table.rows[3].box.bottom),
     );
-    expect(table.names.width, table.namesWidth);
-    expect(table.names.height, table.picture.height);
+    expect(table.names!.width, table.namesWidth);
+    expect(table.names!.height, table.picture.height);
   });
 
   test('keeps what is left of names the edge of the photo cuts off', () async {
@@ -239,6 +239,137 @@ void main() {
     // Three days wide are the numbers, and before them the rest of the names.
     expect(table.namesWidth / table.dayWidth, closeTo(4.6, .7));
     expect(table.rows, hasLength(12));
+  });
+
+  group('on a photo that cuts off some of the month', () {
+    /// What [table] read in each row, a cross for a day it does not show.
+    List<String> rowsOf(WardTable table) => [
+      for (final row in table.rows)
+        [
+          for (final (index, entry) in table.entriesOf(row).indexed)
+            if (!table.shows(row, table.firstDay + index))
+              'x'
+            else if (entry == null)
+              '.'
+            else if (entry.isUnsure)
+              '?'
+            else
+              table.signs[entry.sign].guess?.meaning.typeId ?? '?',
+        ].join(),
+    ];
+
+    for (final look in RosterLook.values) {
+      test('reads the days that are left on a ${look.name}', () async {
+        final rows = ward(31);
+        for (final seen in [(from: 7.3, to: 22.0), (from: 4.1, to: 31.8)]) {
+          final table = (await read(
+            DrawnRoster(2027, 1, rows, look: look, seen: seen),
+          ))!;
+          expect(table.firstDay, closeTo(seen.from, 1), reason: '$seen');
+          expect(table.days.last, closeTo(seen.to - 1, 1), reason: '$seen');
+          // Neither the names are there nor the end of the month.
+          expect(table.names, isNull);
+          expect(table.months, contains(DateTime.utc(2027)));
+          expect(table.months, everyElement(_beginsOn(DateTime.friday)));
+          for (final (index, read) in rowsOf(table).indexed) {
+            final all = rows[index].substring(
+              table.firstDay - 1,
+              table.days.last,
+            );
+            for (var i = 0; i < all.length; i++) {
+              expect(
+                read[i],
+                anyOf(all[i], 'x'),
+                reason: '$seen, row $index, day ${table.firstDay + i}',
+              );
+            }
+            expect(
+              'x'.allMatches(read).length,
+              lessThan(3),
+              reason: '$seen, row $index',
+            );
+          }
+        }
+      });
+    }
+
+    test('keeps the names where it is the end that is missing', () async {
+      final rows = ward(31);
+      final table = (await read(
+        DrawnRoster(
+          2027,
+          1,
+          rows,
+          look: RosterLook.capture,
+          title: '2027년 1월 근무표',
+          seen: (from: -3.0, to: 21.0),
+        ),
+      ))!;
+      expect((table.firstDay, table.days.last), (1, 20));
+      expect(table.names, isNotNull);
+      expect(table.length, 31);
+      expect(rowsOf(table), [for (final row in rows) row.substring(0, 20)]);
+    });
+
+    test('lays the row out where its days belong', () async {
+      final rows = ward(31);
+      final table = (await read(
+        DrawnRoster(
+          2027,
+          1,
+          rows,
+          look: RosterLook.capture,
+          seen: (from: 7.0, to: 22.0),
+        ),
+      ))!;
+      final (:reading, picture: _) = table.monthOf(table.rows[3]);
+      expect(
+        [
+          for (final day in reading.days)
+            if (day.isHidden) day.cell.day,
+        ],
+        [
+          for (var day = 1; day <= 31; day++)
+            if (day < 7 || day > 21) day,
+        ],
+      );
+      expect(asRead(reading).substring(6, 21), rows[3].substring(6, 21));
+      expect(unsureIn(reading), isEmpty);
+      for (final mark in reading.marks) {
+        expect(mark.days, everyElement(inInclusiveRange(7, 21)));
+      }
+      final box = table.cellOf(table.rows[3], 7);
+      expect(box.left, table.namesWidth);
+    });
+
+    test('leaves the month open, whatever its length', () async {
+      // The 1st of February 2026 was a Sunday, and so was that of March.
+      final table = (await read(
+        DrawnRoster(
+          2026,
+          2,
+          ward(28),
+          look: RosterLook.capture,
+          seen: (from: 7.0, to: 22.0),
+        ),
+      ))!;
+      expect(table.isMonthWritten, isFalse);
+      expect(
+        table.months,
+        containsAll([DateTime.utc(2026, 2), DateTime.utc(2026, 3)]),
+      );
+      expect(table.length, 31);
+    });
+  });
+
+  test('reads the rows of a second team under its own dates', () async {
+    final rows = ward(31);
+    final table = (await read(
+      DrawnRoster(2027, 1, rows, title: '2027년 1월', teams: 2),
+    ))!;
+    expect([
+      for (final row in table.rows) asRead(table.monthOf(row).reading),
+    ], rows);
   });
 
   test('knows days off in small letters, a slash or another colour', () async {

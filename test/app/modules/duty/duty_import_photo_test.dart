@@ -42,6 +42,9 @@ void main() {
   late final WardTable untitled;
   late final WardTable alone;
 
+  /// A photo that ends before the month does on either side.
+  late final WardTable cut;
+
   setUpAll(() async {
     await DrawnCalendar.loadFont();
     final service = CaptureService(fonts: [FontFamily.pretendard]);
@@ -62,6 +65,15 @@ void main() {
         rows.first,
         for (var row = 1; row < 12; row++) '.' * 31,
       ], title: '2027년 1월 근무표'),
+    );
+    cut = await read(
+      DrawnRoster(
+        2027,
+        1,
+        rows,
+        look: RosterLook.capture,
+        seen: (from: 7, to: 22),
+      ),
     );
   });
 
@@ -282,6 +294,41 @@ void main() {
     await tester.tap(button('31칸 옮기기'));
     await tester.pumpAndSettle();
     expect(duty.dutyOn('2027-01-01'), 'O');
+  });
+
+  testWidgets('leaves the days alone that the photo does not show', (
+    tester,
+  ) async {
+    await open(tester, tables: [cut]);
+    duty.store.setDuties({DateTime.utc(2027, 1, 3): 'N'});
+    await read(tester);
+    expect(row(2), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^2번째 줄, 7일 ')), findsOneWidget);
+    await choose(tester, 2);
+    expect(opened(tester), rows[1].substring(6, 21));
+    await tester.tap(button('이 줄로 계속하기'));
+    await tester.pumpAndSettle();
+    await tapDown(tester, choice('2027년 1월'));
+    expect(
+      findText('사진에 안 나온 1–6, 22–31일은 그대로 둬요. 칸을 눌러 채워도 돼요.'),
+      findsOneWidget,
+    );
+    expect(cell('1월 22일 \\(금\\), 사진에 안 나온 날'), findsOneWidget);
+
+    // Whoever knows better fills one in.
+    await tapDown(tester, cell('1월 22일 \\(금\\)'));
+    expect(findText('사진에 안 나온 날이에요'), findsOneWidget);
+    await tester.tap(choice('이브닝').last);
+    await tester.pumpAndSettle();
+    await tester.tap(button('16칸 옮기기'));
+    await tester.pumpAndSettle();
+    expect(
+      [
+        for (var day = 1; day <= 31; day++)
+          duty.dutyOn('2027-01-${'$day'.padLeft(2, '0')}') ?? '.',
+      ].join(),
+      '..N...${rows[1].substring(6, 21)}E.........',
+    );
   });
 
   testWidgets('does not ask whose row it is where there is one', (

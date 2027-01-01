@@ -84,7 +84,7 @@ class _Day extends StatelessWidget {
       selected: isSelected,
       label: [
         DutyWords.dateWithWeekday(date),
-        type?.name ?? '근무 없음',
+        type?.name ?? (_isHidden ? '사진에 안 나온 날' : '근무 없음'),
         if (isOpen) '확인 필요',
         if (before != null) '지금은 ${before.name}',
       ].join(', '),
@@ -131,7 +131,12 @@ class _Day extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(height: 30 * scale, child: _original),
+                          SizedBox(
+                            height: 30 * scale,
+                            child: _isHidden
+                                ? ColoredBox(color: colors.surface)
+                                : _original,
+                          ),
                           SizedBox(
                             height: 26 * scale,
                             child: _Read(type, isOpen: isOpen, scale: scale),
@@ -156,6 +161,9 @@ class _Day extends StatelessWidget {
   }
 
   static const _radius = 9.0;
+
+  /// Whether the picture ends before this day.
+  bool get _isHidden => compare.month.reading!.days[day - 1].isHidden;
 
   /// The mark of the day, or its whole cell where there is none.
   Widget get _original {

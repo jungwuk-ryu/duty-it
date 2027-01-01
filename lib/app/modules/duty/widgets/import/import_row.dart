@@ -76,8 +76,12 @@ class ImportRow extends StatelessWidget {
   /// Names are not read, so a row is told by its place and its first days.
   String _nameOf(WardTable table, int row) => [
     '${row + 1}번째 줄',
-    for (final (index, type) in _daysOf(table, row).take(5).indexed)
-      '${index + 1}일 ${type?.name ?? '빈칸'}',
+    ...[
+      for (final (index, type) in _daysOf(table, row).indexed)
+        if (table.firstDay + index case final day
+            when table.shows(table.rows[row], day))
+          '$day일 ${type?.name ?? '빈칸'}',
+    ].take(5),
   ].join(', ');
 }
 
@@ -129,7 +133,7 @@ class _Table extends StatelessWidget {
           spacing: 6,
           children: [
             _Dates(
-              count: table.shown,
+              days: table.days,
               start: table.namesWidth * scale,
               width: table.dayWidth * scale,
             ),
@@ -154,7 +158,19 @@ class _Table extends StatelessWidget {
                           read: row != chosen
                               ? null
                               : _Read(
-                                  days: daysOf(row),
+                                  days: [
+                                    for (final (index, type) in daysOf(
+                                      row,
+                                    ).indexed)
+                                      (
+                                        day: table.days[index],
+                                        type: type,
+                                        isShown: table.shows(
+                                          table.rows[row],
+                                          table.days[index],
+                                        ),
+                                      ),
+                                  ],
                                   start: table.namesWidth * scale,
                                   width: table.dayWidth * scale,
                                 ),
@@ -268,11 +284,14 @@ class _Row extends StatelessWidget {
   }
 }
 
+/// A day of a row, and what was read there if the photo shows it.
+typedef _ReadDay = ({int day, DutyType? type, bool isShown});
+
 /// What was read on each day of a row, under the day it was read from.
 class _Read extends StatelessWidget {
   const _Read({required this.days, required this.start, required this.width});
 
-  final List<DutyType?> days;
+  final List<_ReadDay> days;
   final double start;
   final double width;
 
@@ -294,29 +313,33 @@ class _Read extends StatelessWidget {
             children: [
               SizedBox(
                 width: start,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    '읽은 결과',
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    textScaler: TextScaler.noScaling,
-                    style: style,
-                  ),
-                ),
+                // Names beyond the edge of the photo leave no room for it.
+                child: start < 40
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          '읽은 결과',
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          textScaler: TextScaler.noScaling,
+                          style: style,
+                        ),
+                      ),
               ),
-              for (final (index, type) in days.indexed)
+              for (final (:day, :type, :isShown) in days)
                 SizedBox(
                   width: width,
                   child: Column(
                     spacing: 3,
                     children: [
                       Text(
-                        '${index + 1}',
+                        '$day',
                         textScaler: TextScaler.noScaling,
                         style: style,
                       ),
-                      DutyTile(type, size: math.min(36, width - 5)),
+                      if (isShown)
+                        DutyTile(type, size: math.min(36, width - 5)),
                     ],
                   ),
                 ),
@@ -350,9 +373,9 @@ class _PartPainter extends CustomPainter {
 
 /// The days over their columns.
 class _Dates extends StatelessWidget {
-  const _Dates({required this.count, required this.start, required this.width});
+  const _Dates({required this.days, required this.start, required this.width});
 
-  final int count;
+  final List<int> days;
   final double start;
   final double width;
 
@@ -362,7 +385,7 @@ class _Dates extends StatelessWidget {
       padding: EdgeInsets.only(left: start),
       child: Row(
         children: [
-          for (var day = 1; day <= count; day++)
+          for (final day in days)
             SizedBox(
               width: width,
               child: Text(

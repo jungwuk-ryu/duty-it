@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
+import 'package:duty_it/app/core/duty/capture/capture_months.dart';
 import 'package:duty_it/app/core/duty/capture/table_names.dart';
 import 'package:duty_it/app/core/duty/capture/ward_table.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
@@ -108,6 +109,11 @@ class WardDraft {
   CaptureBox nameBoxOf(int row) {
     final CaptureBox(:top, :bottom, :height) = table.rows[row].box;
     final (:left, :right) = _column ?? (left: 0, right: table.namesWidth);
+    // Without any on the photo somebody is known by their first duties.
+    if (right == 0) {
+      final wide = (table.dayWidth * _knownBy).round();
+      return CaptureBox(0, top, math.min(table.picture.width, wide), bottom);
+    }
     final margin = height ~/ 4;
     return CaptureBox(
       math.max(0, left - margin),
@@ -116,6 +122,8 @@ class WardDraft {
       bottom,
     );
   }
+
+  static const _knownBy = 4;
 
   late final _names = List.filled(table.rows.length, '');
   final _doubtful = <int>{};
@@ -172,13 +180,12 @@ class WardDraft {
       sign.count = 0;
     }
     for (final row in people) {
-      for (final (index, entry) in _entries[row].indexed) {
-        if (entry == null) continue;
+      for (final MapEntry(key: day, value: entry) in _entries[row].entries) {
         final sign = _signs[entry.sign]..count += 1;
         final distance = entry.distance + (entry.isUnsure ? 1 : 0);
         if (nearest[sign] case final least? when distance >= least) continue;
         nearest[sign] = distance;
-        sign._sample = (row: row, day: index + 1);
+        sign._sample = (row: row, day: day);
       }
     }
     signs = [...nearest.keys]..sort((a, b) => b.count.compareTo(a.count));
@@ -212,14 +219,41 @@ class WardDraft {
 
   // ---------- The days ----------
 
-  int get length => table.length;
+  /// How many the month has. A photo that does not show its end may be of a
+  /// longer one as well.
+  int get length => switch (month) {
+    final month? => daysOf(month),
+    null => table.length,
+  };
 
   /// The days beyond the edge of the photo.
-  List<int> get hiddenDays => [
-    for (var day = table.shown + 1; day <= length; day++) day,
-  ];
+  List<int> get hiddenDays {
+    final shown = table.days;
+    return [
+      for (var day = 1; day <= length; day++)
+        if (!shown.contains(day)) day,
+    ];
+  }
 
-  late final _entries = [for (final row in table.rows) table.entriesOf(row)];
+  /// Whether the photo shows what is in [cell].
+  bool isShown(RosterCell cell) => table.shows(table.rows[cell.row], cell.day);
+
+  /// How many cells the edge of the photo cuts off besides the [hiddenDays]. It
+  /// does so where the photo was taken at an angle.
+  int get cutCells => [
+    for (final row in people)
+      for (final day in table.days)
+        if (!isShown((row: row, day: day))) day,
+  ].length;
+
+  /// What is written on each day of a row. There is none for an empty one.
+  late final _entries = <Map<int, TableEntry>>[
+    for (final row in table.rows)
+      {
+        for (final (index, entry) in table.entriesOf(row).indexed)
+          table.firstDay + index: ?entry,
+      },
+  ];
 
   /// What cells were set to by hand. Null is one left empty.
   final _corrections = <RosterCell, String?>{};
@@ -227,8 +261,7 @@ class WardDraft {
   /// The duty days off get.
   final String? _off;
 
-  TableEntry? _entryAt(RosterCell cell) =>
-      _entries[cell.row].elementAtOrNull(cell.day - 1);
+  TableEntry? _entryAt(RosterCell cell) => _entries[cell.row][cell.day];
 
   WardSign? signAt(RosterCell cell) => switch (_entryAt(cell)) {
     final entry? => _signs[entry.sign],
@@ -253,7 +286,7 @@ class WardDraft {
 
   /// Whether nothing in [cell] stands for a duty.
   bool _isBare(RosterCell cell) {
-    if (cell.day > table.shown) return false;
+    if (!isShown(cell)) return false;
     final sign = signAt(cell);
     return sign == null || sign.answer == const SignAnswer.none();
   }
@@ -261,7 +294,7 @@ class WardDraft {
   int _bareIn(int row) => (_bare ??= [
     for (var row = 0; row < table.rows.length; row++)
       [
-        for (var day = 1; day <= table.shown; day++)
+        for (final day in table.days)
           if (_isBare((row: row, day: day))) day,
       ].length,
   ])[row];
@@ -297,7 +330,7 @@ class WardDraft {
 
   /// Why somebody should look at [cell]. Null for one that is clear.
   CellDoubt? doubtAt(RosterCell cell) {
-    if (isCorrected(cell) || cell.day > table.shown) return null;
+    if (isCorrected(cell) || !isShown(cell)) return null;
     if (_entryAt(cell)?.isUnsure ?? false) return CellDoubt.unclear;
     if (_isBare(cell)) {
       return !fillsRest && _isNearlyFull(cell.row) ? CellDoubt.bare : null;
@@ -308,7 +341,7 @@ class WardDraft {
   /// The cells somebody should look at, one person after the other.
   List<RosterCell> get open => [
     for (final row in people)
-      for (var day = 1; day <= table.shown; day++)
+      for (final day in table.days)
         if (doubtAt((row: row, day: day)) != null) (row: row, day: day),
   ];
 

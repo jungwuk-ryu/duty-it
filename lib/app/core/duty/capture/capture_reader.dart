@@ -327,7 +327,8 @@ class CaptureReading {
   /// The part of the picture that is the calendar.
   final CaptureBox area;
 
-  /// How many days the month has.
+  /// How many days the month has, or the longest of [months] where the picture
+  /// does not show its end.
   final int length;
 
   /// The months it may be, by their first days, the likeliest first.

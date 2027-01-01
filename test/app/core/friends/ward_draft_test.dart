@@ -268,6 +268,53 @@ void main() {
     expect(draft.dutyAt((row: 2, day: 9)), isNull);
   });
 
+  test('keeps what is on a photo where it belongs in the month', () async {
+    final table = await read(
+      DrawnRoster(
+        2027,
+        1,
+        _rows,
+        look: RosterLook.capture,
+        seen: (from: 7.0, to: 22.0),
+      ),
+    );
+    final draft = draftOf(table, names: const []);
+    expect(draft.month, _january);
+    expect(draft.hiddenDays, [
+      for (var day = 1; day <= 31; day++)
+        if (day < 7 || day > 21) day,
+    ]);
+    for (final (row, duties) in _rows.indexed) {
+      // Nobody's name is on it, so they are known by their first duties.
+      expect(draft.nameBoxOf(row).width, greaterThan(table.dayWidth * 3));
+      draft.rename(row, _names[row]);
+      expect(
+        dutiesOf(draft, row),
+        '${'.' * 6}${duties.substring(6, 21)}${'.' * 10}',
+        reason: _names[row],
+      );
+    }
+    expect(draft.open, isEmpty);
+  });
+
+  test('opens no cell that is beyond the edge in some rows alone', () async {
+    final table = await read(
+      DrawnRoster(2027, 1, _rows, seen: (from: 4.2, to: 24.0)),
+    );
+    final draft = draftOf(table);
+    final cells = [
+      for (final row in draft.people)
+        for (final day in table.days)
+          if (!draft.isShown((row: row, day: day))) (row: row, day: day),
+    ];
+    expect(cells, isNotEmpty);
+    expect(draft.cutCells, cells.length);
+    for (final cell in cells) {
+      expect(draft.dutyAt(cell), isNull);
+      expect(draft.doubtAt(cell), isNull);
+    }
+  });
+
   group('the month', () {
     test('is the one that is written, whatever was asked for', () {
       final draft = draftOf(titled, asked: DateTime.utc(2026, 12));

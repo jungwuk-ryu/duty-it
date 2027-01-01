@@ -88,6 +88,38 @@ class TableWriting {
     );
   }
 
+  /// The same where the edge of a photo may cut off some of [cell]: only what
+  /// is [from] one share of its width up [to] another is there. Null where
+  /// nobody can tell what was written in it.
+  static ({TableWriting? read})? inPart(
+    CaptureImage image,
+    CaptureBox cell, {
+    required double from,
+    required double to,
+    bool onTiles = false,
+  }) {
+    if (from < .05 && to > .95) {
+      return (read: inCell(image, cell, onTiles: onTiles));
+    }
+    if (to - from < .6) return null;
+    final rest = CaptureBox(
+      cell.left + (cell.width * from).ceil(),
+      cell.top,
+      cell.left + (cell.width * to).floor(),
+      cell.bottom,
+    );
+    final read = inCell(image, rest, onTiles: onTiles);
+    if (read == null) return to - from < .85 ? null : (read: null);
+    // All of it is there only if it stands in the middle, as in any cell.
+    final CaptureBox(:left, :right) = read.box;
+    final isWhole =
+        !read.isCrossed &&
+        left > rest.left + _edge &&
+        right < rest.right - _edge &&
+        (left + right - cell.left - cell.right).abs() < cell.width * .24;
+    return isWhole ? (read: read) : null;
+  }
+
   static TableWriting _read(
     CaptureImage image,
     CaptureBox box,

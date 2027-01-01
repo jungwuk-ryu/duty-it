@@ -210,7 +210,8 @@ class WardUploadController extends GetxController with PictureAsking {
   /// Whose rows are whose, as far as this phone can read that.
   Future<TableNames> _namesOn(WardTable table) async {
     try {
-      final texts = await _texts.read(table.names);
+      final names = table.names;
+      final texts = names == null ? null : await _texts.read(names);
       if (texts == null) return TableNames.none;
       return TableNames.of(
         texts,

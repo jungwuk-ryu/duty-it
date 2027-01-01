@@ -20,7 +20,7 @@ import 'package:duty_it/app/core/duty/capture/table_writing.dart';
 
 /// The row of one person in the roster of a ward.
 class WardRow {
-  const WardRow(this.index, this.box, this._cells);
+  const WardRow(this.index, this.box, this._cells, this._hidden);
 
   /// Which row of the table it is.
   final int index;
@@ -28,12 +28,16 @@ class WardRow {
   /// Where it is on [WardTable.picture].
   final CaptureBox box;
 
-  /// What is written on each day. Null for nothing.
+  /// What is written on each day from [WardTable.firstDay] on. Null for
+  /// nothing.
   final List<TableCell?> _cells;
+
+  /// Which of them the edge of the photo cuts off.
+  final Set<int> _hidden;
 }
 
-/// A day of a row: whether something is written on it, and what that stands for
-/// where nobody has to be asked.
+/// A day of a row: whether something is written on it, as far as the photo
+/// shows, and what that stands for where nobody has to be asked.
 typedef RowDay = ({bool isWritten, CaptureMeaning? meaning});
 
 /// The month of one row, with a picture of nothing but that.
@@ -77,7 +81,7 @@ class WardTable {
   /// How much of it the names take.
   final int namesWidth;
 
-  /// How much of it each day takes.
+  /// How much of it each of the [days] takes.
   double get dayWidth => (picture.width - namesWidth) / shown;
 
   /// Those with something in them.
@@ -94,9 +98,23 @@ class WardTable {
   /// Whether that can be told for sure.
   final bool isMonthWritten;
 
-  /// How many days the month has, and how many of them are on the photo.
+  /// How many days the month has, or the longest of [months].
   final int length;
+
+  /// How many of them are on the photo.
   final int shown;
+
+  /// The first of those.
+  int get firstDay => _header.firstDay;
+
+  /// The days on the photo. In some rows it may cut off a few of them.
+  List<int> get days => [for (var i = 0; i < shown; i++) firstDay + i];
+
+  /// Whether the photo shows what [row] has on [day].
+  bool shows(WardRow row, int day) =>
+      day >= firstDay &&
+      day < firstDay + shown &&
+      !row._hidden.contains(day - firstDay);
 
   /// How wide a photo has to be to be read.
   static const photoWidth = 2000;
@@ -123,6 +141,9 @@ class WardTable {
     required DateTime now,
   }) {
     WardTable? best;
+    // One that has all of a month is taken before one that has some of it.
+    double scoreOf(WardTable table) =>
+        table._header.score - (table._header.isWhole ? 0 : .3);
     // Most are ruled, but one on a screen may have tiles instead. And a phone
     // that lay flat over the paper may have taken it from the side.
     for (final (quarters, onTiles) in [
@@ -146,10 +167,14 @@ class WardTable {
         now: now,
         onTiles: onTiles,
       );
-      if (table == null) continue;
+      if (table != null && (best == null || scoreOf(table) > scoreOf(best))) {
+        best = table;
+      }
+      if (best == null) continue;
       // Numbers that stand on their heads still look a little like dates.
-      if (table._header.score >= _upright) return table;
-      if (table._header.score > (best?._header.score ?? 0)) best = table;
+      if (best._header.score >= _upright && (best._header.isWhole || onTiles)) {
+        break;
+      }
     }
     return best;
   }
@@ -184,39 +209,72 @@ class WardTable {
 
     final (:months, :isSure) = _monthsOf(photo, lattice, header, glyphs, now);
     if (months.isEmpty) return null;
-    final length = daysOf(months.first);
-    final shown = math.min(length, lattice.columns - header.firstColumn);
+    // Where the last days are missing, it may be of any length.
+    final length = isSure
+        ? daysOf(months.first)
+        : months.map(daysOf).reduce(math.max);
+    final TableHeader(:firstColumn, :firstRow, :firstDay) = header;
+    final shown = math.min(
+      length - firstDay + 1,
+      lattice.columns - firstColumn,
+    );
     final flat = lattice.flatten(
       photo,
-      from: header.firstColumn,
-      to: header.firstColumn + shown,
-      top: header.firstRow,
+      from: firstColumn,
+      to: firstColumn + shown,
+      top: firstRow,
       bottom: lattice.rows,
       unit: _unit,
-      beside: true,
+      // With the first days the names are cut off as well.
+      beside: firstDay == 1 && lattice.hasRoomBefore(firstColumn),
     );
     final rows = <WardRow>[];
     for (var row = 0; row + 1 < flat.rows.length; row++) {
+      final hidden = <int>{};
       final cells = [
         for (var day = 0; day < shown; day++)
-          switch (TableWriting.inCell(
-            flat.image,
-            flat.cell(day, row),
-            onTiles: onTiles,
-          )) {
-            final writing? => TableCell(row, day, writing),
-            null => null,
-          },
+          () {
+            final box = flat.cell(day, row);
+            final part = lattice.partOn(
+              photo,
+              column: firstColumn + day,
+              row: firstRow + row,
+            );
+            final writing = part == null
+                ? null
+                : TableWriting.inPart(
+                    flat.image,
+                    box,
+                    from: part.from,
+                    to: part.to,
+                    onTiles: onTiles,
+                  );
+            if (writing == null) {
+              hidden.add(day);
+              return null;
+            }
+            final read = writing.read;
+            return read == null ? null : TableCell(row, day, read);
+          }(),
       ];
       if (cells.nonNulls.length < _leastWritten) continue;
+      // A second team may have the dates over its own rows once more.
+      if (header.isRepeatedBy([
+        for (final cell in cells) cell?.writing.shape,
+      ], glyphs)) {
+        continue;
+      }
       rows.add(
         WardRow(
-          header.firstRow + row,
+          firstRow + row,
           CaptureBox(0, flat.rows[row], flat.image.width, flat.rows[row + 1]),
           cells,
+          hidden,
         ),
       );
     }
+    if (!onTiles) _clean(rows);
+    rows.removeWhere((row) => row._cells.nonNulls.length < _leastWritten);
     if (rows.isEmpty) return null;
 
     final marks = TableMarks.of([
@@ -241,8 +299,6 @@ class WardTable {
         rows.removeWhere((row) => tiled(row) < .2);
       }
     }
-    if (!onTiles) _clean(rows);
-    rows.removeWhere((row) => row._cells.nonNulls.length < _leastWritten);
     if (rows.isEmpty) return null;
     final (places, signs) = _named(
       marks.marks,
@@ -304,6 +360,7 @@ class WardTable {
     return TableLattice.fit(
       TableLine.find(luma, width, height),
       TableLine.find(turned, height, width),
+      width: width,
       height: height,
     );
   }
@@ -318,14 +375,15 @@ class WardTable {
     CaptureGlyphs glyphs,
     DateTime now,
   ) {
-    final TableHeader(:row, :firstColumn, :length, firstWeekday: weekday) =
-        header;
+    final TableHeader(:row, :firstColumn, :firstDay, :lastDay) = header;
+    final weekday = header.firstWeekday;
     // The last days may be beyond the edge of the photo, or their lines were
     // not seen.
+    final next = firstColumn + lastDay - firstDay + 1;
     final isCut =
-        length < 31 &&
-        (firstColumn + length >= lattice.columns ||
-            !lattice.shows(photo, column: firstColumn + length, row: row));
+        lastDay < 31 &&
+        (next >= lattice.columns ||
+            !lattice.shows(photo, column: next, row: row));
     List<DateTime> monthsFor(CaptureTitle title, {bool isAnyWeekday = false}) =>
         likelyMonths(
           title,
@@ -335,8 +393,9 @@ class WardTable {
             final isOther = weekday != null && first.weekday % 7 != weekday;
             if (isOther && !isAnyWeekday) return null;
             final days = daysOf(first);
-            if (days == length) return 0;
-            return isCut && days > length ? -.5 : -2;
+            // Every month has those that are left.
+            if (days == lastDay || lastDay < 28) return 0;
+            return isCut && days > lastDay ? -.5 : -2;
           },
         );
     final current = now.year * 12 + now.month - 1;
@@ -363,15 +422,11 @@ class WardTable {
       return (months: _asLong(months), isSure: true);
     }
     final months = monthsFor(const CaptureTitle());
-    return (
-      months: _asLong(
-        // Rather that day of the week was misread than that it is so old.
-        months.any(isRecent)
-            ? months
-            : monthsFor(const CaptureTitle(), isAnyWeekday: true),
-      ),
-      isSure: false,
-    );
+    // Rather that day of the week was misread than that it is so old.
+    final likely = months.any(isRecent)
+        ? months
+        : monthsFor(const CaptureTitle(), isAnyWeekday: true);
+    return (months: lastDay < 28 ? likely : _asLong(likely), isSure: false);
   }
 
   /// Hardly anybody brings in a roster that is older than this, by months.
@@ -472,8 +527,7 @@ class WardTable {
 
   // ---------- All rows ----------
 
-  /// What is written on each day of [row] that is on the photo. Null for
-  /// nothing.
+  /// What is written on each of the [days] of [row]. Null for nothing.
   List<TableEntry?> entriesOf(WardRow row) => [
     for (final cell in row._cells)
       if (cell == null)
@@ -488,17 +542,19 @@ class WardTable {
 
   /// Where [day] of [row] is on the [picture].
   CaptureBox cellOf(WardRow row, int day) => CaptureBox(
-    (namesWidth + (day - 1) * dayWidth).round(),
+    (namesWidth + (day - firstDay) * dayWidth).round(),
     row.box.top,
-    (namesWidth + day * dayWidth).round(),
+    (namesWidth + (day - firstDay + 1) * dayWidth).round(),
     row.box.bottom,
   );
 
-  /// Nothing but what stands beside the days, to look for names in.
-  CaptureImage get names =>
-      picture.cut(CaptureBox(0, 0, namesWidth, picture.height));
+  /// Nothing but what stands beside the days, to look for names in. Null where
+  /// that is not on the photo.
+  CaptureImage? get names => namesWidth == 0
+      ? null
+      : picture.cut(CaptureBox(0, 0, namesWidth, picture.height));
 
-  /// The days of [row] in short, to know it by.
+  /// The [days] of [row] in short, to know it by.
   List<RowDay> previewOf(WardRow row) => [
     for (final cell in row._cells)
       (
@@ -534,16 +590,24 @@ class WardTable {
       unit: unit,
     );
     page
-      ..drawDates(strip(_header.row, _Page.dateUnit))
-      ..drawDuties(strip(row.index, _Page.dutyUnit(wide)));
+      ..drawDates(strip(_header.row, _Page.dateUnit), from: firstDay)
+      ..drawDuties(
+        strip(row.index, _Page.dutyUnit(wide)),
+        from: firstDay,
+        hidden: row._hidden,
+      );
 
     // The marks of this row, the most common first.
     final daysOf = <int, List<int>>{};
     for (final (day, cell) in row._cells.indexed) {
-      if (cell != null) (daysOf[_marks[cell.mark]!] ??= []).add(day + 1);
+      if (cell != null) {
+        (daysOf[_marks[cell.mark]!] ??= []).add(firstDay + day);
+      }
     }
     final used = sortedBy(daysOf.keys, (mark) => -daysOf[mark]!.length);
-    bool isClear(int day) => !_isUnsure(row._cells[day - 1]!);
+    TableCell? cellOn(int day) =>
+        day < firstDay ? null : row._cells.elementAtOrNull(day - firstDay);
+    bool isClear(int day) => !_isUnsure(cellOn(day)!);
     return (
       reading: CaptureReading(
         area: page.area,
@@ -554,14 +618,13 @@ class WardTable {
           for (var day = 1; day <= length; day++)
             CaptureDay(
               CaptureCell(day, page.cellOf(day), baseline: 0),
-              mark: switch (row._cells.elementAtOrNull(day - 1)) {
+              mark: switch (cellOn(day)) {
                 final cell? => used.indexOf(_marks[cell.mark]!),
                 null => null,
               },
               box: page.dutyOf(day),
-              // Nobody knows about a day that is not on the photo.
-              isUnsure:
-                  day > shown || row._cells[day - 1] != null && !isClear(day),
+              isHidden: !shows(row, day),
+              isUnsure: cellOn(day) != null && !isClear(day),
             ),
         ],
         marks: [
@@ -572,7 +635,7 @@ class WardTable {
               // one that looks most like the others.
               final sample = sortedBy(
                 days,
-                (day) => row._cells[day - 1]!.distance + (isClear(day) ? 0 : 1),
+                (day) => cellOn(day)!.distance + (isClear(day) ? 0 : 1),
               ).first;
               return CaptureMark(
                 days: days,
@@ -646,12 +709,13 @@ class _Page {
     );
   }
 
-  void drawDates(FlatTable strip) {
-    for (var day = 1; day < strip.columns.length; day++) {
-      final cell = cellOf(day);
+  /// Those of [strip], whose first column is the day [from].
+  void drawDates(FlatTable strip, {required int from}) {
+    for (var i = 0; i + 1 < strip.columns.length; i++) {
+      final cell = cellOf(from + i);
       _draw(
         strip,
-        day,
+        i,
         CaptureBox(
           cell.left,
           cell.top + _gap ~/ 2,
@@ -662,16 +726,20 @@ class _Page {
     }
   }
 
-  void drawDuties(FlatTable strip) {
-    for (var day = 1; day < strip.columns.length; day++) {
-      _draw(strip, day, dutyOf(day));
+  void drawDuties(
+    FlatTable strip, {
+    required int from,
+    required Set<int> hidden,
+  }) {
+    for (var i = 0; i + 1 < strip.columns.length; i++) {
+      if (!hidden.contains(i)) _draw(strip, i, dutyOf(from + i));
     }
   }
 
-  /// Puts the cell of [day] in the middle of [box], without the lines around
+  /// Puts the cell in [column] in the middle of [box], without the lines around
   /// it.
-  void _draw(FlatTable strip, int day, CaptureBox box) {
-    final cell = strip.cell(day - 1, 0);
+  void _draw(FlatTable strip, int column, CaptureBox box) {
+    final cell = strip.cell(column, 0);
     const line = 2;
     final w = math.min(cell.width - line * 2, box.width);
     final h = math.min(cell.height - line * 2, box.height);

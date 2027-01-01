@@ -52,6 +52,7 @@ class TableTiles {
     TableLattice? fit(List<double> level) => TableLattice.fit(
       [for (final row in level) TableLine.level(row, length: width)],
       [for (final edge in upright) TableLine.level(edge, length: height)],
+      width: width,
       height: height,
     );
 

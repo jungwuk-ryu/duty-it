@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/duty/capture/capture_image.dart';
 import 'package:duty_it/app/core/duty/capture/capture_names.dart';
 import 'package:duty_it/app/core/duty/capture/capture_reader.dart';
@@ -79,11 +81,27 @@ class ImportMonth {
     );
   }();
 
-  bool _covers(int day) => day >= _span.$1 && day <= _span.$2;
+  bool _covers(int day) =>
+      day >= _span.$1 && day <= _span.$2 && !hiddenDays.contains(day);
+
+  /// The days the picture does not show, if that is more than a few: those are
+  /// looked at one by one.
+  List<int> get hiddenDays {
+    final hidden = _hidden;
+    return hidden.length > DutyImport._few ? hidden : const [];
+  }
+
+  List<int> get _hidden => [
+    if (reading case CaptureReading(:final days))
+      for (var day = 1; day <= length; day++)
+        if (days[day - 1].isHidden) day,
+  ];
 
   /// Whether the sign on [day] was hard to read, or not the only one.
-  bool isUnsure(int day) =>
-      reading?.days[day - 1].isUnsure ?? _notes!.unclear.contains(dateOf(day));
+  bool isUnsure(int day) => switch (reading?.days[day - 1]) {
+    final read? => read.isUnsure || read.isHidden,
+    null => _notes!.unclear.contains(dateOf(day)),
+  };
 
   /// What is written on [day] and stands for a duty, in the phone's calendar.
   List<String> titlesOn(int day) => _notes?.titlesOn(dateOf(day)) ?? const [];
@@ -97,7 +115,11 @@ class ImportMonth {
   /// Whether days that have another duty already keep it.
   bool keepsRoster = false;
 
-  int get length => reading?.length ?? DutyRoster.daysIn(month);
+  /// How many days it has. A picture that does not show its end may be of a
+  /// longer one as well.
+  int get length =>
+      math.min(DutyRoster.daysIn(month), reading?.length ?? _longest);
+  static const _longest = 31;
 
   DateTime dateOf(int day) => DateTime.utc(month.year, month.month, day);
 

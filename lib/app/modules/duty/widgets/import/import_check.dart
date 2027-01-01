@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_day.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
@@ -17,6 +18,7 @@ import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/kept_in_sight.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -191,6 +193,14 @@ class _ImportCheckState extends State<ImportCheck> {
         controller: _scroll,
         sections: [
           ...above,
+          if (month.hiddenDays case final hidden
+              when hidden.isNotEmpty && month.isMonthSure)
+            RecordNote(
+              '사진에 안 나온 '
+              '${DutyWords.dayList(hidden.map(month.dateOf))}은 '
+              '그대로 둬요. 칸을 눌러 채워도 돼요.',
+              top: 0,
+            ),
           if (import.canFillRest(month))
             SettingsCard(
               child: SettingsToggleTile(
