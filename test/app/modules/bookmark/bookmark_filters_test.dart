@@ -26,6 +26,7 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/widgets/filter_switch.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +77,7 @@ class _Main extends GetxController implements MainViewController {
 class _Api extends ApiClient {
   /// The server cannot be reached.
   bool isDown = false;
+  int jobRequests = 0;
 
   @override
   void onInit() {}
@@ -124,6 +126,7 @@ class _Api extends ApiClient {
     NearbyOrigin? origin,
     int? radiusKm,
   }) async {
+    jobRequests++;
     if (isDown) return RequestFail(null);
     return RequestSuccess(
       JobPostingsResponse(
@@ -285,20 +288,34 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('postings are kept to the shifts that are on', (tester) async {
+  testWidgets('the shifts the job list is kept to hide no bookmark', (
+    tester,
+  ) async {
+    const shifts = {ShiftTime.day, ShiftTime.evening};
+    jobs.updateFilter(const JobFilter(shifts: shifts));
     await show(tester, BookmarkContentTab.job);
-    const note = '근무 시간을 알 수 있는 공고만 보여드렸어요.';
-    expect(findText('숲속의원'), findsOneWidget);
-    expect(find.text(note), findsNothing);
-
-    await tester.tap(find.bySemanticsLabel('나이트 근무 공고'));
-    await tester.pumpAndSettle();
-    expect(jobs.filter.allowsShift(ShiftTime.night), isFalse);
     expect(findText('별빛병원'), findsOneWidget);
-    expect(findText('숲속의원'), findsNothing);
-    expect(find.text(note), findsOneWidget);
-    // The switches say so already.
+    // It does not tell its shifts.
+    expect(findText('숲속의원'), findsOneWidget);
+    expect(find.byType(FilterSwitch), findsNothing);
     expect(chips(tester), isEmpty);
+
+    // Nor is anything asked for again once others are picked there.
+    final asked = server.jobRequests;
+    jobs.updateFilter(const JobFilter(shifts: {ShiftTime.night}));
+    await tester.pumpAndSettle();
+    expect(server.jobRequests, asked);
+    jobs.updateFilter(
+      const JobFilter(shifts: shifts, workRegions: {WorkRegion.jeju}),
+    );
+    await tester.pumpAndSettle();
+    expect(server.jobRequests, asked + 1);
+
+    // What is let go of here are the conditions that show here.
+    await tester.tap(find.text('조건 모두 지우기'));
+    await tester.pumpAndSettle();
+    expect(jobs.filter, const JobFilter(shifts: shifts));
+    expect(findText('숲속의원'), findsOneWidget);
   });
 
   testWidgets('conditions that leave none are let go of in one tap', (

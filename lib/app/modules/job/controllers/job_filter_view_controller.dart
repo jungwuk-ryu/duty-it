@@ -74,7 +74,8 @@ class JobFilterViewController extends GetxController {
     if (_givenArguments ?? Get.arguments case final JobFilterScope scope) {
       _scope = scope;
     }
-    _filterRx.value = _scope.opened ?? service.filter;
+    final saved = _scope.opened ?? service.filter;
+    _filterRx.value = isBookmarks ? saved.forBookmarks : saved;
     if (_scope.distance case JobFilterDistance(nearby: true, :final radiusKm)) {
       _radiusKm.value = radiusKm;
     }
@@ -100,6 +101,9 @@ class JobFilterViewController extends GetxController {
       filter.copyWith(showClosed: true) != const JobFilter();
 
   bool get isBookmarks => _scope.isBookmarks;
+
+  /// Whether the list is kept to the shifts someone would work.
+  bool get offersShifts => !isBookmarks;
 
   /// Whether the list holds every posting until a condition is set.
   bool get opensFromEverything =>
@@ -204,6 +208,10 @@ class JobFilterViewController extends GetxController {
   }
 
   void apply() {
+    final filter = offersShifts
+        ? this.filter
+        // The job list stays kept to the shifts picked there.
+        : this.filter.copyWith(shifts: service.filter.shifts);
     service.updateFilter(filter);
     final distance = _scope.distance;
     AppUtils.back(

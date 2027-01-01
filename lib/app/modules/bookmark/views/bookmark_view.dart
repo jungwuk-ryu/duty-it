@@ -11,8 +11,7 @@ import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart';
-import 'package:duty_it/app/modules/job/widgets/list/job_list_end_note.dart';
-import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
@@ -126,9 +125,6 @@ class BookmarkView extends GetView<BookmarkViewController> {
             const _NewPageProgressIndicator(),
         noItemsFoundIndicatorBuilder: (_) =>
             _NoBookmarkItems(tab: controller.selectedTab),
-        noMoreItemsIndicatorBuilder: (_) => Obx(
-          () => JobListEndNote(filter: Get.find<JobFilterService>().filter),
-        ),
         firstPageErrorIndicatorBuilder: (_) => _LoadError(
           title: '북마크한 채용공고를 불러오지 못했어요',
           onRetry: () => controller.fetchNextJobPage(clearPage: true),
@@ -203,7 +199,7 @@ class _NoBookmarkItems extends GetView<BookmarkViewController> {
     final isEvents = tab == BookmarkContentTab.event;
     final isNarrowed = isEvents
         ? Get.find<SearchFilterService>().hasFilterChanges()
-        : Get.find<JobFilterService>().hasFilterChanges();
+        : controller.jobFilter != const JobFilter();
     if (isNarrowed) {
       return EmptyStateMessage(
         icon: Icons.search_off_rounded,

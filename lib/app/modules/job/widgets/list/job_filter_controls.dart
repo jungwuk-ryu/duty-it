@@ -19,6 +19,7 @@ class JobFilterControls extends StatelessWidget {
     required this.sort,
     required this.sorts,
     required this.onSort,
+    this.offersShifts = true,
   });
 
   final JobFilter filter;
@@ -30,24 +31,28 @@ class JobFilterControls extends StatelessWidget {
   final List<JobSortingType> sorts;
   final ValueChanged<JobSortingType> onSort;
 
+  /// Whether the shifts can be left out here.
+  final bool offersShifts;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       AdaptiveFilterRow(
         children: [
-          for (final shift in ShiftTime.values)
-            FilterSwitch(
-              label: shift.label,
-              spoken: '${shift.label} 근무 공고',
-              isOn: filter.allowsShift(shift),
-              leading: JobShiftBox(
-                shift: shift,
-                isFilled: filter.allowsShift(shift),
-                size: 20,
+          if (offersShifts)
+            for (final shift in ShiftTime.values)
+              FilterSwitch(
+                label: shift.label,
+                spoken: '${shift.label} 근무 공고',
+                isOn: filter.allowsShift(shift),
+                leading: JobShiftBox(
+                  shift: shift,
+                  isFilled: filter.allowsShift(shift),
+                  size: 20,
+                ),
+                onTap: () => onChanged(filter.togglingShift(shift)),
               ),
-              onTap: () => onChanged(filter.togglingShift(shift)),
-            ),
           SortMenu(selected: sort, options: sorts, onSelected: onSort),
         ],
       ),
