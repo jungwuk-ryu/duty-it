@@ -162,11 +162,20 @@ class StripDuty extends StatelessWidget {
 
 /// A day's number over its weekday, with today marked.
 class StripDate extends StatelessWidget {
-  const StripDate(this.day, {super.key, required this.today, this.size = 15});
+  const StripDate(
+    this.day, {
+    super.key,
+    required this.today,
+    this.size = 15,
+    this.hasMonth = false,
+  });
 
   final DateTime day;
   final DateTime today;
   final double size;
+
+  /// Whether to say the month beside the day of the week.
+  final bool hasMonth;
 
   static Color inkOf(BuildContext context, DateTime day) {
     final duty = DutyColors.of(context);
@@ -216,11 +225,14 @@ class StripDate extends StatelessWidget {
           ),
         ),
         Text(
-          AppUtils.weekDay2Text(day.weekday),
+          [
+            if (hasMonth) '${day.month}월',
+            AppUtils.weekDay2Text(day.weekday),
+          ].join(' '),
           textScaler: scaler,
           style: TextStyle(
             color: ink == context.colors.text ? context.colors.muted : ink,
-            fontSize: size * .76,
+            fontSize: size * (hasMonth ? .7 : .76),
             fontWeight: FontWeight.w600,
             height: 1.45,
           ),
