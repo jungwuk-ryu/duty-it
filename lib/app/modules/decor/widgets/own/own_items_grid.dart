@@ -13,7 +13,8 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
@@ -50,7 +51,7 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
 
   /// Where the held one is, where the finger has it, and the finger itself on
   /// the screen.
-  Offset _at = Offset.zero;
+  final _at = ValueNotifier(Offset.zero);
   Offset _grip = Offset.zero;
   Offset _finger = Offset.zero;
 
@@ -60,7 +61,17 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
   /// Those that are on their way out.
   final _leaving = <OwnItem, Rect>{};
 
-  late _Places _places;
+  /// Those that were here before. Any other comes in.
+  Set<String>? _known;
+
+  _Places? _laidOut;
+  _Places get _places => _laidOut!;
+
+  /// What the grid scrolls in, and which rows of it are built: those in sight
+  /// and some beside them.
+  ScrollPosition? _page;
+  (int first, int last)? _rows;
+  static const _margin = 2;
 
   @override
   void initState() {
@@ -71,10 +82,46 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final page = Scrollable.maybeOf(context)?.position;
+    if (page == _page) return;
+    _page?.removeListener(_look);
+    _page = page?..addListener(_look);
+  }
+
+  @override
   void dispose() {
+    _page?.removeListener(_look);
     _scroller?.stopAutoScroll();
     _recognizer?.dispose();
+    _at.dispose();
     super.dispose();
+  }
+
+  /// The rows there are from where the page is scrolled to on.
+  (int, int) get _rowsInSight {
+    final page = _page;
+    final box = context.findRenderObject();
+    final above =
+        page != null && page.hasPixels && box is RenderBox && box.hasSize
+        ? page.pixels -
+              RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset
+        : 0.0;
+    // No tray is as high as the screen.
+    final below = above + MediaQuery.sizeOf(context).height;
+    return (_places.rowAt(above) - _margin, _places.rowAt(below) + _margin);
+  }
+
+  void _look() {
+    if (!mounted || _laidOut == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _look());
+      return;
+    }
+    final rows = _rowsInSight;
+    if (rows != _rows) setState(() => _rows = rows);
   }
 
   /// In the order they are in, or are about to be.
@@ -128,7 +175,7 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
       _order = [for (final each in items) each.id];
       _finger = finger;
       _grip = box.globalToLocal(finger) - place;
-      _at = place;
+      _at.value = place;
     });
     return _Hold(onMove: _carry, onEnd: _drop);
   }
@@ -140,22 +187,22 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
     _finger = finger;
     final at = box.globalToLocal(finger) - _grip;
     final order = _order!;
-    setState(() {
-      _at = Offset(
-        at.dx.clamp(0, math.max(0, _places.width - _places.cell.width)),
-        at.dy.clamp(0, math.max(0, _places.height - _places.cell.height)),
-      );
-      final next = math.min(
-        _places.itemAt(_at + _places.cell.center(Offset.zero)),
-        order.length - 1,
-      );
-      if (next != order.indexOf(held)) {
-        HapticFeedback.selectionClick();
+    _at.value = Offset(
+      at.dx.clamp(0, math.max(0, _places.width - _places.cell.width)),
+      at.dy.clamp(0, math.max(0, _places.height - _places.cell.height)),
+    );
+    final next = math.min(
+      _places.itemAt(_at.value + _places.cell.center(Offset.zero)),
+      order.length - 1,
+    );
+    if (next != order.indexOf(held)) {
+      HapticFeedback.selectionClick();
+      setState(() {
         order
           ..remove(held)
           ..insert(next, held);
-      }
-    });
+      });
+    }
     _scroller?.startAutoScrollIfNecessary(
       Rect.fromCenter(center: finger, width: 56, height: 56),
     );
@@ -216,6 +263,8 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
     final items = _items;
     final free = FreePlace.countBeside(items.length);
     final motion = DuoMotion.durationOf(context);
+    final known = _known;
+    _known = {for (final item in items) item.id};
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -225,7 +274,8 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
         child: LayoutBuilder(
           builder: (context, room) {
             final count = 1 + items.length + free;
-            final places = _places = _Places(
+            final before = _laidOut;
+            final places = _laidOut = _Places(
               width: room.maxWidth,
               // So that a few of them and the way to another make two rows.
               columns: math.max(
@@ -235,18 +285,32 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
               count: count,
             );
             Widget at(int place, Key key, Widget child, {bool isHeld = false}) {
-              final rect = isHeld
-                  ? _at & places.cell
-                  : _isLaidOut
-                  ? places.of(place)
-                  : _Places.inRow(place);
-              return AnimatedPositioned.fromRect(
+              final rect = _isLaidOut ? places.of(place) : _Places.inRow(place);
+              return ListenableBuilder(
                 key: key,
-                rect: rect,
-                duration: isHeld || !_isLaidOut ? Duration.zero : motion,
-                curve: Curves.easeOutCubic,
+                // The others stay as they are while it is carried about.
+                listenable: isHeld ? _at : kAlwaysCompleteAnimation,
                 child: child,
+                builder: (context, child) => AnimatedPositioned.fromRect(
+                  rect: isHeld ? _at.value & places.cell : rect,
+                  duration: isHeld || !_isLaidOut ? Duration.zero : motion,
+                  curve: Curves.easeOutCubic,
+                  child: child!,
+                ),
               );
+            }
+
+            if (before == null) {
+              // It opens at its top.
+              final below = MediaQuery.sizeOf(context).height;
+              _rows = (0, places.rowAt(below) + _margin);
+            } else if (before.cell != places.cell) {
+              SchedulerBinding.instance.addPostFrameCallback((_) => _look());
+            }
+            final (first, last) = _rows!;
+            bool isBuilt(int index) {
+              final row = (index + 1) ~/ places.columns;
+              return row >= first && row <= last;
             }
 
             Widget cell(int index) {
@@ -259,7 +323,10 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
                 _Cell(
                   item,
                   // It grows into its place when it comes back.
-                  comesIn: _isLaidOut && motion > Duration.zero,
+                  comesIn:
+                      known != null &&
+                      !known.contains(item.id) &&
+                      motion > Duration.zero,
                   isHeld: isHeld,
                   isOnlyHere: _decor.book.isOnlyHere(item),
                   place: '${items.length}개 중 ${index + 1}번째',
@@ -305,7 +372,7 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
                       ),
                     ),
                   for (var i = 0; i < items.length; i++)
-                    if (i != held) cell(i),
+                    if (i != held && isBuilt(i)) cell(i),
                   // Over all others.
                   if (held >= 0) cell(held),
                 ],
@@ -357,6 +424,9 @@ class _Places {
     final rows = (count / columns).ceil();
     return rows * (cell.height + _gap) - _gap;
   }
+
+  /// The row at [dy] from the top, which may be none of them.
+  int rowAt(double dy) => (dy / (cell.height + _gap)).floor();
 
   Rect of(int place) =>
       Offset(

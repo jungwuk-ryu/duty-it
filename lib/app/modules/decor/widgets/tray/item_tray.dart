@@ -65,23 +65,32 @@ class ItemTray extends StatelessWidget {
       for (final pack in DecorPack.values)
         if (pack != DecorPack.own || offersOwn) pack,
     ];
-    Widget cells(DecorPack pack, List<DecorItem> items) => TrayChoices(
-      key: ValueKey(pack),
-      label: pack.label,
-      perRow: 6,
-      children: [
-        // Beside the calendar it is in sight already.
-        if (pack == DecorPack.own || offersOwn && !TraySpread.of(context))
-          MakeItemCell(
-            counts: pack == DecorPack.own,
-            onTap: () => unawaited(makeItemForCalendar()),
-          ),
-        for (final item in items) _pick(decor, item),
-        if (pack == DecorPack.own)
-          for (var i = 0; i < FreePlace.countBeside(items.length); i++)
-            const FreePlace(),
-      ],
-    );
+    Widget cells(DecorPack pack, List<DecorItem> items) {
+      // Beside the calendar it is in sight already.
+      final leadsOn =
+          pack == DecorPack.own || offersOwn && !TraySpread.of(context);
+      final at = items.indexWhere(decor.isPicked);
+      return TrayChoices(
+        key: ValueKey(pack),
+        label: pack.label,
+        perRow: 6,
+        // There may be a great many of one's own.
+        cell: pack == DecorPack.own ? TrayCell.usual : null,
+        chosen: at < 0 ? null : at + (leadsOn ? 1 : 0),
+        children: [
+          if (leadsOn)
+            MakeItemCell(
+              counts: pack == DecorPack.own,
+              onTap: () => unawaited(makeItemForCalendar()),
+            ),
+          for (final item in items) _pick(decor, item),
+          if (pack == DecorPack.own)
+            for (var i = 0; i < FreePlace.countBeside(items.length); i++)
+              const FreePlace(),
+        ],
+      );
+    }
+
     return TrayPage(
       head: ChoiceRow(
         margin: trayMargin,
@@ -256,7 +265,7 @@ Widget _pick(DecorController decor, DecorItem item) {
     child: ItemCell(
       item,
       pose: pose,
-      isOn: item == (decor.waiting ?? decor.item),
+      isOn: decor.isPicked(item),
       onTap: () => decor.putItem(item),
     ),
   );

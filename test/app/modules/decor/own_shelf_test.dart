@@ -488,6 +488,55 @@ void main() {
     expect(names(duty).take(3), ['5', '1', '2']);
   });
 
+  testWidgets('a hundred of them are built only where they are in sight', (
+    tester,
+  ) async {
+    final (:duty, :ids) = await open(
+      tester,
+      items: [for (var i = 100; i > 0; i--) '$i'],
+      plus: PlusLine()..answers[PlusLine.minePath] = PlusLine.paying,
+    );
+    duty.decorBook.putItem(day(21), ids.first);
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 스티커')));
+    // The one on the day is far down the row, which goes there by itself.
+    final cells = inTray(find.byType(TrayCell));
+    final picked = find.byWidgetPredicate(
+      (widget) => widget is TrayCell && widget.isOn,
+    );
+    expect(picked, findsOneWidget);
+    expect(
+      tester.getRect(find.byType(DecorTray)).overlaps(tester.getRect(picked)),
+      isTrue,
+    );
+    expect(cells.evaluate().length, lessThan(20));
+    await tap(tester, cells.at(cells.evaluate().length ~/ 2 - 2));
+    expect(picked, findsOneWidget);
+
+    await tap(tester, inTray(find.text('관리')));
+    expect(inGrid(find.text('100/100')), findsOneWidget);
+    expect(removes('1'), findsOneWidget);
+    expect(removes('100'), findsNothing);
+    final built = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          (widget.properties.label?.endsWith(' 지우기') ?? false),
+    );
+    expect(inGrid(built).evaluate().length, lessThan(60));
+
+    // All of them are there to be scrolled to.
+    final page = Scrollable.of(tester.element(find.byType(OwnItemsGrid)))
+        .position;
+    page.jumpTo(page.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(removes('1'), findsNothing);
+    expect(inGrid(built).evaluate().length, lessThan(60));
+    await tap(tester, removes('100'));
+    expect(names(duty), hasLength(99));
+    expect(names(duty), isNot(contains('100')));
+  });
+
   testWidgets('another tool, or a day, leaves them', (tester) async {
     final (:duty, ids: _) = await sort(tester, items: ['보리']);
     expect(inTray(find.text('계정에 보관해요')), findsOneWidget);

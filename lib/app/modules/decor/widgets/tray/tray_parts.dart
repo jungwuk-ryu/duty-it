@@ -80,11 +80,17 @@ class TrayChoices extends StatelessWidget {
     super.key,
     required this.label,
     this.perRow,
+    this.cell,
+    this.chosen,
     required this.children,
   });
 
   /// What they are, for a screen reader.
   final String label;
+
+  /// See [ChoiceRow].
+  final Size? cell;
+  final int? chosen;
 
   /// How many pictures stand side by side where they are laid out. Words are
   /// as wide as they are.
@@ -95,7 +101,13 @@ class TrayChoices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => !TraySpread.of(context)
-      ? ChoiceRow(margin: trayMargin, label: label, children: children)
+      ? ChoiceRow(
+          margin: trayMargin,
+          label: label,
+          cell: cell,
+          chosen: chosen,
+          children: children,
+        )
       : Semantics(
           container: true,
           explicitChildNodes: true,
@@ -148,6 +160,8 @@ class TrayCell extends StatelessWidget {
   final double width;
   final double height;
   final Widget child;
+
+  static const usual = Size.square(58);
 
   @override
   Widget build(BuildContext context) {

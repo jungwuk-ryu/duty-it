@@ -337,6 +337,9 @@ class DecorController extends GetxController {
   DecorItem? itemOn(DateTime day) => decor.itemOn(day);
   DecorItem? get item => itemOn(day);
 
+  /// Whether [item] is the one on the day, unless another waits for its own.
+  bool isPicked(DecorItem item) => item == (waiting ?? this.item);
+
   /// Puts [next] on the day, or on another one. The one that stands there
   /// already goes.
   void putItem(DecorItem next, {DateTime? on}) {
