@@ -4,6 +4,7 @@ import 'package:duty_it/app/modules/company/controllers/company_detail_controlle
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.dart';
+import 'package:duty_it/app/modules/plans/controllers/upcoming_events_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_detail_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_feed_controller.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_organization_controller.dart';
@@ -22,6 +23,12 @@ abstract final class BookmarkSync {
     AssistantService.noteBookmark('event:$eventId', isBookmarked);
     if (Get.isRegistered<HomeViewController>()) {
       Get.find<HomeViewController>().applyEventBookmark(eventId, isBookmarked);
+    }
+    if (Get.isRegistered<UpcomingEventsController>()) {
+      Get.find<UpcomingEventsController>().applyEventBookmark(
+        eventId,
+        isBookmarked,
+      );
     }
     if (Get.isRegistered<BookmarkViewController>()) {
       Get.find<BookmarkViewController>().applyEventBookmark(

@@ -29,6 +29,7 @@ import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_chip.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/plans/widgets/clash_card.dart';
+import 'package:duty_it/app/modules/plans/widgets/events_on_days_off.dart';
 import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/modules/start/widgets/guide_starter.dart';
 import 'package:duty_it/app/modules/start/widgets/setup_card.dart';
@@ -583,6 +584,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         )
       else if (isCurrentIn && !DateUtils.isSameMonth(month, next))
         NextMonthCard(month: next, now: now),
+      EventsOnDaysOff(now: now),
     ];
   }
 }

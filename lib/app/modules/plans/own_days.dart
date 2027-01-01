@@ -85,6 +85,36 @@ abstract final class OwnDays {
     null => null,
   };
 
+  /// How [event] goes with their days off and those they asked for. Null where
+  /// it is on any other day, where something among the [others] is in its way,
+  /// or where it is too late for it.
+  static EventFit? dayOffFitOf(Event event, {OthersOn others = _unknown}) {
+    final store = _duties;
+    if (store == null || event.isClosed(now: _now().seoulInstant)) {
+      return null;
+    }
+    final roster = store.roster.value;
+    final fit = PlanFit(
+      now: _now(),
+      roster: roster,
+      timing: store.timing.value,
+      others: others,
+    );
+    final verdict = EventFit.of(event, fit);
+    if (verdict == null || (fit.otherOn(verdict.plan)?.isCareful ?? false)) {
+      return null;
+    }
+    return switch (verdict.kind) {
+      EventFitKind.wished => verdict,
+      // It may as well be before or after a shift.
+      EventFitKind.free
+          when verdict.plan.nights > 0 ||
+              (roster.typeOn(verdict.plan.day)?.isOff ?? false) =>
+        verdict,
+      _ => null,
+    };
+  }
+
   /// What all there is to know says of [event], for its own page. [others] are
   /// null until [besides] has found them.
   static EventFit? fullFitOf(Event event, OthersOn? others) => EventFit.of(

@@ -14,8 +14,14 @@ import 'package:duty_it/app/services/location/nearby_origin.dart';
 class FirstLists extends ApiClient {
   FirstLists({this.events = const [], this.jobs = const []});
 
-  final List<Event> events;
+  List<Event> events;
   final List<JobPosting> jobs;
+
+  /// The days events were asked for.
+  final asked = <({DateTime? from, DateTime? to})>[];
+
+  /// What the next answer waits for.
+  Future<void>? delay;
 
   /// The server cannot be reached.
   bool isDown = false;
@@ -40,18 +46,23 @@ class FirstLists extends ApiClient {
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
-  }) async => isDown
-      ? RequestFail(null)
-      : RequestSuccess(
-          EventsResponse(
-            events: events,
-            pageInfo: EventsPageInfo(
-              hasNext: false,
-              nextCursor: null,
-              pageSize: size,
+  }) async {
+    asked.add((from: eventDateFrom, to: eventDateTo));
+    final found = events;
+    await delay;
+    return isDown
+        ? RequestFail(null)
+        : RequestSuccess(
+            EventsResponse(
+              events: found,
+              pageInfo: EventsPageInfo(
+                hasNext: false,
+                nextCursor: null,
+                pageSize: size,
+              ),
             ),
-          ),
-        );
+          );
+  }
 
   @override
   Future<RequestResult<JobPostingsResponse>> getJobPostings({
