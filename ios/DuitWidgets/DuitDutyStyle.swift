@@ -115,14 +115,15 @@ struct DuitDutyLetter: View {
 /// How much is left until [to]. The system counts it down by itself, so it
 /// stays right without another timeline.
 struct DuitCountdown: View {
+  static let korean = Locale(identifier: "ko_KR")
+
   let to: Date
   /// When it is drawn: under two days it is told in hours, as in the app.
   let now: Date
 
-  var body: some View {
-    text.environment(\.locale, Locale(identifier: "ko_KR"))
-  }
+  var body: some View { text.environment(\.locale, Self.korean) }
 
+  /// For among other words, in a view whose locale is [korean].
   var text: Text {
     if #available(iOS 18.0, *) {
       var fields: Set<Date.ComponentsFormatStyle.Field> = [.hour, .minute]
@@ -136,6 +137,13 @@ struct DuitCountdown: View {
           sign: .never))
     }
     return Text(to, style: .relative)
+  }
+
+  /// For over the clock. The phone says it in its own language there, whatever
+  /// the view asks for, so it is in digits where that is not Korean.
+  var overClock: Text {
+    let isKorean = Locale.preferredLanguages.first?.hasPrefix("ko") ?? true
+    return isKorean ? text : Text(to, style: .timer)
   }
 }
 

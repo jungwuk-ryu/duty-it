@@ -584,8 +584,7 @@ private struct DuitDutyInline: View {
   var body: some View {
     Group {
       if let to = card.to {
-        Text("\(card.line) \(DuitCountdown(to: to, now: now).text)")
-          .environment(\.locale, Locale(identifier: "ko_KR"))
+        Text("\(card.line) \(DuitCountdown(to: to, now: now).overClock)")
       } else {
         Text(card.title)
       }
