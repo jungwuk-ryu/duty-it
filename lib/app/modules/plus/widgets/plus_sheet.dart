@@ -272,7 +272,7 @@ class _PlusSheetState extends State<PlusSheet> {
           pose: ItemPose.day,
           unit: 18 / DecorItem.coffee.shape(ItemPose.day).height,
         ),
-        label: '내 소품',
+        label: '내 스티커',
         number: isUse ? '$made' : '$itemSlots',
         unit: isUse ? ' / $itemSlots칸' : '칸',
         count: itemSlots,
@@ -285,8 +285,8 @@ class _PlusSheetState extends State<PlusSheet> {
             // Whoever has none yet may not know what they are.
             : '${made == 0 ? '사진으로 만들어요. ' : ''}무료는 ${free.itemSlots}칸',
         spoken: isUse
-            ? '내 소품 $itemSlots칸 중 $made칸 썼어요'
-            : '내 소품 $itemSlots칸, 무료는 ${free.itemSlots}칸',
+            ? '내 스티커 $itemSlots칸 중 $made칸 썼어요'
+            : '내 스티커 $itemSlots칸, 무료는 ${free.itemSlots}칸',
       ),
       PlusMeasure(
         mark: const AssistantFace(size: 16, motion: FaceMotion.still),
@@ -380,7 +380,7 @@ class _PlusSheetState extends State<PlusSheet> {
         _News(
           icon: Icons.pause_circle_outline_rounded,
           title: '결제 수단을 고치면 이어져요',
-          text: '$where에서 확인해 주세요. 만든 소품은 그대로 있어요',
+          text: '$where에서 확인해 주세요. 만든 스티커는 그대로 있어요',
         ),
         manage('결제 수단 확인하기', isMain: true),
       ),
@@ -407,7 +407,7 @@ class _PlusSheetState extends State<PlusSheet> {
       const SizedBox(height: 12),
       const MarkedLine(
         mark: IconTile(Icons.inventory_2_outlined),
-        title: '해지해도 만든 소품은 그대로예요',
+        title: '해지해도 만든 스티커는 그대로예요',
         text: '새로 만들 때만 칸을 비워요',
       ),
     ];

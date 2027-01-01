@@ -21,16 +21,16 @@ class OwnPhoto extends StatelessWidget {
 
   static const _promise =
       '사진은 이 기기 안에서만 다듬고 바로 잊어요. '
-      '계정에는 만든 소품만 올라가요';
+      '계정에는 만든 스티커만 올라가요';
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final problem = controller.problem.value;
     final slots = controller.slots;
     return QuestionPage(
-      title: '내 소품 만들기',
-      question: '내 물건을 달력에 놓아요',
-      note: '사진 한 장이면 소품이 돼요',
+      title: '내 스티커 만들기',
+      question: '내 물건을 달력에 붙여요',
+      note: '사진 한 장이면 스티커가 돼요',
       sectionGap: 20,
       sections: [
         if (problem != null)
@@ -39,9 +39,9 @@ class OwnPhoto extends StatelessWidget {
         ImportSteps([
           ('사진을 골라요', '컵, 인형, 반려동물처럼 잘 보이는 게 좋아요'),
           if (controller.canFind.value)
-            ('소품으로 만들 걸 톡 눌러요', '누른 것만 통째로 골라져요')
+            ('스티커로 만들 걸 톡 눌러요', '누른 것만 통째로 골라져요')
           else
-            ('소품으로 만들 걸 손가락으로 둘러요', '조금 넉넉하게 둘러도 물건에 맞춰 드려요'),
+            ('스티커로 만들 걸 손가락으로 둘러요', '조금 넉넉하게 둘러도 물건에 맞춰 드려요'),
           ('모습을 골라요', '말랑하게, 사진 그대로, 픽셀로 만들어 드려요'),
         ]),
         if (slots != null) OwnPlaces(items: controller.items, slots: slots),

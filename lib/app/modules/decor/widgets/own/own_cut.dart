@@ -39,8 +39,8 @@ class OwnCut extends StatelessWidget {
     final by = controller.by.value;
     final isWhole = controller.outlines.lastOrNull?.thing == null;
     return QuestionPage(
-      title: '내 소품 만들기',
-      question: '무엇을 소품으로 만들까요?',
+      title: '내 스티커 만들기',
+      question: '무엇을 스티커로 만들까요?',
       note: _hint,
       sectionGap: 16,
       sections: [

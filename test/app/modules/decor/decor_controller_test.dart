@@ -126,14 +126,14 @@ void main() {
     expect(put.tapes, isNotEmpty);
     expect(
       decor.headline().note,
-      '소품 ${put.items.length}개와 테이프 ${put.tapes.length}개를 놓았어요',
+      '스티커 ${put.items.length}개와 테이프 ${put.tapes.length}개를 붙였어요',
     );
     decor.putIdeas();
-    expect(decor.headline().note, '더 놓을 추천이 없어요');
+    expect(decor.headline().note, '더 붙일 추천이 없어요');
     // What came of it is said until something else is done.
     decor.choose(day(4));
     expect(decor.headline().note, '달력에서 날을 눌러 골라요');
-    expect(decor.headline(picksUp: true).note, '끌어서 날짜에 놓아요');
+    expect(decor.headline(picksUp: true).note, '끌어서 날짜에 붙여요');
     decor
       ..undo()
       ..undo();

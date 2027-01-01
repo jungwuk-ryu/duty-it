@@ -148,7 +148,7 @@ class PlusNow {
       PurchaseEnd.waiting => '결제 허락을 기다리고 있어요',
       PurchaseEnd.linked => '다른 듀잇 계정에서 쓰고 있어요',
       _ => _join([
-        '소품 ${plan.itemSlots}칸과 AI 하루 ${plan.dailyQuestions}번',
+        '스티커 ${plan.itemSlots}칸과 AI 하루 ${plan.dailyQuestions}번',
         perMonth,
       ]),
     },

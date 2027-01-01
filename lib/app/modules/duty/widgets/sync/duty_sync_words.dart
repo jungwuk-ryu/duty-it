@@ -126,7 +126,7 @@ abstract final class DutySyncWords {
       if (here.containsKey(DutyCollection.decorDays) ||
           here.containsKey(DutyCollection.decorMonths))
         '꾸민 달력',
-      if (here[DutyCollection.myItems] case final count?) '만든 소품 $count개',
+      if (here[DutyCollection.myItems] case final count?) '만든 스티커 $count개',
     ];
     if (all.length < 2) return all.firstOrNull;
     final last = all.removeLast();

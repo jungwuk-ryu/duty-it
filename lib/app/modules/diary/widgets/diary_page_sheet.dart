@@ -201,10 +201,10 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
           ),
         ),
         _Group(
-          title: '소품',
+          title: '스티커',
           child: ChoiceRow(
             key: ValueKey(('items', _at)),
-            label: '소품',
+            label: '스티커',
             margin: _margin,
             children: [
               for (final each in _items(own ?? const []))

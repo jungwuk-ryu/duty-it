@@ -66,7 +66,7 @@
           "introductoryOffer" : null,
           "localizations" : [
             {
-              "description" : "내 소품 칸과 듀잇 AI 질문을 더 써요",
+              "description" : "내 스티커 칸과 듀잇 AI 질문을 더 써요",
               "displayName" : "듀잇 플러스",
               "locale" : "ko"
             }

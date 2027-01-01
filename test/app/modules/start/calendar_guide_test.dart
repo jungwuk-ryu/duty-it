@@ -98,7 +98,7 @@ void main() {
 
     // The items, which stand on the day.
     await press(tester, '다음');
-    expect(find.text('소품도 놓아 보세요'), findsOneWidget);
+    expect(find.text('스티커도 붙여 보세요'), findsOneWidget);
     await tester.tap(find.byType(ItemCell).first);
     await tester.pumpAndSettle();
     expect(duty.decorBook.decor.value.items.keys, [duty.today]);
@@ -298,7 +298,7 @@ void main() {
     expect(tray, findsOneWidget);
     expect(find.byType(CalendarLine), findsNothing);
     await press(tester, '다음');
-    expect(find.text('소품도 놓아 보세요'), findsOneWidget);
+    expect(find.text('스티커도 붙여 보세요'), findsOneWidget);
     await press(tester, '완료');
     expect(tray, findsNothing);
     expect(duty.decor.isOn.value, isFalse);

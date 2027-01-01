@@ -143,7 +143,7 @@ class OwnItemController extends GetxController with PictureAsking {
 
   static const _papers =
       '화면이나 서류가 찍힌 사진 같아요. '
-      '환자 정보가 보일 수 있어서 소품으로 만들지 않아요';
+      '환자 정보가 보일 수 있어서 스티커로 만들지 않아요';
 
   Future<void> pick() async {
     final picked = await askForPictures(most: 1);
@@ -382,7 +382,7 @@ class OwnItemController extends GetxController with PictureAsking {
   final name = TextEditingController();
   String _suggested = '';
 
-  static const _failed = '여기선 소품을 만들지 못했어요. 다른 데를 골라주세요';
+  static const _failed = '여기선 스티커를 만들지 못했어요. 다른 데를 골라주세요';
 
   /// Goes on with what is chosen, and makes the item in every look.
   void takeCut() {

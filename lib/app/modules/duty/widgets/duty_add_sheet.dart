@@ -147,7 +147,7 @@ class DutyAddSheet extends StatelessWidget {
                 way(
                   const DecorIcon(DecorSign.item, size: 22),
                   '달력 꾸미기',
-                  '소품, 테이프, 손글씨로',
+                  '스티커, 테이프, 손글씨로',
                   () => _decorate(decor),
                 ),
               if (lastDuty != null)

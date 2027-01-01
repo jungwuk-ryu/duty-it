@@ -82,7 +82,7 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
     final isOffered = offered > items.length;
     return ConditionSheet(
       title: waiting == null
-          ? '내 소품'
+          ? '내 스티커'
           : tooMany == 0
           ? '이제 저장할 수 있어요'
           : '$slots칸이 다 찼어요',
@@ -119,7 +119,7 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
             onKeep: () => setState(() => _asked = null),
             onDelete: () => _delete(item),
           ),
-        if (items.isEmpty) const RecordNote('아직 만든 소품이 없어요', top: 0),
+        if (items.isEmpty) const RecordNote('아직 만든 스티커가 없어요', top: 0),
         if (isOffered) RecordNote('듀잇 플러스는 ${plus!.perMonth}이고 언제든 해지해요'),
         // One that is paid for and on its way is no longer offered.
         if (waiting == null || !isOffered && plus?.hold != null)
@@ -161,13 +161,13 @@ class _Row extends StatelessWidget {
     final (title, note) = isAsked
         ? (
             '‘$name’${KoreanParticle.object(name)} 지울까요?',
-            days == 0 ? '되돌릴 수 없어요' : '놓은 $days곳에서도 치워져요. 되돌릴 수 없어요',
+            days == 0 ? '되돌릴 수 없어요' : '붙인 $days곳에서도 떼어져요. 되돌릴 수 없어요',
           )
         : (
             name,
             [
               ?item.look?.label,
-              if (days > 0) '$days곳에 놓음',
+              if (days > 0) '$days곳에 붙임',
               if (isOnlyHere) '이 기기에만 있어요',
             ].join(' · '),
           );

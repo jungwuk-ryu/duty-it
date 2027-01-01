@@ -34,8 +34,8 @@ class OwnPlaces extends StatelessWidget {
           spacing: 11,
           children: [
             Text(
-              '내 소품 $count/$slots칸',
-              semanticsLabel: '내 소품 $slots칸 중 $count칸 썼어요',
+              '내 스티커 $count/$slots칸',
+              semanticsLabel: '내 스티커 $slots칸 중 $count칸 썼어요',
               style: TextStyle(
                 color: colors.text,
                 fontSize: 15,

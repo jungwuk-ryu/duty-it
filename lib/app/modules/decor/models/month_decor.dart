@@ -36,7 +36,7 @@ class MonthDecor {
   List<String> spokenOn(DateTime day) {
     if (!_contains(day)) return const [];
     return [
-      if (_decor.itemOn(day) case final item?) '${item.name} 놓음',
+      if (_decor.itemOn(day) case final item?) '${item.name} 붙임',
       if (_tapes[day] case final tape? when tape.text.isNotEmpty)
         '${tape.isMemo ? '메모' : '테이프'} ${tape.text}',
     ];

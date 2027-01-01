@@ -64,10 +64,10 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
   String get _label {
     if (!_controller.isSignedIn) return '로그인하고 저장하기';
     final slots = _controller.slots;
-    if (slots == null) return '내 소품에 저장';
+    if (slots == null) return '내 스티커에 저장';
     return _controller.isFull
         ? '저장하기 · $slots칸이 다 찼어요'
-        : '내 소품에 저장 · ${_controller.items.length + 1}/$slots칸';
+        : '내 스티커에 저장 · ${_controller.items.length + 1}/$slots칸';
   }
 
   @override
@@ -89,7 +89,7 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
     ];
     final isSignedIn = _controller.isSignedIn;
     return QuestionPage(
-      title: '내 소품 만들기',
+      title: '내 스티커 만들기',
       question: '어떤 모습으로 만들까요?',
       sectionGap: 20,
       sections: [
@@ -126,7 +126,7 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
           ),
         ),
         RecordNote(
-          '${isSignedIn ? '' : '소품은 계정에 보관해서 저장할 때 로그인이 필요해요. '}'
+          '${isSignedIn ? '' : '스티커는 계정에 보관해서 저장할 때 로그인이 필요해요. '}'
           '고른 사진은 이 기기 밖으로 나가지 않아요',
           top: 0,
         ),

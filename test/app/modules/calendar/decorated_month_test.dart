@@ -98,7 +98,7 @@ void main() {
       expect(onLayer(ItemPicture), findsOneWidget);
       expect(onLayer(TapeStrip), findsNWidgets(2));
       expect(find.byType(MonthTitleTape), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('12월 10일.*콩이 놓음')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('12월 10일.*콩이 붙임')), findsOneWidget);
       expect(
         find.bySemanticsLabel(RegExp('12월 7일.*테이프 나이트 3일')),
         findsOneWidget,

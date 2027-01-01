@@ -37,7 +37,7 @@ class _SignInFirstState extends State<SignInFirst>
       MarkedLine(
         mark: IconTile(Icons.devices_rounded),
         title: '폰을 바꿔도 그대로',
-        text: '내 소품과 대화를 계정에 이어 둬요',
+        text: '내 스티커와 대화를 계정에 이어 둬요',
       ),
       SizedBox(height: 14),
       MarkedLine(
@@ -49,7 +49,7 @@ class _SignInFirstState extends State<SignInFirst>
       MarkedLine(
         mark: IconTile(Icons.undo_rounded),
         title: '언제든 해지해요',
-        text: '해지해도 만든 소품은 그대로예요',
+        text: '해지해도 만든 스티커는 그대로예요',
       ),
       SizedBox(height: 8),
     ],

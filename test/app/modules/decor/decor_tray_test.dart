@@ -125,7 +125,7 @@ void main() {
       expect(items(tester), [DecorItem.kong, DecorItem.heart]);
       await tap(tester, find.byTooltip('다시 하기'));
       expect(items(tester), [DecorItem.kong, DecorItem.star]);
-      await tap(tester, inTray(find.text('치우기')));
+      await tap(tester, inTray(find.text('떼기')));
       expect(items(tester), [DecorItem.kong]);
     });
 

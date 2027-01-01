@@ -36,7 +36,7 @@ class PlusBox extends StatelessWidget {
           mark: const AssistantFace(size: 28, motion: FaceMotion.still),
           title: isThere
               ? '듀잇 플러스'
-              : '소품 ${now.plan.itemSlots}칸, AI 하루 ${now.plan.dailyQuestions}번',
+              : '스티커 ${now.plan.itemSlots}칸, AI 하루 ${now.plan.dailyQuestions}번',
           text: isThere ? now.line : '듀잇 플러스 · ${now.perMonth}',
           button: TextButton(
             onPressed: () => unawaited(PlusSheet.show(context)),

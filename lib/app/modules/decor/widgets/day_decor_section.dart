@@ -151,7 +151,7 @@ class _Items extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '소품',
+          '스티커',
           style: TextStyle(
             color: colors.text,
             fontSize: 15,

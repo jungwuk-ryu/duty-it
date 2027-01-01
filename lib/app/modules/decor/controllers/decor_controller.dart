@@ -28,7 +28,7 @@ import 'package:get/get.dart';
 
 /// What the calendar is decorated with next.
 enum DecorTool {
-  item('소품'),
+  item('스티커'),
   tape('테이프'),
   text('글씨'),
   dDay('디데이'),
@@ -163,7 +163,7 @@ class DecorController extends GetxController {
         onDay,
         switch (item) {
           final item? => '${item.name} · 끌어서 옮겨요',
-          null when picksUp => '끌어서 날짜에 놓아요',
+          null when picksUp => '끌어서 날짜에 붙여요',
           null => '달력에서 날을 눌러 골라요',
         },
       ),
@@ -325,9 +325,9 @@ class DecorController extends GetxController {
     pack.value = DecorPack.own;
     if (this.item == null) {
       putItem(item);
-      news.value = '만든 소품을 놓았어요';
+      news.value = '만든 스티커를 붙였어요';
     } else {
-      news.value = '저장했어요. 놓을 날을 눌러요';
+      news.value = '저장했어요. 붙일 날을 눌러요';
     }
   }
 
@@ -351,8 +351,8 @@ class DecorController extends GetxController {
     final tapes = ideas.tapes.length;
     HapticFeedback.selectionClick();
     book.putIdeas(ideas);
-    final put = [if (items > 0) '소품 $items개', if (tapes > 0) '테이프 $tapes개'];
-    news.value = put.isEmpty ? '더 놓을 추천이 없어요' : '${put.join('와 ')}를 놓았어요';
+    final put = [if (items > 0) '스티커 $items개', if (tapes > 0) '테이프 $tapes개'];
+    news.value = put.isEmpty ? '더 붙일 추천이 없어요' : '${put.join('와 ')}를 붙였어요';
   }
 
   // ---------- Tapes and words ----------

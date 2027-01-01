@@ -126,7 +126,7 @@ class _Head extends StatelessWidget {
     final text = Text(
       switch (step) {
         GuideStep.paper => '배경을 골라 보세요',
-        GuideStep.items => '소품도 놓아 보세요',
+        GuideStep.items => '스티커도 붙여 보세요',
         GuideStep.duties => '근무를 채우면',
       },
       style: TextStyle(

@@ -6,9 +6,9 @@ import 'package:flutter/foundation.dart';
 /// The boxes the items come in.
 enum DecorPack {
   /// Made of one's own photos.
-  own('내 소품', '내 소품'),
+  own('내 스티커', '내 스티커'),
   basic('콩이 기본', '콩이 기본'),
-  winter('겨울 소품', '겨울'),
+  winter('겨울 스티커', '겨울'),
   nursing('간호 생활', '간호 생활');
 
   const DecorPack(this.label, this.shortLabel);
@@ -367,7 +367,7 @@ class OwnItem extends DecorItem {
     _ => null,
   };
 
-  static const nameless = '내 소품';
+  static const nameless = '내 스티커';
   static const maxName = 12;
 
   /// Null for one of a later version of the app.

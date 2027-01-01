@@ -86,7 +86,7 @@ void main() {
                 (Get.arguments as OwnItemVisit).made = ids.first;
                 Get.back<void>();
               },
-              child: const Text('소품 만들기 화면'),
+              child: const Text('스티커 만들기 화면'),
             ),
           ),
         ),
@@ -124,7 +124,7 @@ void main() {
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
     expect(inTray(find.text('추천')), findsOneWidget);
-    expect(inTray(find.text('내 소품')), findsNothing);
+    expect(inTray(find.text('내 스티커')), findsNothing);
   });
 
   testWidgets('leads to the first one, which stands on the day then', (
@@ -134,28 +134,28 @@ void main() {
     // As if it were only made on the page.
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
-    await tap(tester, cellOf('사진으로 내 소품 만들기, 5칸 중 1칸 씀'));
-    await tap(tester, find.text('소품 만들기 화면'));
+    await tap(tester, inTray(find.text('내 스티커')));
+    await tap(tester, cellOf('사진으로 내 스티커 만들기, 5칸 중 1칸 씀'));
+    await tap(tester, find.text('스티커 만들기 화면'));
     expect(duty.decorBook.decor.value.items[day(21)], ids.single);
-    expect(inTray(findText('만든 소품을 놓았어요')), findsOneWidget);
+    expect(inTray(findText('만든 스티커를 붙였어요')), findsOneWidget);
     expect(duty.decor.pack.value, DecorPack.own);
     expect(tester.widget<TrayCell>(cellOf('보리')).isOn, isTrue);
 
     // Where something stands already, that stays.
     duty.decor.choose(day(10));
     await tester.pumpAndSettle();
-    await tap(tester, cellOf('사진으로 내 소품 만들기'));
-    await tap(tester, find.text('소품 만들기 화면'));
+    await tap(tester, cellOf('사진으로 내 스티커 만들기'));
+    await tap(tester, find.text('스티커 만들기 화면'));
     expect(duty.decorBook.decor.value.items[day(10)], DecorItem.kong.id);
-    expect(inTray(findText('저장했어요. 놓을 날을 눌러요')), findsOneWidget);
+    expect(inTray(findText('저장했어요. 붙일 날을 눌러요')), findsOneWidget);
   });
 
   testWidgets('shows the newest first, and what is still free', (tester) async {
     final (:duty, ids: _) = await open(tester, items: ['보리', '컵', '기타']);
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('내 스티커')));
     expect(shelf(tester), ['기타', '컵', '보리']);
     expect(
       inTray(
@@ -168,10 +168,10 @@ void main() {
     );
     await tap(tester, cellOf('기타'));
     expect(duty.decor.item?.name, '기타');
-    expect(inTray(findText('내가 만든 소품')), findsOneWidget);
+    expect(inTray(findText('내가 만든 스티커')), findsOneWidget);
     // Only while nothing is chosen there is room for it.
     expect(inTray(find.text('관리')), findsNothing);
-    await tap(tester, inTray(find.text('치우기')));
+    await tap(tester, inTray(find.text('떼기')));
     expect(inTray(find.text('관리')), findsOneWidget);
   });
 
@@ -183,7 +183,7 @@ void main() {
     );
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('내 스티커')));
     expect(inTray(find.text('1/20')), findsOneWidget);
     expect(
       inTray(
@@ -205,14 +205,14 @@ void main() {
       ..putItem(day(25), ids.first);
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('내 스티커')));
     await tap(tester, inTray(find.text('관리')));
     expect(find.text('2/5칸 · 계정에 보관해요'), findsOneWidget);
-    expect(find.text('사진 그대로 · 2곳에 놓음'), findsOneWidget);
+    expect(find.text('사진 그대로 · 2곳에 붙임'), findsOneWidget);
 
     await tap(tester, find.byTooltip('보리 지우기'));
     expect(find.text('‘보리’를 지울까요?'), findsOneWidget);
-    expect(find.text('놓은 2곳에서도 치워져요. 되돌릴 수 없어요'), findsOneWidget);
+    expect(find.text('붙인 2곳에서도 떼어져요. 되돌릴 수 없어요'), findsOneWidget);
     await tap(tester, find.text('두기'));
     expect(duty.decorBook.decor.value.own, hasLength(2));
     await tap(tester, find.byTooltip('보리 지우기'));
@@ -225,10 +225,10 @@ void main() {
 
     await tap(tester, find.byTooltip('컵 지우기'));
     await tap(tester, find.text('지우기'));
-    expect(findText('아직 만든 소품이 없어요'), findsOneWidget);
+    expect(findText('아직 만든 스티커가 없어요'), findsOneWidget);
     await tap(tester, find.text('사진으로 만들기'));
     expect(find.byType(OwnItemsSheet), findsNothing);
-    expect(find.text('소품 만들기 화면'), findsOneWidget);
+    expect(find.text('스티커 만들기 화면'), findsOneWidget);
   });
 
   testWidgets('leads to more room where they are managed', (tester) async {
@@ -244,7 +244,7 @@ void main() {
       );
       duty.decor.start(day: day(21));
       await tester.pumpAndSettle();
-      await tap(tester, inTray(find.text('내 소품')));
+      await tap(tester, inTray(find.text('내 스티커')));
       await tap(tester, inTray(find.text('관리')));
       return duty;
     }
@@ -262,7 +262,7 @@ void main() {
     await close(duty);
 
     duty = await manage(shop: FakePlusShop());
-    expect(findText('소품 20칸, AI 하루 60번'), findsOneWidget);
+    expect(findText('스티커 20칸, AI 하루 60번'), findsOneWidget);
     expect(findText('듀잇 플러스 · 월 2,200원'), findsOneWidget);
     await tap(tester, find.text('보기'));
     await tap(tester, find.text('월 2,200원으로 시작하기'));
@@ -277,11 +277,11 @@ void main() {
   testWidgets('keeps more than there is room for', (tester) async {
     final (:duty, ids: _) = await open(
       tester,
-      items: [for (var i = 1; i < 8; i++) '소품 $i'],
+      items: [for (var i = 1; i < 8; i++) '스티커 $i'],
     );
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('내 스티커')));
     await tap(tester, inTray(find.text('관리')));
     expect(find.text('7개 · 새로 만들 때만 5칸에 맞춰요'), findsOneWidget);
   });
@@ -317,10 +317,10 @@ void main() {
     final (:duty, ids: _) = await open(tester, items: ['보리'], isOffered: false);
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('내 스티커')));
     expect(shelf(tester), ['보리']);
     // Nobody knows how many there are places for.
-    expect(cellOf('사진으로 내 소품 만들기'), findsOneWidget);
+    expect(cellOf('사진으로 내 스티커 만들기'), findsOneWidget);
     expect(inTray(find.textContaining('/')), findsNothing);
   });
 
@@ -339,7 +339,7 @@ void main() {
     });
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 소품')));
+    await tap(tester, inTray(find.text('내 스티커')));
     expect(shelf(tester), ['기타']);
     expect(
       find.descendant(

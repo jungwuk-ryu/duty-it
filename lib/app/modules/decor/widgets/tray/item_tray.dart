@@ -30,7 +30,7 @@ class ItemTray extends StatelessWidget {
       if (idea.item == item) return idea.reason;
     }
     return switch (item) {
-      OwnItem() => '내가 만든 소품',
+      OwnItem() => '내가 만든 스티커',
       PackItem(isLiving: false) => item.pack.label,
       PackItem() => decor.isNurse ? '근무가 바뀌면 모습도 바뀌어요' : '일정에 따라 모습이 바뀌어요',
     };
@@ -68,7 +68,7 @@ class ItemTray extends StatelessWidget {
     return TrayPage(
       head: ChoiceRow(
         margin: trayMargin,
-        label: '소품 묶음',
+        label: '스티커 묶음',
         children: [
           for (final each in [null, ...packs])
             ChoiceTag(
@@ -95,14 +95,14 @@ class ItemTray extends StatelessWidget {
                 label: '뒷날로 옮기기',
                 onTap: decor.canMoveItem(1) ? () => decor.shiftItem(1) : null,
               ),
-              TrayAction(label: '치우기', onTap: () => decor.putItem(chosen)),
+              TrayAction(label: '떼기', onTap: () => decor.putItem(chosen)),
             ],
           )
         else if (pack == null)
           TrayLine(
             children: [
               Expanded(
-                child: TrayNote(DecorIdeas.reasonsOf(ideas) ?? '자주 쓰는 소품'),
+                child: TrayNote(DecorIdeas.reasonsOf(ideas) ?? '자주 쓰는 스티커'),
               ),
               TrayAction(label: '이달 추천 한 번에', onTap: decor.putIdeas),
             ],
@@ -142,7 +142,7 @@ class OfferedItems extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(
     () => TrayChoices(
-      label: '추천 소품',
+      label: '추천 스티커',
       perRow: 6,
       children: [
         for (final item in DecorIdeas.offered(decor.ideas.on(decor.day)))
@@ -206,7 +206,7 @@ class _MakeCell extends StatelessWidget {
     final slots = this.slots;
     return TrayCell(
       label:
-          '사진으로 내 소품 만들기'
+          '사진으로 내 스티커 만들기'
           '${slots == null ? '' : ', $slots칸 중 $count칸 씀'}',
       isOn: false,
       onTap: () => unawaited(makeOwnItem()),
