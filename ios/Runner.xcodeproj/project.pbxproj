@@ -43,6 +43,7 @@
 		D5170000000000000000D008 /* DuitWidgetDuty.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D007 /* DuitWidgetDuty.swift */; };
 		D5170000000000000000D009 /* DuitWidgetDuty.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D007 /* DuitWidgetDuty.swift */; };
 		D5170000000000000000D00B /* DuitDutyWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D00A /* DuitDutyWidget.swift */; };
+		D5170000000000000000D03C /* DuitDutyLockScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D03B /* DuitDutyLockScreen.swift */; };
 		D5170000000000000000D02A /* DuitDutyLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D029 /* DuitDutyLines.swift */; };
 		D5170000000000000000D00D /* DuitDutyStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D00C /* DuitDutyStyle.swift */; };
 		D5170000000000000000D022 /* DuitWidgetTogether.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D021 /* DuitWidgetTogether.swift */; };
@@ -165,6 +166,7 @@
 		D5170000000000000000D01B /* DuitWakeTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWakeTests.swift; sourceTree = "<group>"; };
 		D5170000000000000000D007 /* DuitWidgetDuty.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWidgetDuty.swift; sourceTree = "<group>"; };
 		D5170000000000000000D00A /* DuitDutyWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyWidget.swift; sourceTree = "<group>"; };
+		D5170000000000000000D03B /* DuitDutyLockScreen.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyLockScreen.swift; sourceTree = "<group>"; };
 		D5170000000000000000D029 /* DuitDutyLines.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyLines.swift; sourceTree = "<group>"; };
 		D5170000000000000000D00C /* DuitDutyStyle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyStyle.swift; sourceTree = "<group>"; };
 		D5170000000000000000D021 /* DuitWidgetTogether.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWidgetTogether.swift; sourceTree = "<group>"; };
@@ -264,6 +266,7 @@
 				D5170000000000000000D035 /* DuitPaperView.swift */,
 				D5170000000000000000D00C /* DuitDutyStyle.swift */,
 				D5170000000000000000D00A /* DuitDutyWidget.swift */,
+				D5170000000000000000D03B /* DuitDutyLockScreen.swift */,
 				957AD921244A3504AE1E0130 /* DuitNewJobsWidget.swift */,
 				DE920186617CC5695A11BD68 /* DuitScheduleWidget.swift */,
 				D5170000000000000000D024 /* DuitTogetherWidget.swift */,
@@ -729,6 +732,7 @@
 				D5170000000000000000D036 /* DuitPaperView.swift in Sources */,
 				D5170000000000000000D00D /* DuitDutyStyle.swift in Sources */,
 				D5170000000000000000D00B /* DuitDutyWidget.swift in Sources */,
+				D5170000000000000000D03C /* DuitDutyLockScreen.swift in Sources */,
 				D5170000000000000000D025 /* DuitTogetherWidget.swift in Sources */,
 				896AC22C2DD8602E96A9E632 /* DuitNewJobsWidget.swift in Sources */,
 				4F7E41F4E63199C66C2318BA /* DuitScheduleWidget.swift in Sources */,

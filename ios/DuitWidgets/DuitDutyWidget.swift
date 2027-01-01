@@ -59,11 +59,24 @@ struct DuitDutyEntry: TimelineEntry {
           days: days.filter { $0.day != today } + [next],
           cards: [
             DuitDutyCard(
-              title: "오늘 밤 나이트", detail: "23:00 – 07:00", label: "시작까지", line: "나이트 시작까지",
-              to: start)
+              title: "오늘 밤 나이트", detail: "23:00 – 07:00", label: "시작까지", to: start,
+              lock: DuitDutyLock(
+                line: "N 시작까지", title: "오늘 밤 나이트", text: "시작까지", note: "23:00 시작",
+                counts: true))
           ],
           notes: [:])),
       under: .entries(entries))
+  }
+}
+
+extension DuitDutyEntry {
+  /// What the app says of the next duty now, or why there is nothing to say.
+  var card: DuitDutyCard {
+    switch source {
+    case .file(let file): return file.card(at: date)
+    case .sealed: return .sealed
+    case .unopened: return .unopened
+    }
   }
 }
 
@@ -110,7 +123,7 @@ struct DuitDutyProvider: TimelineProvider {
     switch context.family {
     case .systemSmall:
       changes = file.cards.map(\.from) + DuitDutySky.changes(from: now, days: Self.days)
-    case .accessoryInline: changes = file.cards.map(\.from)
+    case .accessoryInline, .accessoryRectangular: changes = file.cards.map(\.from)
     case .accessoryCircular: changes = file.ringChanges
     default: changes = []
     }
@@ -166,13 +179,7 @@ struct DuitDutyView: View {
     return nil
   }
 
-  private var card: DuitDutyCard {
-    switch entry.source {
-    case .file(let file): return file.card(at: entry.date)
-    case .sealed: return .sealed
-    case .unopened: return .unopened
-    }
-  }
+  private var card: DuitDutyCard { entry.card }
 
   private var hidesNames: Bool { entry.hidesNames || environment.duitIsOffHomeScreen }
 
@@ -189,7 +196,8 @@ struct DuitDutyView: View {
     switch family {
     case .accessoryInline: DuitDutyInline(card: card, now: entry.date)
     case .accessoryCircular: DuitDutyCircular(ring: file?.ring(at: entry.date))
-    case .accessoryRectangular: DuitDutyRectangular(week: file?.week(at: entry.date), card: card)
+    case .accessoryRectangular:
+      DuitDutyNext(card: card, shift: file?.shift(at: entry.date), now: entry.date)
     case .systemSmall: DuitDutySmall(card: card, now: entry.date)
     case .systemMedium:
       DuitDutyWeeks(
@@ -572,131 +580,6 @@ private struct DuitDutyFill: View {
       Capsule().fill(
         LinearGradient(colors: [tone.top, tone.bottom], startPoint: .top, endPoint: .bottom))
     }
-  }
-}
-
-// MARK: Lock screen
-
-private struct DuitDutyInline: View {
-  let card: DuitDutyCard
-  let now: Date
-
-  var body: some View {
-    Group {
-      if let to = card.to {
-        Text("\(card.line) \(DuitCountdown(to: to, now: now).overClock)")
-      } else {
-        Text(card.title)
-      }
-    }
-    .widgetURL((card.isEmpty ? DuitDutyFile.addLink : DuitDutyFile.link).from("duty_lock"))
-  }
-}
-
-private struct DuitDutyCircular: View {
-  let ring: DuitDutyRing?
-
-  var body: some View {
-    Group {
-      if let ring {
-        if let span = ring.span {
-          ProgressView(timerInterval: span, countsDown: false) {
-            EmptyView()
-          } currentValueLabel: {
-            words(ring)
-          }
-          .progressViewStyle(.circular)
-        } else {
-          ZStack {
-            AccessoryWidgetBackground()
-            words(ring)
-          }
-        }
-      } else {
-        ZStack {
-          AccessoryWidgetBackground()
-          Image(systemName: "calendar").font(.system(size: 22, weight: .semibold))
-            .accessibilityLabel("내 근무")
-        }
-      }
-    }
-    .widgetURL(DuitDutyFile.link.from("duty_lock"))
-    .containerBackground(.clear, for: .widget)
-  }
-
-  private func words(_ ring: DuitDutyRing) -> some View {
-    VStack(spacing: -1) {
-      DuitDutyLetter(letter: ring.letter, size: 21).widgetAccentable()
-      Text(ring.note).font(.system(size: 10.5, weight: .semibold)).monospacedDigit()
-        .lineLimit(1).minimumScaleFactor(0.7)
-    }
-    .padding(.horizontal, 5)
-    .accessibilityElement(children: .combine)
-  }
-}
-
-/// Seven days from today, each with its letter.
-private struct DuitDutyRectangular: View {
-  let week: [DuitDutyCell]?
-  let card: DuitDutyCard
-
-  var body: some View {
-    Group {
-      if let week, week.contains(where: { $0.duty != nil }) {
-        HStack(spacing: 0) {
-          ForEach(week, id: \.day) { cell in
-            VStack(spacing: 4) {
-              Text("\(cell.number)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
-              DuitDutyLockTile(duty: cell.duty)
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(cell.spoken)
-          }
-        }
-      } else {
-        VStack(alignment: .leading, spacing: 1) {
-          Text("내 근무").font(.headline).widgetAccentable()
-          Text(card.title).font(.subheadline)
-        }
-        .lineLimit(2).minimumScaleFactor(0.75)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-    }
-    .widgetURL((card.isEmpty ? DuitDutyFile.addLink : DuitDutyFile.link).from("duty_lock"))
-    .containerBackground(.clear, for: .widget)
-  }
-}
-
-private struct DuitDutyLockTile: View {
-  let duty: DuitDutyDay?
-
-  var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-    ZStack {
-      switch duty?.kind {
-      case nil: EmptyView()
-      case .night: shape.fill(.white)
-      case .off, .leave, .unknown: shape.strokeBorder(.white.opacity(0.55), lineWidth: 1.3)
-      default: shape.fill(.white.opacity(0.22))
-      }
-      if let duty {
-        DuitDutyLetter(letter: duty.letter, size: 13)
-          .foregroundStyle(duty.kind == .night ? .black : .white)
-      } else {
-        Text("·").font(.system(size: 13, weight: .heavy))
-      }
-    }
-    .frame(height: 23).frame(maxWidth: 20).padding(.horizontal, 1.2)
-  }
-}
-
-extension DuitDutyCell {
-  fileprivate var spoken: String {
-    [
-      "\(DuitFormat.shortDay(day)) \(DuitWidgetDay.weekday(day))요일", isToday ? "오늘" : nil,
-      duty?.name ?? "근무 없음",
-    ].compactMap { $0 }.joined(separator: ", ")
   }
 }
 

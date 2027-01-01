@@ -23,6 +23,9 @@ struct DuitDutyDay: Hashable, Sendable {
 
   var isEntered: Bool { !letter.isEmpty }
 
+  /// A day off that a night is slept away on.
+  var isRecovery: Bool { (kind == .off || kind == .leave) && !isFree }
+
   init(
     day: Date, letter: String = "", name: String = "", kind: DuitDutyKind = .unknown,
     start: Date? = nil, end: Date? = nil, isFree: Bool = false, isHoliday: Bool = false
@@ -54,6 +57,35 @@ struct DuitDutyDay: Hashable, Sendable {
   }
 }
 
+/// What the card says on a locked phone: the Dart `WidgetDutyLock`.
+struct DuitDutyLock: Hashable, Sendable {
+  /// Over the clock: "N 퇴근까지", or "쉬는 날 · 내일 D 07:00".
+  let line: String
+  let title: String
+  let text: String
+  /// "22:10 출발 · 23:00 시작".
+  var note = ""
+  /// The time left until the card's own `to` comes after [line] and [text].
+  var counts = false
+
+  init(line: String, title: String, text: String, note: String = "", counts: Bool = false) {
+    self.line = line
+    self.title = title
+    self.text = text
+    self.note = note
+    self.counts = counts
+  }
+
+  init?(json: Any?) {
+    guard let object = DuitJSON.object(json), let line = DuitJSON.string(object["line"]),
+      let title = DuitJSON.string(object["title"]), let text = DuitJSON.string(object["text"])
+    else { return nil }
+    self.init(
+      line: line, title: title, text: text, note: DuitJSON.string(object["note"]) ?? "",
+      counts: DuitWidgetFormat.flag(object["counts"]) ?? false)
+  }
+}
+
 /// What the app's own card says from [from] on.
 struct DuitDutyCard: Hashable, Sendable {
   var from = Date.distantPast
@@ -63,34 +95,33 @@ struct DuitDutyCard: Hashable, Sendable {
   let detail: String
   /// "시작까지", with [to] to count down to.
   var label = ""
-  /// "나이트 시작까지", where there is but one line.
-  var line = ""
   var to: Date?
   /// Nothing is entered from here on: a tap leads to putting it in.
   var isEmpty = false
+  let lock: DuitDutyLock
 
   init(
     from: Date = .distantPast, title: String, detail: String, label: String = "",
-    line: String = "", to: Date? = nil, isEmpty: Bool = false
+    to: Date? = nil, isEmpty: Bool = false, lock: DuitDutyLock? = nil
   ) {
     self.from = from
     self.title = title
     self.detail = detail
     self.label = label
-    self.line = line
     self.to = to
     self.isEmpty = isEmpty
+    self.lock = lock ?? DuitDutyLock(line: title, title: title, text: detail)
   }
 
   init?(json: Any?) {
     guard let object = DuitJSON.object(json), let from = DuitTime.parse(object["from"]),
       let title = DuitJSON.string(object["title"])
     else { return nil }
-    let label = DuitJSON.string(object["label"]) ?? ""
     self.init(
-      from: from, title: title, detail: DuitJSON.string(object["detail"]) ?? "", label: label,
-      line: DuitJSON.string(object["line"]) ?? label, to: DuitTime.parse(object["to"]),
-      isEmpty: DuitWidgetFormat.flag(object["isEmpty"]) ?? false)
+      from: from, title: title, detail: DuitJSON.string(object["detail"]) ?? "",
+      label: DuitJSON.string(object["label"]) ?? "", to: DuitTime.parse(object["to"]),
+      isEmpty: DuitWidgetFormat.flag(object["isEmpty"]) ?? false,
+      lock: DuitDutyLock(json: object["lock"]))
   }
 
   /// Nothing has come from the app yet.
@@ -145,6 +176,23 @@ struct DuitDutyRing: Hashable, Sendable {
   let note: String
   /// What the ring fills up over; nil while no shift is near.
   let span: ClosedRange<Date>?
+}
+
+/// How long until a day off to oneself.
+struct DuitDutyRest: Hashable, Sendable {
+  /// 0 on the day itself.
+  let days: Int
+  /// The shifts in a row before it, and how many of them are over.
+  let shifts: Int
+  let done: Int
+
+  /// "오늘", "내일" or "3일".
+  var title: String { days == 0 ? "오늘" : days == 1 ? "내일" : "\(days)일" }
+
+  var spoken: String {
+    let day = days > 1 ? "\(days)일 뒤 쉬어요" : "\(title) 쉬어요"
+    return shifts == 0 ? day : "\(day), 이어지는 근무 \(shifts)번 중 \(done)번 끝"
+  }
 }
 
 /// Which month the large size was turned to, on that day only.
@@ -231,6 +279,27 @@ struct DuitDutyFile: Sendable {
   /// When the ring turns to something else.
   var ringChanges: [Date] {
     shifts.flatMap { [$0.start!.addingTimeInterval(-Self.ringAhead), $0.start!, $0.end!] }
+  }
+
+  /// The shift going on, from its start to its end.
+  func shift(at now: Date) -> ClosedRange<Date>? {
+    shifts.lazy.map { $0.start!...$0.end! }.first { $0.lowerBound <= now && now < $0.upperBound }
+  }
+
+  /// Nil where the roster ends, or has a gap, before the next day off.
+  func rest(at now: Date) -> DuitDutyRest? {
+    func day(_ ahead: Int) -> DuitDutyDay? {
+      days[DuitWidgetDay.midnight(now, plus: ahead)].flatMap { $0.isEntered ? $0 : nil }
+    }
+    guard
+      let ahead = (0...31).first(where: { day($0)?.isFree != false }), day(ahead) != nil
+    else { return nil }
+    guard ahead > 0 else { return DuitDutyRest(days: 0, shifts: 0, done: 0) }
+    var first = 0
+    while first > -31, day(first - 1)?.isFree == false { first -= 1 }
+    let run = (first..<ahead).compactMap(day).filter { $0.end != nil }
+    return DuitDutyRest(
+      days: ahead, shifts: run.count, done: run.filter { $0.end! <= now }.count)
   }
 
   // MARK: Days

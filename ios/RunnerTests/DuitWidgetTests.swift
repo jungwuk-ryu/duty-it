@@ -159,12 +159,80 @@ final class DuitWidgetTests: XCTestCase {
       let card = file.card(at: at(now))
       XCTAssertEqual(card.title, text(item, "title"), now)
       XCTAssertEqual(card.detail, text(item, "detail"), now)
-      XCTAssertEqual(card.line, text(item, "line"), now)
+      // On the lock screen it says the same, in fewer words where there are any.
+      let lock = item["lock"] as? [String: Any]
+      XCTAssertEqual(card.lock.line, lock.map { text($0, "line") } ?? card.title, now)
+      XCTAssertEqual(card.lock.title, lock.map { text($0, "title") } ?? card.title, now)
+      XCTAssertEqual(card.lock.text, lock.map { text($0, "text") } ?? card.detail, now)
+      XCTAssertEqual(card.lock.note, lock?["note"] as? String ?? "", now)
+      XCTAssertEqual(card.lock.counts, lock?["counts"] as? Bool ?? false, now)
       XCTAssertEqual(wall(card.to), item["to"] as? String, now)
       XCTAssertEqual(card.isEmpty, item["isEmpty"] as? Bool ?? false, now)
       // What is counted down to is never over before the next card.
       if let to = card.to { XCTAssertGreaterThan(to, at(now), now) }
     }
+  }
+
+  func testTheShiftGoingOn() throws {
+    let (_, file) = try roster()
+    XCTAssertNil(file.shift(at: at("2026-12-28T22:59")))
+    // Past midnight the night still goes on.
+    for now in ["2026-12-28T23:00", "2026-12-29T03:00", "2026-12-29T06:59"] {
+      let shift = file.shift(at: at(now))
+      XCTAssertEqual(wall(shift?.lowerBound), "2026-12-28T23:00", now)
+      XCTAssertEqual(wall(shift?.upperBound), "2026-12-29T07:00", now)
+    }
+    XCTAssertNil(file.shift(at: at("2026-12-29T07:00")))
+  }
+
+  func testTheDaysUntilOneIsOff() throws {
+    let (_, file) = try roster()
+    // Two days and two nights, the 30th to sleep the last away, then a day off.
+    for (now, days, shifts, done) in [
+      ("2026-12-28T09:00", 3, 4, 2), ("2026-12-29T03:00", 2, 4, 2), ("2026-12-29T08:00", 2, 4, 3),
+      ("2026-12-30T10:00", 1, 4, 4), ("2026-12-31T00:00", 0, 0, 0), ("2027-01-01T10:00", 3, 3, 0),
+      ("2027-01-03T16:00", 1, 3, 3), ("2027-01-05T12:00", 0, 0, 0),
+    ] {
+      XCTAssertEqual(
+        file.rest(at: at(now)), DuitDutyRest(days: days, shifts: shifts, done: done), now)
+    }
+    XCTAssertEqual(file.rest(at: at("2026-12-28T09:00"))?.title, "3일")
+    XCTAssertEqual(
+      file.rest(at: at("2026-12-30T10:00"))?.spoken, "내일 쉬어요, 이어지는 근무 4번 중 4번 끝")
+    XCTAssertEqual(file.rest(at: at("2026-12-31T10:00"))?.spoken, "오늘 쉬어요")
+    // Nobody knows what comes after the last day of the roster.
+    XCTAssertNil(file.rest(at: at("2027-01-06T09:00")))
+
+    // Within a day it changes only when it is drawn anew.
+    let changes = Set(file.ringChanges)
+    var last = file.rest(at: at("2026-12-28T00:00"))
+    for minutes in stride(from: 1, to: 10 * 24 * 60, by: 1) {
+      let now = at("2026-12-28T00:00").addingTimeInterval(TimeInterval(minutes * 60))
+      let rest = file.rest(at: now)
+      if rest != last {
+        XCTAssertTrue(
+          changes.contains(now) || now == DuitWidgetDay.midnight(now, plus: 0), "\(now)")
+      }
+      last = rest
+    }
+  }
+
+  func testARosterThatEndsBeforeADayOff() throws {
+    let file = try XCTUnwrap(
+      DuitDutyFile(json: [
+        "days": [
+          [
+            "day": "2026-12-28", "letter": "D", "name": "데이", "kind": "day",
+            "start": "2026-12-28T07:00", "end": "2026-12-28T15:00",
+          ]
+        ],
+        "moments": [["from": "2026-12-28T00:00", "title": "오늘 데이", "detail": "07:00 – 15:00"]],
+      ]))
+    XCTAssertNil(file.rest(at: at("2026-12-28T09:00")))
+    // A file from before the lock screen had words of its own.
+    XCTAssertEqual(
+      file.card(at: at("2026-12-28T09:00")).lock,
+      DuitDutyLock(line: "오늘 데이", title: "오늘 데이", text: "07:00 – 15:00"))
   }
 
   func testTheRingFillsUpToTheShiftAndThroughIt() throws {

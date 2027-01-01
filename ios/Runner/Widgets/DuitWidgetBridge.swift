@@ -52,7 +52,10 @@ enum DuitWidgetBridge {
     do {
       try DuitWidgetStore.shared.write(data, file)
       switch file {
-      case .duty, .underDuty, .paper: reload(DuitWidgetKind.duty)
+      case .duty:
+        reload(DuitWidgetKind.duty)
+        reload(DuitWidgetKind.dutyWeek)
+      case .underDuty, .paper: reload(DuitWidgetKind.duty)
       case .together: reload(DuitWidgetKind.together)
       case .settings:
         reload(DuitWidgetKind.schedule)
@@ -86,6 +89,8 @@ enum DuitWidgetBridge {
         case DuitWidgetKind.schedule: kind = "schedule"
         case DuitWidgetKind.newJobs: kind = "new_jobs"
         case DuitWidgetKind.duty: kind = "duty"
+        // For the app it is one more size of the roster.
+        case DuitWidgetKind.dutyWeek: return ["kind": "duty", "size": "week"]
         case DuitWidgetKind.together: kind = "together"
         default: return nil
         }

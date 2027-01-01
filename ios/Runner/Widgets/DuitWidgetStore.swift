@@ -6,6 +6,7 @@ enum DuitWidgetKind {
   static let schedule = "DuitScheduleWidget"
   static let newJobs = "DuitNewJobsWidget"
   static let duty = "DuitDutyWidget"
+  static let dutyWeek = "DuitDutyWeekWidget"
   static let together = "DuitTogetherWidget"
 }
 

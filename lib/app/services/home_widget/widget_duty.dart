@@ -12,13 +12,29 @@ typedef WidgetDutyCard = ({
   String title,
   String detail,
 
-  /// What [to] is counted down to, with the duty named in [line].
+  /// What [to] is counted down to.
   String? label,
-  String? line,
   DateTime? to,
 
   /// Nothing for the day and nothing to come: a tap leads to putting it in.
   bool isEmpty,
+
+  /// The same on a locked iPhone; null where there is nothing to add.
+  WidgetDutyLock? lock,
+});
+
+/// What a locked iPhone says at one moment. Where it [counts], the time left
+/// until the card's own `to` comes after [line] and after [text].
+typedef WidgetDutyLock = ({
+  /// Over the clock: `N 퇴근까지`, or `쉬는 날 · 내일 D 07:00`. There is room
+  /// for some twenty letters beside the date.
+  String line,
+  String title,
+  String text,
+
+  /// `22:10 출발 · 23:00 시작`.
+  String? note,
+  bool counts,
 });
 
 /// What the next duty says in the notification shade of an Android phone. The
@@ -194,12 +210,16 @@ abstract final class WidgetDuty {
         'from': _time(time),
         'title': card.title,
         'detail': card.detail,
-        if (card.to case final to?) ...{
-          'label': card.label,
-          'line': card.line,
-          'to': _time(to),
-        },
+        if (card.to case final to?) ...{'label': card.label, 'to': _time(to)},
         if (card.isEmpty) 'isEmpty': true,
+        if (card.lock case final lock?)
+          'lock': {
+            'line': lock.line,
+            'title': lock.title,
+            'text': lock.text,
+            'note': ?lock.note,
+            if (lock.counts) 'counts': true,
+          },
       });
     }
     return moments;
@@ -213,9 +233,9 @@ abstract final class WidgetDuty {
     title: title,
     detail: detail,
     label: null,
-    line: null,
     to: null,
     isEmpty: isEmpty,
+    lock: null,
   );
 
   /// What the app's own card says of [roster] at [now], in fewer words.
@@ -225,8 +245,7 @@ abstract final class WidgetDuty {
     DutyTiming timing = const DutyTiming(),
   }) {
     final state = DutyNow.at(now, roster, timing: timing);
-    if (state.countdownTo == null) {
-      if (state.type != null) return _notice(state.title, state.shortDetail);
+    if (state.countdownTo == null && state.type == null) {
       return roster.firstDay == null
           ? _notice('근무표를 넣어 주세요', '다음 근무가 여기 보여요', isEmpty: true)
           : _notice('다음 근무표를 기다려요', '나왔으면 눌러서 넣어요', isEmpty: true);
@@ -235,14 +254,79 @@ abstract final class WidgetDuty {
       title: state.title,
       detail: state.shortDetail,
       label: state.countdownLabel,
-      // On one line, as over the clock of a locked phone.
-      line: switch (state.moment) {
-        DutyMoment.working ||
-        DutyMoment.beforeShift => '${state.type!.name} ${state.countdownLabel}',
-        DutyMoment.sleeping || DutyMoment.free => state.countdownLabel,
-      },
       to: state.countdownTo,
       isEmpty: false,
+      lock: _lockOf(state, now, roster, timing),
+    );
+  }
+
+  /// While a shift is near, a locked phone counts down to it. At other times
+  /// it says when the next one is: one plans by the day then, not the hour.
+  static WidgetDutyLock _lockOf(
+    DutyNow state,
+    DateTime now,
+    DutyRoster roster,
+    DutyTiming timing,
+  ) {
+    final today = AppUtils.calendarDay(now);
+    final isOwn =
+        state.moment == DutyMoment.free &&
+        state.type?.kind == DutyKind.off &&
+        !roster.isRecovery(today);
+    final title = isOwn ? '오늘은 쉬는 날' : state.title;
+    final label = state.countdownLabel;
+    final next = state.next;
+    if (state.moment == DutyMoment.working) {
+      return (
+        line: '${state.type!.letter} $label',
+        title: title,
+        text: label!,
+        note: null,
+        counts: true,
+      );
+    }
+    if (next == null) {
+      return (
+        line: title,
+        title: title,
+        text: state.shortDetail,
+        note: null,
+        counts: false,
+      );
+    }
+    final starts = DutyWords.clockOf(next.start);
+    if (state.moment == DutyMoment.beforeShift) {
+      final leave = timing.leaveFor(next);
+      return (
+        line: '${next.type.letter} $label',
+        title: title,
+        text: label!,
+        note: [
+          if (leave != null && leave.isAfter(now))
+            '${DutyWords.clockOf(leave)} 출발',
+          '$starts 시작',
+        ].join(' · '),
+        counts: true,
+      );
+    }
+    final days = AppUtils.calendarDay(next.start).difference(today).inDays;
+    final day = switch (days) {
+      < 2 => DutyWords.near(next.start, now),
+      < 7 => '${AppUtils.weekDay2Text(next.start.weekday)}요일',
+      _ => DutyWords.date(next.start),
+    };
+    return (
+      line: [
+        if (isOwn) '쉬는 날 ·',
+        day,
+        next.type.letter,
+        // A week off and more leaves no room for it, nor a need.
+        if (days < 7) starts,
+      ].join(' '),
+      title: title,
+      text: '다음은 $day ${next.type.name}',
+      note: '$starts 시작',
+      counts: false,
     );
   }
 

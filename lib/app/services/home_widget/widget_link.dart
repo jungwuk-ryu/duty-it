@@ -124,7 +124,7 @@ sealed class WidgetLink {
 
   static final _source = RegExp(
     r'^(?:(?:schedule|new_jobs)_(?:small|medium|lock)|'
-    r'duty_(?:small|medium|large|lock|notice)|together_(?:small|lock))$',
+    r'duty_(?:small|medium|large|lock|week|notice)|together_(?:small|lock))$',
   );
 
   /// Which widget, at which size, opened the app: `schedule_small`.
