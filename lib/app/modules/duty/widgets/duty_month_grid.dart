@@ -347,6 +347,7 @@ class DutyMonthGrid extends StatelessWidget {
     this.sharedOff,
     this.beside,
     this.decor,
+    this.marksGaps = true,
   }) : week = null,
        addition = null;
 
@@ -368,7 +369,8 @@ class DutyMonthGrid extends StatelessWidget {
        preview = null,
        sharedOff = null,
        beside = null,
-       decor = null;
+       decor = null,
+       marksGaps = true;
 
   final DateTime month;
   final DateTime? week;
@@ -401,6 +403,10 @@ class DutyMonthGrid extends StatelessWidget {
 
   /// What lies on the month, which the weeks leave room for.
   final MonthDecor? decor;
+
+  /// Whether a day without a duty has an outline, as one that is to be filled
+  /// in yet.
+  final bool marksGaps;
 
   /// What the days have a line around for.
   final DutyAddition? addition;
@@ -885,7 +891,10 @@ class _Day extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (type == null && inMonth && metrics.hasDuties)
+                  if (type == null &&
+                      inMonth &&
+                      metrics.hasDuties &&
+                      grid.marksGaps)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: CustomPaint(

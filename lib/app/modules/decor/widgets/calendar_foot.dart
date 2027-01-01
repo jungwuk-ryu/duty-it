@@ -7,8 +7,7 @@ import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_types_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
-import 'package:duty_it/app/modules/duty/widgets/friends/duty_link_sheet.dart';
-import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/share_roster_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -20,13 +19,6 @@ class CalendarFoot extends StatelessWidget {
   /// shows. They stand in one block with the rest there.
   final Widget? legend;
   final Widget? layers;
-
-  static bool get _canShare {
-    final service = FriendService.current;
-    return service != null &&
-        service.isOffered.value &&
-        service.links.isOpen.value;
-  }
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -60,12 +52,11 @@ class CalendarFoot extends StatelessWidget {
                         if (!decor.decor.isEmpty && !hasFriend)
                           CleanViewButton(decor),
                       ],
-                      if (_canShare)
-                        FootButton(
-                          icon: const Icon(Icons.ios_share_rounded, size: 16),
-                          label: '공유',
-                          onTap: () => unawaited(DutyLinkSheet.show(page())),
-                        ),
+                      FootButton(
+                        icon: const Icon(Icons.ios_share_rounded, size: 16),
+                        label: '공유',
+                        onTap: () => unawaited(ShareRosterSheet.show(page())),
+                      ),
                     ],
                   ),
           ),
