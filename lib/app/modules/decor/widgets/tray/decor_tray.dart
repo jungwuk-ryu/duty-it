@@ -13,6 +13,8 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/sync/duty_sync_sheet.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:duty_it/app/widgets/tray_frame.dart';
@@ -87,14 +89,23 @@ class DecorTray extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Head(decor),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: isTyping ? 0 : _minHeight,
-              // On a low screen, or with very large text, some of the calendar
-              // has to stay in sight.
-              maxHeight: (media.size.height - media.viewInsets.bottom) * .42,
+          Flexible(
+            child: Obx(
+              () => _Unfolding(
+                isOpen: decor.isSorting,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: isTyping ? 0 : _minHeight,
+                    // On a low screen, or with very large text, some of the
+                    // calendar has to stay in sight.
+                    maxHeight:
+                        (media.size.height - media.viewInsets.bottom) *
+                        (decor.isSorting ? .6 : .42),
+                  ),
+                  child: SingleChildScrollView(child: _ToolTray(decor)),
+                ),
+              ),
             ),
-            child: SingleChildScrollView(child: _ToolTray(decor)),
           ),
           SizedBox(height: isTyping ? 10 : 6),
           if (!isTyping) _Tools(decor),
@@ -102,6 +113,35 @@ class DecorTray extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Goes smoothly from one height to the other as it opens and closes. What
+/// else changes it, such as the keyboard, has it there at once.
+class _Unfolding extends StatefulWidget {
+  const _Unfolding({required this.isOpen, required this.child});
+
+  final bool isOpen;
+  final Widget child;
+
+  @override
+  State<_Unfolding> createState() => _UnfoldingState();
+}
+
+class _UnfoldingState extends State<_Unfolding> {
+  bool _isMoving = false;
+
+  @override
+  void didUpdateWidget(_Unfolding old) {
+    super.didUpdateWidget(old);
+    if (old.isOpen != widget.isOpen) _isMoving = true;
+  }
+
+  @override
+  Widget build(BuildContext context) => AppAnimatedSize(
+    duration: _isMoving ? DuoMotion.duration : const Duration(milliseconds: 1),
+    onEnd: () => setState(() => _isMoving = false),
+    child: widget.child,
+  );
 }
 
 class _ToolTray extends StatelessWidget {
@@ -128,6 +168,7 @@ class _Head extends StatelessWidget {
   final DecorController decor;
 
   void _finish(BuildContext context) {
+    if (decor.isSorting) return decor.stopSorting();
     final page = Navigator.of(context).context;
     final offersAccount = decor.finish();
     if (!offersAccount) return;

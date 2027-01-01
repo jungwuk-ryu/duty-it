@@ -22,6 +22,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -72,6 +73,12 @@ class DecorController extends GetxController {
   /// The item that was made just now, while it waits for its day.
   final _waiting = RxnString();
   DecorItem? get waiting => decor.own[_waiting.value];
+
+  final _isSorting = false.obs;
+
+  /// Whether the items somebody made are laid out to be put in order, or to be
+  /// thrown away.
+  bool get isSorting => _isSorting.value && isOn.value && offersOwnItems;
 
   /// Whatever was said, or waits, is over with the next thing done.
   void _moveOn() {
@@ -140,6 +147,7 @@ class DecorController extends GetxController {
     pack.value = null;
     writesTitle.value = false;
     _showsScenes.value = null;
+    _isSorting.value = false;
     _moveOn();
     this.tool.value = tool;
     isOn.value = true;
@@ -152,6 +160,10 @@ class DecorController extends GetxController {
     book.forgetSteps();
     _months.close();
   }
+
+  /// Goes one step out: from the items somebody made to the tools, and from
+  /// those to the calendar.
+  void goBack() => isSorting ? stopSorting() : stop();
 
   /// Ends the mode with something done. Returns whether to offer an account,
   /// which would show it on other phones as well.
@@ -169,6 +181,7 @@ class DecorController extends GetxController {
     final whole = '${month.month}월 전체';
     final onDay = DutyWords.dateWithWeekday(day);
     final (title, note) = switch (tool.value) {
+      DecorTool.item when isSorting => (DecorPack.own.label, _ownNote),
       DecorTool.item => (
         onDay,
         switch (item) {
@@ -198,6 +211,16 @@ class DecorController extends GetxController {
     return (title: title, note: news.value ?? note);
   }
 
+  String get _ownNote {
+    final items = decor.own.values;
+    final slots = PlusService.current?.itemSlots;
+    if (items.any(book.isOnlyHere)) return '구름 표시는 이 기기에만 있어요';
+    if (slots != null && items.length > slots) {
+      return '새로 만들 때만 $slots칸에 맞춰요';
+    }
+    return items.length > 1 ? '끌어서 순서를 바꿔요' : '계정에 보관해요';
+  }
+
   /// On what the page keeps in sight: the frame around what is worked on, and
   /// the days that are counted.
   final frameKey = GlobalKey(debugLabel: 'decorated day');
@@ -205,6 +228,7 @@ class DecorController extends GetxController {
 
   void take(DecorTool next) {
     _moveOn();
+    _isSorting.value = false;
     tool.value = next;
     HapticFeedback.selectionClick();
   }
@@ -214,6 +238,7 @@ class DecorController extends GetxController {
   void choose(DateTime day) {
     final waiting = this.waiting;
     _moveOn();
+    _isSorting.value = false;
     HapticFeedback.selectionClick();
     switch (tool.value) {
       case DecorTool.dDay:
@@ -346,6 +371,7 @@ class DecorController extends GetxController {
     if (!isOn.value) start();
     tool.value = DecorTool.item;
     pack.value = DecorPack.own;
+    _isSorting.value = false;
     if (this.item == null) {
       _standNew(item, on: day);
     } else {
@@ -357,6 +383,42 @@ class DecorController extends GetxController {
   void _standNew(DecorItem item, {required DateTime on}) {
     _stand(item, on: on);
     news.value = '만든 스티커를 붙였어요';
+  }
+
+  void startSorting() {
+    _moveOn();
+    HapticFeedback.selectionClick();
+    _isSorting.value = true;
+  }
+
+  void stopSorting() {
+    _moveOn();
+    _isSorting.value = false;
+  }
+
+  void orderOwnItems(List<String> ids) {
+    if (listEquals(ids, [...decor.own.keys])) return;
+    _moveOn();
+    book.orderItems(ids);
+  }
+
+  /// Whether one that is thrown away could have its place back. The account
+  /// makes no new ones beyond the places there are.
+  bool get canOwnItemsReturn => switch (PlusService.current?.itemSlots) {
+    final slots? => decor.own.length <= slots,
+    null => true,
+  };
+
+  /// Throws [item] away, which can be taken back wherever it
+  /// [canOwnItemsReturn].
+  void deleteOwnItem(OwnItem item) {
+    final days = book.daysWith(item);
+    final canReturn = canOwnItemsReturn;
+    _moveOn();
+    HapticFeedback.mediumImpact();
+    book.deleteItem(item);
+    if (!canReturn) book.forgetSteps();
+    news.value = days == 0 ? '지웠어요' : '지웠어요 · $days곳에서도 뗐어요';
   }
 
   /// Has the item of [from] stand on [to], and follows it there.

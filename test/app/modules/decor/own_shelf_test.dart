@@ -7,7 +7,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
-import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/own_items_grid.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
@@ -21,6 +21,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/plus/plus_purchases.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -324,9 +325,43 @@ void main() {
     );
   });
 
-  testWidgets('one is thrown away only when that is said twice', (
-    tester,
-  ) async {
+  /// Opens the tray wide, with all that somebody made.
+  Future<({DutySpaceFixture duty, List<String> ids})> sort(
+    WidgetTester tester, {
+    required List<String> items,
+    PlusLine? plus,
+    FakePlusShop? shop,
+    Size size = const Size(390, 844),
+  }) async {
+    final opened = await open(
+      tester,
+      items: items,
+      plus: plus,
+      shop: shop,
+      size: size,
+    );
+    opened.duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    await tap(tester, inTray(find.text('내 스티커')));
+    await tap(tester, inTray(find.text('관리')));
+    return opened;
+  }
+
+  Finder inGrid(Finder finder) =>
+      find.descendant(of: find.byType(OwnItemsGrid), matching: finder);
+
+  /// An item in the grid, by the way to throw it away.
+  Finder removes(String name) => inGrid(
+    find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == '$name 지우기',
+    ),
+  );
+
+  List<String> names(DutySpaceFixture duty) => [
+    for (final item in duty.decorBook.decor.value.own.values) item.name,
+  ];
+
+  testWidgets('the tray opens wide to throw some away', (tester) async {
     final (:duty, :ids) = await open(tester, items: ['보리', '컵']);
     duty.decorBook
       ..putItem(day(18), ids.first)
@@ -334,46 +369,164 @@ void main() {
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
     await tap(tester, inTray(find.text('내 스티커')));
+    final Rect(:top, :bottom) = tester.getRect(find.byType(DecorTray));
     await tap(tester, inTray(find.text('관리')));
-    expect(find.text('2/5칸 · 계정에 보관해요'), findsOneWidget);
-    expect(find.text('사진 그대로 · 2곳에 붙임'), findsOneWidget);
+    final wide = tester.getRect(find.byType(DecorTray));
+    expect(wide.top, lessThan(top - 40));
+    expect(wide.bottom, bottom);
+    expect(inTray(find.text('끌어서 순서를 바꿔요')), findsOneWidget);
+    expect(inTray(find.text('겨울')), findsNothing);
+    expect(inGrid(find.byType(FreePlace)), findsNWidgets(3));
 
-    await tap(tester, find.byTooltip('보리 지우기'));
-    expect(find.text('‘보리’를 지울까요?'), findsOneWidget);
-    expect(find.text('붙인 2곳에서도 떼어져요. 되돌릴 수 없어요'), findsOneWidget);
-    await tap(tester, find.text('두기'));
-    expect(duty.decorBook.decor.value.own, hasLength(2));
-    await tap(tester, find.byTooltip('보리 지우기'));
-    await tap(tester, find.text('지우기'));
-    expect(duty.decorBook.decor.value.own.keys, [ids.last]);
+    // Away with one touch, and back with another.
+    await tap(tester, removes('보리'));
+    expect(names(duty), ['컵']);
     expect(duty.decorBook.decor.value.items[day(18)], isNull);
-    expect(find.text('1/5칸 · 계정에 보관해요'), findsOneWidget);
-    // Nothing leads back to it.
-    expect(duty.decorBook.canUndo, isFalse);
+    expect(inTray(find.text('지웠어요 · 2곳에서도 뗐어요')), findsOneWidget);
+    expect(inGrid(find.byType(FreePlace)), findsNWidgets(4));
+    await tap(tester, inTray(find.byTooltip('되돌리기')));
+    expect(names(duty), ['컵', '보리']);
+    expect(duty.decorBook.decor.value.items[day(18)], ids.first);
+    expect(removes('보리'), findsOneWidget);
 
-    await tap(tester, find.byTooltip('컵 지우기'));
-    await tap(tester, find.text('지우기'));
-    expect(findText('아직 만든 스티커가 없어요'), findsOneWidget);
-    await tap(tester, find.text('사진으로 만들기'));
-    expect(find.byType(OwnItemsSheet), findsNothing);
-    expect(find.text('스티커 만들기 화면'), findsOneWidget);
+    await tap(tester, removes('컵'));
+    expect(inTray(find.text('지웠어요')), findsOneWidget);
+    await tap(tester, removes('보리'));
+    expect(inGrid(find.byType(FreePlace)), findsNWidgets(5));
+
+    // Done with these, not with the calendar.
+    await tap(tester, inTray(find.text('완료')));
+    expect(find.byType(OwnItemsGrid), findsNothing);
+    expect(duty.decor.isOn.value, isTrue);
+    expect(tester.getRect(find.byType(DecorTray)).top, top);
+    expect(inTray(findText('사진 속 물건으로 만들어요')), findsOneWidget);
+    await tap(tester, inTray(find.text('완료')));
+    expect(duty.decor.isOn.value, isFalse);
+  });
+
+  testWidgets('they are dragged into another order', (tester) async {
+    final (:duty, ids: _) = await sort(tester, items: ['셋', '둘', '하나']);
+    expect(names(duty), ['하나', '둘', '셋']);
+    final from = tester.getCenter(removes('하나')) + const Offset(-30, 40);
+    final to = tester.getCenter(removes('셋')) + const Offset(-30, 40);
+    final finger = await tester.startGesture(from);
+    await finger.moveTo(Offset.lerp(from, to, .5)!);
+    await tester.pumpAndSettle();
+    await finger.moveTo(to);
+    await tester.pumpAndSettle();
+    // Nothing is decided until it is let go.
+    expect(names(duty), ['하나', '둘', '셋']);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(names(duty), ['둘', '셋', '하나']);
+    await tap(tester, inTray(find.byTooltip('되돌리기')));
+    expect(names(duty), ['하나', '둘', '셋']);
+
+    // Past the last one it is the last.
+    final again = await tester.startGesture(from);
+    await again.moveTo(from + const Offset(30, 0));
+    await again.moveTo(tester.getRect(find.byType(OwnItemsGrid)).bottomRight);
+    await again.up();
+    await tester.pumpAndSettle();
+    expect(names(duty), ['둘', '셋', '하나']);
+
+    await tap(tester, inTray(find.text('완료')));
+    expect(shelf(tester), ['둘', '셋', '하나']);
+  });
+
+  testWidgets('or moved by those who hear the screen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (:duty, ids: _) = await sort(tester, items: ['둘', '하나']);
+    void act(String cell, String action) {
+      final node = tester.getSemantics(find.bySemanticsLabel(cell));
+      tester.binding.performSemanticsAction(
+        SemanticsActionEvent(
+          type: SemanticsAction.customAction,
+          nodeId: node.id,
+          viewId: tester.view.viewId,
+          arguments: CustomSemanticsAction.getIdentifier(
+            CustomSemanticsAction(label: action),
+          ),
+        ),
+      );
+    }
+
+    act('하나, 2개 중 1번째', '뒤로 옮기기');
+    await tester.pumpAndSettle();
+    expect(names(duty), ['둘', '하나']);
+    act('하나, 2개 중 2번째', '앞으로 옮기기');
+    await tester.pumpAndSettle();
+    expect(names(duty), ['하나', '둘']);
+    semantics.dispose();
+  });
+
+  testWidgets('a finger that rests takes one up where they scroll', (
+    tester,
+  ) async {
+    final (:duty, ids: _) = await sort(
+      tester,
+      items: [for (var i = 20; i > 0; i--) '$i'],
+      plus: PlusLine()..answers[PlusLine.minePath] = PlusLine.paying,
+    );
+    final page = Scrollable.of(tester.element(find.byType(OwnItemsGrid)));
+    expect(page.position.maxScrollExtent, greaterThan(0));
+    expect(inGrid(find.byType(FreePlace)), findsNothing);
+    final first = tester.getCenter(removes('5')) + const Offset(-20, 30);
+    await tester.dragFrom(first, const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(page.position.pixels, greaterThan(0));
+    expect(names(duty).take(3), ['1', '2', '3']);
+    page.position.jumpTo(0);
+    await tester.pumpAndSettle();
+
+    final finger = await tester.startGesture(first);
+    await tester.pump(const Duration(milliseconds: 200));
+    await finger.moveTo(tester.getCenter(removes('1')) + const Offset(-20, 30));
+    await tester.pump(const Duration(milliseconds: 20));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(names(duty).take(3), ['5', '1', '2']);
+  });
+
+  testWidgets('another tool, or a day, leaves them', (tester) async {
+    final (:duty, ids: _) = await sort(tester, items: ['보리']);
+    expect(inTray(find.text('계정에 보관해요')), findsOneWidget);
+    await tap(tester, inTray(find.text('테이프')));
+    expect(find.byType(OwnItemsGrid), findsNothing);
+    duty.decor
+      ..take(DecorTool.item)
+      ..startSorting();
+    await tester.pumpAndSettle();
+    expect(find.byType(OwnItemsGrid), findsOneWidget);
+    duty.decor.goBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(OwnItemsGrid), findsNothing);
+    expect(duty.decor.isOn.value, isTrue);
+    duty.decor
+      ..startSorting()
+      ..choose(day(22));
+    await tester.pumpAndSettle();
+    expect(find.byType(OwnItemsGrid), findsNothing);
+    expect(duty.decor.day, day(22));
+    duty.decor.goBack();
+    expect(duty.decor.isOn.value, isFalse);
+  });
+
+  testWidgets('what is made from there goes on the day', (tester) async {
+    final (:duty, :ids) = await sort(tester, items: ['보리']);
+    await tap(tester, inGrid(cellOf('사진으로 내 스티커 만들기')));
+    await tap(tester, find.text('스티커 만들기 화면'));
+    expect(find.byType(OwnItemsGrid), findsNothing);
+    expect(duty.decorBook.decor.value.items[day(21)], ids.last);
   });
 
   testWidgets('leads to more room where they are managed', (tester) async {
-    Future<DutySpaceFixture> manage({
-      FakePlusShop? shop,
-      PlusLine? plus,
-    }) async {
-      final (:duty, ids: _) = await open(
+    Future<DutySpaceFixture> manage({FakePlusShop? shop}) async {
+      final (:duty, ids: _) = await sort(
         tester,
         items: ['보리', '컵'],
         shop: shop,
-        plus: plus,
       );
-      duty.decor.start(day: day(21));
-      await tester.pumpAndSettle();
-      await tap(tester, inTray(find.text('내 스티커')));
-      await tap(tester, inTray(find.text('관리')));
       return duty;
     }
 
@@ -385,7 +538,7 @@ void main() {
 
     // Nobody is told of what cannot be had.
     var duty = await manage();
-    expect(find.text('2/5칸 · 계정에 보관해요'), findsOneWidget);
+    expect(inGrid(find.text('2/5')), findsOneWidget);
     expect(findTextContaining('플러스'), findsNothing);
     await close(duty);
 
@@ -397,21 +550,28 @@ void main() {
     expect(find.text('쓰는 중이에요 · 다음 결제 1월 8일'), findsOneWidget);
     Navigator.of(tester.element(find.byType(PlusSheet))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('2/20칸 · 계정에 보관해요'), findsOneWidget);
+    expect(inGrid(find.text('2/20')), findsOneWidget);
     expect(findText('쓰는 중 · 다음 결제 1월 8일'), findsOneWidget);
     await close(duty);
   });
 
   testWidgets('keeps more than there is room for', (tester) async {
-    final (:duty, ids: _) = await open(
+    final (:duty, ids: _) = await sort(
       tester,
-      items: [for (var i = 1; i < 8; i++) '스티커 $i'],
+      items: ['보리', '컵', '모자', '장갑', '우산', '안경', '시계'],
     );
-    duty.decor.start(day: day(21));
-    await tester.pumpAndSettle();
-    await tap(tester, inTray(find.text('내 스티커')));
-    await tap(tester, inTray(find.text('관리')));
-    expect(find.text('7개 · 새로 만들 때만 5칸에 맞춰요'), findsOneWidget);
+    expect(inTray(find.text('새로 만들 때만 5칸에 맞춰요')), findsOneWidget);
+    // The account would not take it back.
+    await tap(tester, removes('모자'));
+    expect(findText('‘모자’를 지울까요?'), findsOneWidget);
+    expect(findText('지우면 되돌릴 수 없어요'), findsOneWidget);
+    await tap(tester, find.text('취소'));
+    expect(names(duty), hasLength(7));
+    await tap(tester, removes('모자'));
+    await tap(tester, find.text('지우기'));
+    expect(names(duty), hasLength(6));
+    expect(duty.decorBook.canUndo, isFalse);
+    expect(find.byType(OwnItemsGrid), findsOneWidget);
   });
 
   testWidgets('the newest is offered on the sheet of a day', (tester) async {

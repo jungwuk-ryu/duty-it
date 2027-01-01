@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
@@ -173,6 +177,28 @@ class TrayCell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where another item of one's own may stand.
+class FreePlace extends StatelessWidget {
+  const FreePlace({super.key});
+
+  /// Beyond that many places nobody counts them.
+  static const _most = 5;
+
+  /// How many to show beside [items] of them.
+  static int countBeside(int items) => switch (PlusService.current?.itemSlots) {
+    final slots? when slots <= _most => math.max(0, slots - items),
+    _ => 0,
+  };
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 58,
+    child: CustomPaint(
+      painter: DashedOutlinePainter(color: context.colors.border, radius: 18),
+    ),
+  );
 }
 
 /// A line under the things to choose from: what about them, and what can be

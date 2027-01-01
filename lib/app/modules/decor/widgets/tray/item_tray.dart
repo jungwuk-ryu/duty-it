@@ -7,14 +7,13 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/make_item_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
-import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/own_items_grid.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/pick_up.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
-import 'package:duty_it/app/services/plus/plus_service.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_box.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -24,9 +23,6 @@ class ItemTray extends StatelessWidget {
   const ItemTray(this.decor, {super.key});
 
   final DecorController decor;
-
-  /// So many are shown one by one.
-  static const _fewSlots = 5;
 
   String _reasonOf(DecorItem item, List<DecorIdea> ideas) {
     for (final idea in ideas) {
@@ -41,6 +37,18 @@ class ItemTray extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Obx(() {
+    if (decor.isSorting) {
+      return TrayPage(
+        about: DecorTool.item,
+        children: [
+          OwnItemsGrid(decor),
+          const PlusBox(
+            margin: EdgeInsets.fromLTRB(trayMargin, 10, trayMargin, 0),
+          ),
+          const SizedBox(height: 4),
+        ],
+      );
+    }
     final day = decor.day;
     final offersOwn = decor.offersOwnItems;
     final pack = switch (decor.pack.value) {
@@ -53,7 +61,6 @@ class ItemTray extends StatelessWidget {
     final items = pack == null
         ? const <DecorItem>[]
         : decor.decor.itemsIn(pack);
-    final slots = PlusService.current?.itemSlots;
     final packs = [
       for (final pack in DecorPack.values)
         if (pack != DecorPack.own || offersOwn) pack,
@@ -70,8 +77,9 @@ class ItemTray extends StatelessWidget {
             onTap: () => unawaited(makeItemForCalendar()),
           ),
         for (final item in items) _pick(decor, item),
-        if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
-          for (var i = items.length; i < slots; i++) const _FreePlace(),
+        if (pack == DecorPack.own)
+          for (var i = 0; i < FreePlace.countBeside(items.length); i++)
+            const FreePlace(),
       ],
     );
     return TrayPage(
@@ -115,9 +123,7 @@ class ItemTray extends StatelessWidget {
               TrayAction(
                 label: '관리',
                 spoken: '내 스티커 관리',
-                onTap: () => unawaited(
-                  OwnItemsSheet.show(Navigator.of(context).context),
-                ),
+                onTap: decor.startSorting,
               ),
           ],
         ),
@@ -275,19 +281,6 @@ class _Heading extends StatelessWidget {
           height: 1.4,
         ),
       ),
-    ),
-  );
-}
-
-/// Where another item of one's own may stand.
-class _FreePlace extends StatelessWidget {
-  const _FreePlace();
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 58,
-    child: CustomPaint(
-      painter: DashedOutlinePainter(color: context.colors.border, radius: 18),
     ),
   );
 }

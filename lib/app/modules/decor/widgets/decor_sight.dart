@@ -89,7 +89,9 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   }
 
   void _follow() {
-    if (!(decorating?.isOn.value ?? false)) return;
+    final decor = decorating;
+    // What is done in a tray opened wide is not about any day.
+    if (decor == null || !decor.isOn.value || decor.isSorting) return;
     // Once for all that changed at a time: only the next frame tells where
     // things are after a jump.
     if (!_isToSee) {
@@ -109,10 +111,13 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
 
   /// Once things have their places, and once more after they stopped moving.
   void _see() {
-    if (!mounted || !decorating!.isOn.value || !calendarsPage.hasClients) {
+    final decor = decorating!;
+    if (!mounted ||
+        !decor.isOn.value ||
+        decor.isSorting ||
+        !calendarsPage.hasClients) {
       return;
     }
-    final decor = decorating!;
     final calendar = placeOf(calendarKey);
     if (calendar == null) return;
     var target = calendar.atTop - air;

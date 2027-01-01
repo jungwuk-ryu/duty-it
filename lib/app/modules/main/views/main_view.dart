@@ -188,7 +188,7 @@ class MainView extends GetView<MainViewController> {
           if (isGuided) {
             CalendarGuide.current!.end();
           } else if (decorating) {
-            decor!.stop();
+            decor!.goBack();
           } else if (painting) {
             space.stopPainting();
           } else {
