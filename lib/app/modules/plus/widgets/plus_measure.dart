@@ -152,7 +152,7 @@ class _Marks extends CustomPainter {
   static const height = 33.0;
 
   /// More than so many would be too small to tell apart.
-  static const _most = 60;
+  static const _most = 100;
 
   final int count;
   final int first;
@@ -165,8 +165,11 @@ class _Marks extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (count > _most) return _paintBar(canvas, size);
-    final (perRow, gap) = count <= 20 ? (10, 4.0) : (15, 3.0);
-    final rows = count <= 20 ? 2 : _most ~/ perRow;
+    final (perRow, rows, gap) = switch (count) {
+      <= 20 => (10, 2, 4.0),
+      <= 60 => (15, 4, 3.0),
+      _ => (20, 5, 2.0),
+    };
     final width = (size.width - gap * (perRow - 1)) / perRow;
     final tall = (size.height - gap * (rows - 1)) / rows;
     final radius = Radius.circular(math.min(5, math.min(width, tall) / 2.4));

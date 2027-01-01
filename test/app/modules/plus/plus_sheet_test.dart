@@ -129,9 +129,9 @@ void main() {
   ) async {
     await open(tester);
     expect(find.text('월 2,200원 · 언제든 해지해요'), findsOneWidget);
-    expect(measure(tester, '내 스티커'), ('20칸', 20, 5));
+    expect(measure(tester, '내 스티커'), ('100칸', 100, 10));
     expect(measure(tester, 'AI 콩이'), ('하루 60번', 60, 30));
-    expect(findText('사진으로 만들어요. 무료는 5칸'), findsOneWidget);
+    expect(findText('사진으로 만들어요. 무료는 10칸'), findsOneWidget);
     expect(findText('무료는 하루 30번'), findsOneWidget);
     expect(findText('나머지는 모두 무료예요'), findsOneWidget);
     expect(findText('근무표, 병동과 친구, 기록, 일지, 꾸미기와 기기 사이 동기화까지'), findsOneWidget);
@@ -215,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(shop.asked, contains('buy duit_plus_monthly'));
     expect(find.text('쓰는 중이에요 · 다음 결제 1월 8일'), findsOneWidget);
-    expect(measure(tester, '내 스티커'), ('0 / 20칸', 20, 0));
+    expect(measure(tester, '내 스티커'), ('0 / 100칸', 100, 0));
     expect(findText('나머지는 모두 무료예요'), findsNothing);
     expect(find.text('구독 복원'), findsNothing);
     expect(result, isNull, reason: 'nothing waits for it');
@@ -463,7 +463,7 @@ void main() {
     }, isPlus: false);
     await open(tester);
     expect(findText('결제 수단을 고치면 이어져요'), findsOneWidget);
-    expect(measure(tester, '내 스티커'), ('20칸', 20, 5));
+    expect(measure(tester, '내 스티커'), ('100칸', 100, 10));
     expect(find.text('월 2,200원으로 시작하기'), findsNothing);
     expect(find.text('결제 수단 확인하기'), findsOneWidget);
     await close(tester);

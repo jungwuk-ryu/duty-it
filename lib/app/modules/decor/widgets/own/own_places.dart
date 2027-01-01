@@ -15,13 +15,15 @@ class OwnPlaces extends StatelessWidget {
   /// How many there is room for.
   final int slots;
 
-  /// More would not fit side by side.
-  static const _most = 5;
+  /// More of them nobody takes in at a glance.
+  static const _most = 10;
+  static const _perRow = 5;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final count = items.length;
+    final places = math.max(slots, count);
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
@@ -43,16 +45,22 @@ class OwnPlaces extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            if (slots <= _most)
+            if (places <= _most)
               ExcludeSemantics(
-                child: Row(
+                child: Column(
                   spacing: 8,
                   children: [
-                    for (var i = 0; i < _most; i++)
-                      Expanded(
-                        child: i < math.max(slots, count)
-                            ? OwnPlace(items.elementAtOrNull(i))
-                            : const SizedBox.shrink(),
+                    for (var from = 0; from < places; from += _perRow)
+                      Row(
+                        spacing: 8,
+                        children: [
+                          for (var i = from; i < from + _perRow; i++)
+                            Expanded(
+                              child: i < places
+                                  ? OwnPlace(items.elementAtOrNull(i))
+                                  : const SizedBox.shrink(),
+                            ),
+                        ],
                       ),
                   ],
                 ),

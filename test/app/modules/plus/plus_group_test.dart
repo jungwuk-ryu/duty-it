@@ -61,7 +61,7 @@ void main() {
     final shop = FakePlusShop();
     await open(tester, plus: PlusLine(), shop: shop);
     expect(find.text('듀잇 플러스'), findsOneWidget);
-    expect(findText('스티커 20칸과 AI 하루 60번 · 월 2,200원'), findsOneWidget);
+    expect(findText('스티커 100칸과 AI 하루 60번 · 월 2,200원'), findsOneWidget);
     await tester.tap(find.text('듀잇 플러스'));
     await tester.pumpAndSettle();
     expect(find.byType(PlusSheet), findsOneWidget);

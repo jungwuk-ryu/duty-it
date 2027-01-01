@@ -19,8 +19,8 @@ class PlusLine extends GetxService implements ApiClient {
   static const purchasesPath = '/v1/plus/purchases';
 
   static const plans = {
-    'free': {'itemSlots': 5, 'dailyQuestions': 30},
-    'plus': {'itemSlots': 20, 'dailyQuestions': 60},
+    'free': {'itemSlots': 10, 'dailyQuestions': 30},
+    'plus': {'itemSlots': 100, 'dailyQuestions': 60},
     'products': [
       {'store': 'APPLE', 'productId': 'duit_plus_monthly'},
       {'store': 'HUAWEI', 'productId': 'duit_plus_monthly'},
@@ -28,13 +28,13 @@ class PlusLine extends GetxService implements ApiClient {
   };
   static const free = {
     'plus': false,
-    'itemSlots': 5,
+    'itemSlots': 10,
     'dailyQuestions': 30,
     'subscription': null,
   };
   static const paying = {
     'plus': true,
-    'itemSlots': 20,
+    'itemSlots': 100,
     'dailyQuestions': 60,
     'subscription': {
       'store': 'APPLE',

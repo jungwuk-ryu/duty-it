@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/plus_shop.dart';
 
-const _free = PlusPlan(itemSlots: 5, dailyQuestions: 30);
-const _plus = PlusPlan(itemSlots: 20, dailyQuestions: 60);
+const _free = PlusPlan(itemSlots: 10, dailyQuestions: 30);
+const _plus = PlusPlan(itemSlots: 100, dailyQuestions: 60);
 
 MyPlus _having({
   PlusStore store = PlusStore.apple,
@@ -48,7 +48,7 @@ void main() {
       expect(now.standing.isInUse, isFalse);
       expect(now.isOffered, isTrue);
       expect(now.plan, _plus);
-      expect(now.line, '스티커 20칸과 AI 하루 60번 · 월 2,200원');
+      expect(now.line, '스티커 100칸과 AI 하루 60번 · 월 2,200원');
       expect(now.note, '월 2,200원 · 언제든 해지해요');
       expect(now.start, '월 2,200원으로 시작하기');
     }
@@ -65,7 +65,7 @@ void main() {
   test('is not offered where the store has no price', () {
     final now = _now(price: null);
     expect(now.isOffered, isFalse);
-    expect(now.line, '스티커 20칸과 AI 하루 60번');
+    expect(now.line, '스티커 100칸과 AI 하루 60번');
     expect(now.note, '언제든 해지해요');
   });
 
@@ -165,7 +165,7 @@ void main() {
   });
 
   test('what was promised holds for whoever has it', () {
-    const kept = PlusPlan(itemSlots: 20, dailyQuestions: 80);
+    const kept = PlusPlan(itemSlots: 100, dailyQuestions: 80);
     expect(_now(mine: _having(plan: kept)).plan, kept);
   });
 }

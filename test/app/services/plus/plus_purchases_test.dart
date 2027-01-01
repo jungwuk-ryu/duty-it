@@ -152,7 +152,7 @@ void main() {
     expect(shop.asked, ['buy duit_plus_monthly', 'finish 1']);
     expect(shop.waiting, isEmpty);
     expect(app.$1.mine.value!.isPlus, isTrue);
-    expect(app.$1.itemSlots, 20);
+    expect(app.$1.itemSlots, 100);
     expect(app.$2.hold.value, isNull);
     // The assistant answers more from now on.
     expect(changes, 1);

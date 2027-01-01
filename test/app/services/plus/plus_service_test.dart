@@ -54,7 +54,7 @@ void main() {
     final service = await open();
     expect(service.itemSlots, isNull);
     await service.check();
-    expect(service.itemSlots, 5);
+    expect(service.itemSlots, 10);
     expect(service.mine.value!.isPlus, isFalse);
     expect(service.plans.value!.plus.dailyQuestions, 60);
     // A store this version does not know is none.
@@ -64,7 +64,7 @@ void main() {
 
     api.answers[PlusLine.minePath] = PlusLine.paying;
     await service.check();
-    expect(service.itemSlots, 20);
+    expect(service.itemSlots, 100);
     final subscription = service.mine.value!.subscription!;
     expect(subscription.status, PlusStatus.active);
     expect(subscription.expiresAt, DateTime.utc(2027, 1, 8, 9, 30));
@@ -78,11 +78,11 @@ void main() {
       ..[PlusLine.plansPath] = 503
       ..[PlusLine.minePath] = 503;
     final service = await open();
-    expect(service.itemSlots, 20);
+    expect(service.itemSlots, 100);
     expect(service.mine.value, MyPlus.fromValue(PlusLine.paying));
     expect(service.plans.value, PlusPlans.fromValue(PlusLine.plans));
     await service.check();
-    expect(service.itemSlots, 20);
+    expect(service.itemSlots, 100);
 
     // Somebody else's is of no use.
     uid = 'B';
@@ -96,14 +96,14 @@ void main() {
     final service = await open();
     await service.check();
     expect(api.asked, [PlusLine.plansPath]);
-    expect(service.itemSlots, 5);
+    expect(service.itemSlots, 10);
 
     api.answers[PlusLine.minePath] = PlusLine.paying;
     await signIn('A');
-    expect(service.itemSlots, 20);
+    expect(service.itemSlots, 100);
     await signIn(null);
     expect(service.mine.value, isNull);
-    expect(service.itemSlots, 5);
+    expect(service.itemSlots, 10);
   });
 
   test('gives no account the answer for another', () async {
@@ -119,7 +119,7 @@ void main() {
     api.holdsBack = null;
     await checking;
     expect(service.mine.value!.isPlus, isFalse);
-    expect(service.itemSlots, 5);
+    expect(service.itemSlots, 10);
   });
 
   test('believes no answer from before a purchase', () async {

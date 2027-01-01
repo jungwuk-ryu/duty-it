@@ -141,7 +141,7 @@ void main() {
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
     await tap(tester, inTray(find.text('내 스티커')));
-    await tap(tester, cellOf('사진으로 내 스티커 만들기, 5칸 중 1칸 씀'));
+    await tap(tester, cellOf('사진으로 내 스티커 만들기, 10칸 중 1칸 씀'));
     await tap(tester, find.text('스티커 만들기 화면'));
     expect(duty.decorBook.decor.value.items[day(21)], ids.single);
     expect(inTray(findText('만든 스티커를 붙였어요')), findsOneWidget);
@@ -216,7 +216,7 @@ void main() {
       await tester.pumpAndSettle();
       // It is the first of them all.
       final first = find.byType(TrayCell).evaluate().first.widget as TrayCell;
-      expect(first.label, '사진으로 내 스티커 만들기, 5칸 중 1칸 씀');
+      expect(first.label, '사진으로 내 스티커 만들기, 10칸 중 1칸 씀');
       expect(inTray(find.text('만들기')), findsOneWidget);
     }
     duty.decor.pack.value = null;
@@ -304,7 +304,7 @@ void main() {
     expect(tester.getCenter(manage), at);
   });
 
-  testWidgets('more places than fit are only counted', (tester) async {
+  testWidgets('places that are out of sight are only counted', (tester) async {
     final (:duty, ids: _) = await open(
       tester,
       items: ['보리'],
@@ -313,7 +313,7 @@ void main() {
     duty.decor.start(day: day(21));
     await tester.pumpAndSettle();
     await tap(tester, inTray(find.text('내 스티커')));
-    expect(inTray(find.text('1/20')), findsOneWidget);
+    expect(inTray(find.text('1/100')), findsOneWidget);
     expect(
       inTray(
         find.byWidgetPredicate(
@@ -321,7 +321,7 @@ void main() {
               widget is CustomPaint && widget.painter is DashedOutlinePainter,
         ),
       ),
-      findsNothing,
+      findsNWidgets(4),
     );
   });
 
@@ -538,19 +538,19 @@ void main() {
 
     // Nobody is told of what cannot be had.
     var duty = await manage();
-    expect(inGrid(find.text('2/5')), findsOneWidget);
+    expect(inGrid(find.text('2/10')), findsOneWidget);
     expect(findTextContaining('플러스'), findsNothing);
     await close(duty);
 
     duty = await manage(shop: FakePlusShop());
-    expect(findText('스티커 20칸, AI 하루 60번'), findsOneWidget);
+    expect(findText('스티커 100칸, AI 하루 60번'), findsOneWidget);
     expect(findText('듀잇 플러스 · 월 2,200원'), findsOneWidget);
     await tap(tester, find.text('보기'));
     await tap(tester, find.text('월 2,200원으로 시작하기'));
     expect(find.text('쓰는 중이에요 · 다음 결제 1월 8일'), findsOneWidget);
     Navigator.of(tester.element(find.byType(PlusSheet))).pop();
     await tester.pumpAndSettle();
-    expect(inGrid(find.text('2/20')), findsOneWidget);
+    expect(inGrid(find.text('2/100')), findsOneWidget);
     expect(findText('쓰는 중 · 다음 결제 1월 8일'), findsOneWidget);
     await close(duty);
   });
@@ -558,18 +558,18 @@ void main() {
   testWidgets('keeps more than there is room for', (tester) async {
     final (:duty, ids: _) = await sort(
       tester,
-      items: ['보리', '컵', '모자', '장갑', '우산', '안경', '시계'],
+      items: [for (var i = 1; i <= 8; i++) '$i', '보리', '모자', '장갑', '컵'],
     );
-    expect(inTray(find.text('새로 만들 때만 5칸에 맞춰요')), findsOneWidget);
+    expect(inTray(find.text('새로 만들 때만 10칸에 맞춰요')), findsOneWidget);
     // The account would not take it back.
     await tap(tester, removes('모자'));
     expect(findText('‘모자’를 지울까요?'), findsOneWidget);
     expect(findText('지우면 되돌릴 수 없어요'), findsOneWidget);
     await tap(tester, find.text('취소'));
-    expect(names(duty), hasLength(7));
+    expect(names(duty), hasLength(12));
     await tap(tester, removes('모자'));
     await tap(tester, find.text('지우기'));
-    expect(names(duty), hasLength(6));
+    expect(names(duty), hasLength(11));
     expect(duty.decorBook.canUndo, isFalse);
     expect(find.byType(OwnItemsGrid), findsOneWidget);
   });

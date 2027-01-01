@@ -183,13 +183,13 @@ class TrayCell extends StatelessWidget {
 class FreePlace extends StatelessWidget {
   const FreePlace({super.key});
 
-  /// Beyond that many places nobody counts them.
+  /// As many as are in sight at once. Beyond those nobody counts them.
   static const _most = 5;
 
   /// How many to show beside [items] of them.
   static int countBeside(int items) => switch (PlusService.current?.itemSlots) {
-    final slots? when slots <= _most => math.max(0, slots - items),
-    _ => 0,
+    final slots? => math.max(0, math.min(slots, _most) - items),
+    null => 0,
   };
 
   @override

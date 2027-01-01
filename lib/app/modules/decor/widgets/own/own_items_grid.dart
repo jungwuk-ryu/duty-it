@@ -227,7 +227,7 @@ class _OwnItemsGridState extends State<OwnItemsGrid> {
             final count = 1 + items.length + free;
             final places = _places = _Places(
               width: room.maxWidth,
-              // So that all five and the way to another make two rows.
+              // So that a few of them and the way to another make two rows.
               columns: math.max(
                 count > 6 ? 4 : 3,
                 (room.maxWidth / _mostWidth).ceil(),
