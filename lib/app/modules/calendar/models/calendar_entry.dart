@@ -75,6 +75,10 @@ class CalendarEntry {
   /// the rest, so that long runs do not bury the dates in between.
   static const programDays = 7;
 
+  /// The same for an event that is not bookmarked: of everything there is,
+  /// what goes on all week would fill the month by itself.
+  static const _othersProgramDays = 3;
+
   final CalendarEntryType type;
   final String title;
 
@@ -119,7 +123,10 @@ class CalendarEntry {
   int get dayCount => endDay.difference(startDay).inDays + 1;
 
   bool get isProgram =>
-      type == CalendarEntryType.eventDays && dayCount > programDays;
+      type == CalendarEntryType.eventDays &&
+      dayCount > (isBookmarked ? programDays : _othersProgramDays);
+
+  bool get isBookmarked => event?.isBookmarked ?? job?.isBookmarked ?? false;
 
   /// The last day the month draws it on.
   DateTime get lastDrawnDay => isProgram ? startDay : endDay;

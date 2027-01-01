@@ -12,6 +12,7 @@ class CalendarChip {
     required this.lastDay,
     required this.time,
     this.count = 1,
+    this.isOwn = false,
   });
 
   final CalendarEntryType type;
@@ -25,18 +26,26 @@ class CalendarChip {
   /// How many entries it stands for.
   final int count;
 
+  /// Whether the person bookmarked it or has it for themself, rather than
+  /// finding it among everything there is.
+  final bool isOwn;
+
   int get dayCount => lastDay.difference(firstDay).inDays + 1;
 
   /// The month's marks for [entries]. A single posting goes by its company,
   /// which is shorter and better known than its title; several are counted
   /// as deadlines or as new postings. What follows from an application goes by
   /// what it is, and by the place as well where it runs over several days.
+  /// A bookmarked posting is not counted among the others.
   static List<CalendarChip> forEntries(Iterable<CalendarEntry> entries) {
     final chips = <CalendarChip>[];
-    final jobs = <(DateTime, CalendarEntryType), List<CalendarEntry>>{};
+    final jobs = <(DateTime, CalendarEntryType, bool), List<CalendarEntry>>{};
     for (final entry in entries) {
+      final isOwn = entry.type.isOwn || entry.isBookmarked;
       if (entry.type.isJob) {
-        jobs.putIfAbsent((entry.startDay, entry.type), () => []).add(entry);
+        jobs
+            .putIfAbsent((entry.startDay, entry.type, isOwn), () => [])
+            .add(entry);
         continue;
       }
       chips.add(
@@ -52,10 +61,12 @@ class CalendarChip {
           firstDay: entry.startDay,
           lastDay: entry.lastDrawnDay,
           time: entry.startDate,
+          isOwn: isOwn,
         ),
       );
     }
-    for (final MapEntry(key: (day, type), value: postings) in jobs.entries) {
+    for (final MapEntry(key: (day, type, isOwn), value: postings)
+        in jobs.entries) {
       final company = postings.first.job?.companyName ?? '';
       chips.add(
         CalendarChip(
@@ -68,6 +79,7 @@ class CalendarChip {
           lastDay: day,
           time: postings.first.startDate,
           count: postings.length,
+          isOwn: isOwn,
         ),
       );
     }
@@ -108,12 +120,12 @@ class CalendarSegment {
   final int more;
 }
 
-/// Lays the [chips] of the week from [weekStart] into [rows] rows. Longer runs
-/// go first so that they stay on one row, then the kinds that matter most:
-/// deadlines, then events. Only the columns from [firstColumn] to
-/// [lastColumn], the days of the month, get marks. Where a day has more than
-/// fits, the last row shows how many more marks instead: postings counted
-/// together are one mark, as they would be drawn.
+/// Lays the [chips] of the week from [weekStart] into [rows] rows. The
+/// person's own go first, then longer runs so that they stay on one row, then
+/// the kinds that matter most: deadlines, then events. Only the columns from
+/// [firstColumn] to [lastColumn], the days of the month, get marks. Where a day
+/// has more than fits, the last row shows how many more marks instead: postings
+/// counted together are one mark, as they would be drawn.
 List<List<CalendarSegment>> layOutCalendarWeek(
   Iterable<CalendarChip> chips, {
   required DateTime weekStart,
@@ -133,6 +145,7 @@ List<List<CalendarSegment>> layOutCalendarWeek(
         chip,
   ];
   ordered.sort((a, b) {
+    if (a.isOwn != b.isOwn) return a.isOwn ? -1 : 1;
     final byLength = b.dayCount.compareTo(a.dayCount);
     if (byLength != 0) return byLength;
     final byType = a.type.index.compareTo(b.type.index);

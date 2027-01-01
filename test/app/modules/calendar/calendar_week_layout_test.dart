@@ -13,12 +13,18 @@ CalendarEntry _posting(
   int day, {
   String company = '듀잇병원',
   String title = '병동 간호사',
+  bool isBookmarked = false,
 }) => CalendarEntry(
   type: type,
   title: title,
   startDate: _dec(day),
   endDate: _dec(day),
-  job: JobPosting(id: day, title: title, companyName: company),
+  job: JobPosting(
+    id: day,
+    title: title,
+    companyName: company,
+    isBookmarked: isBookmarked,
+  ),
 );
 
 CalendarChip _chip(
@@ -26,12 +32,14 @@ CalendarChip _chip(
   String label,
   DateTime first, [
   DateTime? last,
+  bool isOwn = false,
 ]) => CalendarChip(
   type: type,
   label: label,
   firstDay: first,
   lastDay: last ?? first,
   time: first,
+  isOwn: isOwn,
 );
 
 /// Each row as its runs: `[label first-last]`, with `<` or `>` where a mark
@@ -74,6 +82,18 @@ void main() {
       expect(chips.firstWhere((chip) => chip.label == '마감 3').count, 3);
     });
 
+    test('count a bookmarked posting apart from the others', () {
+      final chips = CalendarChip.forEntries([
+        for (final company in ['가', '나'])
+          _posting(CalendarEntryType.jobDeadline, 10, company: company),
+        _posting(CalendarEntryType.jobDeadline, 10, isBookmarked: true),
+      ]);
+      expect(
+        {for (final chip in chips) chip.label: chip.isOwn},
+        {'마감 2': false, '듀잇병원': true},
+      );
+    });
+
     test('run over an event, but only the first day of a program', () {
       CalendarChip markFor(DateTime end) => CalendarChip.forEntries([
         CalendarEntry(
@@ -108,6 +128,18 @@ void main() {
       expect(_rows(layOutCalendarWeek(chips, weekStart: _sunday, rows: 2)), [
         ['[학회 2-4]'],
         ['+2 2'],
+      ]);
+    });
+
+    test('has the person’s own before whatever is longer', () {
+      final chips = [
+        _chip(CalendarEntryType.eventDays, '워크숍', _dec(8), _dec(10)),
+        _chip(CalendarEntryType.recruitmentEnd, '모집 마감', _dec(9)),
+        _chip(CalendarEntryType.device, '실습', _dec(9), null, true),
+      ];
+      expect(_rows(layOutCalendarWeek(chips, weekStart: _sunday, rows: 2)), [
+        ['[실습 3-3]'],
+        ['[워크숍 2-2>', '+2 3', '<워크숍 4-4]'],
       ]);
     });
 

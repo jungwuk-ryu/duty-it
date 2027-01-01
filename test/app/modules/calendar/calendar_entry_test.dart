@@ -94,15 +94,17 @@ void main() {
       }
     });
 
-    test('over a week is a program, marked on its first day alone', () {
-      CalendarEntry days(String end) => CalendarEntry.forEvent(
-        Event.fromJson({
-          'id': 4,
-          'startAt': '2026-12-01T00:00:00',
-          'endAt': end,
-        }),
-      ).single;
+    CalendarEntry days(String end, {bool isBookmarked = true}) =>
+        CalendarEntry.forEvent(
+          Event.fromJson({
+            'id': 4,
+            'startAt': '2026-12-01T00:00:00',
+            'endAt': end,
+            'isBookmarked': isBookmarked,
+          }),
+        ).single;
 
+    test('over a week is a program, marked on its first day alone', () {
       final week = days('2026-12-07T23:59:00');
       expect(week.isProgram, isFalse);
       expect(week.lastDrawnDay, DateTime.utc(2026, 12, 7));
@@ -113,6 +115,14 @@ void main() {
       expect(program.isOngoingOn(DateTime.utc(2026, 12, 1)), isFalse);
       expect(program.isOngoingOn(DateTime.utc(2026, 12, 5)), isTrue);
       expect(program.isOngoingOn(DateTime.utc(2026, 12, 10)), isFalse);
+    });
+
+    test('over three days is one already where nobody bookmarked it', () {
+      final meeting = days('2026-12-03T18:00:00', isBookmarked: false);
+      expect(meeting.lastDrawnDay, DateTime.utc(2026, 12, 3));
+      final internship = days('2026-12-04T18:00:00', isBookmarked: false);
+      expect(internship.lastDrawnDay, DateTime.utc(2026, 12, 1));
+      expect(internship.isOngoingOn(DateTime.utc(2026, 12, 4)), isTrue);
     });
 
     test('keeps the same key for the same date across loads', () {

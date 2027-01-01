@@ -162,6 +162,16 @@ void main() {
     ]);
   });
 
+  start('have all days of a bookmark, though it does not say it is one', (
+    tester,
+  ) async {
+    bookmarks = scheduleOf([
+      .fromEvent(_event(3, '인턴십', '2026-12-14', '2026-12-18')),
+    ]);
+    await show(tester);
+    expect(entries(), contains('인턴십 12-14~18'));
+  });
+
   start('hold an appointment that is in Duit alone', (tester) async {
     duty.phoneCalendar
       ..isAllowed = false

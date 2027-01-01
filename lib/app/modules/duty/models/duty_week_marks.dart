@@ -21,9 +21,10 @@ class DutyWeekMarks {
   const DutyWeekMarks._(this.rows, this.hidden);
 
   /// Lays the [chips] of the week from [weekStart] into [rows] lines: first
-  /// what the person wrote down themself, then the longest, so that they stay
-  /// on one line. Whatever finds no room is counted on its day: the name that
-  /// fits stays readable, with the count after it.
+  /// what the person wrote down themself, then what they bookmarked, and of
+  /// each the longest, so that they stay on one line. Whatever finds no room is
+  /// counted on its day: the name that fits stays readable, with the count after
+  /// it.
   factory DutyWeekMarks.of(
     Iterable<CalendarChip> chips, {
     required DateTime weekStart,
@@ -87,6 +88,7 @@ class DutyWeekMarks {
   static int byWeight(CalendarChip a, CalendarChip b) {
     final byOwner = _rank(a.type).compareTo(_rank(b.type));
     if (byOwner != 0) return byOwner;
+    if (a.isOwn != b.isOwn) return a.isOwn ? -1 : 1;
     final byLength = b.dayCount.compareTo(a.dayCount);
     if (byLength != 0) return byLength;
     final byType = a.type.index.compareTo(b.type.index);

@@ -296,7 +296,13 @@ class UnderDutiesKeeper {
         if (isOver(.fromJob(job))) jobs.putIfAbsent(job.id, () => job);
       }
     }
-    return (events: [...events.values], jobs: [...jobs.values]);
+    // A list of bookmarks does not always say of each that it is one.
+    return (
+      events: [
+        for (final event in events.values) event.copyWith(isBookmarked: true),
+      ],
+      jobs: [for (final job in jobs.values) job.copyWith(isBookmarked: true)],
+    );
   }
 
   Future<List<dcp.Event>> _readPhone(DateTime from, DateTime to) async {
