@@ -9,6 +9,8 @@ import 'package:duty_it/app/core/models/job_postings_response.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/bookmark_changes.dart';
 import 'package:duty_it/app/core/utils/job_listing.dart';
+import 'package:duty_it/app/core/utils/report_error.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -24,7 +26,6 @@ import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -146,6 +147,13 @@ class JobViewController extends GetxController {
       isNearby && openedConditions == null && selectedTab == JobTab.job;
 
   final RxBool _locating = false.obs;
+  int _nearbyRevision = 0;
+
+  /// A filter opened with a copy of the current place must drop it too.
+  Worker onNearbyDisabled(VoidCallback callback) =>
+      ever(_nearbyOrigin, (place) {
+        if (place == null) callback();
+      });
 
   /// The phone is being asked where it is.
   bool get isLocating => _locating.value;
@@ -324,8 +332,10 @@ class JobViewController extends GetxController {
   Future<void> turnOnNearby() async {
     if (_locating.value || isClosed) return;
     final service = _nearbyService;
+    final revision = ++_nearbyRevision;
+    bool current() => !isClosed && revision == _nearbyRevision;
     if (!service.hasConsent) {
-      if (!await nearbyPrompts.askConsent() || isClosed) return;
+      if (!await nearbyPrompts.askConsent() || !current()) return;
       service.giveConsent();
     }
     _locating.value = true;
@@ -335,7 +345,7 @@ class JobViewController extends GetxController {
     } finally {
       if (!isClosed) _locating.value = false;
     }
-    if (isClosed) return;
+    if (!current() || !service.hasConsent) return;
     switch (result) {
       case NearbyLocated(:final origin):
         HapticFeedback.selectionClick();
@@ -344,7 +354,9 @@ class JobViewController extends GetxController {
           sort: isNearby ? _sortingType.value : JobSortingType.nearest,
         );
       case NearbyNotLocated(:final reason):
-        if (await nearbyPrompts.explain(reason) && !isClosed) {
+        if (await nearbyPrompts.explain(reason) &&
+            current() &&
+            service.hasConsent) {
           _turnOnWhenBackFromSettings();
         }
     }
@@ -374,7 +386,11 @@ class JobViewController extends GetxController {
 
   Future<void> _turnOnIfAllowedNow() async {
     if (isClosed || isNearby || !_nearbyService.hasConsent) return;
-    if (await _nearbyService.canLocateWithoutAsking() && !isClosed) {
+    final revision = _nearbyRevision;
+    if (await _nearbyService.canLocateWithoutAsking() &&
+        !isClosed &&
+        revision == _nearbyRevision &&
+        _nearbyService.hasConsent) {
       await turnOnNearby();
     }
   }
@@ -388,6 +404,10 @@ class JobViewController extends GetxController {
 
   /// Back to the whole list in the order it had before.
   void turnOffNearby() {
+    // This also cancels an initial fix that has not produced an origin yet.
+    _nearbyRevision++;
+    _backFromSettings?.dispose();
+    _backFromSettings = null;
     if (!isNearby) return;
     _showNearby(
       null,
@@ -432,9 +452,15 @@ class JobViewController extends GetxController {
   /// Asks the phone again quietly, keeping the place it had if it cannot.
   Future<void> _refreshNearby() async {
     if (!isNearby || _locating.value || !_nearbyService.hasConsent) return;
+    final revision = _nearbyRevision;
     _locating.value = true;
     try {
       final result = await _nearbyService.locate();
+      if (isClosed ||
+          revision != _nearbyRevision ||
+          !_nearbyService.hasConsent) {
+        return;
+      }
       if (result case NearbyLocated(:final origin) when isNearby) {
         _nearbyOrigin.value = origin;
       }
@@ -547,6 +573,7 @@ class JobViewController extends GetxController {
   }
 
   void scrollUpJobList() {
+    if (!scrollController.hasClients) return;
     scrollController.animateTo(
       0,
       duration: const Duration(milliseconds: 300),
@@ -593,6 +620,7 @@ class JobViewController extends GetxController {
     } else {
       pagingState = pagingState.copyWith(
         isLoading: true,
+        hasNextPage: true,
         error: null,
         keys: clearPage ? null : const Omit(),
         pages: clearPage ? null : const Omit(),
@@ -617,9 +645,9 @@ class JobViewController extends GetxController {
 
     try {
       final apiClient = Get.find<ApiClient>();
-      var requestCursor = pageKey;
+      final cursors = currentKeys.whereType<String>().toSet();
       var nextCursor = pageKey;
-      var hasNext = false;
+      var guestFallback = false;
       final jobs = <JobPosting>[];
       final localFilter = JobFilterMatcher.localOnlyFilter(filter);
       final requiresLocalFiltering = _requiresLocalFiltering(localFilter);
@@ -628,15 +656,14 @@ class JobViewController extends GetxController {
           : _pageSize;
 
       do {
-        final previousCursor = requestCursor;
         final reqResult = await apiClient.getJobPostings(
           bookmarked: selectedTab == JobTab.bookmark,
-          cursor: requestCursor,
+          cursor: nextCursor,
           size: requestSize,
           field: sort.needsLocation && origin == null
               ? JobSortingType.latest.field
               : sort.field,
-          searchKeyword: searchQuery.isEmpty ? null : searchQuery.value,
+          searchKeyword: _loadedQuery.isEmpty ? null : _loadedQuery,
           workRegions: filter.workRegions.toList(growable: false),
           employmentTypes: filter.employmentTypes.toList(growable: false),
           origin: origin,
@@ -649,7 +676,19 @@ class JobViewController extends GetxController {
         }
 
         final response = reqResult.data;
+        guestFallback = reqResult.guestFallback;
         final pageInfo = response.pageInfo;
+        nextCursor = pageInfo.hasNext ? pageInfo.nextCursor : null;
+        // Local filters can skip multiple pages in one call. A missing or
+        // cyclic cursor would restart the search and hold the fetch lock.
+        if (pageInfo.hasNext &&
+            (response.jobs.isEmpty ||
+                nextCursor == null ||
+                nextCursor.trim().isEmpty ||
+                !cursors.add(nextCursor))) {
+          hasError = true;
+          return;
+        }
         for (final (index, job) in response.jobs.indexed) {
           if (index > 0 && index % JobListing.perFrame == 0) {
             await Future<void>.delayed(Duration.zero);
@@ -657,10 +696,7 @@ class JobViewController extends GetxController {
           }
           if (JobFilterMatcher.matches(job, localFilter)) jobs.add(job);
         }
-        nextCursor = pageInfo.nextCursor;
-        hasNext = pageInfo.hasNext && nextCursor != previousCursor;
-        requestCursor = nextCursor;
-      } while (jobs.isEmpty && hasNext && requiresLocalFiltering);
+      } while (jobs.isEmpty && nextCursor != null && requiresLocalFiltering);
 
       if (!hasError) {
         pagingState = pagingState.copyWith(
@@ -669,11 +705,17 @@ class JobViewController extends GetxController {
             ...currentPages,
             [for (final job in jobs) Rx(_bookmarkChanges.job(job))],
           ],
-          hasNextPage: hasNext,
+          hasNextPage: nextCursor != null,
         );
+        // GetX retains the original Rx objects when a pull-to-refresh
+        // returns identical postings. Update the copies actually on screen.
+        for (final job in pagingState.pages!.last) {
+          job.needsBookmarkRefresh = guestFallback;
+        }
         if (clearPage) {
           // Nearby leaves out postings far off or not yet placed.
-          if (searchQuery.isEmpty &&
+          if (_loadedQuery.isEmpty &&
+              searchQuery.isEmpty &&
               selectedTab == JobTab.job &&
               origin == null) {
             _loaded = (at: askedAt, filter: filter);
@@ -691,7 +733,7 @@ class JobViewController extends GetxController {
       if (kDebugMode) {
         print(e.toString() + s.toString());
       }
-      FirebaseCrashlytics.instance.recordError(e, s);
+      unawaited(reportError('Job page failed (${e.runtimeType})', s));
     } finally {
       if (_isCurrentRequest(uid, revision)) {
         if (hasError) {
@@ -739,7 +781,7 @@ class JobViewController extends GetxController {
       }
 
       final initialUser = await _ensureAppUserLoaded();
-      if (initialUser == null) return;
+      if (initialUser == null || isClosed || !jobRx.canToggleBookmark()) return;
 
       final job = jobRx.value;
       jobRx.value = job.copyWith(isBookmarked: !job.isBookmarked);

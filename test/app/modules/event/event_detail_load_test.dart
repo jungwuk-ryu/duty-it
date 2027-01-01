@@ -4,8 +4,10 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/event_detail.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/event_deep_link_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
@@ -98,6 +100,49 @@ void main() {
     expect(api.loads, 2);
     expect(find.text('최신 행사 정보를 불러오지 못했어요.'), findsNothing);
     expect(find.text('지금의 행사'), findsOneWidget);
+  });
+
+  testWidgets('public detail preserves the last known bookmark', (
+    tester,
+  ) async {
+    api.answer = RequestSuccess(
+      const EventDetail(
+        event: Event(id: 7, title: '지금의 행사'),
+        status: 'RECRUITING',
+        viewCount: 0,
+      ),
+      guestFallback: true,
+    );
+    await open(tester, event: const Event(id: 7, isBookmarked: true));
+    final event = tester
+        .widget<EventDetailView>(find.byType(EventDetailView))
+        .eventRx;
+    expect(event.value.title, '지금의 행사');
+    expect(event.value.isBookmarked, isTrue);
+    expect(event.needsBookmarkRefresh, isTrue);
+  });
+
+  testWidgets('a public link still opens while bookmark login is down', (
+    tester,
+  ) async {
+    api.answer = RequestSuccess(
+      const EventDetail(
+        event: Event(id: 8, title: '링크로 연 행사'),
+        status: 'RECRUITING',
+        viewCount: 0,
+      ),
+      guestFallback: true,
+    );
+    await tester.pumpWidget(GetMaterialApp(home: const SizedBox()));
+    final service = EventDeepLinkService()..markNavigationReady();
+    await service.openEvent(8);
+    await tester.pumpAndSettle();
+    final event = tester
+        .widget<EventDetailView>(find.byType(EventDetailView))
+        .eventRx;
+    expect(api.loads, 1);
+    expect(event.value.id, 8);
+    expect(event.needsBookmarkRefresh, isTrue);
   });
 
   /// Asking again for an event the server has taken down never helps.

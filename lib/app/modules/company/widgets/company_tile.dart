@@ -62,7 +62,7 @@ class CompanyTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _HighlightedName(
-                        name: company.name.isEmpty ? '회사명 없음' : company.name,
+                        name: company.name.isEmpty ? '이름 없음' : company.name,
                         query: query,
                       ),
                       if (meta.isNotEmpty) ...[

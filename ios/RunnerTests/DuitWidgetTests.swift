@@ -136,6 +136,454 @@ final class DuitWidgetTests: XCTestCase {
     }
   }
 
+  // MARK: The roster
+
+  private func roster() throws -> (cases: [String: Any], file: DuitDutyFile) {
+    let duty = try XCTUnwrap(fixture["duty"] as? [String: Any])
+    return (duty, try XCTUnwrap(DuitDutyFile(json: duty["file"])))
+  }
+
+  /// `28N-29N (30O)`: see the fixture.
+  private func text(_ cells: [DuitDutyCell]) -> String {
+    cells.map { cell in
+      let isHoliday = cell.isRed && DuitTime.calendar.component(.weekday, from: cell.day) != 1
+      let day = "\(cell.number)\(cell.duty?.letter ?? "")\(isHoliday ? "!" : "")"
+      return (cell.isFaded ? "(\(day))" : day) + (cell.joinsNext ? "-" : " ")
+    }.joined().trimmingCharacters(in: .whitespaces)
+  }
+
+  func testTheNextDuty() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["cards"] as? [[String: Any]]) {
+      let now = text(item, "now")
+      let card = file.card(at: at(now))
+      XCTAssertEqual(card.title, text(item, "title"), now)
+      XCTAssertEqual(card.detail, text(item, "detail"), now)
+      // On the lock screen it says the same, in fewer words where there are any.
+      let lock = item["lock"] as? [String: Any]
+      XCTAssertEqual(card.lock.line, lock.map { text($0, "line") } ?? card.title, now)
+      XCTAssertEqual(card.lock.title, lock.map { text($0, "title") } ?? card.title, now)
+      XCTAssertEqual(card.lock.text, lock.map { text($0, "text") } ?? card.detail, now)
+      XCTAssertEqual(card.lock.note, lock?["note"] as? String ?? "", now)
+      XCTAssertEqual(card.lock.counts, lock?["counts"] as? Bool ?? false, now)
+      XCTAssertEqual(wall(card.to), item["to"] as? String, now)
+      XCTAssertEqual(card.isEmpty, item["isEmpty"] as? Bool ?? false, now)
+      // What is counted down to is never over before the next card.
+      if let to = card.to { XCTAssertGreaterThan(to, at(now), now) }
+    }
+  }
+
+  func testTheShiftGoingOn() throws {
+    let (_, file) = try roster()
+    XCTAssertNil(file.shift(at: at("2026-12-28T22:59")))
+    // Past midnight the night still goes on.
+    for now in ["2026-12-28T23:00", "2026-12-29T03:00", "2026-12-29T06:59"] {
+      let shift = file.shift(at: at(now))
+      XCTAssertEqual(wall(shift?.lowerBound), "2026-12-28T23:00", now)
+      XCTAssertEqual(wall(shift?.upperBound), "2026-12-29T07:00", now)
+    }
+    XCTAssertNil(file.shift(at: at("2026-12-29T07:00")))
+  }
+
+  func testTheDaysUntilOneIsOff() throws {
+    let (_, file) = try roster()
+    // Two days and two nights, the 30th to sleep the last away, then a day off.
+    for (now, days, shifts, done) in [
+      ("2026-12-28T09:00", 3, 4, 2), ("2026-12-29T03:00", 2, 4, 2), ("2026-12-29T08:00", 2, 4, 3),
+      ("2026-12-30T10:00", 1, 4, 4), ("2026-12-31T00:00", 0, 0, 0), ("2027-01-01T10:00", 3, 3, 0),
+      ("2027-01-03T16:00", 1, 3, 3), ("2027-01-05T12:00", 0, 0, 0),
+    ] {
+      XCTAssertEqual(
+        file.rest(at: at(now)), DuitDutyRest(days: days, shifts: shifts, done: done), now)
+    }
+    XCTAssertEqual(file.rest(at: at("2026-12-28T09:00"))?.title, "3일")
+    XCTAssertEqual(
+      file.rest(at: at("2026-12-30T10:00"))?.spoken, "내일 쉬어요, 이어지는 근무 4번 중 4번 끝")
+    XCTAssertEqual(file.rest(at: at("2026-12-31T10:00"))?.spoken, "오늘 쉬어요")
+    // Nobody knows what comes after the last day of the roster.
+    XCTAssertNil(file.rest(at: at("2027-01-06T09:00")))
+
+    // Within a day it changes only when it is drawn anew.
+    let changes = Set(file.ringChanges)
+    var last = file.rest(at: at("2026-12-28T00:00"))
+    for minutes in stride(from: 1, to: 10 * 24 * 60, by: 1) {
+      let now = at("2026-12-28T00:00").addingTimeInterval(TimeInterval(minutes * 60))
+      let rest = file.rest(at: now)
+      if rest != last {
+        XCTAssertTrue(
+          changes.contains(now) || now == DuitWidgetDay.midnight(now, plus: 0), "\(now)")
+      }
+      last = rest
+    }
+  }
+
+  func testARosterThatEndsBeforeADayOff() throws {
+    let file = try XCTUnwrap(
+      DuitDutyFile(json: [
+        "days": [
+          [
+            "day": "2026-12-28", "letter": "D", "name": "데이", "kind": "day",
+            "start": "2026-12-28T07:00", "end": "2026-12-28T15:00",
+          ]
+        ],
+        "moments": [["from": "2026-12-28T00:00", "title": "오늘 데이", "detail": "07:00 – 15:00"]],
+      ]))
+    XCTAssertNil(file.rest(at: at("2026-12-28T09:00")))
+    // A file from before the lock screen had words of its own.
+    XCTAssertEqual(
+      file.card(at: at("2026-12-28T09:00")).lock,
+      DuitDutyLock(line: "오늘 데이", title: "오늘 데이", text: "07:00 – 15:00"))
+  }
+
+  func testTheAssistantOpensHoweverEarlyItIsAskedFor() async {
+    await MainActor.run {
+      var opened = 0
+      DuitAssistantDoor.answer { opened += 1 }
+      XCTAssertEqual(opened, 0)
+      DuitAssistantDoor.knock()
+      XCTAssertEqual(opened, 1)
+      DuitAssistantDoor.answer { DuitSiriBridge.shared.open(.assistant) }
+    }
+  }
+
+  func testTheRingFillsUpToTheShiftAndThroughIt() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["rings"] as? [[String: Any]]) {
+      let now = text(item, "now")
+      let ring = file.ring(at: at(now))
+      XCTAssertEqual(ring.letter, text(item, "letter"), now)
+      XCTAssertEqual(ring.note, text(item, "note"), now)
+      XCTAssertEqual(wall(ring.span?.lowerBound), item["from"] as? String, now)
+      XCTAssertEqual(wall(ring.span?.upperBound), item["to"] as? String, now)
+    }
+    // It is drawn anew whenever it says something else.
+    let changes = Set(file.ringChanges)
+    var last = file.ring(at: at("2026-12-28T00:00"))
+    for minutes in stride(from: 1, to: 10 * 24 * 60, by: 1) {
+      let now = at("2026-12-28T00:00").addingTimeInterval(TimeInterval(minutes * 60))
+      let ring = file.ring(at: now)
+      if ring != last {
+        XCTAssertTrue(
+          changes.contains(now) || now == DuitWidgetDay.midnight(now, plus: 0), wall(now)!)
+      }
+      last = ring
+    }
+  }
+
+  func testTwoWeeksAndSevenDays() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["weeks"] as? [[String: Any]]) {
+      let now = text(item, "now")
+      XCTAssertEqual(file.weeksTitle(at: at(now), count: 2), text(item, "title"), now)
+      XCTAssertEqual(file.nextFree(at: at(now)), text(item, "nextFree"), now)
+      let weeks = file.weeks(at: at(now), count: 2)
+      XCTAssertEqual(weeks.map { text($0) }, item["rows"] as? [String], now)
+      XCTAssertEqual(weeks.joined().filter(\.isToday).map(\.day), [at(String(now.prefix(10)))], now)
+      XCTAssertEqual(text(file.week(at: at(now))), text(item, "week"), now)
+    }
+  }
+
+  func testMonthsAsFarAsThereIsSomethingToTurnTo() throws {
+    let (duty, file) = try roster()
+    for item in try XCTUnwrap(duty["months"] as? [[String: Any]]) {
+      let offset = try XCTUnwrap(item["offset"] as? Int)
+      let month = file.month(at: at(text(item, "now")), offset: offset)
+      XCTAssertEqual(month.offset, item["shown"] as? Int, "\(offset)")
+      XCTAssertEqual(month.title, text(item, "title"), "\(offset)")
+      XCTAssertEqual(month.note, text(item, "note"), "\(offset)")
+      XCTAssertEqual(month.isEmpty, item["isEmpty"] as? Bool, "\(offset)")
+      XCTAssertEqual(month.weeks.map { text($0) }, item["rows"] as? [String], "\(offset)")
+      XCTAssertEqual(month.hasPrevious, month.offset > -1)
+      XCTAssertEqual(month.hasNext, month.offset < 2)
+    }
+  }
+
+  func testAMonthStaysTurnedToOnlyForTheDay() {
+    let page = DuitDutyPage(offset: 1, day: at("2026-12-31T23:50"))
+    XCTAssertEqual(page.offset(at: at("2026-12-31T23:59")), 1)
+    XCTAssertEqual(page.offset(at: at("2027-01-01T00:00")), 0)
+  }
+
+  func testDutyLinks() {
+    XCTAssertEqual(
+      DuitDutyFile.link(to: at("2027-01-02")).absoluteString, "dutyit://duty?date=2027-01-02")
+    XCTAssertEqual(
+      DuitDutyFile.link(to: at("2027-02-01"), adds: true).absoluteString,
+      "dutyit://duty?date=2027-02-01&add=1")
+  }
+
+  func testTheSkyOfTheHour() throws {
+    let skies = try cases("sky")
+    XCTAssertEqual(skies.count, DuitDutySky.allCases.count)
+    for item in skies {
+      let sky = DuitDutySky.at(at("2026-12-28T\(text(item, "sample"))"))
+      XCTAssertEqual(sky.rawValue, text(item, "name"))
+      XCTAssertEqual(sky.colors.map { String(format: "%06X", $0) }, item["colors"] as? [String])
+      XCTAssertEqual(sky.isLight, item["isLight"] as? Bool)
+      let from = at("2026-12-28T\(text(item, "from"))")
+      XCTAssertEqual(DuitDutySky.at(from), sky)
+      XCTAssertNotEqual(DuitDutySky.at(from.addingTimeInterval(-60)), sky)
+      XCTAssertTrue(DuitDutySky.changes(from: from, days: 1).contains(from))
+    }
+  }
+
+  func testRosterFilesItCannotUse() throws {
+    let moments: [[String: Any]] = [["from": "2026-12-28T00:00", "title": "오늘은 오프"]]
+    XCTAssertNil(DuitDutyFile(json: nil))
+    XCTAssertNil(DuitDutyFile(json: ["version": 1, "days": []]))
+    XCTAssertNil(DuitDutyFile(json: ["version": 2, "moments": moments]))
+    // A kind newer than this widget keeps its letter; hours that end before
+    // they begin are none.
+    let file = try XCTUnwrap(
+      DuitDutyFile(json: [
+        "version": 1, "moments": moments,
+        "days": [
+          [
+            "day": "2026-12-28", "letter": "S", "name": "스프린트", "kind": "sprint",
+            "start": "2026-12-28T10:00", "end": "2026-12-28T09:00",
+          ], ["letter": "D"],
+        ],
+      ]))
+    XCTAssertEqual(file.days.count, 1)
+    XCTAssertEqual(file.days[at("2026-12-28")]?.kind, .unknown)
+    XCTAssertTrue(file.shifts.isEmpty)
+    XCTAssertEqual(text(file.week(at: at("2026-12-28T10:00"))), "28S 29 30 31 1 2 3")
+  }
+
+  // MARK: What stands under the duties
+
+  private func under(_ json: Any?) -> DuitUnderDuties { DuitUnderDuties(json: json) }
+
+  private func underCases() throws -> [String: Any] {
+    try XCTUnwrap(fixture["underDuties"] as? [String: Any])
+  }
+
+  /// Seven days from [sunday] on, some of them faded.
+  private func days(_ sunday: String, faded: [Int] = []) -> [DuitDutyCell] {
+    (0..<7).map { column in
+      DuitDutyCell(
+        day: DuitWidgetDay.midnight(at(sunday), plus: column), number: 0, duty: nil, isRed: false,
+        isSaturday: false, isToday: false, isFaded: faded.contains(column))
+    }
+  }
+
+  func testNamesFindTheirLines() throws {
+    let cases = try underCases()
+    guard case .entries(let entries) = under(cases["file"]) else { return XCTFail("entries") }
+    let weeks = DuitJSON.list(cases["weeks"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(weeks.isEmpty)
+    for item in weeks {
+      let days = days(text(item, "week")).map(\.day)
+      let lines = try XCTUnwrap(item["lines"] as? [[String]])
+      let first = try XCTUnwrap(item["first"] as? Int)
+      let last = try XCTUnwrap(item["last"] as? Int)
+      let week = DuitUnderWeek(entries, days: days, lines: lines.count, columns: first...last)
+      XCTAssertEqual(
+        week.lines.map { line in
+          line.map {
+            ($0.fromBefore ? "<" : "") + "\($0.entry.names[0]) \($0.first)-\($0.last)"
+              + ($0.goesOn ? ">" : "")
+          }
+        }, lines, "\(item)")
+      XCTAssertEqual(week.left, item["left"] as? [Int], "\(item)")
+    }
+    for item in DuitJSON.list(cases["spoken"]).compactMap(DuitJSON.object) {
+      let day = at(text(item, "day"))
+      XCTAssertEqual(
+        under(cases["file"]).spoken(on: day, hidesNames: false), text(item, "text"))
+      XCTAssertEqual(
+        under(cases["file"]).spoken(on: day, hidesNames: true), text(item, "hidden"))
+    }
+  }
+
+  func testAFriendsDutiesRunTogether() throws {
+    let cases = try XCTUnwrap(DuitJSON.object(underCases()["friend"]))
+    let file = under(cases["file"])
+    guard case .friend(let friend) = file else { return XCTFail("friend") }
+    XCTAssertEqual(friend.title, "아래는 김서연님 근무")
+    XCTAssertEqual(friend.plainTitle, "아래는 친구 근무")
+    XCTAssertEqual(friend.colors, [0x8971BA, 0x654B9E])
+    let weeks = DuitJSON.list(cases["runs"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(weeks.isEmpty)
+    for item in weeks {
+      let cells = days(text(item, "week"), faded: item["faded"] as? [Int] ?? [])
+      let runs = friend.runs(cells).map { "\($0.duty.letter) \($0.first)-\($0.last)" }
+      XCTAssertEqual(runs, item["runs"] as? [String], "\(item)")
+      XCTAssertEqual(file.isOn(cells.map(\.day)), !runs.isEmpty)
+    }
+    for item in DuitJSON.list(cases["spoken"]).compactMap(DuitJSON.object) {
+      let day = at(text(item, "day"))
+      XCTAssertEqual(file.spoken(on: day, hidesNames: false), text(item, "text"))
+      XCTAssertEqual(file.spoken(on: day, hidesNames: true), text(item, "hidden"))
+    }
+  }
+
+  func testWhatItCannotUseLeavesTheDutiesAlone() {
+    let days = days("2026-12-27").map(\.day)
+    let entry: [String: Any] = ["from": "2026-12-28", "to": "2026-12-28", "names": ["치과"]]
+    for json: Any? in [
+      nil, ["version": 1], ["version": 2, "entries": [entry]], ["version": 1, "friend": [:]],
+      ["version": 1, "friend": ["title": "아래는", "name": "김서연님"]],
+      [
+        "version": 1,
+        "entries": [
+          ["from": "2026-12-28", "to": "2026-12-27", "names": ["거꾸로"]],
+          ["from": "2026-12-28", "to": "2026-12-28", "names": []],
+          ["from": "언젠가", "to": "2026-12-28", "names": ["치과"]],
+        ],
+      ],
+    ] {
+      XCTAssertFalse(under(json).isOn(days), "\(String(describing: json))")
+      XCTAssertEqual(under(json).spoken(on: days[1], hidesNames: true), "")
+    }
+    // A kind newer than this widget has no colour of its own.
+    var newer = entry
+    newer["tone"] = "party"
+    guard case .entries(let entries) = under(["version": 1, "entries": [newer]]) else {
+      return XCTFail("entries")
+    }
+    XCTAssertEqual(entries.first?.tone, .neutral)
+    XCTAssertEqual(entries.first?.spoken, "치과")
+    XCTAssertEqual(entries.first?.count, 1)
+  }
+
+  // MARK: The paper of the calendar
+
+  /// As the shared cases tell of a look: its light, its ground, what is printed
+  /// or drawn on it, and its inks.
+  private func text(_ look: DuitPaperLook) -> String {
+    func hex(_ color: UInt32) -> String { String(format: "%06X", color) }
+    var parts = [look.isNight ? "night" : "day", look.ground.map(hex).joined(separator: "-")]
+    if let pattern = look.pattern { parts += [pattern.rawValue, look.ink.map(hex) ?? "-"] }
+    if let picture = look.picture {
+      let name = URL(fileURLWithPath: picture).deletingPathExtension().lastPathComponent
+      parts += [name, "\(look.underfoot)"]
+    }
+    parts += [look.text, look.muted, look.sunday, look.saturday].map(hex)
+    return parts.joined(separator: " ")
+  }
+
+  private func paperCases() throws -> [String: Any] {
+    try XCTUnwrap(fixture["paper"] as? [String: Any])
+  }
+
+  func testEachMonthHasItsPaper() throws {
+    let cases = try DuitJSON.list(paperCases()["cases"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(cases.isEmpty)
+    for item in cases {
+      let paper = DuitWidgetPaper(json: item["file"])
+      let shown = DuitJSON.list(item["shown"]).compactMap(DuitJSON.object)
+      XCTAssertFalse(shown.isEmpty)
+      for month in shown {
+        let number = try XCTUnwrap(month["month"] as? Int)
+        for day in ["01T00:00", "28T23:59"] {
+          let day = at(String(format: "2027-%02d-", number) + day)
+          for (mode, isDark) in [("light", false), ("dark", true)] {
+            let look = paper?.look(on: day, isDark: isDark)
+            XCTAssertEqual(look.map(text), month[mode] as? String, "\(number) \(mode)")
+            // The picture is where the widget looks for it.
+            guard let look, look.picture != nil else { continue }
+            let file = try XCTUnwrap(look.pictureFile)
+            let image = try XCTUnwrap(UIImage(contentsOfFile: file.path), file.path)
+            XCTAssertEqual(image.cgImage?.width, DuitPaperGround.width)
+            XCTAssertEqual(image.cgImage?.height, DuitPaperGround.height)
+          }
+        }
+      }
+    }
+  }
+
+  func testTheWeeksLeaveRoomForTheGround() throws {
+    let cases = try DuitJSON.list(paperCases()["grounds"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(cases.isEmpty)
+    for item in cases {
+      let weeks = try XCTUnwrap(item["weeks"] as? Int)
+      let width = try XCTUnwrap(item["width"] as? Double)
+      let height = try XCTUnwrap(item["height"] as? Double)
+      let ground = DuitPaperGround.under(weeks: weeks, width: width, height: height)
+      XCTAssertEqual(ground?.rawValue, item["ground"] as? String, "\(item)")
+      XCTAssertEqual(ground?.height(in: width) ?? 0, item["leaves"] as? Double, "\(item)")
+    }
+  }
+
+  func testAPaperItCannotUseLeavesTheWidgetPlain() throws {
+    let look: [String: Any] = [
+      "isNight": false, "ground": [0xFBFAF4], "text": 0x15171C, "muted": 0x5D5952,
+      "sunday": 0xC02929, "saturday": 0x2760C8,
+    ]
+    let year = [Int](repeating: 0, count: 12)
+    func paper(_ light: [String: Any], months: [Int]? = nil, version: Int = 1) -> DuitWidgetPaper? {
+      DuitWidgetPaper(json: [
+        "version": version, "months": months ?? year, "looks": [["light": light, "dark": look]],
+      ])
+    }
+    XCTAssertNotNil(paper(look))
+    XCTAssertNil(DuitWidgetPaper(json: nil))
+    XCTAssertNil(DuitWidgetPaper(json: ["version": 1]))
+    XCTAssertNil(DuitWidgetPaper(json: ["version": 1, "months": year, "looks": [["light": look]]]))
+    XCTAssertNil(paper(look, version: 2))
+    XCTAssertNil(paper(look, months: [0, 0, 0]))
+    XCTAssertNil(paper(look, months: [Int](repeating: 0, count: 11) + [1]))
+    for key in ["ground", "text", "muted", "sunday", "saturday"] {
+      for broken: Any? in [nil, 0x1000000, -1, "하양", [Int]()] {
+        var look = look
+        look[key] = broken
+        XCTAssertNil(paper(look), "\(key) \(String(describing: broken))")
+      }
+    }
+    // What is printed on a paper newer than this widget is left out.
+    var newer = look
+    newer["pattern"] = "waves"
+    let shown = try XCTUnwrap(paper(newer)?.look(on: at("2026-12-30"), isDark: false))
+    XCTAssertNil(shown.pattern)
+    XCTAssertEqual(shown.ground, [0xFBFAF4])
+  }
+
+  // MARK: The days off with friends
+
+  func testDaysOffWithFriends() throws {
+    let together = try XCTUnwrap(fixture["together"] as? [String: Any])
+    let file = try XCTUnwrap(DuitTogetherFile(json: together["file"]))
+    let shown = DuitJSON.list(together["shown"]).compactMap(DuitJSON.object)
+    XCTAssertFalse(shown.isEmpty)
+    for item in shown {
+      let now = text(item, "now")
+      let face = file.face(at: at(now), hidesNames: item["hidesNames"] as? Bool ?? false)
+      XCTAssertEqual(face.title, text(item, "title"), now)
+      XCTAssertEqual(face.text, text(item, "text"), now)
+      XCTAssertEqual(face.number, text(item, "number"), now)
+      XCTAssertEqual(face.short, text(item, "short"), now)
+      XCTAssertNotNil(face.colors, now)
+    }
+    let days = file.days
+    XCTAssertEqual(file.changes.map { wall($0) }, days.map { wall($0.until) })
+    XCTAssertEqual(days.first?.colors.theirs, [0x8971BA, 0x654B9E])
+    XCTAssertEqual(days.last?.colors.theirs, [0x7F58C4, 0x5E37A6])
+  }
+
+  func testDaysOffItCannotUse() throws {
+    let day: [String: Any] = [
+      "day": "2026-12-31", "until": "2026-12-31T17:00", "text": "김서연님과 같이 쉬어요",
+    ]
+    XCTAssertNil(DuitTogetherFile(json: nil))
+    XCTAssertNil(DuitTogetherFile(json: ["version": 1, "days": [day]]))
+    XCTAssertNil(DuitTogetherFile(json: ["version": 2, "title": "", "days": [day]]))
+    let file = try XCTUnwrap(
+      DuitTogetherFile(json: [
+        "version": 1, "title": "친구를 추가해 주세요",
+        "days": [["day": "2026-12-30", "text": "언제까지인지 몰라요"], day],
+      ]))
+    // Nothing tells who it is, so nothing is said of it once names are hidden.
+    let face = file.face(at: at("2026-12-30T09:00"), hidesNames: true)
+    XCTAssertEqual(face.title, "내일 · 목요일")
+    XCTAssertEqual(face.date, "12월 31일")
+    XCTAssertEqual(face.text, "친구와 같이 쉬어요")
+    XCTAssertEqual(face.short, "친구")
+    XCTAssertEqual(face.colors, DuitTogetherColors())
+    // Nobody to have a day off with has no colour either.
+    XCTAssertNil(file.face(at: at("2027-01-01"), hidesNames: true).colors)
+  }
+
   // MARK: The schedule
 
   private func posting(
@@ -392,6 +840,22 @@ final class DuitWidgetTests: XCTestCase {
 
   // MARK: Files
 
+  func testOnlyCompletePagesCanReplaceTheLastGoodResponse() throws {
+    func page(_ rows: [Any]) throws -> [String: Any]? {
+      DuitWidgetFormat.page(try JSONSerialization.data(withJSONObject: ["content": rows]))
+    }
+    XCTAssertNotNil(try page([]))
+    XCTAssertNotNil(try page([["id": "1"]]))
+    XCTAssertNil(DuitWidgetFormat.page(Data(#"{"error":"bad request"}"#.utf8)))
+    XCTAssertNil(try page([NSNull()]))
+    XCTAssertNil(try page([["id": 1.5]]))
+    XCTAssertNil(try page([["id": 1, "title": String(repeating: "a", count: 1025)]]))
+    XCTAssertNil(try page(Array(repeating: ["id": 1], count: 101)))
+    var oversized = Data(#"{"content":[]}"#.utf8)
+    oversized.append(Data(repeating: 32, count: DuitWidgetFormat.maxBytes))
+    XCTAssertNil(DuitWidgetFormat.page(oversized))
+  }
+
   func testFilesStayOutOfBackupsAndKeepOneSightPerConditions() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -425,6 +889,30 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(store.seen.count, 20)
   }
 
+  func testOnlyAnExplicitChoiceShowsNames() {
+    XCTAssertTrue(DuitWidgetSettings(json: nil).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["hidesNames": "false"]).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["hidesNames": 0]).hidesNames)
+    XCTAssertTrue(DuitWidgetSettings(json: ["version": 2, "hidesNames": false]).hidesNames)
+    XCTAssertFalse(DuitWidgetSettings(json: ["version": 1, "hidesNames": false]).hidesNames)
+  }
+
+  func testRejectsStaleOrUnsupportedSchedules() {
+    var schedule: [String: Any] = [
+      "savedAt": "2026-12-16T10:00", "version": 1, "items": [undated],
+    ]
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["isSignedIn"] = false
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["isSignedIn"] = true
+    XCTAssertNotNil(DuitScheduleFile(json: schedule))
+    schedule["version"] = 2
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+    schedule["version"] = 1
+    schedule["items"] = Array(repeating: undated, count: 31)
+    XCTAssertNil(DuitScheduleFile(json: schedule))
+  }
+
   func testSettings() {
     let settings = DuitWidgetSettings(json: [
       "server": "https://api.example.com/", "hidesNames": true, "jobRegions": "SEOUL,GYEONGGI",
@@ -439,5 +927,7 @@ final class DuitWidgetTests: XCTestCase {
   func testKindsStayAsTheyAre() {
     XCTAssertEqual(DuitWidgetKind.schedule, "DuitScheduleWidget")
     XCTAssertEqual(DuitWidgetKind.newJobs, "DuitNewJobsWidget")
+    XCTAssertEqual(DuitWidgetKind.duty, "DuitDutyWidget")
+    XCTAssertEqual(DuitWidgetKind.together, "DuitTogetherWidget")
   }
 }

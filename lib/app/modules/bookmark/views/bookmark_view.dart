@@ -1,9 +1,5 @@
-import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
-import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
-import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
+import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
@@ -11,17 +7,20 @@ import 'package:duty_it/app/modules/bookmark/widgets/bookmark_app_bar.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_event_card.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_header.dart';
 import 'package:duty_it/app/modules/bookmark/widgets/bookmark_job_card.dart';
-import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
 import 'package:duty_it/app/modules/home/widgets/no_search_item_indicator.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart';
-import 'package:duty_it/app/modules/job/widgets/job_filter_empty_indicator.dart';
-import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
-import 'package:duty_it/app/widgets/job_posting_tile.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/empty_state_message.dart';
+import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,7 +63,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
         Obx(
           () => SliverPadding(
             padding: EdgeInsets.symmetric(
-              horizontal: controller.isJobTab ? 16 - JobPostingTile.inset : 16,
+              horizontal: controller.isJobTab || controller.isVolunteerTab
+                  ? 16 - ListingTile.inset
+                  : 16,
             ),
             sliver: _list(),
           ),
@@ -101,8 +102,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
               const _NewPageProgressIndicator(),
           noItemsFoundIndicatorBuilder: (_) =>
               _NoBookmarkItems(tab: controller.selectedTab),
-          firstPageErrorIndicatorBuilder: (_) => _RetryButton(
-            onTap: () => controller.fetchNextEventPage(clearPage: true),
+          firstPageErrorIndicatorBuilder: (_) => _LoadError(
+            title: '북마크한 행사를 불러오지 못했어요',
+            onRetry: () => controller.fetchNextEventPage(clearPage: true),
           ),
           newPageErrorIndicatorBuilder: (_) =>
               _RetryButton(onTap: controller.fetchNextEventPage),
@@ -123,8 +125,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
             const _NewPageProgressIndicator(),
         noItemsFoundIndicatorBuilder: (_) =>
             _NoBookmarkItems(tab: controller.selectedTab),
-        firstPageErrorIndicatorBuilder: (_) => _RetryButton(
-          onTap: () => controller.fetchNextJobPage(clearPage: true),
+        firstPageErrorIndicatorBuilder: (_) => _LoadError(
+          title: '북마크한 채용공고를 불러오지 못했어요',
+          onRetry: () => controller.fetchNextJobPage(clearPage: true),
         ),
         newPageErrorIndicatorBuilder: (_) =>
             _RetryButton(onTap: controller.fetchNextJobPage),
@@ -149,6 +152,24 @@ class _NewPageProgressIndicator extends StatelessWidget {
   }
 }
 
+/// Stands where a whole list should be that could not be loaded.
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.title, required this.onRetry});
+
+  final String title;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => EmptyStateMessage(
+    icon: Icons.wifi_off_rounded,
+    title: title,
+    message: '연결 상태를 확인하고 다시 시도해 주세요.',
+    actionLabel: '다시 시도',
+    onAction: onRetry,
+  );
+}
+
+/// Loads the rest of a list whose next page could not be loaded.
 class _RetryButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -175,21 +196,25 @@ class _NoBookmarkItems extends GetView<BookmarkViewController> {
     final hasSearchQuery = controller.searchQuery.value.isNotEmpty;
     if (hasSearchQuery) return const NoSearchItemIndicator();
 
-    if (tab == BookmarkContentTab.event) {
-      if (Get.find<SearchFilterService>().hasFilterChanges()) {
-        return const NoSearchItemIndicator(text: '필터에 부합하는 행사가 없습니다.');
-      }
-
-      return const NoBookmarkedItemIndicator();
+    final isEvents = tab == BookmarkContentTab.event;
+    final isNarrowed = isEvents
+        ? Get.find<SearchFilterService>().hasFilterChanges()
+        : controller.jobFilter != const JobFilter();
+    if (isNarrowed) {
+      return EmptyStateMessage(
+        icon: Icons.search_off_rounded,
+        title: '조건에 맞는 북마크가 없어요',
+        message: '조건을 지우면 북마크한 ${isEvents ? '행사' : '채용공고'}를 모두 볼 수 있어요.',
+        actionLabel: '조건 모두 지우기',
+        onAction: controller.resetCurrentFilter,
+      );
     }
 
-    if (Get.find<JobFilterService>().hasFilterChanges()) {
-      return const JobFilterEmptyIndicator();
-    }
-
-    return const NoBookmarkedItemIndicator(
-      text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
-    );
+    return isEvents
+        ? const NoBookmarkedItemIndicator()
+        : const NoBookmarkedItemIndicator(
+            text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
+          );
   }
 }
 
@@ -210,27 +235,24 @@ class _CompanyList extends GetView<BookmarkViewController> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           );
         } else if (controller.hasCompanyError.value) {
-          child = EmptyStateMessage(
-            icon: Icons.wifi_off_rounded,
-            title: '북마크한 회사를 불러오지 못했어요',
-            message: '연결 상태를 확인하고 다시 시도해 주세요.',
-            actionLabel: '다시 시도',
-            onAction: controller.fetchCompanies,
+          child = _LoadError(
+            title: '북마크한 병원을 불러오지 못했어요',
+            onRetry: controller.fetchCompanies,
           );
         } else if (query.isNotEmpty) {
           child = EmptyStateMessage(
             icon: Icons.search_off_rounded,
-            title: '‘$query’ 회사가 북마크에 없어요',
-            message: '회사 찾기에서 모든 회사를 찾아볼 수 있어요.',
-            actionLabel: '회사 찾기',
+            title: '북마크에 ‘$query’ 검색 결과가 없어요',
+            message: '병원 찾기에서 더 많은 곳을 찾아볼 수 있어요.',
+            actionLabel: '병원 찾기',
             onAction: controller.openCompanySearch,
           );
         } else {
           child = EmptyStateMessage(
             icon: Icons.apartment_rounded,
-            title: '북마크한 회사가 없어요',
-            message: '관심 있는 병원이나 기관을 북마크하고 새 공고 알림을 받아 보세요.',
-            actionLabel: '회사 찾아보기',
+            title: '북마크한 병원이 없어요',
+            message: '관심 있는 병원·시설을 북마크하고 새 공고 알림을 받아 보세요.',
+            actionLabel: '병원 찾아보기',
             onAction: controller.openCompanySearch,
           );
         }
@@ -267,12 +289,9 @@ class _VolunteerList extends GetView<BookmarkViewController> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           );
         } else if (controller.hasVolunteerError.value) {
-          child = EmptyStateMessage(
-            icon: Icons.wifi_off_rounded,
+          child = _LoadError(
             title: '북마크한 봉사를 불러오지 못했어요',
-            message: '연결 상태를 확인하고 다시 시도해 주세요.',
-            actionLabel: '다시 시도',
-            onAction: controller.fetchVolunteerBookmarks,
+            onRetry: controller.fetchVolunteerBookmarks,
           );
         } else if (query.isNotEmpty) {
           child = EmptyStateMessage(
@@ -305,20 +324,7 @@ class _VolunteerList extends GetView<BookmarkViewController> {
           if (open.isNotEmpty) _programs(open),
           if (closed.isNotEmpty) ...[
             SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: open.isEmpty ? 0 : 20, bottom: 8),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    '마감된 봉사 ${closed.length}개',
-                    style: TextStyle(
-                      color: context.colors.secondaryText,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
+              child: ListGroupHeader('마감된 봉사 ${closed.length}개'),
             ),
             _programs(closed),
           ],
@@ -342,6 +348,7 @@ class _VolunteerList extends GetView<BookmarkViewController> {
             () => VolunteerProgramTile(
               key: ValueKey(programRx.value.id),
               program: programRx.value,
+              leadsWithTitle: controller.searchQuery.isNotEmpty,
               onTap: () => controller.openVolunteer(programRx),
               onBookmarkTap: () {
                 HapticFeedback.mediumImpact();

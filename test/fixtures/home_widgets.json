@@ -169,5 +169,423 @@
       {"createdAt": "2026-12-14T09:01", "postedAt": "2026-12-06T00:00", "expected": false},
       {"createdAt": "2026-12-14T09:01", "postedAt": null, "expected": true}
     ]
+  },
+  "sky": [
+    {"name": "night", "from": "19:00", "sample": "22:00", "colors": ["080D26", "111A48", "202864"], "isLight": false},
+    {"name": "dawn", "from": "06:00", "sample": "06:50", "colors": ["131A4A", "3A3B7C", "7B4C75"], "isLight": false},
+    {"name": "day", "from": "07:43", "sample": "11:00", "colors": ["569AE9", "90BEF2", "D6E9FF"], "isLight": true},
+    {"name": "afternoon", "from": "15:00", "sample": "16:10", "colors": ["7197DD", "B6B9DE", "F5CBA5"], "isLight": true},
+    {"name": "dusk", "from": "17:20", "sample": "18:00", "colors": ["1B2460", "463E80", "7D4B73"], "isLight": false}
+  ],
+  "duty": {
+    "about": "A roster, the file the app makes of it for the widgets, and what each of them reads there. A day in a row is its number, its letter and ! on a holiday; days in brackets are faded, and - joins those that share a bar. nexts are what Android says in the smaller sizes, and notices what it says in the notification shade.",
+    "today": "2026-12-28",
+    "commuteMinutes": 40,
+    "types": [
+      {"id": "md000001", "letter": "중", "name": "중간 근무", "kind": "day", "start": "11:00", "end": "19:00"}
+    ],
+    "first": "2026-12-01",
+    "ids": "D D E E O O N N O O D md000001 E O D D E E sk O N N N O V D D N N O O E E D O O",
+    "file": {
+      "version": 1,
+      "days": [
+        {"day": "2026-12-01", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-01T07:00", "end": "2026-12-01T15:00", "leave": "2026-12-01T06:20"},
+        {"day": "2026-12-02", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-02T07:00", "end": "2026-12-02T15:00", "leave": "2026-12-02T06:20"},
+        {"day": "2026-12-03", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2026-12-03T15:00", "end": "2026-12-03T23:00", "leave": "2026-12-03T14:20"},
+        {"day": "2026-12-04", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2026-12-04T15:00", "end": "2026-12-04T23:00", "leave": "2026-12-04T14:20"},
+        {"day": "2026-12-05", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2026-12-06", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2026-12-07", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-07T23:00", "end": "2026-12-08T07:00", "leave": "2026-12-07T22:20"},
+        {"day": "2026-12-08", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-08T23:00", "end": "2026-12-09T07:00", "leave": "2026-12-08T22:20"},
+        {"day": "2026-12-09", "letter": "O", "name": "오프", "kind": "off"},
+        {"day": "2026-12-10", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2026-12-11", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-11T07:00", "end": "2026-12-11T15:00", "leave": "2026-12-11T06:20"},
+        {"day": "2026-12-12", "letter": "중", "name": "중간 근무", "kind": "day", "start": "2026-12-12T11:00", "end": "2026-12-12T19:00", "leave": "2026-12-12T10:20"},
+        {"day": "2026-12-13", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2026-12-13T15:00", "end": "2026-12-13T23:00", "leave": "2026-12-13T14:20"},
+        {"day": "2026-12-14", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2026-12-15", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-15T07:00", "end": "2026-12-15T15:00", "leave": "2026-12-15T06:20"},
+        {"day": "2026-12-16", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-16T07:00", "end": "2026-12-16T15:00", "leave": "2026-12-16T06:20"},
+        {"day": "2026-12-17", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2026-12-17T15:00", "end": "2026-12-17T23:00", "leave": "2026-12-17T14:20"},
+        {"day": "2026-12-18", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2026-12-18T15:00", "end": "2026-12-18T23:00", "leave": "2026-12-18T14:20"},
+        {"day": "2026-12-19", "letter": "휴", "name": "휴가", "kind": "leave", "isFree": true},
+        {"day": "2026-12-20", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2026-12-21", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-21T23:00", "end": "2026-12-22T07:00", "leave": "2026-12-21T22:20"},
+        {"day": "2026-12-22", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-22T23:00", "end": "2026-12-23T07:00", "leave": "2026-12-22T22:20"},
+        {"day": "2026-12-23", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-23T23:00", "end": "2026-12-24T07:00", "leave": "2026-12-23T22:20"},
+        {"day": "2026-12-24", "letter": "O", "name": "오프", "kind": "off"},
+        {"day": "2026-12-25", "letter": "연", "name": "연차", "kind": "leave", "isFree": true, "isHoliday": true},
+        {"day": "2026-12-26", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-26T07:00", "end": "2026-12-26T15:00", "leave": "2026-12-26T06:20"},
+        {"day": "2026-12-27", "letter": "D", "name": "데이", "kind": "day", "start": "2026-12-27T07:00", "end": "2026-12-27T15:00", "leave": "2026-12-27T06:20"},
+        {"day": "2026-12-28", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-28T23:00", "end": "2026-12-29T07:00", "leave": "2026-12-28T22:20"},
+        {"day": "2026-12-29", "letter": "N", "name": "나이트", "kind": "night", "start": "2026-12-29T23:00", "end": "2026-12-30T07:00", "leave": "2026-12-29T22:20"},
+        {"day": "2026-12-30", "letter": "O", "name": "오프", "kind": "off"},
+        {"day": "2026-12-31", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2027-01-01", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2027-01-01T15:00", "end": "2027-01-01T23:00", "leave": "2027-01-01T14:20", "isHoliday": true},
+        {"day": "2027-01-02", "letter": "E", "name": "이브닝", "kind": "evening", "start": "2027-01-02T15:00", "end": "2027-01-02T23:00", "leave": "2027-01-02T14:20"},
+        {"day": "2027-01-03", "letter": "D", "name": "데이", "kind": "day", "start": "2027-01-03T07:00", "end": "2027-01-03T15:00", "leave": "2027-01-03T06:20"},
+        {"day": "2027-01-04", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2027-01-05", "letter": "O", "name": "오프", "kind": "off", "isFree": true},
+        {"day": "2027-02-06", "isHoliday": true},
+        {"day": "2027-02-07", "isHoliday": true},
+        {"day": "2027-02-08", "isHoliday": true},
+        {"day": "2027-02-09", "isHoliday": true},
+        {"day": "2027-03-01", "isHoliday": true}
+      ],
+      "moments": [
+        {"from": "2026-12-28T00:00", "title": "오늘 밤 나이트", "detail": "23:00 – 07:00", "label": "출발까지", "to": "2026-12-28T22:20", "lock": {"line": "N 출발까지", "title": "오늘 밤 나이트", "text": "출발까지", "note": "22:20 출발 · 23:00 시작", "counts": true}},
+        {"from": "2026-12-28T22:20", "title": "오늘 밤 나이트", "detail": "23:00 – 07:00", "label": "시작까지", "to": "2026-12-28T23:00", "lock": {"line": "N 시작까지", "title": "오늘 밤 나이트", "text": "시작까지", "note": "23:00 시작", "counts": true}},
+        {"from": "2026-12-28T23:00", "title": "나이트 근무 중", "detail": "23:00 – 07:00", "label": "퇴근까지", "to": "2026-12-29T07:00", "lock": {"line": "N 퇴근까지", "title": "나이트 근무 중", "text": "퇴근까지", "counts": true}},
+        {"from": "2026-12-29T07:00", "title": "수고했어요", "detail": "오늘 밤 나이트 23:00", "label": "다음 근무까지", "to": "2026-12-29T23:00", "lock": {"line": "오늘 밤 N 23:00", "title": "수고했어요", "text": "다음은 오늘 밤 나이트", "note": "23:00 시작"}},
+        {"from": "2026-12-29T09:00", "title": "지금은 자는 시간", "detail": "오늘 밤 나이트 23:00", "label": "다음 근무까지", "to": "2026-12-29T23:00", "lock": {"line": "오늘 밤 N 23:00", "title": "지금은 자는 시간", "text": "다음은 오늘 밤 나이트", "note": "23:00 시작"}},
+        {"from": "2026-12-29T14:00", "title": "오늘 밤 나이트", "detail": "23:00 – 07:00", "label": "출발까지", "to": "2026-12-29T22:20", "lock": {"line": "N 출발까지", "title": "오늘 밤 나이트", "text": "출발까지", "note": "22:20 출발 · 23:00 시작", "counts": true}},
+        {"from": "2026-12-29T22:20", "title": "오늘 밤 나이트", "detail": "23:00 – 07:00", "label": "시작까지", "to": "2026-12-29T23:00", "lock": {"line": "N 시작까지", "title": "오늘 밤 나이트", "text": "시작까지", "note": "23:00 시작", "counts": true}},
+        {"from": "2026-12-29T23:00", "title": "나이트 근무 중", "detail": "23:00 – 07:00", "label": "퇴근까지", "to": "2026-12-30T07:00", "lock": {"line": "N 퇴근까지", "title": "나이트 근무 중", "text": "퇴근까지", "counts": true}},
+        {"from": "2026-12-30T07:00", "title": "수고했어요", "detail": "모레 이브닝 15:00", "label": "다음 근무까지", "to": "2027-01-01T15:00", "lock": {"line": "금요일 E 15:00", "title": "수고했어요", "text": "다음은 금요일 이브닝", "note": "15:00 시작"}},
+        {"from": "2026-12-30T09:00", "title": "지금은 자는 시간", "detail": "모레 이브닝 15:00", "label": "다음 근무까지", "to": "2027-01-01T15:00", "lock": {"line": "금요일 E 15:00", "title": "지금은 자는 시간", "text": "다음은 금요일 이브닝", "note": "15:00 시작"}},
+        {"from": "2026-12-30T14:00", "title": "오늘은 오프", "detail": "모레 이브닝 15:00", "label": "다음 근무까지", "to": "2027-01-01T15:00", "lock": {"line": "금요일 E 15:00", "title": "오늘은 오프", "text": "다음은 금요일 이브닝", "note": "15:00 시작"}},
+        {"from": "2026-12-31T00:00", "title": "오늘은 오프", "detail": "내일 이브닝 15:00", "label": "다음 근무까지", "to": "2027-01-01T15:00", "lock": {"line": "쉬는 날 · 내일 E 15:00", "title": "오늘은 쉬는 날", "text": "다음은 내일 이브닝", "note": "15:00 시작"}},
+        {"from": "2026-12-31T23:00", "title": "내일 이브닝", "detail": "15:00 – 23:00", "label": "출발까지", "to": "2027-01-01T14:20", "lock": {"line": "E 출발까지", "title": "내일 이브닝", "text": "출발까지", "note": "14:20 출발 · 15:00 시작", "counts": true}},
+        {"from": "2027-01-01T00:00", "title": "오늘 이브닝", "detail": "15:00 – 23:00", "label": "출발까지", "to": "2027-01-01T14:20", "lock": {"line": "E 출발까지", "title": "오늘 이브닝", "text": "출발까지", "note": "14:20 출발 · 15:00 시작", "counts": true}},
+        {"from": "2027-01-01T14:20", "title": "오늘 이브닝", "detail": "15:00 – 23:00", "label": "시작까지", "to": "2027-01-01T15:00", "lock": {"line": "E 시작까지", "title": "오늘 이브닝", "text": "시작까지", "note": "15:00 시작", "counts": true}},
+        {"from": "2027-01-01T15:00", "title": "이브닝 근무 중", "detail": "15:00 – 23:00", "label": "퇴근까지", "to": "2027-01-01T23:00", "lock": {"line": "E 퇴근까지", "title": "이브닝 근무 중", "text": "퇴근까지", "counts": true}},
+        {"from": "2027-01-01T23:00", "title": "내일 이브닝", "detail": "15:00 – 23:00", "label": "출발까지", "to": "2027-01-02T14:20", "lock": {"line": "E 출발까지", "title": "내일 이브닝", "text": "출발까지", "note": "14:20 출발 · 15:00 시작", "counts": true}},
+        {"from": "2027-01-02T00:00", "title": "오늘 이브닝", "detail": "15:00 – 23:00", "label": "출발까지", "to": "2027-01-02T14:20", "lock": {"line": "E 출발까지", "title": "오늘 이브닝", "text": "출발까지", "note": "14:20 출발 · 15:00 시작", "counts": true}},
+        {"from": "2027-01-02T14:20", "title": "오늘 이브닝", "detail": "15:00 – 23:00", "label": "시작까지", "to": "2027-01-02T15:00", "lock": {"line": "E 시작까지", "title": "오늘 이브닝", "text": "시작까지", "note": "15:00 시작", "counts": true}},
+        {"from": "2027-01-02T15:00", "title": "이브닝 근무 중", "detail": "15:00 – 23:00", "label": "퇴근까지", "to": "2027-01-02T23:00", "lock": {"line": "E 퇴근까지", "title": "이브닝 근무 중", "text": "퇴근까지", "counts": true}},
+        {"from": "2027-01-02T23:00", "title": "내일 데이", "detail": "07:00 – 15:00", "label": "출발까지", "to": "2027-01-03T06:20", "lock": {"line": "D 출발까지", "title": "내일 데이", "text": "출발까지", "note": "06:20 출발 · 07:00 시작", "counts": true}},
+        {"from": "2027-01-03T00:00", "title": "오늘 데이", "detail": "07:00 – 15:00", "label": "출발까지", "to": "2027-01-03T06:20", "lock": {"line": "D 출발까지", "title": "오늘 데이", "text": "출발까지", "note": "06:20 출발 · 07:00 시작", "counts": true}},
+        {"from": "2027-01-03T06:20", "title": "오늘 데이", "detail": "07:00 – 15:00", "label": "시작까지", "to": "2027-01-03T07:00", "lock": {"line": "D 시작까지", "title": "오늘 데이", "text": "시작까지", "note": "07:00 시작", "counts": true}},
+        {"from": "2027-01-03T07:00", "title": "데이 근무 중", "detail": "07:00 – 15:00", "label": "퇴근까지", "to": "2027-01-03T15:00", "lock": {"line": "D 퇴근까지", "title": "데이 근무 중", "text": "퇴근까지", "counts": true}},
+        {"from": "2027-01-03T15:00", "title": "오늘 근무 끝", "detail": "다음 근무 미정", "lock": {"line": "오늘 근무 끝", "title": "오늘 근무 끝", "text": "다음 근무 미정"}},
+        {"from": "2027-01-04T00:00", "title": "오늘은 오프", "detail": "다음 근무 미정", "lock": {"line": "오늘은 쉬는 날", "title": "오늘은 쉬는 날", "text": "다음 근무 미정"}},
+        {"from": "2027-01-06T00:00", "title": "다음 근무표를 기다려요", "detail": "나왔으면 눌러서 넣어요", "isEmpty": true}
+      ],
+      "months": [
+        {"month": "2026-12", "note": "나이트 7 · 쉬는 날 11"}
+      ]
+    },
+    "cards": [
+      {"now": "2026-12-28T09:00", "title": "오늘 밤 나이트", "detail": "23:00 – 07:00", "to": "2026-12-28T22:20", "lock": {"line": "N 출발까지", "title": "오늘 밤 나이트", "text": "출발까지", "note": "22:20 출발 · 23:00 시작", "counts": true}},
+      {"now": "2026-12-28T22:20", "title": "오늘 밤 나이트", "detail": "23:00 – 07:00", "to": "2026-12-28T23:00", "lock": {"line": "N 시작까지", "title": "오늘 밤 나이트", "text": "시작까지", "note": "23:00 시작", "counts": true}},
+      {"now": "2026-12-29T03:00", "title": "나이트 근무 중", "detail": "23:00 – 07:00", "to": "2026-12-29T07:00", "lock": {"line": "N 퇴근까지", "title": "나이트 근무 중", "text": "퇴근까지", "counts": true}},
+      {"now": "2026-12-30T10:00", "title": "지금은 자는 시간", "detail": "모레 이브닝 15:00", "to": "2027-01-01T15:00", "lock": {"line": "금요일 E 15:00", "title": "지금은 자는 시간", "text": "다음은 금요일 이브닝", "note": "15:00 시작"}},
+      {"now": "2026-12-31T22:59", "title": "오늘은 오프", "detail": "내일 이브닝 15:00", "to": "2027-01-01T15:00", "lock": {"line": "쉬는 날 · 내일 E 15:00", "title": "오늘은 쉬는 날", "text": "다음은 내일 이브닝", "note": "15:00 시작"}},
+      {"now": "2027-01-04T12:00", "title": "오늘은 오프", "detail": "다음 근무 미정", "to": null, "lock": {"line": "오늘은 쉬는 날", "title": "오늘은 쉬는 날", "text": "다음 근무 미정"}},
+      {"now": "2027-03-01T12:00", "title": "다음 근무표를 기다려요", "detail": "나왔으면 눌러서 넣어요", "to": null, "lock": null, "isEmpty": true}
+    ],
+    "nexts": [
+      {"now": "2026-12-28T09:00", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "출발까지", "to": "2026-12-28T22:20"},
+      {"now": "2026-12-28T22:09", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "출발까지", "to": "2026-12-28T22:20"},
+      {"now": "2026-12-28T22:10", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "곧", "caption": "나설 시간이에요", "to": null},
+      {"now": "2026-12-28T22:20", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "시작까지", "to": "2026-12-28T23:00"},
+      {"now": "2026-12-28T22:50", "state": "다음 근무", "date": "12.28 월", "title": "나이트", "text": "23:00 – 07:00", "figure": "곧", "caption": "시작해요", "to": null},
+      {"now": "2026-12-28T23:00", "state": "근무 중", "date": "", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "퇴근까지", "to": "2026-12-29T07:00"},
+      {"now": "2026-12-29T06:50", "state": "근무 중", "date": "", "title": "나이트", "text": "23:00 – 07:00", "figure": "곧", "caption": "끝나요", "to": null},
+      {"now": "2026-12-29T07:00", "state": "다음 근무", "date": "12.29 화", "title": "나이트", "text": "23:00 – 07:00", "figure": "", "caption": "시작까지", "to": "2026-12-29T23:00"},
+      {"now": "2026-12-30T10:00", "state": "다음 근무", "date": "", "title": "이브닝", "text": "15:00 – 23:00", "figure": "1.1 금", "caption": "", "to": null},
+      {"now": "2026-12-31T14:59", "state": "다음 근무", "date": "", "title": "이브닝", "text": "15:00 – 23:00", "figure": "1.1 금", "caption": "", "to": null},
+      {"now": "2026-12-31T15:00", "state": "다음 근무", "date": "1.1 금", "title": "이브닝", "text": "15:00 – 23:00", "figure": "", "caption": "시작까지", "to": "2027-01-01T15:00"},
+      {"now": "2027-01-04T12:00", "state": "", "date": "", "title": "다음 근무 미정", "text": "근무표가 나왔으면 눌러서 넣어요", "figure": "", "caption": "", "to": null, "adds": true},
+      {"now": "2027-03-01T12:00", "state": "", "date": "", "title": "다음 근무표를 기다려요", "text": "나왔으면 눌러서 넣어요", "figure": "", "caption": "", "to": null, "adds": true}
+    ],
+    "notices": [
+      {"now": "2026-12-28T09:00", "title": "나이트 23:00–07:00", "text": "12.28 월 · 22:20 출발", "label": "출발까지", "to": "2026-12-28T22:20", "letter": "N"},
+      {"now": "2026-12-28T22:10", "title": "나이트 23:00–07:00", "text": "12.28 월 · 22:20 출발", "label": "곧 나설 시간이에요", "to": null, "letter": "N"},
+      {"now": "2026-12-28T22:20", "title": "나이트 23:00–07:00", "text": "12.28 월", "label": "시작까지", "to": "2026-12-28T23:00", "letter": "N"},
+      {"now": "2026-12-28T22:50", "title": "나이트 23:00–07:00", "text": "12.28 월", "label": "곧 시작해요", "to": null, "letter": "N"},
+      {"now": "2026-12-28T23:00", "title": "나이트 근무 중", "text": "23:00–07:00", "label": "퇴근까지", "to": "2026-12-29T07:00", "letter": "N"},
+      {"now": "2026-12-29T06:50", "title": "나이트 근무 중", "text": "23:00–07:00", "label": "곧 끝나요", "to": null, "letter": "N"},
+      {"now": "2026-12-29T07:00", "title": "나이트 23:00–07:00", "text": "12.29 화 · 22:20 출발", "label": "시작까지", "to": "2026-12-29T23:00", "letter": "N"},
+      {"now": "2026-12-30T10:00", "title": "이브닝 15:00–23:00", "text": "1.1 금 · 14:20 출발", "label": "", "to": null, "letter": "E"},
+      {"now": "2027-01-01T03:00", "title": "이브닝 15:00–23:00", "text": "1.1 금 · 14:20 출발", "label": "출발까지", "to": "2027-01-01T14:20", "letter": "E"},
+      {"now": "2027-01-04T12:00", "title": "다음 근무 미정", "text": "근무표가 나왔으면 눌러서 넣어요", "label": "", "to": null, "letter": null},
+      {"now": "2027-03-01T12:00", "title": "다음 근무표를 기다려요", "text": "나왔으면 눌러서 넣어요", "label": "", "to": null, "letter": null}
+    ],
+    "rings": [
+      {"now": "2026-12-28T06:59", "letter": "N", "note": "나이트", "from": null, "to": null},
+      {"now": "2026-12-28T07:00", "letter": "N", "note": "23:00", "from": "2026-12-28T07:00", "to": "2026-12-28T23:00"},
+      {"now": "2026-12-29T03:00", "letter": "N", "note": "~07:00", "from": "2026-12-28T23:00", "to": "2026-12-29T07:00"},
+      {"now": "2026-12-29T07:00", "letter": "N", "note": "23:00", "from": "2026-12-29T07:00", "to": "2026-12-29T23:00"},
+      {"now": "2026-12-30T12:00", "letter": "O", "note": "오프", "from": null, "to": null},
+      {"now": "2027-01-06T12:00", "letter": "–", "note": "근무 없음", "from": null, "to": null}
+    ],
+    "weeks": [
+      {"now": "2026-12-28T10:00", "title": "12월–1월", "nextFree": "다음 쉬는 날 31일", "rows": ["(27D) 28N-29N 30O-31O 1E!-2E", "3D 4O-5O 6 7 8 9"], "week": "28N 29N 30O 31O 1E! 2E 3D"},
+      {"now": "2026-12-13T00:00", "title": "12월", "nextFree": "다음 쉬는 날 14일", "rows": ["13E 14O 15D-16D 17E-18E 19휴", "20O 21N-22N-23N 24O 25연! 26D"], "week": "13E 14O 15D 16D 17E 18E 19휴"},
+      {"now": "2026-12-31T23:59", "title": "12월–1월", "nextFree": "다음 쉬는 날 1월 4일", "rows": ["(27D) (28N)-(29N) (30O)-31O 1E!-2E", "3D 4O-5O 6 7 8 9"], "week": "31O 1E! 2E 3D 4O 5O 6"},
+      {"now": "2027-01-05T08:00", "title": "1월", "nextFree": "", "rows": ["(3D) (4O)-5O 6 7 8 9", "10 11 12 13 14 15 16"], "week": "5O 6 7 8 9 10 11"}
+    ],
+    "months": [
+      {"now": "2026-12-28T10:00", "offset": 0, "shown": 0, "title": "12월", "note": "나이트 7 · 쉬는 날 11", "isEmpty": false, "rows": ["(29) (30) 1D-2D 3E-4E 5O", "6O 7N-8N 9O-10O 11D 12중", "13E 14O 15D-16D 17E-18E 19휴", "20O 21N-22N-23N 24O 25연! 26D", "27D 28N-29N 30O-31O (1E!)-(2E)"]},
+      {"now": "2026-12-28T10:00", "offset": 1, "shown": 1, "title": "1월", "note": "", "isEmpty": false, "rows": ["(27D) (28N)-(29N) (30O)-(31O) 1E!-2E", "3D 4O-5O 6 7 8 9", "10 11 12 13 14 15 16", "17 18 19 20 21 22 23", "24 25 26 27 28 29 30", "31 (1) (2) (3) (4) (5) (6!)"]},
+      {"now": "2026-12-28T10:00", "offset": 2, "shown": 2, "title": "2월", "note": "", "isEmpty": true, "rows": ["(31) 1 2 3 4 5 6!", "7 8! 9! 10 11 12 13", "14 15 16 17 18 19 20", "21 22 23 24 25 26 27", "28 (1!) (2) (3) (4) (5) (6)"]},
+      {"now": "2026-12-28T10:00", "offset": 7, "shown": 2, "title": "2월", "note": "", "isEmpty": true, "rows": ["(31) 1 2 3 4 5 6!", "7 8! 9! 10 11 12 13", "14 15 16 17 18 19 20", "21 22 23 24 25 26 27", "28 (1!) (2) (3) (4) (5) (6)"]},
+      {"now": "2026-12-28T10:00", "offset": -4, "shown": -1, "title": "11월", "note": "", "isEmpty": true, "rows": ["1 2 3 4 5 6 7", "8 9 10 11 12 13 14", "15 16 17 18 19 20 21", "22 23 24 25 26 27 28", "29 30 (1D)-(2D) (3E)-(4E) (5O)"]}
+    ]
+  },
+  "together": {
+    "about": "The days I have off with friends: the rosters, one duty a day from first on, the file the app makes of them, and what the small widget and the round one on the lock screen show of it at a moment. Without a day to come the title and the text of the file stand there, without a number.",
+    "now": "2026-12-28T09:00",
+    "first": "2026-12-27",
+    "mine": "D N N O O E E D O O O",
+    "friends": [
+      {"name": "김서연", "ids": "D D E O O D D O O N N"},
+      {"name": "박지우", "ids": "N O O D O E E D O O D"}
+    ],
+    "file": {
+      "version": 1,
+      "days": [
+        {"day": "2026-12-31", "until": "2026-12-31T17:00", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "hiddenText": "친구 2명과 같이\u00a0쉬어요", "short": "서연 +1", "hiddenShort": "친구 2", "colors": [15627368, 12465709, 9007546, 6638494]},
+        {"day": "2027-01-04", "until": "2027-01-04T17:00", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "hiddenText": "친구 2명과 같이\u00a0쉬어요", "short": "서연 +1", "hiddenShort": "친구 2", "colors": [15627368, 12465709, 9007546, 6638494]},
+        {"day": "2027-01-05", "until": "2027-01-05T15:00", "text": "박지우님과 같이\u00a0쉬어요", "hiddenText": "친구와 같이\u00a0쉬어요", "short": "지우", "hiddenShort": "친구", "colors": [15627368, 12465709, 8345796, 6174630]}
+      ],
+      "title": "아직 같이 쉬는 날이 없어요",
+      "text": "근무표가 나오면 찾아 드려요",
+      "colors": [15627368, 12465709, 9007546, 6638494]
+    },
+    "shown": [
+      {"now": "2026-12-28T09:00", "title": "D-3 · 목요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "31", "short": "서연 +1"},
+      {"now": "2026-12-28T09:00", "hidesNames": true, "title": "D-3 · 목요일", "text": "친구 2명과 같이\u00a0쉬어요", "number": "31", "short": "친구 2"},
+      {"now": "2026-12-30T23:59", "title": "내일 · 목요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "31", "short": "서연 +1"},
+      {"now": "2026-12-31T16:59", "title": "오늘 · 목요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "31", "short": "서연 +1"},
+      {"now": "2026-12-31T17:00", "title": "D-4 · 월요일", "text": "김서연 · 박지우님과 같이\u00a0쉬어요", "number": "4", "short": "서연 +1"},
+      {"now": "2027-01-04T17:00", "title": "내일 · 화요일", "text": "박지우님과 같이\u00a0쉬어요", "number": "5", "short": "지우"},
+      {"now": "2027-01-04T17:00", "hidesNames": true, "title": "내일 · 화요일", "text": "친구와 같이\u00a0쉬어요", "number": "5", "short": "친구"},
+      {"now": "2027-01-05T15:00", "title": "아직 같이 쉬는 날이 없어요", "text": "근무표가 나오면 찾아 드려요", "number": "", "short": ""}
+    ]
+  },
+  "underDuties": {
+    "about": "What stands under the duties where the widgets show weeks: the entries, the file the app makes of them, and how a week sets them into its lines. There an entry has its best name and its columns, < where it comes from the week before and > where it goes on, and left is how many find no room on each day. Only the columns from first to last belong to the month that is shown. spoken is what a day adds for a screen reader. Of a friend it is their roster beside mine, both from first on; runs are what stands together in a week, also where only some of its days are faded.",
+    "from": "2026-11-29",
+    "to": "2027-02-06",
+    "entries": [
+      {"type": "device", "label": "제주 여행", "first": "2026-12-31", "last": "2027-01-04", "at": "00:00"},
+      {"type": "eventDays", "label": "간호 컨퍼런스", "first": "2026-12-30", "last": "2027-01-02", "at": "09:00"},
+      {"type": "device", "label": "대학 동기 송년회", "first": "2026-12-29", "last": "2026-12-29", "at": "19:00"},
+      {"type": "device", "label": "치과", "first": "2026-12-29", "last": "2026-12-29", "at": "10:00"},
+      {"type": "jobDeadline", "label": "마감 3", "first": "2026-12-31", "last": "2026-12-31", "at": "00:00", "count": 3},
+      {"type": "application", "label": "면접", "first": "2027-01-05", "last": "2027-01-05", "at": "09:00"},
+      {"type": "jobPosted", "label": "이음병원", "first": "2027-01-05", "last": "2027-01-05", "at": "00:00"},
+      {"type": "eventDays", "label": "[서울] 중환자 간호 특강 - 참가 신청 안내", "first": "2027-01-08", "last": "2027-01-08", "at": "14:00"},
+      {"type": "recruitmentEnd", "label": "신규간호사역량강화교육", "first": "2027-01-09", "last": "2027-01-09", "at": "18:00"},
+      {"type": "device", "label": "헬스", "first": "2027-02-07", "last": "2027-02-07", "at": "00:00"}
+    ],
+    "file": {
+      "version": 1,
+      "entries": [
+        {"from": "2027-01-05", "to": "2027-01-05", "tone": "application", "names": ["면접"], "spoken": "전형 일정 면접"},
+        {"from": "2026-12-31", "to": "2027-01-04", "tone": "neutral", "names": ["제주 여행", "여행", "제주", "여행"]},
+        {"from": "2026-12-29", "to": "2026-12-29", "tone": "neutral", "names": ["치과"]},
+        {"from": "2026-12-29", "to": "2026-12-29", "tone": "neutral", "names": ["대학 동기 송년회", "동기 송년회", "송년회", "대학 동기", "대학", "송년회"]},
+        {"from": "2026-12-30", "to": "2027-01-02", "tone": "event", "names": ["간호 컨퍼런스", "컨퍼런스", "간호", "컨퍼런스"], "spoken": "행사 간호 컨퍼런스"},
+        {"from": "2027-01-09", "to": "2027-01-09", "tone": "deadline", "names": ["신규간호사역량강화교육"], "spoken": "모집 마감 신규간호사역량강화교육"},
+        {"from": "2027-01-08", "to": "2027-01-08", "tone": "event", "names": ["[서울] 중환자 간호 특강 - 참가 신청 안내", "중환자 간호 특강", "간호 특강", "특강", "중환자 간호", "중환자", "특강"], "spoken": "행사 [서울] 중환자 간호 특강 - 참가 신청 안내"},
+        {"from": "2026-12-31", "to": "2026-12-31", "tone": "deadline", "names": ["마감 3", "마감"], "spoken": "채용 마감 3개", "count": 3},
+        {"from": "2027-01-05", "to": "2027-01-05", "tone": "opening", "names": ["이음병원"], "spoken": "신규 공고 이음병원"}
+      ]
+    },
+    "weeks": [
+      {"week": "2026-12-27", "first": 0, "last": 6, "lines": [["치과 2-2", "제주 여행 4-6>"]], "left": [0, 0, 1, 1, 4, 1, 1]},
+      {"week": "2026-12-27", "first": 0, "last": 6, "lines": [["치과 2-2", "제주 여행 4-6>"], ["대학 동기 송년회 2-2", "간호 컨퍼런스 3-6"]], "left": [0, 0, 0, 0, 3, 0, 0]},
+      {"week": "2026-12-27", "first": 0, "last": 4, "lines": [["치과 2-2", "제주 여행 4-4>"]], "left": [0, 0, 1, 1, 4, 0, 0]},
+      {"week": "2026-12-27", "first": 5, "last": 6, "lines": [["<제주 여행 5-6>"], ["<간호 컨퍼런스 5-6"]], "left": [0, 0, 0, 0, 0, 0, 0]},
+      {"week": "2027-01-03", "first": 0, "last": 6, "lines": [["<제주 여행 0-1", "면접 2-2", "[서울] 중환자 간호 특강 - 참가 신청 안내 5-5", "신규간호사역량강화교육 6-6"]], "left": [0, 0, 1, 0, 0, 0, 0]},
+      {"week": "2027-01-10", "first": 0, "last": 6, "lines": [[]], "left": [0, 0, 0, 0, 0, 0, 0]}
+    ],
+    "spoken": [
+      {"day": "2026-12-28", "text": "", "hidden": ""},
+      {"day": "2026-12-29", "text": "치과, 대학 동기 송년회", "hidden": "일정 2개"},
+      {"day": "2026-12-31", "text": "제주 여행, 행사 간호 컨퍼런스, 채용 마감 3개", "hidden": "일정 5개"},
+      {"day": "2027-01-05", "text": "전형 일정 면접, 신규 공고 이음병원", "hidden": "일정 2개"}
+    ],
+    "friend": {
+      "name": "김서연",
+      "first": "2026-12-27",
+      "last": "2027-01-06",
+      "ids": "D D D O N N N O V E E",
+      "mine": "N O O O E E D O O O O",
+      "file": {
+        "version": 1,
+        "friend": {
+          "title": "아래는 김서연님 근무",
+          "hiddenTitle": "아래는 친구 근무",
+          "name": "김서연님",
+          "hiddenName": "친구",
+          "colors": [9007546, 6638494],
+          "days": [
+            {"day": "2026-12-27", "letter": "D", "name": "데이"},
+            {"day": "2026-12-28", "letter": "D", "name": "데이"},
+            {"day": "2026-12-29", "letter": "D", "name": "데이"},
+            {"day": "2026-12-30", "letter": "O", "name": "오프", "isOff": true, "isShared": true},
+            {"day": "2026-12-31", "letter": "N", "name": "나이트"},
+            {"day": "2027-01-01", "letter": "N", "name": "나이트"},
+            {"day": "2027-01-02", "letter": "N", "name": "나이트"},
+            {"day": "2027-01-03", "letter": "O", "name": "오프", "isOff": true},
+            {"day": "2027-01-04", "letter": "연", "name": "연차", "isOff": true, "isShared": true},
+            {"day": "2027-01-05", "letter": "E", "name": "이브닝"},
+            {"day": "2027-01-06", "letter": "E", "name": "이브닝"}
+          ]
+        }
+      },
+      "runs": [
+        {"week": "2026-12-27", "faded": [0], "runs": ["D 0-2", "O 3-3", "N 4-6"]},
+        {"week": "2026-12-27", "faded": [5, 6], "runs": ["D 0-2", "O 3-3", "N 4-6"]},
+        {"week": "2027-01-03", "faded": [], "runs": ["O 0-0", "연 1-1", "E 2-3"]},
+        {"week": "2027-01-10", "faded": [], "runs": []}
+      ],
+      "spoken": [
+        {"day": "2026-12-29", "text": "김서연님 데이", "hidden": "친구 데이"},
+        {"day": "2026-12-30", "text": "김서연님 오프, 같이 쉬는 날", "hidden": "친구 오프, 같이 쉬는 날"},
+        {"day": "2027-01-03", "text": "김서연님 오프", "hidden": "친구 오프"},
+        {"day": "2027-01-07", "text": "", "hidden": ""}
+      ]
+    }
+  },
+  "paper": {
+    "about": "The paper of the calendar behind the widgets that show weeks: what was chosen, the file the app makes of it, and what a month gets on a light phone and on a dark one. There a look says whether it is one by night, its colors from top to foot, its pattern and what that is printed in, its picture and how much of it lies under 콩이's feet, and its inks: of the text, of what is said more quietly, of Sundays and of Saturdays. grounds is how much of a scene's ground there is room for under a number of weeks that begin height above the edge of a widget width wide, and how high above it they end.",
+    "cases": [
+      {
+        "paper": null, "isAlwaysNight": null,
+        "file": {"version": 1},
+        "shown": [
+          {"month": 12, "light": null, "dark": null}
+        ]
+      },
+      {
+        "paper": "grid", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": false, "ground": [16513780], "pattern": "grid", "ink": 14476784, "text": 1382172, "muted": 6117714, "sunday": 12593449, "saturday": 2580680},
+              "dark": {"isNight": true, "ground": [1513759], "pattern": "grid", "ink": 2567481, "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 12, "light": "day FBFAF4 grid DCE5F0 15171C 5D5952 C02929 2760C8", "dark": "night 17191F grid 272D39 F3F4F7 A3A8B2 FF8587 8DB2FF"}
+        ]
+      },
+      {
+        "paper": "night", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": true, "ground": [1251894, 1976408], "pattern": "night", "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399},
+              "dark": {"isNight": true, "ground": [1251894, 1976408], "pattern": "night", "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 1, "light": "night 131A36-1E2858 night - F3F4F7 A3A8B2 FF8587 8DB2FF", "dark": "night 131A36-1E2858 night - F3F4F7 A3A8B2 FF8587 8DB2FF"}
+        ]
+      },
+      {
+        "paper": "dusk", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": false, "ground": [16574686, 15655669], "text": 1382172, "muted": 6117714, "sunday": 12725034, "saturday": 2646474},
+              "dark": {"isNight": true, "ground": [2759200, 2038573], "text": 15987959, "muted": 10725554, "sunday": 16745863, "saturday": 9286399}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 3, "light": "day FCE8DE-EEE2F5 15171C 5D5952 C22B2A 2861CA", "dark": "night 2A1A20-1F1B2D F3F4F7 A3A8B2 FF8587 8DB2FF"}
+        ]
+      },
+      {
+        "paper": "pxmoon", "isAlwaysNight": true,
+        "file": {
+          "version": 1, "months": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "looks": [
+            {
+              "light": {"isNight": true, "ground": [723492, 2367053, 3615332], "picture": "assets/decor/scenes/moon_night_still.webp", "underfoot": 17, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623},
+              "dark": {"isNight": true, "ground": [723492, 2367053, 3615332], "picture": "assets/decor/scenes/moon_night_still.webp", "underfoot": 17, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 2, "light": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF", "dark": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF"},
+          {"month": 9, "light": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF", "dark": "night 0B0A24-241E4D-372A64 moon_night_still 17 F8F9FC C8CDD7 FFBCBC AAD0FF"}
+        ]
+      },
+      {
+        "paper": "pxall", "isAlwaysNight": null,
+        "file": {
+          "version": 1, "months": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+          "looks": [
+            {
+              "light": {"isNight": false, "ground": [12835569, 14806006, 13623023], "picture": "assets/decor/scenes/spa_day_still.webp", "underfoot": 14, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [659504, 1714511, 2240090], "picture": "assets/decor/scenes/spa_night_still.webp", "underfoot": 14, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [14473464, 16180721, 16774124], "picture": "assets/decor/scenes/moon_day_still.webp", "underfoot": 17, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [723492, 2367053, 3615332], "picture": "assets/decor/scenes/moon_night_still.webp", "underfoot": 17, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [13624054, 15853029, 15587024], "picture": "assets/decor/scenes/han_day_still.webp", "underfoot": 12, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [1054520, 2763607, 3683165], "picture": "assets/decor/scenes/han_night_still.webp", "underfoot": 12, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [16571622, 15919859, 14998764], "picture": "assets/decor/scenes/bloom_day_still.webp", "underfoot": 5, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [4862566, 2826837, 3419747], "picture": "assets/decor/scenes/bloom_night_still.webp", "underfoot": 5, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12575483, 15135221, 16314343], "picture": "assets/decor/scenes/park_day_still.webp", "underfoot": 11, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [986419, 2694228, 4073575], "picture": "assets/decor/scenes/park_night_still.webp", "underfoot": 11, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [13885168, 14476269, 13291988], "picture": "assets/decor/scenes/rain_day_still.webp", "underfoot": 31, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [1513270, 2960212, 3880790], "picture": "assets/decor/scenes/rain_night_still.webp", "underfoot": 31, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [14874614, 11986155, 10410212], "picture": "assets/decor/scenes/reef_day_still.webp", "underfoot": 5, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [529200, 1059151, 1258333], "picture": "assets/decor/scenes/reef_night_still.webp", "underfoot": 5, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12575735, 15070199, 16578794], "picture": "assets/decor/scenes/sea_day_still.webp", "underfoot": 10, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [857136, 1845070, 2701410], "picture": "assets/decor/scenes/sea_night_still.webp", "underfoot": 10, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12181752, 14610423, 13687518], "picture": "assets/decor/scenes/roof_day_still.webp", "underfoot": 9, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [988724, 2238802, 3290460], "picture": "assets/decor/scenes/roof_night_still.webp", "underfoot": 9, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [16503474, 15722720, 15718345], "picture": "assets/decor/scenes/maple_day_still.webp", "underfoot": 5, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [5909562, 2630470, 4140873], "picture": "assets/decor/scenes/maple_night_still.webp", "underfoot": 5, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [12903156, 15068396, 12571101], "picture": "assets/decor/scenes/camp_day_still.webp", "underfoot": 6, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [660016, 1845328, 1845580], "picture": "assets/decor/scenes/camp_night_still.webp", "underfoot": 6, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            },
+            {
+              "light": {"isNight": false, "ground": [13361138, 15003125, 14083313], "picture": "assets/decor/scenes/snow_day_still.webp", "underfoot": 4, "text": 1382172, "muted": 5328198, "sunday": 10551305, "saturday": 870317},
+              "dark": {"isNight": true, "ground": [922928, 1845065, 2766688], "picture": "assets/decor/scenes/snow_night_still.webp", "underfoot": 4, "text": 16316924, "muted": 13159895, "sunday": 16759996, "saturday": 11194623}
+            }
+          ]
+        },
+        "shown": [
+          {"month": 1, "light": "day C3DAF1-E1EBF6-CFDEEF spa_day_still 14 15171C 514D46 A10009 0D47AD", "dark": "night 0A1030-1A294F-222E5A spa_night_still 14 F8F9FC C8CDD7 FFBCBC AAD0FF"},
+          {"month": 6, "light": "day D3DEF0-DCE3ED-CAD1D4 rain_day_still 31 15171C 514D46 A10009 0D47AD", "dark": "night 171736-2D2B54-3B3756 rain_night_still 31 F8F9FC C8CDD7 FFBCBC AAD0FF"},
+          {"month": 12, "light": "day CBDFF2-E4EDF5-D6E4F1 snow_day_still 4 15171C 514D46 A10009 0D47AD", "dark": "night 0E1530-1C2749-2A3760 snow_night_still 4 F8F9FC C8CDD7 FFBCBC AAD0FF"}
+        ]
+      }
+    ],
+    "grounds": [
+      {"weeks": 5, "width": 338, "height": 286, "ground": "strip", "leaves": 40},
+      {"weeks": 5, "width": 320, "height": 256, "ground": "strip", "leaves": 40},
+      {"weeks": 5, "width": 292, "height": 243, "ground": null, "leaves": 0},
+      {"weeks": 6, "width": 364, "height": 314, "ground": "strip", "leaves": 40},
+      {"weeks": 4, "width": 364, "height": 314, "ground": "strip", "leaves": 40},
+      {"weeks": 5, "width": 364, "height": 700, "ground": "whole", "leaves": 92},
+      {"weeks": 6, "width": 364, "height": 499, "ground": "strip", "leaves": 40},
+      {"weeks": 6, "width": 364, "height": 501, "ground": "whole", "leaves": 92},
+      {"weeks": 6, "width": 594, "height": 546, "ground": "whole", "leaves": 138},
+      {"weeks": 5, "width": 594, "height": 300, "ground": "strip", "leaves": 60},
+      {"weeks": 4, "width": 338, "height": 211, "ground": null, "leaves": 0}
+    ]
   }
 }

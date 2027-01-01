@@ -52,6 +52,6 @@ Map<String, dynamic> _$SearchFilterToJson(_SearchFilter instance) =>
 
 const _$RecruitmentFilterEnumMap = {
   RecruitmentFilter.all: 'all',
-  RecruitmentFilter.open: 'open',
+  RecruitmentFilter.withoutClosed: 'open',
   RecruitmentFilter.dateRange: 'dateRange',
 };

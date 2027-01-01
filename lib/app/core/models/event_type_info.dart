@@ -39,7 +39,7 @@ class EventTypeInfo {
       description: description is String && description.trim().isNotEmpty
           ? description.trim()
           : null,
-      displayOrder: order is num ? order.toInt() : 0,
+      displayOrder: order is num && order.isFinite ? order.toInt() : 0,
     );
   }
 
@@ -88,7 +88,10 @@ class EventTypeCatalog {
         if (seen.add(type.code)) type,
     ];
     // A stable sort, so equal places keep the server's order.
-    mergeSort(unique, compare: (a, b) => a.displayOrder - b.displayOrder);
+    mergeSort(
+      unique,
+      compare: (a, b) => a.displayOrder.compareTo(b.displayOrder),
+    );
     return EventTypeCatalog._(List.unmodifiable(unique), listed: true);
   }
 
@@ -122,6 +125,15 @@ class EventTypeCatalog {
       for (final type in types)
         if (chosen.contains(type.code)) type.code,
     ], exact: listed);
+  }
+
+  /// The events list's query: the chosen types, else every type, but never
+  /// volunteering, which has a list of its own beside events. The server
+  /// skips a code it no longer has.
+  EventTypeQuery feedQueryFor(Iterable<String> codes) {
+    final offered = {for (final type in feedTypes) type.code};
+    final chosen = codes.where(offered.contains);
+    return queryFor(chosen.isEmpty ? offered : chosen);
   }
 
   @override

@@ -1,47 +1,18 @@
 import 'dart:ui' show SemanticsAction;
 
-import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
-import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
-import 'package:duty_it/app/modules/calendar/widgets/custom_calendar.dart';
+import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_agenda.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_filter_bar.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_month.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.dart';
-import 'package:duty_it/app/services/app_settings_service.dart';
-import 'package:duty_it/app/services/calendar_service.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 
-import '../../../helpers/fake_app_settings.dart';
-import '../../../helpers/fake_firebase_auth.dart';
-
-class _DeviceCalendar extends GetxService implements CalendarService {
-  @override
-  final revision = 0.obs;
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Calendar extends CalendarViewController {
-  _Calendar() : super(auth: FakeFirebaseAuth());
-
-  @override
-  // The fixture keeps no storage and follows no account.
-  // ignore: must_call_super
-  void onInit() {}
-
-  @override
-  Stream<CalendarMonthData> loadMonth(DateTime month) =>
-      Stream.value(const CalendarMonthData(settled: true));
-}
+import '../../../helpers/calendar_page.dart';
 
 void main() {
-  setUp(() {
-    Get.testMode = true;
-    Get.put<AppSettingsService>(FakeAppSettings());
-    Get.put<CalendarService>(_DeviceCalendar());
-    Get.put<CalendarViewController>(_Calendar());
-  });
-  tearDown(Get.reset);
+  setUp(() => openCalendarPage(DateTime(2026, 8)));
 
   Future<void> show(
     WidgetTester tester,
@@ -52,8 +23,7 @@ void main() {
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
@@ -61,10 +31,11 @@ void main() {
             size: size,
             textScaler: TextScaler.linear(scale),
             padding: EdgeInsets.only(bottom: bottomInset),
+            viewPadding: EdgeInsets.only(bottom: bottomInset),
           ),
           child: DuoLayoutScope(
             data: layout,
-            child: Scaffold(body: CustomCalendar(date: DateTime(2026, 8))),
+            child: const Scaffold(body: CalendarView()),
           ),
         ),
       ),
@@ -72,33 +43,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Some are followed by the name of a holiday.
+  Finder dateOf(int day) =>
+      find.bySemanticsLabel(RegExp('^2026년 8월 $day일(,|\$)'));
+  Finder title(String day) => find.text(day, findRichText: true);
+
   for (final scale in [1.0, 1.5, 2.0]) {
     testWidgets(
       'all six-week month dates remain tappable in short landscape at $scale text',
       (tester) async {
         await show(tester, const Size(944, 380), scale: scale);
-        // At large text the compact layout scrolls; the month must remain reachable.
-        final last = find.bySemanticsLabel('2026년 8월 31일');
-        if (last.hitTestable().evaluate().isEmpty) {
-          await tester.drag(
-            find.byType(SingleChildScrollView),
-            const Offset(0, -700),
-          );
-          await tester.pumpAndSettle();
-        }
+        final last = dateOf(31);
+        await tester.ensureVisible(last);
+        await tester.pumpAndSettle();
         expect(last.hitTestable(), findsOneWidget);
         await tester.tap(last);
         await tester.pumpAndSettle();
-        expect(
-          find.text('8월 31일  월요일', findRichText: true),
-          findsOneWidget,
-        );
+        expect(title('8월 31일  월요일'), findsOneWidget);
         final day = find.byWidgetPredicate(
           (widget) =>
-              widget is DayHeader &&
-              widget.date.year == 2026 &&
-              widget.date.month == 8 &&
-              widget.date.day == 31,
+              widget is DayHeader && widget.date == DateTime.utc(2026, 8, 31),
         );
         final text = find.descendant(of: day, matching: find.text('31'));
         final circle = find.descendant(
@@ -117,89 +81,78 @@ void main() {
     );
   }
 
-  testWidgets(
-    'phone month scrolls above the draggable agenda without selecting on drag',
-    (tester) async {
-      await show(tester, const Size(392, 420));
-      final last = find.bySemanticsLabel('2026년 8월 31일');
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -700),
-      );
-      await tester.pumpAndSettle();
-      expect(last.hitTestable(), findsOneWidget);
-      expect(
-        find.text('8월 1일  토요일', findRichText: true),
-        findsOneWidget,
-      );
-      final node = tester.getSemantics(last);
-      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      tester
-          .renderObject(last)
-          .owner!
-          .semanticsOwner!
-          .performAction(node.id, SemanticsAction.tap);
-      await tester.pumpAndSettle();
-      expect(
-        find.text('8월 31일  월요일', findRichText: true),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'agenda extent resets consistently across wide and narrow windows',
-    (tester) async {
-      await show(tester, const Size(392, 600));
-      final sheet = tester.widget<DraggableScrollableSheet>(
-        find.byType(DraggableScrollableSheet),
-      );
-      await tester.drag(find.text('일정 없음'), const Offset(0, -250));
-      await tester.pumpAndSettle();
-      expect(sheet.controller!.size, greaterThan(sheet.initialChildSize));
-      await show(tester, const Size(944, 600));
-      expect(find.byType(DraggableScrollableSheet), findsNothing);
-      await show(tester, const Size(392, 600));
-      final calendarViewport = tester.getRect(
-        find.byType(SingleChildScrollView),
-      );
-      final agendaViewport = tester.getRect(find.byType(CustomScrollView));
-      expect(calendarViewport.bottom, closeTo(agendaViewport.top, 1));
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('phone agenda runs on behind the floating tab bar', (
+  testWidgets('the first screen has all of the month, and what its day has', (
     tester,
   ) async {
-    await show(tester, const Size(392, 600));
-    final openTop = tester.getRect(find.byType(CustomScrollView)).top;
+    // The lowest a phone with a bar at its foot is, and a usual one.
+    for (final (size, inset) in [
+      (const Size(375, 667), 0.0),
+      (const Size(390, 844), 34.0),
+    ]) {
+      await show(tester, size, bottomInset: inset);
+      final foot = size.height - inset - 72;
+      expect(tester.getRect(dateOf(31)).bottom, lessThan(foot));
+      expect(
+        tester.getRect(find.byType(CalendarFilterBar)).bottom,
+        lessThan(foot),
+      );
+      expect(
+        tester.getRect(find.text('일정 없음')).bottom,
+        lessThan(foot),
+        reason: '$size',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 
-    await show(tester, const Size(392, 700), bottomInset: 100);
-    final agenda = tester.getRect(find.byType(CustomScrollView));
-    // The room above the bar is the same, and the sheet reaches the edge.
-    expect(agenda.top, closeTo(openTop, 1));
-    expect(agenda.bottom, 700);
-    expect(
-      tester.getRect(find.byType(SingleChildScrollView)).bottom,
-      closeTo(agenda.top, 1),
-    );
-    expect(
-      tester.getRect(find.text('일정 없음')).bottom,
-      lessThanOrEqualTo(600),
-    );
+  testWidgets('the month and its day scroll as one, without choosing a day', (
+    tester,
+  ) async {
+    await show(tester, const Size(392, 420));
+    final last = dateOf(31);
+    await tester.drag(dateOf(12), const Offset(0, -160));
+    await tester.pumpAndSettle();
+    expect(title('8월 1일  토요일'), findsOneWidget);
+    final node = tester.getSemantics(last);
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    tester
+        .renderObject(last)
+        .owner!
+        .semanticsOwner!
+        .performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(title('8월 31일  월요일'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('phone agenda follows a resized window', (tester) async {
-    await show(tester, const Size(392, 600));
+  testWidgets('the chosen day stays as the window becomes wide and narrow', (
+    tester,
+  ) async {
     await show(tester, const Size(392, 700));
-    final agenda = tester.getRect(find.byType(CustomScrollView));
-    expect(
-      tester.getRect(find.byType(SingleChildScrollView)).bottom,
-      closeTo(agenda.top, 1),
-    );
+    await tester.tap(dateOf(12));
+    await tester.pumpAndSettle();
+    Rect month() => tester.getRect(find.byType(CalendarMonth));
+    Rect day() => tester.getRect(find.byType(CalendarAgenda));
+    expect(day().top, greaterThan(month().bottom));
+
+    await show(tester, const Size(944, 700));
+    expect(title('8월 12일  수요일'), findsOneWidget);
+    expect(day().left, greaterThanOrEqualTo(month().right));
+
+    await show(tester, const Size(392, 700));
+    expect(title('8월 12일  수요일'), findsOneWidget);
+    expect(day().top, greaterThan(month().bottom));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what the day has can be scrolled out from behind the tab bar', (
+    tester,
+  ) async {
+    await show(tester, const Size(392, 420), bottomInset: 100);
+    await tester.drag(dateOf(12), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('일정 없음')).bottom, lessThanOrEqualTo(320));
     expect(tester.takeException(), isNull);
   });
 
@@ -216,11 +169,12 @@ void main() {
       ),
     );
     for (var day = 1; day <= 31; day++) {
-      expect(
-        tester.getRect(find.bySemanticsLabel('2026년 8월 $day일')).right,
-        lessThanOrEqualTo(480),
-      );
+      expect(tester.getRect(dateOf(day)).right, lessThanOrEqualTo(480));
     }
+    expect(
+      tester.getRect(find.byType(CalendarFilterBar)).right,
+      lessThanOrEqualTo(480),
+    );
     expect(tester.getRect(find.text('일정 없음')).left, greaterThanOrEqualTo(504));
     expect(tester.takeException(), isNull);
   });

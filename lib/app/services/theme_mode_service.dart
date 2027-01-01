@@ -1,7 +1,7 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// Whether the app follows the system's light or dark look, or keeps the one
 /// picked in settings. main() reads it before the first frame, so the app's
@@ -17,7 +17,7 @@ class ThemeModeService extends GetxService {
 
   /// The service on the app settings box, which must already be initialized.
   factory ThemeModeService.stored() =>
-      ThemeModeService(GetStorage(AppSettingsService.storageBoxName));
+      ThemeModeService(LocalBox(AppSettingsService.storageBoxName));
 
   /// A logout clears every service, so this puts it back from storage.
   static ThemeModeService ensureRegistered() =>
@@ -27,7 +27,7 @@ class ThemeModeService extends GetxService {
 
   static const storageKey = 'theme_mode';
 
-  final GetStorage _box;
+  final LocalBox _box;
   final ValueChanged<ThemeMode> _apply;
   final Rx<ThemeMode> _mode;
 

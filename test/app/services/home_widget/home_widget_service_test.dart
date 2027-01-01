@@ -8,6 +8,7 @@ import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -25,9 +26,9 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/app_directories.dart';
 import '../../../helpers/fake_firebase_auth.dart';
@@ -41,6 +42,19 @@ WidgetScheduleItem _job(int id, {DateTime? closes}) => WidgetScheduleItem(
   dates: [if (closes != null) WidgetDate(WidgetDateKind.closes, closes)],
 );
 
+class _FullBox extends Fake implements LocalBox {
+  @override
+  T? read<T>(String key) => null;
+
+  @override
+  Future<void> write(String key, dynamic value) async =>
+      throw const FileSystemException('full');
+
+  @override
+  Future<void> remove(String key) async =>
+      throw const FileSystemException('full');
+}
+
 class _Api extends ApiClient {
   @override
   void onInit() {}
@@ -49,6 +63,8 @@ class _Api extends ApiClient {
   List<Event> finished = const [];
   List<JobPosting> jobs = const [];
   bool failsJobs = false;
+  bool failsFinished = false;
+  bool guestFallback = false;
   final requests = <String>[];
 
   @override
@@ -61,13 +77,14 @@ class _Api extends ApiClient {
     EventTypeQuery types = EventTypeQuery.all,
     int? hostId,
     String? searchKeyword,
-    bool recruitingOnly = false,
+    bool withoutClosed = false,
     DateTime? eventDateFrom,
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
   }) async {
     requests.add('events ${finished ? 'finished' : 'active'} $bookmarked');
+    if (finished && failsFinished) return RequestFail(null);
     return RequestSuccess(
       EventsResponse(
         events: finished ? this.finished : active,
@@ -77,6 +94,7 @@ class _Api extends ApiClient {
           pageSize: 100,
         ),
       ),
+      guestFallback: guestFallback,
     );
   }
 
@@ -113,7 +131,7 @@ void main() {
 
   late List<MethodCall> sent;
   late Map<String, Object?> replies;
-  late GetStorage box;
+  late LocalBox box;
   late FakeFirebaseAuth auth;
   late DateTime now;
   late List<WidgetLink> opened;
@@ -125,11 +143,11 @@ void main() {
   late bool isScreenFree;
   late bool failsToSave;
 
-  setUpAll(() => GetStorage.init('homeWidgetTest'));
+  setUpAll(() => LocalBox.init('homeWidgetTest'));
 
   setUp(() async {
     Get.reset();
-    box = GetStorage('homeWidgetTest');
+    box = LocalBox('homeWidgetTest');
     await box.erase();
     sent = [];
     replies = {'installed': <Object?>[]};
@@ -161,21 +179,27 @@ void main() {
         .setMockMethodCallHandler(_channel, null);
   });
 
-  HomeWidgetService start({TargetPlatform platform = TargetPlatform.iOS}) =>
-      Get.put(
-        HomeWidgetService(
-          platform: HomeWidgetPlatform(channel: _channel, platform: platform),
-          auth: auth,
-          box: box,
-          loadSchedule: (_) => load(),
-          open: opened.add,
-          presentOffer: (offer) async => offers.add(offer),
-          canPresent: () => isScreenFree,
-          logEvent: (name, parameters) => events.add('$name $parameters'),
-          now: () => now,
-        ),
-        permanent: true,
-      );
+  HomeWidgetService start({
+    TargetPlatform platform = TargetPlatform.iOS,
+    Directory? directory,
+  }) => Get.put(
+    HomeWidgetService(
+      platform: HomeWidgetPlatform(
+        channel: _channel,
+        platform: platform,
+        androidDirectory: directory == null ? null : () async => directory,
+      ),
+      auth: auth,
+      box: box,
+      loadSchedule: (_) => load(),
+      open: opened.add,
+      presentOffer: (offer) async => offers.add(offer),
+      canPresent: () => isScreenFree,
+      logEvent: (name, parameters) => events.add('$name $parameters'),
+      now: () => now,
+    ),
+    permanent: true,
+  );
 
   Future<void> settle() async {
     for (var turn = 0; turn < 5; turn++) {
@@ -250,6 +274,50 @@ void main() {
       expect(saved('schedule').single['isSignedIn'], isFalse);
     });
 
+    test('an interrupted ownership change is cleared even offline', () async {
+      await box.write('scheduleOwner', '');
+      await box.write('scheduleSavedAt', now.toIso8601String());
+      load = () async => null;
+      start().markNavigationReady();
+      await settle();
+      expect(saved('schedule').single['isSignedIn'], isFalse);
+      expect(box.hasData('scheduleOwner'), isFalse);
+    });
+
+    test('does not publish without durable ownership but can clear', () async {
+      final store = WidgetScheduleStore(
+        platform: HomeWidgetPlatform(
+          channel: _channel,
+          platform: TargetPlatform.iOS,
+        ),
+        box: _FullBox(),
+      );
+      expect(await store.save((await load())!, owner: 'A'), isFalse);
+      expect(saved('schedule'), isEmpty);
+      await store.clear();
+      expect(saved('schedule').single['isSignedIn'], isFalse);
+    });
+
+    test(
+      'takes back a schedule if the user leaves during publication',
+      () async {
+        final save = Completer<void>();
+        replies['save'] = save.future;
+        final service = start();
+        final refresh = service.refreshSchedule();
+        await settle();
+        expect(saved('schedule').single['isSignedIn'], isTrue);
+        expect(box.read('scheduleOwner'), '');
+        auth.signInAs(null);
+        save.complete();
+        expect(await refresh, isFalse);
+        await settle();
+        expect(saved('schedule').last['isSignedIn'], isFalse);
+        expect(service.schedule.value, isNull);
+        expect(box.hasData('scheduleOwner'), isFalse);
+      },
+    );
+
     test('that could not be taken back is, at the next start', () async {
       start().markNavigationReady();
       await settle();
@@ -290,6 +358,28 @@ void main() {
       expect(saved('schedule'), hasLength(2));
     });
 
+    test('lets go at once of a bookmark taken off', () async {
+      final service = start()..markNavigationReady();
+      await settle();
+      BookmarkSync.job(1, false);
+      expect([for (final item in service.schedule.value!.items) item.id], [2]);
+      service.onClose();
+    });
+
+    test('does not get it back from what was loading meanwhile', () async {
+      final loaded = await load();
+      final answer = Completer<WidgetSchedule?>();
+      load = () => answer.future;
+      final service = start()..markNavigationReady();
+      await settle();
+      BookmarkSync.job(1, false);
+      answer.complete(loaded);
+      await settle();
+      expect([for (final item in service.schedule.value!.items) item.id], [2]);
+      expect(savedIds(), [2]);
+      service.onClose();
+    });
+
     test('loads once for several bookmarks in a row', () async {
       start().markNavigationReady();
       await settle();
@@ -303,10 +393,13 @@ void main() {
   });
 
   test('settings carry the server and the last region, and no login', () async {
+    dotenv.testLoad(fileInput: 'server=https://example.test');
+    addTearDown(dotenv.clean);
     final service = start();
     await service.setHidesNames(true);
     expect(service.hidesNames.value, isTrue);
     expect(box.read<bool>('hideNames'), isTrue);
+    expect(saved('settings').single['hidesNames'], isTrue);
     for (final settings in saved('settings')) {
       expect(settings.keys.toSet(), {
         'version',
@@ -315,6 +408,139 @@ void main() {
         'jobRegions',
       });
     }
+  });
+
+  test(
+    'unreadable widget values do not expose names or block logout',
+    () async {
+      dotenv.testLoad(fileInput: 'server=https://example.test');
+      addTearDown(dotenv.clean);
+      await box.write('hideNames', 'future-value');
+      await box.write('scheduleOwner', <String>['unknown']);
+      await box.write('installed', 3);
+      await box.write('hadBookmarks:A', 'yes');
+      final service = start()..markNavigationReady();
+      await settle();
+      expect(service.hidesNames.value, isTrue);
+      expect(saved('settings').single['hidesNames'], isTrue);
+      expect(box.read('hideNames'), 'future-value');
+      expect(saved('schedule').first['isSignedIn'], isFalse);
+      await service.clear().timeout(const Duration(seconds: 2));
+      expect(saved('schedule').last['isSignedIn'], isFalse);
+    },
+  );
+
+  test('a failed native settings write keeps the previous switch', () async {
+    dotenv.testLoad(fileInput: 'server=https://example.test');
+    addTearDown(dotenv.clean);
+    await box.write('hideNames', true);
+    final service = start();
+    failsToSave = true;
+    await service.setHidesNames(false);
+    expect(service.hidesNames.value, isTrue);
+    expect(box.read('hideNames'), isTrue);
+  });
+
+  group('a duty in the notification shade', () {
+    late Directory directory;
+
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('duit-widgets-');
+      dotenv.testLoad(fileInput: 'server=https://example.test');
+    });
+    tearDown(() {
+      dotenv.clean();
+      directory.deleteSync(recursive: true);
+    });
+
+    HomeWidgetService phone() =>
+        start(platform: TargetPlatform.android, directory: directory);
+    Object? pins() =>
+        (jsonDecode(File('${directory.path}/settings.json').readAsStringSync())
+            as Map)['pinsDuty'];
+    int redraws() => sent
+        .where(
+          (call) =>
+              call.method == 'reload' && call.arguments['file'] == 'settings',
+        )
+        .length;
+
+    test('is there from when it is turned on, over a restart', () async {
+      final service = phone()..markNavigationReady();
+      await settle();
+      expect(pins(), isFalse);
+
+      expect(await service.setPinsDuty(true), isTrue);
+      expect((service.pinsDuty.value, pins()), (true, true));
+      // Another setting leaves it alone.
+      await service.setHidesNames(true);
+      expect((service.pinsDuty.value, pins()), (true, true));
+
+      await Get.delete<HomeWidgetService>(force: true);
+      final again = phone()..markNavigationReady();
+      await settle();
+      expect((again.pinsDuty.value, pins()), (true, true));
+      expect(again.hidesNames.value, isTrue);
+
+      expect(await again.setPinsDuty(false), isTrue);
+      expect((again.pinsDuty.value, pins()), (false, false));
+    });
+
+    test('is shown again when the app comes back from the settings', () async {
+      final service = phone()..markNavigationReady();
+      await settle();
+      sent.clear();
+      service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await settle();
+      expect(redraws(), 0);
+
+      await service.setPinsDuty(true);
+      sent.clear();
+      service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await settle();
+      expect(redraws(), 1);
+    });
+
+    test('stays off where the phone cannot keep it', () async {
+      final service = phone();
+      await settle();
+      // Where the folder should be, there is a file.
+      directory.deleteSync(recursive: true);
+      File(directory.path).writeAsStringSync('');
+      expect(await service.setPinsDuty(true), isFalse);
+      expect(service.pinsDuty.value, isFalse);
+      expect(box.read<Object?>('pinsDuty'), isNull);
+    });
+
+    test('is nothing an iPhone knows', () async {
+      final service = start();
+      await settle();
+      expect(service.platform.hasNotices, isFalse);
+      service.pinsDuty.value = true;
+      expect(service.canPinDuty, isFalse);
+    });
+
+    test('may be kept out by the phone', () async {
+      final platform = phone().platform;
+      // A phone that does not say so lets it in.
+      expect(await platform.isNoticeBlocked(), isFalse);
+      replies['isNoticeBlocked'] = true;
+      expect(await platform.isNoticeBlocked(), isTrue);
+      await platform.openNoticeSettings();
+      expect(sent.last.method, 'openNoticeSettings');
+    });
+  });
+
+  test('incompatible native replies leave widget state alone', () async {
+    final service = start();
+    replies.addAll({'installed': true, 'canPin': 'yes'});
+    await service.refreshInstalled();
+    expect(service.installed.value, isNull);
+    expect(
+      await service.add(const HomeWidgetOffer(HomeWidgetKind.schedule)),
+      isFalse,
+    );
+    expect(sent.where((call) => call.method == 'pin'), isEmpty);
   });
 
   test('tells which postings have been seen, unless some were left out', () {
@@ -570,6 +796,7 @@ void main() {
 
     await service.clear().timeout(const Duration(seconds: 2));
 
+    expect(service.hidesNames.value, isTrue);
     expect(saved('schedule').last['isSignedIn'], isFalse);
   });
 
@@ -617,6 +844,28 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  test(
+    'Android leaves active writes alone and reclaims abandoned ones',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('duit-widgets-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final platform = HomeWidgetPlatform(
+        channel: _channel,
+        platform: TargetPlatform.android,
+        androidDirectory: () async => directory,
+      );
+      final pending = File('${directory.path}/schedule.json.tmp')
+        ..writeAsStringSync('pending');
+      expect(await platform.saveSchedule({'version': 1}), isFalse);
+      expect(pending.readAsStringSync(), 'pending');
+      pending.setLastModifiedSync(
+        DateTime.now().subtract(const Duration(hours: 1)),
+      );
+      expect(await platform.saveSchedule({'version': 2}), isTrue);
+      expect(pending.existsSync(), isFalse);
+    },
+  );
+
   group('loading the bookmarks', () {
     late _Api api;
     late WidgetScheduleStore store;
@@ -663,8 +912,22 @@ void main() {
       expect(schedule?.hasPast, isTrue);
     });
 
-    test('gives up if either fails', () async {
+    test('gives up on failed or guest bookmark responses', () async {
       api.failsJobs = true;
+      expect(await store.load(api), isNull);
+      api.failsJobs = false;
+      api.failsFinished = true;
+      expect(await store.load(api), isNull);
+      api.failsFinished = false;
+      api.guestFallback = true;
+      expect(await store.load(api), isNull);
+    });
+
+    test('refuses oversized pages or labels before caching', () async {
+      api.active = List.generate(101, (index) => Event(id: index + 1));
+      expect(await store.load(api), isNull);
+      api.active = [];
+      api.jobs = [JobPosting(id: 1, title: '가' * 1025)];
       expect(await store.load(api), isNull);
     });
   });

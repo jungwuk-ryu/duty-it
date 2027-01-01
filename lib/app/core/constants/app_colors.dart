@@ -47,6 +47,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.calendarPink,
     required this.calendarBlue,
     required this.calendarGreen,
+    required this.calendarViolet,
+    required this.violet,
     required this.positive,
     required this.shiftDay,
     required this.shiftEvening,
@@ -72,6 +74,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// The calendar's openings: when applications open or a posting goes up.
   final Color calendarGreen;
+
+  /// What follows from applying for a job. Among the soft fills of the others,
+  /// this one is solid, with white on it.
+  final Color calendarViolet;
+  final Color violet;
 
   /// An open or positive state, such as applications that have opened.
   final Color positive;
@@ -100,6 +107,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarPink: AppColors.cal2,
     calendarBlue: AppColors.cal3,
     calendarGreen: Color(0xFFE2F5EA),
+    calendarViolet: Color(0xFF7442C8),
+    violet: Color(0xFF7442C8),
     positive: Color(0xFF0E7C4B),
     shiftDay: Color(0xFFE79A1F),
     shiftEvening: Color(0xFFD65C82),
@@ -124,6 +133,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarPink: Color(0xFF482C32),
     calendarBlue: Color(0xFF243A4C),
     calendarGreen: Color(0xFF1F3A2C),
+    calendarViolet: Color(0xFF6A45C2),
+    violet: Color(0xFFA78BFA),
     positive: Color(0xFF5CD49B),
     shiftDay: Color(0xFFCB8B22),
     shiftEvening: Color(0xFFD65F84),
@@ -149,6 +160,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? calendarPink,
     Color? calendarBlue,
     Color? calendarGreen,
+    Color? calendarViolet,
+    Color? violet,
     Color? positive,
     Color? shiftDay,
     Color? shiftEvening,
@@ -171,6 +184,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     calendarPink: calendarPink ?? this.calendarPink,
     calendarBlue: calendarBlue ?? this.calendarBlue,
     calendarGreen: calendarGreen ?? this.calendarGreen,
+    calendarViolet: calendarViolet ?? this.calendarViolet,
+    violet: violet ?? this.violet,
     positive: positive ?? this.positive,
     shiftDay: shiftDay ?? this.shiftDay,
     shiftEvening: shiftEvening ?? this.shiftEvening,
@@ -198,6 +213,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
       calendarPink: Color.lerp(calendarPink, other.calendarPink, t)!,
       calendarBlue: Color.lerp(calendarBlue, other.calendarBlue, t)!,
       calendarGreen: Color.lerp(calendarGreen, other.calendarGreen, t)!,
+      calendarViolet: Color.lerp(calendarViolet, other.calendarViolet, t)!,
+      violet: Color.lerp(violet, other.violet, t)!,
       positive: Color.lerp(positive, other.positive, t)!,
       shiftDay: Color.lerp(shiftDay, other.shiftDay, t)!,
       shiftEvening: Color.lerp(shiftEvening, other.shiftEvening, t)!,

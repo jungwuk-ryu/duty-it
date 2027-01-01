@@ -73,7 +73,18 @@ internal object SeoulTime {
 
     fun weekdayName(at: Long): String = WEEKDAYS[weekday(at)].toString()
 
-    private fun minuteOfDay(at: Long): Int = ((at - midnight(at)) / MINUTE).toInt()
+    /** The month, from 1. */
+    fun month(at: Long): Int = field(at, Calendar.MONTH) + 1
+
+    /** The midnight that begins the month [plus] months after that of [at]. */
+    fun monthStart(at: Long, plus: Int = 0): Long =
+        utc(field(at, Calendar.YEAR), month(at) + plus, 1) - OFFSET
+
+    /** Months from that of [now] to that of [at]. */
+    fun monthsUntil(at: Long, now: Long): Int =
+        (field(at, Calendar.YEAR) - field(now, Calendar.YEAR)) * 12 + month(at) - month(now)
+
+    fun minuteOfDay(at: Long): Int = ((at - midnight(at)) / MINUTE).toInt()
 
     /** A time at midnight, or the minute before it, stands for the whole day. */
     fun isWholeDay(at: Long): Boolean = minuteOfDay(at).let { it == 0 || it == 24 * 60 - 1 }
@@ -85,7 +96,7 @@ internal object SeoulTime {
     fun dayOfMonth(at: Long): Int = field(at, Calendar.DAY_OF_MONTH)
 
     /** "12.18". */
-    fun shortDay(at: Long): String = "${field(at, Calendar.MONTH) + 1}.${dayOfMonth(at)}"
+    fun shortDay(at: Long): String = "${month(at)}.${dayOfMonth(at)}"
 
     /** "12.18 금". */
     fun dayAndWeekday(at: Long): String = "${shortDay(at)} ${weekdayName(at)}"
@@ -93,6 +104,6 @@ internal object SeoulTime {
     /** "2026-12-18", as the API takes it. */
     fun isoDate(at: Long): String = String.format(
         Locale.ROOT, "%04d-%02d-%02d",
-        field(at, Calendar.YEAR), field(at, Calendar.MONTH) + 1, dayOfMonth(at),
+        field(at, Calendar.YEAR), month(at), dayOfMonth(at),
     )
 }

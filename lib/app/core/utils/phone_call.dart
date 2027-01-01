@@ -48,6 +48,23 @@ abstract final class PhoneCall {
     return null;
   }
 
+  static final _groups = [
+    RegExp(r'^(02|050\d|0\d{2})(\d{3,4})(\d{4})$'),
+    RegExp(r'^(1\d{3})(\d{4})$'),
+  ];
+
+  /// [phone] in the groups Korean numbers are read in, where it is typed
+  /// without any.
+  static String grouped(String phone) {
+    final written = phone.trim();
+    for (final groups in _groups) {
+      if (groups.firstMatch(written) case final match?) {
+        return [for (var i = 1; i <= match.groupCount; i++) match[i]].join('-');
+      }
+    }
+    return written;
+  }
+
   /// Whether [phone] is a local number without its area code, which a mobile
   /// phone cannot reach. "1544-0000" needs none.
   static bool lacksAreaCode(String phone) =>

@@ -381,7 +381,7 @@ void main() {
       await harness.service.loadAlerts();
       // Meanwhile the user turned it on elsewhere.
       harness.api.subscriptions.add(_alert(90, _hanbit));
-      harness.api.createResult = _serverSays('이미 해당 회사를 구독 중입니다');
+      harness.api.createResult = _serverSays('이미 구독 중인 곳입니다');
 
       expect(await harness.service.toggleAlert(_hanbit), isTrue);
 

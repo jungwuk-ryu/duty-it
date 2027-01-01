@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A name on the colour of its kind. The launcher chooses it, light or dark. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/fill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/duty_name_opening" />
+
+    <LinearLayout
+        android:id="@+id/words"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/name"
+            style="@style/DuitDuty.Name"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:textColor="@color/duty_opening_text" />
+
+        <TextView
+            android:id="@+id/count"
+            style="@style/DuitDuty.Name"
+            android:layout_marginLeft="2dp"
+            android:textColor="@color/widget_muted"
+            android:textSize="9dp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/veil"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/duty_name_veil"
+        android:visibility="gone" />
+</FrameLayout>

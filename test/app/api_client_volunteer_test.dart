@@ -64,6 +64,15 @@ const _card =
     '"lastPostedAt":"2026-12-11T13:33:05.914416","isBookmarked":true}';
 
 void main() {
+  test('only the requested item can confirm a bookmark or detail', () async {
+    final api = _Api('{"id":2,"programId":2,"eventId":2,"isBookmarked":true}');
+    expect(await api.toggleVolunteerBookmark(1), isA<RequestFail>());
+    expect(await api.toggleBookmark(1), isA<RequestFail>());
+    expect(await api.getEventDetail(1), isA<RequestFail>());
+    expect(await api.getJobPostingDetail(1), isA<RequestFail>());
+    expect(await api.getCompanyDetail(1), isA<RequestFail>());
+  });
+
   test('the feed sends only the conditions picked', () async {
     final api = _Api(
       '{"content":[],"pageInfo":{"hasNext":false,"nextCursor":null,"pageSize":0}}',
@@ -77,6 +86,7 @@ void main() {
       categories: [VolunteerCategory.nursing, VolunteerCategory.care],
       eligibility: VolunteerEligibility.nursingStudent,
       regions: [WorkRegion.seoul, WorkRegion.gyeonggi],
+      dates: [DateTime.utc(2026, 12, 31), DateTime.utc(2027, 1, 2)],
       weekdays: [Weekday.saturday, Weekday.sunday],
       timeSlots: [VolunteerTimeSlot.morning],
       online: false,
@@ -100,6 +110,7 @@ void main() {
       'categories': ['NURSING', 'CARE'],
       'eligibility': ['NURSING_STUDENT'],
       'regions': ['SEOUL', 'GYEONGGI'],
+      'dates': ['2026-12-31', '2027-01-02'],
       'weekdays': ['SATURDAY', 'SUNDAY'],
       'timeSlots': ['MORNING'],
       'online': ['false'],
@@ -156,6 +167,15 @@ void main() {
     expect(card.eventId, 1081);
     expect(card.isBookmarked, isTrue);
     expect(card.copyWith(isBookmarked: false).isBookmarked, isFalse);
+  });
+
+  test('a place leaves out the map button its posting has beside it', () {
+    expect(volunteerPlace('해솔요양원 지도보기'), '해솔요양원');
+    expect(volunteerPlace('본관 3층 지도 보기 '), '본관 3층');
+    expect(volunteerPlace('지도보기'), isNull);
+    expect(volunteerPlace('수요처 지도'), isNull);
+    expect(volunteerPlace('지도보기 체험관'), '지도보기 체험관');
+    expect(volunteerPlace(null), isNull);
   });
 
   test('a detail reads its sessions, AI summary and DU-IT event', () async {

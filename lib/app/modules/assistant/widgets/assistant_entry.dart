@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
+import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -17,11 +19,13 @@ class AssistantEntrySlot extends StatelessWidget {
     super.key,
     required this.visit,
     this.axis = Axis.horizontal,
+    this.extent = MainTabBar.extent,
   });
 
   /// Where the chat opens from: the tab showing when it is pressed.
   final AssistantVisit Function() visit;
   final Axis axis;
+  final double extent;
 
   @override
   Widget build(BuildContext context) {
@@ -31,19 +35,18 @@ class AssistantEntrySlot extends StatelessWidget {
     return Obx(() {
       final shown = service.available.value;
       final calling = shown && !service.introduced.value;
-      return AnimatedSize(
-        duration: AssistantMotion.reduced(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 420),
+      return AppAnimatedSize(
+        duration: const Duration(milliseconds: 420),
         curve: AssistantMotion.arrive,
         alignment: horizontal ? Alignment.centerLeft : Alignment.topCenter,
         child: !shown
             ? const SizedBox.shrink()
             : Padding(
                 padding: horizontal
-                    ? const EdgeInsets.only(left: 10)
-                    : const EdgeInsets.only(top: 10),
+                    ? const EdgeInsets.only(left: MainTabBar.gap)
+                    : const EdgeInsets.only(top: MainTabBar.gap),
                 child: AssistantEntryButton(
+                  extent: extent,
                   calling: calling,
                   onPressed: () => unawaited(service.open(visit: visit())),
                 ),
@@ -53,17 +56,19 @@ class AssistantEntrySlot extends StatelessWidget {
   }
 }
 
-/// A glass button with the assistant's orb breathing in it.
+/// A glass button with the assistant looking out of it.
 class AssistantEntryButton extends StatefulWidget {
   const AssistantEntryButton({
     super.key,
     required this.onPressed,
     this.calling = false,
+    this.extent = MainTabBar.extent,
   });
 
-  static const extent = 56.0;
-
   final VoidCallback onPressed;
+
+  /// As high as the tab bar it sits beside.
+  final double extent;
 
   /// Calls for attention with a ring, before the user has found it.
   final bool calling;
@@ -87,7 +92,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
     curve: const Interval(0, .6, curve: Curves.easeOut),
   );
 
-  // The orb moves for a while after it shows and when it is looked at
+  // The face moves for a while after it shows and when it is looked at
   // again, then rests where it is, drawing nothing more.
   Timer? _rest;
   bool _moving = true;
@@ -140,38 +145,44 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
 
   @override
   Widget build(BuildContext context) {
-    const extent = AssistantEntryButton.extent;
+    final extent = widget.extent;
     return Semantics(
       button: true,
-      label: '듀잇 AI 열기',
+      label: 'AI 콩이에게 물어보기',
       onTap: _press,
       child: ExcludeSemantics(
         child: Pressable(
-          scale: .9,
+          scale: .96,
           onTap: _press,
-          child: FadeTransition(
-            opacity: _opacity,
-            child: ScaleTransition(
-              scale: _scale,
-              child: SizedBox.square(
-                dimension: extent,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // The orb sits over the glass rather than in it, so that
-                    // its motion does not redraw the glass.
-                    // The same glass as the tab bar it sits beside.
-                    const DuitGlass(
+          child: ScaleTransition(
+            scale: _scale,
+            child: SizedBox.square(
+              dimension: extent,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // The face sits over the glass rather than in it, so that
+                  // its motion does not redraw the glass.
+                  // The same glass as the tab bar it sits beside.
+                  GlassFadeTransition(
+                    opacity: _opacity,
+                    child: DuitGlass(
                       style: DuitGlassStyle.bar,
                       radius: extent / 2,
                       child: SizedBox.square(dimension: extent),
                     ),
-                    TickerMode(
+                  ),
+                  FadeTransition(
+                    opacity: _opacity,
+                    child: TickerMode(
                       enabled: _moving || widget.calling,
-                      child: AssistantOrb(size: 30, halo: widget.calling),
+                      child: AssistantFace(
+                        size: extent * .74,
+                        halo: widget.calling,
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -295,7 +306,7 @@ class _AssistantCoachState extends State<AssistantCoach>
                   child: GestureDetector(
                     onTap: widget.onOpen,
                     child: const Text(
-                      '궁금한 건 듀잇 AI에게 물어보세요',
+                      '궁금한 건 AI 콩이에게 물어보세요',
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.4,
@@ -326,7 +337,7 @@ class _AssistantCoachState extends State<AssistantCoach>
         ),
         // The tail points at the middle of the button below.
         Positioned(
-          right: AssistantEntryButton.extent / 2 - 6,
+          right: MainTabBar.extent / 2 - 8,
           bottom: -5,
           child: Transform.rotate(
             angle: math.pi / 4,

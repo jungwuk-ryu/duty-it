@@ -54,6 +54,8 @@ class _Account extends GetxController implements AccountViewController {
   @override
   String? get email => mail.value;
   @override
+  bool get listsDevices => false;
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/modules/account/widgets/signed_in_devices.dart';
 import 'package:duty_it/app/modules/settings/widgets/profile_monogram.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
@@ -68,6 +69,10 @@ class _AccountViewState extends State<AccountView> {
             ),
           ],
         ),
+        if (controller.listsDevices) ...[
+          const SizedBox(height: 32),
+          const SignedInDevices(),
+        ],
       ],
     );
   }

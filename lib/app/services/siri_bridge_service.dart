@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -32,6 +33,7 @@ class SiriBridgeService extends GetxService {
     Future<void> Function(int eventId)? openEvent,
     Future<void> Function(int jobPostingId)? openJobPosting,
     void Function(String section)? openSection,
+    void Function()? openAssistant,
     void Function(String? target, String query)? search,
     void Function(int eventId, bool isBookmarked)? syncEventBookmark,
     void Function(int jobPostingId, bool isBookmarked)? syncJobBookmark,
@@ -42,6 +44,7 @@ class SiriBridgeService extends GetxService {
        _openEvent = openEvent ?? _openEventPage,
        _openJobPosting = openJobPosting ?? _openJobPostingPage,
        _openSection = openSection ?? _openAppSection,
+       _openAssistant = openAssistant ?? _openChat,
        _search = search ?? _searchInApp,
        _syncEventBookmark = syncEventBookmark ?? _syncEventLists,
        _syncJobBookmark = syncJobBookmark ?? _syncJobLists,
@@ -54,6 +57,7 @@ class SiriBridgeService extends GetxService {
   final Future<void> Function(int) _openEvent;
   final Future<void> Function(int) _openJobPosting;
   final void Function(String) _openSection;
+  final void Function() _openAssistant;
   final void Function(String?, String) _search;
   final void Function(int, bool) _syncEventBookmark;
   final void Function(int, bool) _syncJobBookmark;
@@ -102,7 +106,11 @@ class SiriBridgeService extends GetxService {
   Future<Object?> handleCall(MethodCall call) async {
     final arguments = _map(call.arguments);
     switch (call.method) {
-      case 'openEvent' || 'openJobPosting' || 'openSection' || 'search':
+      case 'openEvent' ||
+          'openJobPosting' ||
+          'openSection' ||
+          'openAssistant' ||
+          'search':
         _navigate(MethodCall(call.method, arguments));
         return null;
       case 'bookmarkChanged':
@@ -134,6 +142,8 @@ class SiriBridgeService extends GetxService {
         if (arguments['section'] case final String section) {
           _openSection(section);
         }
+      case 'openAssistant':
+        _openAssistant();
       case 'search':
         final target = arguments['target'];
         if (arguments['query'] case final String query
@@ -341,6 +351,9 @@ class SiriBridgeService extends GetxService {
         if (Get.currentRoute != Routes.SETTINGS) Get.toNamed(Routes.SETTINGS);
     }
   }
+
+  /// From a button the app has on the lock screen, as from one within it.
+  static void _openChat() => unawaited(AssistantService.current?.open());
 
   /// Searches as typing in a tab's search bar does: on the job tab when
   /// asked or when it is open, else on the event tab.

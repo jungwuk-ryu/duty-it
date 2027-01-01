@@ -7,7 +7,9 @@ import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
-import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/device_calendar_switch.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/location/nearby_location_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
@@ -56,7 +58,22 @@ class SettingsViewController extends GetxController {
   /// Whether this system can have the app's home-screen widgets.
   bool get hasHomeWidgets => HomeWidgetService.current?.isAvailable ?? false;
 
+  /// Those there is something to show on.
+  String get homeWidgetNames => [
+    for (final kind in HomeWidgetKind.values)
+      if (switch (kind) {
+        HomeWidgetKind.duty => HomeWidgetService.current?.hasDuties ?? false,
+        HomeWidgetKind.together =>
+          HomeWidgetService.current?.hasFriends ?? false,
+        HomeWidgetKind.schedule || HomeWidgetKind.newJobs => true,
+      })
+        kind.displayName,
+  ].join(', ');
+
   void openHomeWidgetSettings() => Get.toNamed(Routes.HOME_WIDGETS);
+
+  /// Whether the app keeps a duty roster, and so its settings.
+  bool get hasDutyRoster => Get.isRegistered<DutyStore>();
 
   ThemeModeService get _themeModeService => ThemeModeService.ensureRegistered();
 
@@ -121,8 +138,8 @@ class SettingsViewController extends GetxController {
   // 캘린더 알림
   bool get calendarNoti => settings?.calendar ?? false;
 
-  // 캘린더 - 기기 행사 포함
-  bool get includeDeviceEvents => appSettingsService.includeDeviceEvents.value;
+  late final _deviceCalendar = DeviceCalendarSwitch();
+  bool get includeDeviceEvents => _deviceCalendar.isOn;
 
   // 마케팅 알림
   bool get marketingNoti => settings?.marketing ?? false;
@@ -137,6 +154,12 @@ class SettingsViewController extends GetxController {
     super.onInit();
     _initialize();
     _loadAppVersion();
+  }
+
+  @override
+  void onClose() {
+    _deviceCalendar.close();
+    super.onClose();
   }
 
   /// Account settings for members; sign-in for guests.
@@ -202,18 +225,10 @@ class SettingsViewController extends GetxController {
     await _initialize();
   }
 
-  Future toggleIncludeDeviceEvents() async {
+  Future<void> toggleIncludeDeviceEvents() async {
+    if (isClosed) return;
     HapticFeedback.mediumImpact();
-    if (!includeDeviceEvents) {
-      var calService = Get.find<CalendarService>();
-      var hasPermission = await calService.requestPermission();
-      if (!hasPermission) {
-        openAppSettings();
-        return;
-      }
-    }
-
-    appSettingsService.includeDeviceEvents.value = !includeDeviceEvents;
+    await _deviceCalendar.toggle();
   }
 
   Future togglePushNoti() async {
@@ -247,11 +262,7 @@ class SettingsViewController extends GetxController {
       await _ensureAppUserLoaded();
     }
 
-    if (!includeDeviceEvents) return;
-
-    var calService = Get.find<CalendarService>();
-    var hasPermission = await calService.checkPermission();
-    if (!hasPermission && includeDeviceEvents) toggleIncludeDeviceEvents();
+    if (!isClosed) await _deviceCalendar.checkAccess();
   }
 
   /// Whether a handler took [url]; a missing app throws on some platforms.

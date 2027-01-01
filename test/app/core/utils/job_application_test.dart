@@ -169,7 +169,7 @@ void main() {
       final apply = JobApplication.parse(
         documents: '이력서,자사이력서양식,기타(간호사 면허증\r\n자격증 사본(해당자))',
       );
-      expect(apply.documents, ['이력서', '회사 이력서 양식', '간호사 면허증', '자격증 사본(해당자)']);
+      expect(apply.documents, ['이력서', '지정 이력서 양식', '간호사 면허증', '자격증 사본(해당자)']);
       expect(apply.documentsText, isNull);
     });
 

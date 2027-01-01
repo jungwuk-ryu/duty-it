@@ -32,6 +32,8 @@ sealed class AssistantLiveEvent {
           'status': asText(json['status']) ?? 'RUNNING',
         });
         return item == null ? null : LiveTurn(item);
+      case 'history_changed':
+        return const LiveHistoryChanged();
       case 'widget_inputs':
         final turnId = asInt(json['turnId']);
         final widgetId = asText(json['widgetId']);
@@ -59,13 +61,19 @@ final class LiveHello extends AssistantLiveEvent {
   final int? runningTurnId;
 }
 
-/// A question was asked, here or on another phone: its answer can be
-/// followed.
+/// A question was asked, or the answer to an earlier one that waited on the
+/// user goes on, here or on another phone: the answer can be followed.
 final class LiveTurn extends AssistantLiveEvent {
   const LiveTurn(this.item);
 
   /// The question as the history would have it, without parts yet.
   final AssistantHistoryItem item;
+}
+
+/// What the server keeps of the conversation changed: it was cleared, or an
+/// answer that waited on the user ended. What is shown no longer holds.
+final class LiveHistoryChanged extends AssistantLiveEvent {
+  const LiveHistoryChanged();
 }
 
 /// What the user put in a widget changed.

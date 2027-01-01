@@ -16,6 +16,10 @@ const _missing = '불러오지 못했어요 :(';
 
 class _Auth extends AuthService {
   final user = Rxn<AppUser>(_profile);
+  var requests = 0;
+
+  @override
+  String? profileUid = 'A';
 
   /// Ends logging out or withdrawing: true once the account is gone.
   final leaving = Completer<bool>();
@@ -32,10 +36,16 @@ class _Auth extends AuthService {
   SocialProvider getLastUsedProvider() => SocialProvider.google;
 
   @override
-  Future<void> logout() => leaving.future;
+  Future<void> logout() {
+    requests++;
+    return leaving.future;
+  }
 
   @override
-  Future<bool> withdraw() => leaving.future;
+  Future<bool> withdraw() {
+    requests++;
+    return leaving.future;
+  }
 }
 
 class _Account extends AccountViewController {
@@ -48,7 +58,13 @@ void main() {
 
   tearDown(Get.reset);
 
-  Future<void> open(WidgetTester tester, String row, String action) async {
+  Future<void> open(
+    WidgetTester tester,
+    String row,
+    String action, {
+    bool switchAccount = false,
+    bool replaceMembership = false,
+  }) async {
     // Made in the test's own time, so that finishing it resolves as the test
     // pumps.
     Get.put<AuthService>(auth = _Auth());
@@ -56,6 +72,8 @@ void main() {
     await tester.pumpWidget(
       GetMaterialApp(
         theme: AppTheme.light,
+        builder: (_, child) =>
+            Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
         initialRoute: Routes.ACCOUNT,
         getPages: [
           GetPage(name: Routes.ACCOUNT, page: () => const AccountView()),
@@ -71,11 +89,40 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(row));
     await tester.pumpAndSettle();
+    if (switchAccount || replaceMembership) {
+      if (switchAccount) auth.profileUid = 'B';
+      auth.user.value = const AppUser(id: 2, nickname: '다른 계정');
+      await tester.pump();
+    }
     await tester.tap(find.widgetWithText(AppNormalButton, action));
     await tester.pump();
   }
 
+  testWidgets('a new member on the same UID needs a new confirmation', (
+    tester,
+  ) async {
+    await open(tester, '회원 탈퇴', '탈퇴하기', replaceMembership: true);
+    expect(auth.requests, 0);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('다른 계정'), findsOneWidget);
+    expect(find.text('취소'), findsNothing);
+  });
+
   for (final (row, action) in [('로그아웃', '로그아웃'), ('회원 탈퇴', '탈퇴하기')]) {
+    testWidgets('$row cannot be confirmed for a different account', (
+      tester,
+    ) async {
+      await open(tester, row, action, switchAccount: true);
+      expect(auth.requests, 0);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('다른 계정'), findsOneWidget);
+      expect(find.text('취소'), findsNothing);
+    });
+
     testWidgets('$row keeps the profile on screen until the app restarts', (
       tester,
     ) async {

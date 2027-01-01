@@ -1,13 +1,12 @@
-
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/settings/controllers/settings_view_controller.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import '../../../helpers/fake_firebase_auth.dart';
 
@@ -29,8 +28,6 @@ class FakeApiClient extends ApiClient {
 }
 
 void main() {
-  // Parallel test runs share the system temp root; a shared box file there
-  // fails GetStorage's non-blocking lock in whichever run flushes second.
   TestWidgetsFlutterBinding.ensureInitialized();
   const authBoxName = 'settingsAuthServiceTestBox';
 
@@ -43,12 +40,12 @@ void main() {
           return null;
         });
 
-    await GetStorage.init(authBoxName);
+    await LocalBox.init(authBoxName);
   });
 
   setUp(() async {
     Get.reset();
-    await GetStorage(authBoxName).erase();
+    await LocalBox(authBoxName).erase();
   });
 
   tearDown(Get.reset);
@@ -75,7 +72,7 @@ void main() {
               alarmSettings: AlarmSettings(bookmark: false),
             ),
           ),
-          storageFactory: (_) => GetStorage(authBoxName),
+          storageFactory: (_) => LocalBox(authBoxName),
         ),
       );
       Get.put<ApiClient>(

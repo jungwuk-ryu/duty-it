@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/event.dart';
@@ -6,19 +8,28 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
+import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/candidacy_sheet.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/gathering_sheet.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
+import 'package:duty_it/app/modules/plans/own_days.dart';
+import 'package:duty_it/app/modules/plans/widgets/event_fit_line.dart';
+import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 /// One entry of the selected day: what it is and when, with the bookmark of
 /// a Duit event or posting at its end. A Duit event or posting opens its
-/// page; an event of the device's calendar opens there.
+/// page; an event of the device's calendar opens there, and an appointment
+/// kept in Duit alone where it was written down.
 class CalendarEntryCard extends StatefulWidget {
-  const CalendarEntryCard(this.entry, {super.key, this.kind});
+  const CalendarEntryCard(this.entry, {super.key, this.kind, this.hue});
 
   static const radius = 14.0;
   static const minHeight = 64.0;
@@ -28,6 +39,21 @@ class CalendarEntryCard extends StatefulWidget {
   /// What screen readers call it, when not its kind of date: an event that
   /// only runs on through the day, say.
   final String? kind;
+
+  /// The color of the bar beside it, when not that of what it asks for.
+  final CalendarHue? hue;
+
+  /// What the card lies on the page with. On a picture it has to hide more of
+  /// what is behind it to be read.
+  static Color groundOf(BuildContext context) {
+    final colors = context.colors;
+    if (CalendarPaper.isUnder(context)) {
+      return colors.surface.withValues(alpha: .8);
+    }
+    return Theme.of(context).brightness == Brightness.dark
+        ? colors.mutedSurface
+        : colors.mutedSurface.withValues(alpha: .65);
+  }
 
   @override
   State<CalendarEntryCard> createState() => _CalendarEntryCardState();
@@ -62,6 +88,8 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
   void _open() {
     final event = _event;
     final job = _job;
+    // What opens is not written on the paper the card may lie on.
+    final context = Navigator.of(this.context).context;
     if (event != null) {
       EventDetailView.open(
         context,
@@ -74,6 +102,16 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
       Get.toNamed(Routes.JOB_DETAIL, arguments: {'jobRx': job});
     } else if (widget.entry.deviceEventId case final id?) {
       _openInDeviceCalendar(id);
+    } else if (widget.entry.planId case final id?) {
+      unawaited(PlanSheet.edit(context, id));
+    } else if (widget.entry.application case (
+      :final posting,
+      step: _,
+      place: _,
+    )) {
+      unawaited(CandidacySheet.show(context, posting));
+    } else if (widget.entry.gathering case final id?) {
+      unawaited(GatheringSheet.show(context, id));
     }
   }
 
@@ -95,17 +133,26 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
     }
   }
 
+  /// Tells the duty that is in its way, to somebody who has any.
+  Widget _besideDuties(Widget Function(String? clash) builder) =>
+      DutyStore.current == null
+      ? builder(null)
+      : Obx(() {
+          final clash = OwnDays.clashOf(
+            widget.entry,
+            isBookmarked: _event?.value.isBookmarked,
+          );
+          return builder(clash?.words);
+        });
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final entry = widget.entry;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final detail = entryDetailText(entry);
     final hasBookmark = _event != null || _job != null;
     return Material(
-      color: dark
-          ? colors.mutedSurface
-          : colors.mutedSurface.withValues(alpha: .65),
+      color: CalendarEntryCard.groundOf(context),
       borderRadius: BorderRadius.circular(CalendarEntryCard.radius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -126,7 +173,7 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
                 width: 3,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.toneInk(entry.type.tone),
+                    color: colors.hueInk(widget.hue ?? entry.type.tone.hue),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -136,16 +183,23 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        button: true,
-                        label: [
-                          widget.kind ?? entry.type.label,
-                          entry.title,
-                          if (detail.isNotEmpty) detail,
-                        ].join(', '),
-                        onTap: _open,
-                        excludeSemantics: true,
-                        child: _Text(title: entry.title, detail: detail),
+                      child: _besideDuties(
+                        (clash) => Semantics(
+                          button: true,
+                          label: [
+                            widget.kind ?? entry.type.label,
+                            entry.title,
+                            if (detail.isNotEmpty) detail,
+                            ?clash,
+                          ].join(', '),
+                          onTap: _open,
+                          excludeSemantics: true,
+                          child: _Text(
+                            title: entry.title,
+                            detail: detail,
+                            clash: clash,
+                          ),
+                        ),
                       ),
                     ),
                     if (hasBookmark)
@@ -190,14 +244,16 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
 }
 
 class _Text extends StatelessWidget {
-  const _Text({required this.title, required this.detail});
+  const _Text({required this.title, required this.detail, this.clash});
 
   final String title;
   final String detail;
+  final String? clash;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final duty = DutyColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -228,6 +284,15 @@ class _Text extends StatelessWidget {
             ),
           ),
         ],
+        if (clash case final clash?) ...[
+          const SizedBox(height: 6),
+          FitWords(
+            clash,
+            icon: Icons.event_busy_rounded,
+            ink: duty.warnSurfaceInk,
+            surface: duty.warnSurface,
+          ),
+        ],
       ],
     );
   }
@@ -242,13 +307,13 @@ String entryDetailText(CalendarEntry entry) {
   final at = entry.startDate;
   final when = switch (entry.type) {
     CalendarEntryType.recruitmentEnd => [
-      if (!_isDateOnly(at)) '${_time(at)} 마감',
+      if (!isDateOnly(at)) '${_time(at)} 마감',
       if (event?.startAt?.seoulWallTime case final start?
           when !AppUtils.isSameDay(start, at))
         '행사 ${_shortDate(start)}',
     ],
     CalendarEntryType.recruitmentStart => [
-      if (!_isDateOnly(at)) '${_time(at)} 시작',
+      if (!isDateOnly(at)) '${_time(at)} 시작',
       if (event?.recruitmentEndAt?.seoulWallTime case final closes?)
         '${_shortDate(closes)} 마감',
     ],
@@ -264,6 +329,12 @@ String entryDetailText(CalendarEntry entry) {
         job.closeLabel,
     ],
     CalendarEntryType.jobDeadline => const <String>[],
+    CalendarEntryType.firstDay => [?entry.note],
+    // Which of the days is theirs, nobody but the place can tell.
+    CalendarEntryType.application => [
+      if (entry.dayCount > 1) '${_date(at)} ~ ${_date(entry.endDate)}',
+      ?entry.note,
+    ],
   };
   final host = event?.host.name;
   final who = job?.companyName ?? (host == '?' ? null : host);
@@ -274,20 +345,19 @@ String entryDetailText(CalendarEntry entry) {
 /// already names the day, so a one-day event shows only its times.
 @visibleForTesting
 String eventTimeText(DateTime start, DateTime end) {
-  final allDay = _isMidnight(start) && (_isMidnight(end) || _isLastMinute(end));
+  final allDay = takesWholeDays(start, end);
   if (AppUtils.isSameDay(start, end)) {
     if (allDay) return '하루 종일';
     if (start == end) return _time(start);
-    return '${_time(start)} ~ ${_time(end)}';
+    return '${_time(start)} ~ ${_isLastMinute(end) ? '24:00' : _time(end)}';
   }
   if (allDay) return '${_date(start)} ~ ${_date(end)}';
-  return '${_date(start)} ${_time(start)} ~ ${_date(end)} ${_time(end)}';
+  return [
+    '${_date(start)} ${_time(start)} ~ ${_date(end)}',
+    // With the end of its last day, no more than that is known.
+    if (!_isLastMinute(end)) _time(end),
+  ].join(' ');
 }
-
-/// A time of midnight or the minute before it stands for the whole day.
-bool _isDateOnly(DateTime dt) => _isMidnight(dt) || _isLastMinute(dt);
-
-bool _isMidnight(DateTime dt) => dt.hour == 0 && dt.minute == 0;
 
 bool _isLastMinute(DateTime dt) => dt.hour == 23 && dt.minute == 59;
 

@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Auth extends AuthService {
   _Auth(this.signedIn);
   final bool signedIn;
@@ -66,6 +68,7 @@ VolunteerProgram _program(
   String organization = '기관',
   VolunteerStatus status = VolunteerStatus.open,
   bool isBookmarked = true,
+  String? summary,
 }) => VolunteerProgram(
   id: id,
   title: title,
@@ -73,6 +76,7 @@ VolunteerProgram _program(
   category: VolunteerCategory.nursing,
   status: status,
   isBookmarked: isBookmarked,
+  summary: summary,
 );
 
 RequestSuccess<VolunteerProgramPage> _page(
@@ -152,6 +156,36 @@ void main() {
 
     expect(api.cursors, [null, 'c1']);
     expect(ids(controller.volunteerPrograms), [1, 2]);
+  });
+
+  test(
+    'a cycle must not replace an existing list with a partial one',
+    () async {
+      start();
+      api.responses.addAll([
+        _page([_clinic, _camp, _closed]),
+        _page([_clinic], next: 'a'),
+        _page([_camp], next: 'b'),
+        _page([_clinic], next: 'a'),
+      ]);
+      await controller.fetchVolunteerBookmarks();
+      await controller.fetchVolunteerBookmarks();
+      expect(api.cursors, [null, null, 'a', 'b']);
+      expect(controller.hasVolunteerError.value, isTrue);
+      expect(ids(controller.volunteerPrograms), [1, 2, 3]);
+    },
+  );
+
+  test('a program saved again during a refresh stays saved', () async {
+    start();
+    final pending = Completer<RequestResult<VolunteerProgramPage>>();
+    api.responses.add(pending.future);
+    final loading = controller.fetchVolunteerBookmarks();
+    controller.applyVolunteerBookmark(1, false);
+    controller.applyVolunteerBookmark(1, true);
+    pending.complete(_page([_clinic]));
+    await loading;
+    expect(ids(controller.volunteerPrograms), [1]);
   });
 
   test('a failed load says so, and trying again loads the list', () async {
@@ -275,11 +309,43 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('무료 진료소 간호 봉사'), findsOneWidget);
-      expect(find.text('건강 캠페인 혈압 측정'), findsOneWidget);
-      expect(find.text('요양원 말벗 봉사'), findsOneWidget);
+      expect(findText('무료 진료소 간호 봉사'), findsOneWidget);
+      expect(findText('건강 캠페인 혈압 측정'), findsOneWidget);
+      // Those that are over come after the others, under a header.
+      final over = tester.getTopLeft(find.text('마감된 봉사 1개')).dy;
+      expect(tester.getTopLeft(findText('건강 캠페인 혈압 측정')).dy, lessThan(over));
+      expect(tester.getTopLeft(findText('요양원 말벗 봉사')).dy, greaterThan(over));
     });
   }
+
+  testWidgets('a program found by its title leads with it', (tester) async {
+    tester.view.physicalSize = const Size(402, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    start();
+    Get.put<BookmarkViewController>(controller);
+    Get.put<MainViewController>(_Main());
+    controller.selectedTab = BookmarkContentTab.volunteer;
+    api.responses.add(
+      _page([_program(1, '무료 진료소 간호 봉사', summary: '혈압을 재고 건강 상담을 도와요')]),
+    );
+    await controller.fetchVolunteerBookmarks();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(body: BookmarkView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(findText('혈압을 재고 건강 상담을 도와요'), findsOneWidget);
+    expect(findText('무료 진료소 간호 봉사'), findsNothing);
+
+    controller.searchQuery.value = '간호';
+    // Past the wait before a search is logged.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(findText('무료 진료소 간호 봉사'), findsOneWidget);
+  });
 
   test('the tab has no filter to open or reset', () {
     start();

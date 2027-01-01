@@ -8,4 +8,57 @@
     <!-- Fills the widget on the day something closes, light or dark. -->
     <color name="widget_due">#C63C33</color>
     <color name="widget_due_muted">#FFF4F2</color>
+
+    <!-- The roster, as the app's DutyColors has it. -->
+    <color name="duty_day_top">#FFE49E</color>
+    <color name="duty_day_bottom">#FFC94F</color>
+    <color name="duty_day_ink">#5C3800</color>
+    <color name="duty_evening_top">#FFC9BA</color>
+    <color name="duty_evening_bottom">#FF9F86</color>
+    <color name="duty_evening_ink">#6A1C09</color>
+    <color name="duty_night_top">#5A60EE</color>
+    <color name="duty_night_bottom">#3137B8</color>
+    <color name="duty_night_ink">#FFFFFF</color>
+    <color name="duty_off_top">#D9F6EC</color>
+    <color name="duty_off_bottom">#B5EAD8</color>
+    <color name="duty_off_ink">#055A49</color>
+    <color name="duty_leave_top">#DFECFF</color>
+    <color name="duty_leave_bottom">#C3DAFF</color>
+    <color name="duty_leave_ink">#164A9C</color>
+    <color name="duty_education_top">#EFF1F5</color>
+    <color name="duty_education_bottom">#DEE2E9</color>
+    <color name="duty_education_ink">#343C49</color>
+    <color name="duty_outline">#C9CDD5</color>
+    <color name="duty_sunday">#C7312F</color>
+    <color name="duty_saturday">#2D66CF</color>
+    <color name="duty_today">#C63C33</color>
+    <color name="duty_button">#F3F2F1</color>
+    <!-- Over a day gone by, or of another month. -->
+    <color name="duty_veil">#99FFFFFF</color>
+
+    <!-- What stands under the duties, as the app's calendar has it: a fill, its ink, and text on it. -->
+    <color name="duty_application">#7442C8</color>
+    <color name="duty_application_ink">#7442C8</color>
+    <color name="duty_deadline">#FFE7E7</color>
+    <color name="duty_deadline_ink">#C63C33</color>
+    <color name="duty_deadline_text">#AE3831</color>
+    <color name="duty_event">#E1F0FF</color>
+    <color name="duty_event_ink">#395ADD</color>
+    <color name="duty_event_text">#3652C1</color>
+    <color name="duty_opening">#E2F5EA</color>
+    <color name="duty_opening_ink">#0E7C4B</color>
+    <color name="duty_opening_text">#116F45</color>
+    <color name="duty_neutral">#E7E7E7</color>
+    <color name="duty_neutral_ink">#74716F</color>
+    <color name="duty_neutral_text">#4B5563</color>
+    <color name="duty_shared">#0A765C</color>
+    <color name="duty_shared_faded">#660A765C</color>
+    <!-- Over a name of days gone by. -->
+    <color name="duty_name_veil">#47FFFFFF</color>
+
+    <!-- Behind the logo while the app starts, as AppPalette's canvas. -->
+    <color name="launch_ground">#FFFFFF</color>
+
+    <!-- Behind the page of a ringing alarm until it is drawn. -->
+    <color name="wake_night">#0B1236</color>
 </resources>

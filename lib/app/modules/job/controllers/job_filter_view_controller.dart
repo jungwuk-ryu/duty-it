@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
+import 'package:duty_it/app/core/utils/live_count.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_counter.dart';
@@ -67,6 +66,7 @@ class JobFilterViewController extends GetxController {
   JobFilter get filter => _filterRx.value;
 
   final RxnInt _radiusKm = RxnInt();
+  Worker? _nearbySubscription;
 
   @override
   void onInit() {
@@ -74,9 +74,15 @@ class JobFilterViewController extends GetxController {
     if (_givenArguments ?? Get.arguments case final JobFilterScope scope) {
       _scope = scope;
     }
-    _filterRx.value = _scope.opened ?? service.filter;
+    final saved = _scope.opened ?? service.filter;
+    _filterRx.value = isBookmarks ? saved.forBookmarks : saved;
     if (_scope.distance case JobFilterDistance(nearby: true, :final radiusKm)) {
       _radiusKm.value = radiusKm;
+    }
+    if (_scope.origin != null && Get.isRegistered<JobViewController>()) {
+      _nearbySubscription = Get.find<JobViewController>().onNearbyDisabled(
+        _clearOrigin,
+      );
     }
     everAll([_filterRx, _radiusKm], (_) => _recount());
     _recount();
@@ -84,7 +90,8 @@ class JobFilterViewController extends GetxController {
 
   @override
   void onClose() {
-    _outdated?.cancel();
+    _nearbySubscription?.dispose();
+    _count.stop();
     super.onClose();
   }
 
@@ -93,49 +100,57 @@ class JobFilterViewController extends GetxController {
       radiusKm != null ||
       filter.copyWith(showClosed: true) != const JobFilter();
 
+  bool get isBookmarks => _scope.isBookmarks;
+
+  /// Whether the list is kept to the shifts someone would work.
+  bool get offersShifts => !isBookmarks;
+
   /// Whether the list holds every posting until a condition is set.
   bool get opensFromEverything =>
-      _scope.searchKeyword == null &&
-      _scope.origin == null &&
-      !_scope.isBookmarks;
+      _scope.searchKeyword == null && _scope.origin == null && !isBookmarks;
 
-  late final _counter =
+  late JobFilterCounter _counter = _newCounter();
+
+  JobFilterCounter _newCounter() =>
       _givenCounter ??
       JobFilterCounter(
         searchKeyword: _scope.searchKeyword,
         isBookmarks: _scope.isBookmarks,
         origin: _scope.origin,
       );
-  final Rxn<JobFilterCount> _count = Rxn();
-  int _countRevision = 0;
 
-  /// Most numbers change at once. One that takes longer to count leaves the
-  /// last, which is about other conditions, in sight for no longer than this.
-  static const _changeover = Duration(milliseconds: 100);
-  Timer? _outdated;
+  void _clearOrigin() {
+    if (isClosed || _scope.origin == null) return;
+    _scope = JobFilterScope(
+      opened: _scope.opened,
+      distance: const JobFilterDistance(nearby: false),
+      searchKeyword: _scope.searchKeyword,
+      isBookmarks: _scope.isBookmarks,
+    );
+    // Counts and the counter's cached pages belong to the old location.
+    _counter = _newCounter();
+    _count.clear();
+    if (radiusKm != null) {
+      _radiusKm.value = null;
+    } else {
+      _recount();
+    }
+  }
+
+  final _count = LiveCount<JobFilterCount>();
 
   /// What the conditions leave in the list, or null while nobody can tell.
   JobFilterCount? get count => _count.value;
 
   Future<void> _recount() async {
-    final revision = ++_countRevision;
-    _outdated?.cancel();
     // Every posting is more than anyone counts, and what is around a place
     // is not known before the place is.
     if (!isAnySet || (radiusKm != null && _scope.origin == null)) {
-      _count.value = null;
+      _count.clear();
       return;
     }
-    bool isCurrent() => !isClosed && revision == _countRevision;
-    void show(JobFilterCount? count) {
-      if (!isCurrent()) return;
-      _outdated?.cancel();
-      _count.value = count;
-    }
-
-    _outdated = Timer(_changeover, () => show(null));
-    show(
-      await _counter.count(
+    await _count.restart(
+      (show, isCurrent) => _counter.count(
         filter,
         radiusKm: radiusKm,
         onWait: show,
@@ -193,6 +208,10 @@ class JobFilterViewController extends GetxController {
   }
 
   void apply() {
+    final filter = offersShifts
+        ? this.filter
+        // The job list stays kept to the shifts picked there.
+        : this.filter.copyWith(shifts: service.filter.shifts);
     service.updateFilter(filter);
     final distance = _scope.distance;
     AppUtils.back(

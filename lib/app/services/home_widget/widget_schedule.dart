@@ -95,6 +95,9 @@ class WidgetNextDate {
   }
 }
 
+/// Tells one bookmark from another: events and postings are counted apart.
+typedef BookmarkedItem = ({bool isEvent, int id});
+
 /// A bookmarked event or posting as the schedule widget keeps it.
 class WidgetScheduleItem {
   const WidgetScheduleItem({
@@ -102,11 +105,14 @@ class WidgetScheduleItem {
     required this.id,
     required this.title,
     required this.dates,
+    this.event,
+    this.job,
   });
 
   factory WidgetScheduleItem.fromEvent(Event event) => WidgetScheduleItem(
     isEvent: true,
     id: event.id,
+    event: event,
     title: WidgetText.eventTitle(event.title, event.host.name),
     dates: [
       if (event.recruitmentStartAt case final at?)
@@ -125,6 +131,7 @@ class WidgetScheduleItem {
   factory WidgetScheduleItem.fromJob(JobPosting job) => WidgetScheduleItem(
     isEvent: false,
     id: job.id,
+    job: job,
     title: WidgetText.jobTitle(job.title, job.companyName),
     dates: [
       if (job.deadline case final at?)
@@ -138,6 +145,10 @@ class WidgetScheduleItem {
 
   /// Empty for a posting open until it hires.
   final List<WidgetDate> dates;
+
+  /// What it was made from, for the app itself to show and open.
+  final Event? event;
+  final JobPosting? job;
 
   /// The next of its dates, else the event under way; null once all passed.
   WidgetNextDate? next(DateTime now) {
@@ -164,6 +175,18 @@ class WidgetScheduleItem {
     return null;
   }
 
+  /// When applications close, unless nobody says or it is too late.
+  WidgetNextDate? closing(DateTime now) {
+    final wallNow = now.toUtc().seoulWallTime;
+    for (final date in dates) {
+      if (date.kind == WidgetDateKind.closes &&
+          wallNow.isBefore(date.passesAt)) {
+        return WidgetNextDate(date, _daysBetween(wallNow, date.at));
+      }
+    }
+    return null;
+  }
+
   static int _daysBetween(DateTime from, DateTime to) =>
       AppUtils.calendarDay(to).difference(AppUtils.calendarDay(from)).inDays;
 
@@ -181,18 +204,16 @@ class WidgetSchedule {
   WidgetSchedule._({
     required this.savedAt,
     required this.isSignedIn,
-    required this.items,
+    required this.bookmarks,
     required this.hasPast,
-    required this.isCut,
   });
 
   /// Nobody signed in: no bookmarks to count down to.
   factory WidgetSchedule.signedOut({required DateTime now}) => WidgetSchedule._(
     savedAt: now,
     isSignedIn: false,
-    items: const [],
+    bookmarks: const [],
     hasPast: false,
-    isCut: false,
   );
 
   /// Keeps the nearest [maxItems] of [bookmarks]: dates to come, then events
@@ -229,17 +250,15 @@ class WidgetSchedule {
       return order != 0 ? order : a.$1.id.compareTo(b.$1.id);
     }
 
-    final all = [
-      for (final (item, _) in upcoming..sort(byDate)) item,
-      for (final (item, _) in ongoing..sort(byDate)) item,
-      ...undated,
-    ];
     return WidgetSchedule._(
       savedAt: now,
       isSignedIn: true,
-      items: all.take(maxItems).toList(growable: false),
+      bookmarks: [
+        for (final (item, _) in upcoming..sort(byDate)) item,
+        for (final (item, _) in ongoing..sort(byDate)) item,
+        ...undated,
+      ],
       hasPast: past,
-      isCut: all.length > maxItems,
     );
   }
 
@@ -248,13 +267,20 @@ class WidgetSchedule {
 
   final DateTime savedAt;
   final bool isSignedIn;
-  final List<WidgetScheduleItem> items;
+
+  /// All that are not over, the nearest first.
+  final List<WidgetScheduleItem> bookmarks;
+
+  /// Those of the [bookmarks] the widget gets.
+  late final List<WidgetScheduleItem> items = bookmarks
+      .take(maxItems)
+      .toList(growable: false);
 
   /// Some bookmarks are over, which tells "all past" from "none".
   final bool hasPast;
 
   /// More bookmarks than [maxItems] were left out.
-  final bool isCut;
+  bool get isCut => bookmarks.length > maxItems;
 
   /// The bookmark whose date comes first, if any is still to come.
   WidgetScheduleItem? upcoming(DateTime now) {
@@ -262,6 +288,30 @@ class WidgetSchedule {
     final next = first?.next(now);
     return next == null || next.isOngoing ? null : first;
   }
+
+  /// What still takes applications until a day that is known, by that day.
+  List<(WidgetScheduleItem, WidgetNextDate)> closing(DateTime now) {
+    final ahead = [
+      for (final item in bookmarks)
+        if (item.closing(now) case final closes?) (item, closes),
+    ];
+    return ahead..sort((a, b) {
+      final order = a.$2.date.passesAt.compareTo(b.$2.date.passesAt);
+      return order != 0 ? order : a.$1.id.compareTo(b.$1.id);
+    });
+  }
+
+  /// The same without a bookmark that was just taken off.
+  WidgetSchedule without(BookmarkedItem item) => WidgetSchedule._(
+    savedAt: savedAt,
+    isSignedIn: isSignedIn,
+    bookmarks: [
+      for (final bookmark in bookmarks)
+        if (bookmark.isEvent != item.isEvent || bookmark.id != item.id)
+          bookmark,
+    ],
+    hasPast: hasPast,
+  );
 
   Map<String, Object?> toJson() => {
     'version': version,

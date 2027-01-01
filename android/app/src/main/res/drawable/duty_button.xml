@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Smaller than what there is to press. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="3dp">
+    <shape>
+        <solid android:color="@color/duty_button" />
+        <corners android:radius="11dp" />
+    </shape>
+</inset>

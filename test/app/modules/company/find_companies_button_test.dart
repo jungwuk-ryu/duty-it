@@ -13,7 +13,7 @@ void main() {
       ),
     );
     expect(
-      tester.getSemantics(find.bySemanticsLabel('회사 찾기')),
+      tester.getSemantics(find.bySemanticsLabel('병원 찾기')),
       isSemantics(isButton: true, hasTapAction: true),
     );
     semantics.dispose();

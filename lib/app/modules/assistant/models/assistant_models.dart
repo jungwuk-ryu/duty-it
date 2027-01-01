@@ -96,6 +96,14 @@ class AssistantQuota {
   }
 
   bool get exhausted => remaining <= 0;
+
+  /// The same day with nothing left of it.
+  AssistantQuota get usedUp => AssistantQuota(
+    limit: limit,
+    used: limit,
+    remaining: 0,
+    resetsAt: resetsAt,
+  );
 }
 
 class AssistantSuggestion {
@@ -123,25 +131,27 @@ class AssistantStatus {
     this.code,
     this.message,
     this.retryAfterSeconds,
-    this.name = defaultName,
     this.quota,
     this.maxInputChars = defaultMaxInputChars,
     this.memoryEnabled = true,
+    this.dutyAccess,
     this.runningTurnId,
     this.suggestions = const [],
   });
 
-  static const defaultName = '듀잇 AI';
   static const defaultMaxInputChars = 2000;
 
   final bool available;
   final String? code;
   final String? message;
   final int? retryAfterSeconds;
-  final String name;
   final AssistantQuota? quota;
   final int maxInputChars;
   final bool memoryEnabled;
+
+  /// Whether the user lets the assistant read their roster. Null from a server
+  /// that cannot read one yet.
+  final bool? dutyAccess;
   final int? runningTurnId;
   final List<AssistantSuggestion> suggestions;
 
@@ -154,17 +164,16 @@ class AssistantStatus {
 
   static AssistantStatus fromJson(Object? raw) {
     final json = asJsonMap(raw) ?? const {};
-    final name = asText(json['name'])?.trim();
     return AssistantStatus(
       available: asBool(json['available']) ?? false,
       code: asText(json['code']),
       message: asText(json['message']),
       retryAfterSeconds: asInt(json['retryAfterSeconds']),
-      name: name == null || name.isEmpty ? defaultName : name,
       quota: AssistantQuota.fromJson(json['quota']),
       maxInputChars:
           asInt(json['maxInputChars'])?.clamp(1, 20000) ?? defaultMaxInputChars,
       memoryEnabled: asBool(json['memoryEnabled']) ?? true,
+      dutyAccess: asBool(json['dutyAccess']),
       runningTurnId: asInt(json['runningTurnId']),
       suggestions: [
         for (final item in asJsonList(json['suggestions']))
@@ -173,24 +182,30 @@ class AssistantStatus {
     );
   }
 
-  AssistantStatus copyWith({AssistantQuota? quota, int? runningTurnId}) =>
-      AssistantStatus(
-        available: available,
-        code: code,
-        message: message,
-        retryAfterSeconds: retryAfterSeconds,
-        name: name,
-        quota: quota ?? this.quota,
-        maxInputChars: maxInputChars,
-        memoryEnabled: memoryEnabled,
-        runningTurnId: runningTurnId ?? this.runningTurnId,
-        suggestions: suggestions,
-      );
+  AssistantStatus copyWith({
+    AssistantQuota? quota,
+    bool? dutyAccess,
+    int? runningTurnId,
+  }) => AssistantStatus(
+    available: available,
+    code: code,
+    message: message,
+    retryAfterSeconds: retryAfterSeconds,
+    quota: quota ?? this.quota,
+    maxInputChars: maxInputChars,
+    memoryEnabled: memoryEnabled,
+    dutyAccess: dutyAccess ?? this.dutyAccess,
+    runningTurnId: runningTurnId ?? this.runningTurnId,
+    suggestions: suggestions,
+  );
 }
 
 /// A piece of an answer.
 sealed class TurnPart {
   const TurnPart();
+
+  /// The answer waits on what the user says to this.
+  bool get holdsAnswer => false;
 
   /// A part from history or a stream. One of a type from a newer server
   /// shows as the text the server made of it, as a widget this app cannot
@@ -206,18 +221,32 @@ sealed class TurnPart {
         if (widget == null && fallback.isEmpty) return null;
         return WidgetPart(widget, fallback);
       }(),
-      'confirm' => ConfirmPart(
-        text: asText(json['text']) ?? '',
-        actions: [
+      'confirm' => () {
+        final text = asText(json['text']) ?? '';
+        final actions = [
           for (final item in asJsonList(json['actions']))
             ?ConfirmAction.fromJson(item),
-        ],
-      ),
+        ];
+        // Nothing to say yes with: what it asks is only something to read.
+        if (actions.isEmpty) return text.isEmpty ? null : TextPart(text);
+        return ConfirmPart(
+          text: text,
+          actions: actions,
+          cancel: ConfirmAction.fromJson(json['cancel']),
+        );
+      }(),
       'notice' => NoticePart(
         level: asText(json['level']) ?? 'info',
         code: asText(json['code']) ?? '',
         text: asText(json['text']) ?? '',
       ),
+      'suggestions' => () {
+        final items = [
+          for (final item in asJsonList(json['items']))
+            ?AssistantSuggestion.fromJson(item),
+        ];
+        return items.isEmpty ? null : SuggestionsPart(items);
+      }(),
       _ => switch (asText(json['fallbackText'])?.trim()) {
         final text? when text.isNotEmpty => WidgetPart(null, text),
         _ => null,
@@ -241,10 +270,18 @@ final class WidgetPart extends TurnPart {
 }
 
 final class ConfirmPart extends TurnPart {
-  const ConfirmPart({required this.text, required this.actions});
+  const ConfirmPart({required this.text, required this.actions, this.cancel});
 
   final String text;
   final List<ConfirmAction> actions;
+
+  /// The button that says no, where the server has to hear of it too. Its
+  /// answer waits on this part then: it goes on after a yes, and ends with
+  /// what the server says to a no.
+  final ConfirmAction? cancel;
+
+  @override
+  bool get holdsAnswer => cancel != null;
 }
 
 class ConfirmAction {
@@ -288,6 +325,13 @@ final class NoticePart extends TurnPart {
   final String text;
 }
 
+/// What the user may want to ask next, last in an answer.
+final class SuggestionsPart extends TurnPart {
+  const SuggestionsPart(this.items);
+
+  final List<AssistantSuggestion> items;
+}
+
 /// A finished or running turn as the history keeps it.
 class AssistantHistoryItem {
   const AssistantHistoryItem({
@@ -321,6 +365,10 @@ class AssistantHistoryItem {
 
   /// What the user put in the answer's widgets, by widget id.
   final Map<String, AssistantWidgetInputs> widgetInputs;
+
+  /// The answer waits on what the user says to a card in it.
+  bool get waiting =>
+      status == 'COMPLETED' && parts.any((part) => part.holdsAnswer);
 
   static AssistantHistoryItem? fromJson(Object? raw) {
     final json = asJsonMap(raw);
@@ -506,12 +554,17 @@ class AssistantActionResult {
     required this.done,
     required this.message,
     required this.alreadyHandled,
+    this.resendsQuestion = false,
   });
 
   final String actionId;
   final bool done;
   final String message;
   final bool alreadyHandled;
+
+  /// The question the button belongs to is to be sent once more, under the id
+  /// it has: its answer goes on in its place.
+  final bool resendsQuestion;
 
   static AssistantActionResult fromJson(Object? raw, String actionId) {
     final json = asJsonMap(raw) ?? const {};
@@ -523,6 +576,7 @@ class AssistantActionResult {
           asText(json['message'])?.trim().nullIfEmpty ??
           (done ? '처리했어요' : '처리하지 못했어요'),
       alreadyHandled: asBool(json['alreadyHandled']) ?? false,
+      resendsQuestion: asBool(json['resendQuestion']) ?? false,
     );
   }
 }

@@ -1,169 +1,12 @@
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/job_region_map.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
-import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
-import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
-import 'package:duty_it/app/widgets/duit_modal.dart';
-import 'package:duty_it/app/widgets/radio_semantics.dart';
+import 'package:duty_it/app/widgets/condition_sheet.dart';
+import 'package:duty_it/app/widgets/region_map.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
-/// The frame of a sheet that changes one of the list's conditions. Its
-/// button stays in reach while the choices scroll.
-class _ConditionSheet extends StatelessWidget {
-  const _ConditionSheet({
-    required this.title,
-    required this.children,
-    this.onApply,
-  });
-
-  static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
-      showDuitBottomSheet<T>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-        builder: builder,
-      );
-
-  final String title;
-  final List<Widget> children;
-
-  /// Null while a choice applies itself.
-  final VoidCallback? onApply;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const AppBottomSheetHandle(),
-        Flexible(
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: context.colors.text,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.3,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ...children,
-              ],
-            ),
-          ),
-        ),
-        if (onApply case final onApply?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: AppNormalButton(text: '적용하기', onTap: onApply),
-          ),
-      ],
-    ),
-  );
-}
-
-/// A choice in words, with a line on what it brings.
-class _Option extends StatelessWidget {
-  const _Option({
-    required this.title,
-    required this.note,
-    required this.isSelected,
-    required this.onTap,
-    this.isExclusive = true,
-    this.icon,
-  });
-
-  final String title;
-  final String note;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  /// Whether choosing it takes the place of another.
-  final bool isExclusive;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final option = InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 20, color: colors.accent),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: isSelected ? colors.accent : colors.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
-                    ),
-                  ),
-                  Text(
-                    note,
-                    style: TextStyle(
-                      color: colors.muted,
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              Icons.check_rounded,
-              size: 22,
-              color: isSelected ? colors.accent : Colors.transparent,
-            ),
-          ],
-        ),
-      ),
-    );
-    return MergeSemantics(
-      child: isExclusive
-          ? RadioSemantics(isChosen: isSelected, child: option)
-          : Semantics(
-              button: true,
-              checked: isSelected,
-              // Without it iOS reads a switch that cannot be used.
-              enabled: true,
-              child: option,
-            ),
-    );
-  }
-}
 
 class _Chips extends StatelessWidget {
   const _Chips({required this.children});
@@ -188,7 +31,11 @@ class JobWhoSheet extends StatefulWidget {
   static Future<Set<JobCareerFilter>?> show(
     BuildContext context,
     Set<JobCareerFilter> selected,
-  ) => _ConditionSheet.show(context, (_) => JobWhoSheet(selected: selected));
+  ) => ConditionSheet.show(
+    context,
+    (_) => JobWhoSheet(selected: selected),
+    floats: false,
+  );
 
   static final experienced = {
     for (final career in supportedJobFilterCareers)
@@ -227,7 +74,7 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _ConditionSheet(
+    return ConditionSheet(
       title: '어떤 간호사로 찾고 있나요?',
       onApply: _picksYears ? () => _apply({..._others, ..._careers}) : null,
       children: [
@@ -235,13 +82,13 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
           (JobCareerFilter.graduate, '졸업을 앞두고 있어요'),
           (JobCareerFilter.entry, '면허가 있고 경력은 없어요'),
         ])
-          _Option(
+          ConditionOption(
             title: career.displayName,
             note: note,
             isSelected: _others.contains(career),
             onTap: () => _apply({career}),
           ),
-        _Option(
+        ConditionOption(
           title: '경력 간호사',
           note: '경력을 찾는 공고만 볼게요',
           isSelected: _picksYears,
@@ -251,12 +98,8 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
             if (_careers.isEmpty) _careers = {...JobWhoSheet.experienced};
           }),
         ),
-        AnimatedSize(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           child: !_picksYears
               ? const SizedBox(width: double.infinity)
               : Padding(
@@ -281,7 +124,7 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
                   ),
                 ),
         ),
-        _Option(
+        ConditionOption(
           title: '모두 보기',
           note: '경력을 가리지 않고 볼게요',
           isSelected: !_picksYears && _others.isEmpty,
@@ -323,9 +166,10 @@ class JobWhereSheet extends StatefulWidget {
     BuildContext context,
     Set<WorkRegion> selected, {
     required bool offersNearby,
-  }) => _ConditionSheet.show(
+  }) => ConditionSheet.show(
     context,
     (_) => JobWhereSheet(selected: selected, offersNearby: offersNearby),
+    floats: false,
   );
 
   @override
@@ -336,12 +180,12 @@ class _JobWhereSheetState extends State<JobWhereSheet> {
   late Set<WorkRegion> _regions = {...widget.selected};
 
   @override
-  Widget build(BuildContext context) => _ConditionSheet(
+  Widget build(BuildContext context) => ConditionSheet(
     title: '어디에서 찾을까요?',
     onApply: () => Navigator.of(context).pop(JobRegionsPlace(_regions)),
     children: [
       if (widget.offersNearby)
-        _Option(
+        ConditionOption(
           title: '내 주변',
           note: '현재 위치에서 가까운 공고를 모아 볼게요',
           icon: Icons.near_me_rounded,
@@ -350,7 +194,7 @@ class _JobWhereSheetState extends State<JobWhereSheet> {
         ),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: JobRegionMap(
+        child: RegionMap(
           picked: _regions,
           onChanged: (regions) => setState(() => _regions = regions),
         ),
@@ -368,7 +212,11 @@ class JobWhatSheet extends StatefulWidget {
   static Future<Set<FacilityType>?> show(
     BuildContext context,
     Set<FacilityType> selected,
-  ) => _ConditionSheet.show(context, (_) => JobWhatSheet(selected: selected));
+  ) => ConditionSheet.show(
+    context,
+    (_) => JobWhatSheet(selected: selected),
+    floats: false,
+  );
 
   @override
   State<JobWhatSheet> createState() => _JobWhatSheetState();
@@ -378,14 +226,14 @@ class _JobWhatSheetState extends State<JobWhatSheet> {
   late final Set<FacilityType> _types = {...widget.selected};
 
   @override
-  Widget build(BuildContext context) => _ConditionSheet(
+  Widget build(BuildContext context) => ConditionSheet(
     title: '어떤 곳을 찾고 있나요?',
     // All of them is the same as any.
     onApply: () => Navigator.of(context).pop(
       _types.length == FacilityType.values.length ? <FacilityType>{} : _types,
     ),
     children: [
-      _Option(
+      ConditionOption(
         title: '전체',
         note: '기관 유형을 가리지 않고 볼게요',
         isExclusive: false,
@@ -393,7 +241,7 @@ class _JobWhatSheetState extends State<JobWhatSheet> {
         onTap: () => setState(_types.clear),
       ),
       for (final type in FacilityType.values)
-        _Option(
+        ConditionOption(
           title: type.displayName,
           note: JobConditionWords.examplesOf(type),
           isExclusive: false,

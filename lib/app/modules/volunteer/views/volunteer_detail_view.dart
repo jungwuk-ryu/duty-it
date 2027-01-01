@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/enums/volunteer_tag.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/volunteer_listing.dart';
 import 'package:duty_it/app/core/utils/volunteer_text.dart';
 import 'package:duty_it/app/modules/volunteer/controllers/volunteer_detail_controller.dart';
 import 'package:duty_it/app/modules/volunteer/widgets/volunteer_ai_details.dart';
@@ -280,7 +281,10 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
     VolunteerProgramDetail? detail,
   ) {
     final colors = context.colors;
-    final status = VolunteerText.pageStatus(program);
+    final status = VolunteerText.pageStatus(
+      program.status,
+      end: VolunteerListing.of(program).lastDayToApply,
+    );
     final chips = [
       for (final tag in program.tags) tag.displayName,
       for (final source in program.sources)
@@ -358,22 +362,23 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
   Widget _schedule(VolunteerProgram program, VolunteerProgramDetail? detail) {
     final sessions = detail?.sessions ?? const <VolunteerSession>[];
     final single = sessions.length == 1 ? sessions.single : null;
-    final activity = VolunteerText.period(
-      program.activityStartDate,
-      program.activityEndDate,
-    );
+    final listing = VolunteerListing.of(program);
+    final activity = VolunteerText.period(listing.startDay, listing.endDay);
     final rhythm = [
       single?.scheduleText ??
-          VolunteerText.schedule(program.weekdays, program.timeSlots),
+          VolunteerText.schedule(listing.weekdays, listing.timeSlots),
       VolunteerText.timeRange(
         single?.activityStartTime,
         single?.activityEndTime,
       ),
     ].nonNulls.join(' · ');
-    final recruitment = VolunteerText.period(
-      program.recruitStartDate,
-      program.recruitEndDate,
-    );
+    const elsewhere = '모집 공고에서 확인해 주세요';
+    final recruitment =
+        VolunteerText.period(
+          program.recruitStartDate,
+          listing.lastDayToApply,
+        ) ??
+        (listing.isEventOnly ? elsewhere : null);
     final place = program.isOnline
         ? VolunteerTag.online.displayName
         : program.place ?? detail?.address ?? VolunteerText.location(program);
@@ -386,7 +391,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
       DetailInfoRow(
         icon: Icons.event_outlined,
         label: '활동 일정',
-        value: activity ?? (rhythm.isEmpty ? '모집 공고에서 확인해 주세요' : rhythm),
+        value: activity ?? (rhythm.isEmpty ? elsewhere : rhythm),
         note: activity == null || rhythm.isEmpty ? null : rhythm,
       ),
       if (recruitment != null)

@@ -2,6 +2,7 @@ import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_chart.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_duties.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
 
 /// Whether this app draws a widget whole, as the server means it. One from a
@@ -54,6 +55,9 @@ abstract final class WidgetSupport {
     'checklist',
     'quiz',
     'button',
+    // From the roster
+    ...DutyWidgetData.nodeTypes,
+    'duty_import',
   };
 
   /// Properties that hold an expression without braces.
@@ -69,6 +73,9 @@ abstract final class WidgetSupport {
     if (!nodeTypes.contains(type)) return false;
     if (type == 'chart' && !ChartData.kinds.contains(asText(node['kind']))) {
       return false;
+    }
+    if (DutyWidgetData.nodeTypes.contains(type)) {
+      return DutyWidgetData.read(node) != null;
     }
     for (final MapEntry(:key, :value) in node.entries) {
       final known = switch ((type, key, value)) {

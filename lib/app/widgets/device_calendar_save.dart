@@ -124,6 +124,7 @@ abstract final class DeviceCalendarSave {
         endDate: draft.end,
         id: id,
         description: draft.description,
+        isAllDay: draft.isAllDay,
       );
       return DeviceCalendarSaveResult(
         saved.created
@@ -157,16 +158,18 @@ class _CalendarPickerState extends State<_CalendarPicker> {
   String? _accountLabel(device.Calendar calendar) {
     final name = calendar.accountName?.trim();
     if (name == null || name.isEmpty) return null;
-    if (name.toLowerCase() == 'local' ||
-        calendar.accountType?.toLowerCase() == 'local') {
-      return '이 기기에 저장';
-    }
-    return name;
+    return calendar.isOnlyHere ? '이 기기에 저장' : name;
   }
 
   String _date(DateTime utc) {
     final kst = utc.seoulWallTime;
     return '${kst.year}.${kst.month}.${kst.day} ${kst.hour.toString().padLeft(2, '0')}:${kst.minute.toString().padLeft(2, '0')}';
+  }
+
+  String get _when {
+    final EventCalendarDraft(:start, :end, :isAllDay) = widget.draft;
+    if (!isAllDay) return '${_date(start)} – ${_date(end)} (KST)';
+    return '${start.year}.${start.month}.${start.day} 하루 종일';
   }
 
   @override
@@ -199,7 +202,7 @@ class _CalendarPickerState extends State<_CalendarPicker> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${_date(widget.draft.start)} – ${_date(widget.draft.end)} (KST)',
+                    _when,
                     style: TextStyle(fontSize: 12, color: context.colors.muted),
                   ),
                   const SizedBox(height: 20),

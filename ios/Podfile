@@ -3,6 +3,16 @@ platform :ios, '15.6'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
+# On fresh Cloud runners download straight into Pods. CocoaPods 1.16.2's
+# parallel workers can reset the shared download cache during initialization.
+# Keep normal cache reuse when a previous download is available.
+if ENV['CI_XCODE_CLOUD'] == 'TRUE' && !(Pod::Config.instance.cache_root + 'Pods/Release').directory?
+  Pod::Config.instance.skip_download_cache = true
+  install! 'cocoapods',
+           :parallel_pod_downloads => true,
+           :parallel_pod_download_thread_pool_size => 6
+end
+
 project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
@@ -40,6 +50,12 @@ post_install do |installer|
     flutter_additional_ios_build_settings(target)
 
     target.build_configurations.each do |config|
+      # Swift 4 pods cannot use the explicit modules required for caching.
+      swift_version = config.build_settings['SWIFT_VERSION']
+      if config.name == 'Release' && (swift_version.nil? || swift_version.to_i >= 5)
+        config.build_settings['COMPILATION_CACHE_ENABLE_CACHING'] = 'YES'
+      end
+
       deployment_target = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
       if deployment_target.nil? || Gem::Version.new(deployment_target) < Gem::Version.new('15.6')
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.6'

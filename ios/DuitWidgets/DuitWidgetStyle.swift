@@ -22,15 +22,32 @@ enum DuitWidgetColor {
   }
 }
 
-/// The colours of one widget: the app's, or white on the day of a deadline.
+/// The colours of one widget: the app's, white on the day of a deadline, or
+/// those that can be read on the calendar's paper.
 struct DuitWidgetInk {
   var text = DuitWidgetColor.text
   var muted = DuitWidgetColor.muted
   var accent = DuitWidgetColor.accent
+  var sunday = DuitDutyColor.sunday
+  var saturday = DuitDutyColor.saturday
+  /// Around a duty with a letter nobody explained.
+  var outline = DuitDutyColor.outline
+  /// Behind something to press.
+  var button = DuitDutyColor.button
+  /// Behind what lies over something else.
+  var card = DuitWidgetColor.surface
+  /// How many entries a day leaves out.
+  var count = DuitUnderColors.count
+  /// What a friend's colour is mixed with, by day and by night.
+  var ground: (light: UInt32, dark: UInt32) = (0xFFFFFF, 0x1C1C1E)
 
   static let normal = DuitWidgetInk()
   static let due = DuitWidgetInk(
     text: .white, muted: DuitWidgetColor.onDueMuted, accent: .white)
+}
+
+extension EnvironmentValues {
+  @Entry var duitInk = DuitWidgetInk.normal
 }
 
 /// Text that grows with the person's text size, as far as a widget has room.
@@ -147,13 +164,15 @@ struct DuitWidgetSmall: View {
 
 /// A sentence with the app's mark, for when there is nothing to count.
 struct DuitWidgetNotice: View {
+  @Environment(\.duitInk) private var ink
+
   let header: String
   let title: String
   let text: String
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      DuitWidgetHeader(title: header, note: "", ink: .normal)
+      DuitWidgetHeader(title: header, note: "", ink: ink)
       // Large text on a small phone leaves no room for the mark, nor for
       // the second sentence.
       ViewThatFits(in: .vertical) {
@@ -173,10 +192,10 @@ struct DuitWidgetNotice: View {
         Image("AppMark").resizable().scaledToFit().frame(width: 28).padding(.top, 10)
       }
       Spacer(minLength: 4)
-      Text(title).duitFont(14, .semibold).foregroundStyle(DuitWidgetColor.text)
+      Text(title).duitFont(14, .semibold).foregroundStyle(ink.text)
         .fixedSize(horizontal: false, vertical: true)
       if hasText, !text.isEmpty {
-        Text(text).duitFont(12, .medium).duitMuted()
+        Text(text).duitFont(12, .medium).duitMuted(ink)
           .fixedSize(horizontal: false, vertical: true).padding(.top, 2)
       }
     }

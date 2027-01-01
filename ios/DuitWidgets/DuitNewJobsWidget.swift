@@ -158,8 +158,10 @@ struct DuitNewJobsProvider: AppIntentTimelineProvider {
     let closings = (result.latest + result.closing).compactMap(\.deadline).map {
       DuitWidgetDate(kind: .closes, at: $0).passesAt
     }
+    // Name hiding may have changed while the postings were loading.
+    let currentSettings = store.settings
     let entries = DuitWidgetDay.moments(from: now, days: Self.days, changes: closings).map {
-      entry(result, conditions, settings, at: $0)
+      entry(result, conditions, currentSettings, at: $0)
     }
     return Timeline(entries: entries, policy: .after(next))
   }

@@ -21,10 +21,34 @@ enum DuitJSON {
 
   static func int(_ value: Any?) -> Int? {
     switch value {
-    case let number as NSNumber where !isBoolean(number): return number.intValue
+    case let number as NSNumber where !isBoolean(number): return Int(exactly: number)
     case let text as String: return Int(text.trimmingCharacters(in: .whitespaces))
     default: return nil
     }
+  }
+
+  /// A toggle must be based on the actual state of the requested item.
+  /// Detail responses carry an ID. Older toggle responses carry only a
+  /// boolean, while newer ones may identify the event or job as well.
+  static func bookmarkState(_ value: Any?, for id: Int, toggleKey: String? = nil) -> Bool? {
+    guard let row = object(value), let state = row["isBookmarked"] as? NSNumber,
+      isBoolean(state)
+    else { return nil }
+    let key = toggleKey ?? "id"
+    if toggleKey == nil || row[key] != nil {
+      guard int(row[key]) == id else { return nil }
+    }
+    return state.boolValue
+  }
+
+  /// Spotlight replaces its saved bookmarks from a complete response.
+  /// A changed envelope or an undecodable item is not an empty list.
+  static func bookmarkPage<T>(_ value: Any?, decode: (Any?) -> T?) -> [T]? {
+    guard let items = (value as? [Any]) ?? (object(value)?["content"] as? [Any]) else {
+      return nil
+    }
+    let records = items.compactMap(decode)
+    return records.count == items.count ? records : nil
   }
 
   static func bool(_ value: Any?) -> Bool? {

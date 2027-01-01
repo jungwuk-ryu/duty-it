@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/models/app_user.dart';
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
@@ -15,8 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../../helpers/shown_text.dart';
 
 class _Auth extends AuthService {
   bool signedIn = false;
@@ -43,14 +47,19 @@ class _Auth extends AuthService {
 
 class _Calendar extends GetxService implements CalendarService {
   int permissionRequests = 0;
+  Future<bool> Function()? check;
+  Completer<bool>? request;
 
   @override
-  Future<bool> checkPermission() async => true;
+  Future<bool> checkPermission() async => check?.call() ?? true;
+
+  @override
+  Future<bool> isRefusedForGood() async => false;
 
   @override
   Future<bool> requestPermission() async {
     permissionRequests++;
-    return true;
+    return request?.future ?? true;
   }
 
   @override
@@ -87,19 +96,19 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    await GetStorage.init(AppSettingsService.storageBoxName);
+    await LocalBox.init(AppSettingsService.storageBoxName);
   });
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    await GetStorage(AppSettingsService.storageBoxName).erase();
+    await LocalBox(AppSettingsService.storageBoxName).erase();
     auth = Get.put<AuthService>(_Auth()) as _Auth;
     calendar = Get.put<CalendarService>(_Calendar()) as _Calendar;
     main = Get.put<MainViewController>(_Main()) as _Main;
     settings = Get.put(AppSettingsService());
     themeMode = Get.put(
-      ThemeModeService(GetStorage(AppSettingsService.storageBoxName)),
+      ThemeModeService(LocalBox(AppSettingsService.storageBoxName)),
     );
     notificationPermissionCalls = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -141,6 +150,42 @@ void main() {
     ],
   );
 
+  test('permission loss does not overwrite a saved calendar choice', () async {
+    settings.includeDeviceEvents.value = true;
+    calendar.check = () async => false;
+    final controller = Get.put(SettingsViewController());
+    await pumpEventQueue();
+    expect(controller.includeDeviceEvents, isFalse);
+    expect(settings.includeDeviceEvents.value, isTrue);
+    final box = LocalBox(AppSettingsService.storageBoxName);
+    expect(box.read('include_device_events'), isTrue);
+
+    await controller.toggleIncludeDeviceEvents();
+    expect(controller.includeDeviceEvents, isTrue);
+    expect(calendar.permissionRequests, 1);
+  });
+
+  test('a failed calendar plugin leaves the stored setting intact', () async {
+    settings.includeDeviceEvents.value = true;
+    calendar.check = () async => throw MissingPluginException();
+    Get.put(SettingsViewController());
+    await pumpEventQueue();
+    expect(settings.includeDeviceEvents.value, isTrue);
+  });
+
+  test('a late permission result cannot change a retired screen', () async {
+    settings.includeDeviceEvents.value = false;
+    final controller = Get.put(SettingsViewController());
+    calendar.request = Completer<bool>();
+    final pending = controller.toggleIncludeDeviceEvents();
+    await controller.toggleIncludeDeviceEvents();
+    expect(calendar.permissionRequests, 1);
+    await Get.delete<SettingsViewController>();
+    calendar.request!.complete(true);
+    await pending;
+    expect(settings.includeDeviceEvents.value, isFalse);
+  });
+
   testWidgets(
     'guests can open app settings and change local calendar settings',
     (tester) async {
@@ -152,10 +197,6 @@ void main() {
       expect(main.drawerClosures, 1);
       expect(find.text('알림 설정'), findsNothing);
       expect(find.text('휴대폰 캘린더 일정 보기'), findsOneWidget);
-      expect(find.text('개인정보 처리방침'), findsOneWidget);
-      expect(find.text('오픈소스 라이선스'), findsOneWidget);
-      expect(find.text('문의하기'), findsOneWidget);
-      expect(find.text('contact@dutyit.net'), findsOneWidget);
       expect(auth.profileLoads, 0);
       expect(notificationPermissionCalls, isEmpty);
 
@@ -200,6 +241,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text('개인정보 처리방침'), findsOneWidget);
+      expect(find.text('문의하기'), findsOneWidget);
+      expect(findText('contact@dutyit.net'), findsOneWidget);
       await tester.tap(find.text('오픈소스 라이선스'));
       await tester.pumpAndSettle();
       expect(find.byType(LicensePage), findsOneWidget);
@@ -220,7 +264,7 @@ void main() {
 
     // A fresh install follows the system, which is light under test.
     expect(themeMode.mode, ThemeMode.system);
-    expect(find.text('기기 설정에 맞춰 바뀌어요'), findsOneWidget);
+    expect(findText('기기 설정에 맞춰 바뀌어요'), findsOneWidget);
     expect(brightness(), Brightness.light);
 
     // Each choice reads as one of a group of radio buttons.
@@ -241,7 +285,7 @@ void main() {
     await tester.tap(find.text('다크'));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
-    expect(find.text('항상 어두운 화면으로 보여요'), findsOneWidget);
+    expect(findText('항상 어두운 화면으로 보여요'), findsOneWidget);
     expect(
       tester.getSemantics(find.text('다크')),
       matchesSemantics(
@@ -257,7 +301,7 @@ void main() {
     semantics.dispose();
 
     // The choice outlives the app: the next launch reads it back.
-    final box = GetStorage(AppSettingsService.storageBoxName);
+    final box = LocalBox(AppSettingsService.storageBoxName);
     expect(box.read(ThemeModeService.storageKey), 'dark');
     expect(ThemeModeService(box).mode, ThemeMode.dark);
 

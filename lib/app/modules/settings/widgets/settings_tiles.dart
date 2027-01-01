@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -41,11 +42,12 @@ class SettingsCard extends StatelessWidget {
   }
 }
 
-/// A titled card of related settings rows, divided by hairlines under the text.
+/// A card of related settings rows, divided by hairlines under the text.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.title, required this.children});
+  const SettingsGroup({super.key, this.title, required this.children});
 
-  final String title;
+  /// Stands above the card.
+  final String? title;
   final List<Widget> children;
 
   @override
@@ -54,23 +56,24 @@ class SettingsGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-          child: Semantics(
-            header: true,
-            container: true,
-            child: Text(
-              title,
-              style: TextStyle(
-                color: colors.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: .2,
-                height: 1.40,
+        if (title case final title?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+            child: Semantics(
+              header: true,
+              container: true,
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .2,
+                  height: 1.40,
+                ),
               ),
             ),
           ),
-        ),
         SettingsCard(
           child: Column(
             children: [
@@ -98,13 +101,15 @@ class SettingsGroup extends StatelessWidget {
 class SettingsTile extends StatelessWidget {
   const SettingsTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.iconColor,
+    this.mark,
     required this.title,
     this.subtitle,
     this.trailing,
     this.onTap,
     this.enabled = true,
-  });
+  }) : assert((icon == null) != (mark == null));
 
   static const _padding = 16.0;
   static const _iconGap = 14.0;
@@ -112,7 +117,13 @@ class SettingsTile extends StatelessWidget {
   /// Where the row's text starts, so group dividers line up beneath it.
   static const textInset = _padding + IconTile.size + _iconGap;
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// For a row that has a color of its own.
+  final Color? iconColor;
+
+  /// A picture in place of the [icon] and its tile.
+  final Widget? mark;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -128,7 +139,13 @@ class SettingsTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 12),
         child: Row(
           children: [
-            IconTile(icon, enabled: enabled),
+            if (icon case final icon?)
+              IconTile(icon, enabled: enabled, color: iconColor)
+            else
+              SizedBox.square(
+                dimension: IconTile.size,
+                child: Center(child: mark),
+              ),
             const SizedBox(width: _iconGap),
             Expanded(
               child: Column(
@@ -148,7 +165,8 @@ class SettingsTile extends StatelessWidget {
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      subtitle!,
+                      AppUtils.keepWords(subtitle!),
+                      semanticsLabel: subtitle,
                       style: TextStyle(
                         color: enabled ? colors.muted : colors.disabled,
                         fontSize: 13,
@@ -223,6 +241,7 @@ class SettingsToggleTile extends StatefulWidget {
   const SettingsToggleTile({
     super.key,
     required this.icon,
+    this.iconColor,
     required this.title,
     this.subtitle,
     required this.checked,
@@ -231,6 +250,9 @@ class SettingsToggleTile extends StatefulWidget {
   });
 
   final IconData icon;
+
+  /// For a row that has a color of its own.
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final bool checked;
@@ -266,6 +288,7 @@ class _SettingsToggleTileState extends State<SettingsToggleTile> {
           onTap: widget.enabled ? _toggle : null,
           child: SettingsTile(
             icon: widget.icon,
+            iconColor: widget.iconColor,
             title: widget.title,
             subtitle: widget.subtitle,
             enabled: widget.enabled,

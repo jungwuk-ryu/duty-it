@@ -10,6 +10,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Notifications extends NotificationSettingsController {
   @override
   // The view fixture must not query device permissions or account APIs.
@@ -82,7 +84,7 @@ void main() {
     ]);
     await open(tester);
 
-    await tester.tap(find.text('조건 2개'));
+    await tester.tap(findText('조건 2개'));
     await tester.pump();
     expect(controller.opened, [NotificationFilterMode.event]);
 
@@ -139,7 +141,7 @@ void main() {
     await tester.ensureVisible(volunteer);
     await tester.pumpAndSettle();
     expect(volunteer, findsOneWidget);
-    await tester.tap(find.text('조건 1개'));
+    await tester.tap(findText('조건 1개'));
     await tester.pump();
     expect(controller.opened, [NotificationFilterMode.volunteer]);
   });

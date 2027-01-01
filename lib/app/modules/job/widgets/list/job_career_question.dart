@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_sheets.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -17,12 +18,8 @@ class JobCareerQuestion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Obx(
-    () => AnimatedSize(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
+    () => AppAnimatedSize(
+      duration: const Duration(milliseconds: 260),
       child: controller.asksCareer
           ? _Question(onAnswer: controller.answerCareer)
           : const SizedBox(width: double.infinity),

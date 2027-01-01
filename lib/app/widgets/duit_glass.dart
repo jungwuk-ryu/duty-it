@@ -6,7 +6,6 @@ import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 enum DuitGlassStyle {
   regular,
-  selection,
   compact,
 
   /// Denser glass for the tab bar, which whole pages scroll beneath, so what
@@ -43,22 +42,29 @@ class DuitGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final opaque = prefersOpaque(context);
-    final selected = style == DuitGlassStyle.selection;
-    final shadows = showShadow
-        ? [
+    final shadows = !showShadow
+        ? const <BoxShadow>[]
+        : style == DuitGlassStyle.bar
+        ? const [
+            // Close under the bar, which floats over the page.
+            BoxShadow(
+              color: Color(0x59000000),
+              blurRadius: 30,
+              offset: Offset(0, 14),
+              spreadRadius: -14,
+            ),
+          ]
+        : [
             BoxShadow(
               color: dark ? const Color(0x52000000) : const Color(0x16000000),
               blurRadius: 16,
-              offset: Offset(0, 4),
+              offset: const Offset(0, 4),
             ),
-          ]
-        : const <BoxShadow>[];
+          ];
     if (opaque) {
-      return DecoratedBox(
+      final fill = DecoratedBox(
         decoration: BoxDecoration(
-          color: selected
-              ? (dark ? context.colors.mutedSurface : const Color(0xFFE4E5E8))
-              : context.colors.surface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
             color: dark ? context.colors.border : const Color(0xFFD9D9D9),
@@ -70,16 +76,14 @@ class DuitGlass extends StatelessWidget {
           child: child,
         ),
       );
+      final visibility = LiquidGlassVisibility.of(context);
+      return visibility == 1 ? fill : Opacity(opacity: visibility, child: fill);
     }
 
     final brightness = Theme.of(context).brightness;
     // Where the glass sits on iOS's clear-to-tinted scale, which also sets
     // its blur, and the wash it lays over what is behind it.
     final (tintAmount, tint) = switch (style) {
-      DuitGlassStyle.selection => (
-        .4,
-        dark ? const Color(0x705A606B) : const Color(0x2470747C),
-      ),
       DuitGlassStyle.bar => (
         .6,
         dark ? const Color(0xC8282A30) : const Color(0x99FFFFFF),
@@ -117,14 +121,32 @@ class DuitGlass extends StatelessWidget {
       shadows: shadows,
       child: child,
     );
-    // A tab's selection refracts its containing bar. Both layers stay inside
-    // the bar's bounded capture instead of copying the screen independently.
-    if (selected) return glass;
     return _RepaintWhileArriving(
       route: ModalRoute.of(context),
       child: LiquidGlassCapture(child: glass),
     );
   }
+}
+
+/// Fades [DuitGlass] in and out, with what lies in it.
+///
+/// Under a [FadeTransition] glass turns gray: whatever is faded is drawn by
+/// itself first, and glass in there finds nothing behind it to let through.
+/// Where a whole page fades, its own background inside of the fade does.
+class GlassFadeTransition extends AnimatedWidget {
+  const GlassFadeTransition({
+    super.key,
+    required Animation<double> opacity,
+    required this.child,
+  }) : super(listenable: opacity);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LiquidGlassVisibility(
+    visibility: (listenable as Animation<double>).value,
+    child: child,
+  );
 }
 
 /// Paints its child again as its route moves, while the child last painted

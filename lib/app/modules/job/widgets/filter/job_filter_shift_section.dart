@@ -1,10 +1,10 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
-import 'package:duty_it/app/modules/job/widgets/filter/job_filter_section.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/filter_section.dart';
 import 'package:duty_it/app/widgets/job_roster_cell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,7 +19,7 @@ class JobFilterShiftSection extends GetView<JobFilterViewController> {
   Widget build(BuildContext context) => Obx(() {
     final filter = controller.filter;
     final when = JobConditionWords.when(filter.shifts);
-    return JobFilterSection(
+    return FilterSection(
       title: '근무',
       note: when == null
           ? '원하지 않는 근무를 누르면 빼고 볼게요'

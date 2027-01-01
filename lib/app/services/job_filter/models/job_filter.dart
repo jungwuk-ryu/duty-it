@@ -84,6 +84,10 @@ abstract class JobFilter with _$JobFilter {
 }
 
 extension JobFilterShifts on JobFilter {
+  /// What the bookmarks are kept to. They are few and picked by hand, so the
+  /// shifts the job list is kept to hide none of them.
+  JobFilter get forBookmarks => copyWith(shifts: const {});
+
   bool allowsShift(ShiftTime shift) => shifts.isEmpty || shifts.contains(shift);
 
   /// With [shift] left out, or let back in. Leaving out the last one lets all

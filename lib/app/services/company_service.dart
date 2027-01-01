@@ -334,7 +334,7 @@ class CompanyService extends GetxService {
   }
 
   static String _name(Company company) =>
-      company.name.isEmpty ? '이 회사' : company.name;
+      company.name.isEmpty ? '이곳' : company.name;
 
   static void _logAnalytics(String name, Map<String, Object> parameters) {
     unawaited(

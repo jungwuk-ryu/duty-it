@@ -152,11 +152,11 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                             _OrganizationList(controller: controller),
                           ] else ...[
                             const SizedBox(height: 28),
-                            const _SectionHeader(title: '회사'),
+                            const _SectionHeader(title: '병원·시설'),
                             const SizedBox(height: 10),
                             _TargetSearchField(
                               controller: controller.targetSearchController,
-                              hintText: '회사명으로 찾거나 북마크한 회사에서 골라 보세요.',
+                              hintText: '이름으로 찾거나 북마크한 곳에서 골라 보세요.',
                               readOnly: controller.isSaving.value,
                             ),
                             const SizedBox(height: 14),
@@ -600,14 +600,14 @@ class _CompanyList extends StatelessWidget {
         }
         if (searching && controller.hasCompanySearchError.value) {
           return _SearchFailed(
-            message: '회사를 찾지 못했어요.',
+            message: '병원·시설을 찾지 못했어요.',
             onRetry: controller.retryCompanySearch,
           );
         }
         return _EmptyText(
           searching
-              ? '찾는 회사가 없어요. 회사명의 일부만 입력해 보세요.'
-              : '북마크한 회사가 없어요.\n회사명을 입력하면 바로 찾아 고를 수 있어요.',
+              ? '찾는 병원·시설이 없어요. 이름의 일부만 입력해 보세요.'
+              : '북마크한 병원·시설이 없어요.\n이름을 입력하면 바로 찾아 고를 수 있어요.',
         );
       }
 
@@ -747,7 +747,7 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _SearchFailed extends StatelessWidget {
-  /// What could not be found, such as `회사를 찾지 못했어요.`
+  /// What could not be found, such as `기관을 찾지 못했어요.`
   final String message;
   final VoidCallback onRetry;
 

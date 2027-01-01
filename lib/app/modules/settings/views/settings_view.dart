@@ -1,4 +1,7 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_settings_group.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_group.dart';
+import 'package:duty_it/app/modules/settings/widgets/calendar_apps_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_profile_card.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_segmented_tile.dart';
@@ -46,6 +49,7 @@ class SettingsView extends GetView<SettingsViewController> {
             onTap: controller.openAccount,
           ),
         ),
+        const PlusGroup(margin: EdgeInsets.only(top: 32)),
         const SizedBox(height: 32),
         // A guest who signs in from here gets the notification settings too.
         Obx(
@@ -69,6 +73,7 @@ class SettingsView extends GetView<SettingsViewController> {
                   onToggle: controller.toggleIncludeDeviceEvents,
                 ),
               ),
+              if (controller.includeDeviceEvents) const CalendarAppsTile(),
               if (controller.offersNearby)
                 Obx(
                   () => SettingsToggleTile(
@@ -85,7 +90,7 @@ class SettingsView extends GetView<SettingsViewController> {
                 SettingsTile(
                   icon: Icons.widgets_outlined,
                   title: '홈 화면 위젯',
-                  subtitle: '내 일정, 새 공고',
+                  subtitle: controller.homeWidgetNames,
                   trailing: const SettingsChevron(),
                   onTap: controller.openHomeWidgetSettings,
                 ),
@@ -93,6 +98,10 @@ class SettingsView extends GetView<SettingsViewController> {
           ),
         ),
         const SizedBox(height: 32),
+        if (controller.hasDutyRoster) ...[
+          const DutySettingsGroup(),
+          const SizedBox(height: 32),
+        ],
         SettingsGroup(
           title: '화면',
           children: [

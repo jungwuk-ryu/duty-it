@@ -23,6 +23,40 @@
 		613E9BB3524BB9D973D73792 /* DuitWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35DB1A2AFA6F00E6FE23ED4B /* DuitWidgetBridge.swift */; };
 		67525751CCE97337E6C43AF4 /* DuitWidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E8424E3BBD428AF7BFADB4 /* DuitWidgetTests.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+		D5170000000000000000D002 /* DuitDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D001 /* DuitDevice.swift */; };
+		D5170000000000000000D004 /* DuitPictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D003 /* DuitPictures.swift */; };
+		D5170000000000000000D006 /* DuitCalendars.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D005 /* DuitCalendars.swift */; };
+		D5170000000000000000D038 /* DuitCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D037 /* DuitCamera.swift */; };
+		D5170000000000000000D03A /* DuitCodeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D039 /* DuitCodeReader.swift */; };
+		D5170000000000000000D00F /* DuitLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D00E /* DuitLock.swift */; };
+		D5170000000000000000D011 /* DuitSafe.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D010 /* DuitSafe.swift */; };
+		D5170000000000000000D01E /* DuitContacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D01D /* DuitContacts.swift */; };
+		D5170000000000000000D02D /* DuitPlus.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D02C /* DuitPlus.swift */; };
+		D5170000000000000000D02F /* DuitPlusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D02E /* DuitPlusTests.swift */; };
+		D5170000000000000000D031 /* DuitPlus.storekit in Resources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D030 /* DuitPlus.storekit */; };
+		D5170000000000000000D013 /* DuitWake.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D012 /* DuitWake.swift */; };
+		D5170000000000000000D015 /* DuitWakeBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D014 /* DuitWakeBook.swift */; };
+		D5170000000000000000D017 /* DuitWakeClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D016 /* DuitWakeClock.swift */; };
+		D5170000000000000000D020 /* DuitWakeCourier.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D01F /* DuitWakeCourier.swift */; };
+		D5170000000000000000D019 /* DuitWakeSenses.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D018 /* DuitWakeSenses.swift */; };
+		D5170000000000000000D01C /* DuitWakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D01B /* DuitWakeTests.swift */; };
+		D5170000000000000000D008 /* DuitWidgetDuty.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D007 /* DuitWidgetDuty.swift */; };
+		D5170000000000000000D009 /* DuitWidgetDuty.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D007 /* DuitWidgetDuty.swift */; };
+		D5170000000000000000D00B /* DuitDutyWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D00A /* DuitDutyWidget.swift */; };
+		D5170000000000000000D03C /* DuitDutyLockScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D03B /* DuitDutyLockScreen.swift */; };
+		D5170000000000000000D03E /* DuitAssistantIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D03D /* DuitAssistantIntent.swift */; };
+		D5170000000000000000D03F /* DuitAssistantIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D03D /* DuitAssistantIntent.swift */; };
+		D5170000000000000000D041 /* DuitAssistantControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D040 /* DuitAssistantControl.swift */; };
+		D5170000000000000000D02A /* DuitDutyLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D029 /* DuitDutyLines.swift */; };
+		D5170000000000000000D00D /* DuitDutyStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D00C /* DuitDutyStyle.swift */; };
+		D5170000000000000000D022 /* DuitWidgetTogether.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D021 /* DuitWidgetTogether.swift */; };
+		D5170000000000000000D023 /* DuitWidgetTogether.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D021 /* DuitWidgetTogether.swift */; };
+		D5170000000000000000D025 /* DuitTogetherWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D024 /* DuitTogetherWidget.swift */; };
+		D5170000000000000000D027 /* DuitWidgetUnderDuties.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D026 /* DuitWidgetUnderDuties.swift */; };
+		D5170000000000000000D028 /* DuitWidgetUnderDuties.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D026 /* DuitWidgetUnderDuties.swift */; };
+		D5170000000000000000D033 /* DuitWidgetPaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D032 /* DuitWidgetPaper.swift */; };
+		D5170000000000000000D034 /* DuitWidgetPaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D032 /* DuitWidgetPaper.swift */; };
+		D5170000000000000000D036 /* DuitPaperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D035 /* DuitPaperView.swift */; };
 		896AC22C2DD8602E96A9E632 /* DuitNewJobsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957AD921244A3504AE1E0130 /* DuitNewJobsWidget.swift */; };
 		9096B572DE750B1CEA5CAAB5 /* DuitWidgetPostings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05DFE78618EADC4530A6661E /* DuitWidgetPostings.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -116,6 +150,35 @@
 		55D5E5444DEE2A92FA1A44D1 /* DuitWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = DuitWidgets.xcconfig; sourceTree = "<group>"; };
 		5E0B99115C98C219BC58F3E7 /* DuitWidgetSchedule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DuitWidgetSchedule.swift; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+		D5170000000000000000D001 /* DuitDevice.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDevice.swift; sourceTree = "<group>"; };
+		D5170000000000000000D003 /* DuitPictures.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitPictures.swift; sourceTree = "<group>"; };
+		D5170000000000000000D005 /* DuitCalendars.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCalendars.swift; sourceTree = "<group>"; };
+		D5170000000000000000D037 /* DuitCamera.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCamera.swift; sourceTree = "<group>"; };
+		D5170000000000000000D039 /* DuitCodeReader.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCodeReader.swift; sourceTree = "<group>"; };
+		D5170000000000000000D00E /* DuitLock.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitLock.swift; sourceTree = "<group>"; };
+		D5170000000000000000D010 /* DuitSafe.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitSafe.swift; sourceTree = "<group>"; };
+		D5170000000000000000D01D /* DuitContacts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitContacts.swift; sourceTree = "<group>"; };
+		D5170000000000000000D02C /* DuitPlus.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitPlus.swift; sourceTree = "<group>"; };
+		D5170000000000000000D02E /* DuitPlusTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitPlusTests.swift; sourceTree = "<group>"; };
+		D5170000000000000000D030 /* DuitPlus.storekit */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = DuitPlus.storekit; sourceTree = "<group>"; };
+		D5170000000000000000D012 /* DuitWake.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWake.swift; sourceTree = "<group>"; };
+		D5170000000000000000D014 /* DuitWakeBook.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWakeBook.swift; sourceTree = "<group>"; };
+		D5170000000000000000D016 /* DuitWakeClock.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWakeClock.swift; sourceTree = "<group>"; };
+		D5170000000000000000D01F /* DuitWakeCourier.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWakeCourier.swift; sourceTree = "<group>"; };
+		D5170000000000000000D018 /* DuitWakeSenses.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWakeSenses.swift; sourceTree = "<group>"; };
+		D5170000000000000000D01B /* DuitWakeTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWakeTests.swift; sourceTree = "<group>"; };
+		D5170000000000000000D007 /* DuitWidgetDuty.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWidgetDuty.swift; sourceTree = "<group>"; };
+		D5170000000000000000D00A /* DuitDutyWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyWidget.swift; sourceTree = "<group>"; };
+		D5170000000000000000D03B /* DuitDutyLockScreen.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyLockScreen.swift; sourceTree = "<group>"; };
+		D5170000000000000000D03D /* DuitAssistantIntent.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitAssistantIntent.swift; sourceTree = "<group>"; };
+		D5170000000000000000D040 /* DuitAssistantControl.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitAssistantControl.swift; sourceTree = "<group>"; };
+		D5170000000000000000D029 /* DuitDutyLines.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyLines.swift; sourceTree = "<group>"; };
+		D5170000000000000000D00C /* DuitDutyStyle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDutyStyle.swift; sourceTree = "<group>"; };
+		D5170000000000000000D021 /* DuitWidgetTogether.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWidgetTogether.swift; sourceTree = "<group>"; };
+		D5170000000000000000D024 /* DuitTogetherWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitTogetherWidget.swift; sourceTree = "<group>"; };
+		D5170000000000000000D026 /* DuitWidgetUnderDuties.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWidgetUnderDuties.swift; sourceTree = "<group>"; };
+		D5170000000000000000D032 /* DuitWidgetPaper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitWidgetPaper.swift; sourceTree = "<group>"; };
+		D5170000000000000000D035 /* DuitPaperView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitPaperView.swift; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		74F99A77846307DCACDF9A81 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
@@ -184,6 +247,9 @@
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 				D5170000000000000000A101 /* DuitSiriTests.swift */,
 				25E8424E3BBD428AF7BFADB4 /* DuitWidgetTests.swift */,
+				D5170000000000000000D01B /* DuitWakeTests.swift */,
+				D5170000000000000000D02E /* DuitPlusTests.swift */,
+				D5170000000000000000D030 /* DuitPlus.storekit */,
 				100B48A6B6328DDA2B8E157F /* home_widgets.json */,
 			);
 			path = RunnerTests;
@@ -201,8 +267,15 @@
 		85C13A2EFEFA8A7354F23890 /* DuitWidgets */ = {
 			isa = PBXGroup;
 			children = (
+				D5170000000000000000D029 /* DuitDutyLines.swift */,
+				D5170000000000000000D035 /* DuitPaperView.swift */,
+				D5170000000000000000D00C /* DuitDutyStyle.swift */,
+				D5170000000000000000D00A /* DuitDutyWidget.swift */,
+				D5170000000000000000D03B /* DuitDutyLockScreen.swift */,
+				D5170000000000000000D040 /* DuitAssistantControl.swift */,
 				957AD921244A3504AE1E0130 /* DuitNewJobsWidget.swift */,
 				DE920186617CC5695A11BD68 /* DuitScheduleWidget.swift */,
+				D5170000000000000000D024 /* DuitTogetherWidget.swift */,
 				A5B016F91C098727FD650DD3 /* DuitWidgetLoader.swift */,
 				300E2EC2E18C04769E86F12A /* DuitWidgetStyle.swift */,
 				3B3AD84243E7D292E1C56706 /* DuitWidgetsBundle.swift */,
@@ -260,8 +333,18 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				D5170000000000000000D001 /* DuitDevice.swift */,
+				D5170000000000000000D003 /* DuitPictures.swift */,
+				D5170000000000000000D005 /* DuitCalendars.swift */,
+				D5170000000000000000D037 /* DuitCamera.swift */,
+				D5170000000000000000D039 /* DuitCodeReader.swift */,
+				D5170000000000000000D00E /* DuitLock.swift */,
+				D5170000000000000000D010 /* DuitSafe.swift */,
+				D5170000000000000000D01D /* DuitContacts.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				D5170000000000000000D02B /* Plus */,
 				D5170000000000000000A000 /* Siri */,
+				D5170000000000000000D01A /* Wake */,
 				A5B5593E6C6C8E469657A976 /* Widgets */,
 			);
 			path = Runner;
@@ -270,14 +353,39 @@
 		A5B5593E6C6C8E469657A976 /* Widgets */ = {
 			isa = PBXGroup;
 			children = (
+				D5170000000000000000D007 /* DuitWidgetDuty.swift */,
 				05DFE78618EADC4530A6661E /* DuitWidgetPostings.swift */,
 				5E0B99115C98C219BC58F3E7 /* DuitWidgetSchedule.swift */,
 				3D626F13EA930E8F2F2093E0 /* DuitWidgetStore.swift */,
 				81EABD9205D91EBC818B619A /* DuitWidgetText.swift */,
+				D5170000000000000000D021 /* DuitWidgetTogether.swift */,
+				D5170000000000000000D026 /* DuitWidgetUnderDuties.swift */,
+				D5170000000000000000D032 /* DuitWidgetPaper.swift */,
+				D5170000000000000000D03D /* DuitAssistantIntent.swift */,
 				35DB1A2AFA6F00E6FE23ED4B /* DuitWidgetBridge.swift */,
 			);
 			name = Widgets;
 			path = Widgets;
+			sourceTree = "<group>";
+		};
+		D5170000000000000000D02B /* Plus */ = {
+			isa = PBXGroup;
+			children = (
+				D5170000000000000000D02C /* DuitPlus.swift */,
+			);
+			path = Plus;
+			sourceTree = "<group>";
+		};
+		D5170000000000000000D01A /* Wake */ = {
+			isa = PBXGroup;
+			children = (
+				D5170000000000000000D012 /* DuitWake.swift */,
+				D5170000000000000000D014 /* DuitWakeBook.swift */,
+				D5170000000000000000D016 /* DuitWakeClock.swift */,
+				D5170000000000000000D01F /* DuitWakeCourier.swift */,
+				D5170000000000000000D018 /* DuitWakeSenses.swift */,
+			);
+			path = Wake;
 			sourceTree = "<group>";
 		};
 		D5170000000000000000A000 /* Siri */ = {
@@ -426,6 +534,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				25107758B44A16DE2470F48B /* home_widgets.json in Resources */,
+				D5170000000000000000D031 /* DuitPlus.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -572,6 +681,8 @@
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
 				D5170000000000000000A201 /* DuitSiriTests.swift in Sources */,
 				67525751CCE97337E6C43AF4 /* DuitWidgetTests.swift in Sources */,
+				D5170000000000000000D01C /* DuitWakeTests.swift in Sources */,
+				D5170000000000000000D02F /* DuitPlusTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -580,6 +691,20 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				D5170000000000000000D002 /* DuitDevice.swift in Sources */,
+				D5170000000000000000D004 /* DuitPictures.swift in Sources */,
+				D5170000000000000000D006 /* DuitCalendars.swift in Sources */,
+				D5170000000000000000D038 /* DuitCamera.swift in Sources */,
+				D5170000000000000000D03A /* DuitCodeReader.swift in Sources */,
+				D5170000000000000000D00F /* DuitLock.swift in Sources */,
+				D5170000000000000000D011 /* DuitSafe.swift in Sources */,
+				D5170000000000000000D01E /* DuitContacts.swift in Sources */,
+				D5170000000000000000D02D /* DuitPlus.swift in Sources */,
+				D5170000000000000000D013 /* DuitWake.swift in Sources */,
+				D5170000000000000000D015 /* DuitWakeBook.swift in Sources */,
+				D5170000000000000000D017 /* DuitWakeClock.swift in Sources */,
+				D5170000000000000000D020 /* DuitWakeCourier.swift in Sources */,
+				D5170000000000000000D019 /* DuitWakeSenses.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				D51700000000000000000200 /* DuitServer.swift in Sources */,
 				D51700000000000000000201 /* DuitRecords.swift in Sources */,
@@ -595,6 +720,11 @@
 				D5170000000000000000020B /* DuitCalendar.swift in Sources */,
 				D5170000000000000000020C /* DuitSnippetIntents.swift in Sources */,
 				613E9BB3524BB9D973D73792 /* DuitWidgetBridge.swift in Sources */,
+				D5170000000000000000D008 /* DuitWidgetDuty.swift in Sources */,
+				D5170000000000000000D022 /* DuitWidgetTogether.swift in Sources */,
+				D5170000000000000000D027 /* DuitWidgetUnderDuties.swift in Sources */,
+				D5170000000000000000D033 /* DuitWidgetPaper.swift in Sources */,
+				D5170000000000000000D03E /* DuitAssistantIntent.swift in Sources */,
 				9096B572DE750B1CEA5CAAB5 /* DuitWidgetPostings.swift in Sources */,
 				EE16C2FB385EA9D28261251C /* DuitWidgetSchedule.swift in Sources */,
 				3846DA035EBED2923AD96D6B /* DuitWidgetStore.swift in Sources */,
@@ -606,12 +736,24 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D5170000000000000000D02A /* DuitDutyLines.swift in Sources */,
+				D5170000000000000000D036 /* DuitPaperView.swift in Sources */,
+				D5170000000000000000D00D /* DuitDutyStyle.swift in Sources */,
+				D5170000000000000000D00B /* DuitDutyWidget.swift in Sources */,
+				D5170000000000000000D03C /* DuitDutyLockScreen.swift in Sources */,
+				D5170000000000000000D041 /* DuitAssistantControl.swift in Sources */,
+				D5170000000000000000D025 /* DuitTogetherWidget.swift in Sources */,
 				896AC22C2DD8602E96A9E632 /* DuitNewJobsWidget.swift in Sources */,
 				4F7E41F4E63199C66C2318BA /* DuitScheduleWidget.swift in Sources */,
 				2913CC52E87DE93E4CEB18C2 /* DuitWidgetLoader.swift in Sources */,
 				1BCB4E64A35F2178011185B5 /* DuitWidgetStyle.swift in Sources */,
 				21A9D39ECCF75762A868608E /* DuitWidgetsBundle.swift in Sources */,
 				C4C19E117D77890A2F4CC699 /* DuitRecords.swift in Sources */,
+				D5170000000000000000D009 /* DuitWidgetDuty.swift in Sources */,
+				D5170000000000000000D023 /* DuitWidgetTogether.swift in Sources */,
+				D5170000000000000000D028 /* DuitWidgetUnderDuties.swift in Sources */,
+				D5170000000000000000D034 /* DuitWidgetPaper.swift in Sources */,
+				D5170000000000000000D03F /* DuitAssistantIntent.swift in Sources */,
 				A2FE739D1893396E3CAF857E /* DuitWidgetPostings.swift in Sources */,
 				25F766E4AEAB9DF31F69ED2B /* DuitWidgetSchedule.swift in Sources */,
 				9FF5F23C6F8D556E0245BE5F /* DuitWidgetStore.swift in Sources */,
@@ -902,6 +1044,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				COMPILATION_CACHE_ENABLE_CACHING = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;

@@ -116,6 +116,17 @@ _JobPosting _$JobPostingFromJson(Map<String, dynamic> json) => _JobPosting(
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
+  applicationStartOn: json['applicationStartOn'] == null
+      ? null
+      : DateTime.parse(json['applicationStartOn'] as String),
+  selectionSchedule: json['selectionSchedule'] == null
+      ? null
+      : SelectionSchedule.fromJson(
+          json['selectionSchedule'] as Map<String, dynamic>,
+        ),
+  checkedAt: json['checkedAt'] == null
+      ? null
+      : DateTime.parse(json['checkedAt'] as String),
   distanceKm: (json['distanceKm'] as num?)?.toDouble(),
 );
 
@@ -178,6 +189,9 @@ Map<String, dynamic> _$JobPostingToJson(_JobPosting instance) =>
       'companyEmployeeCount': instance.companyEmployeeCount,
       'createdAt': instance.createdAt?.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
+      'applicationStartOn': instance.applicationStartOn?.toIso8601String(),
+      'selectionSchedule': instance.selectionSchedule?.toJson(),
+      'checkedAt': instance.checkedAt?.toIso8601String(),
     };
 
 const _$JobSourceTypeEnumMap = {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What TogetherViews draws, for the launcher to show before the widget is added. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="118dp"
+    android:height="76dp"
+    android:viewportWidth="118"
+    android:viewportHeight="76">
+
+    <path android:pathData="M1,38a38,38 0,1 1,76 0a38,38 0,1 1,-76 0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="26.84"
+                android:centerY="18.24"
+                android:gradientRadius="68.4"
+                android:type="radial">
+                <item android:color="#F5AEA7" android:offset="0" />
+                <item android:color="#EE7468" android:offset="0.45" />
+                <item android:color="#BE362D" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M41,38a38,38 0,1 1,76 0a38,38 0,1 1,-76 0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="66.84"
+                android:centerY="18.24"
+                android:gradientRadius="68.4"
+                android:type="radial">
+                <item android:color="#BBADD7" android:offset="0" />
+                <item android:color="#8971BA" android:offset="0.45" />
+                <item android:color="#654B9E" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#F0FFFFFF"
+        android:pathData="M59,5.69A38,38 0,0 1,59 70.31A38,38 0,0 1,59 5.69Z" />
+</vector>

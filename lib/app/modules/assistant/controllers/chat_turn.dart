@@ -61,7 +61,7 @@ class ChatTurn extends ChangeNotifier {
     this.screen,
     this.ref,
     DateTime? createdAt,
-    this.live = false,
+    this._live = false,
     this._phase = TurnPhase.sending,
     this.outcome,
     this.feedback,
@@ -99,7 +99,8 @@ class ChatTurn extends ChangeNotifier {
 
   /// Asked or followed while the chat was open, so its answer grows in place
   /// instead of arriving whole.
-  final bool live;
+  bool get live => _live;
+  bool _live;
 
   final SplayTreeMap<int, TurnPart> _parts = SplayTreeMap();
   TurnPhase _phase;
@@ -113,6 +114,7 @@ class ChatTurn extends ChangeNotifier {
   int _statusSeq = 0;
   int _contentSeq = 0;
   bool _stopRequested = false;
+  bool _resuming = false;
   bool _touchedBookmarks = false;
   bool _disposed = false;
 
@@ -137,6 +139,15 @@ class ChatTurn extends ChangeNotifier {
 
   bool get stopped => _phase == TurnPhase.finished && outcome == 'CANCELLED';
 
+  /// The answer waits on what the user says to a card in it.
+  bool get waiting =>
+      _phase == TurnPhase.finished &&
+      _parts.values.any((part) => part.holdsAnswer);
+
+  /// The user said yes, and the answer is asked to go on. The card stays
+  /// until it does.
+  bool get resuming => _resuming;
+
   /// The parts in order, keyed by the stream's slot numbers.
   Iterable<MapEntry<int, TurnPart>> get parts => _parts.entries;
 
@@ -153,10 +164,16 @@ class ChatTurn extends ChangeNotifier {
   bool get hasVisibleOutput => _parts.values.any(
     (part) => switch (part) {
       TextPart(:final text) => text.trim().isNotEmpty,
-      NoticePart() => false,
+      NoticePart() || SuggestionsPart() => false,
       _ => true,
     },
   );
+
+  /// What the user may want to ask next, at the end of the answer.
+  List<AssistantSuggestion> get suggestions => [
+    for (final part in _parts.values)
+      if (part is SuggestionsPart) ...part.items,
+  ];
 
   /// The items this answer's widgets show, by their refs, as the server
   /// filled them in.
@@ -175,7 +192,7 @@ class ChatTurn extends ChangeNotifier {
         TextPart(:final text) => text.trim(),
         WidgetPart(:final fallbackText) => fallbackText.trim(),
         ConfirmPart(:final text) => text.trim(),
-        NoticePart() => '',
+        NoticePart() || SuggestionsPart() => '',
       },
   ].where((text) => text.isNotEmpty).join('\n\n');
 
@@ -201,7 +218,10 @@ class ChatTurn extends ChangeNotifier {
 
   /// Can be rated: the answer ended and the server keeps it.
   bool get canRate =>
-      turnId != null && _phase == TurnPhase.finished && hasVisibleOutput;
+      turnId != null &&
+      _phase == TurnPhase.finished &&
+      hasVisibleOutput &&
+      !waiting;
 
   void _changed() {
     if (!_disposed) notifyListeners();
@@ -215,6 +235,7 @@ class ChatTurn extends ChangeNotifier {
   }) {
     this.turnId = turnId;
     if (createdAt != null) this.createdAt = createdAt.toLocal();
+    if (_resuming) _startOver();
     _replaceParts(parts);
     _statusText = statusText;
     // What was busy before joining again is not known to come after the
@@ -283,7 +304,7 @@ class ChatTurn extends ChangeNotifier {
 
   void setPart(int slot, TurnPart part) {
     _parts[slot] = part;
-    if (part is! NoticePart) _contentSeq = ++_seq;
+    if (part is! NoticePart && part is! SuggestionsPart) _contentSeq = ++_seq;
     if (_phase == TurnPhase.sending) _phase = TurnPhase.streaming;
     _changed();
   }
@@ -314,6 +335,7 @@ class ChatTurn extends ChangeNotifier {
     _phase = TurnPhase.finished;
     outcome = status;
     _stopRequested = false;
+    _resuming = false;
     _error = null;
     _changed();
   }
@@ -322,6 +344,7 @@ class ChatTurn extends ChangeNotifier {
     _phase = TurnPhase.failed;
     _error = error;
     _stopRequested = false;
+    _resuming = false;
     _changed();
   }
 
@@ -339,6 +362,49 @@ class ChatTurn extends ChangeNotifier {
     _contentSeq = 0;
     outcome = null;
     markSending();
+  }
+
+  /// The user said yes to the card this answer waits on: it is asked to go
+  /// on, and what shows stays until it does.
+  void resume() {
+    _resuming = true;
+    outcome = null;
+    markSending();
+  }
+
+  /// The answer did not go on after all, and waits as it did.
+  void waitAgain() => finish('COMPLETED');
+
+  /// The answer that waited goes on, on another phone or before this app
+  /// heard of it: what it says now takes the place of the card.
+  void goOn() {
+    _startOver();
+    _parts.clear();
+    _statusText = null;
+    _statusSeq = 0;
+    _contentSeq = 0;
+    _phase = TurnPhase.streaming;
+    _error = null;
+    _changed();
+  }
+
+  /// The answer begins anew below its question, which stays where it is.
+  void _startOver() {
+    _resuming = false;
+    _live = true;
+    outcome = null;
+    partState.clear();
+    shown
+      ..clear()
+      ..add('question');
+  }
+
+  /// Puts what the server said to the user's no in place of the card in
+  /// [slot], as it keeps it.
+  void settle(int slot, String text) {
+    _parts[slot] = TextPart(text);
+    partState.remove(slot);
+    _changed();
   }
 
   void setFeedback(String? value) {

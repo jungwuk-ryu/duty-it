@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_actions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_views.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_chart.dart';
+import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_duties.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_inputs.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
@@ -23,6 +24,7 @@ import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -102,6 +104,12 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
     _runtime = runtime;
   }
 
+  Widget _importButton() => PillButton(
+    label: '근무표 넣기',
+    icon: Icons.photo_camera_rounded,
+    onPressed: () => widget.handlers.bringInDuties(widget.turn.userText),
+  );
+
   @override
   Widget build(BuildContext context) {
     final runtime = _runtime;
@@ -133,13 +141,17 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
     }
     final document = runtime.document;
     final root = document.root;
+    // A button by itself needs no card around it.
+    if (root['type'] == 'duty_import') {
+      return Align(alignment: Alignment.centerLeft, child: _importButton());
+    }
     final flatten = root['type'] == 'card';
     final quiz = _soleQuiz(root);
     final title =
         document.title ??
         _named(flatten ? root['title'] : null) ??
         _named(quiz?.node['title']);
-    final colors = AssistantColors.of(context);
+    final duties = DutyWidgetData.read(root);
 
     return AssistantCard(
       child: ListenableBuilder(
@@ -175,15 +187,7 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (title != null && title.isNotEmpty) ...[
-                  Text(
-                    AppUtils.keepWords(title),
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.45,
-                      fontWeight: FontWeight.w700,
-                      color: colors.text,
-                    ),
-                  ),
+                  _Title(title, duties: duties),
                   const SizedBox(height: 14),
                 ],
                 body,
@@ -192,6 +196,49 @@ class _AssistantWidgetViewState extends State<AssistantWidgetView> {
           );
         },
       ),
+    );
+  }
+}
+
+/// What a widget is of, with what is known of its [duties] at a glance.
+class _Title extends StatelessWidget {
+  const _Title(this.title, {this.duties});
+
+  final String title;
+  final DutyWidgetData? duties;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AssistantColors.of(context);
+    final text = Text(
+      AppUtils.keepWords(title),
+      style: TextStyle(
+        fontSize: 16,
+        height: 1.45,
+        fontWeight: FontWeight.w700,
+        color: colors.text,
+      ),
+    );
+    final duties = this.duties;
+    if (duties == null) return text;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: 12,
+      runSpacing: 2,
+      children: [
+        text,
+        Text(
+          AppUtils.keepWords(duties.beside),
+          semanticsLabel: duties.spokenBeside ?? '',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.6,
+            fontWeight: FontWeight.w600,
+            color: colors.secondary,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -553,6 +600,12 @@ class _NodeBuilder {
         );
       case 'button':
         return _button(node);
+      case 'duty_month' || 'days_off':
+        return switch (DutyWidgetData.read(node)) {
+          final DutyMonthData data => DutyMonthView(data),
+          final DaysOffData data => DaysOffView(data, onOpen: handlers.openDay),
+          null => const SizedBox.shrink(),
+        };
     }
     return const SizedBox.shrink();
   }
@@ -1590,8 +1643,8 @@ class _Reveal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced = AssistantMotion.reduced(context);
-    return AnimatedSize(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 340),
+    return AppAnimatedSize(
+      duration: const Duration(milliseconds: 340),
       curve: AssistantMotion.arrive,
       alignment: Alignment.topCenter,
       child: AnimatedOpacity(
@@ -1725,7 +1778,7 @@ class WidgetActions {
     return showAssistantConfirm(
       context,
       title: question,
-      message: '듀잇 AI가 대신 처리해요.',
+      message: '콩이가 대신 처리해요.',
       confirmLabel: confirm,
     );
   }
@@ -2161,8 +2214,8 @@ class WidgetTabs extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 320),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
@@ -2250,8 +2303,8 @@ class WidgetFold extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 340),
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 340),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topCenter,
           onEnd: () {

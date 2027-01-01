@@ -1,7 +1,9 @@
 import 'dart:ui' show SemanticsRole, Tristate;
 
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
+import 'package:duty_it/app/widgets/line_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +52,58 @@ void main() {
           .first,
     );
     expect(glass.style, DuitGlassStyle.bar);
+  });
+
+  testWidgets('the tab one is on is told by its ink, not by a color', (
+    tester,
+  ) async {
+    await showBar(tester, []);
+
+    LineIcon iconOver(String label) => tester.widget<LineIcon>(
+      find.descendant(
+        of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+        matching: find.byType(LineIcon),
+      ),
+    );
+    final colors = tester.element(find.byType(MainTabBar)).colors;
+    expect(iconOver('행사').color, colors.text);
+    expect(iconOver('채용').color, colors.secondaryText);
+    expect(iconOver('행사').width, greaterThan(iconOver('채용').width));
+    expect(tester.getSize(find.byType(MainTabBar)).height, MainTabBar.extent);
+  });
+
+  testWidgets('the tabs of another place rise into the bar', (tester) async {
+    Future<void> show(List<MainTab> tabs) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: MainTabBar(
+            tabs: tabs,
+            selectedIndex: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    double shown(String label) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Opacity))
+              .first,
+        )
+        .opacity;
+
+    await show(mainTabs);
+    expect(shown('행사'), 1);
+    final others = [
+      for (final label in ['함께', '기록'])
+        MainTab(label: label, icon: LineIcons.bars),
+    ];
+    await show(others);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(shown('함께'), inExclusiveRange(0, 1));
+    expect(shown('기록'), lessThan(shown('함께')));
+    await tester.pumpAndSettle();
+    expect(shown('기록'), 1);
   });
 
   testWidgets('tap, reselect, and refused tab match the active page', (
@@ -209,6 +263,52 @@ void main() {
     await tester.tapAt(Offset(calendar.left + 2, calendar.center.dy));
     await tester.pumpAndSettle();
     expect(calls, [3]);
+  });
+
+  testWidgets('a line sets the second group of a column apart', (tester) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 68,
+            child: StatefulBuilder(
+              builder: (_, update) => Column(
+                children: [
+                  MainTabBar(
+                    axis: Axis.vertical,
+                    tabs: [...mainTabs, ...mainTabs.take(2)],
+                    secondGroup: 3,
+                    selectedIndex: selected,
+                    onSelected: (i) => update(() => selected = i),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final tabs = find.byType(InkWell);
+    // The same height for each, with the line in between.
+    for (var i = 0; i < 6; i++) {
+      expect(tester.getSize(tabs.at(i)).height, 64);
+      if (i == 0) continue;
+      expect(
+        tester.getTopLeft(tabs.at(i)).dy -
+            tester.getBottomLeft(tabs.at(i - 1)).dy,
+        closeTo(i == 3 ? 9 : 0, .01),
+      );
+    }
+    for (final i in [2, 3, 5, 0]) {
+      await tester.tap(tabs.at(i));
+      await tester.pumpAndSettle();
+      expect(selected, i);
+      final lens = tester.getRect(find.byType(FractionallySizedBox));
+      expect(lens.top, closeTo(tester.getTopLeft(tabs.at(i)).dy, .01));
+      expect(lens.height, closeTo(64, .01));
+    }
   });
 
   testWidgets('drag previews a tab and commits only on release', (

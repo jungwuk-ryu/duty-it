@@ -13,7 +13,9 @@ class PhoneRow extends StatelessWidget {
 
   final String label;
   final String phone;
-  final VoidCallback onCall;
+
+  /// Null where a bigger button does it.
+  final VoidCallback? onCall;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +45,7 @@ class PhoneRow extends StatelessWidget {
             ],
           ),
         ),
-        if (!isPartial)
+        if (!isPartial && onCall != null)
           OutlinedButton(
             onPressed: onCall,
             style: OutlinedButton.styleFrom(

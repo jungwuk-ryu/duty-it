@@ -61,7 +61,9 @@ class LoginView extends GetView<LoginViewController> {
                           child: Semantics(
                             header: true,
                             child: Text(
-                              '듀잇에 로그인하세요',
+                              controller.reason == null
+                                  ? '듀잇에 로그인하세요'
+                                  : '다시 로그인해 주세요',
                               style: TextStyle(
                                 color: context.colors.text,
                                 fontSize: 28,
@@ -75,7 +77,8 @@ class LoginView extends GetView<LoginViewController> {
                         FluidEntrance(
                           order: 2,
                           child: Text(
-                            '관심 있는 간호 행사와 봉사, 채용 소식을 놓치지 마세요.',
+                            controller.reason ??
+                                '관심 있는 간호 행사와 봉사, 채용 소식을 놓치지 마세요.',
                             style: TextStyle(
                               color: context.colors.muted,
                               fontSize: 15,

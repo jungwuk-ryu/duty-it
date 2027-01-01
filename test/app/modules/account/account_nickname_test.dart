@@ -13,12 +13,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/shown_text.dart';
+
 const _profile = AppUser(id: 1, nickname: '듀잇', email: 'duit@example.test');
 
 class _Auth extends AuthService {
   _Auth(this.profile);
 
-  final AppUser? profile;
+  AppUser? profile;
 
   @override
   // The fixture never authenticates or loads a real account.
@@ -130,6 +132,31 @@ void main() {
     expect(typed(tester), '듀잇');
   });
 
+  for (final duringCheck in [false, true]) {
+    testWidgets(
+      'a nickname stays with the sheet owner (checking $duringCheck)',
+      (tester) async {
+        await open(tester);
+        final auth = Get.find<AuthService>() as _Auth;
+        await tester.enterText(find.byType(TextField), '새닉네임');
+        if (duringCheck) {
+          api.line = Completer();
+          await done(tester);
+          expect(api.checked, ['새닉네임']);
+        }
+        auth.profile = const AppUser(id: 2, nickname: '다른 회원');
+        if (duringCheck) {
+          api.line!.complete();
+        } else {
+          await done(tester);
+          expect(api.checked, isEmpty);
+        }
+        await settle(tester);
+        expect(api.changed, isEmpty);
+      },
+    );
+  }
+
   testWidgets('the sheet starts empty while the profile has not loaded', (
     tester,
   ) async {
@@ -177,7 +204,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '듀ㅇㆍ');
     await done(tester);
     await tester.pump();
-    expect(find.text('닉네임은 한글·영문·숫자만 쓸 수 있어요'), findsOneWidget);
+    expect(findText('닉네임은 한글·영문·숫자만 쓸 수 있어요'), findsOneWidget);
     expect(api.checked, isEmpty);
     await settle(tester);
     expect(sheet, findsOneWidget);
@@ -233,7 +260,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '듀잇이');
     await done(tester);
     await tester.pump();
-    expect(find.text('네트워크 연결을 확인해 주세요.'), findsOneWidget);
+    expect(findText('네트워크 연결을 확인해 주세요.'), findsOneWidget);
     await settle(tester);
     expect(api.changed, isEmpty);
     expect(sheet, findsOneWidget);

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/duty/duty_import.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_composer.dart';
@@ -14,11 +16,15 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_scroll_edge_blur.dart';
 import 'package:duty_it/app/widgets/fluid_route_transition.dart';
+import 'package:duty_it/app/widgets/size_reporter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -69,6 +75,9 @@ class _AssistantViewState extends State<AssistantView> {
   int _motion = 0;
   bool _nearEnd = true;
 
+  /// Goes with the face, whatever the server calls it.
+  static const _name = '콩이';
+
   /// Where a question just asked comes to rest: below the header and clear
   /// of the blur that fades out under it.
   static const _revealGap = 24.0;
@@ -77,6 +86,7 @@ class _AssistantViewState extends State<AssistantView> {
   /// opened is kept clear of.
   static const _wayDownRoom = 44.0;
   double _composerHeight = ChatComposer.height;
+
   double _headerHeight = ChatHeader.extent;
   double? _bottomInset;
 
@@ -161,6 +171,8 @@ class _AssistantViewState extends State<AssistantView> {
       openLink: (href) => unawaited(
         AssistantEntities.openLink(href, toast: _showToast, find: chat.entity),
       ),
+      openDay: _openDay,
+      bringInDuties: (question) => unawaited(_bringInDuties(question)),
       keepInView: (target) => unawaited(_keepInView(target)),
     );
     _signals = chat.signals.listen(_onSignal);
@@ -185,8 +197,8 @@ class _AssistantViewState extends State<AssistantView> {
           _chat?.pin(turn);
           unawaited(_revealLatest());
         }
-      case ToastSignal(:final message):
-        _showToast(message);
+      case ToastSignal(:final message, :final done):
+        _showToast(message, done: done);
     }
   }
 
@@ -221,6 +233,29 @@ class _AssistantViewState extends State<AssistantView> {
       return false;
     }
     return chat.send(question, screen: _visit?.screen, ref: _visit?.ref);
+  }
+
+  void _openDay(DateTime day) {
+    MainViewController.showTab(MainViewController.calendar);
+    if (!Get.isRegistered<CalendarViewController>()) return;
+    Get.find<CalendarViewController>().showDay(day, animate: false);
+  }
+
+  Future<void> _bringInDuties(String question) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await bringInDuties(
+      source: ImportSource.photo,
+      goOn: (result) {
+        if (!mounted) return;
+        _showToast(
+          result.words,
+          action: '되돌리기',
+          onAction: () => _showToast(result.takeBack(), done: true),
+          done: true,
+        );
+        _send(question);
+      },
+    );
   }
 
   void _openMemory() {
@@ -448,7 +483,13 @@ class _AssistantViewState extends State<AssistantView> {
 
   // ---------- Building ----------
 
-  static String? _quotaLine(AssistantStatus? status) {
+  /// From here on the header counts down.
+  static const _fewLeft = 5;
+
+  /// How many questions there are today, as long as nobody knows, and once
+  /// few are left. In between it says what to ask.
+  String? _statusLine() {
+    final status = _service.status.value;
     if (status == null) return null;
     if (!status.available) {
       return status.switchedOff ? '지금은 쓸 수 없어요' : '잠시 쉬는 중이에요';
@@ -457,7 +498,10 @@ class _AssistantViewState extends State<AssistantView> {
     if (quota == null) return null;
     if (quota.exhausted) return '오늘 질문을 모두 썼어요';
     if (quota.used <= 0) return '오늘 ${quota.limit}번 물어볼 수 있어요';
-    return '오늘 ${quota.remaining}번 남았어요';
+    if (quota.remaining <= _fewLeft) return '오늘 ${quota.remaining}번 남았어요';
+    return _service.canAskAboutDuties
+        ? '근무표와 행사, 공부를 물어봐요'
+        : '채용과 행사, 공부를 물어봐요';
   }
 
   ChatOrigin? get _origin {
@@ -499,6 +543,15 @@ class _AssistantViewState extends State<AssistantView> {
     final dockBottom = keyboard > 0
         ? keyboard + 8
         : math.max(media.padding.bottom, 12.0);
+    // What scrolls by fades out behind the field as far up as it does without
+    // a keyboard.
+    final fadeExtent = dockBottom + _composerHeight + 44;
+    final fadeEnd =
+        math.min(
+          fadeExtent,
+          math.max(media.viewPadding.bottom, 12.0) + _composerHeight + 44,
+        ) /
+        fadeExtent;
     final bottomInset = dockBottom + _composerHeight + 28;
     _followInsets(bottomInset);
     final chat = _chat;
@@ -539,34 +592,29 @@ class _AssistantViewState extends State<AssistantView> {
               left: 0,
               right: 0,
               top: 0,
-              child: FluidEntrance(
-                order: 0,
-                child: _SizeReporter(
-                  onHeight: (height) {
-                    final extent = height - media.padding.top;
-                    if ((extent - _headerHeight).abs() < .5) return;
-                    setState(() => _headerHeight = extent);
-                  },
-                  child: Obx(
-                    () => ChatHeader(
-                      title:
-                          _service.status.value?.name ??
-                          AssistantStatus.defaultName,
-                      subtitle: chat == null
-                          ? null
-                          : _quotaLine(_service.status.value),
-                      onClose: _close,
-                      onMore: chat == null ? null : _openMemory,
-                    ),
-                  ),
-                ),
+              child: SizeReporter(
+                onHeight: (height) {
+                  final extent = height - media.padding.top;
+                  if ((extent - _headerHeight).abs() < .5) return;
+                  setState(() => _headerHeight = extent);
+                },
+                child: chat == null
+                    ? ChatHeader(title: _name, onClose: _close)
+                    : Obx(
+                        () => ChatHeader(
+                          title: _name,
+                          subtitle: _statusLine(),
+                          onClose: _close,
+                          onMore: _openMemory,
+                        ),
+                      ),
               ),
             ),
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              height: dockBottom + _composerHeight + 44,
+              height: fadeExtent,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -578,7 +626,7 @@ class _AssistantViewState extends State<AssistantView> {
                         colors.canvas.withValues(alpha: .9),
                         colors.canvas,
                       ],
-                      stops: const [0, .6, 1],
+                      stops: [0, .6 * fadeEnd, fadeEnd],
                     ),
                   ),
                 ),
@@ -591,18 +639,21 @@ class _AssistantViewState extends State<AssistantView> {
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: FluidEntrance(
-                  order: 2,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(child: ChatToastHost(key: _toastKey)),
-                          if (chat != null)
-                            Center(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FluidEntrance(
+                          order: 2,
+                          child: Center(child: ChatToastHost(key: _toastKey)),
+                        ),
+                        if (chat != null)
+                          FluidEntrance.glass(
+                            order: 2,
+                            child: Center(
                               child: ValueListenableBuilder<bool>(
                                 valueListenable: _hasBelow,
                                 builder: (context, below, _) => Obx(
@@ -618,7 +669,10 @@ class _AssistantViewState extends State<AssistantView> {
                                 ),
                               ),
                             ),
-                          _SizeReporter(
+                          ),
+                        FluidEntrance(
+                          order: 2,
+                          child: SizeReporter(
                             onHeight: (height) {
                               if ((height - _composerHeight).abs() < .5) return;
                               setState(() => _composerHeight = height);
@@ -627,8 +681,8 @@ class _AssistantViewState extends State<AssistantView> {
                                 ? _SignInButton(onPressed: _signIn)
                                 : _composer(chat),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -653,21 +707,31 @@ class _AssistantViewState extends State<AssistantView> {
           quota != null &&
           quota.exhausted &&
           (resetsAt == null || resetsAt.isAfter(DateTime.now()));
-      return ListenableBuilder(
-        listenable: active ?? _never,
-        builder: (context, _) => ChatComposer(
-          controller: chat.composer,
-          focusNode: _focus,
-          onSend: _send,
-          onStop: chat.stop,
-          working: active?.running ?? false,
-          stopping: active?.stopRequested ?? false,
-          placeholder: waiting
-              ? '${DailyLimitCard.refillAt(resetsAt)} 다시 물어볼 수 있어요'
-              : ChatComposer.defaultPlaceholder,
-          hints: empty && !waiting ? ChatComposer.exampleHints : const [],
-          maxChars: maxChars,
-        ),
+      final hints = _service.canAskAboutDuties
+          ? ChatComposer.dutyHints
+          : ChatComposer.exampleHints;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListenableBuilder(
+            listenable: active ?? _never,
+            builder: (context, _) => ChatComposer(
+              controller: chat.composer,
+              focusNode: _focus,
+              onSend: _send,
+              onStop: chat.stop,
+              working: active?.running ?? false,
+              stopping: active?.stopRequested ?? false,
+              placeholder: waiting
+                  ? '${DailyLimitCard.refillAt(resetsAt)} 다시 물어볼 수 있어요'
+                  : ChatComposer.defaultPlaceholder,
+              hints: empty && !waiting ? hints : const [],
+              maxChars: maxChars,
+            ),
+          ),
+          const _MayBeWrong(),
+        ],
       );
     });
   }
@@ -736,6 +800,7 @@ class _AssistantViewState extends State<AssistantView> {
       (bottom) => Obx(
         () => ChatWelcome(
           suggestions: _service.status.value?.suggestions ?? const [],
+          countsDuties: _service.canAskAboutDuties,
           onAsk: _send,
           origin: _origin,
           notice: history == HistoryState.failed
@@ -912,6 +977,28 @@ class _TurnItem extends StatelessWidget {
   }
 }
 
+/// What to keep in mind about every answer.
+class _MayBeWrong extends StatelessWidget {
+  const _MayBeWrong();
+
+  static const _text = 'AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요';
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 7, 12, 0),
+    child: Text(
+      AppUtils.keepWords(_text),
+      semanticsLabel: _text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 11,
+        height: 1.4,
+        color: AssistantColors.of(context).muted,
+      ),
+    ),
+  );
+}
+
 /// Earlier turns being read, or a way to read them again.
 class _OlderStatus extends StatelessWidget {
   const _OlderStatus({required this.state, required this.onRetry});
@@ -926,14 +1013,8 @@ class _OlderStatus extends StatelessWidget {
       HistoryState.loading => const Padding(
         key: ValueKey('loading'),
         padding: EdgeInsets.only(bottom: 20),
-        // Room for the ring turning just outside the orb.
         child: Center(
-          child: SizedBox.square(
-            dimension: 32,
-            child: Center(
-              child: AssistantOrb(size: 22, motion: OrbMotion.thinking),
-            ),
-          ),
+          child: AssistantFace(size: 32, motion: FaceMotion.thinking),
         ),
       ),
       HistoryState.failed => Padding(
@@ -954,10 +1035,8 @@ class _OlderStatus extends StatelessWidget {
       ),
       _ => const SizedBox(key: ValueKey('idle'), width: double.infinity),
     };
-    return AnimatedSize(
-      duration: AssistantMotion.reduced(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
+    return AppAnimatedSize(
+      duration: const Duration(milliseconds: 260),
       curve: AssistantMotion.arrive,
       alignment: Alignment.bottomCenter,
       child: child,
@@ -1006,7 +1085,7 @@ class _HistoryLoadingState extends State<_HistoryLoading> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AssistantOrb(size: 36, motion: OrbMotion.thinking),
+              const AssistantFace(size: 52, motion: FaceMotion.thinking),
               const SizedBox(height: 14),
               Text(
                 '대화를 불러오고 있어요',
@@ -1187,42 +1266,5 @@ class _PresenceState extends State<_Presence>
       },
       child: widget.child,
     );
-  }
-}
-
-/// Tells its height once laid out, when it changes.
-class _SizeReporter extends SingleChildRenderObjectWidget {
-  const _SizeReporter({required this.onHeight, required super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSizeReporter(onHeight);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderSizeReporter renderObject,
-  ) {
-    renderObject.onHeight = onHeight;
-  }
-}
-
-class _RenderSizeReporter extends RenderProxyBox {
-  _RenderSizeReporter(this.onHeight);
-
-  ValueChanged<double> onHeight;
-  double? _reported;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (_reported == height) return;
-    _reported = height;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (attached) onHeight(height);
-    });
   }
 }

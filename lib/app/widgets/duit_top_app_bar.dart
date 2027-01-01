@@ -14,6 +14,12 @@ class DuitTopAppBar extends StatelessWidget {
   final VoidCallback onMenuTap;
   final bool actionsOnly;
 
+  /// The place within the app, after its name.
+  final String? section;
+
+  /// Something to tell between the name and the buttons.
+  final Widget? middle;
+
   const DuitTopAppBar({
     super.key,
     required this.showNotifications,
@@ -21,6 +27,8 @@ class DuitTopAppBar extends StatelessWidget {
     required this.onNotificationsTap,
     required this.onMenuTap,
     this.actionsOnly = false,
+    this.section,
+    this.middle,
   });
 
   @override
@@ -43,29 +51,59 @@ class DuitTopAppBar extends StatelessWidget {
     if (actionsOnly) return actions;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: [
-          Image.asset(Assets.icons.logo.path, width: 16, height: 16),
-          const SizedBox(width: 7),
-          // As large as the bar has room for.
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.8,
-            child: Text(
-              '듀잇',
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                height: 1.60,
+      child: SizedBox(
+        height: DuitAppBarActions.extent,
+        child: NavigationToolbar(
+          middleSpacing: 10,
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(Assets.icons.logo.path, width: 16, height: 16),
+              const SizedBox(width: 7),
+              // As large as the bar has room for.
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.8,
+                child: _name(context),
               ),
+            ],
+          ),
+          // In the middle of the screen, as far as the name lets it.
+          middle: AnimatedSwitcher(
+            duration: DuoMotion.durationOf(context) ~/ 2,
+            child: KeyedSubtree(
+              key: ValueKey(middle == null),
+              child: middle ?? const SizedBox.shrink(),
             ),
           ),
-          const Spacer(),
-          if (DuoLayoutData.of(context).verticalBarEdge == null) actions,
-        ],
+          trailing: DuoLayoutData.of(context).verticalBarEdge == null
+              ? actions
+              : null,
+        ),
       ),
     );
   }
+
+  Widget _name(BuildContext context) => Text.rich(
+    TextSpan(
+      text: '듀잇',
+      children: [
+        if (section case final section?)
+          TextSpan(
+            text: ' $section',
+            style: TextStyle(
+              color: context.colors.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+      ],
+    ),
+    style: TextStyle(
+      color: context.colors.text,
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      height: 1.60,
+    ),
+  );
 
   Widget _button(
     String label,

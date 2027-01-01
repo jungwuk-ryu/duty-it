@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_memory_controller.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_confirm.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
@@ -14,6 +15,7 @@ import 'package:duty_it/app/modules/assistant/widgets/utf16_limit.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,6 +40,9 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
   final _toastKey = GlobalKey<ChatToastHostState>();
   StreamSubscription<MemoryNotice>? _notices;
   Worker? _accountWorker;
+
+  /// The server is about to forget the conversation.
+  bool _isForgetting = false;
 
   @override
   void initState() {
@@ -89,6 +94,49 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
     if (clear && mounted) unawaited(_memory.clearAll());
   }
 
+  Future<void> _setDutyAccess(bool isAllowed) async {
+    final isTaken = await _service.setDutyAccess(isAllowed);
+    if (!mounted) return;
+    _toastKey.currentState?.show(
+      !isTaken
+          ? '근무표 읽기를 바꾸지 못했어요. 다시 시도해 주세요.'
+          : isAllowed
+          ? '이제 근무표를 읽고 답해요'
+          : '이제 근무표를 읽지 않아요',
+      done: isTaken,
+    );
+  }
+
+  Future<void> _forgetConversation() async {
+    final chat = _service.chat;
+    if (chat == null) return;
+    if (chat.isEmpty && chat.historyState.value == HistoryState.ready) {
+      _toastKey.currentState?.show('아직 나눈 대화가 없어요');
+      return;
+    }
+    final isSure = await showAssistantConfirm(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: '대화를 모두 지울까요?',
+      message: '지운 대화는 되돌릴 수 없어요. 기억은 그대로 남아요.',
+      confirmLabel: '모두 지우기',
+    );
+    if (!isSure || !mounted) return;
+    setState(() => _isForgetting = true);
+    final outcome = await chat.clear();
+    if (!mounted) return;
+    setState(() => _isForgetting = false);
+    switch (outcome) {
+      case ClearOutcome.cleared:
+        // The empty chat below says so.
+        unawaited(Navigator.of(context).maybePop());
+      case ClearOutcome.busy:
+        _toastKey.currentState?.show('답을 쓰는 중이에요. 답이 끝나면 지울 수 있어요.');
+      case ClearOutcome.failed:
+        _toastKey.currentState?.show('대화를 지우지 못했어요. 다시 시도해 주세요.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -106,9 +154,30 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
             ),
             Arrive(
               delay: const Duration(milliseconds: 300),
-              child: _UseCard(memory: _memory),
+              child: _UseCard(
+                memory: _memory,
+                service: _service,
+                onDutyAccess: _setDutyAccess,
+              ),
             ),
             _MemoryList(memory: _memory, onClearAll: _confirmClear),
+            // Servers that can read a roster can forget a conversation, too.
+            Obx(
+              () => _service.status.value?.dutyAccess == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: SettingsGroup(
+                        title: '대화',
+                        children: [
+                          _ForgetTile(
+                            isBusy: _isForgetting,
+                            onTap: _forgetConversation,
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
             const SizedBox(height: 16),
             const Arrive(
               delay: Duration(milliseconds: 560),
@@ -131,7 +200,7 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
   }
 }
 
-/// The assistant's orb, and what this page is for.
+/// The assistant's face, and what this page is for.
 class _Intro extends StatelessWidget {
   const _Intro();
 
@@ -143,7 +212,7 @@ class _Intro extends StatelessWidget {
         const SizedBox(
           width: 72,
           height: 72,
-          child: Center(child: _RestingOrb()),
+          child: Center(child: _RestingFace()),
         ),
         const SizedBox(height: 14),
         Arrive(
@@ -151,7 +220,7 @@ class _Intro extends StatelessWidget {
           child: Semantics(
             header: true,
             child: Text(
-              '듀잇 AI가 기억하는 것',
+              '콩이가 기억하는 것',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 24,
@@ -187,16 +256,16 @@ class _Intro extends StatelessWidget {
   }
 }
 
-/// The orb breathes for a few seconds after the page opens, then rests,
+/// The face moves for a few seconds after the page opens, then rests,
 /// so the page draws nothing while it is read.
-class _RestingOrb extends StatefulWidget {
-  const _RestingOrb();
+class _RestingFace extends StatefulWidget {
+  const _RestingFace();
 
   @override
-  State<_RestingOrb> createState() => _RestingOrbState();
+  State<_RestingFace> createState() => _RestingFaceState();
 }
 
-class _RestingOrbState extends State<_RestingOrb> {
+class _RestingFaceState extends State<_RestingFace> {
   bool _moving = true;
   Timer? _rest;
 
@@ -217,7 +286,7 @@ class _RestingOrbState extends State<_RestingOrb> {
   @override
   Widget build(BuildContext context) => TickerMode(
     enabled: _moving,
-    child: AssistantOrb(size: 56, halo: _moving, breath: 1.06),
+    child: AssistantFace(size: 64, halo: _moving),
   );
 }
 
@@ -244,10 +313,8 @@ class _QuotaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quota = this.quota;
-    return AnimatedSize(
-      duration: AssistantMotion.reduced(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 320),
+    return AppAnimatedSize(
+      duration: const Duration(milliseconds: 320),
       curve: AssistantMotion.arrive,
       alignment: Alignment.topCenter,
       child: quota == null
@@ -341,11 +408,11 @@ class _QuotaCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // Not to how many: there are fewer on the day of joining.
                 Text(
                   AppUtils.keepWords(
-                    quota.exhausted
-                        ? '오늘 질문을 모두 썼어요. $refill 다시 ${quota.limit}번으로 채워져요.'
-                        : '$refill 다시 ${quota.limit}번으로 채워져요.',
+                    '${quota.exhausted ? '오늘 질문을 모두 썼어요. ' : ''}'
+                    '$refill 다시 채워져요.',
                   ),
                   style: TextStyle(
                     fontSize: 12,
@@ -362,12 +429,18 @@ class _QuotaCard extends StatelessWidget {
   }
 }
 
-/// Whether the assistant uses what it remembers, with a note while it does
-/// not.
+/// What the assistant may use for its answers: what it remembers, with a note
+/// while it does not, and the roster.
 class _UseCard extends StatelessWidget {
-  const _UseCard({required this.memory});
+  const _UseCard({
+    required this.memory,
+    required this.service,
+    required this.onDutyAccess,
+  });
 
   final AssistantMemoryController memory;
+  final AssistantService service;
+  final Future<void> Function(bool isAllowed) onDutyAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -375,20 +448,34 @@ class _UseCard extends StatelessWidget {
       final on = memory.enabled.value;
       final ready = memory.load.value == MemoryLoad.ready;
       final kept = memory.shown.isNotEmpty;
+      final readsDuties = service.status.value?.dutyAccess ?? false;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SettingsCard(
-            child: SettingsToggleTile(
-              icon: Icons.psychology_outlined,
-              title: '기억 사용',
-              subtitle: on
-                  ? '대화에서 알게 된 내용을 기억해 답에 써요'
-                  : '새로 기억하지 않고, 있는 기억도 답에 쓰지 않아요',
-              checked: on,
-              enabled: ready,
-              onToggle: () => memory.setEnabled(!memory.enabled.value),
-            ),
+          SettingsGroup(
+            children: [
+              SettingsToggleTile(
+                icon: Icons.psychology_outlined,
+                title: '기억 사용',
+                subtitle: on
+                    ? '대화에서 알게 된 내용을 기억해 답에 써요'
+                    : '새로 기억하지 않고, 있는 기억도 답에 쓰지 않아요',
+                checked: on,
+                enabled: ready,
+                onToggle: () => memory.setEnabled(!memory.enabled.value),
+              ),
+              // One can always take the leave back, whoever one is by now.
+              if (readsDuties || service.canAskAboutDuties)
+                SettingsToggleTile(
+                  icon: Icons.calendar_month_outlined,
+                  title: '근무표 읽기',
+                  subtitle: readsDuties
+                      ? '내 근무 종류와 시간만 읽어요. 친구 근무와 일지, 급여는 보내지 않아요'
+                      : '근무에 대해 물으면, 읽어도 되는지 먼저 물어봐요',
+                  checked: readsDuties,
+                  onToggle: () => onDutyAccess(!readsDuties),
+                ),
+            ],
           ),
           _Reveal(
             open: ready && !on,
@@ -421,6 +508,32 @@ class _UseCard extends StatelessWidget {
       );
     });
   }
+}
+
+/// Has the conversation forgotten.
+class _ForgetTile extends StatelessWidget {
+  const _ForgetTile({required this.isBusy, required this.onTap});
+
+  final bool isBusy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SettingsTile(
+    icon: Icons.delete_outline_rounded,
+    title: '대화 지우기',
+    subtitle: '기억과 설정은 그대로 남아요',
+    enabled: !isBusy,
+    onTap: onTap,
+    trailing: isBusy
+        ? SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AssistantColors.of(context).icon,
+            ),
+          )
+        : null,
+  );
 }
 
 /// A short note in a tinted box.
@@ -464,43 +577,52 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// That memories are the user's alone.
+/// Who gets to see the memories, and who the questions.
 class _PrivacyNote extends StatelessWidget {
   const _PrivacyNote();
 
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
+    Widget note(IconData icon, String text) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 18, color: colors.secondary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            AppUtils.keepWords(text),
+            semanticsLabel: text,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: colors.secondary,
+            ),
+          ),
+        ),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: colors.infoSurface,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        spacing: 12,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(
-              Icons.lock_outline_rounded,
-              size: 18,
-              color: colors.secondary,
-            ),
+          note(
+            Icons.lock_outline_rounded,
+            '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 콩이도 다른 '
+            '사용자의 기억에는 접근할 수 없어요.',
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              AppUtils.keepWords(
-                '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 듀잇 AI도 다른 '
-                '사용자의 기억에는 접근할 수 없어요.',
-              ),
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.6,
-                color: colors.secondary,
-              ),
-            ),
+          note(
+            Icons.shield_outlined,
+            '질문은 듀잇 서버를 거쳐 외부 AI 회사로 가고, 거기서 답을 만들어요. '
+            '환자의 이름과 호수, 번호로 보이는 말은 보내기 전에 이 폰에서 가려요.',
           ),
         ],
       ),
@@ -876,8 +998,8 @@ class _MemoryRow extends StatelessWidget {
             ),
           );
 
-    Widget row = AnimatedSize(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
+    Widget row = AppAnimatedSize(
+      duration: const Duration(milliseconds: 260),
       curve: AssistantMotion.arrive,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(

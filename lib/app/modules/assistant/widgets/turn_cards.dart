@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/plus/plus_now.dart';
+import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -133,7 +138,8 @@ class CardButton extends StatelessWidget {
 enum CardButtonTone { neutral, accent, strong }
 
 /// A question the assistant asks before changing something, such as before
-/// removing bookmarks, with the buttons that answer it.
+/// removing bookmarks, or before it goes on with its answer, with the
+/// buttons that reply to it.
 class ConfirmCard extends StatelessWidget {
   const ConfirmCard({
     super.key,
@@ -150,19 +156,32 @@ class ConfirmCard extends StatelessWidget {
 
   static const _kept = 'kept';
 
+  void _reply(ConfirmAction action) => unawaited(
+    part.holdsAnswer
+        ? chat.settle(turn, slot, action)
+        : chat.runAction(action.actionId),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
+    final holds = part.holdsAnswer;
     return AssistantCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            child: Text(
-              part.text,
-              style: TextStyle(fontSize: 15, height: 1.6, color: colors.text),
-            ),
+            child: holds
+                ? _Asked(part.text)
+                : Text(
+                    part.text,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.6,
+                      color: colors.text,
+                    ),
+                  ),
           ),
           Container(height: 1, color: colors.hairline),
           Padding(
@@ -172,15 +191,22 @@ class ConfirmCard extends StatelessWidget {
                 for (final action in part.actions)
                   chat.actions[action.actionId],
               ];
+              final declining = switch (part.cancel) {
+                final cancel? => chat.actions[cancel.actionId],
+                null => null,
+              };
               final done = states.indexWhere(
                 (state) => state?.status == ActionStatus.done,
               );
-              final running = states.any(
-                (state) => state?.status == ActionStatus.running,
-              );
-              final failed = states.whereType<ActionState>().where(
-                (state) => state.status == ActionStatus.failed,
-              );
+              final running = [
+                ...states,
+                declining,
+              ].any((state) => state?.status == ActionStatus.running);
+              final failed = [...states, declining]
+                  .whereType<ActionState>()
+                  .where((state) => state.status == ActionStatus.failed);
+              // The server takes a reply once the answer has come that far.
+              final canReply = !running && (!holds || turn.waiting);
               Widget body;
               if (done >= 0) {
                 body = _Settled(
@@ -219,22 +245,31 @@ class ConfirmCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: CardButton(
-                            label: '취소',
-                            onPressed: running
-                                ? null
-                                : () {
-                                    turn.partState[slot] = _kept;
-                                    chat.actions.refresh();
-                                  },
-                          ),
+                          child: switch (part.cancel) {
+                            final cancel? => CardButton(
+                              label: cancel.label,
+                              busy: declining?.status == ActionStatus.running,
+                              onPressed: canReply ? () => _reply(cancel) : null,
+                            ),
+                            null => CardButton(
+                              label: '취소',
+                              onPressed: canReply
+                                  ? () {
+                                      turn.partState[slot] = _kept;
+                                      chat.actions.refresh();
+                                    }
+                                  : null,
+                            ),
+                          },
                         ),
                         for (final (index, action) in part.actions.indexed) ...[
                           const SizedBox(width: 8),
                           Expanded(
                             child: CardButton(
                               label:
-                                  states[index]?.status == ActionStatus.running
+                                  states[index]?.status ==
+                                          ActionStatus.running &&
+                                      !holds
                                   ? '${action.label} 중'
                                   : action.label,
                               tone:
@@ -244,11 +279,7 @@ class ConfirmCard extends StatelessWidget {
                                   : CardButtonTone.neutral,
                               busy:
                                   states[index]?.status == ActionStatus.running,
-                              onPressed: running
-                                  ? null
-                                  : () => unawaited(
-                                      chat.runAction(action.actionId),
-                                    ),
+                              onPressed: canReply ? () => _reply(action) : null,
                             ),
                           ),
                         ],
@@ -276,6 +307,48 @@ class ConfirmCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What the assistant asks before it goes on, over what that means.
+class _Asked extends StatelessWidget {
+  const _Asked(this.text);
+
+  /// The question, and what there is to know about it from the second line.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AssistantColors.of(context);
+    final [question, ...rest] = text.trim().split('\n');
+    final note = rest.join('\n').trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppUtils.keepWords(question),
+          semanticsLabel: question,
+          style: TextStyle(
+            fontSize: 16,
+            height: 1.45,
+            fontWeight: FontWeight.w700,
+            color: colors.text,
+          ),
+        ),
+        if (note.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            AppUtils.keepWords(note),
+            semanticsLabel: note,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.55,
+              color: colors.secondary,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -368,15 +441,12 @@ class TurnErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (error.isDailyLimit) {
-      return DailyLimitCard(
-        message: error.message,
-        onOpenTab: handlers.openTab,
-      );
+      return DailyLimitCard(turn: turn, handlers: handlers);
     }
     final accepted = turn.turnId != null;
     final (title, button, action) = switch (error.code) {
       TurnError.signedOut => ('로그인이 풀렸어요', '다시 로그인', handlers.signIn),
-      TurnError.unsupported => ('지금은 AI 비서를 쓸 수 없어요', null, null),
+      TurnError.unsupported => ('지금은 콩이에게 물어볼 수 없어요', null, null),
       TurnError.network => (
         accepted ? '답을 다 받지 못했어요' : '연결이 불안정해요',
         accepted ? '이어 받기' : '다시 시도',
@@ -496,7 +566,7 @@ class _SnoozeCardState extends State<SnoozeCard> {
       ),
       child: Column(
         children: [
-          const SnoozingOrb(),
+          const AssistantAsleep(),
           const SizedBox(height: 14),
           Semantics(
             liveRegion: true,
@@ -542,15 +612,15 @@ class _SnoozeCardState extends State<SnoozeCard> {
   }
 }
 
-/// A sleepy orb, breathing slowly as z's drift up from it.
-class SnoozingOrb extends StatefulWidget {
-  const SnoozingOrb({super.key});
+/// 콩이 under its blanket, breathing slowly as z's drift up from it.
+class AssistantAsleep extends StatefulWidget {
+  const AssistantAsleep({super.key});
 
   @override
-  State<SnoozingOrb> createState() => _SnoozingOrbState();
+  State<AssistantAsleep> createState() => _AssistantAsleepState();
 }
 
-class _SnoozingOrbState extends State<SnoozingOrb>
+class _AssistantAsleepState extends State<AssistantAsleep>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock = AnimationController(
     vsync: this,
@@ -577,13 +647,13 @@ class _SnoozingOrbState extends State<SnoozingOrb>
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
     const zs = [
-      (48.0, 4.0, 13.0, 0.0),
-      (56.0, -4.0, 11.0, 1.1),
-      (44.0, -8.0, 10.0, 2.2),
+      (52.0, 4.0, 13.0, 0.0),
+      (60.0, -4.0, 11.0, 1.1),
+      (48.0, -8.0, 10.0, 2.2),
     ];
     return ExcludeSemantics(
       child: SizedBox(
-        width: 64,
+        width: 120,
         height: 64,
         child: AnimatedBuilder(
           animation: _clock,
@@ -593,49 +663,19 @@ class _SnoozingOrbState extends State<SnoozingOrb>
             return Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Transform.translate(
-                      offset: Offset(0, 2 * breath),
-                      child: Transform(
-                        alignment: Alignment.bottomCenter,
-                        transform: Matrix4.diagonal3Values(
-                          1 + .04 * breath,
-                          1 - .03 * breath,
-                          1,
-                        ),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              center: const Alignment(-.28, -.4),
-                              radius: .95,
-                              colors: colors.dark
-                                  ? const [
-                                      Color(0xFF6B5B59),
-                                      Color(0xFF574745),
-                                      Color(0xFF473836),
-                                      Color(0xFF3B2D2B),
-                                    ]
-                                  : const [
-                                      Color(0xFFFFFFFF),
-                                      Color(0xFFF6ECEB),
-                                      Color(0xFFEBD6D3),
-                                      Color(0xFFDDBDB9),
-                                    ],
-                              stops: const [0, .4, .75, 1],
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x2E784C4C),
-                                blurRadius: 20,
-                                offset: Offset(0, 8),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Transform(
+                    alignment: Alignment.bottomCenter,
+                    transform: Matrix4.diagonal3Values(
+                      1 + .015 * breath,
+                      1 - .035 * breath,
+                      1,
+                    ),
+                    child: const ItemPicture(
+                      DecorItem.kong,
+                      pose: ItemPose.sleep,
+                      unit: 50,
                     ),
                   ),
                 ),
@@ -688,17 +728,14 @@ class _SnoozingOrbState extends State<SnoozingOrb>
   }
 }
 
-/// Today's questions are used up: when they come back, and what still works
-/// meanwhile.
+/// Today's questions are used up: when they come back, how to have more of
+/// them, and what still works meanwhile.
 class DailyLimitCard extends StatefulWidget {
-  const DailyLimitCard({
-    super.key,
-    required this.message,
-    required this.onOpenTab,
-  });
+  const DailyLimitCard({super.key, required this.turn, required this.handlers});
 
-  final String message;
-  final void Function(int tab) onOpenTab;
+  /// The question the day had no room for.
+  final ChatTurn turn;
+  final TurnHandlers handlers;
 
   /// When the day's questions come back, as "자정에" or "9시 30분에".
   static String refillAt(DateTime? resetsAt) {
@@ -734,14 +771,36 @@ class _DailyLimitCardState extends State<DailyLimitCard>
     super.dispose();
   }
 
+  void _askAgain() => widget.handlers.chat.retry(widget.turn);
+
+  Future<void> _seePlus() async {
+    final isThere = await PlusSheet.show(context, goesOn: true);
+    if (!isThere || !mounted) return;
+    final questions = PlusService.current?.mine.value?.plan.dailyQuestions;
+    widget.handlers.toast(
+      '듀잇 플러스를 시작했어요${questions == null ? '' : '. 하루 $questions번 물어봐요'}',
+      done: true,
+    );
+    _askAgain();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
     return Obx(() {
       final quota = AssistantService.current?.status.value?.quota;
       final limit = quota?.limit ?? 30;
-      final used = quota == null ? limit : math.min(quota.used, limit);
-      final when = '${DailyLimitCard.refillAt(quota?.resetsAt)} 다시 채워져요';
+      // What is left counts: long answers can use up a day before its number.
+      final used = limit - (quota?.remaining ?? 0).clamp(0, limit);
+      // Another day has begun, or there is more to a day now.
+      final hasRoom = quota != null && !quota.exhausted;
+      final plus = PlusNow.current;
+      final offered = plus != null && plus.isOffered
+          ? plus.plan.dailyQuestions
+          : 0;
+      final when = hasRoom
+          ? '오늘 ${quota.remaining}번 남았어요'
+          : '${DailyLimitCard.refillAt(quota?.resetsAt)} 다시 채워져요';
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -775,12 +834,14 @@ class _DailyLimitCardState extends State<DailyLimitCard>
                       final p = ((_flip.value - .72) / .28).clamp(0.0, 1.0);
                       final turn = Curves.easeInOutCubic.transform(p);
                       return Transform.rotate(
-                        angle: math.pi * turn,
+                        angle: hasRoom ? 0 : math.pi * turn,
                         child: child,
                       );
                     },
                     child: Icon(
-                      Icons.hourglass_empty_rounded,
+                      hasRoom
+                          ? Icons.chat_bubble_outline_rounded
+                          : Icons.hourglass_empty_rounded,
                       size: 22,
                       color: colors.accent,
                     ),
@@ -792,7 +853,7 @@ class _DailyLimitCardState extends State<DailyLimitCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '오늘 질문을 모두 썼어요',
+                        hasRoom ? '다시 물어볼 수 있어요' : '오늘 질문을 모두 썼어요',
                         style: TextStyle(
                           fontSize: 15,
                           height: 1.45,
@@ -817,34 +878,50 @@ class _DailyLimitCardState extends State<DailyLimitCard>
             const SizedBox(height: 12),
             _QuotaTicks(limit: limit, used: used),
             const SizedBox(height: 12),
-            Text(
-              AppUtils.keepWords(
-                '듀잇 AI는 하루 $limit번까지 물어볼 수 있어요. '
-                '그동안 북마크와 캘린더는 그대로 쓸 수 있어요.',
-              ),
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.6,
-                color: colors.secondary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                PillButton(
-                  label: '북마크 보기',
-                  dense: true,
-                  onPressed: () => widget.onOpenTab(2),
+            if (!hasRoom) ...[
+              Text(
+                AppUtils.keepWords(
+                  '북마크와 캘린더는 지금도 그대로 쓸 수 있어요.'
+                  '${offered > limit ? ' 듀잇 플러스면 하루 $offered번까지 물어볼 수 있어요.' : ''}',
                 ),
-                PillButton(
-                  label: '캘린더 보기',
-                  dense: true,
-                  onPressed: () => widget.onOpenTab(3),
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  color: colors.secondary,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (hasRoom)
+              CardButton(label: '다시 물어보기', onPressed: _askAgain)
+            else if (offered > limit) ...[
+              CardButton(
+                label: '듀잇 플러스 보기 · ${plus!.perMonth}',
+                tone: CardButtonTone.accent,
+                onPressed: () => unawaited(_seePlus()),
+              ),
+              const SizedBox(height: 8),
+              CardButton(
+                label: '내일 물어볼게요',
+                onPressed: () => widget.handlers.chat.takeBack(widget.turn),
+              ),
+            ] else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  PillButton(
+                    label: '북마크 보기',
+                    dense: true,
+                    onPressed: () => widget.handlers.openTab(2),
+                  ),
+                  PillButton(
+                    label: '캘린더 보기',
+                    dense: true,
+                    onPressed: () => widget.handlers.openTab(3),
+                  ),
+                ],
+              ),
           ],
         ),
       );

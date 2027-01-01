@@ -1,21 +1,21 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late GetStorage box;
+  late LocalBox box;
   late List<ThemeMode> applied;
 
-  setUpAll(() => GetStorage.init(AppSettingsService.storageBoxName));
+  setUpAll(() => LocalBox.init(AppSettingsService.storageBoxName));
 
   setUp(() async {
     Get.reset();
     Get.testMode = true;
-    box = GetStorage(AppSettingsService.storageBoxName);
+    box = LocalBox(AppSettingsService.storageBoxName);
     await box.erase();
     applied = [];
   });

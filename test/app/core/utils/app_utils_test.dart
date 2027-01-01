@@ -4,6 +4,14 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('only what is a date is read as one', () {
+    final day = DateTime.utc(2028, 2, 29);
+    expect(AppUtils.parseIsoDate(AppUtils.formatIsoDate(day)), day);
+    for (final text in ['2027-02-29', '2026-13-01', '2026-1-1', '', '내일']) {
+      expect(AppUtils.parseIsoDate(text), isNull, reason: text);
+    }
+  });
+
   test('event countdown changes at midnight in Korea', () {
     final eventDate = DateTime(2026, 9, 27);
 

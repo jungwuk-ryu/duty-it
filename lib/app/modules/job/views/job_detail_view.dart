@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/job_brief.dart';
+import 'package:duty_it/app/modules/candidacy/widgets/posting_candidacy.dart';
 import 'package:duty_it/app/modules/company/widgets/company_wash.dart';
 import 'package:duty_it/app/modules/job/controllers/job_detail_view_controller.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
@@ -22,6 +23,7 @@ import 'package:duty_it/app/modules/job/widgets/detail/job_detail_record.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_requirements.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_section.dart';
 import 'package:duty_it/app/modules/job/widgets/detail/job_detail_terms.dart';
+import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
@@ -220,6 +222,9 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           hasFailed: controller.loadFailed.value || controller.isGone.value,
           onBookmarkTap: _toggleBookmark,
           onOpenPosting: controller.openPostingUrl,
+          question: controller.asksIfApplied.value
+              ? AppliedQuestion(onAnswer: controller.answerIfApplied)
+              : null,
         ),
       ),
     );
@@ -289,6 +294,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
       brief,
       toAsk: asks ? brief.toAsk : [],
       inDoubt: asks ? brief.inDoubt : [],
+      isComplete: isComplete,
     );
     final image = job.attachFileUrlText;
     return [
@@ -335,7 +341,9 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
     JobBrief brief, {
     required List<String> toAsk,
     required List<String> inDoubt,
+    required bool isComplete,
   }) {
+    final takesCandidacy = isComplete && CandidacyBook.current != null;
     final address = job.mapSearchAddress;
     final places = job.workplaces;
     final phone = job.contactTelnoText;
@@ -371,7 +379,8 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           brief.note != null ||
           toAsk.isNotEmpty ||
           inDoubt.isNotEmpty ||
-          phone != null)
+          phone != null ||
+          takesCandidacy)
         JobDetailPart.application: JobDetailApplication(
           application: brief.application,
           isClosed: job.isClosed,
@@ -383,6 +392,7 @@ class _JobDetailViewState extends State<JobDetailView> with SignInRefresh {
           phoneOwner: job.chargerDepartmentText,
           fax: fax,
           onCall: controller.call,
+          candidacy: takesCandidacy ? PostingCandidacy(job) : null,
         ),
     };
   }

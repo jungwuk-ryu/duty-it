@@ -1,18 +1,22 @@
+import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
+import 'package:duty_it/app/modules/start/views/welcome_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/first_start.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
+/// Starts the app over after a sign-out, and where it asks its first question.
+/// Otherwise it starts on its main page: see main.dart.
 class SplashViewController extends GetxController {
-  static const String appInfoBoxName = "appInfo";
   static final List<String> storageBoxNames = List.unmodifiable([
     AppSettingsService.storageBoxName,
     AuthService.storageBoxName,
@@ -20,7 +24,6 @@ class SplashViewController extends GetxController {
     JobFilterService.storageBoxName,
     VolunteerFilterService.storageBoxName,
     HomeViewCache.boxName,
-    appInfoBoxName,
     CalendarService.registeredEventsBoxName,
     EventTypeCatalogService.storageBoxName,
   ]);
@@ -30,17 +33,19 @@ class SplashViewController extends GetxController {
     super.onReady();
     final arguments = Get.arguments;
 
-    var results = await Future.wait([
-      PackageInfo.fromPlatform(),
-      ...storageBoxNames.map(GetStorage.init),
-      Future.delayed(Duration(seconds: 1)),
-    ]);
+    await Future.wait(storageBoxNames.map(LocalBox.init));
+    // The app may have been started out of sight long ago. What was changed on
+    // another device since came in without it: see DuitWakeCourier.swift.
+    if (WakeKeeper.isBuiltIn) await LocalBox(DutyRecords.boxName).refresh();
+    final first = FirstStart.current;
+    await first?.look(storageBoxNames);
     if (isClosed) return;
-    PackageInfo packageInfo = results[0];
-    GetStorage appInfoBox = GetStorage(appInfoBoxName);
-    //String? oldVersion = appInfoBox.read('old_version');
-    appInfoBox.write('old_version', packageInfo.version);
 
     Get.offAllNamed(Routes.MAIN, arguments: arguments);
+    // Nobody has a session that ended on their very first page, but if they
+    // did, the main page would tell of it.
+    if (arguments == null && (first?.isAsking.value ?? false)) {
+      WelcomeView.open();
+    }
   }
 }

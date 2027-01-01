@@ -122,12 +122,19 @@ internal data class Schedule(
         const val MAX_ITEMS = 30
 
         fun of(json: JSONObject?): Schedule? {
+            if (json == null || !json.supportedWidgetFormat()) return null
+            val items = json.optJSONArray("items") ?: return null
+            if (items.length() > MAX_ITEMS) return null
+            // A signed-out file must never render old bookmarks.
+            if (items.length() > 0 && (json.has("version") || json.has("isSignedIn")) &&
+                json.opt("isSignedIn") != true
+            ) return null
             return Schedule(
-                savedAt = json?.time("savedAt") ?: return null,
+                savedAt = json.time("savedAt") ?: return null,
                 isSignedIn = json.flag("isSignedIn") ?: false,
                 hasPast = json.flag("hasPast") ?: false,
                 isCut = json.flag("isCut") ?: false,
-                items = json.children("items").mapNotNull(ScheduleItem::of),
+                items = items.objects().mapNotNull(ScheduleItem::of),
             )
         }
     }

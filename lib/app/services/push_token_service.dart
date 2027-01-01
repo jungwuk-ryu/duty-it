@@ -41,10 +41,11 @@ class PushTokenService extends GetxService with WidgetsBindingObserver {
           await api.registerDevice(token) is RequestSuccess,
       unregister: (token) async =>
           await api.unregisterDevice(token) is RequestSuccess,
-      deleteToken: () =>
-          _nativeDeletion ??= messaging.deleteToken().whenComplete(() {
-            _nativeDeletion = null;
-          }),
+      // A missing channel reply must not block all subsequent sign-ins.
+      deleteToken: () => _nativeDeletion ??= messaging
+          .deleteToken()
+          .timeout(const Duration(seconds: 15))
+          .whenComplete(() => _nativeDeletion = null),
     );
   }
 
@@ -73,23 +74,23 @@ class PushTokenService extends GetxService with WidgetsBindingObserver {
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    _authSubscription = authChanges.distinct().listen(_changeAccount);
+    _authSubscription = authChanges.listen((uid) {
+      if (uid != _uid && uid == currentUid()) _sync();
+    }, onError: (Object _) => _sync());
     _tokenSubscription = tokenChanges.listen(
       (token) => _sync(token: token),
       onError: (Object _) => _sync(),
     );
-    _changeAccount(currentUid());
+    _sync();
   }
 
-  void _changeAccount(String? uid) {
-    if (uid != currentUid()) return;
+  void _selectAccount(String? uid) {
     if (uid != _loggingOut) _loggingOut = null;
     if (_uid == uid) return;
     _invalidate();
     _registeredToken = null;
     _attemptedToken = null;
     _uid = uid;
-    _sync();
   }
 
   void _invalidate() {
@@ -105,6 +106,11 @@ class PushTokenService extends GetxService with WidgetsBindingObserver {
       _uid != _loggingOut;
 
   Future<void> _sync({String? token}) async {
+    // An upgraded installation may recover its Firebase session after
+    // startup without replaying an auth event. Resume and token rotation
+    // must both pick up the restored account.
+    if (isClosed) return;
+    _selectAccount(currentUid());
     if (!_active(_revision)) return;
     final revision = ++_revision;
     final uid = _uid;
@@ -141,6 +147,7 @@ class PushTokenService extends GetxService with WidgetsBindingObserver {
   Future<bool> unregisterForLogout() async {
     final uid = currentUid();
     if (uid == null) return true;
+    _selectAccount(uid);
     _loggingOut = uid;
     _invalidate();
     var expired = false;

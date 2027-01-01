@@ -120,7 +120,7 @@ void main() {
 
   Finder bookmarkOf(int companyId, {required bool saved}) => find.descendant(
     of: find.byKey(ValueKey(companyId)),
-    matching: find.byTooltip(saved ? '회사 북마크 해제' : '회사 북마크'),
+    matching: find.byTooltip(saved ? '북마크 해제' : '북마크 저장'),
   );
 
   testWidgets('a guest who signs in from the search sees the account’s '

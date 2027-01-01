@@ -77,7 +77,7 @@ struct DuitScheduleProvider: TimelineProvider {
   }
 
   private func timeline(now: Date) async -> Timeline<DuitScheduleEntry> {
-    guard let file = DuitScheduleFile(json: store.json(.schedule)) else {
+    guard var file = DuitScheduleFile(json: store.json(.schedule)) else {
       // The app reloads the widget when it opens; unlocking does not.
       let entry = unread(at: now)
       let wait: TimeInterval = entry.face == .sealed ? 15 * 60 : 12 * 3600
@@ -91,7 +91,13 @@ struct DuitScheduleProvider: TimelineProvider {
     // Someone with no date of their own sees what happens this week.
     if let runsOut = moments.first(where: { file.dated(now: $0).isEmpty }) {
       events = await DuitWidgetLoader.shared.weekEvents(now: now)
-      changes += events?.changes ?? []
+      // Signing out replaces the schedule while the network request is
+      // pending. Never finish an older timeline with that account's items.
+      guard let current = DuitScheduleFile(json: store.json(.schedule)) else {
+        return Timeline(entries: [unread(at: now)], policy: .after(now.addingTimeInterval(900)))
+      }
+      file = current
+      changes = current.changes + (events?.changes ?? [])
       let morning = DuitWidgetDay.midnight(now, plus: 1).addingTimeInterval(6 * 3600)
       if events?.isFresh(now: now) != true {
         next = now.addingTimeInterval(3600)

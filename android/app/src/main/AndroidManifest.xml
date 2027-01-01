@@ -1,13 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A duty kept in the notification shade is gone after a restart of the phone. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Nearby job postings: the phone's place while the list is open, never in the background. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- The diary opens for the phone's owner alone. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- The home-screen widgets load postings without the app. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -45,6 +47,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/visitEvent/" />
                 <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/events/" />
+                <!-- 친구가 보낸 링크와 QR, 여럿이 친구가 되는 방 -->
+                <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/f/" />
+                <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/r/" />
+                <!-- 병동 초대 -->
+                <data android:scheme="https" android:host="www.dutyit.net" android:pathPrefix="/w/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -59,7 +66,71 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".DataPushReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Where the phone's camera puts the photo of a roster until it is read. -->
+        <provider
+            android:name=".PictureFiles"
+            android:authorities="${applicationId}.pictures"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/picture_files" />
+        </provider>
+
         <!-- Home-screen widgets. Renaming one takes it off every home screen that has it. -->
+        <receiver
+            android:name=".widgets.DuitDutyWidget"
+            android:exported="false"
+            android:label="@string/widget_duty">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DuitDutyWeeksWidget"
+            android:exported="false"
+            android:label="@string/widget_duty_weeks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty_weeks" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DuitDutyMonthWidget"
+            android:exported="false"
+            android:label="@string/widget_duty_month">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty_month" />
+        </receiver>
+        <receiver
+            android:name=".widgets.DuitTogetherWidget"
+            android:exported="false"
+            android:label="@string/widget_together">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_together" />
+        </receiver>
         <receiver
             android:name=".widgets.DuitScheduleWidget"
             android:exported="false"
@@ -87,10 +158,18 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".widgets.DutyNoticeSwiped"
+            android:exported="false" />
+        <receiver
             android:name=".widgets.WidgetAdded"
+            android:exported="false" />
+        <receiver
+            android:name=".widgets.DutyMonthTurned"
             android:exported="false" />
         <service
             android:name=".widgets.WidgetLoadJob"

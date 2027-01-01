@@ -28,10 +28,21 @@ actor DuitWidgetLoader {
       return nil
     }
     parts.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) }
-    guard let url = parts.url, let (data, response) = try? await session.data(from: url),
+    guard let url = parts.url, let (bytes, response) = try? await session.bytes(from: url),
       (response as? HTTPURLResponse)?.statusCode == 200
     else { return nil }
-    return DuitJSON.object(try? JSONSerialization.jsonObject(with: data))
+    // Count the actual response, including chunked and decompressed data.
+    var data = Data()
+    do {
+      for try await byte in bytes {
+        guard data.count < DuitWidgetFormat.maxBytes else {
+          bytes.task.cancel()
+          return nil
+        }
+        data.append(byte)
+      }
+    } catch { return nil }
+    return DuitWidgetFormat.page(data)
   }
 
   // MARK: Events
@@ -58,7 +69,7 @@ actor DuitWidgetLoader {
     let page = await get(
       "/v2/events",
       [
-        ("bookmarked", "false"), ("size", "100"), ("field", "VIEW_COUNT"),
+        ("bookmarked", "false"), ("size", "\(DuitWidgetFormat.pageSize)"), ("field", "VIEW_COUNT"),
         ("statusGroup", "ACTIVE"), ("eventDateFrom", day(now)),
         ("eventDateTo", day(DuitWidgetDay.midnight(now, plus: Self.eventDays))),
       ])
@@ -72,7 +83,6 @@ actor DuitWidgetLoader {
 
   // MARK: Postings
 
-  private static let pageSize = 100
   private static let maxPages = 2
   private static let maxKept = 12
 
@@ -133,7 +143,8 @@ actor DuitWidgetLoader {
     }
     // With nothing new, the widget shows what closes next instead.
     if result.new(since: result.since(seen, conditions).at, now: now).isEmpty {
-      let page = await get("/v1/job-postings", query(conditions, field: "EXPIRES_AT"))
+      guard let page = await get("/v1/job-postings", query(conditions, field: "EXPIRES_AT"))
+      else { return nil }
       result.closing = Array(
         read(page, conditions, now: now)
           .filter { $0.deadline != nil }
@@ -151,9 +162,7 @@ actor DuitWidgetLoader {
     for _ in 0..<Self.maxPages {
       var query = query(conditions, field: "CREATED_AT")
       if let cursor { query.append(("cursor", cursor)) }
-      guard let page = await get("/v1/job-postings", query) else {
-        return cursor == nil ? nil : postings
-      }
+      guard let page = await get("/v1/job-postings", query) else { return nil }
       postings += read(page, conditions, now: now)
       // The list goes by the day a posting went up. One that went up more
       // than a week before [since] cannot be new.
@@ -180,7 +189,7 @@ actor DuitWidgetLoader {
   }
 
   private func query(_ conditions: DuitJobConditions, field: String) -> [(String, String)] {
-    [("bookmarked", "false"), ("size", "\(Self.pageSize)"), ("field", field)]
+    [("bookmarked", "false"), ("size", "\(DuitWidgetFormat.pageSize)"), ("field", field)]
       + DuitRegions.inOrder(conditions.regions).map { ("workRegions", $0) }
   }
 

@@ -3,10 +3,45 @@ import 'package:duty_it/app/core/enums/job_employment_type.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/widgets/filter_condition_chips.dart';
 
 /// The list's conditions in the words of its headline: "예비 간호사를 위한
 /// 수도권 병원 공고".
 abstract final class JobConditionWords {
+  /// What a list is kept to by [filter], but for the shifts: switches above
+  /// it hold those. Under the headline, only what that leaves out.
+  static List<FilterCondition<JobFilter>> conditions(
+    JobFilter filter, {
+    bool isUnderHeadline = false,
+  }) => [
+    if (!isUnderHeadline) ...[
+      if (filter.careerFilters.isNotEmpty)
+        FilterCondition(
+          name: '경력',
+          label: who(filter.careerFilters),
+          without: filter.copyWith(careerFilters: const {}),
+        ),
+      if (filter.workRegions.isNotEmpty)
+        FilterCondition(
+          name: '지역',
+          label: where(filter),
+          without: filter.copyWith(workRegions: const {}),
+        ),
+      if (!_isAny(filter.facilityTypes))
+        FilterCondition(
+          name: '기관',
+          label: what(filter.facilityTypes),
+          without: filter.copyWith(facilityTypes: const {}),
+        ),
+    ],
+    if (contract(filter.employmentTypes) case final contract?)
+      FilterCondition(
+        name: '고용 형태',
+        label: contract,
+        without: filter.copyWith(employmentTypes: const {}),
+      ),
+  ];
+
   /// `간호사`, `예비 간호사`, `예비·신규 간호사`, `1~3년 차 간호사`.
   static String who(Set<JobCareerFilter> careers) {
     final experienced = careers.where((career) => career.isExperienced);
@@ -48,9 +83,7 @@ abstract final class JobConditionWords {
 
   /// `병원·시설`, `요양병원`, `병원·요양병원`.
   static String what(Set<FacilityType> facilities) {
-    if (facilities.isEmpty || facilities.length == FacilityType.values.length) {
-      return '병원·시설';
-    }
+    if (_isAny(facilities)) return '병원·시설';
     if (facilities.length == 1) {
       final only = facilities.single;
       return only == FacilityType.other ? '그 외 기관' : only.displayName;
@@ -66,6 +99,9 @@ abstract final class JobConditionWords {
           },
     ].join('·');
   }
+
+  static bool _isAny(Set<FacilityType> facilities) =>
+      facilities.isEmpty || facilities.length == FacilityType.values.length;
 
   /// The names people know each kind of employer by.
   static String examplesOf(FacilityType type) => switch (type) {

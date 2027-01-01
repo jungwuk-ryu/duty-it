@@ -93,6 +93,33 @@ void main() {
     const listCopy = JobPosting(id: 7, title: '목록');
     const detail = JobPosting(id: 7, title: '상세', jobCont: '본문');
 
+    test('a public detail cannot clear or invert a saved job', () async {
+      final auth = Get.put<AuthService>(_Auth()) as _Auth;
+      final api = Get.put<ApiClient>(_Api()) as _Api;
+      auth.profile.complete(const AppUser(id: 1));
+      final screen = JobDetailViewController()
+        ..jobRx = listCopy.copyWith(isBookmarked: true).obs;
+      final jobs = JobViewController();
+      final load = screen.loadJobDetail();
+      api.details.single.complete(RequestSuccess(detail, guestFallback: true));
+      await load;
+      expect(screen.job.title, '상세');
+      expect(screen.job.isBookmarked, isTrue);
+      await jobs.onBookmarkButtonClick(screen.jobRx);
+      expect(api.calls, isEmpty);
+      final refresh = screen.loadJobDetail();
+      api.details.last.complete(
+        RequestSuccess(detail.copyWith(isBookmarked: true)),
+      );
+      await refresh;
+      final toggle = jobs.onBookmarkButtonClick(screen.jobRx);
+      await pumpEventQueue();
+      expect(api.calls, [7]);
+      api.responses.single.complete(RequestSuccess(false));
+      await toggle;
+      expect(screen.job.isBookmarked, isFalse);
+    });
+
     test('keeps the newer bookmark over a stale detail response', () async {
       final auth = Get.put<AuthService>(_Auth()) as _Auth;
       final api = Get.put<ApiClient>(_Api()) as _Api;

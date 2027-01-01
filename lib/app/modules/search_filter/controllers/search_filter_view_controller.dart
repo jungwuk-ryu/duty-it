@@ -1,112 +1,162 @@
+import 'package:duty_it/app/core/models/day_span.dart';
 import 'package:duty_it/app/core/models/event_type_info.dart';
 import 'package:duty_it/app/core/models/host.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
-import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
+import 'package:duty_it/app/core/utils/live_count.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
+import 'package:duty_it/app/services/search_filter/event_filter_counter.dart';
+import 'package:duty_it/app/services/search_filter/event_list_scope.dart';
+import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
-import 'package:duty_it/app/widgets/duit_modal.dart';
-import 'package:flutter/material.dart';
-
 import 'package:get/get.dart';
 
+/// The events filter being edited, applied only on the apply button.
 class SearchFilterViewController extends GetxController {
+  /// [list] stands in for the route's, for tests.
+  SearchFilterViewController({EventListScope? list, DateTime Function()? now})
+    : _givenList = list,
+      _now = now ?? DateTime.now;
+
+  final EventListScope? _givenList;
+  final DateTime Function() _now;
+
+  /// The list the page opens from.
+  late final EventListScope _list;
+  bool get isBookmarks => _list.isBookmarks;
+
   SearchFilterService get service => Get.find<SearchFilterService>();
-
-  final Rx<SearchFilter> _filterRx = SearchFilter().obs;
-  SearchFilter get _filter => _filterRx.value;
-
-  Host? get selectedHost => _filter.host;
-  set selectedHost(Host? v) => _filterRx(_filter.copyWith(host: v));
-
-  bool get showEnded => _filter.showEnded;
-  set showEnded(bool v) => _filterRx(_filter.copyWith(showEnded: v));
-
-  RecruitmentFilter get recruitment => _filter.recruitment;
-  set recruitment(RecruitmentFilter value) =>
-      _filterRx(_filter.copyWith(recruitment: value));
-
-  DateTime? get eventDateFrom => _filter.eventDateFrom;
-  set eventDateFrom(DateTime? value) =>
-      _filterRx(_filter.copyWith(eventDateFrom: value));
-  DateTime? get eventDateTo => _filter.eventDateTo;
-  set eventDateTo(DateTime? value) =>
-      _filterRx(_filter.copyWith(eventDateTo: value));
-  DateTime? get recruitmentDateFrom => _filter.recruitmentDateFrom;
-  set recruitmentDateFrom(DateTime? value) =>
-      _filterRx(_filter.copyWith(recruitmentDateFrom: value));
-  DateTime? get recruitmentDateTo => _filter.recruitmentDateTo;
-  set recruitmentDateTo(DateTime? value) =>
-      _filterRx(_filter.copyWith(recruitmentDateTo: value));
-
-  bool _ordered(DateTime? from, DateTime? to) =>
-      from == null ||
-      to == null ||
-      !AppUtils.calendarDay(from).isAfter(AppUtils.calendarDay(to));
-
-  bool get canApply =>
-      _ordered(eventDateFrom, eventDateTo) &&
-      (recruitment != RecruitmentFilter.dateRange ||
-          ((recruitmentDateFrom != null || recruitmentDateTo != null) &&
-              _ordered(recruitmentDateFrom, recruitmentDateTo)));
-
   EventTypeCatalogService get _types =>
       EventTypeCatalogService.ensureRegistered();
+
+  /// How many months there are to fill in: a season ahead and the next.
+  static const _monthsAhead = 6;
+
+  /// The day the months are counted from.
+  late final Rx<DateTime> _today = kstToday(now: _now()).obs;
+  DateTime get today => _today.value;
+  List<DateTime> get months => DaySpanMonths.ahead(today, _monthsAhead);
+
+  /// Also holds what does not count yet, such as a period without a day.
+  final Rx<SearchFilter> _draft = const SearchFilter().obs;
+  SearchFilter get draft => _draft.value;
+
+  /// What the list will be kept to.
+  SearchFilter get filter => _offered.settled;
+
+  /// The draft with the types there are to pick from now.
+  SearchFilter get _offered => draft.copyWith(typeCodes: pickedTypes);
+
+  bool get canReset => _offered != const SearchFilter();
+  bool get isAnySet => filter != const SearchFilter();
+
+  Worker? _typesWorker;
 
   @override
   void onInit() {
     super.onInit();
-    _filterRx.value = service.filter;
+    final list = _givenList ?? Get.arguments;
+    _list = list is EventListScope ? list : const EventListScope();
+    _counter = EventFilterCounter(_list);
+    _draft.value = service.filter;
+    ever(_draft, (_) => _recount());
+    _typesWorker = ever(_types.catalogRx, (_) => _recount());
+    _recount();
     // A list over five minutes old is read again while the screen is open.
     _types.refreshIfStale();
   }
+
+  @override
+  void onClose() {
+    _typesWorker?.dispose();
+    _count.stop();
+    super.onClose();
+  }
+
+  late final EventFilterCounter _counter;
+  final _count = LiveCount<EventFilterCount>();
+
+  /// What the conditions leave in the list, or null while nobody can tell.
+  EventFilterCount? get count => _count.value;
+
+  Future<void> _recount() async {
+    // Without a condition there is more than anyone counts.
+    if (!isAnySet) {
+      _count.clear();
+      return;
+    }
+    await _count.restart(
+      (_, isCurrent) => _counter.count(filter, isCurrent: isCurrent),
+    );
+  }
+
+  /// Takes out the condition that leaves nothing to show.
+  void lift(EventFilterPart part) => _draft(part.liftedFrom(draft));
+
+  void _selectEventPeriod(DaySpan period) => _draft(
+    draft.copyWith(eventDateFrom: period.from, eventDateTo: period.to),
+  );
+
+  void toggleMonth(DateTime month) {
+    // The page may have been open since last month.
+    _today.value = kstToday(now: _now());
+    if (!months.contains(month)) return;
+    _selectEventPeriod(draft.eventPeriod.togglingMonth(month, months));
+  }
+
+  set eventDateFrom(DateTime? day) =>
+      _selectEventPeriod((from: day, to: draft.eventDateTo));
+  set eventDateTo(DateTime? day) =>
+      _selectEventPeriod((from: draft.eventDateFrom, to: day));
 
   /// The event types to choose from: the server's list but volunteering,
   /// which has a list of its own. Read in an Obx, it follows the server's
   /// list.
   List<EventTypeInfo> get eventTypes => _types.catalog.feedTypes;
 
-  void onResetSettingsButtonClicked() {
-    _filterRx(SearchFilter());
-  }
-
-  void onApplyButtonClicked() {
-    if (!canApply) return;
-    service.updateFilter(
-      _filter.copyWith(
-        recruitmentDateFrom: _filter.effectiveRecruitmentFrom,
-        recruitmentDateTo: _filter.effectiveRecruitmentTo,
-      ),
-    );
-    AppUtils.back();
-  }
-
-  bool isTypeSelected(String code) => _filter.typeCodes.contains(code);
-
-  void clearSelectedTypes() {
-    _filterRx(_filter.copyWith(typeCodes: <String>{}));
-  }
+  Set<String> get pickedTypes => {
+    for (final type in eventTypes)
+      if (draft.typeCodes.contains(type.code)) type.code,
+  };
 
   void toggleType(String code) {
-    final codes = Set<String>.from(_filter.typeCodes);
-    if (!codes.remove(code)) codes.add(code);
-    _filterRx(_filter.copyWith(typeCodes: codes));
-  }
-
-  /// Whether a type the app offers is chosen.
-  bool hasSelectedTypes() => _filter.typeCodes.any(_types.catalog.contains);
-
-  void showHostSelectionBottomModal() {
-    showDuitBottomSheet(
-      context: Get.context!,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    final codes = draft.typeCodes;
+    _draft(
+      draft.copyWith(
+        typeCodes: codes.contains(code)
+            ? codes.difference({code})
+            : {...codes, code},
       ),
-      builder: (_) => HostSelectionBottomModal(),
     );
   }
 
-  void clearSelectedHost() {
-    selectedHost = null;
+  void selectRecruitment(RecruitmentFilter recruitment) =>
+      _draft(draft.copyWith(recruitment: recruitment));
+
+  set recruitmentDateFrom(DateTime? day) =>
+      _draft(draft.copyWith(recruitmentDateFrom: day));
+  set recruitmentDateTo(DateTime? day) =>
+      _draft(draft.copyWith(recruitmentDateTo: day));
+
+  /// Null for any host.
+  void selectHost(Host? host) => _draft(draft.copyWith(host: host));
+
+  /// Those that ended have closed as well, so showing them takes the ones that
+  /// closed back in.
+  set showEnded(bool value) => _draft(
+    draft.copyWith(
+      showEnded: value,
+      recruitment: value && draft.withoutClosed
+          ? RecruitmentFilter.all
+          : draft.recruitment,
+    ),
+  );
+
+  void reset() => _draft(const SearchFilter());
+
+  void apply() {
+    // Also the types there are not to pick from now, which can come back.
+    service.updateFilter(draft.settled);
+    AppUtils.back(result: true);
   }
 }

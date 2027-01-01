@@ -8,14 +8,51 @@ import Firebase
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    FirebaseApp.configure()
-    DuitSiri.start()
+    if Self.prepareFirebase() { DuitSiri.start() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
+    // While the app is open, it hears of that by itself.
+    guard application.applicationState == .background, let work = DuitWake.work(for: userInfo)
+    else {
+      return super.application(
+        application, didReceiveRemoteNotification: userInfo,
+        fetchCompletionHandler: completionHandler)
+    }
+    Task {
+      await work()
+      completionHandler(.newData)
+    }
+  }
+
+  static func prepareFirebase() -> Bool {
+    // An App Intent may already have started Firebase. Configuring twice
+    // raises an NSException before Flutter can display its retry screen.
+    if FirebaseApp.app() != nil { return true }
+    // With no bundled plist, leave initialization to Flutter's explicit
+    // options. The native account watcher needs a configured app.
+    guard let options = FirebaseOptions.defaultOptions() else { return false }
+    FirebaseApp.configure(options: options)
+    return true
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     DuitWidgetBridge.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitDevice.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitPictures.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitCalendars.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitLock.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitSafe.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitContacts.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitPlus.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitCodeReader.attach(to: engineBridge.applicationRegistrar)
+    DuitWake.attach(to: engineBridge.applicationRegistrar)
   }
 }
 
@@ -26,12 +63,21 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
   private var layoutSink: FlutterEventSink?
   private var lastLayout: NSDictionary?
   private var layoutProbe: DuitLayoutProbe?
+  private var pipChannel: FlutterMethodChannel?
 
   override func viewDidLoad() {
     super.viewDidLoad()
     layoutChannel = FlutterEventChannel(
       name: "com.dutyit.app/layout", binaryMessenger: binaryMessenger)
     layoutChannel?.setStreamHandler(self)
+    pipChannel = FlutterMethodChannel(
+      name: "com.dutyit.app/pip", binaryMessenger: binaryMessenger)
+    pipChannel?.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "keepClear" else { return result(FlutterMethodNotImplemented) }
+      let bar = call.arguments as? [String: Double]
+      self?.keepClear(barHeight: CGFloat(bar?["height"] ?? 0))
+      result(nil)
+    }
     DuitSiriBridge.shared.attach(to: self)
     NotificationCenter.default.addObserver(
       self, selector: #selector(accessibilityAppearanceChanged),
@@ -84,6 +130,12 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
       !view.reservedRegions(kind: .division, options: .includeInactive).isEmpty
   }
 
+  /// Keeps videos that other apps play in picture in picture off the bar at the bottom. The system
+  /// moves them clear of the safe area, which UIKit's own bars are part of and Flutter's are not.
+  private func keepClear(barHeight: CGFloat) {
+    additionalSafeAreaInsets.bottom = barHeight
+  }
+
   private func sendLayout() {
     guard let sink = layoutSink, isViewLoaded else { return }
     var payload: [String: Any] = [
@@ -91,10 +143,12 @@ class DuitFlutterViewController: FlutterViewController, FlutterStreamHandler {
       "reduceTransparency": UIAccessibility.isReduceTransparencyEnabled
     ]
     let margins = view.layoutMargins
+    // Flutter lays its pages out by the safe area without its own bar in it.
     payload["layoutMargins"] = [
       "top": margins.top, "left": margins.left,
-      "bottom": margins.bottom, "right": margins.right
+      "bottom": margins.bottom - additionalSafeAreaInsets.bottom, "right": margins.right
     ]
+    payload["bottomInset"] = view.window?.safeAreaInsets.bottom
     if #available(iOS 27.1, *) {
       let geometryView = layoutProbe ?? view!
       payload["isDuo"] = traitCollection.verticalBarEdge != .unspecified ||

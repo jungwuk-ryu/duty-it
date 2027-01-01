@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/views/assistant_memory_view.dart';
@@ -24,16 +25,44 @@ class _Server implements AssistantBackend {
   final removed = <int>[];
   int cleared = 0;
 
+  /// Null on a server that cannot read a roster.
+  bool? dutyAccess;
+  final accesses = <bool>[];
+  RequestResult<bool> accessResult = RequestSuccess(true);
+
+  int forgotten = 0;
+  Completer<RequestResult<bool>>? forgetting;
+
   @override
   Future<RequestResult<AssistantStatus>> status({
     String? screen,
     String? ref,
   }) async => RequestSuccess(
-    const AssistantStatus(
+    AssistantStatus(
       available: true,
-      quota: AssistantQuota(limit: 30, used: 6, remaining: 24),
+      quota: const AssistantQuota(limit: 30, used: 6, remaining: 24),
+      dutyAccess: dutyAccess,
     ),
   );
+
+  @override
+  Future<RequestResult<bool>> setDutyAccess(bool allowed) async {
+    accesses.add(allowed);
+    return accessResult;
+  }
+
+  @override
+  Future<RequestResult<AssistantHistoryPage>> history({
+    int? before,
+    int size = 20,
+  }) async =>
+      RequestSuccess(const AssistantHistoryPage(items: [], hasMore: false));
+
+  @override
+  Future<RequestResult<bool>> clearHistory() {
+    forgotten++;
+    return (forgetting = Completer()).future;
+  }
 
   @override
   Future<RequestResult<AssistantMemories>> memories() async =>
@@ -78,7 +107,8 @@ AssistantMemory _memory(
   String source = 'AGENT',
   String? content,
 }) {
-  final at = DateTime.now().subtract(const Duration(hours: 1));
+  // The view labels these memories as today, even during the first hour.
+  final at = DateTime.now();
   return AssistantMemory(
     id: id,
     category: category,
@@ -333,6 +363,125 @@ void main() {
     expect(find.byType(AssistantMemoryView), findsNothing);
     expect(find.text('대화'), findsOneWidget);
     expect(server.cleared, 0);
+  });
+
+  group('the roster', () {
+    final title = findText('근무표 읽기');
+
+    testWidgets('is only offered where there is one to read', (tester) async {
+      server
+        ..dutyAccess = false
+        ..reads.add(_page([]));
+      await open(tester);
+      expect(title, findsNothing);
+      expect(findText('기억 사용'), findsOneWidget);
+    });
+
+    testWidgets('is no longer read once the user says so', (tester) async {
+      server
+        ..dutyAccess = true
+        ..reads.add(_page([]));
+      await open(tester);
+      expect(findTextContaining('친구 근무와 일지, 급여는 보내지 않아요'), findsOneWidget);
+
+      server.accessResult = RequestFail(null);
+      await tester.tap(title);
+      await wait(tester, 3);
+      expect(server.accesses, [false]);
+      expect(findTextContaining('바꾸지 못했어요'), findsOneWidget);
+      expect(findTextContaining('친구 근무와 일지, 급여는 보내지 않아요'), findsOneWidget);
+
+      server.accessResult = RequestSuccess(true);
+      await tester.tap(title);
+      await wait(tester, 3);
+      expect(server.accesses, [false, false]);
+      expect(findText('이제 근무표를 읽지 않아요'), findsOneWidget);
+      expect(Get.find<AssistantService>().status.value!.dutyAccess, isFalse);
+    });
+  });
+
+  group('the conversation', () {
+    final row = findText('대화 지우기');
+    late List<ChatSignal> signals;
+
+    /// Opens the page over the chat.
+    Future<AssistantChatController> openOver(WidgetTester tester) async {
+      server
+        ..dutyAccess = false
+        ..reads.add(_page([]));
+      signIn(tester);
+      final chat = Get.find<AssistantService>().chat!;
+      final signalled = chat.signals.listen((signals = []).add);
+      addTearDown(signalled.cancel);
+      await tester.pumpWidget(const GetMaterialApp(home: Text('대화 화면')));
+      unawaited(Get.to<void>(() => const AssistantMemoryView()));
+      await wait(tester);
+      return chat;
+    }
+
+    testWidgets('is cleared after asking, and the chat says so', (
+      tester,
+    ) async {
+      await openOver(tester);
+      await tester.tap(row);
+      await wait(tester, 3);
+      expect(findText('대화를 모두 지울까요?'), findsOneWidget);
+      await tester.tap(find.text('취소'));
+      await wait(tester, 3);
+      expect(server.forgotten, 0);
+
+      await tester.tap(row);
+      await wait(tester, 3);
+      await tester.tap(find.text('모두 지우기'));
+      await wait(tester, 3);
+      expect(server.forgotten, 1);
+      await tester.tap(row, warnIfMissed: false);
+      await wait(tester, 3);
+      expect(findText('대화를 모두 지울까요?'), findsNothing, reason: 'once');
+
+      server.forgetting!.complete(RequestSuccess(true));
+      await wait(tester);
+      expect(find.byType(AssistantMemoryView), findsNothing);
+      expect(signals.whereType<ToastSignal>().map((each) => each.message), [
+        '대화를 지웠어요',
+      ]);
+    });
+
+    testWidgets('stays, with why, when it cannot be cleared', (tester) async {
+      await openOver(tester);
+      for (final (answer, why) in [
+        (
+          RequestFail(const Response(statusCode: 409, bodyString: '{}')),
+          '답을 쓰는 중이에요. 답이 끝나면 지울 수 있어요.',
+        ),
+        (RequestFail(null), '대화를 지우지 못했어요. 다시 시도해 주세요.'),
+      ]) {
+        await tester.tap(row);
+        await wait(tester, 3);
+        await tester.tap(find.text('모두 지우기'));
+        await wait(tester, 3);
+        server.forgetting!.complete(answer);
+        await wait(tester, 3);
+        expect(findText(why), findsOneWidget);
+        expect(find.byType(AssistantMemoryView), findsOneWidget);
+      }
+      expect(signals.whereType<ToastSignal>(), isEmpty);
+    });
+
+    testWidgets('has to be there to be cleared', (tester) async {
+      final chat = await openOver(tester);
+      await chat.ensureLoaded();
+      await tester.tap(row);
+      await wait(tester, 3);
+      expect(findText('아직 나눈 대화가 없어요'), findsOneWidget);
+      expect(findText('대화를 모두 지울까요?'), findsNothing);
+    });
+
+    testWidgets('stays with a server that does not clear it', (tester) async {
+      server.reads.add(_page([]));
+      await open(tester);
+      expect(row, findsNothing);
+    });
   });
 
   testWidgets('with memories off, a note says they are not used', (

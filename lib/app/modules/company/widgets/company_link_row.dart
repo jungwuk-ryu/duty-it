@@ -28,7 +28,7 @@ class CompanyLinkRow extends StatelessWidget {
     final colors = context.colors;
     final hasPage = onTap != null;
     final about = this.about.isEmpty && hasPage
-        ? '회사 정보 · 다른 채용 공고 보기'
+        ? '소개 · 다른 채용 공고 보기'
         : this.about;
     final row = Row(
       children: [
@@ -82,7 +82,7 @@ class CompanyLinkRow extends StatelessWidget {
     if (!hasPage) return row;
     return Semantics(
       button: true,
-      label: '${company.name} 회사 정보 보기',
+      label: '${company.name} 정보 보기',
       excludeSemantics: true,
       onTap: onTap,
       child: Material(

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The moon, cut off where the widget's corner is. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="42dp"
+    android:height="35dp"
+    android:viewportWidth="42"
+    android:viewportHeight="35">
+
+    <path android:pathData="M0.14,35A32,32 0,0 1,42 1.6V13A22,22 0,0 1,20 35Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="22.4"
+                android:centerY="18.56"
+                android:gradientRadius="49.28"
+                android:type="radial">
+                <item android:color="#FFFFFF" android:offset="0" />
+                <item android:color="#D9DEF2" android:offset="0.5" />
+                <item android:color="#A3ACCF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

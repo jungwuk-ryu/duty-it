@@ -1,28 +1,37 @@
-import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/enums/sort_direction.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/host_selection_controller.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
+import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class HostSelectionBottomModal extends StatefulWidget {
-  final void Function(Host host)? onHostSelected;
+  final void Function(Host host) onHostSelected;
   final bool Function(Host host)? isSelected;
-  final SortDirection? sortDirection;
-  final String? field;
 
   const HostSelectionBottomModal({
     super.key,
-    this.onHostSelected,
+    required this.onHostSelected,
     this.isSelected,
-    this.sortDirection,
-    this.field,
   });
+
+  static Future<void> show(
+    BuildContext context, {
+    required void Function(Host host) onHostSelected,
+    bool Function(Host host)? isSelected,
+  }) => ConditionSheet.show(
+    context,
+    (_) => HostSelectionBottomModal(
+      onHostSelected: onHostSelected,
+      isSelected: isSelected,
+    ),
+    floats: false,
+  );
 
   @override
   State<HostSelectionBottomModal> createState() =>
@@ -41,11 +50,7 @@ class _SearchFilterHostSelectionBottomModal
 
     controllerTag = 'host-selection-${identityHashCode(this)}';
     controller = Get.put(
-      HostSelectionController(
-        onHostSelected: widget.onHostSelected,
-        sortDirection: widget.sortDirection,
-        field: widget.field,
-      ),
+      HostSelectionController(onHostSelected: widget.onHostSelected),
       tag: controllerTag,
     );
     editingController = TextEditingController();

@@ -1,11 +1,165 @@
+import 'dart:async';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
+import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
+import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
+import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import '../../../helpers/shown_text.dart';
 
+/// A server that takes buttons and answers them when told to.
+class _Buttons implements AssistantBackend {
+  final pressed = <String>[];
+  late Completer<RequestResult<AssistantActionResult>> _answer;
+
+  void reply(String message, {bool done = true}) {
+    _answer.complete(
+      RequestSuccess(
+        AssistantActionResult(
+          actionId: pressed.last,
+          done: done,
+          message: message,
+          alreadyHandled: false,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<RequestResult<AssistantActionResult>> runAction(String actionId) {
+    pressed.add(actionId);
+    return (_answer = Completer()).future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
 void main() {
+  group('a card that asks', () {
+    late _Buttons server;
+    late AssistantChatController chat;
+
+    setUp(() {
+      Get.testMode = true;
+      server = _Buttons();
+      chat = AssistantChatController(backend: server);
+    });
+
+    Future<ChatTurn> showCard(WidgetTester tester, ConfirmPart part) async {
+      final turn = ChatTurn(clientMessageId: 'c-1', userText: '질문', turnId: 1)
+        ..setPart(0, part);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: ListenableBuilder(
+                listenable: turn,
+                builder: (context, _) => switch (turn.partAt(0)) {
+                  final ConfirmPart part => ConfirmCard(
+                    turn: turn,
+                    slot: 0,
+                    part: part,
+                    chat: chat,
+                  ),
+                  TextPart(:final text) => Text(text),
+                  _ => const SizedBox.shrink(),
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      return turn;
+    }
+
+    CardButton button(WidgetTester tester, String label) =>
+        tester.widget(find.widgetWithText(CardButton, label));
+
+    testWidgets('waits on the reply once the answer has come that far', (
+      tester,
+    ) async {
+      final turn = await showCard(
+        tester,
+        const ConfirmPart(
+          text: '근무표를 읽어도 될까요?\n내 근무 종류와 시간만 읽어요.',
+          actions: [
+            ConfirmAction(label: '읽어도 돼요', actionId: 'yes', style: 'primary'),
+          ],
+          cancel: ConfirmAction(
+            label: '안 할래요',
+            actionId: 'no',
+            style: 'danger',
+          ),
+        ),
+      );
+      expect(findText('근무표를 읽어도 될까요?'), findsOneWidget);
+      expect(findText('내 근무 종류와 시간만 읽어요.'), findsOneWidget);
+      expect(find.text('취소'), findsNothing);
+      expect(button(tester, '읽어도 돼요').onPressed, isNull);
+      expect(button(tester, '안 할래요').onPressed, isNull);
+
+      turn.finish('COMPLETED');
+      await tester.pump();
+      expect(button(tester, '읽어도 돼요').tone, CardButtonTone.accent);
+      expect(button(tester, '안 할래요').tone, CardButtonTone.neutral);
+      await tester.tap(find.text('읽어도 돼요'));
+      await tester.pump();
+      expect(server.pressed, ['yes']);
+      expect(button(tester, '읽어도 돼요').busy, isTrue);
+      expect(button(tester, '안 할래요').onPressed, isNull);
+
+      server.reply('이 버튼은 이미 지났어요', done: false);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('이 버튼은 이미 지났어요'), findsOneWidget);
+      expect(button(tester, '읽어도 돼요').busy, isFalse);
+
+      await tester.tap(find.text('안 할래요'));
+      await tester.pump();
+      expect(server.pressed, ['yes', 'no']);
+      expect(button(tester, '안 할래요').busy, isTrue);
+      expect(find.text('이 버튼은 이미 지났어요'), findsNothing);
+      server.reply('알겠어요. 읽지 않을게요.');
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(ConfirmCard), findsNothing);
+      expect(find.text('알겠어요. 읽지 않을게요.'), findsOneWidget);
+    });
+
+    testWidgets('leaves things as they are after a no of the app\'s own', (
+      tester,
+    ) async {
+      const removal = ConfirmPart(
+        text: '북마크 3개를 지울까요?',
+        actions: [ConfirmAction(label: '지우기', actionId: 'rm', style: 'danger')],
+      );
+      await showCard(tester, removal);
+      await tester.tap(find.text('취소'));
+      await tester.pump();
+      expect(server.pressed, isEmpty);
+      expect(find.text('그대로 둘게요.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await showCard(tester, removal);
+      await tester.tap(find.text('지우기'));
+      await tester.pump();
+      expect(server.pressed, ['rm']);
+      expect(button(tester, '지우기 중').busy, isTrue);
+      server.reply('북마크 3개를 지웠어요');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('북마크 3개를 지웠어요'), findsOneWidget);
+    });
+  });
+
   Future<void> show(WidgetTester tester, String title, String message) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -46,9 +200,9 @@ void main() {
   testWidgets('a message that only repeats the title is left out', (
     tester,
   ) async {
-    await show(tester, '지금은 AI 비서를 쓸 수 없어요', '지금은 AI 비서를 쓸 수 없어요.');
+    await show(tester, '지금은 콩이에게 물어볼 수 없어요', '지금은 콩이에게 물어볼 수 없어요.');
 
-    expect(findTextContaining('AI 비서를 쓸 수 없어요'), findsOneWidget);
+    expect(findTextContaining('콩이에게 물어볼 수 없어요'), findsOneWidget);
   });
 
   testWidgets('its buttons can be pressed by voice, but not while busy', (

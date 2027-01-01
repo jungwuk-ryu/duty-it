@@ -12,10 +12,12 @@ import 'package:duty_it/app/services/event_content_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
+import 'package:duty_it/app/modules/bookmark/bookmark_verification.dart';
 import 'package:duty_it/app/modules/event/widgets/event_actions_menu.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/plans/widgets/event_fit_box.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/detail_page_layout.dart';
 import 'package:duty_it/app/widgets/event_image_backdrop.dart';
@@ -185,7 +187,10 @@ class _EventDetailViewState extends State<_EventDetailContent>
     if (!mounted) return;
     if (result is RequestSuccess<EventDetail>) {
       final detail = result.data;
-      widget.eventRx.value = _bookmarkTouched
+      if (!_bookmarkTouched) {
+        widget.eventRx.needsBookmarkRefresh = result.guestFallback;
+      }
+      widget.eventRx.value = _bookmarkTouched || result.guestFallback
           ? detail.event.copyWith(
               isBookmarked: widget.eventRx.value.isBookmarked,
             )
@@ -213,7 +218,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
   }
 
   Future<void> _toggleBookmark() async {
-    if (_bookmarkBusy) return;
+    if (_bookmarkBusy || !widget.eventRx.canToggleBookmark()) return;
     setState(() => _bookmarkBusy = true);
     try {
       _bookmarkTouched = true;
@@ -339,6 +344,10 @@ class _EventDetailViewState extends State<_EventDetailContent>
                           ),
                         ),
                       ],
+                      EventFitBox(
+                        event,
+                        margin: const EdgeInsets.only(top: 20),
+                      ),
                       const SizedBox(height: 28),
                       Divider(height: 1, color: context.colors.border),
                       const SizedBox(height: 23),

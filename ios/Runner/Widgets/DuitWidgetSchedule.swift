@@ -172,15 +172,21 @@ struct DuitScheduleFile: Sendable {
   }
 
   init?(json: Any?) {
-    guard let object = DuitJSON.object(json), let savedAt = DuitTime.parse(object["savedAt"]) else {
-      return nil
-    }
+    guard let object = DuitJSON.object(json), DuitWidgetFormat.supports(object),
+      let savedAt = DuitTime.parse(object["savedAt"]), let items = object["items"] as? [Any],
+      items.count <= Self.maxItems
+    else { return nil }
+    let signedIn = DuitWidgetFormat.flag(object["isSignedIn"])
+    // A signed-out file must never render old bookmarks.
+    if !items.isEmpty && (object["version"] != nil || object["isSignedIn"] != nil)
+      && signedIn != true
+    { return nil }
     self.init(
       savedAt: savedAt,
-      isSignedIn: DuitJSON.bool(object["isSignedIn"]) ?? false,
+      isSignedIn: signedIn ?? false,
       hasPast: DuitJSON.bool(object["hasPast"]) ?? false,
       isCut: DuitJSON.bool(object["isCut"]) ?? false,
-      items: DuitJSON.list(object["items"]).compactMap { DuitScheduleItem(json: $0) })
+      items: items.compactMap { DuitScheduleItem(json: $0) })
   }
 
   /// Those with a date at [now]: dates to come, then events under way.

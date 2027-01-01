@@ -465,28 +465,36 @@ actor DuitEntityStore {
 /// Sets a bookmark for the signed-in account, from a Siri request or a
 /// button on Siri's cards.
 @available(iOS 17.0, *)
+@MainActor
 enum DuitBookmarks {
+  // Two simultaneous Shortcuts must not both read "off" and then toggle twice.
+  private static var pending = Set<String>()
+
   /// The event as it now is, and whether this changed its bookmark.
   static func setEvent(id: Int, to isBookmarked: Bool) async throws
     -> (event: DuitEvent, changed: Bool)
   {
+    let key = "event:\(id)"
+    guard pending.insert(key).inserted else { throw DuitSiriError.unavailable }
+    defer { pending.remove(key) }
+    let account = DuitAccount.generation
     let server = DuitServer.shared
     // The account's own state, not a copy: the server only toggles.
     guard var record = try await server.event(id: id, access: .required) else {
       throw DuitSiriError.eventNotFound
     }
+    guard account == DuitAccount.generation else { throw DuitSiriError.accountChanged }
     guard record.isBookmarked != isBookmarked else {
       // Siri's copy may be older: a card shows it next.
       await DuitEntityStore.shared.remember([record])
       return (record, false)
     }
-    var state: Bool
+    let state: Bool
     do {
-      state = try await server.toggleEventBookmark(id: record.id)
-      if state != isBookmarked {
-        // Changed elsewhere in the meantime: one more toggle settles it.
-        state = try await server.toggleEventBookmark(id: record.id)
-      }
+      state = try await server.toggleEventBookmark(id: id, account: account)
+      guard account == DuitAccount.generation else { throw DuitSiriError.accountChanged }
+      // A contradictory reply doesn't tell us whether a second POST is safe.
+      guard state == isBookmarked else { throw DuitSiriError.unavailable }
     } catch {
       // The server may have toggled before the answer was lost.
       await DuitEntityStore.shared.forgetEvent(id: id)
@@ -501,20 +509,24 @@ enum DuitBookmarks {
   static func setJobPosting(id: Int, to isBookmarked: Bool) async throws
     -> (jobPosting: DuitJobPosting, changed: Bool)
   {
+    let key = "job:\(id)"
+    guard pending.insert(key).inserted else { throw DuitSiriError.unavailable }
+    defer { pending.remove(key) }
+    let account = DuitAccount.generation
     let server = DuitServer.shared
     guard var record = try await server.jobPosting(id: id, access: .required) else {
       throw DuitSiriError.jobPostingNotFound
     }
+    guard account == DuitAccount.generation else { throw DuitSiriError.accountChanged }
     guard record.isBookmarked != isBookmarked else {
       await DuitEntityStore.shared.remember([record])
       return (record, false)
     }
-    var state: Bool
+    let state: Bool
     do {
-      state = try await server.toggleJobBookmark(id: record.id)
-      if state != isBookmarked {
-        state = try await server.toggleJobBookmark(id: record.id)
-      }
+      state = try await server.toggleJobBookmark(id: id, account: account)
+      guard account == DuitAccount.generation else { throw DuitSiriError.accountChanged }
+      guard state == isBookmarked else { throw DuitSiriError.unavailable }
     } catch {
       await DuitEntityStore.shared.forgetJobPosting(id: id)
       throw error

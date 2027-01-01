@@ -39,6 +39,7 @@ class FakeCalendarService extends CalendarService {
     required DateTime endDate,
     required String id,
     String? description,
+    bool isAllDay = false,
   }) async {
     saves++;
     selectedCalendar = calendarId;

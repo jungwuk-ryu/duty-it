@@ -1,6 +1,7 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -93,15 +94,17 @@ void main() {
       }
     });
 
-    test('over a week is a program, marked on its first day alone', () {
-      CalendarEntry days(String end) => CalendarEntry.forEvent(
-        Event.fromJson({
-          'id': 4,
-          'startAt': '2026-12-01T00:00:00',
-          'endAt': end,
-        }),
-      ).single;
+    CalendarEntry days(String end, {bool isBookmarked = true}) =>
+        CalendarEntry.forEvent(
+          Event.fromJson({
+            'id': 4,
+            'startAt': '2026-12-01T00:00:00',
+            'endAt': end,
+            'isBookmarked': isBookmarked,
+          }),
+        ).single;
 
+    test('over a week is a program, marked on its first day alone', () {
       final week = days('2026-12-07T23:59:00');
       expect(week.isProgram, isFalse);
       expect(week.lastDrawnDay, DateTime.utc(2026, 12, 7));
@@ -112,6 +115,14 @@ void main() {
       expect(program.isOngoingOn(DateTime.utc(2026, 12, 1)), isFalse);
       expect(program.isOngoingOn(DateTime.utc(2026, 12, 5)), isTrue);
       expect(program.isOngoingOn(DateTime.utc(2026, 12, 10)), isFalse);
+    });
+
+    test('over three days is one already where nobody bookmarked it', () {
+      final meeting = days('2026-12-03T18:00:00', isBookmarked: false);
+      expect(meeting.lastDrawnDay, DateTime.utc(2026, 12, 3));
+      final internship = days('2026-12-04T18:00:00', isBookmarked: false);
+      expect(internship.lastDrawnDay, DateTime.utc(2026, 12, 1));
+      expect(internship.isOngoingOn(DateTime.utc(2026, 12, 4)), isTrue);
     });
 
     test('keeps the same key for the same date across loads', () {
@@ -203,11 +214,67 @@ void main() {
 
     test('at set times keeps its end', () {
       final overnight = CalendarEntry.forDeviceEvent(
-        _deviceEvent(DateTime(2026, 12, 12, 22), DateTime(2026, 12, 13)),
+        _deviceEvent(DateTime(2026, 12, 12, 22), DateTime(2026, 12, 13, 1)),
       );
 
-      expect(overnight.endDate, DateTime(2026, 12, 13));
+      expect(overnight.endDate, DateTime(2026, 12, 13, 1));
       expect(overnight.dayCount, 2);
+    });
+
+    test('that is over at midnight is not on the day after', () {
+      final late = CalendarEntry.forDeviceEvent(
+        _deviceEvent(DateTime(2026, 12, 12, 22), DateTime(2026, 12, 13)),
+      );
+      final nothing = CalendarEntry.forDeviceEvent(
+        _deviceEvent(DateTime(2026, 12, 12), DateTime(2026, 12, 12)),
+      );
+
+      expect(late.dayCount, 1);
+      expect(late.isAllDay, isFalse);
+      expect(nothing.dayCount, 1);
+    });
+  });
+
+  group('an appointment in Duit', () {
+    CalendarEntry entry({int nights = 0, int? start, int? end}) =>
+        CalendarEntry.forPlan(
+          'one',
+          Plan(
+            title: '치과',
+            day: DateTime.utc(2026, 12, 24),
+            nights: nights,
+            start: start,
+            end: end,
+          ),
+        );
+
+    test('is one of my own, known before the month has loaded', () {
+      final plan = entry(start: 15 * 60);
+      expect(plan.type.isOwn, isTrue);
+      expect(plan.isKnown, isTrue);
+      expect(plan.planId, 'one');
+      expect(plan.key, contains('one'));
+    });
+
+    test('takes its days, and not the one after', () {
+      expect(entry().isAllDay, isTrue);
+      expect(entry().dayCount, 1);
+      expect(entry(nights: 2).isAllDay, isTrue);
+      expect(entry(nights: 2).endDay, DateTime.utc(2026, 12, 26));
+      // It goes on until nobody said when.
+      final trip = entry(nights: 1, start: 19 * 60);
+      expect(trip.isAllDay, isFalse);
+      expect(trip.endDay, DateTime.utc(2026, 12, 25));
+    });
+
+    test('has the end somebody gave it, and no other', () {
+      final open = entry(start: 19 * 60);
+      expect(open.endDate, open.startDate);
+      final evening = entry(start: 19 * 60, end: 24 * 60);
+      expect(evening.dayCount, 1);
+      final night = entry(start: 22 * 60, end: 25 * 60);
+      expect(night.endDate, DateTime.utc(2026, 12, 25, 1));
+      expect(night.dayCount, 2);
     });
   });
 

@@ -130,7 +130,7 @@ class VolunteerProgram {
         status: VolunteerStatus.fromServerValue(json['status']),
         region: parseWorkRegion(json['region']),
         sigungu: volunteerText(json['sigungu']),
-        place: volunteerText(json['place']),
+        place: volunteerPlace(json['place']),
         recruitStartDate: parseVolunteerDate(json['recruitStartDate']),
         recruitEndDate: parseVolunteerDate(json['recruitEndDate']),
         activityStartDate: parseVolunteerDate(json['activityStartDate']),
@@ -202,6 +202,14 @@ String? volunteerText(Object? value) {
   final trimmed = value.trim();
   return trimmed.isEmpty ? null : trimmed;
 }
+
+/// A place or an address without the label of the portal's map button after it,
+/// "한빛요양원 지도보기". Where there is nothing but the label, "수요처 지도",
+/// there is no address.
+String? volunteerPlace(Object? value) =>
+    volunteerText(volunteerText(value)?.replaceFirst(_mapButton, ''));
+
+final _mapButton = RegExp(r'\s*(?:지도\s?보기|수요처\s?지도)$');
 
 WorkRegion? parseWorkRegion(Object? value) {
   if (value is! String || value.isEmpty) return null;

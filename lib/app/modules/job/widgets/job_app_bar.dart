@@ -1,3 +1,4 @@
+import 'package:duty_it/app/modules/duty/widgets/duty_role_chip.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -20,6 +21,7 @@ class JobAppBar extends StatelessWidget {
 
       return DuitTopAppBar(
         actionsOnly: actionsOnly,
+        middle: DutyRoleChip.current,
         showNotifications: true,
         hasNewNotification: isLoggedIn && hasNewNotification,
         onNotificationsTap: () {

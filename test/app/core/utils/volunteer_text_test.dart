@@ -1,6 +1,5 @@
 import 'package:duty_it/app/core/enums/volunteer_category.dart';
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
-import 'package:duty_it/app/core/enums/volunteer_source.dart';
 import 'package:duty_it/app/core/enums/volunteer_status.dart';
 import 'package:duty_it/app/core/enums/volunteer_tag.dart';
 import 'package:duty_it/app/core/enums/volunteer_time_slot.dart';
@@ -18,14 +17,11 @@ VolunteerProgram _program({
   String? sigungu,
   String? place,
   List<VolunteerTag> tags = const [],
-  List<VolunteerSource> sources = const [],
-  int openSessionCount = 0,
-  VolunteerCategory category = VolunteerCategory.medicalSite,
 }) => VolunteerProgram(
   id: 1,
   title: '병동 보조 봉사',
   organization: const VolunteerOrganizationRef(id: 2, name: '서울대학교병원'),
-  category: category,
+  category: VolunteerCategory.medicalSite,
   status: status,
   recruitStartDate: recruitStartDate,
   recruitEndDate: recruitEndDate,
@@ -33,8 +29,6 @@ VolunteerProgram _program({
   sigungu: sigungu,
   place: place,
   tags: tags,
-  sources: sources,
-  openSessionCount: openSessionCount,
 );
 
 void main() {
@@ -96,28 +90,16 @@ void main() {
     });
 
     test('the page spells the state out', () {
-      expect(
-        VolunteerText.pageStatus(
-          _program(recruitEndDate: DateTime.utc(2026, 12, 18)),
-          now: now,
-        ),
-        '모집 중 · D-3',
-      );
-      expect(
-        VolunteerText.pageStatus(
-          _program(recruitEndDate: DateTime.utc(2026, 12, 15)),
-          now: now,
-        ),
-        '모집 중 · 오늘 마감',
-      );
-      expect(
-        VolunteerText.pageStatus(_program(status: VolunteerStatus.upcoming)),
-        '모집 예정',
-      );
-      expect(
-        VolunteerText.pageStatus(_program(status: VolunteerStatus.closed)),
-        '모집 마감',
-      );
+      String page(VolunteerStatus status, [DateTime? end]) =>
+          VolunteerText.pageStatus(status, end: end, now: now);
+      const open = VolunteerStatus.open;
+      expect(page(open, DateTime.utc(2026, 12, 18)), '모집 중 · D-3');
+      expect(page(open, DateTime.utc(2026, 12, 15)), '모집 중 · 오늘 마감');
+      expect(page(open, DateTime.utc(2026, 12, 14)), '모집 마감');
+      expect(page(open), '모집 중');
+      expect(page(VolunteerStatus.upcoming), '모집 예정');
+      expect(page(VolunteerStatus.closed), '모집 마감');
+      expect(page(VolunteerStatus.unknown), isEmpty);
     });
   });
 
@@ -145,6 +127,28 @@ void main() {
     expect(VolunteerText.location(_program()), isNull);
   });
 
+  test('a region and a district are put together as one would say them', () {
+    expect(VolunteerText.area(WorkRegion.incheon, '인천남동구'), '인천 남동구');
+    expect(VolunteerText.area(WorkRegion.seoul, '서울시'), '서울');
+    expect(VolunteerText.area(WorkRegion.daejeon, '대전광역시'), '대전');
+    expect(VolunteerText.area(WorkRegion.gyeonggi, '광주시'), '경기 광주시');
+    expect(VolunteerText.area(WorkRegion.busan, '부산진구'), '부산 부산진구');
+    expect(VolunteerText.area(WorkRegion.jeju, '제주시'), '제주 제주시');
+    expect(VolunteerText.area(WorkRegion.etc, '강남구'), '강남구');
+  });
+
+  test('a district of another region leaves both untold', () {
+    expect(VolunteerText.area(WorkRegion.seoul, '김포시'), isNull);
+    expect(VolunteerText.area(WorkRegion.busan, '기장군'), '부산 기장군');
+    expect(VolunteerText.area(WorkRegion.busan, '강화군'), isNull);
+    expect(
+      VolunteerText.location(
+        _program(region: WorkRegion.seoul, sigungu: '김포시', place: '해솔병원'),
+      ),
+      '해솔병원',
+    );
+  });
+
   test('days fold into everyday words', () {
     expect(VolunteerText.days(Weekday.values), '매일');
     expect(
@@ -153,6 +157,20 @@ void main() {
     );
     expect(VolunteerText.days([Weekday.sunday, Weekday.saturday]), '주말');
     expect(VolunteerText.days([Weekday.wednesday, Weekday.monday]), '월·수');
+    expect(VolunteerText.days([Weekday.tuesday, Weekday.monday]), '월·화');
+    expect(
+      VolunteerText.days([
+        Weekday.monday,
+        Weekday.tuesday,
+        Weekday.wednesday,
+        Weekday.thursday,
+      ]),
+      '월~목',
+    );
+    expect(
+      VolunteerText.days([Weekday.friday, Weekday.saturday, Weekday.sunday]),
+      '금~일',
+    );
     expect(VolunteerText.days(const []), isNull);
     expect(
       VolunteerText.schedule(
@@ -186,6 +204,10 @@ void main() {
       '12월 20일까지',
     );
     expect(
+      VolunteerText.period(DateTime.utc(2026, 12, 20), null, now: now),
+      '12월 20일부터',
+    );
+    expect(
       VolunteerText.period(
         DateTime.utc(2026, 12, 20),
         DateTime.utc(2026, 12, 20),
@@ -204,28 +226,6 @@ void main() {
     expect(VolunteerText.timeRange('09:00', null), '09:00부터');
     expect(VolunteerText.timeRange(null, '12:00'), '12:00까지');
     expect(VolunteerText.timeRange(null, null), isNull);
-  });
-
-  test('chips name the portals that record hours', () {
-    expect(
-      VolunteerText.chips(
-        _program(
-          tags: [VolunteerTag.studentWelcome, VolunteerTag.online],
-          sources: [VolunteerSource.duit, VolunteerSource.v1365],
-          openSessionCount: 3,
-        ),
-      ),
-      ['병원·보건 현장', '학생 가능', '1365', '회차 3개'],
-    );
-    expect(
-      VolunteerText.chips(
-        _program(
-          category: VolunteerCategory.other,
-          tags: [VolunteerTag.nursePreferred],
-        ),
-      ),
-      ['간호사 우대'],
-    );
   });
 
   test('who may join, and at what age', () {

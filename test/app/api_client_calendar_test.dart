@@ -24,6 +24,29 @@ class _Api extends ApiClient {
 }
 
 void main() {
+  test('an invalid row ID never addresses a different bookmark', () async {
+    for (final body in ['[{"id":1.5}]', '[{"id":0}]', '[{"id":4},{"id":4}]']) {
+      final api = _Api(body);
+      expect(
+        await api.getEventsForCalendar(year: 2026, month: 12),
+        isA<RequestFail>(),
+      );
+      expect(
+        await api.getJobPostingsForCalendar(year: 2026, month: 12),
+        isA<RequestFail>(),
+      );
+      expect(await api.getBookmarkedCompanies(), isA<RequestFail>());
+    }
+  });
+
+  test('an incompatible list is not a successful empty snapshot', () async {
+    final api = _Api('{"items":[]}');
+    expect(await api.getBookmarkedCompanies(), isA<RequestFail>());
+    expect(await api.getNotificationList(0), isA<RequestFail>());
+    expect(await api.getVolunteerBookmarks(), isA<RequestFail>());
+    expect(await _Api('[]').getBookmarkedCompanies(), isA<RequestSuccess>());
+  });
+
   test('the event calendar asks for every event or only bookmarks', () async {
     final api = _Api(
       '[{"id":1,"title":"세미나","startAt":"2026-12-12T15:00:00"}]',

@@ -11,6 +11,7 @@ import android.view.WindowInsets
 import android.widget.CheckBox
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.Toast
 import com.dutyit.app.R
 
 /**
@@ -60,14 +61,18 @@ class NewJobsSettingsActivity : Activity() {
 
     private fun save() {
         val region = findViewById<RadioGroup>(R.id.regions).checkedRadioButtonId - FIRST_REGION
-        WidgetStore.of(this).choose(
+        val saved = WidgetStore.of(this).choose(
             id,
             JobConditions(
                 regions.getOrNull(region).orEmpty(),
                 facilities.filterKeys { findViewById<CheckBox>(it).isChecked }.values.toSet(),
             ),
         )
-        Widgets(this).refresh(hurries = true)
+        if (!saved) {
+            Toast.makeText(this, R.string.widget_settings_save_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Widgets.later(this) { refresh(hurries = true) }
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         finish()
     }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day of a friend's roster. From Android 12 on it has the friend's own colour. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/friend"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+
+    <ImageView
+        android:id="@+id/fill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/duty_friend" />
+
+    <TextView
+        android:id="@+id/letter"
+        style="@style/DuitDuty.Letter"
+        android:textColor="@color/widget_muted" />
+
+    <FrameLayout
+        android:id="@+id/veil"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/duty_veil"
+        android:visibility="gone" />
+</FrameLayout>

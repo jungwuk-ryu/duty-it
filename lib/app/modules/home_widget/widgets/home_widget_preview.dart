@@ -3,10 +3,12 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/job_list_summary.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/gen/assets.gen.dart';
 import 'package:flutter/material.dart';
 
 /// The schedule widget as it will look at home, with the person's own next
@@ -31,7 +33,7 @@ class ScheduleWidgetPreview extends StatelessWidget {
     final now = this.now ?? DateTime.now();
     final item = schedule?.upcoming(now);
     final next = item?.next(now);
-    return _WidgetSurface(
+    return HomeWidgetSurface(
       width: size,
       height: size,
       child: Column(
@@ -114,7 +116,7 @@ class NewJobsWidgetPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = jobs.take(_rows).toList(growable: false);
-    return _WidgetSurface(
+    return HomeWidgetSurface(
       width: 320,
       height: 152,
       child: Column(
@@ -188,17 +190,101 @@ Widget _header(BuildContext context, String text) => Text(
   ),
 );
 
+/// What a widget says while it has nothing to show.
+class HomeWidgetNotice extends StatelessWidget {
+  const HomeWidgetNotice({
+    super.key,
+    required this.header,
+    required this.title,
+    required this.text,
+  });
+
+  final String header;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _header(context, header),
+      const SizedBox(height: 10),
+      Image.asset(Assets.icons.logo.path, width: 28),
+      const Spacer(),
+      Text(
+        title,
+        style: TextStyle(
+          color: context.colors.text,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          height: 1.3,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        text,
+        style: TextStyle(
+          color: context.colors.muted,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          height: 1.3,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Where the app shows what the phone will. It follows the phone's look, even
+/// when the app keeps a theme of its own.
+class PreviewStage extends StatelessWidget {
+  const PreviewStage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: MediaQuery.platformBrightnessOf(context) == Brightness.dark
+        ? AppTheme.dark
+        : AppTheme.light,
+    child: Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+        decoration: BoxDecoration(
+          color: context.colors.mutedSurface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Center(
+          child: FittedBox(fit: BoxFit.scaleDown, child: child),
+        ),
+      ),
+    ),
+  );
+}
+
 /// A widget's card. Its text keeps its size, as the preview is a picture of
 /// the home screen, and is read out as one.
-class _WidgetSurface extends StatelessWidget {
-  const _WidgetSurface({
+class HomeWidgetSurface extends StatelessWidget {
+  const HomeWidgetSurface({
+    super.key,
     required this.width,
     required this.height,
     required this.child,
+    this.padding = const EdgeInsets.all(15),
+    this.background,
+    this.label = '위젯 미리보기',
   });
 
   final double width;
-  final double height;
+
+  /// As high as the [child] if null.
+  final double? height;
+  final EdgeInsets padding;
+
+  /// In place of the plain card.
+  final Widget? background;
+
+  /// What it is read out as.
+  final String label;
   final Widget child;
 
   @override
@@ -206,14 +292,14 @@ class _WidgetSurface extends StatelessWidget {
     final colors = context.colors;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
-      label: '위젯 미리보기',
+      label: label,
       container: true,
       excludeSemantics: true,
       child: MediaQuery.withNoTextScaling(
         child: Container(
           width: width,
           height: height,
-          padding: const EdgeInsets.all(15),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: colors.surface,
             borderRadius: BorderRadius.circular(24),
@@ -225,7 +311,13 @@ class _WidgetSurface extends StatelessWidget {
               ),
             ],
           ),
-          child: child,
+          child: Stack(
+            fit: height == null ? StackFit.passthrough : StackFit.expand,
+            children: [
+              ?background,
+              Padding(padding: padding, child: child),
+            ],
+          ),
         ),
       ),
     );

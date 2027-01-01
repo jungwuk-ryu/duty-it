@@ -1,11 +1,13 @@
 import 'package:duty_it/app/core/enums/volunteer_eligibility.dart';
+import 'package:duty_it/app/core/utils/volunteer_listing.dart';
+import 'package:duty_it/app/services/models/stored_filter.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 /// Keeps the volunteer feed's filter across launches.
 class VolunteerFilterService extends GetxService {
   static const String storageBoxName = 'volunteerFilter';
+  StoredFilter? _stored;
 
   final Rx<VolunteerFilter> filterRx = const VolunteerFilter().obs;
   VolunteerFilter get filter => filterRx.value;
@@ -21,28 +23,38 @@ class VolunteerFilterService extends GetxService {
   @override
   void onInit() {
     super.onInit();
-    final box = GetStorage(storageBoxName);
-    final json = box.read('filter');
-    if (json is Map) {
-      try {
-        filterRx.value = VolunteerFilter.fromJson(
-          Map<String, dynamic>.from(json),
-        );
-      } catch (_) {
-        box.remove('filter');
-      }
-    } else if (json != null) {
-      box.remove('filter');
-    }
-
-    debounce(filterRx, (_) {
-      box.write('filter', filter.toJson());
-    }, time: const Duration(milliseconds: 300));
+    final stored = _stored = StoredFilter(storageBoxName);
+    filterRx.value = stored.read(VolunteerFilter.fromJson);
+    // On disk too, where they would outweigh the days of the week picked next.
+    dropPassedDays();
   }
 
+  @override
+  void onClose() {
+    _stored = null;
+    super.onClose();
+  }
+
+  /// Days that are over do not come in: a page left open overnight may still
+  /// have them.
   void updateFilter(VolunteerFilter filter) {
-    filterRx.value = filter.normalized();
+    final next = filter
+        .copyWith(freeTime: filter.freeTime.since(VolunteerListing.today))
+        .normalized();
+    _stored?.save(this.filter.toJson(), next.toJson());
+    filterRx.value = next;
   }
 
-  void resetFilter() => updateFilter(const VolunteerFilter());
+  /// Takes out the days that are over, if any are.
+  bool dropPassedDays() {
+    final freeTime = filter.freeTime.since(VolunteerListing.today);
+    if (freeTime == filter.freeTime) return false;
+    updateFilter(filter.copyWith(freeTime: freeTime));
+    return true;
+  }
+
+  void resetFilter() {
+    _stored?.reset();
+    filterRx.value = const VolunteerFilter();
+  }
 }

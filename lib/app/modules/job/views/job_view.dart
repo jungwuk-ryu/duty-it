@@ -1,4 +1,3 @@
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/job_list_groups.dart';
 import 'package:duty_it/app/modules/home/widgets/no_bookmarked_item_indicator.dart';
@@ -8,6 +7,7 @@ import 'package:duty_it/app/modules/job/controllers/new_nurse_jobs_controller.da
 import 'package:duty_it/app/modules/job/widgets/job_app_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/job_card.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_list_controls.dart';
+import 'package:duty_it/app/modules/job/widgets/list/job_list_end_note.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_list_top.dart';
 import 'package:duty_it/app/modules/job/widgets/nearby/nearby_empty_indicator.dart';
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
@@ -15,6 +15,8 @@ import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
+import 'package:duty_it/app/widgets/list_headings.dart';
+import 'package:duty_it/app/widgets/listing_tile.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -71,7 +73,7 @@ class JobView extends GetView<JobViewController> {
         ),
         SliverPadding(
           padding: const EdgeInsets.symmetric(
-            horizontal: 16 - JobPostingTile.inset,
+            horizontal: 16 - ListingTile.inset,
           ),
           sliver: Obx(() {
             final sort = controller.sortingType;
@@ -84,7 +86,7 @@ class JobView extends GetView<JobViewController> {
                 final isSame =
                     previous != null &&
                     JobListGroups.of(previous.value, sort) == group;
-                return group == null || isSame ? null : _GroupHeader(group);
+                return group == null || isSame ? null : ListGroupHeader(group);
               },
               builderDelegate: PagedChildBuilderDelegate<Rx<JobPosting>>(
                 animateTransitions: true,
@@ -105,7 +107,8 @@ class JobView extends GetView<JobViewController> {
                   ),
                 ),
                 noItemsFoundIndicatorBuilder: (_) => _Nothing(controller),
-                noMoreItemsIndicatorBuilder: (_) => _EndNote(controller),
+                noMoreItemsIndicatorBuilder: (_) =>
+                    Obx(() => JobListEndNote(filter: controller.filter)),
                 firstPageErrorIndicatorBuilder: (_) => EmptyStateMessage(
                   icon: Icons.wifi_off_rounded,
                   title: '공고를 불러오지 못했어요',
@@ -179,35 +182,6 @@ class _PullIndicator extends StatelessWidget {
   });
 }
 
-/// The days the postings below came in, or how soon they close.
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        JobPostingTile.inset,
-        20,
-        JobPostingTile.inset,
-        2,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: context.colors.secondaryText,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          height: 1.4,
-        ),
-      ),
-    ),
-  );
-}
-
 /// Why the list is empty, and the way out.
 class _Nothing extends StatelessWidget {
   const _Nothing(this.controller);
@@ -259,35 +233,4 @@ class _Nothing extends StatelessWidget {
       onAction: controller.showEverything,
     );
   });
-}
-
-/// A list kept to some shifts has left out postings that do not tell theirs,
-/// which only its end can say without being in the way.
-class _EndNote extends StatelessWidget {
-  const _EndNote(this.controller);
-
-  final JobViewController controller;
-
-  @override
-  Widget build(BuildContext context) => Obx(
-    () => controller.filter.shifts.isEmpty
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.fromLTRB(
-              JobPostingTile.inset,
-              20,
-              JobPostingTile.inset,
-              8,
-            ),
-            child: Text(
-              '근무 시간을 알 수 있는 공고만 보여드렸어요.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.colors.muted,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-          ),
-  );
 }
