@@ -342,6 +342,8 @@ void main() {
     expect(own.name.text, isEmpty);
     await tester.tap(find.text('내 스티커에 저장 · 1/5칸'));
     await takeIt(tester);
+    // It was the first one, and is not counted twice.
+    expect((own.items.length, own.others), (1, 0));
     expect(duty.decorBook.decor.value.own[visit.made]!.name, '내 스티커');
   });
 

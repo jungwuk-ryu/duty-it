@@ -70,7 +70,7 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
     if (slots == null) return '내 스티커에 저장';
     return _controller.isFull
         ? '저장하기 · $slots칸이 다 찼어요'
-        : '내 스티커에 저장 · ${_controller.items.length + 1}/$slots칸';
+        : '내 스티커에 저장 · ${_controller.others + 1}/$slots칸';
   }
 
   @override

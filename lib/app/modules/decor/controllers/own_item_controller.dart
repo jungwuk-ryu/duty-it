@@ -492,10 +492,15 @@ class OwnItemController extends GetxController with PictureAsking {
 
   List<OwnItem> get items => _book.decor.value.own.values.toList();
 
+  /// How many there are besides the one that is made here, also once that is
+  /// one of them.
+  int get others => _others ?? items.length;
+  int? _others;
+
   /// How many there is room for; null while nobody knows.
   int? get slots => _plus?.itemSlots;
   bool get isFull => switch (slots) {
-    final slots? => items.length >= slots,
+    final slots? => others >= slots,
     null => false,
   };
 
@@ -503,16 +508,14 @@ class OwnItemController extends GetxController with PictureAsking {
   /// place for it is looked at before.
   Future<void> save() async {
     if (this.ready == null || isSaving.value) return;
+    _others = items.length;
     isSaving.value = true;
     problem.value = null;
     // It may still be on the way.
     await _lastFinish;
     if (isClosed) return;
     final ready = this.ready;
-    if (ready == null) {
-      isSaving.value = false;
-      return;
-    }
+    if (ready == null) return _stopSaving();
     final portrait = _drawPortrait();
     try {
       visit.made = await _book.addItem(
@@ -523,13 +526,18 @@ class OwnItemController extends GetxController with PictureAsking {
     } catch (error, stack) {
       unawaited(reportError(error, stack));
       if (isClosed) return;
-      isSaving.value = false;
+      _stopSaving();
       problem.value = '기기에 저장하지 못했어요. 저장 공간을 확인해주세요';
       return;
     }
     await portrait;
     if (isClosed) return;
     step.value = MakeStep.made;
+  }
+
+  void _stopSaving() {
+    _others = null;
+    isSaving.value = false;
   }
 
   /// The item that was kept, as large as it can be shown.
