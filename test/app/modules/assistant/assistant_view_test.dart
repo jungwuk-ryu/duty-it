@@ -192,6 +192,48 @@ void main() {
     expect(note, findsOneWidget);
   });
 
+  testWidgets('it can be read over what lies behind it, keyboard or not', (
+    tester,
+  ) async {
+    await open(tester);
+    final fade = find.byWidgetPredicate(
+      (widget) => switch (widget) {
+        DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(:final colors)),
+        ) =>
+          colors.first.a == 0,
+        _ => false,
+      },
+    );
+    double coverBehindNote() {
+      final note = tester.getRect(findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요'));
+      final box = tester.getRect(fade);
+      final gradient =
+          (tester.widget<DecoratedBox>(fade).decoration as BoxDecoration)
+                  .gradient!
+              as LinearGradient;
+      final at = (note.top - box.top) / box.height;
+      final stops = gradient.stops!;
+      final next = stops.indexWhere((stop) => stop >= at);
+      if (next < 0) return gradient.colors.last.a;
+      final (from, to) = (stops[next - 1], stops[next]);
+      return Color.lerp(
+        gradient.colors[next - 1],
+        gradient.colors[next],
+        (at - from) / (to - from),
+      )!.a;
+    }
+
+    expect(coverBehindNote(), greaterThan(.9));
+
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 336 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(coverBehindNote(), greaterThan(.9));
+  });
+
   testWidgets('a suggestion left on its own takes the whole row', (
     tester,
   ) async {

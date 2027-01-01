@@ -543,6 +543,15 @@ class _AssistantViewState extends State<AssistantView> {
     final dockBottom = keyboard > 0
         ? keyboard + 8
         : math.max(media.padding.bottom, 12.0);
+    // What scrolls by fades out behind the field as far up as it does without
+    // a keyboard.
+    final fadeExtent = dockBottom + _composerHeight + 44;
+    final fadeEnd =
+        math.min(
+          fadeExtent,
+          math.max(media.viewPadding.bottom, 12.0) + _composerHeight + 44,
+        ) /
+        fadeExtent;
     final bottomInset = dockBottom + _composerHeight + 28;
     _followInsets(bottomInset);
     final chat = _chat;
@@ -605,7 +614,7 @@ class _AssistantViewState extends State<AssistantView> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: dockBottom + _composerHeight + 44,
+              height: fadeExtent,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -617,7 +626,7 @@ class _AssistantViewState extends State<AssistantView> {
                         colors.canvas.withValues(alpha: .9),
                         colors.canvas,
                       ],
-                      stops: const [0, .6, 1],
+                      stops: [0, .6 * fadeEnd, fadeEnd],
                     ),
                   ),
                 ),
