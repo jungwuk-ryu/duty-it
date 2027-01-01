@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
+import 'package:duty_it/app/core/pictures/thing_choice.dart';
 import 'package:duty_it/app/services/pictures/item_workshop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,11 +66,14 @@ void main() {
 
   test('finds the thing in a line, and makes an item of it', () async {
     final (:pixels, image: _) = await workshop.open(await _ball(240, 200));
-    final (:thing, :all) = await workshop.outline(pixels, ring(pixels));
+    final MarkedPart(:thing, :all) = (await workshop.outline(
+      pixels,
+      ring(pixels),
+    ))!;
     expect(thing!.holds(120, 100), isTrue);
     // Inside of the line, but beside the ball.
     expect(thing.holds(120, 168), isFalse);
-    expect(all!.holds(120, 168), isTrue);
+    expect(all.holds(120, 168), isTrue);
 
     for (final look in OwnLook.values) {
       final made = (await workshop.make(pixels, thing, look))!;
@@ -77,14 +81,23 @@ void main() {
       expect(made.shape.width / made.shape.height, closeTo(1, .15));
     }
 
-    final nothing = await workshop.outline(pixels, [(5, 5), (6, 5), (6, 6)]);
-    expect(nothing.all, isNull);
+    expect(await workshop.outline(pixels, [(5, 5), (6, 5), (6, 6)]), isNull);
+  });
+
+  test('finds the thing under a finger', () async {
+    final (:pixels, image: _) = await workshop.open(await _ball(240, 200));
+    final ball = (await workshop.touch(pixels, 100, 90))!;
+    expect(ball.mask.holds(120, 100), isTrue);
+    expect(ball.mask.holds(120, 168), isFalse);
+    expect(await workshop.touch(pixels, 10, 10), isNull);
+    // There is nothing around it.
+    expect(await workshop.touch(pixels, 100, 90, chosen: ball.mask), isNull);
   });
 
   test('draws what is chosen as a stencil', () async {
     final (:pixels, image: _) = await workshop.open(await _ball(240, 200));
-    final (thing: _, :all) = await workshop.outline(pixels, ring(pixels));
-    final stencil = await workshop.stencil(all!);
+    final part = await workshop.outline(pixels, ring(pixels));
+    final stencil = await workshop.stencil(part!.all);
     final data = await stencil.toByteData(
       format: ui.ImageByteFormat.rawStraightRgba,
     );

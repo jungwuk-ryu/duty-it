@@ -64,8 +64,6 @@ class FakeFinder implements ThingFinder {
   bool? paper;
 
   @override
-  Future<bool> get canFind async => things != null;
-  @override
   Future<List<FoundThing>?> find(Pixels photo) async => things;
   @override
   Future<bool?> isPaper(Pixels photo) async => paper;

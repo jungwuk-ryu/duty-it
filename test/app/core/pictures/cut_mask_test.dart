@@ -80,6 +80,16 @@ void main() {
     expect((box.left, box.top, box.width, box.height), (40, 45, 60, 60));
   });
 
+  test('leaves no seam between two that share an edge', () {
+    CutMask of(List<int> parts) =>
+        CutMask(Uint8List.fromList(parts), width: 4, height: 1);
+    final joined = CutMask.joined([
+      of([255, 128, 0, 0]),
+      of([0, 127, 255, 90]),
+    ]);
+    expect(joined.parts, [255, 255, 255, 90]);
+  });
+
   test('cuts it out into the middle of a square', () {
     final photo = _photo(
       200,

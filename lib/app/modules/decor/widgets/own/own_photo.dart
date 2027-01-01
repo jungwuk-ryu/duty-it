@@ -38,10 +38,7 @@ class OwnPhoto extends StatelessWidget {
         const OwnItemScene(),
         ImportSteps([
           ('사진을 골라요', '컵, 인형, 반려동물처럼 잘 보이는 게 좋아요'),
-          if (controller.canFind.value)
-            ('스티커로 만들 걸 톡 눌러요', '누른 것만 통째로 골라져요')
-          else
-            ('스티커로 만들 걸 손가락으로 둘러요', '조금 넉넉하게 둘러도 물건에 맞춰 드려요'),
+          ('스티커로 만들 걸 톡 눌러요', '더 누르거나 손가락으로 두르면 더해져요'),
           ('모습을 골라요', '말랑하게, 사진 그대로, 픽셀로 만들어 드려요'),
         ]),
         if (slots != null) OwnPlaces(items: controller.items, slots: slots),

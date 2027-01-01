@@ -22,22 +22,17 @@ class OwnCut extends StatelessWidget {
 
   final OwnItemController controller;
 
-  String get _hint {
-    if (controller.isLooking.value) return '사진에서 물건을 찾고 있어요';
-    if (controller.by.value == CutBy.tapping) {
-      return '톡 누르면 통째로, 한 번 더 누르면 닿은 것까지 골라요';
-    }
-    return controller.canFind.value && controller.choice.value == null
-        ? '저절로 찾은 물건이 없어요. 둘레를 손가락으로 한 바퀴 둘러요'
-        : '물건 둘레를 손가락으로 한 바퀴 둘러요';
-  }
+  String get _hint => controller.isLooking.value
+      ? '사진에서 물건을 찾고 있어요'
+      : controller.choice.value?.isEmpty ?? true
+      ? '사진에서 톡 눌러 골라요'
+      : '더 누르거나 손가락으로 두르면 이어서 더해져요';
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final isLooking = controller.isLooking.value;
     final choice = controller.choice.value;
-    final by = controller.by.value;
-    final isWhole = controller.outlines.lastOrNull?.thing == null;
+    final line = choice?.lastLine;
     return QuestionPage(
       title: '내 스티커 만들기',
       question: '무엇을 스티커로 만들까요?',
@@ -45,28 +40,19 @@ class OwnCut extends StatelessWidget {
       sectionGap: 16,
       sections: [
         _Photo(controller, key: const ValueKey('photo')),
-        if (!isLooking && choice != null)
-          AppSegmentedControl(
-            segments: const [
-              AppSegment(value: CutBy.tapping, label: '톡 눌러 고르기'),
-              AppSegment(value: CutBy.drawing, label: '손가락으로 두르기'),
-            ],
-            selected: by,
-            onSelected: controller.cutBy,
-          ),
-        if (!isLooking && choice != null && by == CutBy.tapping)
+        if (!isLooking && choice != null && choice.things.isNotEmpty)
           _Things(
             names: choice.names,
             isChosen: choice.isChosen,
             onTap: controller.toggle,
           ),
-        if (by == CutBy.drawing && !isWhole)
+        if (line != null)
           AppSegmentedControl(
             segments: const [
               AppSegment(value: true, label: '물건에 맞추기'),
               AppSegment(value: false, label: '그린 그대로'),
             ],
-            selected: controller.snaps.value,
+            selected: line.snaps,
             onSelected: (snaps) => controller.snap(snaps: snaps),
           ),
         if (!isLooking && controller.isUnsure.value)
@@ -76,8 +62,7 @@ class OwnCut extends StatelessWidget {
         quiet: '되돌리기',
         onQuiet: controller.canUndo ? controller.undo : null,
         main: '다음',
-        onMain:
-            isLooking || controller.isCutting.value || controller.mask == null
+        onMain: isLooking || controller.isCutting || controller.mask == null
             ? null
             : controller.takeCut,
       ),
@@ -154,17 +139,17 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
     place.dy / size.height * photo.height,
   );
 
-  void _tap(Offset place, Size size, ui.Image photo) {
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      setState(() => _tapped = place);
-      _ripple.forward(from: 0);
-    }
-    final (x, y) = _onPhoto(place, size, photo);
-    _controller.tap(x, y);
-  }
+  /// A finger that stays within this has only touched the photo.
+  static const _touch = 14.0;
 
-  Future<void> _closeLine(Size size, ui.Image photo) async {
+  Future<void> _lift(Size size, ui.Image photo) async {
     final line = _line.points;
+    if (line.isEmpty) return;
+    final start = line.first;
+    if (line.every((place) => (place - start).distance < _touch)) {
+      _line.clear();
+      return _tap(start, size, photo);
+    }
     await _controller.outline([
       for (final place in line) _onPhoto(place, size, photo),
     ]);
@@ -172,36 +157,42 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
     if (mounted && identical(line, _line.points)) _line.clear();
   }
 
-  Widget _asking(Widget child, Size size, ui.Image photo) =>
-      switch (_controller.by.value) {
-        // Without eyes on it the names below are the way to choose.
-        CutBy.tapping => GestureDetector(
-          excludeFromSemantics: true,
-          onTapUp: (details) => _tap(details.localPosition, size, photo),
-          child: child,
-        ),
-        CutBy.drawing => RawGestureDetector(
-          excludeFromSemantics: true,
-          gestures: {
-            EagerPanRecognizer:
-                GestureRecognizerFactoryWithHandlers<EagerPanRecognizer>(
-                  EagerPanRecognizer.new,
-                  (recognizer) => recognizer
-                    ..onStart = (details) {
-                      _line.begin(details.localPosition);
-                    }
-                    ..onUpdate = (details) {
-                      _line.add(details.localPosition);
-                    }
-                    ..onEnd = (_) {
-                      unawaited(_closeLine(size, photo));
-                    }
-                    ..onCancel = _line.clear,
-                ),
-          },
-          child: child,
-        ),
-      };
+  Future<void> _tap(Offset place, Size size, ui.Image photo) async {
+    final isStill = MediaQuery.disableAnimationsOf(context);
+    if (!isStill) {
+      setState(() => _tapped = place);
+      // It goes on for as long as the thing is looked for.
+      unawaited(_ripple.repeat());
+    }
+    final (x, y) = _onPhoto(place, size, photo);
+    await _controller.tap(x, y);
+    if (mounted && !isStill && !_controller.isCutting) {
+      unawaited(_ripple.forward());
+    }
+  }
+
+  /// Without eyes on it the names below are the way to choose.
+  Widget _asking(Widget child, Size size, ui.Image photo) => RawGestureDetector(
+    excludeFromSemantics: true,
+    gestures: {
+      EagerPanRecognizer:
+          GestureRecognizerFactoryWithHandlers<EagerPanRecognizer>(
+            EagerPanRecognizer.new,
+            (recognizer) => recognizer
+              ..onStart = (details) {
+                _line.begin(details.localPosition);
+              }
+              ..onUpdate = (details) {
+                _line.add(details.localPosition);
+              }
+              ..onEnd = (_) {
+                unawaited(_lift(size, photo));
+              }
+              ..onCancel = _line.clear,
+          ),
+    },
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -216,10 +207,9 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
     }
     final stencil = _controller.stencil.value;
     final news = _controller.news.value;
-    final summary = _controller.by.value == CutBy.tapping
-        ? _controller.choice.value?.summary ?? ''
-        : '';
-    final isDrawing = _controller.by.value == CutBy.drawing;
+    final choice = _controller.choice.value;
+    final summary = choice?.summary ?? '';
+    final hasNames = choice?.things.isNotEmpty ?? false;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: height),
       child: Center(
@@ -245,9 +235,9 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
                     Semantics(
                       image: true,
                       label: summary.isEmpty ? '고른 사진' : '고른 사진, $summary 고름',
-                      // Nobody can draw on what they cannot see.
-                      onTapHint: isDrawing ? '사진 전체 고르기' : null,
-                      onTap: isDrawing ? _controller.takeAll : null,
+                      // Nobody can point at what they cannot see.
+                      onTapHint: hasNames ? null : '사진 전체 고르기',
+                      onTap: hasNames ? null : _controller.takeAll,
                       child: _asking(
                         _Chosen(photo: photo, stencil: stencil, line: _line),
                         constraints.biggest,
@@ -323,17 +313,11 @@ class _Chosen extends StatelessWidget {
         ),
       ),
       if (stencil case final stencil?)
-        // What was chosen before makes room for a new line.
-        ListenableBuilder(
-          listenable: line,
-          builder: (context, child) =>
-              Offstage(offstage: line.points.length > 1, child: child),
-          child: RepaintBoundary(
-            child: HeldImage(
-              image: stencil,
-              builder: (context, stencil) =>
-                  CustomPaint(painter: _LightPainter(stencil)),
-            ),
+        RepaintBoundary(
+          child: HeldImage(
+            image: stencil,
+            builder: (context, stencil) =>
+                CustomPaint(painter: _LightPainter(stencil)),
           ),
         ),
       RepaintBoundary(child: CustomPaint(painter: _LinePainter(line))),
@@ -348,7 +332,8 @@ class _LightPainter extends CustomPainter {
   /// White where something is chosen.
   final ui.Image stencil;
 
-  static const _shade = Color(0x94080A12);
+  /// What may still be added has to be seen through it.
+  static const _shade = Color(0x80080A12);
 
   @override
   void paint(Canvas canvas, Size size) {

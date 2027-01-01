@@ -46,8 +46,6 @@ final class DuitPictures: NSObject {
       save(call.arguments, result)
     case "readText":
       look(at: call.arguments, result) { DuitText.lines(on: $0)?.map(\.value) }
-    case "canFindThings":
-      result(DuitThings.canFind)
     case "findThings":
       look(at: call.arguments, result) { DuitThings.find(on: $0)?.map(\.value) }
     case "isPaper":
@@ -219,20 +217,11 @@ enum DuitThings {
     var value: [String: Any] { ["mask": FlutterStandardTypedData(bytes: mask), "names": names] }
   }
 
-  /// The simulator has the request, but not what answers it.
-  static var canFind: Bool {
-    #if targetEnvironment(simulator)
-      return false
-    #else
-      if #available(iOS 17.0, *) { return true }
-      return false
-    #endif
-  }
-
   /// More would only be specks.
   private static let most = 8
 
-  /// The largest first. Null where the phone cannot find any, as before iOS 17.
+  /// The largest first. Null where the phone cannot find any, as before iOS 17 and in the
+  /// simulator.
   static func find(on picture: CGImage) -> [Thing]? {
     guard #available(iOS 17.0, *) else { return nil }
     let request = VNGenerateForegroundInstanceMaskRequest()

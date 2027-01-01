@@ -32,15 +32,6 @@ enum MakeStep {
   look,
 }
 
-/// How the thing is told from the rest of the photo.
-enum CutBy {
-  /// By tapping what the phone found.
-  tapping,
-
-  /// By a line around it.
-  drawing,
-}
-
 /// An item that is not kept yet.
 typedef ReadyItem = ({Uint8List file, OwnPicture picture});
 
@@ -68,19 +59,10 @@ class OwnItemController extends GetxController with PictureAsking {
   /// Whether going back leaves the page.
   bool get isFirstStep => step.value == MakeStep.photo;
 
-  /// Whether the phone finds things by itself, on any photo.
-  final canFind = false.obs;
-
   @override
   void onInit() {
     super.onInit();
-    unawaited(_askPhone());
     unawaited(_plus?.check());
-  }
-
-  Future<void> _askPhone() async {
-    final canFind = await _finder.canFind;
-    if (!isClosed) this.canFind.value = canFind;
   }
 
   @override
@@ -187,10 +169,7 @@ class OwnItemController extends GetxController with PictureAsking {
     }
     forgetPictures();
     isUnsure.value = isPaper == null;
-    choice.value = things == null || things.isEmpty
-        ? null
-        : ThingChoice(things);
-    by.value = choice.value == null ? CutBy.drawing : CutBy.tapping;
+    choice.value = ThingChoice(things ?? const []);
     isLooking.value = false;
     _show();
   }
@@ -202,10 +181,9 @@ class OwnItemController extends GetxController with PictureAsking {
     stencil.value = null;
     _pixels = null;
     choice.value = null;
-    outlines.clear();
     news.value = null;
     isLooking.value = false;
-    isCutting.value = false;
+    _stopCutting();
     looks.clear();
     _suggested = '';
     name.clear();
@@ -213,19 +191,15 @@ class OwnItemController extends GetxController with PictureAsking {
 
   // ---------- What of it ----------
 
-  final by = CutBy.drawing.obs;
-
-  /// The things to tap. Null where the phone found none.
+  /// What is chosen. Null while there is no photo to choose on.
   final choice = Rxn<ThingChoice>();
 
-  /// The lines that were drawn, each in place of the one before it.
-  final outlines = <Outlined>[].obs;
+  /// How many touches and lines are still being looked into.
+  final _cuts = 0.obs;
+  Future<void> _lastCut = Future.value();
 
-  /// Whether the edge of the thing is looked for inside of the line.
-  final snaps = true.obs;
-
-  /// Whether the thing in the last line is still being looked for.
-  final isCutting = false.obs;
+  /// Whether something is still being looked for.
+  bool get isCutting => _cuts.value > 0;
 
   /// What came of the last tap or line.
   final news = RxnString();
@@ -234,60 +208,93 @@ class OwnItemController extends GetxController with PictureAsking {
   final stencil = Rxn<ui.Image>();
 
   /// What is chosen; null for nothing.
-  CutMask? get mask => switch (by.value) {
-    CutBy.tapping => choice.value?.mask,
-    CutBy.drawing => switch (outlines.lastOrNull) {
-      final last? => (snaps.value ? last.thing : null) ?? last.all,
-      null => null,
-    },
-  };
+  CutMask? get mask => choice.value?.mask;
 
-  bool get canUndo => switch (by.value) {
-    CutBy.tapping => choice.value?.canUndo ?? false,
-    CutBy.drawing => isCutting.value || outlines.isNotEmpty,
-  };
-
-  void cutBy(CutBy next) {
-    if (next == by.value) return;
-    HapticFeedback.selectionClick();
-    _stopCutting();
-    by.value = next;
-    news.value = null;
-    _show();
-  }
+  bool get canUndo => isCutting || (choice.value?.canUndo ?? false);
 
   void undo() {
     HapticFeedback.selectionClick();
-    switch (by.value) {
-      case CutBy.tapping:
-        choice
-          ..value!.undo()
-          ..refresh();
-      case CutBy.drawing when isCutting.value:
-        _stopCutting();
-      case CutBy.drawing:
-        outlines.removeLast();
-    }
     news.value = null;
+    if (isCutting) return _stopCutting();
+    choice
+      ..value!.undo()
+      ..refresh();
     _show();
   }
 
-  /// A tap on a place of the photo.
-  void tap(double x, double y) {
+  /// A tap on a place of the photo. It adds what is there.
+  Future<void> tap(double x, double y) async {
     final choice = this.choice.value;
     if (choice == null) return;
     final (:outcome, :thing) = choice.tap(x, y);
+    if (outcome == TapOutcome.missed) return _touch(x, y);
     final name = thing == null ? '' : choice.names[thing];
     news.value = switch (outcome) {
-      TapOutcome.added => '$name${KoreanParticle.object(name)} 골랐어요',
       TapOutcome.widened => '$name까지 넓혔어요',
-      TapOutcome.nothingLeft => '더 넓힐 게 없어요',
-      TapOutcome.missed => '여기엔 고를 게 없어요. 물건을 눌러요',
+      TapOutcome.nothingLeft => _nothingLeft,
+      _ => '$name${KoreanParticle.object(name)} 골랐어요',
     };
     if (thing == null) return;
     HapticFeedback.selectionClick();
     this.choice.refresh();
-    _show();
+    await _show();
+  }
+
+  static const _nothingLeft = '더 넓힐 게 없어요. 다른 데를 누르거나 둘러요';
+
+  /// Looks by the colours for what the phone did not find.
+  Future<void> _touch(double x, double y) {
+    bool isThere() => mask?.holds(x.round(), y.round()) ?? false;
+    return _mark(
+      (pixels) => _workshop.touch(pixels, x, y, chosen: mask),
+      orElse: () => isThere() ? _nothingLeft : '여기선 못 찾았어요. 손가락으로 한 바퀴 둘러요',
+    );
+  }
+
+  /// Adds what is inside of [line].
+  Future<void> outline(Outline line) => _mark(
+    (pixels) => _workshop.outline(pixels, line),
+    orElse: () => '조금 더 크게, 한 바퀴 둘러요',
+  );
+
+  /// Adds what [find] comes up with, after all that was asked for before.
+  Future<void> _mark(
+    Future<MarkedPart?> Function(Pixels pixels) find, {
+    required String Function() orElse,
+  }) {
+    final pixels = _pixels;
+    if (pixels == null) return Future.value();
+    final run = _run;
+    bool isOver() => isClosed || run != _run;
+    _cuts.value++;
+    news.value = null;
+    return _lastCut = _lastCut.then((_) async {
+      if (isOver()) return;
+      MarkedPart? found;
+      try {
+        found = await find(pixels);
+      } catch (error, stack) {
+        unawaited(reportError(error, stack));
+      }
+      if (isOver()) return;
+      _cuts.value--;
+      if (found == null) {
+        news.value = orElse();
+        return;
+      }
+      HapticFeedback.selectionClick();
+      news.value = choice.value!.isEmpty ? '골랐어요' : '더했어요';
+      choice
+        ..value!.add(found)
+        ..refresh();
+      await _show();
+    });
+  }
+
+  void _stopCutting() {
+    if (!isCutting) return;
+    _run++;
+    _cuts.value = 0;
   }
 
   /// Takes one of the found things, or puts it back.
@@ -302,57 +309,34 @@ class OwnItemController extends GetxController with PictureAsking {
     _show();
   }
 
-  /// Takes what is inside of [line], and shows it.
-  Future<void> outline(Outline line) async {
-    final pixels = _pixels;
-    if (pixels == null) return;
-    final isOver = _begin();
-    isCutting.value = true;
-    news.value = null;
-    Outlined? found;
-    try {
-      found = await _workshop.outline(pixels, line);
-    } catch (error, stack) {
-      unawaited(reportError(error, stack));
-    }
-    if (isOver()) return;
-    isCutting.value = false;
-    if (found?.all == null) {
-      news.value = '조금 더 크게, 한 바퀴 둘러요';
-      return;
-    }
-    HapticFeedback.selectionClick();
-    outlines.add(found!);
-    await _show();
-  }
-
-  void _stopCutting() {
-    if (!isCutting.value) return;
-    _run++;
-    isCutting.value = false;
-  }
-
-  /// All of the photo, for whoever cannot draw on it.
+  /// All of the photo, for whoever cannot see what is on it.
   void takeAll() {
     final photo = this.photo.value;
-    if (photo == null || isLooking.value) return;
+    final choice = this.choice.value;
+    if (photo == null || choice == null || isLooking.value) return;
     _stopCutting();
     final (width, height) = (photo.width, photo.height);
-    final all = CutMask(
-      Uint8List(width * height)..fillRange(0, width * height, 255),
-      width: width,
-      height: height,
+    choice.add(
+      MarkedPart(
+        all: CutMask(
+          Uint8List(width * height)..fillRange(0, width * height, 255),
+          width: width,
+          height: height,
+        ),
+      ),
     );
-    by.value = CutBy.drawing;
-    outlines.add((thing: null, all: all));
     news.value = '사진 전체를 골랐어요';
+    this.choice.refresh();
     _show();
   }
 
+  /// Takes the thing in the last line, or all that is in there.
   void snap({required bool snaps}) {
-    if (snaps == this.snaps.value) return;
+    final choice = this.choice.value;
+    if (choice == null || choice.lastLine?.snaps == snaps) return;
     HapticFeedback.selectionClick();
-    this.snaps.value = snaps;
+    choice.snapLast(snaps: snaps);
+    this.choice.refresh();
     _show();
   }
 
@@ -387,14 +371,12 @@ class OwnItemController extends GetxController with PictureAsking {
   /// Goes on with what is chosen, and makes the item in every look.
   void takeCut() {
     final (pixels, mask) = (_pixels, this.mask);
-    if (pixels == null || mask == null || isCutting.value) return;
+    if (pixels == null || mask == null || isCutting) return;
     final isOver = _begin();
     news.value = null;
     problem.value = null;
     looks.clear();
-    final suggested = by.value == CutBy.tapping
-        ? choice.value!.nameWithin(OwnItem.maxName)
-        : '';
+    final suggested = choice.value!.nameWithin(OwnItem.maxName);
     // What somebody wrote themselves stays.
     if (name.text == _suggested) name.text = suggested;
     _suggested = suggested;

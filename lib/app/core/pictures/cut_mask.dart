@@ -63,13 +63,14 @@ class CutMask {
       !holds(x, y - 1) ||
       !holds(x, y + 1);
 
-  /// All of [masks], which are of the same photo, as one thing.
+  /// All of [masks], which are of the same photo, as one thing. Where the soft
+  /// edges of two meet they make up a whole, so that no seam is left.
   static CutMask joined(List<CutMask> masks) {
     if (masks case [final only]) return only;
     final parts = Uint8List.fromList(masks.first.parts);
     for (final mask in masks.skip(1)) {
       for (var i = 0; i < parts.length; i++) {
-        if (mask.parts[i] > parts[i]) parts[i] = mask.parts[i];
+        parts[i] = math.min(255, parts[i] + mask.parts[i]);
       }
     }
     return CutMask(parts, width: masks.first.width, height: masks.first.height);

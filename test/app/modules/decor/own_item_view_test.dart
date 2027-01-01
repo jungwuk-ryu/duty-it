@@ -128,7 +128,11 @@ void main() {
 
   Future<void> tapPhoto(WidgetTester tester, double x, double y) async {
     await tester.tapAt(at(tester, x, y));
-    await work(tester, () => own.stencil.value != null || own.mask == null);
+    await tester.pump();
+    await work(
+      tester,
+      () => !own.isCutting && (own.stencil.value != null || own.mask == null),
+    );
   }
 
   /// A line around the cup.
@@ -149,7 +153,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     await finger.up();
-    await work(tester, () => !own.isCutting.value);
+    await work(tester, () => !own.isCutting);
   }
 
   bool canTap(WidgetTester tester, String text) => tester
@@ -184,9 +188,10 @@ void main() {
     expect(findText('무엇을 스티커로 만들까요?'), findsOneWidget);
     expect(find.byType(CategoryTag), findsNWidgets(3));
     expect(canTap(tester, '다음'), isFalse);
+    expect(findText('사진에서 톡 눌러 골라요'), findsOneWidget);
     // Between the things there is nothing to take.
     await tapPhoto(tester, 100, 20);
-    expect(findText('여기엔 고를 게 없어요. 물건을 눌러요'), findsOneWidget);
+    expect(findText('여기선 못 찾았어요. 손가락으로 한 바퀴 둘러요'), findsOneWidget);
     await tapPhoto(tester, 38, 60);
     expect(findText('고양이를 골랐어요'), findsOneWidget);
     await tapPhoto(tester, 38, 60);
@@ -246,31 +251,29 @@ void main() {
     expect(visit.made, isNull);
   });
 
-  testWidgets('a line around it does where the phone finds nothing', (
+  testWidgets('a touch does where the phone finds nothing by itself', (
     tester,
   ) async {
     await open(tester, finder: FakeFinder(paper: null));
-    expect(findText('스티커로 만들 걸 손가락으로 둘러요'), findsOneWidget);
     await pick(tester);
-    expect(findText('물건 둘레를 손가락으로 한 바퀴 둘러요'), findsOneWidget);
+    expect(findText('사진에서 톡 눌러 골라요'), findsOneWidget);
     // Nobody looked whether it shows a screen.
     expect(findText('환자 정보가 보이는 화면이나 서류 사진은 쓰지 마세요'), findsOneWidget);
-    expect(find.text('톡 눌러 고르기'), findsNothing);
+    expect(find.byType(CategoryTag), findsNothing);
     expect(canTap(tester, '다음'), isFalse);
 
-    await drawAround(tester, by: 4);
-    expect(canTap(tester, '다음'), isTrue);
-    // The cup and nothing of the table.
+    await tapPhoto(tester, 98, 110);
+    expect(findText('골랐어요'), findsOneWidget);
+    expect(findText('더 누르거나 손가락으로 두르면 이어서 더해져요'), findsOneWidget);
     expect(own.mask!.holds(98, 110), isTrue);
     expect(own.mask!.holds(84, 88), isFalse);
-    await tap(tester, find.text('그린 그대로'));
-    expect(own.mask!.holds(84, 88), isTrue);
+    expect(own.mask!.holds(38, 60), isFalse);
 
-    // Another line stands for the one before.
-    await drawAround(tester);
-    expect(own.outlines, hasLength(2));
-    await tap(tester, find.text('되돌리기'));
-    expect(own.outlines, hasLength(1));
+    // Another touch leaves the cup where it is.
+    await tapPhoto(tester, 38, 60);
+    expect(findText('더했어요'), findsOneWidget);
+    expect(own.mask!.holds(38, 60), isTrue);
+    expect(own.mask!.holds(98, 110), isTrue);
 
     await makeLooks(tester);
     // No name is made up for it.
@@ -280,20 +283,61 @@ void main() {
     expect(duty.decorBook.decor.value.own[visit.made]!.name, '내 스티커');
   });
 
+  testWidgets('a line adds to what was tapped', (tester) async {
+    await open(tester);
+    await pick(tester);
+    await tapPhoto(tester, 38, 60);
+    await drawAround(tester, by: 4);
+    // The cup and nothing of the table, and still the cat.
+    expect(own.mask!.holds(98, 110), isTrue);
+    expect(own.mask!.holds(84, 88), isFalse);
+    expect(own.mask!.holds(38, 60), isTrue);
+    await tap(tester, find.text('그린 그대로'));
+    expect(own.mask!.holds(84, 88), isTrue);
+    expect(own.mask!.holds(38, 60), isTrue);
+
+    await tap(tester, find.text('되돌리기'));
+    expect(own.mask!.holds(98, 110), isFalse);
+    expect(own.mask!.holds(38, 60), isTrue);
+    expect(find.text('그린 그대로'), findsNothing);
+  });
+
+  testWidgets('touches in a row are all added', (tester) async {
+    await open(tester, finder: FakeFinder());
+    await pick(tester);
+    await tester.tapAt(at(tester, 98, 110));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tapAt(at(tester, 38, 60));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(own.isCutting, isTrue);
+    expect(canTap(tester, '다음'), isFalse);
+    await work(tester, () => !own.isCutting);
+    expect(own.mask!.holds(98, 110), isTrue);
+    expect(own.mask!.holds(38, 60), isTrue);
+
+    // What is still looked for can be called off.
+    await tester.tapAt(at(tester, 20, 120));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tap(find.text('되돌리기'));
+    await tester.pumpAndSettle();
+    expect(own.isCutting, isFalse);
+    expect(own.mask!.holds(38, 60), isTrue);
+  });
+
   testWidgets('a line around next to nothing asks for a larger one', (
     tester,
   ) async {
     await open(tester, finder: FakeFinder());
     await pick(tester);
     final finger = await tester.startGesture(at(tester, 60, 30));
-    for (final (x, y) in [(63.0, 30.0), (63.0, 33.0), (60.0, 33.0)]) {
-      await finger.moveTo(at(tester, x, y));
+    for (final x in [64.0, 68.0, 72.0]) {
+      await finger.moveTo(at(tester, x, 30));
       await tester.pump(const Duration(milliseconds: 16));
     }
     await finger.up();
-    await work(tester, () => !own.isCutting.value);
+    await work(tester, () => !own.isCutting);
     expect(findText('조금 더 크게, 한 바퀴 둘러요'), findsOneWidget);
-    expect(own.outlines, isEmpty);
+    expect(own.mask, isNull);
   });
 
   testWidgets('whoever cannot draw takes the whole photo', (tester) async {

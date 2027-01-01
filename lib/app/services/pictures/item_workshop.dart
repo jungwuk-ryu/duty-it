@@ -8,6 +8,8 @@ import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/outline_cut.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
+import 'package:duty_it/app/core/pictures/thing_choice.dart';
+import 'package:duty_it/app/core/pictures/touch_cut.dart';
 import 'package:flutter/foundation.dart';
 
 /// A photo as the phone works with it, and as it is shown.
@@ -15,10 +17,6 @@ typedef OpenPhoto = ({Pixels pixels, ui.Image image});
 
 /// A line around something on a photo, with its places in pixels of that.
 typedef Outline = List<(double x, double y)>;
-
-/// What is inside of an [Outline]: the thing in there, and all of it. Null
-/// where that is next to nothing.
-typedef Outlined = ({CutMask? thing, CutMask? all});
 
 /// Makes items of photos, and leaves the screen free while it does. The photo
 /// is worked on here and sent nowhere.
@@ -66,13 +64,37 @@ class ItemWorkshop {
     }
   }
 
-  Future<Outlined> outline(Pixels photo, Outline line) => compute(
-    (line) => (
-      thing: OutlineCut.snapped(photo, line),
-      all: OutlineCut.drawn(line, width: photo.width, height: photo.height),
-    ),
+  /// What is inside of [line]. Null where that is next to nothing.
+  Future<MarkedPart?> outline(Pixels photo, Outline line) => compute(
+    (line) => switch (OutlineCut.drawn(
+      line,
+      width: photo.width,
+      height: photo.height,
+    )) {
+      final all? => MarkedPart(
+        all: all,
+        thing: OutlineCut.snapped(photo, line),
+      ),
+      null => null,
+    },
     line,
     debugLabel: 'outline',
+  );
+
+  /// The thing at [x] and [y], or what goes on around it where that is
+  /// [chosen] already. Null where none stands out.
+  Future<MarkedPart?> touch(
+    Pixels photo,
+    double x,
+    double y, {
+    CutMask? chosen,
+  }) => compute(
+    (chosen) => switch (TouchCut.at(photo, x, y, chosen: chosen)) {
+      final thing? => MarkedPart(all: thing),
+      null => null,
+    },
+    chosen,
+    debugLabel: 'touch',
   );
 
   /// Null where nothing is left of the thing.

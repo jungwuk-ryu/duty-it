@@ -70,6 +70,41 @@ void main() {
     expect(it.canUndo, isFalse);
   });
 
+  test('what somebody shows is added to what was found', () {
+    final it = choice()..tap(50, 50);
+    final line = _thing(110, 10, 140, 40).mask;
+    it.add(MarkedPart(all: line, thing: _thing(120, 20, 130, 30).mask));
+    expect(it.mask!.holds(50, 50), isTrue);
+    expect(it.mask!.holds(125, 25), isTrue);
+    expect(it.mask!.holds(112, 12), isFalse);
+    expect(it.summary, '고양이와 직접 고른 곳');
+    expect(it.nameWithin(12), '고양이');
+
+    // All that is in the line in place of the thing, which is no step.
+    expect(it.lastLine!.snaps, isTrue);
+    it.snapLast(snaps: false);
+    expect(it.mask!.holds(112, 12), isTrue);
+    expect(it.mask!.holds(50, 50), isTrue);
+
+    it.toggle(2);
+    expect(it.lastLine, isNull);
+    it
+      ..undo()
+      ..undo();
+    expect(it.mask!.holds(112, 12), isFalse);
+    expect(it.mask!.holds(50, 50), isTrue);
+  });
+
+  test('there may be nothing but what somebody shows', () {
+    final it = ThingChoice(const []);
+    expect(it.tap(50, 50), (outcome: TapOutcome.missed, thing: null));
+    it.add(MarkedPart(all: cup.mask));
+    // A touch has no line around it to take all of.
+    expect(it.lastLine, isNull);
+    expect(it.mask!.holds(160, 60), isTrue);
+    expect((it.summary, it.nameWithin(12)), ('직접 고른 곳', ''));
+  });
+
   test('a single thing is meant from the start', () {
     final it = ThingChoice([cup]);
     expect(it.isChosen(0), isTrue);

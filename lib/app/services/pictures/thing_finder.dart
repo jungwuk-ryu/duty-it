@@ -11,15 +11,6 @@ class ThingFinder {
 
   static const _channel = MethodChannel('com.dutyit.app/pictures');
 
-  /// Whether the phone finds things on photos, before there is one.
-  Future<bool> get canFind async {
-    try {
-      return await _channel.invokeMethod<bool>('canFindThings') ?? false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
-
   /// What stands out on [photo], the largest first. Null where the phone
   /// cannot tell, as Android and older iPhones.
   Future<List<FoundThing>?> find(Pixels photo) async {

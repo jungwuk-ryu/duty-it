@@ -23,15 +23,45 @@ enum TapOutcome {
 
   /// There is nothing beside it that is not chosen yet.
   nothingLeft,
+
+  /// The phone found nothing there.
   missed,
 }
 
-/// Which of the things found on a photo somebody wants, and the way back from
-/// each choice.
+/// A part of the photo that somebody wants.
+sealed class _Part {
+  const _Part();
+}
+
+/// One of the things the phone found.
+class _FoundPart extends _Part {
+  const _FoundPart(this.index);
+
+  final int index;
+}
+
+/// One that somebody showed by themselves, with a touch or a line around it.
+class MarkedPart extends _Part {
+  const MarkedPart({required this.all, this.thing, this.snaps = true});
+
+  /// All that is meant at most, as the inside of a line.
+  final CutMask all;
+
+  /// The thing in there. Null where none stands out.
+  final CutMask? thing;
+
+  /// Whether it is that rather than all.
+  final bool snaps;
+
+  CutMask get mask => (snaps ? thing : null) ?? all;
+}
+
+/// What of a photo somebody wants: things found on it and parts they showed,
+/// each added to those before, and the way back from each choice.
 class ThingChoice {
   ThingChoice(this.things)
     // A single thing is most likely what the photo was taken of.
-    : _chosen = things.length == 1 ? const [0] : const [];
+    : _chosen = things.length == 1 ? const [_FoundPart(0)] : const [];
 
   final List<FoundThing> things;
 
@@ -47,11 +77,17 @@ class ThingChoice {
     ];
   }();
 
-  List<int> _chosen;
-  final _before = <List<int>>[];
+  List<_Part> _chosen;
+  final _before = <List<_Part>>[];
+
+  /// The found ones among them.
+  Iterable<int> get _found => [
+    for (final part in _chosen)
+      if (part is _FoundPart) part.index,
+  ];
 
   bool get isEmpty => _chosen.isEmpty;
-  bool isChosen(int index) => _chosen.contains(index);
+  bool isChosen(int index) => _found.contains(index);
   bool get canUndo => _before.isNotEmpty;
 
   void undo() => _choose(_before.removeLast());
@@ -61,14 +97,36 @@ class ThingChoice {
     _choose(
       isChosen(index)
           ? [
-              for (final other in _chosen)
-                if (other != index) other,
+              for (final part in _chosen)
+                if (part is! _FoundPart || part.index != index) part,
             ]
-          : [..._chosen, index],
+          : [..._chosen, _FoundPart(index)],
     );
   }
 
-  void _choose(List<int> chosen) {
+  void add(MarkedPart part) {
+    _before.add(_chosen);
+    _choose([..._chosen, part]);
+  }
+
+  /// What was added last, if that was with a line in which there is more than
+  /// the thing.
+  MarkedPart? get lastLine => switch (_chosen.lastOrNull) {
+    final MarkedPart part when part.thing != null && part.thing != part.all =>
+      part,
+    _ => null,
+  };
+
+  /// Takes the thing in the [lastLine], or all that is in there.
+  void snapLast({required bool snaps}) {
+    final MarkedPart(:all, :thing) = lastLine!;
+    _choose([
+      ..._chosen.take(_chosen.length - 1),
+      MarkedPart(all: all, thing: thing, snaps: snaps),
+    ]);
+  }
+
+  void _choose(List<_Part> chosen) {
     _chosen = chosen;
     _mask = null;
   }
@@ -82,7 +140,7 @@ class ThingChoice {
       toggle(at);
       return (outcome: TapOutcome.added, thing: at);
     }
-    for (final from in {at, ..._chosen}) {
+    for (final from in {at, ..._found}) {
       for (final (index, thing) in things.indexed) {
         if (isChosen(index) ||
             !things[from].mask.touches(thing.mask, reach: _reach(.02))) {
@@ -101,8 +159,9 @@ class ThingChoice {
   }
 
   int? _thingAt(int x, int y) {
+    if (things.isEmpty) return null;
     // A finger is less exact than it feels.
-    for (final reach in [0, if (things.isNotEmpty) _reach(.035)]) {
+    for (final reach in [0, _reach(.035)]) {
       // What lies on something larger is meant rather than that.
       for (var index = things.length - 1; index >= 0; index--) {
         if (things[index].mask.isNear(x, y, reach)) return index;
@@ -117,12 +176,19 @@ class ThingChoice {
   CutMask? get mask => isEmpty
       ? null
       : _mask ??= CutMask.joined([
-          for (final index in _chosen) things[index].mask,
+          for (final part in _chosen)
+            switch (part) {
+              _FoundPart(:final index) => things[index].mask,
+              MarkedPart(:final mask) => mask,
+            },
         ]);
 
   /// `고양이와 방석`, in the order they were chosen.
   String get summary {
-    final chosen = [for (final index in _chosen) names[index]];
+    final chosen = [
+      for (final index in _found) names[index],
+      if (_chosen.any((part) => part is MarkedPart)) '직접 고른 곳',
+    ];
     return switch (chosen) {
       [final one, final other] => '$one${KoreanParticle.and(one)} $other',
       _ => chosen.join(', '),
@@ -132,7 +198,7 @@ class ThingChoice {
   /// What to call all of it as one item of up to [most] letters. Empty where
   /// the phone does not know what it is.
   String nameWithin(int most) {
-    final known = {for (final index in _chosen) ?things[index].name};
+    final known = {for (final index in _found) ?things[index].name};
     final both = switch (known.toList()) {
       [final one, final other] => '$one${KoreanParticle.and(one)} $other',
       _ => null,
