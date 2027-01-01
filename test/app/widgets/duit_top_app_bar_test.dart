@@ -96,6 +96,32 @@ void main() {
     });
   });
 
+  testWidgets("the bar's buttons are read once", (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: DuitTopAppBar(
+            showNotifications: true,
+            hasNewNotification: false,
+            onNotificationsTap: () {},
+            onMenuTap: () {},
+          ),
+        ),
+      ),
+    );
+    for (final name in ['알림', '메뉴']) {
+      // An iPhone reads the tooltip after the label.
+      final data = tester
+          .getSemantics(find.bySemanticsLabel(name))
+          .getSemanticsData();
+      expect(data.label, name);
+      expect(data.tooltip, isEmpty);
+    }
+    semantics.dispose();
+  });
+
   testWidgets("the bar's name stays whole in larger text", (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 3.12;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
