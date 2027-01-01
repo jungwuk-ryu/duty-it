@@ -12,15 +12,15 @@ import 'package:flutter/material.dart';
 class DutyRoleChip extends StatelessWidget {
   const DutyRoleChip._(this.role);
 
-  /// Null until somebody has said where they stand. Read it where changes are
-  /// listened to.
-  static DutyRoleChip? get current =>
-      switch (DutyStore.current?.settings.value.role) {
-        null => null,
-        final role => DutyRoleChip._(role),
-      };
+  /// Read it where changes are listened to.
+  static DutyRoleChip? get current => switch (DutyStore.current) {
+    null => null,
+    final store => DutyRoleChip._(store.settings.value.role),
+  };
 
-  final DutyRole role;
+  /// Null until somebody has said where they stand, as whoever had the app
+  /// before it asked.
+  final DutyRole? role;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +29,10 @@ class DutyRoleChip extends StatelessWidget {
       DutyRole.nurse => ('간호사', Icons.person_outline_rounded),
       DutyRole.student => ('간호학생', Icons.school_outlined),
       DutyRole.waiting => ('발령 대기', Icons.schedule_rounded),
+      null => ('화면 고르기', Icons.grid_view_rounded),
     };
     return BarPill(
-      label: '$name 화면, 바꾸기',
+      label: role == null ? name : '$name 화면, 바꾸기',
       onTap: () => unawaited(DutyRoleSheet.show(context, staysHere: true)),
       height: 36,
       leading: DecoratedBox(

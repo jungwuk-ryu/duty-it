@@ -70,9 +70,17 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('is not there before anybody has said', (tester) async {
-    await open(tester);
-    expect(find.byType(BarPill), findsNothing);
+  testWidgets('asks whoever never said', (tester) async {
+    final duty = await open(tester);
+    expect(find.bySemanticsLabel('화면 고르기'), findsOneWidget);
+    await tester.tap(find.text('화면 고르기'));
+    await tester.pumpAndSettle();
+    await tester.tap(findText('간호사'));
+    await tester.pumpAndSettle();
+    expect(duty.store.settings.value.role, DutyRole.nurse);
+    expect(find.text('간호사'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('leaves the bar of the duty space to the next duty', (
@@ -84,7 +92,7 @@ void main() {
   });
 
   testWidgets('keeps clear of the name and the buttons', (tester) async {
-    for (final role in DutyRole.values) {
+    for (final role in [null, ...DutyRole.values]) {
       for (final width in [320.0, 360.0, 430.0, 844.0]) {
         for (final textScale in [1.0, 1.4, 3.0]) {
           await open(
