@@ -16,6 +16,7 @@ import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
+import 'package:duty_it/app/modules/duty/widgets/fades_by_day.dart';
 import 'package:flutter/material.dart';
 
 /// The weeks a month's page shows, from the Sunday its first day falls after.
@@ -437,6 +438,8 @@ class _Week extends StatelessWidget {
       grid.week != null ||
       day.month == grid.month.month && day.year == grid.month.year;
 
+  double _opacityOn(DateTime day) => _inMonth(day) ? 1 : .38;
+
   @override
   Widget build(BuildContext context) {
     final metrics = grid.metrics;
@@ -488,25 +491,31 @@ class _Week extends StatelessWidget {
         i++;
         continue;
       }
-      final inMonth = _inMonth(days[i]);
       var last = i;
-      while (last < 6 &&
-          grid.roster.typeOn(days[last + 1])?.id == type.id &&
-          _inMonth(days[last + 1]) == inMonth) {
+      while (last < 6 && grid.roster.typeOn(days[last + 1])?.id == type.id) {
         last++;
       }
       yield Positioned(
-        left: i * width + _inset,
-        width: (last - i + 1) * width - _inset * 2,
+        left: i * width,
+        width: (last - i + 1) * width,
         top: metrics.capsuleTop,
         height: metrics.capsuleHeight,
-        child: Opacity(
-          opacity: inMonth ? 1 : .38,
-          child: DutyFill(
-            kind: type.kind,
-            radius: metrics.isWide
-                ? metrics.capsuleHeight / 2
-                : math.min(_radius * metrics.scale, metrics.capsuleHeight / 2),
+        child: FadesByDay(
+          opacities: [
+            for (var column = i; column <= last; column++)
+              _opacityOn(days[column]),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _inset),
+            child: DutyFill(
+              kind: type.kind,
+              radius: metrics.isWide
+                  ? metrics.capsuleHeight / 2
+                  : math.min(
+                      _radius * metrics.scale,
+                      metrics.capsuleHeight / 2,
+                    ),
+            ),
           ),
         ),
       );
@@ -534,7 +543,7 @@ class _Week extends StatelessWidget {
           : metrics.markHeight,
       fontSize: metrics.isWide ? 12.5 : 11,
       scale: metrics.scale,
-      opacityOn: (day) => _inMonth(day) ? 1 : .38,
+      opacityOn: _opacityOn,
     );
   }
 

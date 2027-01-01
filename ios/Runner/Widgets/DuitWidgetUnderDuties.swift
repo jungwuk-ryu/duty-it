@@ -146,8 +146,7 @@ struct DuitUnderFriend: Sendable {
     for (column, cell) in cells.enumerated() {
       guard let duty = days[cell.day] else { continue }
       if let run = runs.last, run.last == column - 1, !duty.isOff, !run.duty.isOff,
-        run.duty.letter == duty.letter, run.duty.name == duty.name,
-        cells[run.first].isFaded == cell.isFaded
+        run.duty.letter == duty.letter, run.duty.name == duty.name
       {
         runs[runs.count - 1] = DuitUnderRun(duty: run.duty, first: run.first, last: column)
       } else {

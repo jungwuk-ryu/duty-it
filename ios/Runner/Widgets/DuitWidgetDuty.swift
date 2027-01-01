@@ -150,7 +150,7 @@ struct DuitDutyCell: Hashable, Sendable {
 
   fileprivate func goesOn(to next: DuitDutyCell) -> Bool {
     guard let duty, let other = next.duty else { return false }
-    return duty.letter == other.letter && duty.kind == other.kind && isFaded == next.isFaded
+    return duty.letter == other.letter && duty.kind == other.kind
   }
 }
 

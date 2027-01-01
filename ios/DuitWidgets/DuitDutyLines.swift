@@ -157,7 +157,7 @@ struct DuitUnderLines: View {
               ? .white : run.duty.isOff ? ink.muted : .duitInk(friend.colors))
         }
         .frame(width: CGFloat(days) * width, height: room.line)
-        .opacity(cells[run.first].isFaded ? 0.4 : 1)
+        .duitFaded(cells[run.first...run.last].map(\.isFaded))
         .offset(x: CGFloat(run.first) * width, y: room.top(of: 0))
       }
     }
@@ -169,6 +169,34 @@ struct DuitUnderLines: View {
         .offset(x: CGFloat($0) * width + 0.5)
     }
   }
+}
+
+extension View {
+  /// Sets those of the days it lies over back that are faded, one of them for
+  /// each day, and leaves it in one piece with the others: the Dart
+  /// `FadesByDay`.
+  @ViewBuilder func duitFaded(_ days: [Bool]) -> some View {
+    if let first = days.first, days.contains(!first) {
+      mask {
+        LinearGradient(stops: duitStops(days), startPoint: .leading, endPoint: .trailing)
+      }
+    } else {
+      opacity(days.first == true ? 0.4 : 1)
+    }
+  }
+}
+
+/// How much of it each of the days lets through, with a soft change where one
+/// differs from the next.
+private func duitStops(_ days: [Bool]) -> [Gradient.Stop] {
+  func stop(_ day: Double, _ isFaded: Bool) -> Gradient.Stop {
+    .init(color: .black.opacity(isFaded ? 0.4 : 1), location: day / Double(days.count))
+  }
+  var stops = [stop(0, days[0])]
+  for day in 1..<days.count where days[day] != days[day - 1] {
+    stops += [stop(Double(day) - 0.15, days[day - 1]), stop(Double(day) + 0.15, days[day])]
+  }
+  return stops + [stop(Double(days.count), days[days.count - 1])]
 }
 
 /// A name on the colour of its kind.

@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
+import 'package:duty_it/app/modules/duty/widgets/fades_by_day.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
@@ -99,8 +100,6 @@ Iterable<Widget> friendLine(
   required double height,
   required double fontSize,
   double scale = 1,
-
-  /// Days that differ in it do not run together.
   required double Function(DateTime day) opacityOn,
 }) sync* {
   final (light, dark) = FriendFace.toneOf(name);
@@ -115,12 +114,10 @@ Iterable<Widget> friendLine(
       i++;
       continue;
     }
-    final opacity = opacityOn(days[i]);
     var last = i;
     while (!type.isOff &&
         last + 1 < days.length &&
-        typeOn(days[last + 1])?.id == type.id &&
-        opacityOn(days[last + 1]) == opacity) {
+        typeOn(days[last + 1])?.id == type.id) {
       last++;
     }
     yield Positioned(
@@ -130,8 +127,11 @@ Iterable<Widget> friendLine(
       height: height,
       child: ExcludeSemantics(
         child: IgnorePointer(
-          child: Opacity(
-            opacity: opacity,
+          child: FadesByDay(
+            opacities: [
+              for (var column = i; column <= last; column++)
+                opacityOn(days[column]),
+            ],
             child: Stack(
               fit: StackFit.expand,
               children: [

@@ -220,7 +220,7 @@ internal data class DutyCell(
     val joinsNext: Boolean = false,
 ) {
     fun goesOnTo(next: DutyCell): Boolean = duty != null && next.duty != null &&
-        duty.letter == next.duty.letter && duty.kind == next.duty.kind && isFaded == next.isFaded
+        duty.letter == next.duty.letter && duty.kind == next.duty.kind
 
     /** What a screen reader says. */
     val spoken: String

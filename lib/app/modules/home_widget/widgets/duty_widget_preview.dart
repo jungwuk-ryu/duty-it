@@ -6,9 +6,9 @@ import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
-import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/decor/models/paper_look.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
@@ -17,6 +17,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_lines.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
+import 'package:duty_it/app/modules/duty/widgets/fades_by_day.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/widget_paper_ground.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
@@ -716,13 +717,19 @@ class _Week extends StatelessWidget {
         children: [
           for (final (first, last, type) in _bars())
             Positioned(
-              left: first * width + 1.5,
-              width: (last - first + 1) * width - 3,
+              left: first * width,
+              width: (last - first + 1) * width,
               top: dateHeight + 1,
               height: barHeight,
-              child: Opacity(
-                opacity: isFaded(_day(first)) ? .4 : 1,
-                child: DutyFill(kind: type.kind, radius: barHeight / 2),
+              child: FadesByDay(
+                opacities: [
+                  for (var index = first; index <= last; index++)
+                    _opacityOn(_day(index)),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                  child: DutyFill(kind: type.kind, radius: barHeight / 2),
+                ),
               ),
             ),
           Row(
@@ -776,7 +783,7 @@ class _Week extends StatelessWidget {
             top: top,
             height: height,
             fontSize: height - 2.5,
-            opacityOn: (day) => isFaded(day) ? .4 : 1,
+            opacityOn: _opacityOn,
           ),
           for (final (index, day) in days.indexed)
             if (sharedOff.contains(day))
@@ -806,6 +813,8 @@ class _Week extends StatelessWidget {
 
   DateTime _day(int index) => DutyRoster.dayAfter(start, index);
 
+  double _opacityOn(DateTime day) => isFaded(day) ? .4 : 1;
+
   Iterable<(int, int, DutyType)> _bars() sync* {
     var first = 0;
     while (first < 7) {
@@ -813,8 +822,7 @@ class _Week extends StatelessWidget {
       var last = first;
       while (type != null &&
           last < 6 &&
-          roster.typeOn(_day(last + 1))?.id == type.id &&
-          isFaded(_day(last + 1)) == isFaded(_day(first))) {
+          roster.typeOn(_day(last + 1))?.id == type.id) {
         last++;
       }
       if (type != null) yield (first, last, type);

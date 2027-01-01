@@ -122,8 +122,7 @@ internal class UnderFriend(
             val duty = days[cell.day] ?: return@forEachIndexed
             val run = runs.lastOrNull()
             val joins = run != null && run.columns.last == column - 1 && !duty.isOff && !run.duty.isOff &&
-                run.duty.letter == duty.letter && run.duty.name == duty.name &&
-                cells[run.columns.first].isFaded == cell.isFaded
+                run.duty.letter == duty.letter && run.duty.name == duty.name
             if (joins) runs[runs.lastIndex] = UnderRun(run!!.duty, run.columns.first..column)
             else runs += UnderRun(duty, column..column)
         }

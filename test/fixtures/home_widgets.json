@@ -312,8 +312,8 @@
     "weeks": [
       {"now": "2026-12-28T10:00", "title": "12월–1월", "nextFree": "다음 쉬는 날 31일", "rows": ["(27D) 28N-29N 30O-31O 1E!-2E", "3D 4O-5O 6 7 8 9"], "week": "28N 29N 30O 31O 1E! 2E 3D"},
       {"now": "2026-12-13T00:00", "title": "12월", "nextFree": "다음 쉬는 날 14일", "rows": ["13E 14O 15D-16D 17E-18E 19휴", "20O 21N-22N-23N 24O 25연! 26D"], "week": "13E 14O 15D 16D 17E 18E 19휴"},
-      {"now": "2026-12-31T23:59", "title": "12월–1월", "nextFree": "다음 쉬는 날 1월 4일", "rows": ["(27D) (28N)-(29N) (30O) 31O 1E!-2E", "3D 4O-5O 6 7 8 9"], "week": "31O 1E! 2E 3D 4O 5O 6"},
-      {"now": "2027-01-05T08:00", "title": "1월", "nextFree": "", "rows": ["(3D) (4O) 5O 6 7 8 9", "10 11 12 13 14 15 16"], "week": "5O 6 7 8 9 10 11"}
+      {"now": "2026-12-31T23:59", "title": "12월–1월", "nextFree": "다음 쉬는 날 1월 4일", "rows": ["(27D) (28N)-(29N) (30O)-31O 1E!-2E", "3D 4O-5O 6 7 8 9"], "week": "31O 1E! 2E 3D 4O 5O 6"},
+      {"now": "2027-01-05T08:00", "title": "1월", "nextFree": "", "rows": ["(3D) (4O)-5O 6 7 8 9", "10 11 12 13 14 15 16"], "week": "5O 6 7 8 9 10 11"}
     ],
     "months": [
       {"now": "2026-12-28T10:00", "offset": 0, "shown": 0, "title": "12월", "note": "나이트 7 · 쉬는 날 11", "isEmpty": false, "rows": ["(29) (30) 1D-2D 3E-4E 5O", "6O 7N-8N 9O-10O 11D 12중", "13E 14O 15D-16D 17E-18E 19휴", "20O 21N-22N-23N 24O 25연! 26D", "27D 28N-29N 30O-31O (1E!)-(2E)"]},
@@ -355,7 +355,7 @@
     ]
   },
   "underDuties": {
-    "about": "What stands under the duties where the widgets show weeks: the entries, the file the app makes of them, and how a week sets them into its lines. There an entry has its best name and its columns, < where it comes from the week before and > where it goes on, and left is how many find no room on each day. Only the columns from first to last belong to the month that is shown. spoken is what a day adds for a screen reader. Of a friend it is their roster beside mine, both from first on; runs are what stands together in a week, where days that are faded differ from the others.",
+    "about": "What stands under the duties where the widgets show weeks: the entries, the file the app makes of them, and how a week sets them into its lines. There an entry has its best name and its columns, < where it comes from the week before and > where it goes on, and left is how many find no room on each day. Only the columns from first to last belong to the month that is shown. spoken is what a day adds for a screen reader. Of a friend it is their roster beside mine, both from first on; runs are what stands together in a week, also where only some of its days are faded.",
     "from": "2026-11-29",
     "to": "2027-02-06",
     "entries": [
@@ -428,8 +428,8 @@
         }
       },
       "runs": [
-        {"week": "2026-12-27", "faded": [0], "runs": ["D 0-0", "D 1-2", "O 3-3", "N 4-6"]},
-        {"week": "2026-12-27", "faded": [5, 6], "runs": ["D 0-2", "O 3-3", "N 4-4", "N 5-6"]},
+        {"week": "2026-12-27", "faded": [0], "runs": ["D 0-2", "O 3-3", "N 4-6"]},
+        {"week": "2026-12-27", "faded": [5, 6], "runs": ["D 0-2", "O 3-3", "N 4-6"]},
         {"week": "2027-01-03", "faded": [], "runs": ["O 0-0", "연 1-1", "E 2-3"]},
         {"week": "2027-01-10", "faded": [], "runs": []}
       ],

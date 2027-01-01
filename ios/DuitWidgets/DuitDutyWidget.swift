@@ -486,9 +486,10 @@ private struct DuitDutyRow: View {
       ZStack(alignment: .topLeading) {
         ForEach(bars, id: \.start) { bar in
           DuitDutyFill(kind: cells[bar.start].duty?.kind ?? .unknown)
-            .frame(width: width * CGFloat(bar.count) - 3, height: room.bar)
-            .opacity(cells[bar.start].isFaded ? 0.4 : 1)
-            .offset(x: width * CGFloat(bar.start) + 1.5, y: room.date + 1)
+            .padding(.horizontal, 1.5)
+            .frame(width: width * CGFloat(bar.count), height: room.bar)
+            .duitFaded(cells[bar.start..<bar.start + bar.count].map(\.isFaded))
+            .offset(x: width * CGFloat(bar.start), y: room.date + 1)
         }
         DuitUnderLines(
           under: under, cells: cells, columns: columns, today: today, room: room, width: width,
