@@ -235,6 +235,17 @@ final class DuitWidgetTests: XCTestCase {
       DuitDutyLock(line: "오늘 데이", title: "오늘 데이", text: "07:00 – 15:00"))
   }
 
+  func testTheAssistantOpensHoweverEarlyItIsAskedFor() async {
+    await MainActor.run {
+      var opened = 0
+      DuitAssistantDoor.answer { opened += 1 }
+      XCTAssertEqual(opened, 0)
+      DuitAssistantDoor.knock()
+      XCTAssertEqual(opened, 1)
+      DuitAssistantDoor.answer { DuitSiriBridge.shared.open(.assistant) }
+    }
+  }
+
   func testTheRingFillsUpToTheShiftAndThroughIt() throws {
     let (duty, file) = try roster()
     for item in try XCTUnwrap(duty["rings"] as? [[String: Any]]) {

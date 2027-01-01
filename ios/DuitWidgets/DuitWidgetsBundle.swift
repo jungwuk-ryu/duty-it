@@ -10,5 +10,6 @@ struct DuitWidgetsBundle: WidgetBundle {
     DuitScheduleWidget()
     DuitNewJobsWidget()
     DuitTogetherWidget()
+    if #available(iOS 18.0, *) { DuitAssistantControl() }
   }
 }

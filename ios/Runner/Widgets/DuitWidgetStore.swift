@@ -7,6 +7,8 @@ enum DuitWidgetKind {
   static let newJobs = "DuitNewJobsWidget"
   static let duty = "DuitDutyWidget"
   static let dutyWeek = "DuitDutyWeekWidget"
+  /// A button, not a widget; the same goes for its name.
+  static let assistant = "DuitAssistantControl"
   static let together = "DuitTogetherWidget"
 }
 
