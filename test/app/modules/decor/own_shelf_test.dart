@@ -180,6 +180,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(items()[day(22)], isNull);
 
+    // The arrows only go to a day, and put nothing there.
+    await makeOn(day(10));
+    await tap(tester, inTray(find.byTooltip('다음 날')));
+    expect(duty.decor.day, day(11));
+    expect(items()[day(11)], isNull);
+    expect(inTray(findText('빈 날을 누르면 붙어요')), findsOneWidget);
+    await tap(tester, cellOf('컵'));
+    expect(items()[day(11)], ids.last);
+
     // A day that has one is gone to as ever, and nothing waits any more.
     await makeOn(day(10));
     duty.decor.choose(day(21));

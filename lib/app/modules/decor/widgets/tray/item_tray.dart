@@ -12,6 +12,7 @@ import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dar
 import 'package:duty_it/app/modules/decor/widgets/tray/pick_up.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
+import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
@@ -92,47 +93,33 @@ class ItemTray extends StatelessWidget {
           OfferedItems(decor, leadsOn: offersOwn)
         else
           cells(pack, items),
-        if (chosen != null)
-          TrayLine(
-            children: [
-              Expanded(child: TrayNote(_reasonOf(chosen, ideas))),
-              StepButton(
-                icon: Icons.chevron_left_rounded,
-                label: '앞날로 옮기기',
-                onTap: decor.canMoveItem(-1) ? () => decor.shiftItem(-1) : null,
-              ),
-              StepButton(
-                icon: Icons.chevron_right_rounded,
-                label: '뒷날로 옮기기',
-                onTap: decor.canMoveItem(1) ? () => decor.shiftItem(1) : null,
-              ),
-              TrayAction(label: '떼기', onTap: () => decor.putItem(chosen)),
-            ],
-          )
-        else if (pack == null)
-          TrayLine(
-            children: [
-              Expanded(
-                child: TrayNote(DecorIdeas.reasonsOf(ideas) ?? '자주 쓰는 스티커'),
-              ),
+        _DayLine(
+          decor,
+          note: chosen != null
+              ? _reasonOf(chosen, ideas)
+              : pack == DecorPack.own
+              ? items.isEmpty
+                    ? '사진 속 물건으로 만들어요'
+                    : '계정에 보관해요'
+              : pack == null
+              ? DecorIdeas.reasonsOf(ideas) ?? '자주 쓰는 스티커'
+              : null,
+          roomForNote: pack == null && chosen == null ? 350 : 290,
+          actions: [
+            if (chosen != null)
+              TrayAction(label: '떼기', onTap: () => decor.putItem(chosen))
+            else if (pack == null)
               TrayAction(label: '이달 추천 한 번에', onTap: decor.putIdeas),
-            ],
-          )
-        else if (pack == DecorPack.own)
-          TrayLine(
-            children: [
-              Expanded(
-                child: TrayNote(items.isEmpty ? '사진 속 물건으로 만들어요' : '계정에 보관해요'),
-              ),
-              if (items.isNotEmpty)
-                TrayAction(
-                  label: '관리',
-                  onTap: () => unawaited(
-                    OwnItemsSheet.show(Navigator.of(context).context),
-                  ),
+            if (pack == DecorPack.own && items.isNotEmpty && chosen == null)
+              TrayAction(
+                label: '관리',
+                spoken: '내 스티커 관리',
+                onTap: () => unawaited(
+                  OwnItemsSheet.show(Navigator.of(context).context),
                 ),
-            ],
-          ),
+              ),
+          ],
+        ),
         // Beside the calendar there is room for all of them.
         if (pack == null && TraySpread.of(context))
           for (final each in packs) ...[
@@ -142,6 +129,90 @@ class ItemTray extends StatelessWidget {
       ],
     );
   });
+}
+
+/// Which day it is about, with arrows to the ones beside it, and what can be
+/// done there. The arrows stay where they are from day to day.
+class _DayLine extends StatelessWidget {
+  const _DayLine(
+    this.decor, {
+    required this.note,
+    required this.roomForNote,
+    required this.actions,
+  });
+
+  final DecorController decor;
+  final String? note;
+
+  /// How wide the line has to be for the [note] to say anything beside the
+  /// [actions], where text has its usual size.
+  final double roomForNote;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: '꾸밀 날',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          StepButton(
+            icon: Icons.chevron_left_rounded,
+            label: '전날',
+            onTap: () => decor.step(-1),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 34),
+            child: Text(
+              '${decor.day.day}일',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          StepButton(
+            icon: Icons.chevron_right_rounded,
+            label: '다음 날',
+            onTap: () => decor.step(1),
+          ),
+        ],
+      ),
+    );
+    final note = switch (this.note) {
+      final note? => Expanded(child: TrayNote(note, maxLines: 2)),
+      null => const Spacer(),
+    };
+    // Smaller rather than out of the line.
+    final shrunk = Expanded(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: Row(spacing: 6, children: actions),
+      ),
+    );
+    if (stacksForText(context)) {
+      return Column(
+        children: [
+          TrayLine(children: [steps, note]),
+          if (actions.isNotEmpty) TrayLine(children: [shrunk]),
+        ],
+      );
+    }
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, room) => TrayLine(
+        children: room.maxWidth >= roomForNote * scale
+            ? [steps, note, ...actions]
+            : [steps, shrunk],
+      ),
+    );
+  }
 }
 
 /// The items that go with the day, and those most use.

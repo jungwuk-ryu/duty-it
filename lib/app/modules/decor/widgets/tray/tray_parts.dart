@@ -194,14 +194,17 @@ class TrayLine extends StatelessWidget {
 }
 
 class TrayNote extends StatelessWidget {
-  const TrayNote(this.text, {super.key});
+  const TrayNote(this.text, {super.key, this.maxLines});
 
   final String text;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Text(
     AppUtils.keepWords(text),
     semanticsLabel: text,
+    maxLines: maxLines,
+    overflow: maxLines == null ? null : TextOverflow.ellipsis,
     style: TextStyle(
       color: context.colors.secondaryText,
       fontSize: 13,

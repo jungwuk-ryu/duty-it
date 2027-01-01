@@ -229,6 +229,15 @@ class DecorController extends GetxController {
     _calendar.showDay(day);
   }
 
+  /// Goes to work on the day so many [days] on. What is on the days stays
+  /// there, and so does an item that waits for one to be tapped.
+  void step(int days) {
+    if (waiting == null) _moveOn();
+    HapticFeedback.selectionClick();
+    // Of the day that was chosen last: its month may still be sliding in.
+    _calendar.showDay(DutyRoster.dayAfter(_calendar.selectedDay, days));
+  }
+
   /// Goes to work on the tape that starts on [day].
   void chooseTape(DateTime day) {
     if (tool.value != DecorTool.text) tool.value = DecorTool.tape;
@@ -349,10 +358,6 @@ class DecorController extends GetxController {
     _stand(item, on: on);
     news.value = '만든 스티커를 붙였어요';
   }
-
-  bool canMoveItem(int days) => isInMonth(DutyRoster.dayAfter(day, days));
-
-  void shiftItem(int days) => moveItem(day, DutyRoster.dayAfter(day, days));
 
   /// Has the item of [from] stand on [to], and follows it there.
   void moveItem(DateTime from, DateTime to) {

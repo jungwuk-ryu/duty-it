@@ -146,16 +146,27 @@ void main() {
       expect(offered().first, DecorItem.moon);
     });
 
-    testWidgets('are moved with buttons where a finger cannot drag', (
+    testWidgets('stay on their days as the arrows go to another', (
       tester,
     ) async {
       final duty = await openDecorated();
       await pump(tester);
       duty.decor.start(day: day(10));
       await tester.pumpAndSettle();
-      await tap(tester, find.byTooltip('뒷날로 옮기기'));
-      expect(duty.decor.decor.items.keys, [day(11)]);
+      final next = inTray(find.byTooltip('다음 날'));
+      final at = tester.getCenter(next);
+      await tap(tester, next);
+      expect(duty.decor.decor.items.keys, [day(10)]);
       expect(inTray(find.text('12월 11일 (금)')), findsOneWidget);
+      expect(inTray(find.text('11일')), findsOneWidget);
+      // Nothing else comes under the finger, whatever can be done there.
+      expect(inTray(find.text('떼기')), findsNothing);
+      expect(tester.getCenter(next), at);
+      await tap(tester, inTray(find.text('겨울')));
+      expect(tester.getCenter(next), at);
+      await tap(tester, inTray(find.byTooltip('전날')));
+      expect(inTray(find.text('12월 10일 (목)')), findsOneWidget);
+      expect(inTray(find.text('떼기')), findsOneWidget);
     });
   });
 

@@ -97,14 +97,33 @@ void main() {
       final DutySpaceFixture(:decor) = await openDecorated();
       decor
         ..start(day: day(10))
-        ..shiftItem(1);
+        ..moveItem(day(10), day(11));
       expect(decor.day, day(11));
       expect(decor.itemOn(day(10)), isNull);
       expect(decor.item, DecorItem.kong);
-      // Not into another month.
-      decor.choose(day(31));
-      expect(decor.canMoveItem(1), isFalse);
-      expect(decor.canMoveItem(-1), isTrue);
+    });
+
+    test('stays where it is from one day to the next', () async {
+      final DutySpaceFixture(:decor) = await openDecorated();
+      decor
+        ..start(day: day(10))
+        ..step(1);
+      expect(decor.day, day(11));
+      expect(decor.item, isNull);
+      expect(decor.itemOn(day(10)), DecorItem.kong);
+      decor
+        ..step(-1)
+        ..step(-1);
+      expect(decor.day, day(9));
+      expect(decor.decor.items.keys, [day(10)]);
+      expect(decor.book.canUndo, isFalse);
+      // On into the next month.
+      decor
+        ..choose(day(31))
+        ..step(1);
+      expect(decor.day, DateTime.utc(2027));
+      decor.step(-1);
+      expect(decor.day, day(31));
     });
 
     test('lives with the duty of its day', () async {
