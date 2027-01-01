@@ -3,15 +3,18 @@ import 'dart:async';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/modules/decor/controllers/own_item_controller.dart';
-import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/sticker_edges.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/sticker_stage.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/question_page.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
@@ -75,6 +78,7 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
     final problem = _controller.problem.value;
     final looks = _controller.looks;
     final chosen = _controller.look.value;
+    final finish = _controller.finish.value;
     final isStacked = stacksForText(context);
     final cells = [
       for (final look in OwnLook.values)
@@ -99,6 +103,10 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
             key: const ValueKey('problem'),
             icon: Icons.sd_card_alert_outlined,
           ),
+        StickerStage(
+          key: const ValueKey('stage'),
+          picture: looks[chosen]?.picture,
+        ),
         KeyedSubtree(
           key: const ValueKey('looks'),
           child: isStacked
@@ -114,6 +122,33 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
                     children: [for (final cell in cells) Expanded(child: cell)],
                   ),
                 ),
+        ),
+        LabeledField(
+          key: const ValueKey('edge'),
+          label: '테두리',
+          child: StickerEdges(
+            chosen: finish.edge,
+            onChosen: (edge) =>
+                _controller.takeFinish(finish.copyWith(edge: edge)),
+          ),
+        ),
+        LabeledField(
+          key: const ValueKey('shine'),
+          label: '효과',
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: '효과',
+            child: AppSegmentedControl(
+              segments: [
+                for (final shine in StickerShine.values)
+                  AppSegment(value: shine, label: shine.label),
+              ],
+              selected: finish.shine,
+              onSelected: (shine) =>
+                  _controller.takeFinish(finish.copyWith(shine: shine)),
+            ),
+          ),
         ),
         LabeledField(
           key: const ValueKey('name'),
@@ -164,7 +199,7 @@ class _Look extends StatelessWidget {
   final bool isWide;
   final VoidCallback onTap;
 
-  static const _side = 84.0;
+  static const _side = 56.0;
 
   @override
   Widget build(BuildContext context) {
@@ -180,23 +215,7 @@ class _Look extends StatelessWidget {
           null => const SizedBox.expand(),
           final picture => Align(
             alignment: Alignment.bottomCenter,
-            child: ItemPicture(
-              OwnItem(
-                id: 'new',
-                name: look.label,
-                look: look,
-                image: '',
-                madeAt: 0,
-                picture: picture,
-              ),
-              pose: ItemPose.day,
-              unit: ItemPicture.unitFor(
-                picture.shape,
-                width: _side,
-                height: _side,
-                most: _side,
-              ),
-            ),
+            child: NewItemPicture(picture, side: _side),
           ),
         },
       ),
@@ -245,7 +264,7 @@ class _Look extends StatelessWidget {
           child: InkWell(
             onTap: isMissing ? null : onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
               child: isWide
                   ? Row(
                       spacing: 14,
@@ -254,7 +273,7 @@ class _Look extends StatelessWidget {
                         Expanded(child: words),
                       ],
                     )
-                  : Column(spacing: 12, children: [picture, words]),
+                  : Column(spacing: 8, children: [picture, words]),
             ),
           ),
         ),

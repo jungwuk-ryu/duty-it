@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:duty_it/app/core/pictures/thing_choice.dart';
 import 'package:duty_it/app/services/pictures/item_workshop.dart';
@@ -76,7 +77,8 @@ void main() {
     expect(all.holds(120, 168), isTrue);
 
     for (final look in OwnLook.values) {
-      final made = (await workshop.make(pixels, thing, look))!;
+      final plain = (await workshop.make(pixels, thing, look))!;
+      final made = await workshop.finish(plain, look, const StickerFinish());
       expect(String.fromCharCodes(made.file.sublist(8, 12)), 'WEBP');
       expect(made.shape.width / made.shape.height, closeTo(1, .15));
     }

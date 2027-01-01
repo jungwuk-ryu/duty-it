@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/decor/controllers/own_item_controller.dart';
 import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
@@ -12,6 +13,7 @@ import 'package:duty_it/app/modules/decor/widgets/own/own_places.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_box.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
+import 'package:duty_it/app/services/pictures/item_workshop.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,6 +213,54 @@ void main() {
     expect(pictures.files, contains(item.image));
     // The photo itself went nowhere.
     expect(pictures.files.values, isNot(contains(photo)));
+  });
+
+  testWidgets('a border and an effect become part of the sticker', (
+    tester,
+  ) async {
+    await open(tester, finder: FakeFinder());
+    await pick(tester);
+    await tapPhoto(tester, 98, 110);
+    await makeLooks(tester);
+    final plain = own.ready!;
+    final handle = tester.ensureSemantics();
+
+    Future<void> change(Finder target) async {
+      final before = own.ready;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pump();
+      await work(tester, () => own.ready != before);
+    }
+
+    await change(find.bySemanticsLabel('흰색'));
+    expect(own.finish.value.edge, StickerEdge.white);
+    expect(own.ready!.picture.day.width, greaterThan(plain.picture.day.width));
+    await change(find.text('홀로그램'));
+    expect(
+      own.finish.value,
+      const StickerFinish(
+        edge: StickerEdge.white,
+        shine: StickerShine.hologram,
+      ),
+    );
+    handle.dispose();
+
+    // Saved right after another tap it is what was tapped last.
+    await tester.tap(find.text('반짝이'));
+    await tester.tap(find.text('내 스티커에 저장 · 1/5칸'));
+    await work(tester, isLeft);
+    expect(own.finish.value.shine, StickerShine.glitter);
+    final workshop = const ItemWorkshop();
+    final wanted = await tester.runAsync(() async {
+      final (:pixels, image: _) = await workshop.open(photo);
+      final cup = (await workshop.touch(pixels, 98, 110))!.all;
+      final plain = (await workshop.make(pixels, cup, OwnLook.soft))!;
+      return workshop.finish(plain, OwnLook.soft, own.finish.value);
+    });
+    final item = duty.decorBook.decor.value.own[visit.made]!;
+    expect(pictures.files[item.image], wanted!.file);
   });
 
   testWidgets('what was found can be chosen by its name', (tester) async {

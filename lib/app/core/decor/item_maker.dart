@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/decor/pixel_look.dart';
 import 'package:duty_it/app/core/decor/soft_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:duty_it/app/core/pictures/webp_writer.dart';
@@ -28,33 +29,51 @@ abstract final class ItemMaker {
   /// The most the account takes.
   static const mostBytes = 200 * 1024;
 
-  /// The thing under [mask] on [photo] made to look like [look]; null where
-  /// there is nothing.
-  static MadeItem? make(Pixels photo, CutMask mask, OwnLook look) {
-    MadeItem? made;
+  /// The thing under [mask] on [photo] made to look like [look], and not
+  /// finished yet; null where there is nothing.
+  static Pixels? plain(Pixels photo, CutMask mask, OwnLook look) {
+    final side = _sides.first;
+    final cut = switch (look) {
+      // Room to grow into.
+      OwnLook.soft => mask.cutOut(photo, side: side, margin: side ~/ 12),
+      OwnLook.photo => mask.cutOut(photo, side: side, margin: 2),
+      OwnLook.pixel => mask.cutOut(
+        photo,
+        side: PixelLook.cells * PixelLook.cell,
+        // For the line around.
+        margin: PixelLook.cell * 3 ~/ 2,
+      ),
+    };
+    if (cut == null) return null;
+    return trim(switch (look) {
+      OwnLook.soft => SoftLook.of(cut),
+      OwnLook.photo => cut,
+      OwnLook.pixel => PixelLook.of(cut),
+    });
+  }
+
+  /// A [plain] thing in [look] with its [finish], ready to be kept.
+  static MadeItem finished(Pixels plain, OwnLook look, StickerFinish finish) {
+    final isDrawn = look == OwnLook.pixel;
+    late MadeItem made;
     for (final side in _sides) {
-      final cut = switch (look) {
-        // Room to grow into.
-        OwnLook.soft => mask.cutOut(photo, side: side, margin: side ~/ 12),
-        OwnLook.photo => mask.cutOut(photo, side: side, margin: 2),
-        OwnLook.pixel => mask.cutOut(
-          photo,
-          side: PixelLook.cells * PixelLook.cell,
-          // For the line around.
-          margin: PixelLook.cell * 3 ~/ 2,
-        ),
-      };
-      if (cut == null) return null;
-      final picture = trim(switch (look) {
-        OwnLook.soft => SoftLook.of(cut),
-        OwnLook.photo => cut,
-        OwnLook.pixel => PixelLook.of(cut),
-      });
-      if (picture == null) return null;
+      final small = side == _sides.first || isDrawn
+          ? plain
+          : _shrunk(plain, side);
+      final picture = trim(finish.of(small, isDrawn: isDrawn)) ?? small;
       made = MadeItem(file: WebpWriter.write(picture), shape: shapeOf(picture));
       if (made.file.length <= mostBytes) break;
     }
     return made;
+  }
+
+  static Pixels _shrunk(Pixels picture, int side) {
+    final parts = Uint8List(picture.width * picture.height);
+    for (var i = 0; i < parts.length; i++) {
+      parts[i] = picture.bytes[i * 4 + 3];
+    }
+    final all = CutMask(parts, width: picture.width, height: picture.height);
+    return trim(all.cutOut(picture, side: side, margin: 0)!)!;
   }
 
   /// [picture] without the empty space around it.

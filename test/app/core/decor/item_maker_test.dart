@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/core/decor/item_maker.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/decor/pixel_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,16 @@ Pixels _photo(int Function(int x, int y) rgb) {
 final _ball = _mask((x, y) => pow(x - 150, 2) + pow(y - 120, 2) < 70 * 70);
 final _ballPhoto = _photo((x, y) => _ball.holds(x, y) ? 0x5A8C64 : 0xF0E8D8);
 
+MadeItem? _make(
+  Pixels photo,
+  CutMask mask,
+  OwnLook look, [
+  StickerFinish finish = const StickerFinish(),
+]) => switch (ItemMaker.plain(photo, mask, look)) {
+  final plain? => ItemMaker.finished(plain, look, finish),
+  null => null,
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -68,7 +79,7 @@ void main() {
       color.r + color.g + color.b;
 
   test('a soft one is lit from the top left and keeps its colour', () async {
-    final made = ItemMaker.make(_ballPhoto, _ball, OwnLook.soft)!;
+    final made = _make(_ballPhoto, _ball, OwnLook.soft)!;
     final picture = await _read(made.file);
     final middle = at(picture, .5, .5);
     expect(middle.a, 255);
@@ -88,7 +99,7 @@ void main() {
   });
 
   test('a photo stays as it is', () async {
-    final made = ItemMaker.make(_ballPhoto, _ball, OwnLook.photo)!;
+    final made = _make(_ballPhoto, _ball, OwnLook.photo)!;
     final picture = await _read(made.file);
     expect(picture.width, closeTo(269, 1));
     for (final (x, y) in [(.5, .5), (.2, .4), (.8, .7), (.5, .02)]) {
@@ -98,7 +109,7 @@ void main() {
 
   test('a pixel drawing has few colours and a dark line around', () async {
     // Every colour there is.
-    final made = ItemMaker.make(
+    final made = _make(
       _photo((x, y) => (x * 255 ~/ _width) << 16 | (y ~/ 2) << 8 | 90),
       _ball,
       OwnLook.pixel,
@@ -126,7 +137,7 @@ void main() {
 
   test('a pixel drawing keeps what is small', () async {
     // A dark ball with two bright eyes, each smaller than a pixel and a half.
-    final made = ItemMaker.make(
+    final made = _make(
       _photo(
         (x, y) =>
             (x - 125).abs() <= 2 && (y - 100).abs() <= 2 ||
@@ -155,7 +166,7 @@ void main() {
 
   test('keeps the size of the others and stands on its foot', () {
     // Twice as wide as high.
-    final wide = ItemMaker.make(
+    final wide = _make(
       _ballPhoto,
       _mask((x, y) => x >= 40 && x < 240 && y >= 60 && y < 160),
       OwnLook.photo,
@@ -165,7 +176,7 @@ void main() {
     expect(wide.footWidth, closeTo(1, .02));
 
     // A tall glass on a thin stem, off to the left.
-    final glass = ItemMaker.make(
+    final glass = _make(
       _ballPhoto,
       _mask(
         (x, y) =>
@@ -185,15 +196,33 @@ void main() {
     final noise = _photo((_, _) => random.nextInt(1 << 24));
     final all = _mask((_, _) => true);
     for (final look in OwnLook.values) {
-      final made = ItemMaker.make(noise, all, look)!;
+      final made = _make(noise, all, look)!;
       expect(made.file.length, lessThanOrEqualTo(ItemMaker.mostBytes));
+    }
+  });
+
+  test('a border and an effect still fit the account', () {
+    final random = Random(3);
+    final grain = _photo((_, _) => random.nextInt(0x1000000));
+    for (final look in OwnLook.values) {
+      for (final shine in StickerShine.values) {
+        final made = _make(
+          grain,
+          _ball,
+          look,
+          StickerFinish(edge: StickerEdge.white, shine: shine),
+        )!;
+        expect(made.file.length, lessThanOrEqualTo(ItemMaker.mostBytes));
+        // As wide as it is high, still.
+        expect(made.shape.width, closeTo(1.8, .1));
+      }
     }
   });
 
   test('of nothing nothing is made', () {
     final nothing = _mask((_, _) => false);
     for (final look in OwnLook.values) {
-      expect(ItemMaker.make(_ballPhoto, nothing, look), isNull);
+      expect(_make(_ballPhoto, nothing, look), isNull);
     }
   });
 

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/core/decor/d_day_photo.dart';
 import 'package:duty_it/app/core/decor/item_maker.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/outline_cut.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
@@ -97,12 +98,20 @@ class ItemWorkshop {
     debugLabel: 'touch',
   );
 
-  /// Null where nothing is left of the thing.
-  Future<MadeItem?> make(Pixels photo, CutMask mask, OwnLook look) => compute(
-    (look) => ItemMaker.make(photo, mask, look),
+  /// The thing in [look], before it is finished. Null where nothing is left
+  /// of it.
+  Future<Pixels?> make(Pixels photo, CutMask mask, OwnLook look) => compute(
+    (look) => ItemMaker.plain(photo, mask, look),
     look,
     debugLabel: 'item',
   );
+
+  Future<MadeItem> finish(Pixels plain, OwnLook look, StickerFinish finish) =>
+      compute(
+        (finish) => ItemMaker.finished(plain, look, finish),
+        finish,
+        debugLabel: 'finish',
+      );
 
   /// The small square of it that goes beside a D-day.
   Future<Uint8List> square(Pixels photo) =>

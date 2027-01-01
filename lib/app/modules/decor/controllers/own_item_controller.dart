@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:duty_it/app/core/pictures/thing_choice.dart';
@@ -184,7 +185,7 @@ class OwnItemController extends GetxController with PictureAsking {
     news.value = null;
     isLooking.value = false;
     _stopCutting();
-    looks.clear();
+    _forgetLooks();
     _suggested = '';
     name.clear();
   }
@@ -357,6 +358,10 @@ class OwnItemController extends GetxController with PictureAsking {
   // ---------- What it looks like ----------
 
   final look = OwnLook.soft.obs;
+  final finish = const StickerFinish().obs;
+
+  /// The item in each look, before it is finished.
+  final _plain = <OwnLook, Pixels>{};
 
   /// The item in each look, as they get ready. Null for one that could not be
   /// made.
@@ -375,7 +380,7 @@ class OwnItemController extends GetxController with PictureAsking {
     final isOver = _begin();
     news.value = null;
     problem.value = null;
-    looks.clear();
+    _forgetLooks();
     final suggested = choice.value!.nameWithin(OwnItem.maxName);
     // What somebody wrote themselves stays.
     if (name.text == _suggested) name.text = suggested;
@@ -386,26 +391,28 @@ class OwnItemController extends GetxController with PictureAsking {
     }
   }
 
+  void _forgetLooks() {
+    looks.clear();
+    _plain.clear();
+  }
+
   Future<void> _make(
     Pixels pixels,
     CutMask mask,
     OwnLook look,
     bool Function() isOver,
   ) async {
-    ReadyItem? ready;
+    Pixels? plain;
     try {
-      if (await _workshop.make(pixels, mask, look) case final made?) {
-        ready = (
-          file: made.file,
-          picture: await PrivatePictures.open(made.file),
-        );
-      }
+      plain = await _workshop.make(pixels, mask, look);
     } catch (error, stack) {
       unawaited(reportError(error, stack));
     }
     if (isOver()) return;
-    looks[look] = ready;
-    if (looks.length < OwnLook.values.length || this.ready != null) return;
+    if (plain != null) _plain[look] = plain;
+    await _finish(look, isOver);
+    if (isOver()) return;
+    if (looks.length < OwnLook.values.length || ready != null) return;
     // What is too fine for one look may do for another.
     for (final other in OwnLook.values) {
       if (looks[other] == null) continue;
@@ -416,8 +423,49 @@ class OwnItemController extends GetxController with PictureAsking {
     news.value = _failed;
   }
 
+  /// Finishes the item in [look] as it is wanted by then.
+  Future<void> _finish(OwnLook look, bool Function() isOver) async {
+    final plain = _plain[look];
+    ReadyItem? ready;
+    StickerFinish wanted;
+    do {
+      wanted = finish.value;
+      if (plain == null) break;
+      try {
+        final made = await _workshop.finish(plain, look, wanted);
+        if (isOver()) return;
+        ready = (
+          file: made.file,
+          picture: await PrivatePictures.open(made.file),
+        );
+      } catch (error, stack) {
+        unawaited(reportError(error, stack));
+      }
+      if (isOver()) return;
+    } while (wanted != finish.value);
+    looks[look] = ready;
+  }
+
+  Future<void> _lastFinish = Future.value();
+
+  /// Gives the item another border, or has it printed on something else.
+  void takeFinish(StickerFinish next) {
+    if (next == finish.value || isSaving.value) return;
+    HapticFeedback.selectionClick();
+    finish.value = next;
+    final run = _run;
+    bool isOver() => isClosed || run != _run || next != finish.value;
+    _lastFinish = () async {
+      // What is looked at comes first.
+      for (final look in {this.look.value, ...OwnLook.values}) {
+        if (isOver()) return;
+        if (_plain.containsKey(look)) await _finish(look, isOver);
+      }
+    }();
+  }
+
   void takeLook(OwnLook next) {
-    if (next == look.value) return;
+    if (next == look.value || isSaving.value) return;
     HapticFeedback.selectionClick();
     look.value = next;
   }
@@ -447,10 +495,17 @@ class OwnItemController extends GetxController with PictureAsking {
   /// Keeps the item and leaves with it. Whether there is an account and a free
   /// place for it is looked at before.
   Future<void> save() async {
-    final ready = this.ready;
-    if (ready == null || isSaving.value) return;
+    if (this.ready == null || isSaving.value) return;
     isSaving.value = true;
     problem.value = null;
+    // It may still be on the way.
+    await _lastFinish;
+    if (isClosed) return;
+    final ready = this.ready;
+    if (ready == null) {
+      isSaving.value = false;
+      return;
+    }
     try {
       visit.made = await _book.addItem(
         ready.file,
