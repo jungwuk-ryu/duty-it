@@ -38,6 +38,10 @@ class DrawnRoster {
     this.struck = const {},
     this.hasNumbers = false,
     this.beyond = 0,
+    this.seen,
+    this.reds = const {},
+    this.teams = 1,
+    this.hasGrain = false,
     this.width = 2400,
   });
 
@@ -69,9 +73,23 @@ class DrawnRoster {
 
   /// How much of the names is beyond the left edge, in days.
   final double beyond;
+
+  /// The days between the edges of the photo, if it cuts off the others. The
+  /// first ones take their part of a day along, as in `(from: 5.3, to: 20.8)`.
+  final ({double from, double to})? seen;
+
+  /// The days that are printed in red, by row.
+  final Set<(int row, int day)> reds;
+
+  /// How many teams share the rows. Each has the dates over its own.
+  final int teams;
+
+  /// Whether it was taken off a screen, which leaves faint marks everywhere.
+  final bool hasGrain;
   final int width;
 
   static const _ink = Color(0xFF20232B);
+  static const _red = Color(0xFFD0342C);
   static const _paper = Color(0xFFF6F4EE);
 
   double get _row => width / 48;
@@ -84,11 +102,19 @@ class DrawnRoster {
     final height = (width * .75).round();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
-    final (wide, high) = quarters.isOdd ? (height, width) : (width, height);
+    final left = switch (seen) {
+      final seen? => (_left + _beside + (seen.from - 1) * _day).round(),
+      null => 0,
+    };
+    final across = switch (seen) {
+      final seen? => ((seen.to - seen.from) * _day).round(),
+      null => width,
+    };
+    final (wide, high) = quarters.isOdd ? (height, across) : (across, height);
     canvas
       ..translate(wide / 2, high / 2)
       ..rotate(quarters * math.pi / 2)
-      ..translate(-width / 2, -height / 2)
+      ..translate(-across / 2 - left, -height / 2)
       ..drawRect(
         Offset.zero & Size(width.toDouble(), height.toDouble()),
         Paint()
@@ -123,11 +149,17 @@ class DrawnRoster {
     ]);
   }
 
+  double get _wide => _beside + _day * _days;
+  double get _left => beyond > 0 ? -_day * beyond : (width - _wide) / 2;
+
   void _drawTable(Canvas canvas, int height) {
     final heads = hasWeekdays ? 2 : 1;
-    final wide = _beside + _day * _days;
-    final high = _row * (rows.length + heads);
-    final left = beyond > 0 ? -_day * beyond : (width - wide) / 2;
+    final (wide, left) = (_wide, _left);
+    final each = (rows.length / teams).ceil();
+    // The line of a row, below the dates of its team and of those before it.
+    int lineOf(int index) => index + (index ~/ each + 1) * heads;
+    final lines = rows.length + teams * heads;
+    final high = _row * lines;
     final top = (height - high) / 2 + _row;
     if (look == RosterLook.photo) {
       canvas.drawRect(
@@ -151,37 +183,48 @@ class DrawnRoster {
           Paint()..color = const Color(0xFFE6E3DA),
         );
       }
-      _write(canvas, '$day', centerOf(0, day), _row * .42);
-      if (hasWeekdays) {
-        _write(canvas, weekdays[weekday], centerOf(1, day), _row * .4);
+      for (var team = 0; team < teams; team++) {
+        final line = team * (each + heads);
+        _write(canvas, '$day', centerOf(line, day), _row * .42);
+        if (!hasWeekdays) continue;
+        _write(canvas, weekdays[weekday], centerOf(line + 1, day), _row * .4);
       }
     }
+    if (hasGrain) _drawGrain(canvas, Rect.fromLTWH(left, top, wide, high));
     for (final (index, duties) in rows.indexed) {
       _write(
         canvas,
         names.elementAtOrNull(index) ??
             '간호사${String.fromCharCode(0xAC00 + index * 588)}',
-        Offset(left + _names / 2, top + (index + heads + .5) * _row),
+        Offset(left + _names / 2, top + (lineOf(index) + .5) * _row),
         _row * .42,
       );
       if (hasNumbers) {
         _write(
           canvas,
           '${2101 + index * 37}',
-          Offset(left + _names + _day * 1.5, top + (index + heads + .5) * _row),
+          Offset(left + _names + _day * 1.5, top + (lineOf(index) + .5) * _row),
           _row * .42,
         );
       }
       for (final (at, duty) in duties.split('').indexed) {
-        final center = centerOf(index + heads, at + 1);
-        if (duty != '.') _write(canvas, words[duty]!, center, _row * .44);
+        final center = centerOf(lineOf(index), at + 1);
+        if (duty != '.') {
+          _write(
+            canvas,
+            words[duty]!,
+            center,
+            _row * .44,
+            color: reds.contains((index, at + 1)) ? _red : _ink,
+          );
+        }
         if (!struck.contains((index, at + 1))) continue;
         final reach = Offset(_day, _row) * .34;
         canvas.drawLine(
           center - reach,
           center + reach,
           Paint()
-            ..color = const Color(0xFFD0342C)
+            ..color = _red
             ..strokeCap = StrokeCap.round
             ..strokeWidth = _row * .07,
         );
@@ -191,7 +234,7 @@ class DrawnRoster {
     final line = Paint()
       ..color = _ink
       ..strokeWidth = _row * .04;
-    for (var row = 0; row <= rows.length + heads; row++) {
+    for (var row = 0; row <= lines; row++) {
       final y = top + row * _row;
       canvas.drawLine(Offset(left, y), Offset(left + wide, y), line);
     }
@@ -204,7 +247,31 @@ class DrawnRoster {
     }
   }
 
-  static void _write(Canvas canvas, String text, Offset center, double size) {
+  /// Blots as pale as what a screen looks like on a photo, no two alike.
+  void _drawGrain(Canvas canvas, Rect area) {
+    final random = math.Random(7);
+    final paint = Paint()
+      ..color = const Color(0x1A20232B)
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = _row * .1;
+    for (var y = area.top + _row / 2; y < area.bottom; y += _row) {
+      for (var x = area.left + _beside + _day / 2; x < area.right; x += _day) {
+        Offset near() => Offset(
+          x + (random.nextDouble() - .5) * _day * .5,
+          y + (random.nextDouble() - .5) * _row * .5,
+        );
+        canvas.drawLine(near(), near(), paint);
+      }
+    }
+  }
+
+  static void _write(
+    Canvas canvas,
+    String text,
+    Offset center,
+    double size, {
+    Color color = _ink,
+  }) {
     final paragraph =
         (ParagraphBuilder(
                 ParagraphStyle(
@@ -213,7 +280,7 @@ class DrawnRoster {
                   fontWeight: FontWeight.w500,
                 ),
               )
-              ..pushStyle(TextStyle(color: _ink))
+              ..pushStyle(TextStyle(color: color))
               ..addText(text))
             .build()
           ..layout(const ParagraphConstraints(width: double.infinity));
