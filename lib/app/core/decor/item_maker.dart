@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/pixel_look.dart';
 import 'package:duty_it/app/core/decor/soft_look.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
@@ -38,15 +39,16 @@ abstract final class ItemMaker {
         OwnLook.photo => mask.cutOut(photo, side: side, margin: 2),
         OwnLook.pixel => mask.cutOut(
           photo,
-          side: _cells * _cell,
-          margin: 3 * _cell,
+          side: PixelLook.cells * PixelLook.cell,
+          // For the line around.
+          margin: PixelLook.cell * 3 ~/ 2,
         ),
       };
       if (cut == null) return null;
       final picture = trim(switch (look) {
         OwnLook.soft => SoftLook.of(cut),
         OwnLook.photo => cut,
-        OwnLook.pixel => _pixelLook(cut),
+        OwnLook.pixel => PixelLook.of(cut),
       });
       if (picture == null) return null;
       made = MadeItem(file: WebpWriter.write(picture), shape: shapeOf(picture));
@@ -95,115 +97,4 @@ abstract final class ItemMaker {
   /// As large as the items of the app are.
   static const _most = 1.8;
   static const _tall = 1.9;
-
-  // ---------- Pixels ----------
-
-  static const _cells = 32;
-
-  /// Pixels of the photo that go into one cell, across and down.
-  static const _cell = 8;
-  static const _colors = 8;
-
-  /// A drawing of a few large pixels: the mean colour of each, no more than
-  /// eight in all, with a dark line around.
-  static Pixels _pixelLook(Pixels cut) {
-    final cells = List<_Color?>.filled(_cells * _cells, null);
-    for (var j = 0; j < _cells; j++) {
-      for (var i = 0; i < _cells; i++) {
-        var a = 0, r = 0, g = 0, b = 0;
-        for (var y = j * _cell; y < (j + 1) * _cell; y++) {
-          for (var x = i * _cell; x < (i + 1) * _cell; x++) {
-            final at = (y * cut.width + x) * 4;
-            final alpha = cut.bytes[at + 3];
-            a += alpha;
-            r += cut.bytes[at] * alpha;
-            g += cut.bytes[at + 1] * alpha;
-            b += cut.bytes[at + 2] * alpha;
-          }
-        }
-        if (a < 110 * _cell * _cell) continue;
-        cells[j * _cells + i] = (r: r / a, g: g / a, b: b / a);
-      }
-    }
-    final palette = _palette([for (final cell in cells) ?cell]);
-    _Color? colorAt(int x, int y) {
-      if (x < 0 || y < 0 || x >= _cells || y >= _cells) return null;
-      final cell = cells[y * _cells + x];
-      return cell == null ? null : palette[_nearest(palette, cell)];
-    }
-
-    final out = Pixels.empty(_cells, _cells);
-    for (var y = 0, at = 0; y < _cells; y++) {
-      for (var x = 0; x < _cells; x++, at += 4) {
-        var color = colorAt(x, y);
-        if (color == null) {
-          final around = [
-            ?colorAt(x - 1, y),
-            ?colorAt(x + 1, y),
-            ?colorAt(x, y - 1),
-            ?colorAt(x, y + 1),
-          ];
-          if (around.isEmpty) continue;
-          final mean = _meanOf(around);
-          color = (r: mean.r * .5, g: mean.g * .44, b: mean.b * .5);
-        }
-        out.bytes
-          ..[at] = color.r.round()
-          ..[at + 1] = color.g.round()
-          ..[at + 2] = color.b.round()
-          ..[at + 3] = 255;
-      }
-    }
-    return out;
-  }
-
-  /// The few colours that come nearest to all of [colors]. They start evenly
-  /// from dark to light, so the same photo always gives the same.
-  static List<_Color> _palette(List<_Color> colors) {
-    if (colors.isEmpty) return const [];
-    double light(_Color color) => color.r * .3 + color.g * .59 + color.b * .11;
-    final sorted = [...colors]..sort((a, b) => light(a).compareTo(light(b)));
-    final count = math.min(_colors, sorted.length);
-    var palette = [
-      for (var k = 0; k < count; k++)
-        sorted[((k + .5) * sorted.length / count).floor()],
-    ];
-    for (var round = 0; round < 8; round++) {
-      final groups = List.generate(count, (_) => <_Color>[]);
-      for (final color in colors) {
-        groups[_nearest(palette, color)].add(color);
-      }
-      palette = [
-        for (final (k, group) in groups.indexed)
-          group.isEmpty ? palette[k] : _meanOf(group),
-      ];
-    }
-    return palette;
-  }
-
-  static int _nearest(List<_Color> palette, _Color color) {
-    var best = 0;
-    var least = double.infinity;
-    for (final (k, each) in palette.indexed) {
-      final r = color.r - each.r;
-      final g = color.g - each.g;
-      final b = color.b - each.b;
-      final distance = r * r + g * g + b * b;
-      if (distance < least) (best, least) = (k, distance);
-    }
-    return best;
-  }
-
-  static _Color _meanOf(List<_Color> colors) {
-    var r = 0.0, g = 0.0, b = 0.0;
-    for (final color in colors) {
-      r += color.r;
-      g += color.g;
-      b += color.b;
-    }
-    final n = colors.length;
-    return (r: r / n, g: g / n, b: b / n);
-  }
 }
-
-typedef _Color = ({double r, double g, double b});

@@ -3,7 +3,7 @@ enum OwnLook {
   /// Blown up and lit like the items of the app.
   soft('so', '말랑하게', '통통한 3D로'),
   photo('ph', '사진 그대로', '모양만 오려요'),
-  pixel('px', '픽셀', '32×32칸');
+  pixel('px', '픽셀', '48×48칸');
 
   const OwnLook(this.code, this.label, this.note);
 

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:duty_it/app/core/decor/item_maker.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
+import 'package:duty_it/app/core/decor/pixel_look.dart';
 import 'package:duty_it/app/core/pictures/cut_mask.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,24 +104,53 @@ void main() {
       OwnLook.pixel,
     )!;
     final picture = await _read(made.file);
-    expect((picture.width, picture.height), (28, 28));
-    expect(made.file.length, lessThan(1200));
-    final colors = <int, int>{};
-    for (var y = 1; y < 27; y++) {
-      for (var x = 1; x < 27; x++) {
-        final i = (y * 28 + x) * 4;
+    expect(picture.width, inInclusiveRange(45, PixelLook.cells));
+    expect(made.file.length, lessThan(2400));
+    final middle = (picture.width - 1) / 2;
+    final colors = <int>{};
+    for (var y = 0; y < picture.height; y++) {
+      for (var x = 0; x < picture.width; x++) {
+        final i = (y * picture.width + x) * 4;
         final [r, g, b, a] = picture.bytes.sublist(i, i + 4);
         expect(a == 0 || a == 255, isTrue);
-        // Well inside, away from the line.
-        if (pow(x - 13.5, 2) + pow(y - 13.5, 2) > 120) continue;
-        final color = r << 16 | g << 8 | b;
-        colors[color] = (colors[color] ?? 0) + 1;
+        // Well inside, away from the line and the light along it.
+        if (pow(x - middle, 2) + pow(y - middle, 2) > 380) continue;
+        colors.add(r << 16 | g << 8 | b);
       }
     }
-    expect(colors.length, inInclusiveRange(2, 8));
+    expect(colors.length, inInclusiveRange(2, 16));
     final side = at(picture, 0, .5);
-    final inside = at(picture, 2 / 27, .5);
-    expect(light(side), closeTo(light(inside) / 2, light(inside) * .08));
+    final inside = at(picture, 3 / picture.width, .5);
+    expect(light(side), lessThan(light(inside) / 2));
+  });
+
+  test('a pixel drawing keeps what is small', () async {
+    // A dark ball with two bright eyes, each smaller than a pixel and a half.
+    final made = ItemMaker.make(
+      _photo(
+        (x, y) =>
+            (x - 125).abs() <= 2 && (y - 100).abs() <= 2 ||
+                (x - 175).abs() <= 2 && (y - 100).abs() <= 2
+            ? 0xF2D840
+            : 0x3A3E46,
+      ),
+      _ball,
+      OwnLook.pixel,
+    )!;
+    final picture = await _read(made.file);
+    bool isEye(double x) {
+      for (var y = .3; y < .42; y += .01) {
+        for (var u = x - .03; u < x + .03; u += .01) {
+          final color = at(picture, u, y);
+          if (color.r > color.b + 70) return true;
+        }
+      }
+      return false;
+    }
+
+    expect(isEye(.5 - 25 / 140), isTrue);
+    expect(isEye(.5 + 25 / 140), isTrue);
+    expect(isEye(.5), isFalse);
   });
 
   test('keeps the size of the others and stands on its foot', () {
