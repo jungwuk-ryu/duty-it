@@ -134,7 +134,7 @@ class _SetupCardState extends State<SetupCard> {
         _space.isYearly.value = false;
         MainViewController.showTab(MainViewController.dutyRecords);
       case SetupStep.alarm:
-        unawaited(WakeSheet.show(context));
+        unawaited(WakeSheet.show(context, turnsOn: true));
       case SetupStep.widget:
         unawaited(Get.toNamed<void>(Routes.HOME_WIDGETS));
       case SetupStep.appointments:

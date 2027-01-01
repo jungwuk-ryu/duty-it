@@ -218,9 +218,10 @@ void main() {
     await open(tester, setup: const DutySetup(done: {SetupStep.records}));
     await press(tester, '맞추기');
     expect(find.byType(WakeSheet), findsOneWidget);
-    await tester.tap(find.text('이 폰에서 울리기'));
+    // Asked for once is enough.
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
+    expect(duty.wake.isOn.value, isTrue);
     Navigator.of(tester.element(find.byType(WakeSheet))).pop();
     await tester.pumpAndSettle();
     expectStep('홈·잠금 화면에 놓기', done: 3);

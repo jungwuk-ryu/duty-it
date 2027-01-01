@@ -183,8 +183,9 @@ void main() {
       expect(findText('출근 알람도 맞춰 둘까요?'), findsOneWidget);
       await tester.tap(find.text('맞추기'));
       await tester.pumpAndSettle();
+      // It has been asked for by now.
       expectSheetFor('05:20', '다음 알람');
-      await tester.tap(find.text('이 폰에서 울리기'));
+      expect(find.text('알람 켜기'), findsNothing);
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       Navigator.of(tester.element(find.byType(WakeSheet))).pop();
@@ -208,7 +209,7 @@ void main() {
       // The time still leads there.
       await tester.tap(onCard('05:20 기상'));
       await tester.pumpAndSettle();
-      expect(find.text('이 폰에서 울리기'), findsOneWidget);
+      expect(find.text('알람 켜기'), findsOneWidget);
     });
 
     door('is not made to a tablet', (tester) async {

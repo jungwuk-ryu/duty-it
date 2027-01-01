@@ -37,7 +37,7 @@ class WakeOfferCard extends StatelessWidget {
         );
       },
       main: '맞추기',
-      onMain: () => unawaited(WakeSheet.show(context)),
+      onMain: () => unawaited(WakeSheet.show(context, turnsOn: true)),
     ),
   );
 }

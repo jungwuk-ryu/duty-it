@@ -16,10 +16,8 @@ import 'package:duty_it/app/core/wake/wake_settings.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_timing_rows.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
-import 'package:duty_it/app/modules/duty/widgets/sky_button.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/wide_button.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
@@ -45,19 +43,24 @@ import 'package:get/get.dart';
 /// When the phone rings for which duty, and what that is counted back from.
 /// Every change holds at once.
 class WakeSheet extends StatefulWidget {
-  const WakeSheet({super.key, this.alarm, this.kind});
+  const WakeSheet({super.key, this.alarm, this.kind, this.turnsOn = false});
 
   /// Opens on the [alarm] with this key, or on the next one, and on what holds
-  /// for duties of [kind], or for the one of that alarm.
+  /// for duties of [kind], or for the one of that alarm. Whoever has asked for
+  /// alarms already [turnsOn] those of this phone with it.
   static Future<void> show(
     BuildContext context, {
     String? alarm,
     DutyKind? kind,
-  }) =>
-      ConditionSheet.show(context, (_) => WakeSheet(alarm: alarm, kind: kind));
+    bool turnsOn = false,
+  }) => ConditionSheet.show(
+    context,
+    (_) => WakeSheet(alarm: alarm, kind: kind, turnsOn: turnsOn),
+  );
 
   final String? alarm;
   final DutyKind? kind;
+  final bool turnsOn;
 
   static const _kinds = [
     DutyKind.day,
@@ -89,6 +92,18 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
   }
 
   @override
+  void initState() {
+    super.initState();
+    if (!widget.turnsOn || !_store.timing.value.knowsCommute) return;
+    // The page under the sheet shows it as well.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _comeOn());
+  }
+
+  void _comeOn() {
+    if (_keeper.standing == WakeStanding.off) unawaited(_keeper.turnOn());
+  }
+
+  @override
   Widget build(BuildContext context) => DutyClock(
     builder: (context, now) => Obx(() {
       final standing = _keeper.standing;
@@ -96,10 +111,12 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       final timing = _store.timing.value;
       final settings = _store.wake.value;
       final roster = _store.roster.value;
-      final rings = standing != WakeStanding.timesOnly || ringer != null;
+      final hasAlarms = standing != WakeStanding.timesOnly || ringer != null;
+      // Nothing may look switched on while this phone stays silent.
+      final rings = hasAlarms && standing != WakeStanding.off;
       final alarm = _shown(now, _keeper.plan.value);
       return ConditionSheet(
-        title: rings ? '근무별 알람' : '근무별 기상 시각',
+        title: hasAlarms ? '근무별 알람' : '근무별 기상 시각',
         note: ringer == null
             ? '출근 시각에서 거꾸로 계산해요'
             : settings.ringsOnTablet
@@ -108,15 +125,22 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
         children: [
           if (!timing.knowsCommute)
             _WayQuestion(
-              onAnswer: (minutes) =>
-                  _store.saveTimes(timing.copyWith(commuteMinutes: minutes)),
+              onAnswer: (minutes) {
+                _store.saveTimes(timing.copyWith(commuteMinutes: minutes));
+                if (widget.turnsOn) _comeOn();
+              },
             ),
           // One thing at a time: first the question, then the alarms.
           if (alarm != null && (timing.knowsCommute || _keeper.isOn.value)) ...[
             if (!timing.knowsCommute) const SizedBox(height: 10),
             _card(alarm, now, standing, ringer),
-          ] else if (timing.knowsCommute)
+          ] else if (timing.knowsCommute) ...[
             _Nothing(hasWork: roster.shiftAfter(now) != null),
+            if (standing == WakeStanding.off) ...[
+              const SizedBox(height: 10),
+              _turnOnButton,
+            ],
+          ],
           if (rings) ...[
             const SizedBox(height: 14),
             ..._links(settings, standing, ringer),
@@ -200,10 +224,12 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       now: now,
       heading: isTimeOnly
           ? '다음 기상'
+          : standing == WakeStanding.off
+          ? '알람 꺼짐'
           : plan.after(now)?.key == alarm.key
           ? '다음 알람'
           : '이 알람',
-      isLit: rings && !isSilent,
+      isLit: rings && !isSilent && standing != WakeStanding.off,
       mission: isTimeOnly
           ? null
           : ringer == null
@@ -223,14 +249,10 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
           isOnSky: true,
         ),
         WakeStanding.timesOnly || WakeStanding.on => once,
-        WakeStanding.off || null => Align(
-          alignment: Alignment.centerLeft,
-          child: SkyButton(
-            sky: DutySky.at(alarm.ringsAt),
-            icon: Icons.alarm_rounded,
-            label: '이 폰에서 울리기',
-            onTap: _turnOn,
-          ),
+        WakeStanding.off || null => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [const _Line('지금은 울리지 않아요. 켜면 근무마다 울려요'), _turnOnButton],
         ),
         WakeStanding.refused => WakeCare(
           title: trouble!.title,
@@ -282,6 +304,13 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       isPlanned && !alarm.isSkipped,
     );
   }
+
+  Widget get _turnOnButton => WideButton(
+    label: '알람 켜기',
+    spoken: '이 폰에서 알람 켜기',
+    isMain: true,
+    onTap: _turnOn,
+  );
 
   void _turnOn() {
     HapticFeedback.selectionClick();

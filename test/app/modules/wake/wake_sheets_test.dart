@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/wake/widgets/sheets/wake_mission_sheet.dart'
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_sheet.dart';
 import 'package:duty_it/app/modules/wake/widgets/sheets/wake_thing_sheet.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
+import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -135,14 +136,70 @@ void main() {
       expect(duty.store.timing.value.commuteMinutes, 30);
       expect(findText('집에서 병원까지 얼마나 걸려요?'), findsNothing);
       expect(inCard('05:30'), findsOneWidget);
-      expect(inCard('다음 알람 · 내일 (월)'), findsOneWidget);
+      expect(inCard('알람 꺼짐 · 내일 (월)'), findsOneWidget);
       expect(phone.names, isNot(contains('set')));
 
-      await tap(tester, find.text('이 폰에서 울리기'));
+      await tap(tester, find.text('알람 켜기'));
       await settle(tester);
       expect(duty.wake.isOn.value, isTrue);
       expect(phone.times.first, startsWith('12/28 05:30'));
+      expect(inCard('다음 알람 · 내일 (월)'), findsOneWidget);
       expect(inCard('끄면 이번만 안 울려요'), findsOneWidget);
+    });
+
+    sheet('have nothing that looks switched on before they ring', (
+      tester,
+    ) async {
+      await open(tester, WakeSheet.show, isTurnedOn: false);
+      expect(inCard('지금은 울리지 않아요'), findsOneWidget);
+      expect(find.byType(AppToggleButton), findsNothing);
+      expect(find.text('데이 알람'), findsNothing);
+      expect(find.text('알람 점검'), findsNothing);
+      expect(find.text('일어나게 만들기'), findsNothing);
+      // The times they would ring at are there to be set all the same.
+      await tap(tester, less('기상'));
+      expect(inCard('05:10'), findsOneWidget);
+
+      await tap(tester, find.text('알람 켜기'));
+      await settle(tester);
+      expect(find.byType(AppToggleButton), findsNWidgets(2));
+      expect(find.text('데이 알람'), findsOneWidget);
+      expect(find.text('알람 점검'), findsOneWidget);
+    });
+
+    sheet('can be turned on with every kind of duty left out', (tester) async {
+      await open(
+        tester,
+        WakeSheet.show,
+        isTurnedOn: false,
+        settings: const WakeSettings(
+          dayOn: false,
+          nightOn: false,
+          educationOn: false,
+        ),
+      );
+      expect(card(), findsNothing);
+      await tap(tester, find.text('알람 켜기'));
+      await settle(tester);
+      await tap(tester, find.text('데이 알람'));
+      await settle(tester);
+      expect(phone.times.first, startsWith('12/28 05:20'));
+    });
+
+    sheet('ring for whoever asked for them, once the way is known', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        (context) => WakeSheet.show(context, turnsOn: true),
+        commute: null,
+        isTurnedOn: false,
+      );
+      expect(duty.wake.isOn.value, isFalse);
+      await tap(tester, find.text('30분').first);
+      await settle(tester);
+      expect(duty.wake.isOn.value, isTrue);
+      expect(phone.times.first, startsWith('12/28 05:30'));
     });
 
     sheet('are turned off for once, and on again', (tester) async {
@@ -210,7 +267,7 @@ void main() {
       await tap(tester, find.text('이 폰에서 알람 모두 끄기'));
       await settle(tester);
       expect(phone.alarms, isEmpty);
-      expect(find.text('이 폰에서 울리기'), findsOneWidget);
+      expect(find.text('알람 켜기'), findsOneWidget);
       expect(findText('이 폰에서는 이제 울리지 않아요'), findsOneWidget);
       await tester.tap(find.text('되돌리기'));
       await settle(tester);

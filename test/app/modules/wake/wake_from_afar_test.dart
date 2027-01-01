@@ -158,7 +158,7 @@ void main() {
       expect(findText('iPhone 17e · 울릴 준비가 다 됐어요'), findsOneWidget);
       expect(find.text('이브닝'), findsOneWidget);
       expect(find.text('일어나게 만들기'), findsOneWidget);
-      expect(find.text('이 폰에서 울리기'), findsNothing);
+      expect(find.text('알람 켜기'), findsNothing);
       expect(find.text('이 폰에서 알람 모두 끄기'), findsNothing);
       // This device has none of them.
       expect(here.alarms, isEmpty);

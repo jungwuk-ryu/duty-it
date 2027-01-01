@@ -25,7 +25,7 @@ WakeEntry? wakeEntry() {
     note: switch (standing) {
       WakeStanding.timesOnly when isTimeOnly => '언제 일어나고 나설지 알려드려요',
       WakeStanding.timesOnly => _elsewhere(ringer!, now),
-      WakeStanding.off => '근무마다 일어날 시각에 울려요',
+      WakeStanding.off => '꺼져 있어요 · 켜면 근무마다 울려요',
       WakeStanding.refused => keeper.trouble!.brief,
       WakeStanding.on when next == null => '앞으로 울릴 알람이 없어요',
       WakeStanding.on =>
