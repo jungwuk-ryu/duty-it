@@ -216,7 +216,7 @@ void main() {
     tester,
   ) async {
     await open(tester, at('2026-12-09'), plus: PlusLine());
-    final make = item('사진으로 내 스티커 만들기, 5칸 중 0칸 씀');
+    final make = item('사진으로 내 스티커 만들기, 10칸 중 0칸 씀');
     // Nothing came of it.
     await tap(tester, make);
     await tap(tester, find.text('스티커 만들기 화면'));
@@ -231,7 +231,7 @@ void main() {
       );
     });
     await tester.pumpAndSettle();
-    await tap(tester, item('사진으로 내 스티커 만들기, 5칸 중 1칸 씀'));
+    await tap(tester, item('사진으로 내 스티커 만들기, 10칸 중 1칸 씀'));
     await tap(tester, find.text('스티커 만들기 화면'));
     expect(duty.diary.find(at('2026-12-09'))!.item, made);
     expect(tester.widget<TrayCell>(item('보리')).isOn, isTrue);
