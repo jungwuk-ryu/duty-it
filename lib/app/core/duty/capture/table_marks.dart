@@ -229,6 +229,9 @@ class _MarkSorter {
     // A longer word is wider, but no higher.
     final high = width > _widest * 1.5 ? 1.2 : 1.32;
     if (height > _tallest * high + 1) return true;
+    // Days off somebody asked for are often printed in another colour, and that
+    // from end to end.
+    if (cell.writing.tint > .85 && _distance(cell, mark) < .5) return false;
     final shift = cell.writing.tint - mark._tint;
     final most = math.max(.35, mark._tintSpread * 2);
     return shift.abs() > most && (shift - _shifts[cell.row]!).abs() > most;

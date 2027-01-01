@@ -241,6 +241,31 @@ void main() {
     expect(table.rows, hasLength(12));
   });
 
+  test('knows days off in small letters, a slash or another colour', () async {
+    final rows = ward(31);
+    for (final off in ['off', '/']) {
+      final reds = {
+        for (var row = 0; row < rows.length; row += 3)
+          (row, rows[row].indexOf('O') + 1),
+      };
+      final table = (await read(
+        DrawnRoster(
+          2027,
+          1,
+          rows,
+          words: {...DrawnCalendar.letters, 'O': off},
+          title: '2027년 1월',
+          reds: reds,
+        ),
+      ))!;
+      for (final (index, row) in table.rows.indexed) {
+        final (:reading, picture: _) = table.monthOf(row);
+        expect(asRead(reading), rows[index], reason: '$off, row $index');
+        expect(unsureIn(reading), isEmpty, reason: '$off, row $index');
+      }
+    }
+  });
+
   test('believes the year over a roster, however long ago', () async {
     // It began on the same day of the week as this January.
     final table = (await read(

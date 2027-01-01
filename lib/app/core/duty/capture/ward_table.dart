@@ -371,7 +371,9 @@ class WardTable {
     List<TableMark> marks,
     CaptureNames names,
   ) {
-    final guesses = names.ofMonth([for (final mark in marks) mark.shape]);
+    final guesses = names.ofRoster([
+      for (final mark in marks) (mark.shape, mark.cells.length),
+    ]);
     // One that is a little hard to read is known by the colour of its tile.
     for (final (i, mark) in marks.indexed) {
       final guess = guesses[i];
@@ -385,6 +387,13 @@ class WardTable {
       });
       if (isKnown) guesses[i] = guess.surely();
     }
+    // A photo that is less sharp on one side makes two of a longer word nobody
+    // knows. But `D1` and `D2` are as much alike.
+    final inTeams = guesses.nonNulls.any(
+      (guess) => guess.isSure && CaptureNames.isOfTeam(guess.word),
+    );
+    bool isWord(TableMark mark, CaptureGuess? guess) =>
+        !inTeams && !(guess?.isSure ?? false) && mark.shape.aspect > 1.3;
     final places = <TableMark, int>{};
     final known = <TableSign>[];
     for (final (i, mark) in marks.indexed) {
@@ -395,12 +404,22 @@ class WardTable {
           return false;
         }
         if (guess.isSure && its.isSure) return true;
-        // Letters may be as alike as D and O.
+        // Letters may be as alike as D and O, longer words are not.
         return guess.word == its.word &&
-            mark.shape.likeness(other.look.shape!) > .99;
+            mark.shape.likeness(other.look.shape!) >
+                (guess.word.length > 1 ? .9 : .99);
       });
-      if (same >= 0) {
-        places[mark] = same;
+      final twin = same >= 0 || !isWord(mark, guess)
+          ? null
+          : places.keys
+                .where(
+                  (other) =>
+                      isWord(other, known[places[other]!].guess) &&
+                      other.shape.likeness(mark.shape) > .965,
+                )
+                .firstOrNull;
+      if (twin != null || same >= 0) {
+        places[mark] = twin == null ? same : places[twin]!;
         continue;
       }
       places[mark] = known.length;

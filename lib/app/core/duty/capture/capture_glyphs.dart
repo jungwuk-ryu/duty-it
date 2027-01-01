@@ -134,6 +134,11 @@ class CaptureGlyphs {
     return (value: value, score: best[value]);
   }
 
+  /// How much two words look alike as they are drawn.
+  double likeness(String word, String other) => (_words[word] ?? const [])
+      .map((drawn) => wordScore(drawn, other))
+      .fold(-1, math.max);
+
   /// How much [shape] looks like [word]. -1 for a word that was not drawn.
   double wordScore(CaptureShape shape, String word) {
     var best = -1.0;
