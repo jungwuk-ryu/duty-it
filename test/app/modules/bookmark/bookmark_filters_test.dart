@@ -26,6 +26,7 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/widgets/filter_switch.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,10 @@ class _Main extends GetxController implements MainViewController {
 /// Has an event that has closed and two postings, of which one tells its
 /// shifts.
 class _Api extends ApiClient {
+  /// The server cannot be reached.
+  bool isDown = false;
+  int jobRequests = 0;
+
   @override
   void onInit() {}
 
@@ -92,18 +97,21 @@ class _Api extends ApiClient {
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
-  }) async => RequestSuccess(
-    EventsResponse(
-      events: finished || withoutClosed
-          ? const []
-          : const [Event(id: 1, title: '간호 리더십 세미나', isBookmarked: true)],
-      pageInfo: const EventsPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: 5,
+  }) async {
+    if (isDown) return RequestFail(null);
+    return RequestSuccess(
+      EventsResponse(
+        events: finished || withoutClosed
+            ? const []
+            : const [Event(id: 1, title: '간호 리더십 세미나', isBookmarked: true)],
+        pageInfo: const EventsPageInfo(
+          hasNext: false,
+          nextCursor: null,
+          pageSize: 5,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Future<RequestResult<JobPostingsResponse>> getJobPostings({
@@ -117,30 +125,34 @@ class _Api extends ApiClient {
     int? companyId,
     NearbyOrigin? origin,
     int? radiusKm,
-  }) async => RequestSuccess(
-    JobPostingsResponse(
-      jobs: [
-        for (final (id, name, hours) in const [
-          (1, '별빛병원', '09:00~18:00, 주 5일 근무'),
-          (2, '숲속의원', ''),
-        ])
-          if (workRegions.isEmpty || workRegions.contains(WorkRegion.seoul))
-            JobPosting(
-              id: id,
-              companyName: name,
-              title: '외래 간호사',
-              workdayWorkhrCont: hours,
-              workRegion: WorkRegion.seoul,
-              isBookmarked: true,
-            ),
-      ],
-      pageInfo: CursorPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: size,
+  }) async {
+    jobRequests++;
+    if (isDown) return RequestFail(null);
+    return RequestSuccess(
+      JobPostingsResponse(
+        jobs: [
+          for (final (id, name, hours) in const [
+            (1, '별빛병원', '09:00~18:00, 주 5일 근무'),
+            (2, '숲속의원', ''),
+          ])
+            if (workRegions.isEmpty || workRegions.contains(WorkRegion.seoul))
+              JobPosting(
+                id: id,
+                companyName: name,
+                title: '외래 간호사',
+                workdayWorkhrCont: hours,
+                workRegion: WorkRegion.seoul,
+                isBookmarked: true,
+              ),
+        ],
+        pageInfo: CursorPageInfo(
+          hasNext: false,
+          nextCursor: null,
+          pageSize: size,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Future<RequestResult<VolunteerProgramPage>> getVolunteerBookmarks({
@@ -173,11 +185,12 @@ void main() {
   late SearchFilterService events;
   late JobFilterService jobs;
   late BookmarkViewController bookmarks;
+  late _Api server;
 
   setUp(() {
     Get.reset();
     Get.testMode = true;
-    final api = Get.put<ApiClient>(_Api());
+    final api = Get.put<ApiClient>(server = _Api());
     Get.put<AuthService>(_Auth());
     Get.put<AppSettingsService>(FakeAppSettings());
     events = Get.put<SearchFilterService>(_EventFilters());
@@ -204,7 +217,10 @@ void main() {
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          // As in main.dart: the snack bars sit above the navigator.
+          child: Overlay(
+            initialEntries: [OverlayEntry(builder: (_) => child!)],
+          ),
         ),
         home: const Scaffold(body: BookmarkView()),
       ),
@@ -272,20 +288,34 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('postings are kept to the shifts that are on', (tester) async {
+  testWidgets('the shifts the job list is kept to hide no bookmark', (
+    tester,
+  ) async {
+    const shifts = {ShiftTime.day, ShiftTime.evening};
+    jobs.updateFilter(const JobFilter(shifts: shifts));
     await show(tester, BookmarkContentTab.job);
-    const note = '근무 시간을 알 수 있는 공고만 보여드렸어요.';
-    expect(findText('숲속의원'), findsOneWidget);
-    expect(find.text(note), findsNothing);
-
-    await tester.tap(find.bySemanticsLabel('나이트 근무 공고'));
-    await tester.pumpAndSettle();
-    expect(jobs.filter.allowsShift(ShiftTime.night), isFalse);
     expect(findText('별빛병원'), findsOneWidget);
-    expect(findText('숲속의원'), findsNothing);
-    expect(find.text(note), findsOneWidget);
-    // The switches say so already.
+    // It does not tell its shifts.
+    expect(findText('숲속의원'), findsOneWidget);
+    expect(find.byType(FilterSwitch), findsNothing);
     expect(chips(tester), isEmpty);
+
+    // Nor is anything asked for again once others are picked there.
+    final asked = server.jobRequests;
+    jobs.updateFilter(const JobFilter(shifts: {ShiftTime.night}));
+    await tester.pumpAndSettle();
+    expect(server.jobRequests, asked);
+    jobs.updateFilter(
+      const JobFilter(shifts: shifts, workRegions: {WorkRegion.jeju}),
+    );
+    await tester.pumpAndSettle();
+    expect(server.jobRequests, asked + 1);
+
+    // What is let go of here are the conditions that show here.
+    await tester.tap(find.text('조건 모두 지우기'));
+    await tester.pumpAndSettle();
+    expect(jobs.filter, const JobFilter(shifts: shifts));
+    expect(findText('숲속의원'), findsOneWidget);
   });
 
   testWidgets('conditions that leave none are let go of in one tap', (
@@ -309,6 +339,27 @@ void main() {
     expect(jobs.filter, const JobFilter());
     expect(findText('별빛병원'), findsOneWidget);
   });
+
+  for (final (tab, title, found) in const [
+    (BookmarkContentTab.event, '북마크한 행사를 불러오지 못했어요', '간호 리더십 세미나'),
+    (BookmarkContentTab.job, '북마크한 채용공고를 불러오지 못했어요', '별빛병원'),
+  ]) {
+    testWidgets('says that ${tab.name}s could not be loaded', (tester) async {
+      server.isDown = true;
+      await show(tester, tab);
+      // A debug build tells of each attempt in a snack bar, one by one.
+      while (Get.isSnackbarOpen) {
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      }
+      expect(findText(title), findsOneWidget);
+      server.isDown = false;
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(findText(title), findsNothing);
+      expect(findText(found), findsOneWidget);
+    });
+  }
 
   testWidgets('has room on a small phone with the largest text', (
     tester,

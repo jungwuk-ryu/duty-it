@@ -14,6 +14,8 @@ AppNotification _alarm(
   Map<String, dynamic>? job,
   Map<String, dynamic>? program,
   String? label,
+  String? title,
+  String? body,
   String createdAt = '2026-12-04T20:00:00',
 }) => AppNotification.fromJson({
   'id': 1,
@@ -21,6 +23,8 @@ AppNotification _alarm(
   'isRead': false,
   'createdAt': createdAt,
   'subscriptionLabel': ?label,
+  'title': ?title,
+  'body': ?body,
   'target': {
     if (event != null) ...{'targetType': 'EVENT', 'event': event},
     if (job != null) ...{'targetType': 'JOB_POSTING', 'jobPosting': job},
@@ -345,6 +349,120 @@ void main() {
     expect([for (final fact in later.details) fact.text], ['엔케이세종병원', 'D-26']);
   });
 
+  group('bookmarked postings', () {
+    test('a deadline is read against now, not as it was sent', () {
+      final closing = _summary(
+        _alarm(
+          'JOB_RECRUITMENT_END',
+          job: _job(receiptCloseDt: '20261206'),
+          title: '엔케이세종병원 채용 마감 3일 전',
+          body: '병동 3교대 간호사 모집 · 12월 6일까지',
+        ),
+      );
+      expect(closing.headline, '접수 마감 · 북마크한 채용공고');
+      expect(closing.title, '엔케이세종병원 병동 3교대 간호사 모집');
+      expect(_texts(closing), ['엔케이세종병원', '내일 마감']);
+
+      final open = _summary(_alarm('JOB_RECRUITMENT_START', job: _job()));
+      expect(open.headline, '접수 시작 · 북마크한 채용공고');
+    });
+
+    test('a change says from what to what', () {
+      final moved = _summary(
+        _alarm(
+          'JOB_CHANGED',
+          job: _job(),
+          title: '채용 마감일이 바뀌었어요',
+          body: '12월 20일 → 12월 31일',
+        ),
+      );
+      expect(moved.headline, '공고 변경 · 북마크한 채용공고');
+      expect(_texts(moved), ['마감일 12월 20일 → 12월 31일', '엔케이세종병원']);
+
+      // One that is close now matters more than where it was.
+      final sooner = _summary(
+        _alarm(
+          'JOB_CHANGED',
+          job: _job(receiptCloseDt: '20261206'),
+          title: '공고 내용이 바뀌었어요',
+          body: '마감일 12월 20일 → 12월 6일 · 지원 자격',
+        ),
+      );
+      expect(sooner.status?.text, '내일 마감');
+      expect(sooner.details.first.text, '마감일 12월 20일 → 12월 6일 · 지원 자격');
+
+      // The server names the posting here, as the row does already.
+      final asksMore = _summary(
+        _alarm(
+          'JOB_CHANGED',
+          job: _job(),
+          title: '지원 자격이 바뀌었어요',
+          body: '엔케이세종병원 병동 3교대 간호사 모집',
+        ),
+      );
+      expect(_texts(asksMore), ['지원 자격이 바뀌었어요', '엔케이세종병원']);
+    });
+
+    test('an event tells of a deadline that moved', () {
+      AppNotification moved(String end) => _alarm(
+        'EVENT_CHANGED',
+        event: _event(recruitmentEndAt: end),
+        title: '모집 마감일이 바뀌었어요',
+        body: '12월 5일 → 12월 20일',
+      );
+      final later = _summary(moved('2026-12-20T18:00:00'));
+      expect(later.headline, '마감일 변경 · 북마크한 행사');
+      expect(_texts(later), ['마감일 12월 5일 → 12월 20일']);
+
+      final gone = _summary(
+        moved('2026-12-20T18:00:00'),
+        now: DateTime.utc(2026, 12, 21, 3),
+      );
+      expect(_texts(gone).last, '모집 마감됨');
+    });
+  });
+
+  test('a kind the app does not know is told in the server’s words', () {
+    final message = _summary(
+      _alarm('SOMETHING_NEW', title: '서율이 친구 요청을 보냈어요', body: '확인해 주세요'),
+    );
+    expect(message.headline, '새 알림');
+    expect(message.title, '서율이 친구 요청을 보냈어요');
+    expect(_texts(message), ['확인해 주세요']);
+
+    expect(_summary(_alarm('SOMETHING_NEW')).title, '새 알림이 있어요');
+  });
+
+  test('what friends did is told in the server’s words', () {
+    for (final (type, headline) in [
+      ('FRIEND_REQUEST', '친구 요청'),
+      ('FRIEND_ADDED', '새 친구'),
+      ('MEETUP_INVITED', '만나는 날'),
+      ('MEETUP_CANCELLED', '만나는 날'),
+      ('USER_REPORT_RESULT', '신고 결과'),
+      ('WARD_JOIN_REQUEST', '병동 요청'),
+      ('WARD_JOINED', '병동'),
+      ('WARD_ROSTER', '병동 근무표'),
+      ('WARD_OWNER', '병동'),
+      ('JOB_DOCUMENT_RESULT', '서류 발표'),
+      ('JOB_INTERVIEW', '면접'),
+      ('JOB_FINAL_RESULT', '최종 발표'),
+      ('JOB_APPLICATION_CHANGED', '전형 일정'),
+      ('WAKE_HELP_REQUEST', '깨워 주기'),
+      ('WAKE_NO_ANSWER', '깨워 주기'),
+      ('WAKE_ANSWERED', '깨워 주기'),
+      ('WAKE_HELP_ACCEPTED', '깨워 줄 사람'),
+      ('WAKE_HELP_ENDED', '깨워 줄 사람'),
+      ('WAKE_ALARM_UNCONFIRMED', '알람 점검'),
+    ]) {
+      final message = _summary(_alarm(type, title: '하은님이에요', body: '한 줄'));
+      expect(message.headline, headline);
+      expect(message.title, '하은님이에요');
+      expect(message.isMessage, isTrue);
+      expect(_texts(message), ['한 줄']);
+    }
+  });
+
   group('volunteer alarms', () {
     test('a bookmarked program closing tomorrow says so first', () {
       final closing = _summary(
@@ -364,6 +482,15 @@ void main() {
       );
       expect(reopened.headline, '모집 재개 · 북마크한 봉사');
       expect(reopened.status?.text, '모집 중');
+
+      final opened = _summary(
+        _alarm(
+          'VOLUNTEER_RECRUITMENT_START',
+          program: _program(recruitEndDate: null),
+          title: '서울 무료진료소 접수가 시작됐어요',
+        ),
+      );
+      expect(opened.headline, '모집 시작 · 북마크한 봉사');
     });
 
     test('a new program names the condition it met', () {

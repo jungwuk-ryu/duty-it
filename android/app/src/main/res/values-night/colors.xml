@@ -1,7 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="launch_ground">#121214</color>
+
     <color name="widget_surface">#1C1C1E</color>
     <color name="widget_text">#F3F4F6</color>
     <color name="widget_muted">#B5B1AE</color>
     <color name="widget_accent">#FF9286</color>
+
+    <color name="duty_day_top">#4A3A12</color>
+    <color name="duty_day_bottom">#5E4612</color>
+    <color name="duty_day_ink">#FFD675</color>
+    <color name="duty_evening_top">#4D2219</color>
+    <color name="duty_evening_bottom">#61281C</color>
+    <color name="duty_evening_ink">#FFAD98</color>
+    <color name="duty_night_top">#555BF0</color>
+    <color name="duty_night_bottom">#363CC4</color>
+    <color name="duty_off_top">#123A31</color>
+    <color name="duty_off_bottom">#164638</color>
+    <color name="duty_off_ink">#74E6C6</color>
+    <color name="duty_leave_top">#16304F</color>
+    <color name="duty_leave_bottom">#1A3A63</color>
+    <color name="duty_leave_ink">#9CC4FF</color>
+    <color name="duty_education_top">#272B34</color>
+    <color name="duty_education_bottom">#2F343F</color>
+    <color name="duty_education_ink">#CBD1DC</color>
+    <color name="duty_outline">#454852</color>
+    <color name="duty_sunday">#FF7A7D</color>
+    <color name="duty_saturday">#7FA8FF</color>
+    <color name="duty_button">#2C2C30</color>
+    <color name="duty_veil">#991C1C1E</color>
+
+    <color name="duty_application">#6A45C2</color>
+    <color name="duty_application_ink">#A78BFA</color>
+    <color name="duty_deadline">#482C32</color>
+    <color name="duty_deadline_ink">#FF9286</color>
+    <color name="duty_deadline_text">#FDA197</color>
+    <color name="duty_event">#243A4C</color>
+    <color name="duty_event_ink">#A5B5FF</color>
+    <color name="duty_event_text">#B1BEFE</color>
+    <color name="duty_opening">#1F3A2C</color>
+    <color name="duty_opening_ink">#5CD49B</color>
+    <color name="duty_opening_text">#73D9A9</color>
+    <color name="duty_neutral">#303238</color>
+    <color name="duty_neutral_ink">#B5B1AE</color>
+    <color name="duty_neutral_text">#C3C8D2</color>
+    <color name="duty_shared">#4FD8B3</color>
+    <color name="duty_shared_faded">#664FD8B3</color>
+    <color name="duty_name_veil">#471C1C1E</color>
 </resources>

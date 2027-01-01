@@ -218,7 +218,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '심장');
     await tester.pumpAndSettle(const Duration(milliseconds: 250));
     await nativeLayout(tester);
-    expect(tester.getRect(find.byType(BottomSheet)).right, 916);
+    // A card in the middle of what the rail leaves of the open window.
+    final card = tester.getRect(find.byType(BottomSheet));
+    expect(card.width, 514);
+    expect(card.center.dx, (4 + 916) / 2);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       '심장',

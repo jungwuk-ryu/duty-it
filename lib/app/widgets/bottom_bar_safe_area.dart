@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duty_it/app/widgets/size_reporter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,7 +25,8 @@ class _PageObserver extends NavigatorObserver with ChangeNotifier {
       route != _page;
 }
 
-/// Asks the system to keep other apps' picture-in-picture windows off the bar.
+/// Keeps a bar clear of the system's own at the foot of the screen, and asks
+/// the system to keep other apps' picture-in-picture windows off it.
 class BottomBarSafeArea extends StatefulWidget {
   const BottomBarSafeArea({super.key, required this.child});
 
@@ -32,6 +35,15 @@ class BottomBarSafeArea extends StatefulWidget {
   static NavigatorObserver get pageObserver => _pages;
 
   final Widget child;
+
+  /// How far up the bar starts. Beside the home indicator of an iPhone there
+  /// is room for one that floats.
+  static double insetOf(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context).bottom;
+    return defaultTargetPlatform == TargetPlatform.iOS
+        ? math.min(inset, 16)
+        : inset;
+  }
 
   @override
   State<BottomBarSafeArea> createState() => _BottomBarSafeAreaState();
@@ -73,12 +85,18 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> {
     if (route?.isActive == false) return;
     final size = MediaQuery.sizeOf(context);
     final bottom = size.height - MediaQuery.viewPaddingOf(context).bottom;
+    // The system keeps them off its own room by itself.
+    final sunken =
+        MediaQuery.paddingOf(context).bottom -
+        BottomBarSafeArea.insetOf(context);
     final showing =
         _height > 0 &&
         !BottomBarSafeArea._pages.covers(route) &&
         TickerMode.valuesOf(context).enabled;
     _keepClear(
-      showing ? Rect.fromLTRB(0, bottom - _height, size.width, bottom) : null,
+      showing
+          ? Rect.fromLTRB(0, bottom - _height + sunken, size.width, bottom)
+          : null,
     );
   }
 
@@ -112,14 +130,21 @@ class _BottomBarSafeAreaState extends State<BottomBarSafeArea> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: SizeReporter(
-      onHeight: (height) {
-        _height = height;
-        _update();
-      },
-      child: widget.child,
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: BottomBarSafeArea.insetOf(context)),
+    child: MediaQuery.removePadding(
+      context: context,
+      removeBottom: true,
+      child: SafeArea(
+        top: false,
+        child: SizeReporter(
+          onHeight: (height) {
+            _height = height;
+            _update();
+          },
+          child: widget.child,
+        ),
+      ),
     ),
   );
 }

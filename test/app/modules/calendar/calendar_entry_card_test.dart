@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/fake_device_calendar.dart';
+import '../../../helpers/shown_text.dart';
 
 const _host = {'id': 1, 'name': '대한간호협회'};
 
@@ -58,6 +59,16 @@ void main() {
       );
     });
 
+    test('an evening until midnight ends with its day', () {
+      expect(
+        eventTimeText(
+          DateTime(2026, 12, 12, 22),
+          DateTime(2026, 12, 12, 23, 59),
+        ),
+        '22:00 ~ 24:00',
+      );
+    });
+
     test('an event over several days names both ends', () {
       expect(
         eventTimeText(DateTime(2026, 12, 12, 15), DateTime(2026, 12, 14, 17)),
@@ -66,6 +77,13 @@ void main() {
       expect(
         eventTimeText(DateTime(2026, 12, 12), DateTime(2026, 12, 14, 23, 59)),
         '12월 12일 (토) ~ 12월 14일 (월)',
+      );
+      expect(
+        eventTimeText(
+          DateTime(2026, 12, 12, 19),
+          DateTime(2026, 12, 14, 23, 59),
+        ),
+        '12월 12일 (토) 19:00 ~ 12월 14일 (월)',
       );
     });
   });
@@ -240,7 +258,7 @@ void main() {
 
     await tester.tap(find.text('치과'));
     await tester.pump();
-    expect(find.textContaining('일정을 열지 못했어요'), findsOneWidget);
+    expect(findTextContaining('일정을 열지 못했어요'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

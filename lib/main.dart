@@ -7,28 +7,48 @@ import 'package:duty_it/app/core/models/events_response.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_system_ui.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
+import 'package:duty_it/app/modules/splash/bindings/splash_binding.dart';
+import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.dart';
 import 'package:duty_it/app/modules/splash/views/app_startup.dart';
+import 'package:duty_it/app/modules/wake/views/wake_app.dart';
+import 'package:duty_it/app/modules/wake/views/wake_layer.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_records.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/event_deep_link_service.dart';
+import 'package:duty_it/app/services/first_start.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/image_cache_maintenance.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
+import 'package:duty_it/app/services/pictures/private_pictures.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
+import 'package:duty_it/app/services/silent_push.dart';
 import 'package:duty_it/app/services/siri_bridge_service.dart';
 import 'package:duty_it/app/services/theme_mode_service.dart';
 import 'package:duty_it/app/services/volunteer_filter/volunteer_filter_service.dart';
+import 'package:duty_it/app/services/wake/wake_api.dart';
+import 'package:duty_it/app/services/wake/wake_courier.dart';
+import 'package:duty_it/app/services/wake/wake_keeper.dart';
+import 'package:duty_it/app/services/wake/wake_phone.dart';
+import 'package:duty_it/app/services/wake/wake_reporter.dart';
+import 'package:duty_it/app/services/wake/wake_watch.dart';
 import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -48,8 +68,122 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(_optional(AppOrientation.configureStartup));
   _watchLocalChanges();
-  runApp(const AppStartup(prepare: _prepare, start: _start));
+  runApp(_withAlarms(const AppStartup(prepare: _prepare, start: _start)));
   ImageCacheMaintenance.start();
+}
+
+/// An alarm that rings waits neither for the app to start nor for an account.
+Widget _withAlarms(Widget app) {
+  if (!WakeKeeper.isBuiltIn || kIsWeb) return app;
+  WakeWatch.app.start();
+  return defaultTargetPlatform == TargetPlatform.iOS
+      ? WakeLayer(
+          watch: WakeWatch.app,
+          onOpenRoster: _openRoster,
+          line: _appLine,
+          child: app,
+        )
+      : app;
+}
+
+/// The page of a ringing alarm over the lock screen of an Android phone, in an
+/// engine of its own: see WakeActivity.
+@pragma('vm:entry-point')
+void wakeMain() {
+  if (!WakeKeeper.isBuiltIn) return;
+  WidgetsFlutterBinding.ensureInitialized();
+  final phone = WakePhone();
+  Future<WakeApi?>? line;
+  runApp(
+    WakeApp(
+      watch: WakeWatch(phone)..start(),
+      line: () => line ??= _openLine(phone),
+    ),
+  );
+}
+
+/// The page over the lock screen begins without an account, so as to be there
+/// soon. It gets one only when the alarm is off, and keeps it to its end.
+Future<WakeApi?> _openLine(WakePhone phone) async {
+  try {
+    // The plugins hold up whatever moves meanwhile, such as the room getting
+    // light.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    await phone.loadPlugins();
+    final account = await _openAccount();
+    return account.uid == null ? null : account.wake;
+  } catch (error, stack) {
+    unawaited(reportError(error, stack));
+    return null;
+  }
+}
+
+/// Goes between this phone and the account while the app is closed, in an
+/// engine of its own: see WakeCourier.kt and DuitWake.swift. It tells that they
+/// got up, or for a `sync` has the phone ring by what was changed elsewhere.
+@pragma('vm:entry-point')
+void wakeCourier(List<String> tasks) {
+  final phone = WakePhone();
+  unawaited(
+    _optional(
+      () => tasks.contains('sync')
+          ? _asAccount(
+              (account) => _followRoster(account, phone),
+              asDevice: true,
+            )
+          : _asAccount((account) async {
+              if (account.uid == null) return;
+              await WakeCourier(phone: phone, api: account.wake).run();
+            }),
+    ).whenComplete(phone.close),
+  );
+}
+
+/// With the parts of the app that see to it while it is open.
+Future<void> _followRoster(_Account account, WakePhone phone) async {
+  if (account.uid == null || !await LocalBox.init(DutyRecords.boxName)) return;
+  final store = Get.put(DutyStore());
+  // Where the account has another roster, somebody has to say which to go by.
+  if (store.records.owner != account.uid) return;
+  final watch = WakeWatch(phone);
+  await watch.look();
+  final keeper = Get.put(WakeKeeper(store: store, watch: watch));
+  if (!keeper.isOn.value) return;
+  Get.put(account.client());
+  final sync = Get.put(
+    DutySyncService.firebase(
+      store,
+      sendPicture: Get.put(PrivatePictures.firebase()).send,
+    ),
+  );
+  await Get.put(WakeReporter.firebase(store: store, keeper: keeper, sync: sync))
+      .follow();
+  // The home screen shows the same roster.
+  await HomeWidgetPlatform().saveDuties(
+    WidgetDuty.of(
+      store.roster.value,
+      today: DateTime.now().toUtc().seoulWallTime,
+      timing: store.timing.value,
+    ),
+  );
+}
+
+final _hasStarted = Completer<void>();
+
+/// Somebody who gets up may be quicker than the app.
+void _openRoster() => unawaited(
+  _hasStarted.future.then(
+    (_) => HomeWidgetService.ensureRegistered().handleLink(
+      Uri.parse('dutyit://duty'),
+    ),
+  ),
+);
+
+/// The app's own line to the server. Its first page brings it along.
+Future<WakeApi?> _appLine() async {
+  await _hasStarted.future;
+  await WidgetsBinding.instance.endOfFrame;
+  return Get.isRegistered<ApiClient>() ? WakeApi(Get.find<ApiClient>()) : null;
 }
 
 void _watchLocalChanges() {
@@ -58,6 +192,7 @@ void _watchLocalChanges() {
     SearchFilterService.storageBoxName,
     JobFilterService.storageBoxName,
     VolunteerFilterService.storageBoxName,
+    DutyRecords.boxName,
   ].map(LocalBox.new).toList();
   for (final box in preferences) {
     box.onSaveFailure = () => AppUtils.showSnackBar(
@@ -82,10 +217,17 @@ Future<void> _prepare() async {
   await Future.wait([
     _loadEnvironment(),
     _initFirebase(),
-    LocalBox.init(AuthService.storageBoxName),
-    LocalBox.init(AppSettingsService.storageBoxName),
+    for (final name in {
+      ...SplashViewController.storageBoxNames,
+      DutyRecords.boxName,
+    })
+      LocalBox.init(name),
   ], eagerError: true);
+  _readAt = DateTime.now();
 }
+
+/// When what is kept on this phone was read.
+DateTime? _readAt;
 
 Future<void> _loadEnvironment() async {
   if (!dotenv.isInitialized) await dotenv.load();
@@ -108,9 +250,12 @@ Future<void> _optional(Future<void> Function() action) async {
 Future<Widget> _start() async {
   if (!Get.isRegistered<AuthService>()) Get.put(AuthService(), permanent: true);
   final themeMode = ThemeModeService.ensureRegistered();
-  // Keep the first screen attributed to this account. AuthService bounds
-  // the wait if the native analytics plugin never replies.
-  await Get.find<AuthService>().syncAnalyticsUserId();
+  // Keep the first screen attributed to this account, as long as the native
+  // analytics plugin does not take its time.
+  final identity = Get.find<AuthService>().syncAnalyticsUserId().timeout(
+    const Duration(milliseconds: 300),
+    onTimeout: () {},
+  );
 
   final observers = <NavigatorObserver>[BottomBarSafeArea.pageObserver];
   try {
@@ -144,6 +289,20 @@ Future<Widget> _start() async {
 
   /* Home-screen widgets: pages they open wait for the main screen too */
   HomeWidgetService.ensureRegistered();
+  if (!_hasStarted.isCompleted) _hasStarted.complete();
+
+  // Out of sight, as when a push woke it up, the app goes no further.
+  await Future.wait([identity, WidgetsBinding.instance.endOfFrame]);
+  final isLate =
+      DateTime.now().difference(_readAt!) > const Duration(seconds: 2);
+  // What was changed on another device since came in without it: see
+  // DuitWakeCourier.swift.
+  if (isLate && WakeKeeper.isBuiltIn) {
+    await LocalBox(DutyRecords.boxName).refresh();
+  }
+  SplashBinding.putServices();
+  final first = FirstStart.current!;
+  await first.look(SplashViewController.storageBoxNames);
 
   return GetMaterialApp(
     useInheritedMediaQuery: true,
@@ -152,7 +311,9 @@ Future<Widget> _start() async {
     themeMode: themeMode.mode,
     debugShowCheckedModeBanner: false,
     title: "듀잇 - Du it!",
-    initialRoute: AppPages.INITIAL,
+    // Everything is read by now. Only a phone new to the app goes by the splash
+    // once more, for what it is asked first.
+    initialRoute: first.isAsking.value ? Routes.SPLASH : Routes.MAIN,
     getPages: AppPages.routes,
     builder: (context, child) {
       return TouchOrigin(
@@ -182,9 +343,10 @@ Future<void> _configureNotificationPresentation() =>
 Future<void> _initPushNavigation() async {
   FirebaseMessaging.onMessageOpenedApp.listen(_openPush);
   FirebaseMessaging.onMessage.listen((message) {
+    if (SilentPush.receive(message.data)) return;
     PushNavigationService.ensureRegistered().receiveInForeground(
-      title: message.notification?.title,
-      body: message.notification?.body,
+      title: message.notification?.title ?? message.data['title'] as String?,
+      body: message.notification?.body ?? message.data['body'] as String?,
       data: message.data,
     );
   });
@@ -192,12 +354,14 @@ Future<void> _initPushNavigation() async {
   if (initial != null) _openPush(initial);
 }
 
-void _openPush(RemoteMessage message) {
-  unawaited(PushNavigationService.ensureRegistered().open(message.data));
+void _openPush(RemoteMessage message) => _openPushData(message.data);
+
+void _openPushData(Map<String, dynamic> data) {
+  unawaited(PushNavigationService.ensureRegistered().open(data));
   unawaited(
     FirebaseAnalytics.instance.logEvent(
       name: 'push_open',
-      parameters: {'type': message.data['type']?.toString() ?? 'unknown'},
+      parameters: {'type': data['type']?.toString() ?? 'unknown'},
     ),
   );
 }
@@ -237,6 +401,18 @@ Future<void> _initDeepLinks() async {
 
 Future<void> _handleUri(Uri uri) async {
   if (HomeWidgetService.ensureRegistered().handleLink(uri)) return;
+  // From a push that Android left to us: see DataPushReceiver.
+  if (!kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      uri.scheme == 'dutyit' &&
+      uri.host == 'push') {
+    return _openPushData(uri.queryParameters);
+  }
+
+  if (AppLink.fromUri(uri) case final link?) {
+    AppLinkService.ensureRegistered().open(link);
+    return;
+  }
 
   final link = eventLink(uri);
   if (link == null) return;
@@ -311,14 +487,62 @@ Future<void> initPlatformState() async {
   );
 }
 
-Future<void> _backgroundJob() async {
+Future<void> _backgroundJob() => _asAccount((account) async {
+  await Future.wait([
+    LocalBox.init(HomeViewCache.boxName),
+    LocalBox.init(HomeWidgetService.storageBoxName),
+  ]);
+  final (:uid, :client, :isCurrent, close: _) = account;
+  await _refreshHomeWidget(uid: uid, client: client, isCurrent: isCurrent);
+  await HomeViewCache().refresh(
+    uid: uid,
+    isCurrent: isCurrent,
+    load: (path) async {
+      final result = await client().getEventsByUrl(path);
+      return result is RequestSuccess<EventsResponse> && !result.guestFallback
+          ? result.data
+          : null;
+    },
+  );
+  // Whoever got up without a line to the server may have one by now, and a
+  // push that the roster was changed may have got lost.
+  if (uid != null && WakeKeeper.isBuiltIn) {
+    await WakeCourier(phone: WakePhone(), api: account.wake).run();
+    await WakeReporter.current?.follow();
+  }
+});
+
+/// Who is signed in, for what runs without the app.
+typedef _Account = ({
+  String? uid,
+  ApiClient Function() client,
+  bool Function() isCurrent,
+  Future<void> Function() close,
+});
+
+extension on _Account {
+  WakeApi get wake => WakeApi(client());
+}
+
+Future<void> _asAccount(
+  Future<void> Function(_Account account) act, {
+  bool asDevice = false,
+}) async {
+  final account = await _openAccount(asDevice: asDevice);
+  try {
+    await act(account);
+  } finally {
+    await account.close();
+  }
+}
+
+/// Signs in [asDevice] for what the account takes from this very phone alone.
+Future<_Account> _openAccount({bool asDevice = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Future.wait([
     _loadEnvironment(),
     LocalBox.init(AuthService.storageBoxName),
-    LocalBox.init(HomeViewCache.boxName),
-    LocalBox.init(HomeWidgetService.storageBoxName),
     _initFirebase(),
   ], eagerError: true).timeout(const Duration(seconds: 15));
 
@@ -337,25 +561,18 @@ Future<void> _backgroundJob() async {
   ApiClient client() =>
       Get.isRegistered<ApiClient>()
             ? Get.find<ApiClient>()
-            : headlessClient ??= ApiClient(background: true)
+            : headlessClient ??= ApiClient(background: true, asDevice: asDevice)
         ..onStart();
-  try {
-    await _refreshHomeWidget(uid: uid, client: client, isCurrent: isCurrent);
-    await HomeViewCache().refresh(
-      uid: uid,
-      isCurrent: isCurrent,
-      load: (path) async {
-        final result = await client().getEventsByUrl(path);
-        return result is RequestSuccess<EventsResponse> && !result.guestFallback
-            ? result.data
-            : null;
-      },
-    );
-  } finally {
-    await subscription.cancel();
-    headlessClient?.onDelete();
-    headlessClient?.dispose();
-  }
+  return (
+    uid: uid,
+    client: client,
+    isCurrent: isCurrent,
+    close: () async {
+      await subscription.cancel();
+      headlessClient?.onDelete();
+      headlessClient?.dispose();
+    },
+  );
 }
 
 /// Bookmarks made on another device reach the schedule widget through this.

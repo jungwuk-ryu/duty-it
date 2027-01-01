@@ -11,6 +11,8 @@ import 'package:duty_it/app/modules/settings/controllers/notification_settings_c
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/company_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/duty/duty_sync_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
@@ -129,6 +131,9 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
   String? _uid;
   AssistantChatController? _chat;
   DateTime? _statusAt;
+
+  /// Goes up whenever the leave to read the roster changes here.
+  int _accessChanges = 0;
   AssistantVisit? _statusVisit;
   Future<AssistantStatus?>? _statusRequest;
   AssistantVisit? _statusRequestVisit;
@@ -254,8 +259,14 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
       backend: backend,
       refreshStatus: ({bool force = false}) => refreshStatus(force: force),
       onQuota: applyQuota,
+      onUsedUp: _useUpQuota,
       onUnsupported: markUnsupported,
       onEffect: _applyEffect,
+      // The server counts the duties it has: what was put in here a moment
+      // ago goes first.
+      beforeAsking: () => status.value?.dutyAccess == null
+          ? null
+          : DutySyncService.current?.sendNow(),
     );
     _tags[controller] = tag;
     _chat = Get.put(controller, tag: tag, permanent: true);
@@ -293,6 +304,7 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     String uid,
     AssistantVisit? target,
   ) async {
+    final accessChanges = _accessChanges;
     RequestResult<AssistantStatus> result;
     try {
       result = await backend.status(screen: target?.screen, ref: target?.ref);
@@ -302,7 +314,10 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     if (isClosed || currentUid() != uid) return null;
     switch (result) {
       case RequestSuccess(:final data):
-        status.value = data;
+        // What the user chose meanwhile is newer than this answer.
+        status.value = accessChanges == _accessChanges
+            ? data
+            : data.copyWith(dutyAccess: status.value?.dutyAccess);
         _statusAt = DateTime.now();
         _statusVisit = target;
         _setAvailable(!data.switchedOff);
@@ -320,11 +335,46 @@ class AssistantService extends GetxService with WidgetsBindingObserver {
     _setAvailable(false);
   }
 
+  /// Whether the user has a roster here that the assistant can be asked about.
+  bool get canAskAboutDuties =>
+      status.value?.dutyAccess != null && (DutyStore.current?.isNurse ?? false);
+
+  /// Lets the assistant read the user's roster, or no more. It shows at once,
+  /// and is as it was if the server does not take it: false then.
+  Future<bool> setDutyAccess(bool isAllowed) async {
+    final uid = currentUid();
+    final before = status.value?.dutyAccess;
+    if (uid == null || before == null) return false;
+    _showDutyAccess(isAllowed);
+    RequestResult<bool> result;
+    try {
+      result = await backend.setDutyAccess(isAllowed);
+    } catch (_) {
+      result = RequestFail(null);
+    }
+    if (isClosed || currentUid() != uid) return false;
+    final isTaken = result is RequestSuccess;
+    _showDutyAccess(isTaken ? isAllowed : before);
+    return isTaken;
+  }
+
+  void _showDutyAccess(bool isAllowed) {
+    _accessChanges++;
+    status.value = status.value?.copyWith(dutyAccess: isAllowed);
+  }
+
   /// What an answer said is left of today's questions.
   void applyQuota(AssistantQuota quota) {
     final current = status.value;
     if (current != null) status.value = current.copyWith(quota: quota);
     _scheduleReset(quota.resetsAt);
+  }
+
+  /// The server would not take another question today, whatever was known
+  /// of that.
+  void _useUpQuota() {
+    final quota = status.value?.quota;
+    if (quota != null && !quota.exhausted) applyQuota(quota.usedUp);
   }
 
   // Today's questions come back at midnight, without the chat reopening.

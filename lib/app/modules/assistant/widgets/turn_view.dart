@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/decor/patient_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
@@ -11,6 +12,7 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_item.dart';
 import 'package:duty_it/app/modules/assistant/widgets/flowing_text.dart';
 import 'package:duty_it/app/modules/assistant/widgets/thinking_row.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,6 +45,8 @@ class TurnHandlers {
     required this.openTab,
     required this.buildWidget,
     required this.openLink,
+    this.openDay = _stayHere,
+    this.bringInDuties = _askNothing,
     this.keepInView = _leaveAsIs,
   });
 
@@ -59,10 +63,19 @@ class TurnHandlers {
   final WidgetPartBuilder buildWidget;
   final void Function(String href) openLink;
 
+  /// Opens the calendar at a day.
+  final void Function(DateTime day) openDay;
+
+  /// Has the user bring in their roster, and asks [question] once it is
+  /// there.
+  final void Function(String question) bringInDuties;
+
   /// Brings [target] into sight between the header and the field, as when a
   /// tap opened it below them.
   final void Function(BuildContext target) keepInView;
 
+  static void _stayHere(DateTime day) {}
+  static void _askNothing(String question) {}
   static void _leaveAsIs(BuildContext target) {}
 }
 
@@ -132,7 +145,7 @@ class UserBubble extends StatelessWidget {
         style: TextStyle(fontSize: 15, height: 1.55, color: colors.text),
       ),
     );
-    return Align(
+    final question = Align(
       alignment: Alignment.centerRight,
       child: LayoutBuilder(
         builder: (context, constraints) => ConstrainedBox(
@@ -157,6 +170,33 @@ class UserBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!PatientWords.isCovered(turn.userText)) return question;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        question,
+        Padding(
+          padding: const EdgeInsets.only(top: 5, right: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.shield_outlined, size: 13, color: colors.muted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  '환자 정보는 가리고 보냈어요',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: colors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -196,7 +236,7 @@ class _Answer extends StatelessWidget {
       children.add(child);
     }
 
-    // Busy before anything shows: the orb leads the answer.
+    // Busy before anything shows: its face leads the answer.
     children.add(
       _Swap(
         child: activity != null && !visible
@@ -267,6 +307,9 @@ class _Answer extends StatelessWidget {
               ),
             ),
           );
+        case SuggestionsPart():
+          // Below the answer's own buttons, once it has ended.
+          continue;
       }
     }
 
@@ -312,7 +355,7 @@ class _Answer extends StatelessWidget {
       ),
     );
 
-    if (turn.phase == TurnPhase.finished && visible) {
+    if (turn.phase == TurnPhase.finished && visible && !turn.waiting) {
       children.add(
         Arrive(
           key: const ValueKey('done'),
@@ -340,11 +383,23 @@ class _Answer extends StatelessWidget {
           ),
         );
       }
+      if (turn.suggestions.isNotEmpty) {
+        children.add(
+          Arrive(
+            key: const ValueKey('next'),
+            play: _arrives(turn, 'next'),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: NextQuestions(turn.suggestions, onAsk: handlers.ask),
+            ),
+          ),
+        );
+      }
     }
 
     return Semantics(
       container: true,
-      label: '듀잇 AI의 답',
+      label: '콩이의 답',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -352,6 +407,29 @@ class _Answer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What to ask next about an answer, each a tap away.
+class NextQuestions extends StatelessWidget {
+  const NextQuestions(this.items, {super.key, required this.onAsk});
+
+  final List<AssistantSuggestion> items;
+  final void Function(String text) onAsk;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    label: '이어서 물어보기',
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final AssistantSuggestion(:label, :text) in items)
+          PillButton(label: label, onPressed: () => onAsk(text)),
+      ],
+    ),
+  );
 }
 
 /// Shows [child] when there is one, opening and closing its room smoothly.
@@ -607,7 +685,6 @@ class _AnswerActionsState extends State<AnswerActions> {
     final colors = AssistantColors.of(context);
     final feedback = _turn.feedback;
     final canRate = _turn.canRate;
-    final reduced = AssistantMotion.reduced(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -663,8 +740,8 @@ class _AnswerActionsState extends State<AnswerActions> {
             ],
           ],
         ),
-        AnimatedSize(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 320),
           curve: AssistantMotion.arrive,
           alignment: Alignment.topLeft,
           child: _asking && feedback == 'DOWN'
@@ -852,7 +929,7 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
     final height = dense ? 36.0 : 44.0;
-    return Material(
+    final button = Material(
       color: selected ? colors.accentSurface : colors.surface,
       shape: StadiumBorder(
         side: BorderSide(
@@ -894,6 +971,7 @@ class PillButton extends StatelessWidget {
         ),
       ),
     );
+    return Semantics(button: true, enabled: onPressed != null, child: button);
   }
 }
 

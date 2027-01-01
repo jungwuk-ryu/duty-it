@@ -1,13 +1,13 @@
-import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_header_section.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('calendar header renders all weekday labels', (tester) async {
     await tester.pumpWidget(
       const Directionality(
         textDirection: TextDirection.ltr,
-        child: CustomCalendarHeaderSection(),
+        child: DutyWeekdays(),
       ),
     );
 

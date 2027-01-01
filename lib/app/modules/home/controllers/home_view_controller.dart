@@ -119,6 +119,12 @@ class HomeViewController extends GetxController {
     scrollUpEventList();
   }
 
+  /// Opens the list of events from elsewhere in the app.
+  void showEventFeed() {
+    _selectedTab.value = HomeTab.event;
+    _showFeed(HomeFeed.event, picked: false);
+  }
+
   VolunteerFeedController? get _volunteerFeed =>
       Get.isRegistered<VolunteerFeedController>()
       ? Get.find<VolunteerFeedController>()

@@ -85,6 +85,8 @@ final class DuitSiriBridge {
     case jobPosting(Int)
     /// An `AppSection` raw value.
     case section(String)
+    /// The chat.
+    case assistant
     /// A `ContentKind` raw value, or nil for the tab that is open, and the
     /// words to search for.
     case search(String?, String)
@@ -94,6 +96,7 @@ final class DuitSiriBridge {
       case .event(let id): return ("openEvent", ["id": id])
       case .jobPosting(let id): return ("openJobPosting", ["id": id])
       case .section(let section): return ("openSection", ["section": section])
+      case .assistant: return ("openAssistant", [:])
       case .search(let target, let query):
         var arguments: [String: Any] = ["query": query]
         arguments["target"] = target
@@ -127,6 +130,8 @@ final class DuitSiriBridge {
       }
     }
     self.channel = channel
+    // The button on the lock screen may have started the app.
+    DuitAssistantDoor.answer { DuitSiriBridge.shared.open(.assistant) }
   }
 
   /// Shows a page in the app, now or once the app can show it.

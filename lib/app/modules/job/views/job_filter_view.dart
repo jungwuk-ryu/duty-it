@@ -20,7 +20,7 @@ class JobFilterView extends GetView<JobFilterViewController> {
     question: '어떤 공고를 찾고 있나요?',
     sections: [
       const JobFilterCareerSection(),
-      const JobFilterShiftSection(),
+      if (controller.offersShifts) const JobFilterShiftSection(),
       const JobFilterRegionSection(),
       if (controller.offersDistance) const JobFilterDistanceSection(),
       const JobFilterFacilitySection(),

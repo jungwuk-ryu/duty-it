@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui';
 
 import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -190,6 +192,36 @@ void main() {
     },
   );
 
+  test('an engine that was shut down while it wrote holds nothing', () async {
+    final gone = RawReceivePort();
+    IsolateNameServer.registerPortWithName(gone.sendPort, file('lock').path);
+    gone.close();
+    final box = open();
+    await box.write('roster', 'mine');
+    expect(jsonDecode(await file('gs').readAsString()), {'roster': 'mine'});
+    expect(IsolateNameServer.lookupPortByName(file('lock').path), isNull);
+  });
+
+  test('a box is left to an engine that is still writing', () async {
+    final owner = RawReceivePort((Object? asker) {
+      if (asker is SendPort) asker.send(null);
+    });
+    final path = file('lock').path;
+    IsolateNameServer.registerPortWithName(owner.sendPort, path);
+    final box = open();
+    await expectLater(
+      box.write('roster', 'mine'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(IsolateNameServer.lookupPortByName(path), owner.sendPort);
+    expect(await file('gs').exists(), isFalse);
+
+    IsolateNameServer.removePortNameMapping(path);
+    owner.close();
+    await box.retryFailedSave();
+    expect(jsonDecode(await file('gs').readAsString()), {'roster': 'mine'});
+  });
+
   test('only disposable snapshots can replace two invalid copies', () async {
     const key = 'calendarCache';
     await file('gs', key).writeAsString('broken');
@@ -222,4 +254,40 @@ void main() {
       }
     },
   );
+
+  test(
+    'takes in what another engine wrote, and keeps its own changes',
+    () async {
+      final (app, courier) = (open(), open());
+      await Future.wait([app.initStorage, courier.initStorage]);
+      await app.write('roster', 'old');
+      await app.write('mine', 1);
+      await app.write('gone', true);
+      await courier.refresh();
+      expect(courier.read<String>('roster'), 'old');
+
+      await courier.write('roster', 'new');
+      await courier.remove('gone');
+      expect(app.read<String>('roster'), 'old');
+      app.writeInMemory('mine', 2);
+      await app.refresh();
+      expect(app.read<String>('roster'), 'new');
+      expect(app.hasData('gone'), isFalse);
+      expect(app.read<int>('mine'), 2);
+      await app.save();
+      await courier.refresh();
+      expect(courier.read<int>('mine'), 2);
+      expect(courier.read<String>('roster'), 'new');
+    },
+  );
+
+  test('keeps what it has where the files cannot be read any more', () async {
+    final box = open();
+    await box.initStorage;
+    await box.write('roster', 'mine');
+    await file('gs').writeAsString('{"roster":');
+    await file('bak').writeAsString('{"roster":');
+    await box.refresh();
+    expect(box.read<String>('roster'), 'mine');
+  });
 }

@@ -20,7 +20,7 @@ enum DuitWidgetBridge {
     case "save":
       guard let text = arguments["text"] as? String,
         let file = (arguments["file"] as? String).flatMap(DuitWidgetStore.File.init(rawValue:)),
-        file == .schedule || file == .settings
+        [.schedule, .settings, .duty, .underDuty, .paper, .together].contains(file)
       else { return result(FlutterMethodNotImplemented) }
       save(Data(text.utf8), file, result: result)
     case "jobsSeen":
@@ -51,8 +51,19 @@ enum DuitWidgetBridge {
   ) {
     do {
       try DuitWidgetStore.shared.write(data, file)
-      reload(DuitWidgetKind.schedule)
-      if file == .settings { reload(DuitWidgetKind.newJobs) }
+      switch file {
+      case .duty:
+        reload(DuitWidgetKind.duty)
+        reload(DuitWidgetKind.dutyWeek)
+      case .underDuty, .paper: reload(DuitWidgetKind.duty)
+      case .together: reload(DuitWidgetKind.together)
+      case .settings:
+        reload(DuitWidgetKind.schedule)
+        reload(DuitWidgetKind.newJobs)
+        reload(DuitWidgetKind.duty)
+        reload(DuitWidgetKind.together)
+      default: reload(DuitWidgetKind.schedule)
+      }
       result(nil)
     } catch {
       result(failure(error))
@@ -77,12 +88,18 @@ enum DuitWidgetBridge {
         switch info.kind {
         case DuitWidgetKind.schedule: kind = "schedule"
         case DuitWidgetKind.newJobs: kind = "new_jobs"
+        case DuitWidgetKind.duty: kind = "duty"
+        // For the app it is one more size of the roster.
+        case DuitWidgetKind.dutyWeek: return ["kind": "duty", "size": "week"]
+        case DuitWidgetKind.together: kind = "together"
         default: return nil
         }
         switch info.family {
         case .systemSmall: return ["kind": kind, "size": "small"]
-        case .accessoryCircular, .accessoryRectangular: return ["kind": kind, "size": "lock"]
-        default: return ["kind": kind, "size": "medium"]
+        case .systemMedium: return ["kind": kind, "size": "medium"]
+        case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+          return ["kind": kind, "size": "lock"]
+        default: return ["kind": kind, "size": "large"]
         }
       }
       DispatchQueue.main.async { result(widgets) }

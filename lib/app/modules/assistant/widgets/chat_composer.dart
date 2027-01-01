@@ -5,7 +5,9 @@ import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/utf16_limit.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
+import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,7 +28,7 @@ class ChatComposer extends StatefulWidget {
     this.maxChars = 2000,
   });
 
-  static const defaultPlaceholder = '듀잇 AI에게 물어보세요';
+  static const defaultPlaceholder = '콩이에게 물어보세요';
 
   /// Questions to try, taking turns in the empty field before anything is
   /// asked.
@@ -35,6 +37,14 @@ class ChatComposer extends StatefulWidget {
     '이번 주말 간호 세미나 있어?',
     '수액 주입 속도 계산해줘',
     '국시 O/X 퀴즈 내줘',
+  ];
+
+  /// Those for who has a roster to ask about.
+  static const dutyHints = [
+    '이번 달 나이트 며칠 남았어?',
+    '다음엔 언제 이틀 쉬어?',
+    '이번 주말 간호 세미나 있어?',
+    '수액 주입 속도 계산해줘',
   ];
 
   /// Height of the field with one line in it.
@@ -163,6 +173,14 @@ class _ChatComposerState extends State<ChatComposer> {
     if (!widget.onSend(text)) return;
     widget.controller.clear();
     widget.focusNode.unfocus();
+  }
+
+  void _write(String text) {
+    widget.controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    widget.focusNode.requestFocus();
   }
 
   void _stop() {
@@ -296,10 +314,21 @@ class _ChatComposerState extends State<ChatComposer> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AnimatedSize(
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
+          // Sent as it is, it would be covered as well.
+          ValueListenableBuilder(
+            valueListenable: widget.controller,
+            builder: (context, written, _) => AppAnimatedSize(
+              curve: AssistantMotion.arrive,
+              alignment: Alignment.bottomCenter,
+              child: PatientNotice(
+                written.text,
+                onCover: _write,
+                margin: const EdgeInsets.only(bottom: 8),
+              ),
+            ),
+          ),
+          AppAnimatedSize(
+            duration: const Duration(milliseconds: 220),
             curve: AssistantMotion.arrive,
             alignment: Alignment.bottomCenter,
             child: _counting

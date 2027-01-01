@@ -61,6 +61,7 @@ void main() {
       openEvent: (id) async => opened.add('event $id'),
       openJobPosting: (id) async => opened.add('job $id'),
       openSection: (section) => opened.add('section $section'),
+      openAssistant: () => opened.add('assistant'),
       search: (target, query) => opened.add('search $target $query'),
     );
 
@@ -78,7 +79,13 @@ void main() {
       const MethodCall('search', {'query': ' 보수교육 ', 'target': null}),
     );
     await service.handleCall(const MethodCall('search', {'query': '  '}));
-    expect(opened, ['job 34', 'section calendar', 'search null 보수교육']);
+    await service.handleCall(const MethodCall('openAssistant'));
+    expect(opened, [
+      'job 34',
+      'section calendar',
+      'search null 보수교육',
+      'assistant',
+    ]);
   });
 
   test('tells the iOS side it listens when it is registered', () async {

@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/job_source_type.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/detail_action_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,7 @@ class JobDetailBottomBar extends StatelessWidget {
     this.hasFailed = false,
     required this.onBookmarkTap,
     required this.onOpenPosting,
+    this.question,
   });
 
   final JobPosting job;
@@ -30,6 +32,9 @@ class JobDetailBottomBar extends StatelessWidget {
   final bool hasFailed;
   final VoidCallback onBookmarkTap;
   final VoidCallback onOpenPosting;
+
+  /// Asked above the rest once they come back from the posting.
+  final Widget? question;
 
   @override
   Widget build(BuildContext context) {
@@ -46,17 +51,31 @@ class JobDetailBottomBar extends StatelessWidget {
           screenLeft: MediaQuery.paddingOf(context).left,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: DetailActionBar(
-              isBookmarked: job.isBookmarked,
-              onBookmarkTap: () {
-                HapticFeedback.mediumImpact();
-                onBookmarkTap();
-              },
-              label: _label(hasPosting: hasPosting),
-              icon: hasPosting || isLoading
-                  ? Icons.open_in_new_rounded
-                  : Icons.link_off_rounded,
-              onPressed: hasPosting ? onOpenPosting : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppAnimatedSize(
+                  child: question == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: question,
+                        ),
+                ),
+                DetailActionBar(
+                  isBookmarked: job.isBookmarked,
+                  onBookmarkTap: () {
+                    HapticFeedback.mediumImpact();
+                    onBookmarkTap();
+                  },
+                  label: _label(hasPosting: hasPosting),
+                  icon: hasPosting || isLoading
+                      ? Icons.open_in_new_rounded
+                      : Icons.link_off_rounded,
+                  onPressed: hasPosting ? onOpenPosting : null,
+                ),
+              ],
             ),
           ),
         ),

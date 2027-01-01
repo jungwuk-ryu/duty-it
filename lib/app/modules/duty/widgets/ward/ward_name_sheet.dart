@@ -1,0 +1,120 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/friends/ward.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
+import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/widgets/condition_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+
+/// Looks for me in the rosters of the ward by another name.
+class WardNameSheet extends StatefulWidget {
+  const WardNameSheet({super.key});
+
+  static Future<void> show(BuildContext context) =>
+      ConditionSheet.show(context, (_) => const WardNameSheet());
+
+  @override
+  State<WardNameSheet> createState() => _WardNameSheetState();
+}
+
+class _WardNameSheetState extends State<WardNameSheet> {
+  final _keeper = Get.find<FriendService>().ward;
+  late final _name = TextEditingController(text: _keeper.ward?.me.name);
+  String? _problem;
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _name.addListener(_changed);
+  }
+
+  void _changed() => setState(() => _problem = null);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    setState(() => _isBusy = true);
+    final result = await _keeper.saveMyName(name);
+    if (!mounted) return;
+    setState(() => _isBusy = false);
+    switch (result) {
+      case RequestSuccess():
+        HapticFeedback.mediumImpact();
+        Navigator.of(context).pop();
+        AppUtils.showSnackBar('‘$name’의 근무로 달력을 채웠어요');
+      case final RequestFail fail:
+        setState(
+          () => _problem = switch (fail.response?.statusCode) {
+            HttpStatus.notFound => '근무표에 ‘$name’ 이름이 없어요',
+            HttpStatus.conflict =>
+              '‘$name’${KoreanParticle.by(name)} 이미 들어온 사람이 있어요',
+            _ => WardWords.problem(fail, '이름을 찾지 못했어요. 잠시 뒤 다시 해 주세요'),
+          },
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _name.text.trim();
+    final me = _keeper.ward?.me;
+    return ConditionSheet(
+      title: '근무표에 적힌 내 이름',
+      note: '근무표에서 이 이름을 찾아 내 달력을 채워요',
+      applyLabel: '이 이름으로 찾기',
+      canApply:
+          name.isNotEmpty && !(name == me?.name && (me?.isInRoster ?? false)),
+      isBusy: _isBusy,
+      onApply: () => unawaited(_save()),
+      children: [
+        WardNameField(_name, label: null),
+        if (_problem case final problem?)
+          Semantics(liveRegion: true, child: RecordNote(problem)),
+        const RecordNote('이름을 바꾸면 지금 이름으로 채운 근무는 달력에서 빠져요. 직접 고친 날은 그대로예요.'),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// Where somebody writes the name they have in the roster.
+class WardNameField extends StatelessWidget {
+  const WardNameField(
+    this.controller, {
+    super.key,
+    this.label = '근무표에 적힌 내 이름',
+    this.focusNode,
+  });
+
+  final TextEditingController controller;
+
+  /// Null where the title over it says it.
+  final String? label;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final field = DutyTextField(
+      label: '근무표에 적힌 내 이름',
+      controller: controller,
+      focusNode: focusNode,
+      maxLength: Ward.maxPersonNameLength,
+      hint: '예: 김듀잇',
+    );
+    return label == null ? field : LabeledField(label: label!, child: field);
+  }
+}

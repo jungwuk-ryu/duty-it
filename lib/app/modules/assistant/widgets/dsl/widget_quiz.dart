@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -440,10 +441,8 @@ class _WidgetQuizState extends State<WidgetQuiz> {
             choice(item),
           ],
         Builder(
-          builder: (context) => AnimatedSize(
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 380),
+          builder: (context) => AppAnimatedSize(
+            duration: const Duration(milliseconds: 380),
             curve: AssistantMotion.arrive,
             alignment: Alignment.topCenter,
             // Once open, why and what next are brought into sight.

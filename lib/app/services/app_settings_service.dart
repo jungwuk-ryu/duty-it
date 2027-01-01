@@ -8,6 +8,12 @@ class AppSettingsService extends GetxService {
 
   late final LocalBox _box = LocalBox(storageBoxName);
   late final AppSetting<bool> includeDeviceEvents;
+
+  /// The ids of the phone's calendars that stay out of the calendar here.
+  late final AppSetting<List<dynamic>> hiddenDeviceCalendars;
+
+  /// Those that are in it although the phone's own calendar leaves them out.
+  late final AppSetting<List<dynamic>> shownDeviceCalendars;
   late final AppSetting<String> eventSortingType;
   late final AppSetting<String> jobSortingType;
   late final AppSetting<String> volunteerSortingType;
@@ -23,6 +29,13 @@ class AppSettingsService extends GetxService {
   late final AppSetting<bool> calendarEventDays;
   late final AppSetting<bool> calendarRecruitment;
   late final AppSetting<bool> calendarJobs;
+
+  /// The same for the calendar under a roster, which is there for the duties:
+  /// it marks none of these until it is asked to, and bookmarks first.
+  late final AppSetting<bool> rosterBookmarkedOnly;
+  late final AppSetting<bool> rosterEventDays;
+  late final AppSetting<bool> rosterRecruitment;
+  late final AppSetting<bool> rosterJobs;
 
   /// When the person agreed to the use of their location for nearby
   /// postings, as `v<terms version> <ISO time>`, or empty.
@@ -45,6 +58,16 @@ class AppSettingsService extends GetxService {
       key: deviceEventsKey,
       box: _box,
       defaultValue: _box.isAvailable && !_box.keys.contains(deviceEventsKey),
+    );
+    hiddenDeviceCalendars = AppSetting(
+      key: 'hidden_device_calendars',
+      box: _box,
+      defaultValue: const [],
+    );
+    shownDeviceCalendars = AppSetting(
+      key: 'shown_device_calendars',
+      box: _box,
+      defaultValue: const [],
     );
     eventSortingType = AppSetting(
       key: 'event_sorting_type',
@@ -93,6 +116,22 @@ class AppSettingsService extends GetxService {
       box: _box,
       defaultValue: true,
     );
+    rosterBookmarkedOnly = AppSetting(
+      key: 'roster_bookmarked_only',
+      box: _box,
+      defaultValue: true,
+    );
+    rosterEventDays = AppSetting(
+      key: 'roster_event_days',
+      box: _box,
+      defaultValue: false,
+    );
+    rosterRecruitment = AppSetting(
+      key: 'roster_recruitment',
+      box: _box,
+      defaultValue: false,
+    );
+    rosterJobs = AppSetting(key: 'roster_jobs', box: _box, defaultValue: false);
     locationConsent = AppSetting(
       key: 'location_consent',
       box: _box,

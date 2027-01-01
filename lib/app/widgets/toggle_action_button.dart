@@ -38,6 +38,7 @@ class ToggleActionButton extends StatelessWidget {
         : colors.text;
     return Semantics(
       button: true,
+      enabled: !busy,
       toggled: on,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),

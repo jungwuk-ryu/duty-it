@@ -72,7 +72,7 @@ class NewJobsSettingsActivity : Activity() {
             Toast.makeText(this, R.string.widget_settings_save_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        Widgets(this).refresh(hurries = true)
+        Widgets.later(this) { refresh(hurries = true) }
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         finish()
     }

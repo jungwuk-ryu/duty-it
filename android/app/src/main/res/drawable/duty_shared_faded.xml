@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- duty_shared, of a day gone by or of another month. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:bottom="0.5dp"
+        android:left="0.5dp"
+        android:right="0.5dp"
+        android:top="0.5dp">
+        <shape>
+            <!-- Or it would be filled as soon as it gets another color. -->
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="1.5dp"
+                android:color="@color/duty_shared_faded" />
+            <corners android:radius="11dp" />
+        </shape>
+    </item>
+</layer-list>

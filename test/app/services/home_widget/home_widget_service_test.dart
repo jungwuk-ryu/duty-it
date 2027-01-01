@@ -179,21 +179,27 @@ void main() {
         .setMockMethodCallHandler(_channel, null);
   });
 
-  HomeWidgetService start({TargetPlatform platform = TargetPlatform.iOS}) =>
-      Get.put(
-        HomeWidgetService(
-          platform: HomeWidgetPlatform(channel: _channel, platform: platform),
-          auth: auth,
-          box: box,
-          loadSchedule: (_) => load(),
-          open: opened.add,
-          presentOffer: (offer) async => offers.add(offer),
-          canPresent: () => isScreenFree,
-          logEvent: (name, parameters) => events.add('$name $parameters'),
-          now: () => now,
-        ),
-        permanent: true,
-      );
+  HomeWidgetService start({
+    TargetPlatform platform = TargetPlatform.iOS,
+    Directory? directory,
+  }) => Get.put(
+    HomeWidgetService(
+      platform: HomeWidgetPlatform(
+        channel: _channel,
+        platform: platform,
+        androidDirectory: directory == null ? null : () async => directory,
+      ),
+      auth: auth,
+      box: box,
+      loadSchedule: (_) => load(),
+      open: opened.add,
+      presentOffer: (offer) async => offers.add(offer),
+      canPresent: () => isScreenFree,
+      logEvent: (name, parameters) => events.add('$name $parameters'),
+      now: () => now,
+    ),
+    permanent: true,
+  );
 
   Future<void> settle() async {
     for (var turn = 0; turn < 5; turn++) {
@@ -352,6 +358,28 @@ void main() {
       expect(saved('schedule'), hasLength(2));
     });
 
+    test('lets go at once of a bookmark taken off', () async {
+      final service = start()..markNavigationReady();
+      await settle();
+      BookmarkSync.job(1, false);
+      expect([for (final item in service.schedule.value!.items) item.id], [2]);
+      service.onClose();
+    });
+
+    test('does not get it back from what was loading meanwhile', () async {
+      final loaded = await load();
+      final answer = Completer<WidgetSchedule?>();
+      load = () => answer.future;
+      final service = start()..markNavigationReady();
+      await settle();
+      BookmarkSync.job(1, false);
+      answer.complete(loaded);
+      await settle();
+      expect([for (final item in service.schedule.value!.items) item.id], [2]);
+      expect(savedIds(), [2]);
+      service.onClose();
+    });
+
     test('loads once for several bookmarks in a row', () async {
       start().markNavigationReady();
       await settle();
@@ -411,6 +439,96 @@ void main() {
     await service.setHidesNames(false);
     expect(service.hidesNames.value, isTrue);
     expect(box.read('hideNames'), isTrue);
+  });
+
+  group('a duty in the notification shade', () {
+    late Directory directory;
+
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('duit-widgets-');
+      dotenv.testLoad(fileInput: 'server=https://example.test');
+    });
+    tearDown(() {
+      dotenv.clean();
+      directory.deleteSync(recursive: true);
+    });
+
+    HomeWidgetService phone() =>
+        start(platform: TargetPlatform.android, directory: directory);
+    Object? pins() =>
+        (jsonDecode(File('${directory.path}/settings.json').readAsStringSync())
+            as Map)['pinsDuty'];
+    int redraws() => sent
+        .where(
+          (call) =>
+              call.method == 'reload' && call.arguments['file'] == 'settings',
+        )
+        .length;
+
+    test('is there from when it is turned on, over a restart', () async {
+      final service = phone()..markNavigationReady();
+      await settle();
+      expect(pins(), isFalse);
+
+      expect(await service.setPinsDuty(true), isTrue);
+      expect((service.pinsDuty.value, pins()), (true, true));
+      // Another setting leaves it alone.
+      await service.setHidesNames(true);
+      expect((service.pinsDuty.value, pins()), (true, true));
+
+      await Get.delete<HomeWidgetService>(force: true);
+      final again = phone()..markNavigationReady();
+      await settle();
+      expect((again.pinsDuty.value, pins()), (true, true));
+      expect(again.hidesNames.value, isTrue);
+
+      expect(await again.setPinsDuty(false), isTrue);
+      expect((again.pinsDuty.value, pins()), (false, false));
+    });
+
+    test('is shown again when the app comes back from the settings', () async {
+      final service = phone()..markNavigationReady();
+      await settle();
+      sent.clear();
+      service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await settle();
+      expect(redraws(), 0);
+
+      await service.setPinsDuty(true);
+      sent.clear();
+      service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await settle();
+      expect(redraws(), 1);
+    });
+
+    test('stays off where the phone cannot keep it', () async {
+      final service = phone();
+      await settle();
+      // Where the folder should be, there is a file.
+      directory.deleteSync(recursive: true);
+      File(directory.path).writeAsStringSync('');
+      expect(await service.setPinsDuty(true), isFalse);
+      expect(service.pinsDuty.value, isFalse);
+      expect(box.read<Object?>('pinsDuty'), isNull);
+    });
+
+    test('is nothing an iPhone knows', () async {
+      final service = start();
+      await settle();
+      expect(service.platform.hasNotices, isFalse);
+      service.pinsDuty.value = true;
+      expect(service.canPinDuty, isFalse);
+    });
+
+    test('may be kept out by the phone', () async {
+      final platform = phone().platform;
+      // A phone that does not say so lets it in.
+      expect(await platform.isNoticeBlocked(), isFalse);
+      replies['isNoticeBlocked'] = true;
+      expect(await platform.isNoticeBlocked(), isTrue);
+      await platform.openNoticeSettings();
+      expect(sent.last.method, 'openNoticeSettings');
+    });
   });
 
   test('incompatible native replies leave widget state alone', () async {

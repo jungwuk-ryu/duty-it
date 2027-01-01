@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart' as dcp;
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
@@ -12,6 +13,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/bookmark_sync.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -19,6 +21,7 @@ import 'package:get/get.dart';
 import '../../../helpers/fake_app_settings.dart';
 import '../../../helpers/fake_crashlytics.dart';
 import '../../../helpers/fake_firebase_auth.dart';
+import '../../../helpers/memory_box.dart';
 
 class _Calendar extends CalendarService {
   bool granted = false;
@@ -27,6 +30,14 @@ class _Calendar extends CalendarService {
   List<dcp.Event> events = [];
   final queries = <(DateTime, DateTime)>[];
   final registered = <String, String>{};
+
+  /// Those switched off in the phone's own calendar. Null where it does not
+  /// say.
+  Set<String>? switchedOff = {};
+
+  @override
+  Future<Set<String>> hiddenCalendars() async =>
+      switchedOff ?? (throw TypeError());
 
   @override
   Future<bool> checkPermission() async => permission?.future ?? granted;
@@ -83,10 +94,14 @@ class _Api extends ApiClient {
   }
 }
 
-dcp.Event _deviceEvent(String id, String title) => dcp.Event(
+dcp.Event _deviceEvent(
+  String id,
+  String title, {
+  String calendarId = 'personal',
+}) => dcp.Event(
   eventId: id,
   instanceId: '$id@0',
-  calendarId: 'personal',
+  calendarId: calendarId,
   title: title,
   startDate: DateTime(2026, 11, 9, 10),
   endDate: DateTime(2026, 11, 9, 11),
@@ -403,6 +418,35 @@ void main() {
     },
   );
 
+  test('a calendar of the phone can be left out', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    device
+      ..granted = true
+      ..events = [
+        _deviceEvent('mine', '치과'),
+        _deviceEvent('shared', '회식', calendarId: 'ward'),
+      ];
+    Future<List<String?>> titles() async => [
+      for (final event in (await calendar.loadMonth(month).last).deviceEvents)
+        event.title,
+    ];
+    expect(await titles(), ['치과', '회식']);
+    settings.hiddenDeviceCalendars.value = ['ward', 'gone'];
+    expect(await titles(), ['치과']);
+    settings.hiddenDeviceCalendars.value = [];
+
+    // One that is off in the phone's own calendar, unless it is wanted here.
+    device.switchedOff = {'ward'};
+    expect(await titles(), ['치과']);
+    settings.shownDeviceCalendars.value = ['ward'];
+    expect(await titles(), ['치과', '회식']);
+    settings.shownDeviceCalendars.value = [];
+
+    // Rather too much than nothing.
+    device.switchedOff = null;
+    expect(await titles(), ['치과', '회식']);
+  });
+
   test(
     'contests without an event period are marked by their recruitment dates',
     () async {
@@ -549,6 +593,107 @@ void main() {
     ]);
   });
 
+  test('a nurse without an account asks for everything first', () async {
+    auth.signInAs(null);
+    final box = LocalBox.open(MemoryStorage());
+    await box.initStorage;
+    Get.put(DutyStore(box: box))
+        .saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    final calendar = Get.put(CalendarViewController(auth: auth));
+
+    expect(calendar.showsBookmarksOnly, isTrue);
+    final loaded = await calendar.loadMonth(month).toList();
+    expect(loaded.last.settled, isTrue);
+    expect(loaded.last.failed, isFalse);
+    expect(api.requests, isEmpty);
+
+    final page = await open(month);
+    calendar.toggleBookmarksOnly();
+    expect(calendar.showsBookmarksOnly, isFalse);
+    await _until(() => api.eventRequests.isNotEmpty);
+    expect(api.eventRequests.last, ('events', 2026, 11, false));
+    expect(page.entries, isEmpty);
+  });
+
+  group('under a roster', () {
+    late CalendarViewController calendar;
+    late DutyStore store;
+
+    setUp(() async {
+      final box = LocalBox.open(MemoryStorage());
+      await box.initStorage;
+      store = Get.put(DutyStore(box: box));
+      calendar = Get.put(CalendarViewController(auth: auth));
+      api
+        ..events = (() async => [aOnly])
+        ..jobs = (() async => [job]);
+    });
+
+    void become(DutyRole role) =>
+        store.saveSettings(DutySpaceSettings(role: role));
+
+    test('events and postings stay out until they are asked for', () async {
+      become(DutyRole.nurse);
+      final page = await open(month);
+      expect(calendar.layers.any, isFalse);
+      expect(page.entries, isEmpty);
+      expect(api.requests, [('events', 2026, 11, true)]);
+
+      // Bookmarks come first.
+      calendar.toggleLayer(CalendarLayer.eventDays);
+      await _until(() => page.entries.isNotEmpty);
+      expect(page.entries.every((entry) => entry.event != null), isTrue);
+      calendar.toggleLayer(CalendarLayer.jobs);
+      await _until(() => page.entries.any((entry) => entry.job != null));
+      expect(api.requests.last, ('jobs', 2026, 11, true));
+    });
+
+    test('what the other calendar shows is left as it is', () async {
+      become(DutyRole.student);
+      final page = await open(month);
+      expect(page.entries, isNotEmpty);
+      calendar.showEverything();
+
+      become(DutyRole.nurse);
+      await _until(() => page.entries.isEmpty);
+      expect(calendar.showsBookmarksOnly, isTrue);
+      calendar.toggleLayer(CalendarLayer.eventDays);
+
+      become(DutyRole.student);
+      expect(calendar.showsBookmarksOnly, isFalse);
+      expect(CalendarLayer.values.every(calendar.layers.contains), isTrue);
+      await _until(() => page.entries.any((entry) => entry.job != null));
+
+      become(DutyRole.nurse);
+      expect(CalendarLayer.values.where(calendar.layers.contains), [
+        CalendarLayer.eventDays,
+      ]);
+    });
+
+    test('a widget shows the event it opens the calendar for', () async {
+      become(DutyRole.nurse);
+      final page = await open(month);
+      expect(page.entries, isEmpty);
+
+      calendar.openFor(bookmarksOnly: true, day: DateTime.utc(2026, 11, 20));
+      await _until(() => page.entries.any((entry) => entry.job != null));
+      expect(page.entries.any((entry) => entry.event != null), isTrue);
+      expect(calendar.ownLayers.any, isFalse);
+
+      calendar.returnToOwnScope();
+      await _until(() => page.entries.isEmpty);
+
+      // What is on the screen stays when one part of it is taken off.
+      calendar.openFor(bookmarksOnly: true);
+      calendar.toggleLayer(CalendarLayer.jobs);
+      calendar.returnToOwnScope();
+      expect(CalendarLayer.values.where(calendar.layers.contains), [
+        CalendarLayer.eventDays,
+        CalendarLayer.recruitment,
+      ]);
+    });
+  });
+
   test(
     'everything is kept in memory alone, not stored for the account',
     () async {
@@ -681,6 +826,40 @@ void main() {
     api.jobs = () async => [];
     BookmarkSync.job(job.id, false);
     await _until(() => page.entries.isEmpty);
+  });
+
+  test('the bookmarks of the months looked at are known together', () async {
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    expect(calendar.bookmarksSeen.events, isEmpty);
+    api
+      ..events = (() async => [aOnly])
+      ..jobs = (() async => [job]);
+    await open(month);
+    final later = aOnly.copyWith(id: 2);
+    api
+      ..events = (() async => [aOnly, later])
+      ..jobs = (() async => []);
+    await open(DateTime(2026, 12));
+    // One that runs over both months is still one.
+    expect(calendar.bookmarksSeen.events.map((it) => it.id), [1, 2]);
+    expect(calendar.bookmarksSeen.jobs.map((it) => it.id), [7]);
+
+    BookmarkSync.event(aOnly.id, false);
+    expect(calendar.bookmarksSeen.events.map((it) => it.id), [2]);
+    auth.signInAs('B');
+    expect(calendar.bookmarksSeen.events, isEmpty);
+    expect(calendar.bookmarksSeen.jobs, isEmpty);
+  });
+
+  test('of everything on the calendar only bookmarks are told', () async {
+    settings.calendarBookmarkedOnly.value = false;
+    final calendar = Get.put(CalendarViewController(auth: auth));
+    api.events = () async => [
+      aOnly,
+      aOnly.copyWith(id: 2, isBookmarked: false),
+    ];
+    await open(month);
+    expect(calendar.bookmarksSeen.events.map((it) => it.id), [1]);
   });
 
   test('a month shows the selected day, or else today or its first', () {

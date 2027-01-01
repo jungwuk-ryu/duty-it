@@ -1,7 +1,7 @@
-import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/models/host.dart';
+import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/search_filter/controllers/host_selection_controller.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -30,6 +30,7 @@ class HostSelectionBottomModal extends StatefulWidget {
       onHostSelected: onHostSelected,
       isSelected: isSelected,
     ),
+    floats: false,
   );
 
   @override

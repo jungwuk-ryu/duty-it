@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/region_map.dart';
@@ -30,7 +31,11 @@ class JobWhoSheet extends StatefulWidget {
   static Future<Set<JobCareerFilter>?> show(
     BuildContext context,
     Set<JobCareerFilter> selected,
-  ) => ConditionSheet.show(context, (_) => JobWhoSheet(selected: selected));
+  ) => ConditionSheet.show(
+    context,
+    (_) => JobWhoSheet(selected: selected),
+    floats: false,
+  );
 
   static final experienced = {
     for (final career in supportedJobFilterCareers)
@@ -93,12 +98,8 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
             if (_careers.isEmpty) _careers = {...JobWhoSheet.experienced};
           }),
         ),
-        AnimatedSize(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           child: !_picksYears
               ? const SizedBox(width: double.infinity)
               : Padding(
@@ -168,6 +169,7 @@ class JobWhereSheet extends StatefulWidget {
   }) => ConditionSheet.show(
     context,
     (_) => JobWhereSheet(selected: selected, offersNearby: offersNearby),
+    floats: false,
   );
 
   @override
@@ -210,7 +212,11 @@ class JobWhatSheet extends StatefulWidget {
   static Future<Set<FacilityType>?> show(
     BuildContext context,
     Set<FacilityType> selected,
-  ) => ConditionSheet.show(context, (_) => JobWhatSheet(selected: selected));
+  ) => ConditionSheet.show(
+    context,
+    (_) => JobWhatSheet(selected: selected),
+    floats: false,
+  );
 
   @override
   State<JobWhatSheet> createState() => _JobWhatSheetState();

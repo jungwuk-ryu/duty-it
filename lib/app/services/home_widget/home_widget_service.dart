@@ -2,21 +2,40 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/core/utils/app_link.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
+import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_role_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/job/controllers/job_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/services/app_link_service.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
+import 'package:duty_it/app/services/decor/decor_book.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/under_duties_keeper.dart';
+import 'package:duty_it/app/services/home_widget/widget_duty.dart';
+import 'package:duty_it/app/services/home_widget/widget_handover.dart';
 import 'package:duty_it/app/services/home_widget/widget_link.dart';
+import 'package:duty_it/app/services/home_widget/widget_paper.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule_store.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
+import 'package:duty_it/app/services/home_widget/widget_together.dart';
 import 'package:duty_it/app/services/in_app_review_service.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -53,6 +72,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   static const storageBoxName = 'homeWidget';
   static const _hideNamesKey = 'hideNames';
+  static const _pinsDutyKey = 'pinsDuty';
+  static const _showsPaperKey = 'showsPaper';
   static const _installedKey = 'installed';
 
   /// Coming back to the app loads the bookmarks again only after this long.
@@ -87,8 +108,36 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   Worker? _jobFilterWorker;
   Timer? _refreshTimer;
   Timer? _offerTimer;
+
+  late final _duties = WidgetHandover(
+    make: _dutiesNow,
+    save: platform.saveDuties,
+  );
+  late final _together = WidgetHandover(
+    make: () => together?.toJson(),
+    save: platform.saveTogether,
+  );
+  late final _paper = WidgetHandover(
+    make: () => _readable == null || _takesPaper.value == null
+        ? null
+        : WidgetPaper.of(paperShown),
+    save: platform.savePaper,
+  );
+
+  /// What stands under the duties of the widgets that show weeks.
+  late final underDuties = UnderDutiesKeeper(
+    box: _ready.future.then((_) => _box),
+    store: () => _readable,
+    schedule: schedule,
+    currentUid: () => _auth.currentUser?.uid,
+    readNow: readNow,
+    save: platform.saveUnderDuties,
+  );
   String? _uid;
   int _revision = 0;
+
+  /// Taken off while the bookmarks load, whose answer may still have them.
+  final _letGo = <BookmarkedItem>{};
 
   bool _navigationReady = false;
   WidgetLink? _pendingLink;
@@ -101,6 +150,16 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   /// Whether the widgets leave out the names of hospitals and events.
   final RxBool hidesNames = false.obs;
+
+  /// Whether the next duty stays in the notification shade.
+  final RxBool pinsDuty = false.obs;
+
+  /// Whether the duties lie on the same paper as in the calendar, where there
+  /// are weeks of them.
+  final RxBool showsPaper = true.obs;
+
+  /// Whether they can here; null until the system says.
+  final _takesPaper = RxnBool();
 
   /// Whether the bookmark tab tells about the schedule widget.
   final RxBool showsBanner = false.obs;
@@ -137,6 +196,9 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     // A broken or newer setting must never turn off name hiding.
     final hides = _box.read<Object?>(_hideNamesKey);
     hidesNames.value = !opened || (hides != null && hides != false);
+    pinsDuty.value = _box.read<Object?>(_pinsDutyKey) == true;
+    showsPaper.value = _box.read<Object?>(_showsPaperKey) != false;
+    underDuties.recall(_box);
     _uid = _auth.currentUser?.uid;
     _ready.complete();
     if (isClosed) return;
@@ -157,13 +219,36 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _jobFilterWorker?.dispose();
     _refreshTimer?.cancel();
     _offerTimer?.cancel();
+    _duties.stop();
+    _together.stop();
+    _paper.stop();
+    underDuties.stop();
     _navigationReady = false;
     super.onClose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !_navigationReady) return;
+    if (state != AppLifecycleState.resumed) {
+      // A duty just put in is on the home screen before its owner is.
+      for (final file in [_duties, _together, _paper]) {
+        if (file.isWaiting) unawaited(file.refresh());
+      }
+      // The months looked at meanwhile may have told of more.
+      if (_navigationReady && state == AppLifecycleState.inactive) {
+        unawaited(underDuties.refresh());
+      }
+      return;
+    }
+    if (!_navigationReady) return;
+    if (isSupported) {
+      unawaited(_duties.refresh());
+      unawaited(_together.refresh());
+      unawaited(_paper.refresh());
+      unawaited(underDuties.look());
+      // The system's settings may let it be seen only now.
+      if (pinsDuty.value) unawaited(_saveSettings());
+    }
     unawaited(refreshSchedule(olderThan: _resumeAge));
     unawaited(refreshInstalled());
   }
@@ -184,10 +269,83 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         time: const Duration(milliseconds: 500),
       );
     }
+    _followDuties();
     unawaited(_saveSettings());
     unawaited(refreshSchedule());
     unawaited(refreshInstalled());
   }
+
+  // ---------- Duties ----------
+
+  /// Whether there are duties to show, or a nurse to put them in.
+  bool get hasDuties => switch (DutyStore.current) {
+    final store? => store.isNurse || store.hasDuties,
+    null => false,
+  };
+
+  /// Whether the next duty can stay in the notification shade. Once there, it
+  /// can be taken out whatever became of the roster.
+  bool get canPinDuty => platform.hasNotices && (hasDuties || pinsDuty.value);
+
+  /// Whether there are friends to have days off with, or a place for them.
+  bool get hasFriends =>
+      hasDuties && (FriendService.current?.isOffered.value ?? false);
+
+  /// The app starts over with another store when the account changes. The
+  /// roster itself belongs to the phone, and stays on its home screen.
+  void _followDuties() {
+    underDuties.follow();
+    final store = DutyStore.current;
+    if (store == null) {
+      _duties.stop();
+      _together.stop();
+      _paper.stop();
+      return;
+    }
+    _duties.follow([store.roster, store.timing]);
+    _together.follow([store.roster, ?FriendService.current?.book]);
+    _paper.follow([?DecorBook.current?.decor, showsPaper, _takesPaper]);
+  }
+
+  /// A roster that could not be read this time is still there, and so is what
+  /// the widgets have of it.
+  DutyStore? get _readable => switch (DutyStore.current) {
+    final store? when store.isReadable && !isClosed => store,
+    _ => null,
+  };
+
+  /// Now by Korea's wall clock.
+  DateTime readNow() => _now().toUtc().seoulWallTime;
+
+  Map<String, Object?>? _dutiesNow() => switch (_readable) {
+    final store? => WidgetDuty.of(
+      store.roster.value,
+      today: readNow(),
+      timing: store.timing.value,
+    ),
+    null => null,
+  };
+
+  /// The days off with friends, as far as they and I have rosters.
+  WidgetTogether? get together => switch ((_readable, FriendService.current)) {
+    (final store?, final friends?) => WidgetTogether.of(
+      now: readNow(),
+      roster: store.roster.value,
+      friends: friends.book.value.friends,
+      rosters: friends.book.value.rosters,
+    ),
+    _ => null,
+  };
+
+  /// The calendar as it is decorated, if it lies on a paper that widgets here
+  /// can lie on as well.
+  Decor? get papered => switch (DecorBook.current?.decor.value) {
+    final decor? when _takesPaper.value == true && decor.paper != null => decor,
+    _ => null,
+  };
+
+  /// The same, unless the widgets are to stay plain.
+  Decor? get paperShown => showsPaper.value ? papered : null;
 
   // ---------- Schedule ----------
 
@@ -208,12 +366,16 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
       return false;
     }
     final revision = ++_revision;
+    _letGo.clear();
     bool isCurrent() =>
         !isClosed && revision == _revision && _auth.currentUser?.uid == uid;
     try {
-      final loaded = uid == null
+      var loaded = uid == null
           ? WidgetSchedule.signedOut(now: _now())
           : await _loadSchedule(_store);
+      for (final item in _letGo) {
+        loaded = loaded?.without(item);
+      }
       if (loaded == null ||
           !await _store.save(loaded, owner: uid, isCurrent: isCurrent) ||
           !isCurrent()) {
@@ -235,8 +397,8 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  /// Takes this account's bookmarks off the home screen, before anything
-  /// else can be shown there.
+  /// Takes this account's bookmarks and friends off the home screen, before
+  /// anything else can be shown there.
   Future<void> clear() async {
     if (!isSupported) return;
     await _ready.future;
@@ -245,17 +407,33 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _offerTimer?.cancel();
     schedule.value = null;
     showsBanner.value = false;
-    await _store.clear();
+    await Future.wait([
+      _store.clear(),
+      _together.replace(WidgetTogether.nobody.toJson()),
+      underDuties.clear(),
+    ]);
   }
 
   Future<void> _onAccountChanged() async {
     await clear();
-    if (_navigationReady) await refreshSchedule();
+    if (!_navigationReady) return;
+    unawaited(_together.refresh());
+    unawaited(underDuties.refresh());
+    await refreshSchedule();
   }
 
-  /// A bookmark changed anywhere in the app, or through Siri.
-  void onBookmarkChanged({required bool isBookmarked, bool fromSiri = false}) {
+  /// A bookmark changed anywhere in the app, or through Siri: that of [item],
+  /// where it is known which.
+  void onBookmarkChanged({
+    required bool isBookmarked,
+    BookmarkedItem? item,
+    bool fromSiri = false,
+  }) {
     if (!isSupported) return;
+    if (item != null && !isBookmarked) {
+      _letGo.add(item);
+      schedule.value = schedule.value?.without(item);
+    }
     // Several in a row load once.
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(milliseconds: 700), () async {
@@ -267,37 +445,86 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 
   // ---------- Settings ----------
 
-  Future<void> setHidesNames(bool hides) => _saveSettings(hides: hides);
+  Future<void> setHidesNames(bool hides) => _change(
+    _hideNamesKey,
+    hidesNames,
+    hides,
+    publish: () => _publishSettings(hides: hides),
+  );
 
-  Future<void> _saveSettings({bool? hides}) async {
-    if (!isSupported) return;
+  /// False if it could not be kept, which the person is told.
+  Future<bool> setPinsDuty(bool pins) => _change(
+    _pinsDutyKey,
+    pinsDuty,
+    pins,
+    publish: () => _publishSettings(pins: pins),
+  );
+
+  Future<bool> setShowsPaper(bool shows) => _change(
+    _showsPaperKey,
+    showsPaper,
+    shows,
+    publish: () => _paper.replace(WidgetPaper.of(shows ? papered : null)),
+  );
+
+  /// Has the widgets drawn anew from what the app has now, for somebody whose
+  /// home screen kept an old picture. False if it could not be.
+  Future<bool> redraw() async {
+    if (!isSupported) return false;
     await _ready.future;
-    await _settingsLock.synchronized(() async {
-      if (isClosed) return;
-      final previous = hidesNames.value;
-      if (hides == null) {
-        await _publishSettings(previous);
-        return;
-      }
-      final stored = _box.read<Object?>(_hideNamesKey);
+    if (isClosed) return false;
+    await Future.wait([
+      _duties.again(),
+      _together.again(),
+      _paper.again(),
+      underDuties.again(),
+    ]);
+    unawaited(refreshSchedule());
+    // All of them read the settings.
+    return _settingsLock.synchronized(
+      () async => !isClosed && await _publishSettings(),
+    );
+  }
+
+  Future<bool> _change(
+    String key,
+    RxBool setting,
+    bool value, {
+    required Future<bool> Function() publish,
+  }) async {
+    if (!isSupported) return false;
+    await _ready.future;
+    return _settingsLock.synchronized(() async {
+      if (isClosed) return false;
+      final stored = _box.read<Object?>(key);
       try {
-        await _box.write(_hideNamesKey, hides);
-        if (await _publishSettings(hides)) {
-          hidesNames.value = hides;
-          return;
+        await _box.write(key, value);
+        if (await publish()) {
+          setting.value = value;
+          return true;
         }
       } catch (_) {
         // Restore the switch and the stored setting together.
       }
       final restore = stored == null
-          ? _box.remove(_hideNamesKey)
-          : _box.write(_hideNamesKey, stored);
+          ? _box.remove(key)
+          : _box.write(key, stored);
       await restore.catchError((_) {});
       if (!isClosed) AppUtils.showSnackBar('위젯 설정을 저장하지 못했어요. 다시 시도해 주세요.');
+      return false;
     });
   }
 
-  Future<bool> _publishSettings(bool hides) async {
+  /// The native side reads them again, and draws all it shows anew.
+  Future<void> _saveSettings() async {
+    if (!isSupported) return;
+    await _ready.future;
+    await _settingsLock.synchronized(() async {
+      if (!isClosed) await _publishSettings();
+    });
+  }
+
+  Future<bool> _publishSettings({bool? hides, bool? pins}) async {
     final server = dotenv.isInitialized ? dotenv.env['server'] : null;
     if (server == null) return false;
     final regions = Get.isRegistered<JobFilterService>()
@@ -306,8 +533,11 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     return platform.saveSettings({
       'version': WidgetSchedule.version,
       'server': server,
-      'hidesNames': hides,
+      'hidesNames': hides ?? hidesNames.value,
       'jobRegions': WidgetRegions.codes(regions),
+      // Not said where it could not be read: what is there stays then.
+      if (platform.hasNotices && _box.isAvailable)
+        'pinsDuty': pins ?? pinsDuty.value,
     });
   }
 
@@ -380,10 +610,57 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
           bookmarksOnly: bookmarksOnly,
           day: day,
         );
+        // A nurse's calendar has no list under it: the day opens over it.
+        if (day != null && Get.find<MainViewController>().isInDutySpace) {
+          Get.find<DutySpaceController>().requestedDay.value =
+              AppUtils.calendarDay(day);
+        }
+      case WidgetDutyLink(:final day, :final adds):
+        _openRoster(day: day, adds: adds);
+      case WidgetTogetherLink():
+        unawaited(seeTogether(scope: FriendScope.everyone));
       case WidgetBookmarksLink():
         MainViewController.showTab(2);
         if (!Get.isRegistered<BookmarkViewController>()) return;
         Get.find<BookmarkViewController>().selectedTab = BookmarkContentTab.job;
+      case WidgetWakeLink():
+        AppLinkService.ensureRegistered().open(const WakeAlarmsLink());
+    }
+  }
+
+  static void _openRoster({required DateTime? day, required bool adds}) {
+    MainViewController.showTab(MainViewController.calendar);
+    final store = DutyStore.current;
+    if (store == null || !Get.isRegistered<CalendarViewController>()) return;
+    final calendar = Get.find<CalendarViewController>();
+    if (!Get.find<MainViewController>().isInDutySpace) {
+      // Anyone can take the widget, and it stays when the role changes. A
+      // link does not decide that somebody is a nurse.
+      if (adds) {
+        unawaited(DutyRoleSheet.show(Get.context!));
+      } else {
+        calendar.showDay(day ?? DateTime.now(), animate: false);
+      }
+    } else if (adds) {
+      var first = day ?? kstToday();
+      while (store.roster.value.typeOn(first) != null) {
+        first = DutyRoster.dayAfter(first);
+      }
+      calendar.showDay(first, animate: false);
+      unawaited(
+        DutyAddSheet.show(
+          Get.context!,
+          visit: const AssistantVisit(screen: 'CALENDAR'),
+        ),
+      );
+    } else if (day != null) {
+      calendar.showDay(day, animate: false);
+      Get.find<DutySpaceController>().requestedDay.value = AppUtils.calendarDay(
+        day,
+      );
+    } else {
+      calendar.showToday(animate: false);
+      store.unfoldCard();
     }
   }
 
@@ -395,9 +672,13 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   Future<void> refreshInstalled() async {
     if (!isSupported) return;
     await _ready.future;
-    final widgets = await platform.installed();
+    final (widgets, takesPaper) = await (
+      platform.installed(),
+      platform.takesPaper(),
+    ).wait;
     if (widgets == null || isClosed) return;
     installed.value = widgets;
+    _takesPaper.value = takesPaper;
     _updateBanner();
 
     final counts = <String, int>{};
@@ -493,6 +774,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     return await platform.canPin() &&
         await platform.pin(
           offer.kind,
+          size: offer.size,
           regions: WidgetRegions.codes(offer.regions),
           facilities: WidgetText.facilityCodes(offer.facilities),
         );
@@ -548,11 +830,17 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
 class HomeWidgetOffer {
   const HomeWidgetOffer(
     this.kind, {
+    this.size,
     this.regions = const {},
     this.facilities = const {},
   });
 
   final HomeWidgetKind kind;
+
+  /// How large, where that decides what the widget says.
+  final HomeWidgetSize? size;
+
+  bool get isForLockScreen => size == HomeWidgetSize.lock;
   final Set<WorkRegion> regions;
   final Set<FacilityType> facilities;
 }

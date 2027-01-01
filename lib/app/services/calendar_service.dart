@@ -1,7 +1,10 @@
 import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:synchronized/synchronized.dart';
 
 class CalendarSaveResult {
@@ -11,6 +14,24 @@ class CalendarSaveResult {
   const CalendarSaveResult(this.eventId, {required this.created});
 }
 
+/// Whether the app may use the phone's calendars.
+enum CalendarAccess {
+  allowed,
+
+  /// The system can still ask.
+  unasked,
+
+  /// Only the settings can change it.
+  refused,
+}
+
+extension CalendarPlace on Calendar {
+  /// Whether it is on this device alone, and in nobody's account.
+  bool get isOnlyHere =>
+      accountName?.trim().toLowerCase() == 'local' ||
+      accountType?.toLowerCase() == 'local';
+}
+
 class CalendarService extends GetxService {
   static const String registeredEventsBoxName =
       'calendarServiceRegisteredEvents';
@@ -18,6 +39,7 @@ class CalendarService extends GetxService {
   late final LocalBox _box =
       _registrations ?? LocalBox(registeredEventsBoxName);
   final DeviceCalendar _plugin;
+  static const _channel = MethodChannel('com.dutyit.app/calendars');
   // The registration box is shared even if a sign-in replaces the service.
   static final Lock _saveLock = Lock();
   final RxInt revision = 0.obs;
@@ -30,6 +52,30 @@ class CalendarService extends GetxService {
     return await _plugin.hasPermissions() == CalendarPermissionStatus.granted;
   }
 
+  Future<CalendarAccess> access() async {
+    if (kIsWeb) return CalendarAccess.refused;
+    return switch (await _plugin.hasPermissions()) {
+      CalendarPermissionStatus.granted => CalendarAccess.allowed,
+      CalendarPermissionStatus.notDetermined => CalendarAccess.unasked,
+      // An Android says the same whether it was asked before or not.
+      CalendarPermissionStatus.denied
+          when defaultTargetPlatform == TargetPlatform.android =>
+        CalendarAccess.unasked,
+      _ => CalendarAccess.refused,
+    };
+  }
+
+  /// Whether asking comes to nothing, so that only the settings can change it.
+  /// An Android that was never asked says so too: there it only counts once a
+  /// request was turned down.
+  Future<bool> isRefusedForGood() async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return await access() == CalendarAccess.refused;
+    }
+    return !await checkPermission() &&
+        !await Permission.calendarFullAccess.shouldShowRequestRationale;
+  }
+
   Future<bool> requestPermission() async {
     if (kIsWeb) return false;
     if (await checkPermission()) return true;
@@ -37,9 +83,27 @@ class CalendarService extends GetxService {
         CalendarPermissionStatus.granted;
   }
 
+  /// All of them, those that can only be read too.
+  Future<List<Calendar>> getCalendars() async {
+    if (kIsWeb) return [];
+    return _plugin.listCalendars();
+  }
+
+  /// The ids of those that are switched off in the phone's own calendar. Only
+  /// an Android tells, and still hands out what is in them.
+  Future<Set<String>> hiddenCalendars() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return {};
+    return {
+      for (final calendar in await _plugin.listCalendars())
+        if (calendar.hidden) calendar.id,
+    };
+  }
+
+  /// Those one can save something to. The one for duties holds nothing else.
   Future<List<Calendar>> getWritableCalendars() async {
     final calendars = (await _plugin.listCalendars())
         .where((calendar) => !calendar.readOnly && !calendar.hidden)
+        .where((calendar) => calendar.name != DutyEntry.calendarName)
         .toList();
     calendars.sort((a, b) {
       if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
@@ -81,22 +145,19 @@ class CalendarService extends GetxService {
     required DateTime endDate,
     required String id,
     String? description,
+    bool isAllDay = false,
   }) => _saveLock.synchronized(() async {
     final existing = await _findRegisteredEventId(id);
     if (existing != null) return CalendarSaveResult(existing, created: false);
 
-    final eventId = await _plugin.createEvent(
+    final eventId = await _create(
       calendarId: calendarId,
       title: title,
       startDate: startDate,
       endDate: endDate,
+      isAllDay: isAllDay,
       description: description,
-      timeZone: 'Asia/Seoul',
-      availability: EventAvailability.busy,
     );
-    if (eventId.trim().isEmpty) {
-      throw StateError('Calendar did not return an event ID');
-    }
     // The device has already saved it. Keep the ID in memory even if the
     // metadata cannot be flushed, so a retry does not create a second copy.
     _box.writeInMemory(id, eventId);
@@ -104,6 +165,107 @@ class CalendarService extends GetxService {
     revision.value++;
     return CalendarSaveResult(eventId, created: true);
   });
+
+  Future<String> _create({
+    required String calendarId,
+    required String title,
+    required DateTime startDate,
+    required DateTime endDate,
+    required bool isAllDay,
+    String? description,
+  }) async {
+    final eventId = await _plugin.createEvent(
+      calendarId: calendarId,
+      title: title,
+      startDate: startDate,
+      endDate: endDate,
+      isAllDay: isAllDay,
+      description: description,
+      // A day is the same one wherever the phone is.
+      timeZone: isAllDay ? null : 'Asia/Seoul',
+      availability: EventAvailability.busy,
+    );
+    if (eventId.trim().isEmpty) {
+      throw StateError('Calendar did not return an event ID');
+    }
+    return eventId;
+  }
+
+  /// Writes something of the person's own into [calendarId], which is theirs
+  /// from then on, and has the phone remind of it [remindMinutes] before.
+  /// Returns its ID, and whether the phone will.
+  Future<({String eventId, bool isReminded})> write({
+    required String calendarId,
+    required String title,
+    required DateTime startDate,
+    required DateTime endDate,
+    bool isAllDay = false,
+    int? remindMinutes,
+  }) async {
+    final eventId = await _create(
+      calendarId: calendarId,
+      title: title,
+      startDate: startDate,
+      endDate: endDate,
+      isAllDay: isAllDay,
+    );
+    final isReminded =
+        remindMinutes != null && await _remind(eventId, remindMinutes);
+    revision.value++;
+    return (eventId: eventId, isReminded: isReminded);
+  }
+
+  /// Some calendars take no reminders.
+  Future<bool> _remind(String eventId, int minutes) async {
+    try {
+      return await _channel.invokeMethod<bool>('remind', {
+            'event': eventId,
+            'minutes': minutes,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Whether this is a phone of Samsung's, with the calendar it has.
+  Future<bool> isGalaxy() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isGalaxy') ?? false;
+    } on PlatformException catch (_) {
+      return false;
+    } on MissingPluginException catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the settings as near as we may to the accounts whose calendars the
+  /// phone has.
+  Future<void> openAccounts() async {
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          (await _channel.invokeMethod<bool>('accounts') ?? false)) {
+        return;
+      }
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
+    await openAppSettings();
+  }
+
+  /// Takes an event out of the phone's calendar again.
+  Future<void> remove(String eventId) async {
+    try {
+      await _plugin.deleteEvent(eventId: eventId);
+    } on DeviceCalendarException catch (error) {
+      // Somebody was quicker.
+      if (error.errorCode != DeviceCalendarError.notFound) rethrow;
+    } finally {
+      revision.value++;
+    }
+  }
 
   Future<void> _savePendingRegistrations() async {
     try {
@@ -161,9 +323,17 @@ class CalendarService extends GetxService {
     }
   }
 
+  /// What somebody has in their calendars, without what was called off. The
+  /// duties the app put there itself are not among it: the roster shows them
+  /// already.
   Future<List<Event>> retrieveEvents(DateTime start, DateTime end) async {
     if (kIsWeb) return [];
-    return _plugin.listEvents(start, end);
+    return [
+      for (final event in await _plugin.listEvents(start, end))
+        if (event.status != EventStatus.canceled &&
+            !DutyEntry.wrote(event.description))
+          event,
+    ];
   }
 
   String? _registration(String id, {required bool strict}) {

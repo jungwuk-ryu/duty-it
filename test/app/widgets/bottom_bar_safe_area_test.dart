@@ -207,7 +207,8 @@ void main() {
     );
     await tester.pump();
     final area = tester.getRect(find.byType(BottomBarSafeArea));
-    expect(area, const Rect.fromLTRB(0, 740, 390, 844));
+    // It comes down beside the home indicator.
+    expect(area, const Rect.fromLTRB(0, 844 - 70 - 16, 390, 844));
 
     const insets = FakeViewPadding(top: 47, bottom: 34 + 70);
     tester.view
@@ -215,7 +216,8 @@ void main() {
       ..padding = insets;
     await tester.pump();
     expect(tester.getRect(find.byType(BottomBarSafeArea)), area);
-    expect(told, [bar]);
+    // Only what is over the system's own room has to be told.
+    expect(told, [const Rect.fromLTRB(0, 844 - 70 - 16, 390, 810)]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('a failed request can be retried at the same position', (

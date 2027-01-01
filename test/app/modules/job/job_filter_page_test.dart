@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/job/controllers/job_filter_view_controller.dart';
 import 'package:duty_it/app/modules/job/views/job_filter_view.dart';
+import 'package:duty_it/app/modules/job/widgets/filter/job_filter_shift_section.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_counter.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
@@ -360,6 +361,22 @@ void main() {
     await tap(tester, '병원·의원');
     await tap(tester, '요양병원');
     expect(findText('북마크 중에는 맞는 공고가 없어요'), findsOneWidget);
+  });
+
+  testWidgets('bookmarks are kept to no shifts, and leave the list’s alone', (
+    tester,
+  ) async {
+    const shifts = {ShiftTime.day};
+    filters.updateFilter(
+      const JobFilter(shifts: shifts, workRegions: {WorkRegion.seoul}),
+    );
+    await open(tester, scope: const JobFilterScope(isBookmarks: true));
+    expect(find.byType(JobFilterShiftSection), findsNothing);
+    expect(findText('간호사를 위한\n서울 병원·시설 공고'), findsOneWidget);
+
+    await tap(tester, '초기화');
+    await apply(tester);
+    expect(filters.filter, const JobFilter(shifts: shifts));
   });
 
   testWidgets('reset lifts every condition, and applies on the button', (

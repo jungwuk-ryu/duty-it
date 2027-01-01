@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/decor/patient_words.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/controllers/widget_input_sync.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
@@ -37,9 +38,12 @@ final class ArrivedSignal extends ChatSignal {
 
 /// A short note, such as why a question could not be sent.
 final class ToastSignal extends ChatSignal {
-  const ToastSignal(this.message);
+  const ToastSignal(this.message, {this.done = false});
 
   final String message;
+
+  /// It confirms a change, rather than telling of a problem.
+  final bool done;
 }
 
 enum ActionStatus { running, done, failed }
@@ -51,6 +55,9 @@ class ActionState {
   final ActionStatus status;
   final String? message;
 }
+
+/// How clearing the conversation went. An answer being written holds it back.
+enum ClearOutcome { cleared, busy, failed }
 
 /// What the server changed for the user while answering or on a button, for
 /// the app's own lists to catch up on.
@@ -81,8 +88,10 @@ class AssistantChatController extends GetxController
     required this.backend,
     this.refreshStatus,
     this.onQuota,
+    this.onUsedUp,
     this.onUnsupported,
     this.onEffect,
+    this.beforeAsking,
     List<Duration>? retryDelays,
     this.unavailableRetryDelays = defaultUnavailableRetryDelays,
     this.pageSize = 20,
@@ -120,6 +129,7 @@ class AssistantChatController extends GetxController
 
   static const failedText = '앗.. 답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
   static const busyText = '앞의 질문에 아직 답하고 있어요. 답이 끝나면 다시 보내 주세요.';
+  static const busyButtonText = '앞의 질문에 아직 답하고 있어요. 답이 끝나면 다시 눌러 주세요.';
 
   final AssistantBackend backend;
 
@@ -127,9 +137,16 @@ class AssistantChatController extends GetxController
   final Future<AssistantStatus?> Function({bool force})? refreshStatus;
   final void Function(AssistantQuota quota)? onQuota;
 
+  /// The day's questions are used up.
+  final void Function()? onUsedUp;
+
   /// This server has no assistant after all.
   final void Function()? onUnsupported;
   final void Function(AssistantEffect effect)? onEffect;
+
+  /// Has what an answer may draw on reach the server before the question
+  /// does. Null when there is nothing to wait for.
+  final Future<void>? Function()? beforeAsking;
   final List<Duration> retryDelays;
   final List<Duration> unavailableRetryDelays;
   final int pageSize;
@@ -194,6 +211,11 @@ class AssistantChatController extends GetxController
   int? _nextBefore;
   DateTime? _loadedAt;
   Future<void>? _loading;
+
+  /// How often this app heard that what the server keeps has changed other
+  /// than by a question, and how often it had when the history was last read.
+  int _changes = 0;
+  int _changesRead = 0;
   StreamSubscription<AssistantStreamEvent>? _subscription;
   int _generation = 0;
   int _attempt = 0;
@@ -263,8 +285,8 @@ class AssistantChatController extends GetxController
     super.onClose();
   }
 
-  void _toast(String message) {
-    if (!_signals.isClosed) _signals.add(ToastSignal(message));
+  void _toast(String message, {bool done = false}) {
+    if (!_signals.isClosed) _signals.add(ToastSignal(message, done: done));
   }
 
   Future<RequestResult<T>> _guard<T>(
@@ -311,6 +333,7 @@ class AssistantChatController extends GetxController
   Future<void> ensureLoaded({bool refresh = false}) {
     if (isClosed) return Future.value();
     if (_loading case final loading?) return loading;
+    if (_changes != _changesRead) refresh = true;
     final loadedAt = _loadedAt;
     final fresh =
         loadedAt != null &&
@@ -328,11 +351,16 @@ class AssistantChatController extends GetxController
   Future<void> _loadLatest() async {
     if (isEmpty) historyState.value = HistoryState.loading;
     _justRated.retainAll(_rating);
+    final changes = _changes;
+    final newest = _newestNamed;
     final result = await _guard(() => backend.history(size: pageSize));
-    if (isClosed) return;
+    // Read again by whoever heard of a change meanwhile: this page may still
+    // have what is gone by now.
+    if (isClosed || changes != _changes) return;
     switch (result) {
       case RequestSuccess(:final data):
-        _merge(data);
+        _merge(data, newest);
+        _changesRead = changes;
         _loadedAt = DateTime.now();
         historyState.value = HistoryState.ready;
       case RequestFail():
@@ -341,19 +369,51 @@ class AssistantChatController extends GetxController
     }
   }
 
+  /// The newest turn the server has named to this app, if any.
+  int? get _newestNamed => turns
+      .map((turn) => turn.turnId)
+      .nonNulls
+      .fold(null, (newest, id) => max(newest ?? id, id));
+
+  /// Has the server forget the conversation, and this app with it.
+  Future<ClearOutcome> clear() async {
+    if (busy) return ClearOutcome.busy;
+    final result = await _guard(backend.clearHistory);
+    if (isClosed) return ClearOutcome.failed;
+    if (result case RequestFail(:final response)) {
+      return response?.statusCode == 409
+          ? ClearOutcome.busy
+          : ClearOutcome.failed;
+    }
+    // A page on its way may be from before.
+    _changes++;
+    // Asked while the server cleared the rest: it stays.
+    recent.removeWhere((turn) => !turn.running);
+    older.clear();
+    actions.clear();
+    if (pinned.value case final turn? when !recent.contains(turn)) {
+      pinned.value = null;
+    }
+    _hasMore = false;
+    _nextBefore = null;
+    historyState.value = HistoryState.ready;
+    olderState.value = HistoryState.end;
+    _toast('대화를 지웠어요', done: true);
+    return ClearOutcome.cleared;
+  }
+
   /// Puts the latest page in place of what was shown, keeping the turns this
   /// app already has (and their state) and those the page does not have yet.
-  void _merge(AssistantHistoryPage page) {
+  /// [asked] is the newest turn the server had named when the page was asked
+  /// for.
+  void _merge(AssistantHistoryPage page, int? asked) {
     final known = {for (final turn in turns) turn.clientMessageId: turn};
     // A page that reaches back into what is shown, as when the history
     // catches up after a while away: the turns shown before it stay, and so
     // does where to load more from, instead of the list losing what the user
     // scrolled up to.
     final oldest = page.items.isEmpty ? null : page.items.first.turnId;
-    final shownNewest = turns
-        .map((turn) => turn.turnId)
-        .nonNulls
-        .fold<int?>(null, (newest, id) => max(newest ?? id, id));
+    final shownNewest = _newestNamed;
     final joins =
         page.hasMore &&
         oldest != null &&
@@ -364,6 +424,11 @@ class AssistantChatController extends GetxController
         for (final turn in turns)
           if (turn.turnId case final id? when id < oldest) turn,
     ];
+    // What changed may be an answer that waited there: read again as the
+    // user scrolls up.
+    if (_changes != _changesRead && before.any((turn) => turn.waiting)) {
+      before.clear();
+    }
     final merged = <ChatTurn>[];
     for (final item in page.items) {
       final existing = known.remove(item.clientMessageId);
@@ -388,6 +453,14 @@ class AssistantChatController extends GetxController
           } else {
             existing.absorb(item);
           }
+        } else if (existing.waiting && !item.waiting) {
+          // The user answered its card on another phone.
+          _forgetButtons(existing);
+          if (item.status == 'RUNNING') {
+            existing.goOn();
+          } else {
+            existing.absorb(item);
+          }
         } else if (existing.feedback != item.feedback &&
             !_justRated.contains(existing)) {
           existing.setFeedback(item.feedback);
@@ -398,12 +471,16 @@ class AssistantChatController extends GetxController
       }
       merged.add(existing);
     }
-    final newest = page.items.isEmpty ? null : page.items.last.turnId;
+    // No turn at all, though it had one before: the conversation was cleared
+    // on another phone, and with it the questions the server never took.
+    final cleared = page.items.isEmpty && asked != null;
+    final newest = page.items.isEmpty ? asked : page.items.last.turnId;
     for (final turn in recent) {
       if (!known.containsKey(turn.clientMessageId)) continue;
       // Asked here and not in the page yet, or turned down and never kept.
       final id = turn.turnId;
-      if (id == null || newest == null || id > newest) merged.add(turn);
+      final isNew = id == null ? !cleared : newest == null || id > newest;
+      if (isNew || turn.running) merged.add(turn);
     }
     older.assignAll(before.reversed);
     recent.assignAll(merged);
@@ -413,15 +490,14 @@ class AssistantChatController extends GetxController
       _nextBefore = page.nextBefore;
       olderState.value = _hasMore ? HistoryState.idle : HistoryState.end;
     }
+    if (pinned.value case final turn? when !turns.contains(turn)) {
+      pinned.value = null;
+    }
 
-    // An answer still being written, from before the app last closed.
-    final last = merged.isEmpty ? null : merged.last;
-    if (last != null &&
-        last.running &&
-        last.turnId != null &&
-        active.value == null) {
-      _attempt = 0;
-      _run(last);
+    // An answer still being written, from before the app last closed or
+    // since the user said yes to its card on another phone.
+    for (final turn in merged.reversed) {
+      if (turn.running && turn.turnId != null) _follow(turn);
     }
   }
 
@@ -460,7 +536,8 @@ class AssistantChatController extends GetxController
   /// Asks [text], seen from [screen] and the item [ref] on it. False when it
   /// could not be asked now, and the text stays where it is.
   bool send(String text, {String? screen, String? ref}) {
-    final question = text.trim();
+    // What could tell who a patient is stays on this phone.
+    final question = PatientWords.of(text.trim()).covered;
     if (isClosed || question.isEmpty) return false;
     if (busy) {
       _toast(busyText);
@@ -482,11 +559,12 @@ class AssistantChatController extends GetxController
   }
 
   /// Tries a turn that failed again: asks anew when the server turned it
-  /// down, and otherwise joins its answer again.
+  /// down, and otherwise joins its answer again. One the day had no room for
+  /// is asked anew once there is.
   void retry(ChatTurn turn) {
     if (isClosed || turn.phase != TurnPhase.failed) return;
     final error = turn.error;
-    if (error == null || !error.canRetry) return;
+    if (error == null || !error.canRetry && !error.isDailyLimit) return;
     if (busy && active.value != turn) {
       _toast(busyText);
       return;
@@ -500,6 +578,15 @@ class AssistantChatController extends GetxController
     _run(turn);
   }
 
+  /// Takes back a question that was turned down, to ask it some other time.
+  void takeBack(ChatTurn turn) {
+    if (isClosed || turn.phase != TurnPhase.failed || turn.turnId != null) {
+      return;
+    }
+    _withdraw(turn);
+    _toast('질문은 입력칸에 적어 뒀어요');
+  }
+
   void _run(ChatTurn turn) {
     _retryTimer?.cancel();
     _held = null;
@@ -510,13 +597,10 @@ class AssistantChatController extends GetxController
     final turnId = turn.turnId;
     final Stream<AssistantStreamEvent> stream;
     try {
-      stream = turnId == null
-          ? backend.ask(
-              clientMessageId: turn.clientMessageId,
-              text: turn.userText,
-              screen: turn.screen,
-              ref: turn.ref,
-            )
+      // An answer that waited on the user goes on when its question is sent
+      // once more, under the id it has.
+      stream = turnId == null || turn.resuming
+          ? _ask(turn)
           : backend.follow(turnId);
     } catch (error) {
       _onStreamError(turn, error);
@@ -536,6 +620,40 @@ class AssistantChatController extends GetxController
     );
   }
 
+  Stream<AssistantStreamEvent> _ask(ChatTurn turn) {
+    Stream<AssistantStreamEvent> ask() => backend.ask(
+      clientMessageId: turn.clientMessageId,
+      text: turn.userText,
+      screen: turn.screen,
+      ref: turn.ref,
+    );
+    final ready = beforeAsking?.call();
+    return ready == null ? ask() : _askAfter(ready, ask);
+  }
+
+  static Stream<AssistantStreamEvent> _askAfter(
+    Future<void> ready,
+    Stream<AssistantStreamEvent> Function() ask,
+  ) async* {
+    try {
+      await ready;
+    } catch (_) {
+      // The question goes all the same.
+    }
+    yield* ask();
+  }
+
+  /// Takes in the answer being written for [turn], once the one coming now
+  /// has ended.
+  void _follow(ChatTurn turn) {
+    if (active.value == null) {
+      _attempt = 0;
+      _run(turn);
+    } else if (active.value != turn && !_queued.contains(turn)) {
+      _queued.add(turn);
+    }
+  }
+
   /// Stops listening to the current stream without touching its turn.
   void _detach() {
     _generation++;
@@ -552,7 +670,7 @@ class AssistantChatController extends GetxController
     if (isClosed || active.value != null) return;
     while (_queued.isNotEmpty) {
       final next = _queued.removeAt(0);
-      if (next.running && recent.contains(next)) {
+      if (next.running && (recent.contains(next) || older.contains(next))) {
         _attempt = 0;
         _run(next);
         return;
@@ -571,7 +689,7 @@ class AssistantChatController extends GetxController
     switch (event) {
       case SnapshotEvent():
         _attempt = 0;
-        if (event.parts.isEmpty && turn.parts.isNotEmpty) {
+        if (event.parts.isEmpty && turn.parts.isNotEmpty && !turn.resuming) {
           _held = event;
         } else {
           _applySnapshot(turn, event);
@@ -592,6 +710,7 @@ class AssistantChatController extends GetxController
   }
 
   void _applySnapshot(ChatTurn turn, SnapshotEvent snapshot) {
+    if (turn.resuming) _forgetButtons(turn);
     turn.applySnapshot(
       turnId: snapshot.turnId,
       createdAt: snapshot.createdAt,
@@ -628,6 +747,15 @@ class AssistantChatController extends GetxController
     _detach();
     final accepted = turn.turnId != null;
     final message = error.message.isEmpty ? failedText : error.message;
+    if (turn.resuming) {
+      _waitAgain(turn, message);
+      unawaited(
+        error.code == 'ASSISTANT_BUSY'
+            ? _joinRunning()
+            : refreshStatus?.call(force: true),
+      );
+      return;
+    }
     switch (error.code) {
       case 'ASSISTANT_BUSY' when !accepted:
         _withdraw(turn);
@@ -637,6 +765,7 @@ class AssistantChatController extends GetxController
         _withdraw(turn);
         _toast(message);
       case 'ASSISTANT_DAILY_LIMIT':
+        onUsedUp?.call();
         turn.fail(
           TurnError(code: error.code, message: message, canRetry: false),
         );
@@ -696,6 +825,10 @@ class AssistantChatController extends GetxController
         // No server could hand it over a moment ago: the question that was
         // turned away is back in the field, to send once it has ended.
         if (_gaveUp(turn)) return;
+        if (turn.waiting) {
+          _followOn(turn);
+          return;
+        }
         if (!turn.running) turn.markSending();
         _attempt = 0;
         _run(turn);
@@ -717,7 +850,8 @@ class AssistantChatController extends GetxController
     _detach();
     switch (failure.failure) {
       case AssistantStreamFailure.unauthorized:
-        turn.fail(
+        _fail(
+          turn,
           TurnError(
             code: TurnError.signedOut,
             message: '로그인이 풀렸어요. 다시 로그인한 뒤 물어봐 주세요.',
@@ -726,15 +860,17 @@ class AssistantChatController extends GetxController
         );
       case AssistantStreamFailure.notFound:
         onUnsupported?.call();
-        turn.fail(
+        _fail(
+          turn,
           const TurnError(
             code: TurnError.unsupported,
-            message: '지금은 AI 비서를 쓸 수 없어요.',
+            message: '지금은 콩이에게 물어볼 수 없어요.',
             canRetry: false,
           ),
         );
       default:
-        turn.fail(
+        _fail(
+          turn,
           TurnError(
             code: failure.code ?? 'ASSISTANT_FAILED',
             message: failure.message?.trim().isNotEmpty == true
@@ -746,6 +882,11 @@ class AssistantChatController extends GetxController
     }
     _release(turn);
   }
+
+  /// Ends [turn] short of its answer. One that was only to go on waits
+  /// again.
+  void _fail(ChatTurn turn, TurnError error) =>
+      turn.resuming ? _waitAgain(turn, error.message) : turn.fail(error);
 
   void _onStreamDone(ChatTurn turn) {
     // Closed without saying how the answer ended: the connection broke.
@@ -761,10 +902,13 @@ class AssistantChatController extends GetxController
     }
     if (_attempt >= retryDelays.length) {
       _detach();
-      turn.fail(
+      _fail(
+        turn,
         TurnError(
           code: TurnError.network,
-          message: turn.turnId == null
+          message: turn.resuming
+              ? '연결이 불안정해 이어서 답하지 못했어요. 다시 눌러 주세요.'
+              : turn.turnId == null
               ? '연결이 불안정해 질문을 보내지 못했어요.'
               : '연결이 끊겨 답을 다 받지 못했어요. 답은 계속 만들어지고 있어요.',
           notCounted: false,
@@ -819,12 +963,18 @@ class AssistantChatController extends GetxController
 
   void _stopLocally(ChatTurn turn) {
     _detach();
-    turn.finish('CANCELLED');
-    _release(turn);
-    // Stopped before the server named it: the history says whether the
-    // server took the question, so that its answer stops there too instead
-    // of using up a question and holding the next one back.
-    if (turn.turnId == null) unawaited(ensureLoaded(refresh: true));
+    // Stopped before the server named it, or before it said that the answer
+    // goes on: the history says whether the server took the question, so
+    // that its answer stops there too instead of using up a question and
+    // holding the next one back.
+    final unsure = turn.turnId == null || turn.resuming;
+    if (turn.resuming) {
+      _waitAgain(turn, null);
+    } else {
+      turn.finish('CANCELLED');
+      _release(turn);
+    }
+    if (unsure) unawaited(ensureLoaded(refresh: true));
   }
 
   // ---------- Ratings and buttons ----------
@@ -893,9 +1043,110 @@ class AssistantChatController extends GetxController
       case RequestFail():
         actions[actionId] = ActionState(
           ActionStatus.failed,
-          _missing(result) ? '이 버튼은 더 이상 쓸 수 없어요.' : '처리하지 못했어요. 다시 눌러 주세요.',
+          _whyNotRun(result),
         );
         return null;
+    }
+  }
+
+  // ---------- Answers that wait on the user ----------
+
+  /// Tells the server what the user says, by [action], to the card in
+  /// [slot] that [turn] waits on. The answer goes on after a yes, and ends
+  /// with what the server says to a no.
+  Future<void> settle(ChatTurn turn, int slot, ConfirmAction action) async {
+    final card = turn.partAt(slot);
+    if (isClosed || !turn.waiting || card is! ConfirmPart) return;
+    final id = action.actionId;
+    if (_buttonsOf(card)
+        .any((other) => actions[other]?.status == ActionStatus.running)) {
+      return;
+    }
+    final declines = action == card.cancel;
+    if (busy && !declines) {
+      _toast(busyButtonText);
+      return;
+    }
+    // What went wrong the last time is no longer what counts.
+    _forgetButtons(turn);
+    actions[id] = const ActionState(ActionStatus.running);
+    final result = await _guard(() => backend.runAction(id));
+    if (isClosed) return;
+    if (!turn.waiting || turn.partAt(slot) != card) {
+      // Answered on another phone meanwhile.
+      actions.remove(id);
+      return;
+    }
+    switch (result) {
+      case RequestSuccess(:final data) when !data.done:
+        actions[id] = ActionState(ActionStatus.failed, data.message);
+      case RequestSuccess(:final data):
+        if (declines) {
+          _forgetButtons(turn);
+          turn.settle(slot, data.message);
+        } else if (!data.resendsQuestion) {
+          actions[id] = ActionState(ActionStatus.done, data.message);
+        } else if (busy) {
+          // Another question was asked meanwhile. The yes holds, and the
+          // button has the answer go on once it is pressed again.
+          actions[id] = const ActionState(ActionStatus.failed, busyButtonText);
+        } else {
+          _resume(turn);
+        }
+        unawaited(refreshStatus?.call(force: true));
+      case RequestFail():
+        actions[id] = ActionState(ActionStatus.failed, _whyNotRun(result));
+    }
+  }
+
+  static String _whyNotRun(RequestFail fail) =>
+      _missing(fail) ? '이 버튼은 더 이상 쓸 수 없어요.' : '처리하지 못했어요. 다시 눌러 주세요.';
+
+  void _resume(ChatTurn turn) {
+    turn.resume();
+    if (turn == latest) {
+      // Its answer gets the room one asked just now has.
+      pinned.value = turn;
+      if (!_signals.isClosed) _signals.add(AskedSignal(turn));
+    }
+    _attempt = 0;
+    _run(turn);
+  }
+
+  /// The answer that was to go on did not: its card asks as before, with
+  /// what went wrong.
+  void _waitAgain(ChatTurn turn, String? message) {
+    turn.waitAgain();
+    for (final part in turn.parts.map((entry) => entry.value)) {
+      if (part is! ConfirmPart || !part.holdsAnswer) continue;
+      for (final id in _buttonsOf(part)) {
+        if (!actions.containsKey(id)) continue;
+        if (message == null) {
+          actions.remove(id);
+        } else {
+          actions[id] = ActionState(ActionStatus.failed, message);
+        }
+      }
+    }
+    _release(turn);
+  }
+
+  /// The answer that waited goes on after a yes on another phone: it comes
+  /// here too.
+  void _followOn(ChatTurn turn) {
+    _forgetButtons(turn);
+    turn.goOn();
+    _follow(turn);
+  }
+
+  static Iterable<String> _buttonsOf(ConfirmPart part) =>
+      [...part.actions, ?part.cancel].map((action) => action.actionId);
+
+  void _forgetButtons(ChatTurn turn) {
+    for (final MapEntry(value: part) in turn.parts) {
+      if (part is ConfirmPart && part.holdsAnswer) {
+        _buttonsOf(part).forEach(actions.remove);
+      }
     }
   }
 
@@ -960,8 +1211,8 @@ class AssistantChatController extends GetxController
   /// again when the chat opens next.
   bool _liveRefused = false;
 
-  /// Questions asked on other phones, to follow once the answer coming now
-  /// has ended, oldest first.
+  /// Turns whose answers are written elsewhere, to follow once the one
+  /// coming now has ended, oldest first.
   final _queued = <ChatTurn>[];
 
   void _listen() {
@@ -1023,11 +1274,14 @@ class AssistantChatController extends GetxController
 
   void _onLive(AssistantLiveEvent event) {
     switch (event) {
-      case LiveHello():
+      case LiveHello(:final runningTurnId):
         _liveAttempt = 0;
-        unawaited(_catchUp());
+        unawaited(_catchUp(running: runningTurnId));
       case LiveTurn(:final item):
         _onArrived(item);
+      case LiveHistoryChanged():
+        _changes++;
+        unawaited(_catchUp());
       case LiveWidgetInputs(
         :final turnId,
         :final widgetId,
@@ -1046,20 +1300,26 @@ class AssistantChatController extends GetxController
   }
 
   /// Joined the live events: what happened while not joined shows, and an
-  /// answer being written elsewhere is followed.
-  Future<void> _catchUp() async {
+  /// answer being written elsewhere, [running], is followed.
+  Future<void> _catchUp({int? running}) async {
     final loading = _loading;
     if (loading != null) await loading;
     if (isClosed) return;
     await ensureLoaded(refresh: true);
+    // One further back than the page that waited here, and goes on by now.
+    if (isClosed || running == null) return;
+    final turn = _turnById(running);
+    if (turn != null && turn.waiting) _followOn(turn);
   }
 
-  /// A question was asked, here or on another phone.
+  /// A question was asked, here or on another phone, or the answer to an
+  /// earlier one goes on after a yes.
   void _onArrived(AssistantHistoryItem item) {
     if (isClosed) return;
     for (final turn in turns) {
       if (turn.clientMessageId == item.clientMessageId ||
           turn.turnId == item.turnId) {
+        if (turn.waiting) _followOn(turn);
         return;
       }
     }
@@ -1078,12 +1338,7 @@ class AssistantChatController extends GetxController
     );
     recent.add(turn);
     if (!_signals.isClosed) _signals.add(ArrivedSignal(turn));
-    if (active.value == null) {
-      _attempt = 0;
-      _run(turn);
-    } else {
-      _queued.add(turn);
-    }
+    _follow(turn);
   }
 
   // ---------- App lifecycle ----------

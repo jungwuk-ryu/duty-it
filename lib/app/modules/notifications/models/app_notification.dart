@@ -37,6 +37,14 @@ abstract class AppNotification with _$AppNotification {
     /// The condition it matched, as the user set it: the keyword, host, event
     /// type or company. Alarms from before the server sent it have none.
     String? subscriptionLabel,
+
+    /// The server's own words, for a kind the app does not know and for what
+    /// only the server can tell, such as what changed.
+    String? title,
+    String? body,
+
+    /// The page of the app to open, ahead of any posting it is about.
+    String? link,
     DateTime? createdAt,
   }) = _AppNotification;
 

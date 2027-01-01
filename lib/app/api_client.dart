@@ -16,6 +16,7 @@ import 'package:duty_it/app/core/models/volunteer_organization.dart';
 import 'package:duty_it/app/core/models/volunteer_program.dart';
 import 'package:duty_it/app/core/models/volunteer_program_detail.dart';
 import 'package:duty_it/app/modules/settings/models/alarm_settings.dart';
+import 'package:duty_it/app/modules/settings/models/deadline_alarm.dart';
 import 'package:duty_it/app/modules/settings/models/notification_subscription.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
 import 'package:duty_it/app/core/models/app_user.dart';
@@ -32,19 +33,30 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/services/auth/login_device.dart';
+import 'package:duty_it/app/services/auth/session_end.dart';
+import 'package:duty_it/app/services/auth/signed_in_device.dart';
 import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 
 class ApiClient extends GetConnect {
-  ApiClient({this._background = false, User? Function()? currentFirebaseUser})
-    : _currentUser = currentFirebaseUser ?? _firebaseUser;
+  ApiClient({
+    this._background = false,
+    bool? asDevice,
+    User? Function()? currentFirebaseUser,
+    this._readDevice = LoginDevice.read,
+  }) : _namesDevice = asDevice ?? !_background,
+       _currentUser = currentFirebaseUser ?? _firebaseUser;
 
   static User? _firebaseUser() => FirebaseAuth.instance.currentUser;
   final User? Function() _currentUser;
   final bool _background;
+  final bool _namesDevice;
+  final Future<LoginDevice?> Function() _readDevice;
   final _requestSessionKey = Object();
   int _generation = 0;
   int _settingsRevision = 0;
@@ -54,6 +66,12 @@ class ApiClient extends GetConnect {
   Future<RequestResult<LoginResult>>? _loginFuture;
   String? _tokenUid;
   String? _token;
+  bool _tokenNamesDevice = false;
+
+  /// Whether the server knows which of the account's devices this is, as it
+  /// has to for them to share a roster.
+  bool get isSignedInAsDevice => _token != null && _tokenNamesDevice;
+
   static AppUser? get _knownProfile =>
       Get.isRegistered<AuthService>() ? Get.find<AuthService>().appUser : null;
 
@@ -70,17 +88,37 @@ class ApiClient extends GetConnect {
     return request;
   }
 
+  static bool _signsIn(Uri url) =>
+      url.path.contains('/v1/auth/') || url.path.contains('/v2/auth/');
+
+  /// Friends, their groups and rooms, meeting them, and the ward.
+  static final _friendPath = RegExp(
+    '/v1/(friend|meetups|my-profile|user-blocks|duty-link|ward)',
+  );
+
   // Public browsing and view counts still work when login is unavailable.
   // All other mutations, and the member's private lists, need a bearer.
   static bool _requiresAccount(String method, Uri url) {
     final path = url.path;
-    if (method.toLowerCase() != 'get') return !path.contains('/v1/views/');
+    if (method.toLowerCase() != 'get') {
+      // Whoever was given the code of a ward may look at it.
+      return !path.contains('/v1/views/') && !path.endsWith('/v1/wards/find');
+    }
     return path.endsWith('/v1/users/me') ||
         path.endsWith('/v1/companies/bookmarked') ||
         path.endsWith('/v1/volunteer-bookmarks') ||
         path.endsWith('/v1/subscriptions') ||
         path.endsWith('/v2/alarms') ||
+        path.endsWith('/v1/devices') ||
         path.contains('/v1/assistant/') ||
+        path.contains('/v1/deadline-alarms/') ||
+        path.contains('/v1/job-applications/') ||
+        path.contains('/v1/diary/') ||
+        path.contains('/v1/wake/') ||
+        // What there is to have is there for everybody, at /plus/plans.
+        path.endsWith('/v1/plus') ||
+        // What a link leads to is there for everybody.
+        (path.contains(_friendPath) && !path.contains('/open/')) ||
         url.queryParameters['bookmarked'] == 'true';
   }
 
@@ -98,8 +136,7 @@ class ApiClient extends GetConnect {
     httpClient.addRequestModifier<void>((request) async {
       final session = _requestSession();
       final path = request.url.path;
-      final isAuthPath = path.contains('/v1/auth/');
-      if (isAuthPath) return request;
+      if (_signsIn(request.url)) return request;
 
       final uid = session.account.$1;
       final deviceRequest = path.contains('/v1/users/device/');
@@ -145,8 +182,7 @@ class ApiClient extends GetConnect {
     });
 
     httpClient.addAuthenticator<void>((request) async {
-      if (!request.url.path.contains('/v1/auth/') &&
-          _requestSession().account.$1 != null) {
+      if (!_signsIn(request.url) && _requestSession().account.$1 != null) {
         await loginAndRefreshToken();
       }
       return request;
@@ -164,6 +200,7 @@ class ApiClient extends GetConnect {
     _loginFuture = null;
     _tokenUid = null;
     _token = null;
+    _tokenNamesDevice = false;
   }
 
   @override
@@ -395,7 +432,10 @@ class ApiClient extends GetConnect {
           'size': '$size',
           'sortDirection': 'DESC',
           'field': 'ID',
-          // Alarms about volunteer programs come only to apps that open them.
+          // Alarms of every kind come only to apps that can show one they do
+          // not know. A server from before that leaves them out, and those
+          // about volunteer programs unless they are asked for.
+          'includeAll': 'true',
           'includeVolunteer': 'true',
         },
       ),
@@ -435,6 +475,7 @@ class ApiClient extends GetConnect {
     // A rejected or malformed refresh must not leave the old bearer usable.
     _tokenUid = null;
     _token = null;
+    _tokenNamesDevice = false;
     _loginUid = uid;
     final attempt = ++_loginAttempt;
     return _loginFuture = _login(firebaseUser, attempt).whenComplete(() {
@@ -444,42 +485,39 @@ class ApiClient extends GetConnect {
 
   Future<RequestResult<LoginResult>> _login(User? user, int attempt) async {
     if (user == null) return RequestFail(null);
-    String? fbToken;
-    try {
-      fbToken = await user.getIdToken().timeout(const Duration(seconds: 15));
-    } catch (ex, st) {
-      unawaited(reportError('ID token unavailable (${ex.runtimeType})', st));
-    }
-
+    var fbToken = await _idToken(user);
     bool active() =>
         _currentUser()?.uid == user.uid && _loginAttempt == attempt;
     if (!active()) return RequestFail(null);
-    if (fbToken == null || fbToken.trim().isEmpty) {
+    if (fbToken == null) {
       _loginUid = null;
       return RequestFail(null);
     }
-    final revision = _settingsRevision;
-    final result = await _send<LoginResult>(
-      () => post('/v1/auth/social', fbToken),
-      map: (rp) {
-        final body = _jsonBody(rp) as Map<String, dynamic>;
-        final result = LoginResult.fromJson({
-          ...body,
-          'user': _checkProfile(body['user'], user.uid),
-        });
-        if (result.accessToken.isEmpty ||
-            result.accessToken.contains(RegExp(r'\s')) ||
-            result.tokenType.toLowerCase() != 'bearer') {
-          throw const FormatException('Invalid bearer');
-        }
-        return result;
-      },
-    );
+    final auth = Get.find<AuthService>();
+    // What runs in the background goes without, unless it is there for this
+    // very device.
+    var device = _namesDevice && auth.listsDevices ? await _readDevice() : null;
     if (!active()) return RequestFail(null);
+    final revision = _settingsRevision;
+    var result = await _postLogin(user, fbToken, device);
+    if (!active()) return RequestFail(null);
+    if (device != null && _knowsNoDevices(result)) {
+      auth.listsDevices = false;
+      device = null;
+      result = await _postLogin(user, fbToken, null);
+      if (!active()) return RequestFail(null);
+    }
+    if (SessionEnd.of(result) == SessionEnd.expired) {
+      // The phone's clock may have kept an ID token past its end.
+      fbToken = await _idToken(user, refresh: true);
+      if (!active()) return RequestFail(null);
+      if (fbToken != null) result = await _postLogin(user, fbToken, device);
+      if (!active()) return RequestFail(null);
+    }
     if (result is RequestSuccess<LoginResult>) {
       _tokenUid = user.uid;
       _token = result.data.accessToken;
-      final auth = Get.find<AuthService>();
+      _tokenNamesDevice = device != null;
       // A settings PATCH can finish while this token is being refreshed.
       // Keep its newer profile when both responses name the same member.
       final saved = auth.appUser;
@@ -492,9 +530,68 @@ class ApiClient extends GetConnect {
       await auth.syncAnalyticsUserId();
     } else if (!_turnsAccountDown(result)) {
       _loginUid = null;
+    } else if (SessionEnd.of(result) case final end? when !_background) {
+      auth.endedByServer(end);
     }
     return result;
   }
+
+  static Future<String?> _idToken(User user, {bool refresh = false}) async {
+    try {
+      final token = await user
+          .getIdToken(refresh)
+          .timeout(const Duration(seconds: 15));
+      return token == null || token.trim().isEmpty ? null : token;
+    } catch (ex, st) {
+      unawaited(reportError('ID token unavailable (${ex.runtimeType})', st));
+      return null;
+    }
+  }
+
+  Future<RequestResult<LoginResult>> _postLogin(
+    User user,
+    String idToken,
+    LoginDevice? device,
+  ) => _send<LoginResult>(
+    () => device == null
+        ? post('/v1/auth/social', idToken)
+        : post('/v2/auth/social', {
+            'idToken': idToken,
+            'device': device.toJson(),
+            'opened': !_background && _isOnScreen,
+          }),
+    map: (rp) {
+      final body = _jsonBody(rp) as Map<String, dynamic>;
+      final result = LoginResult.fromJson({
+        ...body,
+        'user': _checkProfile(body['user'], user.uid),
+      });
+      if (result.accessToken.isEmpty ||
+          result.accessToken.contains(RegExp(r'\s')) ||
+          result.tokenType.toLowerCase() != 'bearer') {
+        throw const FormatException('Invalid bearer');
+      }
+      return result;
+    },
+  );
+
+  /// Whether someone is looking at the app, rather than the system having
+  /// woken it. Nothing is known yet while it starts, which it does for people.
+  static bool get _isOnScreen =>
+      switch (WidgetsBinding.instance.lifecycleState) {
+        null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+        _ => false,
+      };
+
+  /// Whether the server is from before phones signed in one by one. It takes
+  /// the address for one that needs a sign-in.
+  static bool _knowsNoDevices(RequestResult<LoginResult> result) =>
+      result is RequestFail &&
+      switch (result.response?.statusCode) {
+        HttpStatus.notFound || HttpStatus.methodNotAllowed => true,
+        HttpStatus.unauthorized => SessionEnd.of(result) == null,
+        _ => false,
+      };
 
   /// Whether the server refused the account, rather than could not answer for
   /// now.
@@ -502,6 +599,101 @@ class ApiClient extends GetConnect {
       result is RequestFail &&
       (result.response?.statusCode == HttpStatus.unauthorized ||
           result.response?.statusCode == HttpStatus.forbidden);
+
+  // ---------- Devices ----------
+
+  /// The devices signed in to the account, this one first (/devices) - GET
+  Future<RequestResult<List<SignedInDevice>>> getSignedInDevices() => _send(
+    () => get('/v1/devices'),
+    map: (rp) => [
+      for (final item in _records(_jsonBody(rp))) SignedInDevice.fromJson(item),
+    ],
+  );
+
+  /// Signs another of the account's devices out (/devices/{id}) - DELETE
+  Future<RequestResult<bool>> signOutDevice(int id) =>
+      _delete('/v1/devices/$id');
+
+  /// Ends the sign-in of this phone (/devices/current) - DELETE
+  Future<RequestResult<bool>> signOutThisDevice() =>
+      _delete('/v1/devices/current');
+
+  // ---------- Deadline alarms ----------
+
+  static DeadlineAlarmSettings _deadlineAlarms(Response rp) =>
+      DeadlineAlarmSettings.fromJson(_jsonBody(rp) as Map<String, dynamic>);
+
+  /// When bookmarked deadlines are told (/deadline-alarms/settings) - GET
+  Future<RequestResult<DeadlineAlarmSettings>> getDeadlineAlarms() =>
+      _send(() => get('/v1/deadline-alarms/settings'), map: _deadlineAlarms);
+
+  /// Replaces them (/deadline-alarms/settings) - PUT
+  Future<RequestResult<DeadlineAlarmSettings>> saveDeadlineAlarms(
+    DeadlineAlarmSettings settings,
+  ) => _send(
+    () => put('/v1/deadline-alarms/settings', settings.toJson()),
+    map: _deadlineAlarms,
+  );
+
+  /// What will be told next (/deadline-alarms/upcoming) - GET
+  Future<RequestResult<List<UpcomingDeadlineAlarm>>>
+  getUpcomingDeadlineAlarms() => _send(
+    () => get('/v1/deadline-alarms/upcoming', query: {'size': '5'}),
+    map: (rp) => [
+      for (final item in (_jsonBody(rp) as List).cast<Map<String, dynamic>>())
+        UpcomingDeadlineAlarm.fromJson(item),
+    ],
+  );
+
+  // ---------- Duty roster ----------
+
+  /// Sends what changed on this phone and takes what changed elsewhere
+  /// (/sync) - POST
+  Future<RequestResult<Map<String, dynamic>>> syncDuty(
+    Map<String, dynamic> request,
+  ) => _send(
+    () => post('/v1/sync', request),
+    map: (rp) {
+      final answer = _jsonBody(rp) as Map<String, dynamic>;
+      // Taken for an empty answer, anything else would have the phone believe
+      // the account has what was sent.
+      if (answer['changes'] is! Map ||
+          answer['conflicts'] is! List ||
+          answer['rejected'] is! List ||
+          answer['more'] is! bool ||
+          answer['reset'] is! bool) {
+        throw const FormatException('Invalid sync answer');
+      }
+      return answer;
+    },
+  );
+
+  /// Sends [method] to [path] for a part of the duty space that keeps its own
+  /// addresses, and has [read] make sense of the answer, null where there is
+  /// nothing in it.
+  Future<RequestResult<T>> ask<T>(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    required T Function(Object? answer) read,
+  }) => _send(
+    () => request<dynamic>(path, method, body: body, query: query),
+    map: (rp) =>
+        read(rp.statusCode == HttpStatus.noContent ? null : _jsonBody(rp)),
+  );
+
+  /// Has the server drop what is at [path]. Gone already is as good.
+  Future<RequestResult<bool>> drop(String path) => _delete(path);
+
+  /// Korea's public holidays (/holidays) - GET
+  Future<RequestResult<Map<DateTime, String>>> getHolidays() => _send(
+    () => get('/v1/holidays'),
+    map: (rp) => {
+      for (final item in (_jsonBody(rp) as List).cast<Map<String, dynamic>>())
+        DateTime.parse('${item['date']}T00:00:00Z'): item['name'] as String,
+    },
+  );
 
   // ---------- User ----------
 
@@ -892,6 +1084,16 @@ class ApiClient extends GetConnect {
           JobPosting.fromJson(_record(_jsonBody(rp), expectedId: jobPostingId)),
     );
   }
+
+  /// The postings of the jobs this account applies for, closed ones too
+  /// (/v1/job-applications/postings) - GET
+  Future<RequestResult<List<JobPosting>>> getAppliedPostings() => _send(
+    () => get('/v1/job-applications/postings'),
+    map: (rp) => [
+      for (final item in (_jsonBody(rp) as List).cast<Map<String, dynamic>>())
+        JobPosting.fromJson(item),
+    ],
+  );
 
   Future<RequestResult<bool>> toggleJobBookmark(int jobPostingId) async {
     return _send(
@@ -1298,6 +1500,10 @@ class ApiClient extends GetConnect {
     },
   );
 
+  /// AI 비서 대화 지우기 (/assistant/messages) - DELETE (204)
+  Future<RequestResult<bool>> clearAssistantHistory() =>
+      _send(() => delete('/v1/assistant/messages'), map: _noContent);
+
   /// AI 비서 답 멈추기 (/assistant/turns/{turnId}/cancel) - POST
   Future<RequestResult<bool>> cancelAssistantTurn(int turnId) => _send(
     () => post('/v1/assistant/turns/$turnId/cancel', null),
@@ -1374,6 +1580,12 @@ class ApiClient extends GetConnect {
   /// AI 비서 기억 켜기·끄기 (/assistant/memories/settings) - PUT (204)
   Future<RequestResult<bool>> setAssistantMemoryEnabled(bool enabled) => _send(
     () => put('/v1/assistant/memories/settings', {'enabled': enabled}),
+    map: _noContent,
+  );
+
+  /// AI 비서가 근무표를 읽게 두기·막기 (/assistant/duty-access) - PUT (204)
+  Future<RequestResult<bool>> setAssistantDutyAccess(bool allowed) => _send(
+    () => put('/v1/assistant/duty-access', {'allowed': allowed}),
     map: _noContent,
   );
 

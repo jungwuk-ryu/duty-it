@@ -66,17 +66,19 @@ void _tapName(WidgetTester tester, String name) {
 void main() {
   late AssistantChatController chat;
   late List<String> links;
+  late List<String> asked;
 
   setUp(() {
     Get.testMode = true;
     chat = AssistantChatController(backend: _NoBackend());
     links = [];
+    asked = [];
   });
 
   Future<void> pump(WidgetTester tester, ChatTurn turn) async {
     final handlers = TurnHandlers(
       chat: chat,
-      ask: (_) {},
+      ask: asked.add,
       toast: (message, {action, onAction, done = false}) {},
       openMemory: () {},
       signIn: () {},
@@ -95,6 +97,96 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
   }
+
+  testWidgets("a question says when a patient's details were covered", (
+    tester,
+  ) async {
+    ChatTurn turn(String text) => ChatTurn.fromHistory(
+      AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: text,
+        status: 'COMPLETED',
+        parts: const [TextPart('답이에요.')],
+      ),
+    );
+    const note = '환자 정보는 가리고 보냈어요';
+    await pump(tester, turn('국시 ○× 퀴즈 내줘'));
+    expect(find.text(note), findsNothing);
+    // Whichever phone it was asked on.
+    await pump(tester, turn('○○○호 김○○ 님 수액 속도 계산해줘'));
+    expect(find.text(note), findsOneWidget);
+    expect(
+      tester.getRect(find.text(note)).top,
+      greaterThan(tester.getRect(findTextContaining('수액')).bottom),
+    );
+  });
+
+  testWidgets('an answer offers what to ask next once it has ended', (
+    tester,
+  ) async {
+    const next = SuggestionsPart([
+      AssistantSuggestion(label: '다음 긴 오프', text: '다음 긴 오프는 언제야?'),
+    ]);
+    ChatTurn turn(String status, List<TurnPart> parts) => ChatTurn.fromHistory(
+      AssistantHistoryItem(
+        turnId: 1,
+        clientMessageId: 'c-1',
+        userText: '이번 달 나이트 며칠이야?',
+        status: status,
+        parts: parts,
+      ),
+    );
+    const answer = TextPart('6번이에요.');
+
+    await pump(tester, turn('RUNNING', const [answer, next]));
+    expect(find.text('다음 긴 오프'), findsNothing);
+
+    await pump(tester, turn('COMPLETED', const [answer, next]));
+    final semantics = tester.ensureSemantics();
+    expect(find.semantics.byLabel('이어서 물어보기'), findsOne);
+    semantics.dispose();
+    expect(
+      tester.getTopLeft(find.text('다음 긴 오프')).dy,
+      greaterThan(tester.getBottomLeft(find.byType(AnswerActions)).dy - 1),
+    );
+    await tester.tap(find.text('다음 긴 오프'));
+    expect(asked, ['다음 긴 오프는 언제야?']);
+  });
+
+  testWidgets('an answer that waits on the user has no buttons of its own', (
+    tester,
+  ) async {
+    const held = ConfirmPart(
+      text: '근무표를 읽어도 될까요?',
+      actions: [
+        ConfirmAction(
+          actionId: 'action-0001',
+          label: '읽어도 돼요',
+          style: 'primary',
+        ),
+      ],
+      cancel: ConfirmAction(
+        actionId: 'action-0002',
+        label: '안 할래요',
+        style: 'ghost',
+      ),
+    );
+    await pump(
+      tester,
+      ChatTurn.fromHistory(
+        const AssistantHistoryItem(
+          turnId: 1,
+          clientMessageId: 'c-1',
+          userText: '이번 달 나이트 며칠이야?',
+          status: 'COMPLETED',
+          parts: [held],
+        ),
+      ),
+    );
+    expect(find.text('읽어도 돼요'), findsOneWidget);
+    expect(find.byType(AnswerActions), findsNothing);
+  });
 
   testWidgets('an answer names the items it shows by ref, and opens them', (
     tester,

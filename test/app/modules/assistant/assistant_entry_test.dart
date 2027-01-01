@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/glass.dart';
+
 class _Server implements AssistantBackend {
   bool here = true;
 
@@ -102,10 +104,21 @@ void main() {
       DuitGlassStyle.bar,
     );
 
-    await tester.tap(find.bySemanticsLabel('듀잇 AI 열기'));
+    await tester.tap(find.bySemanticsLabel('AI 콩이에게 물어보기'));
     await settle(tester);
 
     expect(opened, [const AssistantVisit(screen: 'JOBS')]);
+  });
+
+  testWidgets('its glass is not gray while it arrives', (tester) async {
+    register();
+    await tester.pumpWidget(bar());
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expectNoGrayGlass(tester);
+    }
+    expect(find.byType(DuitGlass), findsOneWidget);
+    await settle(tester);
   });
 
   testWidgets('assistive technology can press the button', (tester) async {
@@ -114,7 +127,7 @@ void main() {
     await tester.pumpWidget(bar());
     await settle(tester);
 
-    tester.semantics.tap(find.semantics.byLabel('듀잇 AI 열기'));
+    tester.semantics.tap(find.semantics.byLabel('AI 콩이에게 물어보기'));
     await settle(tester);
 
     expect(opened, hasLength(1));
@@ -139,12 +152,12 @@ void main() {
     await tester.pumpWidget(bar());
     await settle(tester);
 
-    expect(find.text('궁금한 건 듀잇 AI에게 물어보세요'), findsOneWidget);
+    expect(find.text('궁금한 건 AI 콩이에게 물어보세요'), findsOneWidget);
 
     await tester.tap(find.byTooltip('안내 닫기'));
     await settle(tester);
 
-    expect(find.text('궁금한 건 듀잇 AI에게 물어보세요'), findsNothing);
+    expect(find.text('궁금한 건 AI 콩이에게 물어보세요'), findsNothing);
     expect(service.introduced.value, isTrue);
     expect(find.byType(AssistantEntryButton), findsOneWidget);
   });
@@ -155,10 +168,10 @@ void main() {
     await tester.pumpWidget(bar());
     await settle(tester);
 
-    await tester.tap(find.text('궁금한 건 듀잇 AI에게 물어보세요'));
+    await tester.tap(find.text('궁금한 건 AI 콩이에게 물어보세요'));
     await settle(tester);
 
     expect(opened, hasLength(1));
-    expect(find.text('궁금한 건 듀잇 AI에게 물어보세요'), findsNothing);
+    expect(find.text('궁금한 건 AI 콩이에게 물어보세요'), findsNothing);
   });
 }

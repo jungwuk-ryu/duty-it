@@ -12,11 +12,16 @@ class EventCalendarDraft {
   final DateTime start;
   final DateTime end;
 
+  /// It takes the days from [start] until [end], both at midnight, rather than
+  /// some hours.
+  final bool isAllDay;
+
   const EventCalendarDraft({
     required this.title,
     required this.description,
     required this.start,
     required this.end,
+    this.isAllDay = false,
   });
 
   static EventCalendarDraft? fromEvent(Event event) {

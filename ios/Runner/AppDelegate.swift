@@ -12,6 +12,24 @@ import Firebase
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  override func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
+    // While the app is open, it hears of that by itself.
+    guard application.applicationState == .background, let work = DuitWake.work(for: userInfo)
+    else {
+      return super.application(
+        application, didReceiveRemoteNotification: userInfo,
+        fetchCompletionHandler: completionHandler)
+    }
+    Task {
+      await work()
+      completionHandler(.newData)
+    }
+  }
+
   static func prepareFirebase() -> Bool {
     // An App Intent may already have started Firebase. Configuring twice
     // raises an NSException before Flutter can display its retry screen.
@@ -26,6 +44,15 @@ import Firebase
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     DuitWidgetBridge.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitDevice.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitPictures.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitCalendars.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitLock.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitSafe.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitContacts.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitPlus.attach(to: engineBridge.applicationRegistrar.messenger())
+    DuitCodeReader.attach(to: engineBridge.applicationRegistrar)
+    DuitWake.attach(to: engineBridge.applicationRegistrar)
   }
 }
 

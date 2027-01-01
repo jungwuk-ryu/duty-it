@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
-const _signedOut = '로그인 해주세요';
+const _signedOut = '로그인해 주세요';
 
 /// The signed-in account, which the splash sets up anew.
 class _Session extends GetxService {

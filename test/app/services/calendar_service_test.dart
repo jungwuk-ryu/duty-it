@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:duty_it/app/core/duty/duty_entry.dart';
 import 'package:duty_it/app/core/storage/box_io.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -153,6 +156,53 @@ void main() {
     });
   });
 
+  group('a no', () {
+    const permissions = MethodChannel(
+      'flutter.baseflow.com/permissions/methods',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(permissions, null);
+    });
+
+    for (final (status, isForGood) in const [
+      (CalendarPermissionStatus.granted, false),
+      (CalendarPermissionStatus.notDetermined, false),
+      (CalendarPermissionStatus.denied, true),
+    ]) {
+      test('to an iPhone at ${status.name} is one for good: $isForGood', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final phone = FakeDeviceCalendar()..permission = status;
+        expect(
+          CalendarService(plugin: phone).isRefusedForGood(),
+          completion(isForGood),
+        );
+      });
+    }
+
+    for (final (status, asksAgain, isForGood) in const [
+      (CalendarPermissionStatus.granted, false, false),
+      (CalendarPermissionStatus.denied, true, false),
+      (CalendarPermissionStatus.denied, false, true),
+    ]) {
+      test('to an Android at ${status.name} that asks '
+          '${asksAgain ? 'again' : 'no more'} is one for good: $isForGood', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        messenger.setMockMethodCallHandler(
+          permissions,
+          (call) async => asksAgain,
+        );
+        final phone = FakeDeviceCalendar()..permission = status;
+        expect(
+          CalendarService(plugin: phone).isRefusedForGood(),
+          completion(isForGood),
+        );
+      });
+    }
+  });
+
   test('service methods can read storage immediately after registration', () {
     final service = Get.put(CalendarService());
 
@@ -297,6 +347,7 @@ void main() {
         Calendar(id: 'hidden', name: '숨김', readOnly: false, hidden: true),
         Calendar(id: 'work', name: '업무', readOnly: false),
         Calendar(id: 'primary', name: '기본', readOnly: false, isPrimary: true),
+        Calendar(id: 'duties', name: '듀잇 근무', readOnly: false),
       ];
     expect(
       (await CalendarService(
@@ -304,5 +355,66 @@ void main() {
       ).getWritableCalendars()).map((c) => c.id),
       ['primary', 'work'],
     );
+  });
+
+  test('the duties the app wrote are no appointments', () async {
+    final plugin = FakeDeviceCalendar();
+    for (final (title, description) in [
+      ('나이트', DutyEntry.note),
+      ('회식', null),
+      ('엄마 생신', '케이크 찾기'),
+    ]) {
+      await plugin.createEvent(
+        calendarId: 'duties',
+        title: title,
+        startDate: DateTime(2026, 12, 9, 18),
+        endDate: DateTime(2026, 12, 9, 20),
+        description: description,
+      );
+    }
+    final events = await CalendarService(plugin: plugin)
+        .retrieveEvents(DateTime(2026, 12), DateTime(2027));
+    expect(events.map((event) => event.title), ['회식', '엄마 생신']);
+  });
+
+  test('what was called off is no appointment', () async {
+    final plugin = FakeDeviceCalendar();
+    for (final status in EventStatus.values) {
+      plugin.events[status.name] = Event(
+        eventId: status.name,
+        instanceId: status.name,
+        calendarId: 'personal',
+        title: status.name,
+        startDate: DateTime(2026, 12, 9, 18),
+        endDate: DateTime(2026, 12, 9, 20),
+        isAllDay: false,
+        availability: EventAvailability.busy,
+        status: status,
+        isRecurring: false,
+      );
+    }
+    final events = await CalendarService(plugin: plugin)
+        .retrieveEvents(DateTime(2026, 12), DateTime(2027));
+    expect(
+      events.map((event) => event.status),
+      unorderedEquals([
+        for (final status in EventStatus.values)
+          if (status != EventStatus.canceled) status,
+      ]),
+    );
+  });
+
+  test('an Android tells which calendars are switched off', () async {
+    final service = CalendarService(
+      plugin: FakeDeviceCalendar()
+        ..calendars = const [
+          Calendar(id: 'off', name: '병동', readOnly: false, hidden: true),
+          Calendar(id: 'on', name: '개인', readOnly: false),
+        ],
+    );
+    expect(await service.hiddenCalendars(), {'off'});
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(await service.hiddenCalendars(), isEmpty);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:duty_it/app/modules/settings/controllers/notification_filter_controller.dart';
 import 'package:duty_it/app/modules/settings/controllers/notification_settings_controller.dart';
+import 'package:duty_it/app/modules/settings/widgets/deadline_alarm_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_page_scaffold.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +8,6 @@ import 'package:get/get.dart';
 
 class NotificationSettingsView extends GetView<NotificationSettingsController> {
   const NotificationSettingsView({super.key});
-
-  static bool get _showJobBookmarkAlertSetting => false;
 
   @override
   Widget build(BuildContext context) {
@@ -29,10 +28,23 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
               SettingsToggleTile(
                 icon: Icons.bookmark_border_rounded,
                 title: '북마크 알림',
-                subtitle: '북마크한 행사·봉사의 일정과 마감 안내',
+                subtitle: controller.deadlines.value == null
+                    ? '북마크한 행사·봉사의 일정과 마감 안내'
+                    : '북마크한 행사·채용공고·봉사의 일정과 마감 안내',
                 checked: controller.bookmarkNoti,
                 onToggle: controller.toggleBookmarkNoti,
               ),
+              if (controller.deadlines.value case final deadlines?)
+                SettingsTile(
+                  icon: Icons.schedule_rounded,
+                  title: '마감 알림',
+                  subtitle: controller.bookmarkNoti
+                      ? deadlines.summary
+                      : '북마크 알림을 켜면 알려드려요',
+                  trailing: const SettingsChevron(),
+                  enabled: controller.bookmarkNoti,
+                  onTap: () => DeadlineAlarmSheet.show(context),
+                ),
               SettingsToggleTile(
                 icon: Icons.event_outlined,
                 title: '캘린더 알림',
@@ -96,15 +108,6 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
           () => SettingsGroup(
             title: '채용',
             children: [
-              if (_showJobBookmarkAlertSetting)
-                SettingsToggleTile(
-                  icon: Icons.bookmark_border_rounded,
-                  title: '북마크한 채용공고 알림',
-                  subtitle: '서버 지원 전까지 맞춤 알림으로 받아볼 수 있어요',
-                  checked: false,
-                  enabled: false,
-                  onToggle: () async {},
-                ),
               SettingsToggleTile(
                 icon: Icons.manage_search_rounded,
                 title: '채용공고 맞춤 알림',

@@ -6,9 +6,9 @@ import 'package:duty_it/app/modules/search_filter/widgets/date_range_filter_fiel
 import 'package:duty_it/app/modules/search_filter/widgets/event_condition_words.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/host_selection_bottom_modal.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/choice_cards.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/filter_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -63,12 +63,8 @@ class EventFilterRecruitmentSection
               ? '이 기간에 하루라도 모집하는 행사를 보여드려요'
               : '시작일과 종료일 중 하나만 골라도 돼요',
       },
-      child: AnimatedSize(
-        duration: DuoMotion.durationOf(context) == Duration.zero
-            ? Duration.zero
-            : const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
+      child: AppAnimatedSize(
+        duration: const Duration(milliseconds: 220),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,

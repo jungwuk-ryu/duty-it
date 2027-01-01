@@ -9,6 +9,7 @@ import 'package:get/get.dart';
 
 import '../../../helpers/fake_firebase_auth.dart';
 import '../../../helpers/fake_url_launcher.dart';
+import '../../../helpers/shown_text.dart';
 
 class _Analytics extends Fake implements FirebaseAnalytics {}
 
@@ -69,15 +70,15 @@ void main() {
       await tester.tap(find.text(name));
       await tester.pumpAndSettle();
       expect(phone.launches.single.url, url);
-      expect(find.text(message), findsNothing);
+      expect(findText(message), findsNothing);
 
       phone.throws = true;
       await tester.tap(find.text(name));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(message), findsOneWidget);
+      expect(findText(message), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      expect(find.text(message), findsNothing);
+      expect(findText(message), findsNothing);
     });
   }
 }

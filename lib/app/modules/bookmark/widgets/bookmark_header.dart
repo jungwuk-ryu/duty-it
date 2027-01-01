@@ -115,6 +115,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
               BookmarkContentTab.job => JobFilterControls(
                 filter: _jobFilters.filter,
                 onChanged: _jobFilters.updateFilter,
+                offersShifts: false,
                 conditions: JobConditionWords.conditions(_jobFilters.filter),
                 sort: controller.jobSortingType,
                 sorts: JobSortingType.withoutLocation,

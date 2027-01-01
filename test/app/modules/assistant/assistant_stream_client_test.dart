@@ -102,6 +102,24 @@ void main() {
       }
     });
 
+    test('reads what to ask next as the last part', () {
+      final event = AssistantStreamEvent.fromSse(
+        SseMessage(
+          event: 'suggestions',
+          data: jsonEncode({
+            'part': 2,
+            'items': [
+              {'label': '내일 근무', 'text': '내일 근무가 뭐야?'},
+            ],
+          }),
+        ),
+      );
+      expect(event, isA<PartEvent>());
+      final PartEvent(:part, :value) = event! as PartEvent;
+      expect(part, 2);
+      expect((value as SuggestionsPart).items.single.text, '내일 근무가 뭐야?');
+    });
+
     test('ignores what it cannot read', () {
       expect(
         AssistantStreamEvent.fromSse(
@@ -171,6 +189,10 @@ void main() {
       expect(inputs.inputs.revision, 3);
       expect(inputs.inputs.inputs['quizzes'], isA<Map>());
       expect(inputs.deviceId, 'app-tablet');
+    });
+
+    test('reads that the conversation changed', () {
+      expect(read('history_changed', {}), isA<LiveHistoryChanged>());
     });
 
     test('ignores what it cannot read, and what it does not know', () {

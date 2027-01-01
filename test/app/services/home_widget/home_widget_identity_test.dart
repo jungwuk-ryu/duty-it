@@ -33,7 +33,13 @@ void main() {
       'WidgetComponents.kt',
     );
     expect(code, startsWith('package com.dutyit.app.widgets\n'));
-    for (final name in ['DuitScheduleWidget', 'DuitNewJobsWidget']) {
+    for (final name in [
+      'DuitScheduleWidget',
+      'DuitNewJobsWidget',
+      'DuitDutyWidget',
+      'DuitDutyWeeksWidget',
+      'DuitDutyMonthWidget',
+    ]) {
       expect(manifest, contains('android:name=".widgets.$name"'));
       expect(code, contains('\nclass $name : DuitWidget()'));
     }
@@ -65,6 +71,7 @@ void main() {
         .join('\n');
     expect(code, contains('static let schedule = "DuitScheduleWidget"'));
     expect(code, contains('static let newJobs = "DuitNewJobsWidget"'));
+    expect(code, contains('static let duty = "DuitDutyWidget"'));
     expect(
       read('ios/Runner.xcodeproj/project.pbxproj'),
       contains('PRODUCT_BUNDLE_IDENTIFIER = com.dutyit.app.widgets;'),

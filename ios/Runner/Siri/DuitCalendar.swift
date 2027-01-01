@@ -129,13 +129,18 @@ enum DuitCalendar {
     }
   }
 
+  /// The app keeps a calendar that holds duties and nothing else.
+  private static func takesEvents(_ calendar: EKCalendar) -> Bool {
+    calendar.allowsContentModifications && calendar.title != "듀잇 근무"
+  }
+
   /// The default calendar, as the app's picker offers first; else any that
   /// takes new events; else the app's own, as the app makes it.
   private static func calendar(in store: EKEventStore) throws -> EKCalendar {
-    if let calendar = store.defaultCalendarForNewEvents, calendar.allowsContentModifications {
+    if let calendar = store.defaultCalendarForNewEvents, takesEvents(calendar) {
       return calendar
     }
-    let writable = store.calendars(for: .event).filter(\.allowsContentModifications)
+    let writable = store.calendars(for: .event).filter(takesEvents)
     if let calendar = writable.first(where: { $0.title == "듀잇" }) ?? writable.first {
       return calendar
     }

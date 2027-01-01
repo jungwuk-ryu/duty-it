@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../helpers/shown_text.dart';
+
 class _Api extends ApiClient {
   @override
   void onInit() {}
@@ -352,7 +354,7 @@ void main() {
     await tester.tap(find.text('이 조건으로 알림 받기'));
     await tester.pumpAndSettle();
     expect(api.operations, isEmpty);
-    expect(find.text('키워드에 글자나 숫자를 넣어 주세요.'), findsOneWidget);
+    expect(findText('키워드에 글자나 숫자를 넣어 주세요.'), findsOneWidget);
     expect(find.byType(NotificationFilterView), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
@@ -393,7 +395,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.operations, isEmpty);
     expect(permissions, 0);
-    expect(find.text('알림 받을 조건을 하나 이상 골라주세요.'), findsOneWidget);
+    expect(findText('알림 받을 조건을 하나 이상 골라주세요.'), findsOneWidget);
     await finish(tester);
   });
 
@@ -553,7 +555,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.operations, ['create:EVENT_TYPE:VOLUNTEER', 'permission']);
       expect(
-        find.text('조건은 저장했어요. 푸시 알림을 받으려면 기기 알림 설정을 확인해 주세요.'),
+        findText('조건은 저장했어요. 푸시 알림을 받으려면 기기 알림 설정을 확인해 주세요.'),
         findsOneWidget,
       );
       expect(find.byType(NotificationFilterView), findsNothing);

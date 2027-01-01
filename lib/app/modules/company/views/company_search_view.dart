@@ -8,10 +8,10 @@ import 'package:duty_it/app/modules/company/controllers/company_search_controlle
 import 'package:duty_it/app/modules/company/views/company_detail_view.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
-import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/pinned_search_bar.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -49,17 +49,9 @@ class CompanySearchView extends GetView<CompanySearchController> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: _SearchHeader(
-                        search: HomeSearchBar(
-                          controller: controller.searchController,
-                          hintText: '병원·시설 이름으로 찾아보세요',
-                          filled: true,
-                        ),
-                        background: context.colors.canvas,
-                        extent: _SearchHeader.extentFor(context),
-                      ),
+                    PinnedSearchBar(
+                      controller: controller.searchController,
+                      hintText: '병원·시설 이름으로 찾아보세요',
                     ),
                     SliverToBoxAdapter(
                       child: Obx(
@@ -164,45 +156,6 @@ class _ReloadForAccountState extends State<_ReloadForAccount>
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-class _SearchHeader extends SliverPersistentHeaderDelegate {
-  const _SearchHeader({
-    required this.search,
-    required this.background,
-    required this.extent,
-  });
-
-  final Widget search;
-  final Color background;
-  final double extent;
-
-  /// The search bar grows with the text size.
-  static double extentFor(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(16) * 1.4 + 16 + 20;
-
-  @override
-  double get minExtent => extent < 68 ? 68 : extent;
-
-  @override
-  double get maxExtent => minExtent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) => ColoredBox(
-    color: background,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-      child: Align(alignment: Alignment.topCenter, child: search),
-    ),
-  );
-
-  @override
-  bool shouldRebuild(_SearchHeader oldDelegate) =>
-      oldDelegate.background != background || oldDelegate.extent != extent;
 }
 
 class _ListHeader extends StatelessWidget {

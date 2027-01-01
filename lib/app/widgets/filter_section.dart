@@ -1,6 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:flutter/widgets.dart';
 
 /// One of the filter's conditions: its name, the choices, and what they bring
@@ -40,12 +40,8 @@ class FilterSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         child,
-        AnimatedSize(
-          duration: DuoMotion.durationOf(context) == Duration.zero
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
+        AppAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           child: note == null
               ? const SizedBox(width: double.infinity)
               : Padding(

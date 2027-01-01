@@ -1,4 +1,5 @@
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_role_chip.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:flutter/widgets.dart';
@@ -13,6 +14,7 @@ class BookmarkAppBar extends GetView<BookmarkViewController> {
     return Obx(
       () => DuitTopAppBar(
         actionsOnly: actionsOnly,
+        middle: DutyRoleChip.current,
         showNotifications: true,
         hasNewNotification: controller.hasNewNotification,
         onNotificationsTap: controller.openNotificationsPage,

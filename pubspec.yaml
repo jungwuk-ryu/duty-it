@@ -62,6 +62,9 @@ dependencies:
   device_calendar_plus: ^0.3.3
   app_links: ^7.0.0
   path_provider: ^2.1.5
+  crypto: ^3.0.6
+  cryptography: ^2.9.0
+  archive: ^4.0.7
   web: ^1.1.1
   # Keep the prerelease API fixed while validating the shared glass surfaces.
   liquid_glass_renderer: 1.0.0-dev.2
@@ -98,6 +101,9 @@ flutter_launcher_icons:
 flutter_gen:
   assets:
     enabled: true
+    # Found by the name of an item or a scene.
+    exclude:
+      - assets/decor/**
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -126,7 +132,12 @@ flutter:
     - assets/icons/
     - assets/fonts/
     - assets/lottie/
+    - assets/decor/items/
+    - assets/decor/pack/
+    - assets/decor/scenes/
     - .env
+  shaders:
+    - shaders/sticker_pack.frag
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

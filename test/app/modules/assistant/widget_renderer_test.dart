@@ -1,12 +1,14 @@
 import 'dart:ui' as ui;
 
 import 'package:duty_it/app/api_client.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/data/assistant_backend.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widget_dsl/widget_document.dart';
+import 'package:duty_it/app/modules/assistant/widget_dsl/widget_expressions.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_markdown.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/entity_views.dart';
@@ -15,6 +17,7 @@ import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_quiz.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_renderer.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_svg.dart';
 import 'package:duty_it/app/modules/assistant/widgets/dsl/widget_support.dart';
+import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
 import 'package:duty_it/gen/assets.gen.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
@@ -200,6 +203,7 @@ void main() {
         ...['event_card', 'job_card', 'company_card', 'volunteer_card'],
         ...['entity_list', 'choice', 'toggle', 'slider', 'number_input'],
         ...['text_input', 'checklist', 'quiz', 'button'],
+        ...['duty_month', 'days_off', 'duty_import'],
       });
     });
 
@@ -546,6 +550,8 @@ void main() {
     late List<String> asked;
     late List<String> toasts;
     late List<BuildContext> kept;
+    late List<DateTime> opened;
+    late List<String> broughtIn;
 
     setUp(() {
       Get.testMode = true;
@@ -554,6 +560,8 @@ void main() {
       asked = [];
       toasts = [];
       kept = [];
+      opened = [];
+      broughtIn = [];
     });
 
     Future<void> pump(
@@ -572,6 +580,8 @@ void main() {
         openTab: (_) {},
         buildWidget: (context, turn, slot, part) => const SizedBox.shrink(),
         openLink: (_) {},
+        openDay: opened.add,
+        bringInDuties: broughtIn.add,
         keepInView: kept.add,
       );
       await tester.pumpWidget(
@@ -590,6 +600,185 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 2));
     }
+
+    group('from the roster', () {
+      final now = DateTime.now().toUtc().add(const Duration(hours: 9));
+      DateTime dayFromNow(int days) =>
+          DateTime.utc(now.year, now.month, now.day + days);
+      String iso(DateTime day) =>
+          ExpressionDate(day.year, day.month, day.day).toString();
+
+      /// Days off from some days after the answer's day, with a night before
+      /// and a day after.
+      Map<String, dynamic> daysOff(int days, {int from = 1, int asked = 0}) {
+        final first = dayFromNow(asked + from);
+        DateTime day(int by) =>
+            DateTime.utc(first.year, first.month, first.day + by);
+        return {
+          'v': 1,
+          'id': 'w_off',
+          'title': '$days일 쉬어요',
+          'root': {
+            'type': 'days_off',
+            'from': iso(first),
+            'to': iso(day(days - 1)),
+            'days': days,
+            'today': iso(dayFromNow(asked)),
+            'strip': [
+              {'date': iso(day(-1)), 'letter': 'N', 'kind': 'NIGHT'},
+              for (var i = 0; i < days; i++)
+                {'date': iso(day(i)), 'letter': '휴', 'kind': 'OFF'},
+              {'date': iso(day(days)), 'letter': 'D', 'kind': 'DAY'},
+            ],
+          },
+        };
+      }
+
+      Map<String, dynamic> month({
+        String kind = 'night',
+        String today = '2026-12-08',
+        List<String> finished = const ['2026-12-01', '2026-12-02'],
+        List<String> left = const ['2026-12-09', '2026-12-15'],
+      }) => {
+        'v': 1,
+        'id': 'w_month',
+        'title': '12월 나이트',
+        'root': {
+          'type': 'duty_month',
+          'month': '2026-12',
+          'kind': kind,
+          'today': today,
+          'finished': finished,
+          'left': left,
+        },
+      };
+
+      testWidgets('a month shows which are over and which are left', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, month());
+        expect(findText('12월 나이트'), findsOneWidget);
+        expect(findText('1–2, 9, 15일'), findsOneWidget);
+        expect(find.text('31'), findsOneWidget);
+        expect(find.text('32'), findsNothing);
+        expect(find.text('끝난 나이트'), findsOneWidget);
+        expect(find.text('남은 나이트'), findsOneWidget);
+        expect(find.semantics.byLabel('끝난 나이트 1–2일, 남은 나이트 9, 15일'), findsOne);
+        // The dates beside the title are said there.
+        expect(find.semantics.byLabel('1–2, 9, 15일'), findsNothing);
+        semantics.dispose();
+      });
+
+      testWidgets('a month without any left says nothing of them', (
+        tester,
+      ) async {
+        await pump(tester, month(left: const []));
+        expect(find.text('끝난 나이트'), findsOneWidget);
+        expect(find.text('남은 나이트'), findsNothing);
+      });
+
+      testWidgets("today is marked only while it is the answer's day", (
+        tester,
+      ) async {
+        final marked = find.byWidgetPredicate(
+          (it) =>
+              it is Container &&
+              (it.decoration as BoxDecoration?)?.shape == BoxShape.circle,
+        );
+        final today = iso(dayFromNow(0));
+        final json = month(today: today, finished: const [], left: [today]);
+        (json['root'] as Map)['month'] = today.substring(0, 7);
+        await pump(tester, json);
+        expect(
+          find.descendant(of: marked, matching: find.text('${now.day}')),
+          findsOneWidget,
+        );
+
+        await pump(tester, month(today: '2020-12-08'));
+        expect(marked, findsNothing);
+      });
+
+      testWidgets('a kind of duty this app does not know is told in words', (
+        tester,
+      ) async {
+        await pump(tester, month(kind: 'twilight'));
+        expect(find.text('31'), findsNothing);
+        expect(
+          findTextContaining('대신 보여 줄 글', findRichText: true),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('days off stand between the duties around them, a tap from '
+          'the calendar', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, daysOff(3));
+        expect(findText('3일 쉬어요'), findsOneWidget);
+        expect(findText('내일부터'), findsOneWidget);
+        expect(find.text('N'), findsOneWidget);
+        expect(find.text('휴'), findsNWidgets(3));
+        expect(find.text('D'), findsOneWidget);
+        expect(
+          find.semantics.byLabel(
+            '${now.day}일 나이트, '
+            '${DutyWords.span(dayFromNow(1), dayFromNow(3))} 쉬는 날, '
+            '${dayFromNow(4).day}일 데이',
+          ),
+          findsOne,
+        );
+        semantics.dispose();
+
+        await tester.tap(find.text('달력에서 보기'));
+        expect(opened, [dayFromNow(1)]);
+      });
+
+      testWidgets('how long until days off is said on the day it was asked', (
+        tester,
+      ) async {
+        await pump(tester, daysOff(3, from: 6));
+        expect(findText('6일 뒤'), findsOneWidget);
+        await pump(tester, daysOff(3, from: -1));
+        expect(findText('지금'), findsOneWidget);
+
+        await pump(tester, daysOff(3, from: 6, asked: -2));
+        expect(findText('6일 뒤'), findsNothing);
+        expect(
+          findText(
+            DutyWords.span(dayFromNow(4), dayFromNow(6), withMonth: true),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('many days off are cut short in the middle', (tester) async {
+        tester.view
+          ..physicalSize = const Size(320, 640)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(tester, daysOff(7));
+        expect(find.text('휴'), findsNWidgets(7));
+        expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+
+        await pump(tester, daysOff(12));
+        expect(find.text('휴'), findsNWidgets(6));
+        expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+        expect(find.text('${dayFromNow(12).day}'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('without a roster it leads to bringing one in, for the '
+          'same question', (tester) async {
+        await pump(tester, {
+          'v': 1,
+          'id': 'w_import',
+          'root': {'type': 'duty_import'},
+        }, turn: ChatTurn(clientMessageId: 'c1', userText: '이번 달 나이트 며칠이야?'));
+        expect(find.byType(AssistantCard), findsNothing);
+        await tester.tap(find.text('근무표 넣기'));
+        expect(broughtIn, ['이번 달 나이트 며칠이야?']);
+      });
+    });
 
     testWidgets('names the items its text names by ref', (tester) async {
       await pump(tester, {

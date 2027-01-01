@@ -1,140 +1,73 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
-import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/plans/widgets/add_plan_button.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The selected day's entries by kind, on a raised sheet under the month on
-/// phones and on a card beside it on wide windows.
+/// What the chosen day has, by kind, under the month or beside it.
 class CalendarAgenda extends StatelessWidget {
-  const CalendarAgenda({
-    super.key,
-    required this.controller,
-    this.scrollController,
-    this.showHandle = true,
-    this.bottomInset = 0,
-  });
-
-  static const _radius = 24.0;
-  static const _padding = 20.0;
+  const CalendarAgenda({super.key, required this.controller});
 
   final CustomCalendarController controller;
-  final ScrollController? scrollController;
-  final bool showHandle;
-
-  /// How far the sheet runs on behind the floating tab bar, which its list
-  /// leaves clear at the end.
-  final double bottomInset;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final radius = showHandle
-        ? const BorderRadius.vertical(top: Radius.circular(_radius))
-        : BorderRadius.circular(_radius);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: dark ? const Color(0x47000000) : const Color(0x141F2937),
-            blurRadius: 24,
-            // A sheet rises from the foot of the page; a card sits on it.
-            offset: Offset(0, showHandle ? -4 : 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: colors.surface,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: colors.border.withValues(alpha: .8)),
-          borderRadius: radius,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Obx(() {
+            final day = controller.selectedDay;
+            return Row(
+              children: [
+                Expanded(child: _SelectedDayTitle(day)),
+                if (PlanBook.current != null)
+                  AddPlanButton.sign(day: day)
+                else
+                  const SizedBox(height: 44),
+              ],
+            );
+          }),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: CustomScrollView(
-          controller: scrollController,
-          // The sheet itself gives under the finger; a list that bounced as
-          // well could be left pulled down when the sheet settles.
-          physics: const ClampingScrollPhysics(),
-          slivers: [
-            PinnedHeaderSliver(
-              child: ColoredBox(
-                color: colors.surface,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (showHandle)
-                      const AppBottomSheetHandle(
-                        topPadding: 10,
-                        bottomPadding: 10,
-                      )
-                    else
-                      const SizedBox(height: _padding),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        _padding,
-                        0,
-                        _padding,
-                        12,
-                      ),
-                      child: Obx(
-                        () => _SelectedDayTitle(controller.selectedDay),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                _padding,
-                0,
-                _padding,
-                24 + bottomInset,
-              ),
-              sliver: Obx(() => _body()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+        const SizedBox(height: 4),
+        AppAnimatedSize(child: Obx(_body)),
+      ],
+    ),
+  );
 
   Widget _body() {
     final calendar = Get.find<CalendarViewController>();
     final day = controller.selectedDay;
     final entries = controller.entriesOn(day);
     if (entries.isNotEmpty) {
-      return SliverList.list(
-        children: [
-          for (final (index, section) in CalendarAgendaSection.forDay(
-            day,
-            entries,
-          ).indexed)
-            ..._section(section, first: index == 0),
-        ],
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: entrySections(controller, day, byKind: true),
       );
     }
     final data = controller.data.value;
-    final Widget child;
     if (data == null || controller.isLoading) {
-      child = const _Loading();
+      return const _Loading();
     } else if (!calendar.layers.any) {
-      child = _Notice(
+      return _Notice(
         title: '표시할 일정을 모두 껐어요',
         action: '모두 보기',
         onPressed: calendar.showAllLayers,
       );
-    } else if (data.failed &&
-        controller.entries.every((e) => e.type == CalendarEntryType.device)) {
-      child = _Notice(
+    } else if (data.failed && controller.entries.every((e) => e.type.isOwn)) {
+      return _Notice(
         title: '일정을 불러오지 못했어요',
         message: '연결을 확인하고 다시 시도해 주세요.',
         action: '다시 시도',
@@ -144,37 +77,54 @@ class CalendarAgenda extends StatelessWidget {
         data.settled &&
         data.events.isEmpty &&
         (data.jobs ?? const []).isEmpty) {
-      child = _Notice(
+      return _Notice(
         title: '이번 달 북마크한 일정이 없어요',
         message: '전체 일정에서 관심 있는 행사와 공고를 찾아보세요.',
         action: '전체 일정 보기',
         onPressed: calendar.showEverything,
       );
-    } else {
-      child = _FreeDay(
-        next: controller.nextDayWithEntries(day),
-        onNext: controller.selectDay,
-      );
     }
-    return SliverToBoxAdapter(child: child);
+    return _FreeDay(
+      next: controller.nextDayWithEntries(day),
+      onNext: controller.selectDay,
+    );
   }
 
-  Iterable<Widget> _section(
+  /// What [controller]'s month has on [day], by kind, for wherever a day is
+  /// told in full. The colors tell what each asks for, or [byKind] what it is
+  /// about, as the marks of the month above do.
+  static List<Widget> entrySections(
+    CustomCalendarController controller,
+    DateTime day, {
+    bool byKind = false,
+  }) => [
+    for (final (index, section) in CalendarAgendaSection.forDay(
+      day,
+      controller.entriesOn(day),
+    ).indexed)
+      ..._section(controller, section, first: index == 0, byKind: byKind),
+  ];
+
+  static Iterable<Widget> _section(
+    CustomCalendarController controller,
     CalendarAgendaSection section, {
     required bool first,
+    required bool byKind,
   }) sync* {
+    final hue = byKind ? section.entries.first.type.hue : section.tone.hue;
     final expanded = controller.expanded.contains(section.key);
     final limit = expanded ? null : section.limit;
     final shown = limit == null
         ? section.entries
         : section.entries.take(limit).toList();
     if (!first) yield const SizedBox(height: 20);
-    yield _SectionHeader(section);
+    yield _SectionHeader(section, hue: hue);
     yield const SizedBox(height: 8);
     for (final entry in shown) {
       yield CalendarEntryCard(
         entry,
         key: ValueKey('${section.key}/${entry.key}'),
+        hue: hue,
         kind: section.key == 'ongoing' ? section.label : null,
       );
       yield const SizedBox(height: 8);
@@ -200,6 +150,7 @@ class _SelectedDayTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final days = date.difference(AppUtils.calendarDay(DateTime.now())).inDays;
+    final holiday = KoreanHolidays.nameOf(date);
     final relative = switch (days) {
       0 => '오늘',
       1 => '내일',
@@ -223,6 +174,16 @@ class _SelectedDayTitle extends StatelessWidget {
                     letterSpacing: 0,
                   ),
                 ),
+                if (holiday != null)
+                  TextSpan(
+                    text: '  $holiday',
+                    style: TextStyle(
+                      color: DutyColors.of(context).sunday,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                    ),
+                  ),
               ],
             ),
             style: TextStyle(
@@ -259,9 +220,10 @@ class _SelectedDayTitle extends StatelessWidget {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.section);
+  const _SectionHeader(this.section, {required this.hue});
 
   final CalendarAgendaSection section;
+  final CalendarHue hue;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +239,7 @@ class _SectionHeader extends StatelessWidget {
             dimension: 8,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.toneInk(section.tone),
+                color: colors.hueInk(hue),
                 shape: BoxShape.circle,
               ),
             ),
@@ -359,26 +321,35 @@ class _FreeDay extends StatelessWidget {
     final next = this.next;
     return _Panel(
       padding: EdgeInsets.fromLTRB(16, 8, next == null ? 16 : 4, 8),
-      child: Row(
+      // The largest text takes two lines.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          ExcludeSemantics(
-            child: Icon(
-              Icons.event_available_outlined,
-              size: 20,
-              color: colors.muted,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '일정 없음',
-              style: TextStyle(
-                color: colors.muted,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                height: 1.40,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.event_available_outlined,
+                  size: 20,
+                  color: colors.muted,
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  '일정 없음',
+                  style: TextStyle(
+                    color: colors.muted,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    height: 1.40,
+                  ),
+                ),
+              ),
+            ],
           ),
           if (next != null)
             TextButton(
@@ -397,9 +368,11 @@ class _FreeDay extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '다음 일정 ${next.day}일 '
-                    '(${AppUtils.weekDay2Text(next.weekday)})',
+                  Flexible(
+                    child: Text(
+                      '다음 일정 ${next.day}일 '
+                      '(${AppUtils.weekDay2Text(next.weekday)})',
+                    ),
                   ),
                   const Icon(Icons.chevron_right_rounded, size: 18),
                 ],
@@ -507,20 +480,14 @@ class _Panel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: CalendarEntryCard.minHeight),
-      padding: padding,
-      decoration: BoxDecoration(
-        color: dark
-            ? colors.mutedSurface
-            : colors.mutedSurface.withValues(alpha: .65),
-        borderRadius: BorderRadius.circular(CalendarEntryCard.radius),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    constraints: const BoxConstraints(minHeight: CalendarEntryCard.minHeight),
+    padding: padding,
+    decoration: BoxDecoration(
+      color: CalendarEntryCard.groundOf(context),
+      borderRadius: BorderRadius.circular(CalendarEntryCard.radius),
+    ),
+    child: child,
+  );
 }

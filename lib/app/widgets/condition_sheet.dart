@@ -1,78 +1,309 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/widgets/app_bottom_sheet_handle.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
+import 'package:duty_it/app/widgets/sheet_room.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// The frame of a sheet that changes one of a list's conditions. Its button
-/// stays in reach while the choices scroll.
+/// The frame of a sheet that changes one of a list's conditions, or anything
+/// else in a few choices. Its button stays in reach while the choices scroll.
 class ConditionSheet extends StatelessWidget {
   const ConditionSheet({
     super.key,
     required this.title,
     required this.children,
+    this.note,
+    this.leading,
+    this.trailing,
+    this.onBack,
+    this.rowCount = 0,
+    this.rowBuilder,
     this.onApply,
-  });
+    this.applyLabel = '적용하기',
+    this.canApply = true,
+    this.isBusy = false,
+    this.footer,
+    this.reachesEdges = false,
+  }) : assert(rowBuilder == null || !reachesEdges);
 
-  static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
-      showDuitBottomSheet<T>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-        builder: builder,
-      );
+  /// The sheets of the duty space float: they stand off the edges of a phone,
+  /// with a larger title and a button that closes them.
+  ///
+  /// A sheet that [keepsPageInUse] lets the calendar beside it be touched,
+  /// where the window has room for both.
+  static Future<T?> show<T>(
+    BuildContext context,
+    WidgetBuilder builder, {
+    bool keepsPageInUse = false,
+    bool floats = true,
+  }) => showDuitBottomSheet<T>(
+    context: context,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: builder,
+    keepsPageInUse: keepsPageInUse,
+    floats: floats,
+  );
 
   final String title;
   final List<Widget> children;
 
+  /// A line under the title on what the choices bring.
+  final String? note;
+
+  /// A picture of what the title names.
+  final Widget? leading;
+
+  /// Controls beside the title.
+  final Widget? trailing;
+
+  /// Goes back to what this one came out of, in the same sheet.
+  final VoidCallback? onBack;
+
+  /// More rows under [children] than are worth building at once.
+  final int rowCount;
+  final IndexedWidgetBuilder? rowBuilder;
+
   /// Null while a choice applies itself.
   final VoidCallback? onApply;
+  final String applyLabel;
+
+  /// Off while something the choice needs is missing.
+  final bool canApply;
+
+  /// The button waits for what it started.
+  final bool isBusy;
+
+  /// Stays in reach above the button.
+  final Widget? footer;
+
+  /// Whether the [children] keep from the sides themselves. A row that scrolls
+  /// sideways can run on to the edges then.
+  final bool reachesEdges;
+
+  bool get _hasFoot => footer != null || onApply != null;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    final shape = SheetScope.of(context);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        _frame(context, shape),
+        // In reach wherever the sheet has been scrolled to, and in line with
+        // the title or the controls beside it.
+        if (shape != SheetShape.edge)
+          Positioned(
+            top:
+                (trailing == null ? 9.5 : 18) +
+                (shape == SheetShape.float ? 8 : 0),
+            right: shape == SheetShape.float ? 6 : 12,
+            child: _RoundButton(
+              icon: Icons.close_rounded,
+              tooltip: '닫기',
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _frame(BuildContext context, SheetShape shape) => SafeArea(
     top: false,
+    // Without a button the rows themselves run on to the edge of the screen.
+    bottom: _hasFoot,
+    // Above the keyboard, while something is typed in it.
+    minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AppBottomSheetHandle(),
         Flexible(
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: context.colors.text,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.3,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ...children,
-              ],
-            ),
-          ),
+          // The button stays at the foot of a column.
+          fit: shape == SheetShape.side && _hasFoot
+              ? FlexFit.tight
+              : FlexFit.loose,
+          child: _body(context, hasClose: shape != SheetShape.edge),
         ),
+        if (footer case final footer?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: footer,
+          ),
         if (onApply case final onApply?)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: AppNormalButton(text: '적용하기', onTap: onApply),
+            child: AppNormalButton(
+              text: applyLabel,
+              enabled: canApply,
+              loading: isBusy,
+              onTap: onApply,
+            ),
           ),
       ],
     ),
   );
+
+  static const _sides = EdgeInsets.symmetric(horizontal: 20);
+
+  Widget _body(BuildContext context, {required bool hasClose}) {
+    final colors = context.colors;
+    final floats = SheetScope.floatsIn(context);
+    final bottom = _hasFoot ? 12.0 : 12 + MediaQuery.paddingOf(context).bottom;
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: (reachesEdges ? _sides : EdgeInsets.zero).add(
+            EdgeInsets.only(right: hasClose ? _RoundButton.room : 0),
+          ),
+          child: Row(
+            crossAxisAlignment: leading == null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              if (onBack case final onBack?) ...[
+                // As far from the edge as what is under it, and in line with
+                // the button that closes the sheet.
+                Transform.translate(
+                  offset: Offset(-6, floats ? -10 : -8),
+                  child: _RoundButton(
+                    icon: Icons.chevron_left_rounded,
+                    iconSize: 24,
+                    tooltip: '뒤로',
+                    onTap: onBack,
+                  ),
+                ),
+                const SizedBox(width: 2),
+              ],
+              if (leading case final leading?) ...[
+                leading,
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        // Large text needs more than one line for it.
+                        MediaQuery.textScalerOf(context).scale(1) > 1.35
+                            ? AppUtils.keepWords(title)
+                            : title,
+                        semanticsLabel: title,
+                        style: floats
+                            ? TextStyle(
+                                color: colors.text,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.77,
+                                height: 1.25,
+                              )
+                            : TextStyle(
+                                color: colors.text,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -.3,
+                                height: 1.4,
+                              ),
+                      ),
+                    ),
+                    if (note case final note?)
+                      Padding(
+                        padding: EdgeInsets.only(top: floats ? 3 : 0),
+                        child: Text(
+                          note,
+                          style: TextStyle(
+                            color: colors.muted,
+                            fontSize: 14,
+                            fontWeight: floats ? FontWeight.w600 : null,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        ...children,
+      ],
+    );
+    final rowBuilder = this.rowBuilder;
+    if (rowBuilder == null) {
+      return SingleChildScrollView(
+        primary: false,
+        padding: reachesEdges
+            ? EdgeInsets.only(bottom: bottom)
+            : EdgeInsets.fromLTRB(20, 0, 20, bottom),
+        child: head,
+      );
+    }
+    return CustomScrollView(
+      primary: false,
+      shrinkWrap: true,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverToBoxAdapter(child: head),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, bottom),
+          sliver: SliverList.builder(
+            itemCount: rowCount,
+            itemBuilder: rowBuilder,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Closes a sheet that stands free of the edges, or goes back within it.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.iconSize = 18,
+  });
+
+  final IconData icon;
+  final double iconSize;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  /// What it takes of the title's line.
+  static const room = 38.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final floats = SheetScope.floatsIn(context);
+    final size = floats ? 36.0 : 32.0;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        backgroundColor: colors.mutedSurface,
+        foregroundColor: floats ? colors.text : colors.secondaryText,
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      icon: Icon(icon, size: iconSize),
+    );
+  }
 }
 
 /// A choice in words, with a line on what it brings.
@@ -80,7 +311,7 @@ class ConditionOption extends StatelessWidget {
   const ConditionOption({
     super.key,
     required this.title,
-    required this.note,
+    this.note,
     required this.isSelected,
     required this.onTap,
     this.isExclusive = true,
@@ -88,7 +319,7 @@ class ConditionOption extends StatelessWidget {
   });
 
   final String title;
-  final String note;
+  final String? note;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -126,14 +357,15 @@ class ConditionOption extends StatelessWidget {
                       height: 1.4,
                     ),
                   ),
-                  Text(
-                    note,
-                    style: TextStyle(
-                      color: colors.muted,
-                      fontSize: 13,
-                      height: 1.45,
+                  if (note case final note?)
+                    Text(
+                      note,
+                      style: TextStyle(
+                        color: colors.muted,
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

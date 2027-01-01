@@ -17,6 +17,7 @@ import 'package:duty_it/app/modules/event/widgets/event_actions_menu.dart';
 import 'package:duty_it/app/modules/event/widgets/event_host_card.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
+import 'package:duty_it/app/modules/plans/widgets/event_fit_box.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/widgets/detail_page_layout.dart';
 import 'package:duty_it/app/widgets/event_image_backdrop.dart';
@@ -343,6 +344,10 @@ class _EventDetailViewState extends State<_EventDetailContent>
                           ),
                         ),
                       ],
+                      EventFitBox(
+                        event,
+                        margin: const EdgeInsets.only(top: 20),
+                      ),
                       const SizedBox(height: 28),
                       Divider(height: 1, color: context.colors.border),
                       const SizedBox(height: 23),

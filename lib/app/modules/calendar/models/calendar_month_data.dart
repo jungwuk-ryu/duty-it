@@ -5,13 +5,24 @@ import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
 
 /// The kinds of dates the calendar can mark, each turned on or off above it.
 enum CalendarLayer {
-  eventDays('행사일'),
+  eventDays('행사'),
   recruitment('모집'),
   jobs('채용');
 
   const CalendarLayer(this.label);
 
   final String label;
+
+  /// The one [type] belongs to. Null for what is there for this person alone.
+  static CalendarLayer? of(CalendarEntryType type) => switch (type) {
+    CalendarEntryType.eventDays => eventDays,
+    CalendarEntryType.recruitmentStart ||
+    CalendarEntryType.recruitmentEnd => recruitment,
+    CalendarEntryType.jobDeadline || CalendarEntryType.jobPosted => jobs,
+    CalendarEntryType.firstDay ||
+    CalendarEntryType.application ||
+    CalendarEntryType.device => null,
+  };
 }
 
 /// The layers turned on.
@@ -34,12 +45,9 @@ class CalendarLayers {
     CalendarLayer.jobs => jobs,
   };
 
-  bool shows(CalendarEntryType type) => switch (type) {
-    CalendarEntryType.eventDays => eventDays,
-    CalendarEntryType.recruitmentStart ||
-    CalendarEntryType.recruitmentEnd => recruitment,
-    CalendarEntryType.jobDeadline || CalendarEntryType.jobPosted => jobs,
-    CalendarEntryType.device => true,
+  bool shows(CalendarEntryType type) => switch (CalendarLayer.of(type)) {
+    final layer? => contains(layer),
+    null => true,
   };
 }
 

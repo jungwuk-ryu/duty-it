@@ -57,6 +57,7 @@ class BookmarkViewController extends GetxController {
   SearchFilterService get _eventFilterService =>
       Get.find<SearchFilterService>();
   JobFilterService get _jobFilterService => Get.find<JobFilterService>();
+  JobFilter get jobFilter => _jobFilterService.filter.forBookmarks;
 
   final Rx<BookmarkContentTab> _selectedTab = BookmarkContentTab.job.obs;
   BookmarkContentTab get selectedTab => _selectedTab.value;
@@ -193,7 +194,10 @@ class BookmarkViewController extends GetxController {
     ever(_eventFilterService.filterRx, (_) {
       if (isEventTab) refreshCurrent();
     });
+    var shownWith = jobFilter;
     ever(_jobFilterService.filterRx, (_) {
+      if (shownWith == jobFilter) return;
+      shownWith = jobFilter;
       if (isJobTab) refreshCurrent();
     });
     ever(_eventSortingType, (_) {
@@ -377,7 +381,10 @@ class BookmarkViewController extends GetxController {
       _eventFilterService.resetFilter(false);
       return;
     }
-    _jobFilterService.resetFilter();
+    // The shifts show in the job list alone, and are let go of there.
+    _jobFilterService.updateFilter(
+      JobFilter(shifts: _jobFilterService.filter.shifts),
+    );
   }
 
   void openCurrentFilterPage() {
@@ -567,7 +574,7 @@ class BookmarkViewController extends GetxController {
       pages: clearPage ? null : const Omit(),
     );
 
-    final filter = _jobFilterService.filter;
+    final filter = jobFilter;
     final currentKeys = clearPage
         ? <String?>[]
         : List<String?>.from(jobPagingState.keys ?? const <String?>[]);
