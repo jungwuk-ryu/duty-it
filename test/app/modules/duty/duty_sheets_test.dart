@@ -232,7 +232,7 @@ void main() {
       await openSheet(tester);
       // Nobody is signed in, so there is no assistant to ask, and nobody who
       // has not said who they are decorates.
-      expect(findText('듀잇 AI에게 물어보기'), findsNothing);
+      expect(findText('AI 콩이에게 물어보기'), findsNothing);
       expect(findText('친구 추가'), findsNothing);
       expect(findText('달력 꾸미기'), findsNothing);
       await tester.tap(findText('손가락으로 칠하기'));

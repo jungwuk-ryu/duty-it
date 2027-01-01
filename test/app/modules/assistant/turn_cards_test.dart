@@ -200,9 +200,9 @@ void main() {
   testWidgets('a message that only repeats the title is left out', (
     tester,
   ) async {
-    await show(tester, '지금은 AI 비서를 쓸 수 없어요', '지금은 AI 비서를 쓸 수 없어요.');
+    await show(tester, '지금은 콩이에게 물어볼 수 없어요', '지금은 콩이에게 물어볼 수 없어요.');
 
-    expect(findTextContaining('AI 비서를 쓸 수 없어요'), findsOneWidget);
+    expect(findTextContaining('콩이에게 물어볼 수 없어요'), findsOneWidget);
   });
 
   testWidgets('its buttons can be pressed by voice, but not while busy', (

@@ -28,7 +28,7 @@ class ChatComposer extends StatefulWidget {
     this.maxChars = 2000,
   });
 
-  static const defaultPlaceholder = '듀잇 AI에게 물어보세요';
+  static const defaultPlaceholder = '콩이에게 물어보세요';
 
   /// Questions to try, taking turns in the empty field before anything is
   /// asked.

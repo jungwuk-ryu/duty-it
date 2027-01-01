@@ -446,7 +446,7 @@ class TurnErrorCard extends StatelessWidget {
     final accepted = turn.turnId != null;
     final (title, button, action) = switch (error.code) {
       TurnError.signedOut => ('로그인이 풀렸어요', '다시 로그인', handlers.signIn),
-      TurnError.unsupported => ('지금은 AI 비서를 쓸 수 없어요', null, null),
+      TurnError.unsupported => ('지금은 콩이에게 물어볼 수 없어요', null, null),
       TurnError.network => (
         accepted ? '답을 다 받지 못했어요' : '연결이 불안정해요',
         accepted ? '이어 받기' : '다시 시도',

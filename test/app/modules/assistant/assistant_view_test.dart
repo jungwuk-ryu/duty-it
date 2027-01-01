@@ -145,6 +145,10 @@ void main() {
     expect(findText('신규 간호사 공고'), findsOneWidget);
     expect(findText('수액 계산기'), findsOneWidget);
     expect(findText('오늘 20번 물어볼 수 있어요'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ChatHeader), matching: find.text('콩이')),
+      findsOneWidget,
+    );
     expect(find.byType(TextField), findsOneWidget);
   });
 

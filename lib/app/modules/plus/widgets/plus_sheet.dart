@@ -290,7 +290,7 @@ class _PlusSheetState extends State<PlusSheet> {
       ),
       PlusMeasure(
         mark: const AssistantFace(size: 16, motion: FaceMotion.still),
-        label: asked == null ? '듀잇 AI' : '오늘 듀잇 AI',
+        label: asked == null ? 'AI 콩이' : '오늘 AI 콩이',
         number: asked == null ? '하루 $dailyQuestions' : '$asked',
         unit: asked == null ? '번' : ' / $dailyQuestions번',
         count: dailyQuestions,
@@ -298,10 +298,10 @@ class _PlusSheetState extends State<PlusSheet> {
         isUse: asked != null,
         note: isUse ? '매일 다시 채워져요' : '무료는 하루 ${free.dailyQuestions}번',
         spoken: asked != null
-            ? '오늘 듀잇 AI에게 $dailyQuestions번 중 $asked번 물었어요'
+            ? '오늘 AI 콩이에게 $dailyQuestions번 중 $asked번 물었어요'
             : isUse
-            ? '듀잇 AI 하루 $dailyQuestions번'
-            : '듀잇 AI 하루 $dailyQuestions번, 무료는 하루 ${free.dailyQuestions}번',
+            ? 'AI 콩이 하루 $dailyQuestions번'
+            : 'AI 콩이 하루 $dailyQuestions번, 무료는 하루 ${free.dailyQuestions}번',
       ),
     ];
     return stacksForText(context)

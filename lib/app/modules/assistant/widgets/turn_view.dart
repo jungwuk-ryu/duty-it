@@ -399,7 +399,7 @@ class _Answer extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: '듀잇 AI의 답',
+      label: '콩이의 답',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

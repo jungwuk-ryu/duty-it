@@ -99,7 +99,7 @@ class _OutageSheetState extends State<OutageSheet> {
         _Point(
           icon: Icons.cloud_off_rounded,
           color: colors.muted,
-          title: '새 행사와 채용 소식, 듀잇 AI는 쉬어요',
+          title: '새 행사와 채용 소식, 콩이는 쉬어요',
           note: _outage.isServer
               ? '서버가 돌아오면 다시 볼 수 있어요'
               : '인터넷이 연결되면 다시 볼 수 있어요',

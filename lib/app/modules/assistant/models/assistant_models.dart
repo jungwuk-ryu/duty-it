@@ -131,7 +131,6 @@ class AssistantStatus {
     this.code,
     this.message,
     this.retryAfterSeconds,
-    this.name = defaultName,
     this.quota,
     this.maxInputChars = defaultMaxInputChars,
     this.memoryEnabled = true,
@@ -140,14 +139,12 @@ class AssistantStatus {
     this.suggestions = const [],
   });
 
-  static const defaultName = '듀잇 AI';
   static const defaultMaxInputChars = 2000;
 
   final bool available;
   final String? code;
   final String? message;
   final int? retryAfterSeconds;
-  final String name;
   final AssistantQuota? quota;
   final int maxInputChars;
   final bool memoryEnabled;
@@ -167,13 +164,11 @@ class AssistantStatus {
 
   static AssistantStatus fromJson(Object? raw) {
     final json = asJsonMap(raw) ?? const {};
-    final name = asText(json['name'])?.trim();
     return AssistantStatus(
       available: asBool(json['available']) ?? false,
       code: asText(json['code']),
       message: asText(json['message']),
       retryAfterSeconds: asInt(json['retryAfterSeconds']),
-      name: name == null || name.isEmpty ? defaultName : name,
       quota: AssistantQuota.fromJson(json['quota']),
       maxInputChars:
           asInt(json['maxInputChars'])?.clamp(1, 20000) ?? defaultMaxInputChars,
@@ -196,7 +191,6 @@ class AssistantStatus {
     code: code,
     message: message,
     retryAfterSeconds: retryAfterSeconds,
-    name: name,
     quota: quota ?? this.quota,
     maxInputChars: maxInputChars,
     memoryEnabled: memoryEnabled,

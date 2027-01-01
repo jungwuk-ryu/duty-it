@@ -130,7 +130,7 @@ void main() {
     await open(tester);
     expect(find.text('월 2,200원 · 언제든 해지해요'), findsOneWidget);
     expect(measure(tester, '내 소품'), ('20칸', 20, 5));
-    expect(measure(tester, '듀잇 AI'), ('하루 60번', 60, 30));
+    expect(measure(tester, 'AI 콩이'), ('하루 60번', 60, 30));
     expect(findText('사진으로 만들어요. 무료는 5칸'), findsOneWidget);
     expect(findText('무료는 하루 30번'), findsOneWidget);
     expect(findText('나머지는 모두 무료예요'), findsOneWidget);

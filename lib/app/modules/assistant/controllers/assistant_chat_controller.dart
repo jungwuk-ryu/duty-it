@@ -864,7 +864,7 @@ class AssistantChatController extends GetxController
           turn,
           const TurnError(
             code: TurnError.unsupported,
-            message: '지금은 AI 비서를 쓸 수 없어요.',
+            message: '지금은 콩이에게 물어볼 수 없어요.',
             canRetry: false,
           ),
         );

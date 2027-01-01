@@ -111,7 +111,7 @@ class DutyAddSheet extends StatelessWidget {
               if (assistant != null && assistant.available.value)
                 way(
                   const AssistantFace(size: 32, motion: FaceMotion.still),
-                  '듀잇 AI에게 물어보기',
+                  'AI 콩이에게 물어보기',
                   assistant.canAskAboutDuties
                       ? '나이트가 며칠인지, 수액은 몇 방울인지'
                       : '행사, 채용, 간호 업무 무엇이든',

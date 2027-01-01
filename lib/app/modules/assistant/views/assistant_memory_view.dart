@@ -220,7 +220,7 @@ class _Intro extends StatelessWidget {
           child: Semantics(
             header: true,
             child: Text(
-              '듀잇 AI가 기억하는 것',
+              '콩이가 기억하는 것',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 24,
@@ -616,7 +616,7 @@ class _PrivacyNote extends StatelessWidget {
         children: [
           note(
             Icons.lock_outline_rounded,
-            '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 듀잇 AI도 다른 '
+            '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 콩이도 다른 '
             '사용자의 기억에는 접근할 수 없어요.',
           ),
           note(

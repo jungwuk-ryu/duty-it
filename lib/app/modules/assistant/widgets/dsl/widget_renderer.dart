@@ -1778,7 +1778,7 @@ class WidgetActions {
     return showAssistantConfirm(
       context,
       title: question,
-      message: '듀잇 AI가 대신 처리해요.',
+      message: '콩이가 대신 처리해요.',
       confirmLabel: confirm,
     );
   }

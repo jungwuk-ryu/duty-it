@@ -148,7 +148,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
     final extent = widget.extent;
     return Semantics(
       button: true,
-      label: '듀잇 AI 열기',
+      label: 'AI 콩이에게 물어보기',
       onTap: _press,
       child: ExcludeSemantics(
         child: Pressable(
@@ -306,7 +306,7 @@ class _AssistantCoachState extends State<AssistantCoach>
                   child: GestureDetector(
                     onTap: widget.onOpen,
                     child: const Text(
-                      '궁금한 건 듀잇 AI에게 물어보세요',
+                      '궁금한 건 AI 콩이에게 물어보세요',
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.4,

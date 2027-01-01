@@ -104,7 +104,7 @@ void main() {
   ) async {
     await mount(
       tester,
-      body: ChatHeader(title: '듀잇 AI', onClose: Get.back),
+      body: ChatHeader(title: '콩이', onClose: Get.back),
     );
     Future<void> watch() async {
       for (var i = 0; i < 14; i++) {

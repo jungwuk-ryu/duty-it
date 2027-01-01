@@ -75,6 +75,9 @@ class _AssistantViewState extends State<AssistantView> {
   int _motion = 0;
   bool _nearEnd = true;
 
+  /// Goes with the face, whatever the server calls it.
+  static const _name = '콩이';
+
   /// Where a question just asked comes to rest: below the header and clear
   /// of the blur that fades out under it.
   static const _revealGap = 24.0;
@@ -83,6 +86,7 @@ class _AssistantViewState extends State<AssistantView> {
   /// opened is kept clear of.
   static const _wayDownRoom = 44.0;
   double _composerHeight = ChatComposer.height;
+
   double _headerHeight = ChatHeader.extent;
   double? _bottomInset;
 
@@ -585,16 +589,16 @@ class _AssistantViewState extends State<AssistantView> {
                   if ((extent - _headerHeight).abs() < .5) return;
                   setState(() => _headerHeight = extent);
                 },
-                child: Obx(
-                  () => ChatHeader(
-                    title:
-                        _service.status.value?.name ??
-                        AssistantStatus.defaultName,
-                    subtitle: chat == null ? null : _statusLine(),
-                    onClose: _close,
-                    onMore: chat == null ? null : _openMemory,
-                  ),
-                ),
+                child: chat == null
+                    ? ChatHeader(title: _name, onClose: _close)
+                    : Obx(
+                        () => ChatHeader(
+                          title: _name,
+                          subtitle: _statusLine(),
+                          onClose: _close,
+                          onMore: _openMemory,
+                        ),
+                      ),
               ),
             ),
             Positioned(
