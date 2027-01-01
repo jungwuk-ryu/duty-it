@@ -1,19 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:duty_it/app/core/decor/day_plans.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/custom_calendar_controller.dart';
 import 'package:duty_it/app/modules/calendar/widgets/month_pages.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
-import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
 import 'package:duty_it/app/modules/decor/models/month_decor.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
-import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
-import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
+import 'package:duty_it/app/modules/duty/widgets/decorated_month.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/beside_me.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -304,43 +301,6 @@ class _MonthState extends State<_Month> {
     super.dispose();
   }
 
-  /// The weeks with the room for their tapes, [width] across.
-  DecorGrid _gridOf(double width, MonthDecor decor) {
-    final metrics = widget.metrics;
-    final weeks = <DecorWeek>[];
-    var top = 0.0;
-    for (final sunday in dutyWeeksOf(widget.month)) {
-      weeks.add((sunday: sunday, top: top, height: metrics.weekHeight));
-      top += metrics.weekHeight;
-      if (decor.hasTape(sunday)) top += DecorGrid.tapeRoom * metrics.scale;
-    }
-    return DecorGrid(
-      month: widget.month,
-      width: width,
-      weeks: weeks,
-      // On the edge of the duties.
-      foot: metrics.capsuleTop + 4 * metrics.scale,
-      scale: metrics.scale,
-      dateEnd: metrics.isWide
-          ? DutyGridMetrics.dateLeft + metrics.dateWidth
-          : null,
-    );
-  }
-
-  /// Under the names of its days, or in their place where there are none.
-  double _tapeTopOn(TapeAt at) {
-    final metrics = widget.metrics;
-    final first = at.start.weekday % 7;
-    final marks = DutyWeekMarks.of(
-      _entries.chips,
-      weekStart: DutyRoster.dayAfter(at.start, -first),
-      rows: math.max(1, metrics.lines),
-    );
-    return metrics.marksTop +
-        marks.linesOver(first, first + at.tape.days - 1) * metrics.markStep +
-        2 * metrics.scale;
-  }
-
   @override
   Widget build(BuildContext context) {
     final decor = switch (widget.decor) {
@@ -374,22 +334,13 @@ class _MonthState extends State<_Month> {
               metrics: widget.metrics,
               child: grid,
             )
-          : Stack(
-              clipBehavior: Clip.none,
-              children: [
-                grid,
-                if (decor != null)
-                  Positioned.fill(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => DecorLayer(
-                        grid: _gridOf(constraints.maxWidth, decor),
-                        poseOn: (day) =>
-                            ItemPoses.onRoster(day, _space.shownRoster),
-                        tapeTopOn: _tapeTopOn,
-                      ),
-                    ),
-                  ),
-              ],
+          : DecoratedMonth(
+              month: widget.month,
+              metrics: widget.metrics,
+              decor: decor,
+              readRoster: () => _space.shownRoster,
+              readChips: () => _entries.chips,
+              child: grid,
             ),
     );
   }
