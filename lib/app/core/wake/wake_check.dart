@@ -241,6 +241,8 @@ class WakeCheck {
       (when: '인터넷이 안 될 때', then: _rings, rings: true),
       (when: '앱을 밀어서 닫았을 때', then: _rings, rings: true),
       (when: '껐다 켰을 때', then: '잠금을 한 번 풀어 주세요', rings: true),
+      // The system says so of any app with an alarm.
+      (when: '앱을 가리거나 잠갔을 때', then: '울리지 않아요', rings: false),
     ] else ...const [
       (when: '무음·진동 모드', then: _rings, rings: true),
       (when: '방해금지', then: '알람까지 막지 않으면 $_rings', rings: true),

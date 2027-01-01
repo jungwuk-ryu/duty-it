@@ -132,6 +132,15 @@ internal class WakeNotices(private val context: Context) {
         return builder.setSmallIcon(R.mipmap.ic_notify).setShowWhen(false)
     }
 
+    /**
+     * Whether the page of an alarm may come up. Somebody may have turned down that kind of notice
+     * alone. Before the first one there is none to ask about.
+     */
+    val mayCall: Boolean
+        get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            (manager.getNotificationChannel(RINGS)?.importance ?: NotificationManager.IMPORTANCE_HIGH) >=
+            NotificationManager.IMPORTANCE_HIGH
+
     private val isUnlocked get() = context.getSystemService(UserManager::class.java).isUserUnlocked
 
     /** Before the first unlock the app cannot run, and a plain page takes the place of its own. */

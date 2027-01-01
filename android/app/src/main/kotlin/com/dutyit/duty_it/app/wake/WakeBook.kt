@@ -160,6 +160,14 @@ internal data class WakeBook(
         .filter { it.at > now }
         .sortedBy(WakeRing::at)
 
+    /**
+     * Of each alarm nobody answered the last time it was to ring by [now], as long as that is of
+     * any use. It may not have got through yet, or the phone may have been off just then.
+     */
+    fun ringsDue(now: Long): List<WakeRing> = all.filterNot(::isAnswered).mapNotNull { alarm ->
+        alarm.rings.indices.map { WakeRing(alarm, it) }.lastOrNull { it.at <= now }?.takeUnless { it.isStale(now) }
+    }
+
     /** When to look at the phone next. */
     fun checkAfter(now: Long): Long? =
         alarms.filterNot(::isAnswered).mapNotNull(WakeAlarm::checksAt).filter { it > now }.minOrNull()

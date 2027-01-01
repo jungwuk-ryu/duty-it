@@ -57,7 +57,7 @@ internal data class WakeState(
             val full = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
             return WakeState(
                 isExact = WakeClock(context).isExact,
-                notifies = notices.areNotificationsEnabled(),
+                notifies = notices.areNotificationsEnabled() && WakeNotices(context).mayCall,
                 isOverLock = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
                     notices.canUseFullScreenIntent(),
                 isLeftAlone = isLeftAlone(context),

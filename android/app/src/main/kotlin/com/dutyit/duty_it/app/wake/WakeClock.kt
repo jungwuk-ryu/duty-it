@@ -35,23 +35,37 @@ internal class WakeClock(context: Context) {
 
     /**
      * Sets what is not set yet, and takes back what is not to ring any more. With [startsOver] all
-     * of it: a restart leaves nothing, and what was set without leave to be exact is not.
+     * of it: a restart leaves nothing, and what was set without leave to be exact is not. Nor is
+     * there anything left once that leave is gone, which nobody tells the app.
+     *
+     * One that is due is left to come, however late the system is with it. After a restart it
+     * [catchesUp] with it: it rings at once.
      */
-    fun follow(now: Long = System.currentTimeMillis(), startsOver: Boolean = false) {
+    fun follow(
+        now: Long = System.currentTimeMillis(), startsOver: Boolean = false, catchesUp: Boolean = false,
+    ) {
+        val isExact = isExact
+        val isOther = !kept.contains(EXACT) || kept.getBoolean(EXACT, false) != isExact
+        if (isOther) kept.edit().putBoolean(EXACT, isExact).commit()
+        val setsAll = startsOver || isOther
+        val book = book
         val rings = book.ringsAfter(now).take(MOST_RINGS)
         val before = kept.getStringSet(SET, null).orEmpty()
-        val after = rings.associateBy(::address)
+        val due = book.ringsDue(now).associateBy(::address)
+        if (catchesUp) for ((address, ring) in due) set(address, ring)
+        val after = rings.associateBy(::address) + due
         for (address in before - after.keys) {
             find(address)?.let {
                 alarms.cancel(it)
                 it.cancel()
             }
         }
-        for ((address, ring) in after) {
-            if (startsOver || address !in before || find(address) == null) set(address, ring)
+        for ((address, ring) in after - due.keys) {
+            if (setsAll || address !in before || find(address) == null) set(address, ring)
         }
         if (before != after.keys) kept.edit().putStringSet(SET, HashSet(after.keys)).commit()
-        followCheck(now, startsOver)
+        followCheck(now, setsAll)
+        WakeJob.guard(context, isNeeded = rings.isNotEmpty())
     }
 
     /**
@@ -138,6 +152,9 @@ internal class WakeClock(context: Context) {
         const val BOOK = "book"
         const val SET = "set"
         const val CHECK = "check"
+
+        /** Whether there was leave to be exact as they were set. */
+        const val EXACT = "exact"
         const val MOST_LATE = 2 * 60 * 60_000L
 
         /** The system takes five hundred of one app. */

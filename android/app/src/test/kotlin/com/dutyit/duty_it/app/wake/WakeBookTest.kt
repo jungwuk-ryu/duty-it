@@ -31,6 +31,20 @@ class WakeBookTest {
     }
 
     @Test
+    fun knowsWhatMayStillBeOnItsWay() {
+        fun WakeBook.due(now: Long) = ringsDue(now).map { (it.at - first) / minute }
+        val book = WakeBook(alarms = listOf(alarm(), alarm("2026-12-29:WAKE", first + 24 * 60 * minute)))
+        assertTrue(book.due(first - 1).isEmpty())
+        assertEquals(listOf(0L), book.due(first))
+        // Only the last one: a phone that was off does not ring for each of them.
+        assertEquals(listOf(5L), book.due(first + 7 * minute))
+        assertEquals(listOf(12L), book.rang(alarm(), first).due(first + 21 * minute))
+        // By then they are up, or late.
+        assertTrue(book.due(first + 22 * minute).isEmpty())
+        assertTrue(book.off(alarm(), first + minute).due(first + 2 * minute).isEmpty())
+    }
+
+    @Test
     fun ringsAgainWhereItsTimeMoved() {
         val off = WakeBook(alarms = listOf(alarm())).off(alarm(), first)
         val same = off.handIn(listOf(alarm()), reports = false, now = first)

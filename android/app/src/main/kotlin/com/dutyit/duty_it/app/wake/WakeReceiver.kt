@@ -17,9 +17,11 @@ class WakeReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
+            // The second of them comes once the phone is unlocked, which may be while it rings.
+            -> WakeClock(context).follow(startsOver = true, catchesUp = WakeService.ringing == null)
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
             -> WakeClock(context).follow(startsOver = true)
-            Intent.ACTION_TIME_CHANGED -> WakeClock(context).follow()
         }
     }
 
