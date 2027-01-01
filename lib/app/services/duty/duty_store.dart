@@ -94,6 +94,7 @@ class DutyStore extends GetxService {
   static const _nameLinesKey = 'local/nameLines';
   static const _hidesInvitationKey = 'local/hidesInvitation';
   static const _hidesPhoneOfferKey = 'local/hidesPhoneOffer';
+  static const _phoneOfferDaysKey = 'local/phoneOfferDays';
   static const _guidedKey = 'local/guided';
   static const _askedStudentKey = 'local/askedStudent';
   static const _setupKey = 'local/setup';
@@ -116,7 +117,9 @@ class DutyStore extends GetxService {
     hidesInvitation.value =
         !isReadable || (_box.read<bool>(_hidesInvitationKey) ?? false);
     hidesPhoneOffer.value =
-        !isReadable || (_box.read<bool>(_hidesPhoneOfferKey) ?? false);
+        !isReadable ||
+        (_box.read<bool>(_hidesPhoneOfferKey) ?? false) ||
+        _phoneOfferDays.length >= phoneOfferLasts;
     askedStudentIn.value = _box.read<int>(_askedStudentKey) ?? 0;
     setup.value = DutySetup.fromValue(
       _box.read<Map<String, dynamic>>(_setupKey) ?? const {},
@@ -430,6 +433,22 @@ class DutyStore extends GetxService {
   void hidePhoneOffer() {
     hidesPhoneOffer.value = true;
     _keep(_hidesPhoneOfferKey, true);
+  }
+
+  /// On how many days the phone's calendar is offered to somebody who says
+  /// nothing to it. That is an answer too.
+  static const phoneOfferLasts = 3;
+
+  List<String> get _phoneOfferDays => [
+    ...?_box.read<List<dynamic>>(_phoneOfferDaysKey)?.whereType<String>(),
+  ];
+
+  /// Somebody had the offer before them on [day]. It stays for as long as the
+  /// app is open, and is gone the next time once that were enough.
+  void notePhoneOffer(DateTime day) {
+    final days = _phoneOfferDays;
+    final key = _key(day);
+    if (!days.contains(key)) _keep(_phoneOfferDaysKey, [...days, key]);
   }
 
   /// The guide through the calendar was here once.

@@ -113,6 +113,31 @@ void main() {
     expect(duty.store.box.read<bool>('local/hidesPhoneOffer'), isTrue);
   });
 
+  testWidgets('stays away once it was passed over for three days', (
+    tester,
+  ) async {
+    const key = 'local/phoneOfferDays';
+    await open(tester, const DutyCalendarView());
+    final today = duty.store.box.read<List<dynamic>>(key)!;
+    expect(today, hasLength(1));
+    // Another look on the same day is none.
+    await pumpDutyPage(tester, const SizedBox());
+    await pumpDutyPage(tester, const DutyCalendarView());
+    expect(duty.store.box.read<List<dynamic>>(key), today);
+
+    duty.store.box.writeInMemory(key, ['2026-01-02', ...today]);
+    duty.store.onInit();
+    expect(duty.store.hidesPhoneOffer.value, isFalse);
+
+    duty.store.box.writeInMemory(key, ['2026-01-01', '2026-01-02', ...today]);
+    await tester.pumpAndSettle();
+    // Not from under the finger.
+    expect(offer, findsOneWidget);
+    duty.store.onInit();
+    await tester.pumpAndSettle();
+    expect(offer, findsNothing);
+  });
+
   testWidgets('makes way for the brush', (tester) async {
     await open(tester, const DutyCalendarView());
     duty.space.startPainting();
