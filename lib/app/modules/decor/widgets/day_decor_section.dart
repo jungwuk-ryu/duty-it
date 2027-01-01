@@ -6,6 +6,8 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/make_item_cell.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
 import 'package:duty_it/app/modules/duty/widgets/check_row.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
@@ -128,6 +130,12 @@ class _Items extends StatelessWidget {
   final List<DecorIdea> ideas;
   final VoidCallback onMore;
 
+  /// What is made from here is made for this day.
+  Future<void> _make() async {
+    final item = decor.decor.own[await makeOwnItem()];
+    if (item != null && decor.itemOn(day) != item) decor.putItem(item, on: day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -150,28 +158,19 @@ class _Items extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '스티커',
-          style: TextStyle(
-            color: colors.text,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            for (final item in offered)
-              ItemCell(
-                item,
-                pose: pose,
-                isOn: item == chosen,
-                onTap: () => decor.putItem(item, on: day),
+            Expanded(
+              child: Text(
+                '스티커',
+                style: TextStyle(
+                  color: colors.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.4,
+                ),
               ),
+            ),
             TextButton.icon(
               onPressed: onMore,
               icon: const DecorIcon(DecorSign.item, size: 18),
@@ -188,6 +187,20 @@ class _Items extends StatelessWidget {
                 ),
               ),
             ),
+          ],
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (decor.offersOwnItems) MakeItemCell(onTap: _make),
+            for (final item in offered)
+              ItemCell(
+                item,
+                pose: pose,
+                isOn: item == chosen,
+                onTap: () => decor.putItem(item, on: day),
+              ),
           ],
         ),
         if (why != null)

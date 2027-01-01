@@ -125,6 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(inTray(find.text('추천')), findsOneWidget);
     expect(inTray(find.text('내 스티커')), findsNothing);
+    expect(cellOf('사진으로 내 스티커 만들기'), findsNothing);
   });
 
   testWidgets('leads to the first one, which stands on the day then', (
@@ -149,6 +150,57 @@ void main() {
     await tap(tester, find.text('스티커 만들기 화면'));
     expect(duty.decorBook.decor.value.items[day(10)], DecorItem.kong.id);
     expect(inTray(findText('저장했어요. 붙일 날을 눌러요')), findsOneWidget);
+  });
+
+  testWidgets('one can be made from any pack', (tester) async {
+    final (:duty, :ids) = await open(tester, items: ['보리']);
+    duty.decor.start(day: day(21));
+    await tester.pumpAndSettle();
+    for (final pack in [null, DecorPack.nursing, DecorPack.winter]) {
+      duty.decor.pack.value = pack;
+      await tester.pumpAndSettle();
+      // It is the first of them all.
+      final first = find.byType(TrayCell).evaluate().first.widget as TrayCell;
+      expect(first.label, '사진으로 내 스티커 만들기, 5칸 중 1칸 씀');
+      expect(inTray(find.text('만들기')), findsOneWidget);
+    }
+    duty.decor.pack.value = null;
+    await tester.pumpAndSettle();
+    await tap(tester, cellOf('사진으로 내 스티커 만들기'));
+    await tap(tester, find.text('스티커 만들기 화면'));
+    expect(duty.decorBook.decor.value.items[day(21)], ids.single);
+    expect(duty.decor.pack.value, DecorPack.own);
+  });
+
+  testWidgets('one made from the sheet of a day stands on that day', (
+    tester,
+  ) async {
+    final (:duty, :ids) = await open(
+      tester,
+      items: ['보리'],
+      size: const Size(390, 1200),
+    );
+    Finder inSheet(Finder finder) =>
+        find.descendant(of: find.byType(DutyDaySheet), matching: finder);
+    for (final of in [21, 10]) {
+      unawaited(
+        DutyDaySheet.show(
+          tester.element(find.byType(DutyCalendarView)),
+          day(of),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, inSheet(find.text('만들기')));
+      await tap(tester, find.text('스티커 만들기 화면'));
+      // Also where there was something else.
+      expect(duty.decorBook.decor.value.items[day(of)], ids.single);
+      final cells = tester.widgetList<ItemCell>(inSheet(find.byType(ItemCell)));
+      expect(cells.where((cell) => cell.isOn).single.item.name, '보리');
+      // It goes on where it was.
+      expect(duty.decor.isOn.value, isFalse);
+      Navigator.of(tester.element(find.byType(DutyDaySheet))).pop();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('shows the newest first, and what is still free', (tester) async {

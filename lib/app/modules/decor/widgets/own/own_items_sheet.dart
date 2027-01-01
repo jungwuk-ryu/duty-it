@@ -62,7 +62,7 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
 
   void _make() {
     Navigator.of(context).pop();
-    unawaited(makeOwnItem());
+    unawaited(makeItemForCalendar());
   }
 
   /// Goes back to what waits as soon as there is room for it.

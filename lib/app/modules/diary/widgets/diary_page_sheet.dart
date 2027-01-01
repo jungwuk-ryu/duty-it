@@ -4,7 +4,10 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/make_item_cell.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/paper_cell.dart';
@@ -207,6 +210,8 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             label: '스티커',
             margin: _margin,
             children: [
+              if (DecorController.current?.offersOwnItems ?? false)
+                MakeItemCell(onTap: () => unawaited(_makeItem())),
               for (final each in _items(own ?? const []))
                 ItemCell(
                   each,
@@ -310,6 +315,14 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   void _choose(String field, String? value) {
     HapticFeedback.selectionClick();
     _book.edit(_at, {field: value});
+  }
+
+  /// What is made from here stands on this page.
+  Future<void> _makeItem() async {
+    final at = _at;
+    if (await makeOwnItem() case final id?) {
+      _book.edit(at, {DiaryPage.itemField: id});
+    }
   }
 
   Widget _step(IconData icon, String label, DateTime? day) => StepButton(

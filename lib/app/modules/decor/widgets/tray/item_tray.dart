@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/decor/decor_ideas.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/make_item_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/pick_up.dart';
@@ -59,7 +60,12 @@ class ItemTray extends StatelessWidget {
       label: pack.label,
       perRow: 6,
       children: [
-        if (pack == DecorPack.own) _MakeCell(count: items.length, slots: slots),
+        // Beside the calendar it is in sight already.
+        if (pack == DecorPack.own || offersOwn && !TraySpread.of(context))
+          MakeItemCell(
+            counts: pack == DecorPack.own,
+            onTap: () => unawaited(makeItemForCalendar()),
+          ),
         for (final item in items) _pick(decor, item),
         if (pack == DecorPack.own && slots != null && slots <= _fewSlots)
           for (var i = items.length; i < slots; i++) const _FreePlace(),
@@ -80,7 +86,10 @@ class ItemTray extends StatelessWidget {
       ),
       about: pack,
       children: [
-        if (pack == null) OfferedItems(decor) else cells(pack, items),
+        if (pack == null)
+          OfferedItems(decor, leadsOn: offersOwn)
+        else
+          cells(pack, items),
         if (chosen != null)
           TrayLine(
             children: [
@@ -135,9 +144,12 @@ class ItemTray extends StatelessWidget {
 
 /// The items that go with the day, and those most use.
 class OfferedItems extends StatelessWidget {
-  const OfferedItems(this.decor, {super.key});
+  const OfferedItems(this.decor, {super.key, this.leadsOn = false});
 
   final DecorController decor;
+
+  /// Whether one can be made here as well.
+  final bool leadsOn;
 
   @override
   Widget build(BuildContext context) => Obx(
@@ -145,6 +157,8 @@ class OfferedItems extends StatelessWidget {
       label: '추천 스티커',
       perRow: 6,
       children: [
+        if (leadsOn)
+          MakeItemCell(onTap: () => unawaited(makeItemForCalendar())),
         for (final item in DecorIdeas.offered(decor.ideas.on(decor.day)))
           _pick(decor, item),
       ],
@@ -189,46 +203,6 @@ class _Heading extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Leads to a new item out of a photo.
-class _MakeCell extends StatelessWidget {
-  const _MakeCell({required this.count, required this.slots});
-
-  final int count;
-
-  /// How many there is room for; null while nobody knows.
-  final int? slots;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final slots = this.slots;
-    return TrayCell(
-      label:
-          '사진으로 내 스티커 만들기'
-          '${slots == null ? '' : ', $slots칸 중 $count칸 씀'}',
-      isOn: false,
-      onTap: () => unawaited(makeOwnItem()),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.add_rounded, size: 24, color: colors.text),
-          if (slots != null)
-            Text(
-              '$count/$slots',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                color: colors.secondaryText,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Where another item of one's own may stand.

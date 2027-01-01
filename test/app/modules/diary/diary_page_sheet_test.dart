@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/decor/decor_paper.dart';
+import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
+import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/paper_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
@@ -12,6 +14,7 @@ import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/photo_frame.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
+import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -22,6 +25,7 @@ import '../../../helpers/fake_captures.dart';
 import '../../../helpers/memory_box.dart';
 import '../../../helpers/own_pictures.dart';
 import '../../../helpers/photo_table.dart';
+import '../../../helpers/plus_line.dart';
 import '../../../helpers/shown_text.dart';
 
 void main() {
@@ -43,6 +47,7 @@ void main() {
     DiaryDay day, {
     void Function()? before,
     double textScale = 1,
+    PlusLine? plus,
   }) async {
     photos = MemoryPictures();
     finder = FakeFinder();
@@ -51,6 +56,8 @@ void main() {
         now: '2026-12-10 12:00',
         ids: day.role == DiaryRole.nurse ? 'O D D E E O N N N O O D' : '',
         diary: photos,
+        pictures: plus == null ? null : MemoryPictures(),
+        plus: plus,
       );
       picker = FakePicker(const [1, 1, 1])..file = await PhotoTable.photo();
     });
@@ -69,6 +76,19 @@ void main() {
       const Scaffold(body: DutyCalendarView()),
       size: const Size(390, 1500),
       textScale: textScale,
+      routes: [
+        GetPage<void>(
+          name: Routes.OWN_ITEM,
+          page: () => TextButton(
+            onPressed: () {
+              (Get.arguments as OwnItemVisit).made =
+                  duty.decor.decor.own.keys.firstOrNull;
+              Get.back<void>();
+            },
+            child: const Text('스티커 만들기 화면'),
+          ),
+        ),
+      ],
     );
     unawaited(
       DiaryPageSheet.show(tester.element(find.byType(DutyCalendarView)), day),
@@ -190,6 +210,33 @@ void main() {
     await tap(tester, item('콩이'));
     await tap(tester, paper(PlainPaper.grid));
     expect(duty.diary.find(at('2026-12-09')), isNull);
+  });
+
+  testWidgets('one of a photo is made from here, and stands on the page', (
+    tester,
+  ) async {
+    await open(tester, at('2026-12-09'), plus: PlusLine());
+    final make = item('사진으로 내 스티커 만들기, 5칸 중 0칸 씀');
+    // Nothing came of it.
+    await tap(tester, make);
+    await tap(tester, find.text('스티커 만들기 화면'));
+    expect(duty.diary.find(at('2026-12-09')), isNull);
+
+    late String made;
+    await tester.runAsync(() async {
+      made = await duty.decorBook.addItem(
+        ownPicture(0x402010),
+        name: '보리',
+        look: OwnLook.photo,
+      );
+    });
+    await tester.pumpAndSettle();
+    await tap(tester, item('사진으로 내 스티커 만들기, 5칸 중 1칸 씀'));
+    await tap(tester, find.text('스티커 만들기 화면'));
+    expect(duty.diary.find(at('2026-12-09'))!.item, made);
+    expect(tester.widget<TrayCell>(item('보리')).isOn, isTrue);
+    // The calendar stays as it was.
+    expect(duty.decorBook.decor.value.items, isEmpty);
   });
 
   testWidgets('frames a photo, but none of a paper', (tester) async {
