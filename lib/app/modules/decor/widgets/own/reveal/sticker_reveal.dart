@@ -216,6 +216,7 @@ class _StickerRevealState extends State<StickerReveal>
     if (scene == null ||
         id == null ||
         route == null ||
+        !route.isCurrent ||
         DuoMotion.durationOf(context) == Duration.zero) {
       return widget.onDone();
     }
@@ -256,7 +257,11 @@ class _StickerRevealState extends State<StickerReveal>
     );
     // The flight has it now.
     _scene = null;
-    route.navigator?.removeRoute(route);
+    // Gone at once. It is popped all the same: GetX goes on taking a page that
+    // was removed for the one in front, and would not open it again.
+    Navigator.of(context)
+      ..pop()
+      ..finalizeRoute(route);
   }
 
   RevealRoom _roomOf(_Scene? scene) => RevealRoom(

@@ -143,6 +143,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the page it was made on opens again after it', (tester) async {
+    await show(tester);
+    await tester.tap(find.text('붙이러 가기'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, isNot('/made'));
+    await tester.tap(find.text('만들기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(StickerReveal), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('has its cell come into sight', (tester) async {
     await show(tester, before: 900);
     await tester.tap(find.text('붙이러 가기'));
