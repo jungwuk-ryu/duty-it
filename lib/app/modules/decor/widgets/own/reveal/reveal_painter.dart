@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/beads.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/new_sticker.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_pack.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// When what happens once the pack is torn open, in seconds.
@@ -44,6 +45,7 @@ class RevealRoom {
           .withLightness(isNight ? .03 : .30)
           .withSaturation(.35)
           .toColor();
+  Color get stickerShade => shade.withValues(alpha: isNight ? .75 : .36);
 }
 
 /// Where things are on a screen of some size.
@@ -105,6 +107,7 @@ class RevealPainter extends CustomPainter {
     required this.opening,
     required this.sway,
     required this.tilt,
+    this.isLeft = false,
   }) : super(
          repaint: Listenable.merge([arrival, wait, tear, opening, sway, tilt]),
        );
@@ -127,7 +130,10 @@ class RevealPainter extends CustomPainter {
 
   /// It moves a little while it is looked at.
   final Animation<double> sway;
-  final ValueNotifier<Offset> tilt;
+  final ValueListenable<Offset> tilt;
+
+  /// Whether the sticker is on its way to somewhere else.
+  final bool isLeft;
 
   double _part((double, double) span, [Curve curve = Curves.linear]) =>
       curve.transform(
@@ -152,7 +158,7 @@ class RevealPainter extends CustomPainter {
       field: stage.field,
       light: room.light,
     );
-    if (fly > 0) _paintSticker(canvas, stage, fly);
+    if (fly > 0 && !isLeft) _paintSticker(canvas, stage, fly);
   }
 
   void _paintTable(Canvas canvas, Size size, RevealStage stage) {
@@ -384,66 +390,36 @@ class RevealPainter extends CustomPainter {
       1,
       lands,
     )!;
-    final calm = 1 - Curves.easeIn.transform(sway.value);
-    final wave = sway.value * 4 * math.pi;
-    final turnY =
-        .55 * math.sin(fly * math.pi) +
-        .16 * math.sin(wave) * calm +
-        tilt.value.dx;
-    final turnX = .07 * math.sin(wave * .5) * calm - tilt.value.dy;
-    final place = Rect.fromCenter(
-      center: Offset.zero,
-      width: stage.goal.width,
-      height: stage.goal.height,
+    final turn =
+        restingTurn(sway.value, tilt.value) +
+        Offset(0, .55 * math.sin(fly * math.pi));
+    sticker.paint(
+      canvas,
+      center: center,
+      size: stage.goal.size,
+      scale: scale,
+      turn: turn,
+      spin: -.10 * math.sin(fly * math.pi),
+      high: .35 + .65 * lands,
+      shade: room.stickerShade,
+      over: (place) => _paintShine(canvas, place, turn),
     );
+  }
 
-    // It hovers over the table, and its shadow keeps off it where it turns.
-    final high = .35 + .65 * lands;
-    canvas
-      ..save()
-      ..translate(center.dx - turnY * 26, center.dy + 20 * high + turnX * 26)
-      ..scale(scale * 1.01);
-    canvas.drawImageRect(
-      sticker.frosted,
-      Offset.zero &
-          Size(
-            sticker.frosted.width.toDouble(),
-            sticker.frosted.height.toDouble(),
-          ),
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: place.width * NewSticker.spread,
-        height: place.height * NewSticker.spread,
-      ),
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..colorFilter = ColorFilter.mode(
-          room.shade.withValues(alpha: (room.isNight ? .75 : .36)),
-          BlendMode.srcIn,
-        ),
+  /// How the sticker is turned while it hovers, around x and y.
+  static Offset restingTurn(double sway, Offset tilt) {
+    final calm = 1 - Curves.easeIn.transform(sway);
+    final wave = sway * 4 * math.pi;
+    return Offset(
+      .07 * math.sin(wave * .5) * calm - tilt.dy,
+      .16 * math.sin(wave) * calm + tilt.dx,
     );
-    canvas
-      ..restore()
-      ..save()
-      ..translate(center.dx, center.dy)
-      ..transform(
-        (Matrix4.identity()
-              ..setEntry(3, 2, .0011)
-              ..rotateX(turnX)
-              ..rotateY(turnY)
-              ..rotateZ(-.10 * math.sin(fly * math.pi))
-              ..scaleByDouble(scale, scale, scale, 1))
-            .storage,
-      );
-    _drawImage(canvas, sticker.front, place, Paint());
-    _paintShine(canvas, place, turnY, turnX);
-    canvas.restore();
   }
 
   /// Light that runs over it once, and then wherever it is tilted to.
-  void _paintShine(Canvas canvas, Rect place, double turnY, double turnX) {
+  void _paintShine(Canvas canvas, Rect place, Offset turn) {
     final sweep = _part(OpenTimes.shine, Curves.easeInOut);
-    final lean = math.sin(turnY) + .6 * math.sin(turnX);
+    final lean = math.sin(turn.dy) + .6 * math.sin(turn.dx);
     final isSweeping = sweep > 0 && sweep < 1;
     final at = isSweeping ? -.35 + 1.7 * sweep : .5 + 1.9 * lean;
     final strength = isSweeping

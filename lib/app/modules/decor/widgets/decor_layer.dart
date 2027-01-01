@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
 import 'package:duty_it/app/modules/decor/models/decor_pick.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -125,9 +126,11 @@ class _DecorLayerState extends State<DecorLayer> {
       final grid = widget.grid;
       final isOn = _decor.isOn.value;
       final stood = _stood;
+      // One that is still on its way stands nowhere yet.
+      final coming = StickerLanding.expected.value;
       final standing = {
         for (final MapEntry(key: day, value: id) in items.entries)
-          if (grid.contains(day)) day: id,
+          if (grid.contains(day) && id != coming) day: id,
       };
       _stood = standing;
       _bounces.removeWhere((at, _) => standing[at.$1] != at.$2);

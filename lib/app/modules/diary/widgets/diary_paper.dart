@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
@@ -19,6 +20,7 @@ import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/widgets/patient_notice.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// A page of the diary to write on. Each letter is kept as it is typed.
 class DiaryPaper extends StatelessWidget {
@@ -201,23 +203,29 @@ class _DiaryItemState extends State<DiaryItem> {
     final item = DiaryItem.of(widget.page);
     final pose = DiaryItem.poseOn(widget.page.at, widget.roster);
     final shape = item.shape(pose);
+    final picture = ItemBounce(
+      key: ValueKey(item.id),
+      shape: shape,
+      lands: _hasChanged,
+      child: ItemPicture(
+        item,
+        pose: pose,
+        unit: ItemPicture.unitFor(
+          shape,
+          width: widget.room.width,
+          height: widget.room.height,
+          most: widget.most,
+        ),
+      ),
+    );
     return ExcludeSemantics(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: ItemBounce(
-          key: ValueKey(item.id),
-          shape: shape,
-          lands: _hasChanged,
-          child: ItemPicture(
-            item,
-            pose: pose,
-            unit: ItemPicture.unitFor(
-              shape,
-              width: widget.room.width,
-              height: widget.room.height,
-              most: widget.most,
-            ),
-          ),
+        // One that is still on its way stands nowhere yet.
+        child: Obx(
+          () => StickerLanding.expected.value == item.id
+              ? const SizedBox.shrink()
+              : picture,
         ),
       ),
     );

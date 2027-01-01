@@ -75,6 +75,7 @@ class ItemInCell extends StatelessWidget {
     this.pose = ItemPose.day,
     required this.room,
     this.most = usualMost,
+    this.around,
   });
 
   static const usualMost = 23.0;
@@ -83,6 +84,20 @@ class ItemInCell extends StatelessWidget {
   final ItemPose pose;
   final Size room;
   final double most;
+
+  /// Puts something around its picture, and nothing of the cell.
+  final Widget Function(Widget picture)? around;
+
+  Widget _picture(DecorItem item) => ItemPicture(
+    item,
+    pose: pose,
+    unit: ItemPicture.unitFor(
+      item.shape(pose),
+      width: room.width,
+      height: room.height,
+      most: most,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => switch (item) {
@@ -94,16 +109,7 @@ class ItemInCell extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: ItemPicture(
-          item,
-          pose: pose,
-          unit: ItemPicture.unitFor(
-            item.shape(pose),
-            width: room.width,
-            height: room.height,
-            most: most,
-          ),
-        ),
+        child: around?.call(_picture(item)) ?? _picture(item),
       ),
     ),
   };

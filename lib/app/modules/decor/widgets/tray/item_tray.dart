@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/make_item_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/make_own_item.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/pick_up.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -241,6 +242,18 @@ class ItemCell extends StatelessWidget {
     label: item.name,
     isOn: isOn,
     onTap: onTap,
-    child: ItemInCell(item, pose: pose, room: room),
+    child: ItemInCell(
+      item,
+      pose: pose,
+      room: room,
+      around: switch (item) {
+        OwnItem(:final id) => (picture) => StickerLanding(
+          id: id,
+          shape: item.shape(pose),
+          child: picture,
+        ),
+        PackItem() => null,
+      },
+    ),
   );
 }

@@ -24,6 +24,7 @@ class OwnItemView extends GetView<OwnItemController> {
         MakeStep.cut => OwnCut(controller: controller),
         MakeStep.look => OwnLooks(controller: controller),
         MakeStep.made => StickerReveal(
+          id: controller.visit.made,
           picture: controller.shownLarge,
           name: controller.nameToSave,
           isHologram: controller.finish.value.shine == StickerShine.hologram,

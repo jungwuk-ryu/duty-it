@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/beads.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/new_sticker.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/reveal_painter.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_flight.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_pack.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
@@ -22,9 +23,13 @@ class StickerReveal extends StatefulWidget {
     required this.name,
     required this.isHologram,
     required this.onDone,
+    this.id,
     this.pack,
   });
 
+  /// The item it is from now on. With one, the sticker goes to its cell on the
+  /// page before, and this page goes without [onDone].
+  final String? id;
   final ui.Image picture;
   final String name;
   final bool isHologram;
@@ -204,11 +209,66 @@ class _StickerRevealState extends State<StickerReveal>
   void _settle() =>
       _tilt.value = _letGo * (1 - Curves.elasticOut.transform(_release.value));
 
+  // ---------- Off to its cell ----------
+
+  void _leave() {
+    final (scene, id, route) = (_scene, widget.id, ModalRoute.of(context));
+    if (scene == null ||
+        id == null ||
+        route == null ||
+        DuoMotion.durationOf(context) == Duration.zero) {
+      return widget.onDone();
+    }
+    final room = _roomOf(scene);
+    final stage = RevealStage(
+      context.size!,
+      pack: scene.pack,
+      sticker: scene.sticker,
+    );
+    StickerFlight.start(
+      context,
+      id: id,
+      sticker: scene.sticker,
+      from: stage.goal,
+      turn: RevealPainter.restingTurn(_sway.value, _tilt.value),
+      shade: room.stickerShade,
+      table: CustomPaint(
+        painter: RevealPainter(
+          sticker: scene.sticker,
+          pack: scene.pack,
+          beads: scene.beads,
+          room: room,
+          isHologram: widget.isHologram,
+          arrival: kAlwaysCompleteAnimation,
+          wait: kAlwaysDismissedAnimation,
+          tear: kAlwaysCompleteAnimation,
+          opening: kAlwaysCompleteAnimation,
+          sway: kAlwaysCompleteAnimation,
+          tilt: const AlwaysStoppedAnimation(Offset.zero),
+          isLeft: true,
+        ),
+      ),
+      words: Material(
+        type: MaterialType.transparency,
+        child: _Words(name: widget.name, ink: room.ink, onDone: () {}),
+      ),
+      onGone: () => _forget(scene),
+    );
+    // The flight has it now.
+    _scene = null;
+    route.navigator?.removeRoute(route);
+  }
+
+  RevealRoom _roomOf(_Scene? scene) => RevealRoom(
+    hue: scene?.sticker.hue,
+    isNight: Theme.of(context).brightness == Brightness.dark,
+  );
+
   @override
   Widget build(BuildContext context) {
     final scene = _scene;
-    final isNight = Theme.of(context).brightness == Brightness.dark;
-    final room = RevealRoom(hue: scene?.sticker.hue, isNight: isNight);
+    final room = _roomOf(scene);
+    final isNight = room.isNight;
     const from = OpenTimes.words;
     final shown = CurvedAnimation(
       parent: _opening,
@@ -263,11 +323,7 @@ class _StickerRevealState extends State<StickerReveal>
                     ),
                   ),
                 ),
-                child: _Words(
-                  name: widget.name,
-                  ink: room.ink,
-                  onDone: widget.onDone,
-                ),
+                child: _Words(name: widget.name, ink: room.ink, onDone: _leave),
               ),
             ],
           ),

@@ -4,7 +4,10 @@ import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
+import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
@@ -201,6 +204,27 @@ void main() {
       Navigator.of(tester.element(find.byType(DutyDaySheet))).pop();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('stands on the day once it has come to its cell', (tester) async {
+    final (:duty, :ids) = await open(tester, items: ['보리']);
+    final onDay = find.descendant(
+      of: find.byType(DecorLayer),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is ItemPicture && widget.item.id == ids.single,
+      ),
+    );
+    addTearDown(() => StickerLanding.expected.value = null);
+    StickerLanding.expected.value = ids.single;
+    duty.decor.start(day: day(21));
+    duty.decor.takeOwnItem(ids.single);
+    await tester.pumpAndSettle();
+    expect(duty.decorBook.decor.value.items[day(21)], ids.single);
+    expect(shelf(tester), ['보리']);
+    expect(onDay, findsNothing);
+    StickerLanding.expected.value = null;
+    await tester.pumpAndSettle();
+    expect(onDay, findsOneWidget);
   });
 
   testWidgets('shows the newest first, and what is still free', (tester) async {
