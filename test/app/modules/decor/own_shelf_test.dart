@@ -83,7 +83,7 @@ void main() {
           page: () => Scaffold(
             body: TextButton(
               onPressed: () {
-                (Get.arguments as OwnItemVisit).made = ids.first;
+                (Get.arguments as OwnItemVisit).made = ids.last;
                 Get.back<void>();
               },
               child: const Text('스티커 만들기 화면'),
@@ -175,11 +175,7 @@ void main() {
   testWidgets('one made from the sheet of a day stands on that day', (
     tester,
   ) async {
-    final (:duty, :ids) = await open(
-      tester,
-      items: ['보리'],
-      size: const Size(390, 1200),
-    );
+    final (:duty, :ids) = await open(tester, size: const Size(390, 1200));
     Finder inSheet(Finder finder) =>
         find.descendant(of: find.byType(DutyDaySheet), matching: finder);
     for (final of in [21, 10]) {
@@ -191,11 +187,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tap(tester, inSheet(find.text('만들기')));
+      // It is not among the others before the page is open.
+      await tester.runAsync(
+        () async => ids.addAll(await make(duty, ['보리 $of'])),
+      );
       await tap(tester, find.text('스티커 만들기 화면'));
       // Also where there was something else.
-      expect(duty.decorBook.decor.value.items[day(of)], ids.single);
+      expect(duty.decorBook.decor.value.items[day(of)], ids.last);
       final cells = tester.widgetList<ItemCell>(inSheet(find.byType(ItemCell)));
-      expect(cells.where((cell) => cell.isOn).single.item.name, '보리');
+      expect(cells.where((cell) => cell.isOn).single.item.name, '보리 $of');
       // It goes on where it was.
       expect(duty.decor.isOn.value, isFalse);
       Navigator.of(tester.element(find.byType(DutyDaySheet))).pop();

@@ -132,7 +132,8 @@ class _Items extends StatelessWidget {
 
   /// What is made from here is made for this day.
   Future<void> _make() async {
-    final item = decor.decor.own[await makeOwnItem()];
+    final id = await makeOwnItem();
+    final item = decor.decor.own[id];
     if (item != null && decor.itemOn(day) != item) decor.putItem(item, on: day);
   }
 
