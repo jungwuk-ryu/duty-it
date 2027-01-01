@@ -22,13 +22,21 @@ List<DateTime> likelyMonths(
   final CaptureTitle(:year, :month, :likeness) = title;
   final current = now.year * 12 + now.month - 1;
   final scores = <DateTime, double>{};
-  for (var index = current + 12; index >= current - 60; index--) {
+  final earliest = current - 60;
+  final named = year == null || month == null ? null : year * 12 + month - 1;
+  for (final index in [
+    for (var index = current + 12; index >= earliest; index--) index,
+    // Whoever has an older one has it with its name on it.
+    if (named != null && named < earliest) named,
+  ]) {
     final first = DateTime.utc(index ~/ 12, index % 12 + 1);
     final isNamed = first.year == year && title.names(first.month);
     if (index > current + 6 && !isNamed) continue;
     final own = fit(first, isNamed: isNamed);
     if (own == null) continue;
-    var score = own - (index - current - usual).abs() * .12;
+    final away = (index - current - usual).abs();
+    // However long ago it was, its own name counts for more.
+    var score = own - (isNamed ? math.min(away, 24) : away) * .12;
     if (index > current + 2) score -= 1.5;
     if (year != null) score += year == first.year ? 6 : -2;
     if (month != null) score += month == first.month ? 5 : -1.5;

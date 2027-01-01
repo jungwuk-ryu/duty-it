@@ -241,6 +241,15 @@ void main() {
     expect(table.rows, hasLength(12));
   });
 
+  test('believes the year over a roster, however long ago', () async {
+    // It began on the same day of the week as this January.
+    final table = (await read(
+      DrawnRoster(2021, 1, ward(31), title: '2021년 1월 근무표'),
+    ))!;
+    expect(table.isMonthWritten, isTrue);
+    expect(table.months.first, DateTime.utc(2021));
+  });
+
   test('finds no roster where there is none', () async {
     for (final picture in [
       await drawSomethingElse(),
