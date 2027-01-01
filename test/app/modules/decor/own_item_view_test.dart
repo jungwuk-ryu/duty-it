@@ -10,6 +10,7 @@ import 'package:duty_it/app/modules/decor/views/own_item_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_items_sheet.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_photo.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_places.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/reveal_painter.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_box.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -180,6 +181,17 @@ void main() {
 
   bool isLeft() => find.byType(OwnItemView).evaluate().isEmpty;
 
+  /// The new sticker is shown before it goes on the calendar.
+  Future<void> takeIt(WidgetTester tester) async {
+    final scene = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is RevealPainter,
+    );
+    await work(tester, () => scene.evaluate().isNotEmpty);
+    expect(find.text('스티커 완성!'), findsOneWidget);
+    await tap(tester, find.text('붙이러 가기'));
+    expect(isLeft(), isTrue);
+  }
+
   testWidgets('makes an item of what is tapped on a photo', (tester) async {
     await open(tester, items: 2);
     expect(findText('내 물건을 달력에 붙여요'), findsOneWidget);
@@ -206,7 +218,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '  우리 보리 ');
     await tester.pumpAndSettle();
     await tester.tap(find.text('내 스티커에 저장 · 3/5칸'));
-    await work(tester, isLeft);
+    await takeIt(tester);
 
     final item = duty.decorBook.decor.value.own[visit.made]!;
     expect((item.name, item.look), ('우리 보리', OwnLook.pixel));
@@ -250,7 +262,7 @@ void main() {
     // Saved right after another tap it is what was tapped last.
     await tester.tap(find.text('반짝이'));
     await tester.tap(find.text('내 스티커에 저장 · 1/5칸'));
-    await work(tester, isLeft);
+    await takeIt(tester);
     expect(own.finish.value.shine, StickerShine.glitter);
     final workshop = const ItemWorkshop();
     final wanted = await tester.runAsync(() async {
@@ -329,7 +341,7 @@ void main() {
     // No name is made up for it.
     expect(own.name.text, isEmpty);
     await tester.tap(find.text('내 스티커에 저장 · 1/5칸'));
-    await work(tester, isLeft);
+    await takeIt(tester);
     expect(duty.decorBook.decor.value.own[visit.made]!.name, '내 스티커');
   });
 
@@ -446,7 +458,7 @@ void main() {
     duty.signInFor(plus);
     Get.back<void>();
     await tester.pump();
-    await work(tester, isLeft);
+    await takeIt(tester);
     expect(duty.decorBook.decor.value.own[visit.made]!.name, '컵');
   });
 
@@ -485,7 +497,7 @@ void main() {
 
     await tap(tester, find.byTooltip('스티커 2 지우기'));
     await tester.tap(find.text('지우고 저장'));
-    await work(tester, isLeft);
+    await takeIt(tester);
     final names = [
       for (final item in duty.decorBook.decor.value.own.values) item.name,
     ];
@@ -513,7 +525,7 @@ void main() {
 
     await tap(tester, find.text('듀잇 플러스로 20칸 쓰기'));
     await tester.tap(find.text('월 2,200원으로 시작하기'));
-    await work(tester, isLeft);
+    await takeIt(tester);
     final names = [
       for (final item in duty.decorBook.decor.value.own.values) item.name,
     ];
@@ -555,7 +567,7 @@ void main() {
     expect(findText('하나를 지우면 바로 ‘컵’을 저장해요'), findsOneWidget);
     await tap(tester, find.byTooltip('스티커 3 지우기'));
     await tester.tap(find.text('지우고 저장'));
-    await work(tester, isLeft);
+    await takeIt(tester);
     expect(
       [for (final item in duty.decorBook.decor.value.own.values) item.name],
       ['스티커 1', '스티커 4', '스티커 5', '스티커 6', '컵'],
@@ -575,7 +587,7 @@ void main() {
     expect(duty.decorBook.decor.value.own, isEmpty);
     pictures.isFull = false;
     await tester.tap(find.text('내 스티커에 저장 · 1/5칸'));
-    await work(tester, isLeft);
+    await takeIt(tester);
     expect(duty.decorBook.decor.value.own, hasLength(1));
   });
 

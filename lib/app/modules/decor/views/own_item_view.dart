@@ -1,7 +1,9 @@
+import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/modules/decor/controllers/own_item_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_cut.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_looks.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/own_photo.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_reveal.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepped_page.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -21,6 +23,12 @@ class OwnItemView extends GetView<OwnItemController> {
         MakeStep.photo => OwnPhoto(controller: controller),
         MakeStep.cut => OwnCut(controller: controller),
         MakeStep.look => OwnLooks(controller: controller),
+        MakeStep.made => StickerReveal(
+          picture: controller.ready!.picture.day,
+          name: controller.nameToSave,
+          isHologram: controller.finish.value.shine == StickerShine.hologram,
+          onDone: controller.leaveStep,
+        ),
       },
     );
   });

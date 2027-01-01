@@ -31,6 +31,9 @@ enum MakeStep {
 
   /// What it is made to look like.
   look,
+
+  /// It is kept, and shown to whoever made it.
+  made,
 }
 
 /// An item that is not kept yet.
@@ -58,7 +61,10 @@ class OwnItemController extends GetxController with PictureAsking {
   final step = MakeStep.photo.obs;
 
   /// Whether going back leaves the page.
-  bool get isFirstStep => step.value == MakeStep.photo;
+  bool get isFirstStep => switch (step.value) {
+    MakeStep.photo || MakeStep.made => true,
+    _ => false,
+  };
 
   @override
   void onInit() {
@@ -79,7 +85,7 @@ class OwnItemController extends GetxController with PictureAsking {
   /// nothing left to go back to.
   bool back() {
     switch (step.value) {
-      case MakeStep.photo:
+      case MakeStep.photo || MakeStep.made:
         return false;
       case MakeStep.cut when canUndo:
         undo();
@@ -492,7 +498,7 @@ class OwnItemController extends GetxController with PictureAsking {
     null => false,
   };
 
-  /// Keeps the item and leaves with it. Whether there is an account and a free
+  /// Keeps the item and shows it. Whether there is an account and a free
   /// place for it is looked at before.
   Future<void> save() async {
     if (this.ready == null || isSaving.value) return;
@@ -520,8 +526,7 @@ class OwnItemController extends GetxController with PictureAsking {
       return;
     }
     if (isClosed) return;
-    HapticFeedback.mediumImpact();
-    AppUtils.back();
+    step.value = MakeStep.made;
   }
 
   /// Knows what the account that signed in just now has room for.
