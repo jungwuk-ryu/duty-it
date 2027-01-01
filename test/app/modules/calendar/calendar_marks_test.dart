@@ -51,7 +51,7 @@ void main() {
         jobs: [
           JobPosting(
             id: 1,
-            companyName: '이음병원',
+            companyName: '이음',
             title: '신규 간호사 모집',
             expiresAt: DateTime(month.year, 3, 11, 18),
           ),
@@ -89,7 +89,7 @@ void main() {
     Color? fill(String label, {int at = 0}) =>
         markOf(tester, label, at: at).color;
     expect(fill('세미나'), colors.hueFill(CalendarHue.green));
-    expect(fill('이음병원'), colors.hueFill(CalendarHue.blue));
+    expect(fill('이음'), colors.hueFill(CalendarHue.blue));
     expect(fill('실습'), colors.hueFill(CalendarHue.gray));
     // What closes is filled, what opens is only drawn around.
     expect(fill('공모전', at: 1), colors.hueFill(CalendarHue.red));
@@ -117,7 +117,7 @@ void main() {
       of: find.byType(CalendarFilterBar),
       matching: find.bySemanticsLabel(name),
     );
-    for (final (name, mark) in [('모집', '공모전'), ('행사', '세미나'), ('채용', '이음병원')]) {
+    for (final (name, mark) in [('모집', '공모전'), ('행사', '세미나'), ('채용', '이음')]) {
       expect(inWeeks(find.text(mark)), findsWidgets);
       final button = toggle(name);
       expect(tester.getSize(button).height, greaterThanOrEqualTo(44));

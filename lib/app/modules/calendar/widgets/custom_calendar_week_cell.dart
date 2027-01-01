@@ -6,6 +6,7 @@ import 'package:duty_it/app/modules/calendar/models/calendar_week_layout.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.dart';
 import 'package:duty_it/app/modules/decor/models/month_decor.dart';
+import 'package:duty_it/app/modules/duty/models/duty_week_marks.dart';
 import 'package:flutter/widgets.dart';
 
 /// The sizes of the month grid, which grow with the text.
@@ -264,16 +265,44 @@ class _Mark extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Center(
-            child: Text(
-              chip.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _style.copyWith(color: color),
-            ),
-          ),
+          child: Center(child: _name(chip, _style.copyWith(color: color))),
         ),
       ),
+    );
+  }
+
+  /// As the calendar with a roster has it: the part of a name that says most,
+  /// where there is no room for all. A count or a step of an application
+  /// leads its name and stays.
+  Widget _name(CalendarChip chip, TextStyle style) {
+    Text text(String name) => Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (chip.count > 1 || chip.type == CalendarEntryType.application) {
+      return text(chip.label);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final full = DefaultTextStyle.of(context).style.merge(style);
+        final scaler = MediaQuery.textScalerOf(context);
+        bool fits(String name) {
+          final painter = TextPainter(
+            text: TextSpan(text: name, style: full),
+            textScaler: scaler,
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width <= constraints.maxWidth;
+        }
+
+        return text(shortenToFit(chip.label, fits));
+      },
     );
   }
 }

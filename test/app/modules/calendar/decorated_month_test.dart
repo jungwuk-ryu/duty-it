@@ -223,7 +223,7 @@ void main() {
       // The weeks are no lower for it.
       expect(tester.getSize(week(20)).height, before);
       expect(
-        find.descendant(of: week(6), matching: find.textContaining('성인')),
+        find.descendant(of: week(6), matching: find.textContaining('시험')),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

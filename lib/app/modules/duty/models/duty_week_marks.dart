@@ -121,7 +121,8 @@ class DutyWeekMarks {
 /// What may stand for [text] where that is too long, the best first. The word
 /// that matters comes last in Korean, so words leave from the front (대학 동기
 /// 송년회 → 송년회), once what ends many titles without saying anything is gone
-/// (3기 신입회원 모집 → 신입회원). The last of them is one word.
+/// (3기 신입회원 모집 → 신입회원), and the year, which the calendar tells. The
+/// last of them is one word.
 Iterable<String> shorterNames(String text) sync* {
   final whole = text.trim();
   yield whole;
@@ -134,6 +135,9 @@ Iterable<String> shorterNames(String text) sync* {
   final words = name.split(RegExp(r'\s+'));
   while (words.length > 1 && _filler.hasMatch(words.last)) {
     words.removeLast();
+  }
+  while (words.length > 1 && _year.hasMatch(words.first)) {
+    words.removeAt(0);
   }
   bool saysEnough(String rest) => rest.runes.length > 1;
   for (var i = 0; i < words.length; i++) {
@@ -167,4 +171,8 @@ final _brackets = RegExp(r'[\[(<【][^\])>】]*[\])>】]');
 final _dash = RegExp(r'\s[-–—|/:]\s');
 
 /// Says nothing on its own: 모집공고, 참가 신청, 2026, 제3회.
-final _filler = RegExp(r'^(제?\d+\S{0,2}|(모집|참가|신청|접수|개최|채용|공고|안내|알림)+)$');
+final _filler = RegExp(
+  r'^(제?\d+\S{0,2}|(모집|참가자?|신청|접수|개최|채용|선발|추가|마지막|공고|공지|안내|알림|일정)+)$',
+);
+
+final _year = RegExp(r'^20\d\d(년도?|학년도)?$');

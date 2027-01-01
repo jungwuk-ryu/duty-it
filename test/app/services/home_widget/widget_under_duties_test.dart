@@ -100,6 +100,10 @@ void main() {
         '3기 신입회원',
         '신입회원',
       ]);
+      // The year is on the calendar, and how to apply on the page.
+      expect(EntriesUnderDuties.namesOf('[학회] 2027년 통계특강 선발 공지').skip(1), [
+        '통계특강',
+      ]);
     });
 
     test('have no name longer than a week', () {
