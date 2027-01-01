@@ -74,6 +74,9 @@ class _Main extends GetxController implements MainViewController {
 /// Has an event that has closed and two postings, of which one tells its
 /// shifts.
 class _Api extends ApiClient {
+  /// The server cannot be reached.
+  bool isDown = false;
+
   @override
   void onInit() {}
 
@@ -92,18 +95,21 @@ class _Api extends ApiClient {
     DateTime? eventDateTo,
     DateTime? recruitmentDateFrom,
     DateTime? recruitmentDateTo,
-  }) async => RequestSuccess(
-    EventsResponse(
-      events: finished || withoutClosed
-          ? const []
-          : const [Event(id: 1, title: '간호 리더십 세미나', isBookmarked: true)],
-      pageInfo: const EventsPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: 5,
+  }) async {
+    if (isDown) return RequestFail(null);
+    return RequestSuccess(
+      EventsResponse(
+        events: finished || withoutClosed
+            ? const []
+            : const [Event(id: 1, title: '간호 리더십 세미나', isBookmarked: true)],
+        pageInfo: const EventsPageInfo(
+          hasNext: false,
+          nextCursor: null,
+          pageSize: 5,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Future<RequestResult<JobPostingsResponse>> getJobPostings({
@@ -117,30 +123,33 @@ class _Api extends ApiClient {
     int? companyId,
     NearbyOrigin? origin,
     int? radiusKm,
-  }) async => RequestSuccess(
-    JobPostingsResponse(
-      jobs: [
-        for (final (id, name, hours) in const [
-          (1, '별빛병원', '09:00~18:00, 주 5일 근무'),
-          (2, '숲속의원', ''),
-        ])
-          if (workRegions.isEmpty || workRegions.contains(WorkRegion.seoul))
-            JobPosting(
-              id: id,
-              companyName: name,
-              title: '외래 간호사',
-              workdayWorkhrCont: hours,
-              workRegion: WorkRegion.seoul,
-              isBookmarked: true,
-            ),
-      ],
-      pageInfo: CursorPageInfo(
-        hasNext: false,
-        nextCursor: null,
-        pageSize: size,
+  }) async {
+    if (isDown) return RequestFail(null);
+    return RequestSuccess(
+      JobPostingsResponse(
+        jobs: [
+          for (final (id, name, hours) in const [
+            (1, '별빛병원', '09:00~18:00, 주 5일 근무'),
+            (2, '숲속의원', ''),
+          ])
+            if (workRegions.isEmpty || workRegions.contains(WorkRegion.seoul))
+              JobPosting(
+                id: id,
+                companyName: name,
+                title: '외래 간호사',
+                workdayWorkhrCont: hours,
+                workRegion: WorkRegion.seoul,
+                isBookmarked: true,
+              ),
+        ],
+        pageInfo: CursorPageInfo(
+          hasNext: false,
+          nextCursor: null,
+          pageSize: size,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Future<RequestResult<VolunteerProgramPage>> getVolunteerBookmarks({
@@ -173,11 +182,12 @@ void main() {
   late SearchFilterService events;
   late JobFilterService jobs;
   late BookmarkViewController bookmarks;
+  late _Api server;
 
   setUp(() {
     Get.reset();
     Get.testMode = true;
-    final api = Get.put<ApiClient>(_Api());
+    final api = Get.put<ApiClient>(server = _Api());
     Get.put<AuthService>(_Auth());
     Get.put<AppSettingsService>(FakeAppSettings());
     events = Get.put<SearchFilterService>(_EventFilters());
@@ -204,7 +214,10 @@ void main() {
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          // As in main.dart: the snack bars sit above the navigator.
+          child: Overlay(
+            initialEntries: [OverlayEntry(builder: (_) => child!)],
+          ),
         ),
         home: const Scaffold(body: BookmarkView()),
       ),
@@ -309,6 +322,27 @@ void main() {
     expect(jobs.filter, const JobFilter());
     expect(findText('별빛병원'), findsOneWidget);
   });
+
+  for (final (tab, title, found) in const [
+    (BookmarkContentTab.event, '북마크한 행사를 불러오지 못했어요', '간호 리더십 세미나'),
+    (BookmarkContentTab.job, '북마크한 채용공고를 불러오지 못했어요', '별빛병원'),
+  ]) {
+    testWidgets('says that ${tab.name}s could not be loaded', (tester) async {
+      server.isDown = true;
+      await show(tester, tab);
+      // A debug build tells of each attempt in a snack bar, one by one.
+      while (Get.isSnackbarOpen) {
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      }
+      expect(findText(title), findsOneWidget);
+      server.isDown = false;
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(findText(title), findsNothing);
+      expect(findText(found), findsOneWidget);
+    });
+  }
 
   testWidgets('has room on a small phone with the largest text', (
     tester,

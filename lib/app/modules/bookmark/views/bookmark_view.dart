@@ -103,8 +103,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
               const _NewPageProgressIndicator(),
           noItemsFoundIndicatorBuilder: (_) =>
               _NoBookmarkItems(tab: controller.selectedTab),
-          firstPageErrorIndicatorBuilder: (_) => _RetryButton(
-            onTap: () => controller.fetchNextEventPage(clearPage: true),
+          firstPageErrorIndicatorBuilder: (_) => _LoadError(
+            title: '북마크한 행사를 불러오지 못했어요',
+            onRetry: () => controller.fetchNextEventPage(clearPage: true),
           ),
           newPageErrorIndicatorBuilder: (_) =>
               _RetryButton(onTap: controller.fetchNextEventPage),
@@ -128,8 +129,9 @@ class BookmarkView extends GetView<BookmarkViewController> {
         noMoreItemsIndicatorBuilder: (_) => Obx(
           () => JobListEndNote(filter: Get.find<JobFilterService>().filter),
         ),
-        firstPageErrorIndicatorBuilder: (_) => _RetryButton(
-          onTap: () => controller.fetchNextJobPage(clearPage: true),
+        firstPageErrorIndicatorBuilder: (_) => _LoadError(
+          title: '북마크한 채용공고를 불러오지 못했어요',
+          onRetry: () => controller.fetchNextJobPage(clearPage: true),
         ),
         newPageErrorIndicatorBuilder: (_) =>
             _RetryButton(onTap: controller.fetchNextJobPage),
@@ -154,6 +156,24 @@ class _NewPageProgressIndicator extends StatelessWidget {
   }
 }
 
+/// Stands where a whole list should be that could not be loaded.
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.title, required this.onRetry});
+
+  final String title;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => EmptyStateMessage(
+    icon: Icons.wifi_off_rounded,
+    title: title,
+    message: '연결 상태를 확인하고 다시 시도해 주세요.',
+    actionLabel: '다시 시도',
+    onAction: onRetry,
+  );
+}
+
+/// Loads the rest of a list whose next page could not be loaded.
 class _RetryButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -219,12 +239,9 @@ class _CompanyList extends GetView<BookmarkViewController> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           );
         } else if (controller.hasCompanyError.value) {
-          child = EmptyStateMessage(
-            icon: Icons.wifi_off_rounded,
+          child = _LoadError(
             title: '북마크한 병원을 불러오지 못했어요',
-            message: '연결 상태를 확인하고 다시 시도해 주세요.',
-            actionLabel: '다시 시도',
-            onAction: controller.fetchCompanies,
+            onRetry: controller.fetchCompanies,
           );
         } else if (query.isNotEmpty) {
           child = EmptyStateMessage(
@@ -276,12 +293,9 @@ class _VolunteerList extends GetView<BookmarkViewController> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           );
         } else if (controller.hasVolunteerError.value) {
-          child = EmptyStateMessage(
-            icon: Icons.wifi_off_rounded,
+          child = _LoadError(
             title: '북마크한 봉사를 불러오지 못했어요',
-            message: '연결 상태를 확인하고 다시 시도해 주세요.',
-            actionLabel: '다시 시도',
-            onAction: controller.fetchVolunteerBookmarks,
+            onRetry: controller.fetchVolunteerBookmarks,
           );
         } else if (query.isNotEmpty) {
           child = EmptyStateMessage(
