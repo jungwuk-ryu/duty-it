@@ -236,7 +236,7 @@ class _Answer extends StatelessWidget {
       children.add(child);
     }
 
-    // Busy before anything shows: the orb leads the answer.
+    // Busy before anything shows: its face leads the answer.
     children.add(
       _Swap(
         child: activity != null && !visible

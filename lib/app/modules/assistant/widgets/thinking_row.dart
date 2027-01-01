@@ -1,9 +1,9 @@
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:flutter/material.dart';
 
-/// What the assistant is busy with: the working orb and a line of text that
+/// What the assistant is busy with: its face at work and a line of text that
 /// shimmers, each new line rising in place of the last.
 class ThinkingRow extends StatelessWidget {
   const ThinkingRow({super.key, required this.text});
@@ -22,19 +22,8 @@ class ThinkingRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 28),
           child: Row(
             children: [
-              // Room for the ring that turns just outside the orb, so that
-              // the row's reveal does not cut it.
-              const SizedBox.square(
-                dimension: 28,
-                child: Center(
-                  child: AssistantOrb(
-                    size: 18,
-                    motion: OrbMotion.thinking,
-                    breath: 1.12,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
+              const AssistantFace(size: 28, motion: FaceMotion.thinking),
+              const SizedBox(width: 8),
               Flexible(
                 child: RisingSwitcher(
                   child: _Shimmer(

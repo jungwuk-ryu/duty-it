@@ -6,7 +6,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_composer.dart';
@@ -1000,14 +1000,8 @@ class _OlderStatus extends StatelessWidget {
       HistoryState.loading => const Padding(
         key: ValueKey('loading'),
         padding: EdgeInsets.only(bottom: 20),
-        // Room for the ring turning just outside the orb.
         child: Center(
-          child: SizedBox.square(
-            dimension: 32,
-            child: Center(
-              child: AssistantOrb(size: 22, motion: OrbMotion.thinking),
-            ),
-          ),
+          child: AssistantFace(size: 32, motion: FaceMotion.thinking),
         ),
       ),
       HistoryState.failed => Padding(
@@ -1078,7 +1072,7 @@ class _HistoryLoadingState extends State<_HistoryLoading> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AssistantOrb(size: 36, motion: OrbMotion.thinking),
+              const AssistantFace(size: 52, motion: FaceMotion.thinking),
               const SizedBox(height: 14),
               Text(
                 '대화를 불러오고 있어요',

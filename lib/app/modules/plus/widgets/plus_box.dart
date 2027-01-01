@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/plus/plus_now.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/services/plus/plus_service.dart';
@@ -33,7 +33,7 @@ class PlusBox extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
         ),
         child: MarkedLine(
-          mark: const AssistantOrb(size: 28, motion: OrbMotion.still),
+          mark: const AssistantFace(size: 28, motion: FaceMotion.still),
           title: isThere
               ? '듀잇 플러스'
               : '소품 ${now.plan.itemSlots}칸, AI 하루 ${now.plan.dailyQuestions}번',

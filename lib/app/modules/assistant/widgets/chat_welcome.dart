@@ -1,7 +1,7 @@
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:flutter/material.dart';
@@ -102,18 +102,8 @@ class ChatWelcome extends StatelessWidget {
           child: Column(
             children: [
               if (notice != null) ...[notice!, const SizedBox(height: 20)],
-              // The mark's own box leaves room for the orb's halo.
-              SizedBox(
-                width: 88,
-                height: 84,
-                child: OverflowBox(
-                  alignment: Alignment.topLeft,
-                  maxWidth: 104,
-                  maxHeight: 100,
-                  child: AssistantMark(animate: animate),
-                ),
-              ),
-              const SizedBox(height: 24),
+              AssistantGreeter(animate: animate),
+              const SizedBox(height: 20),
               arrive(
                 0,
                 Semantics(

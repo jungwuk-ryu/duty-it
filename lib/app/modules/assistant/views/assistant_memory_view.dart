@@ -7,7 +7,7 @@ import 'package:duty_it/app/modules/assistant/controllers/assistant_memory_contr
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_confirm.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/chat_chrome.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_cards.dart';
@@ -200,7 +200,7 @@ class _AssistantMemoryViewState extends State<AssistantMemoryView> {
   }
 }
 
-/// The assistant's orb, and what this page is for.
+/// The assistant's face, and what this page is for.
 class _Intro extends StatelessWidget {
   const _Intro();
 
@@ -212,7 +212,7 @@ class _Intro extends StatelessWidget {
         const SizedBox(
           width: 72,
           height: 72,
-          child: Center(child: _RestingOrb()),
+          child: Center(child: _RestingFace()),
         ),
         const SizedBox(height: 14),
         Arrive(
@@ -256,16 +256,16 @@ class _Intro extends StatelessWidget {
   }
 }
 
-/// The orb breathes for a few seconds after the page opens, then rests,
+/// The face moves for a few seconds after the page opens, then rests,
 /// so the page draws nothing while it is read.
-class _RestingOrb extends StatefulWidget {
-  const _RestingOrb();
+class _RestingFace extends StatefulWidget {
+  const _RestingFace();
 
   @override
-  State<_RestingOrb> createState() => _RestingOrbState();
+  State<_RestingFace> createState() => _RestingFaceState();
 }
 
-class _RestingOrbState extends State<_RestingOrb> {
+class _RestingFaceState extends State<_RestingFace> {
   bool _moving = true;
   Timer? _rest;
 
@@ -286,7 +286,7 @@ class _RestingOrbState extends State<_RestingOrb> {
   @override
   Widget build(BuildContext context) => TickerMode(
     enabled: _moving,
-    child: AssistantOrb(size: 56, halo: _moving, breath: 1.06),
+    child: AssistantFace(size: 64, halo: _moving),
   );
 }
 

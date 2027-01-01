@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/assistant/controllers/assistant_chat_controller.dart';
 import 'package:duty_it/app/modules/assistant/controllers/chat_turn.dart';
 import 'package:duty_it/app/modules/assistant/models/assistant_models.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/turn_view.dart';
+import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/plus/plus_now.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
@@ -564,7 +566,7 @@ class _SnoozeCardState extends State<SnoozeCard> {
       ),
       child: Column(
         children: [
-          const SnoozingOrb(),
+          const AssistantAsleep(),
           const SizedBox(height: 14),
           Semantics(
             liveRegion: true,
@@ -610,15 +612,15 @@ class _SnoozeCardState extends State<SnoozeCard> {
   }
 }
 
-/// A sleepy orb, breathing slowly as z's drift up from it.
-class SnoozingOrb extends StatefulWidget {
-  const SnoozingOrb({super.key});
+/// 콩이 under its blanket, breathing slowly as z's drift up from it.
+class AssistantAsleep extends StatefulWidget {
+  const AssistantAsleep({super.key});
 
   @override
-  State<SnoozingOrb> createState() => _SnoozingOrbState();
+  State<AssistantAsleep> createState() => _AssistantAsleepState();
 }
 
-class _SnoozingOrbState extends State<SnoozingOrb>
+class _AssistantAsleepState extends State<AssistantAsleep>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock = AnimationController(
     vsync: this,
@@ -645,13 +647,13 @@ class _SnoozingOrbState extends State<SnoozingOrb>
   Widget build(BuildContext context) {
     final colors = AssistantColors.of(context);
     const zs = [
-      (48.0, 4.0, 13.0, 0.0),
-      (56.0, -4.0, 11.0, 1.1),
-      (44.0, -8.0, 10.0, 2.2),
+      (52.0, 4.0, 13.0, 0.0),
+      (60.0, -4.0, 11.0, 1.1),
+      (48.0, -8.0, 10.0, 2.2),
     ];
     return ExcludeSemantics(
       child: SizedBox(
-        width: 64,
+        width: 120,
         height: 64,
         child: AnimatedBuilder(
           animation: _clock,
@@ -661,49 +663,19 @@ class _SnoozingOrbState extends State<SnoozingOrb>
             return Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Transform.translate(
-                      offset: Offset(0, 2 * breath),
-                      child: Transform(
-                        alignment: Alignment.bottomCenter,
-                        transform: Matrix4.diagonal3Values(
-                          1 + .04 * breath,
-                          1 - .03 * breath,
-                          1,
-                        ),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              center: const Alignment(-.28, -.4),
-                              radius: .95,
-                              colors: colors.dark
-                                  ? const [
-                                      Color(0xFF6B5B59),
-                                      Color(0xFF574745),
-                                      Color(0xFF473836),
-                                      Color(0xFF3B2D2B),
-                                    ]
-                                  : const [
-                                      Color(0xFFFFFFFF),
-                                      Color(0xFFF6ECEB),
-                                      Color(0xFFEBD6D3),
-                                      Color(0xFFDDBDB9),
-                                    ],
-                              stops: const [0, .4, .75, 1],
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x2E784C4C),
-                                blurRadius: 20,
-                                offset: Offset(0, 8),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Transform(
+                    alignment: Alignment.bottomCenter,
+                    transform: Matrix4.diagonal3Values(
+                      1 + .015 * breath,
+                      1 - .035 * breath,
+                      1,
+                    ),
+                    child: const ItemPicture(
+                      DecorItem.kong,
+                      pose: ItemPose.sleep,
+                      unit: 50,
                     ),
                   ),
                 ),

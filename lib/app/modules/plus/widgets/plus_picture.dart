@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:flutter/material.dart';
@@ -77,7 +77,7 @@ class PlusPicture extends StatelessWidget {
                       child: _Bubble(says, isNight: isNight),
                     ),
                   ),
-                  const AssistantOrb(size: 66),
+                  const AssistantFace(size: 66),
                 ],
               ),
             ),

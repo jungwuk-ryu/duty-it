@@ -4,7 +4,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
@@ -110,7 +110,7 @@ class DutyAddSheet extends StatelessWidget {
             children: [
               if (assistant != null && assistant.available.value)
                 way(
-                  const AssistantOrb(size: 32, motion: OrbMotion.still),
+                  const AssistantFace(size: 32, motion: FaceMotion.still),
                   '듀잇 AI에게 물어보기',
                   assistant.canAskAboutDuties
                       ? '나이트가 며칠인지, 수액은 몇 방울인지'

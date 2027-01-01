@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/modules/assistant/widgets/arrive.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/assistant/widgets/assistant_style.dart';
 import 'package:duty_it/app/modules/assistant/widgets/pressable.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
@@ -56,7 +56,7 @@ class AssistantEntrySlot extends StatelessWidget {
   }
 }
 
-/// A glass button with the assistant's orb breathing in it.
+/// A glass button with the assistant looking out of it.
 class AssistantEntryButton extends StatefulWidget {
   const AssistantEntryButton({
     super.key,
@@ -92,7 +92,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
     curve: const Interval(0, .6, curve: Curves.easeOut),
   );
 
-  // The orb moves for a while after it shows and when it is looked at
+  // The face moves for a while after it shows and when it is looked at
   // again, then rests where it is, drawing nothing more.
   Timer? _rest;
   bool _moving = true;
@@ -161,7 +161,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // The orb sits over the glass rather than in it, so that
+                  // The face sits over the glass rather than in it, so that
                   // its motion does not redraw the glass.
                   // The same glass as the tab bar it sits beside.
                   GlassFadeTransition(
@@ -176,7 +176,10 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
                     opacity: _opacity,
                     child: TickerMode(
                       enabled: _moving || widget.calling,
-                      child: AssistantOrb(size: 34, halo: widget.calling),
+                      child: AssistantFace(
+                        size: extent * .74,
+                        halo: widget.calling,
+                      ),
                     ),
                   ),
                 ],

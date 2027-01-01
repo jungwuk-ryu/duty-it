@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/plus/plus_now.dart';
 import 'package:duty_it/app/modules/plus/widgets/plus_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
@@ -27,7 +27,7 @@ class PlusGroup extends StatelessWidget {
         child: SettingsGroup(
           children: [
             SettingsTile(
-              mark: const AssistantOrb(size: 32, motion: OrbMotion.still),
+              mark: const AssistantFace(size: 32, motion: FaceMotion.still),
               title: '듀잇 플러스',
               subtitle: now.line,
               trailing: const SettingsChevron(),

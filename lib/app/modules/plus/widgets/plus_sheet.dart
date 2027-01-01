@@ -10,7 +10,7 @@ import 'package:duty_it/app/core/plus/plus.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
-import 'package:duty_it/app/modules/assistant/widgets/assistant_orb.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
@@ -289,7 +289,7 @@ class _PlusSheetState extends State<PlusSheet> {
             : '내 소품 $itemSlots칸, 무료는 ${free.itemSlots}칸',
       ),
       PlusMeasure(
-        mark: const AssistantOrb(size: 16, motion: OrbMotion.still),
+        mark: const AssistantFace(size: 16, motion: FaceMotion.still),
         label: asked == null ? '듀잇 AI' : '오늘 듀잇 AI',
         number: asked == null ? '하루 $dailyQuestions' : '$asked',
         unit: asked == null ? '번' : ' / $dailyQuestions번',
