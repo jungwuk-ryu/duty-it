@@ -143,9 +143,12 @@ void main() {
   bool isOn(WidgetTester tester) => tester
       .widget<AppToggleButton>(inCard(find.byType(AppToggleButton)))
       .checked;
-  Object? pins() =>
-      (jsonDecode(File('${directory.path}/settings.json').readAsStringSync())
-          as Map)['pinsDuty'];
+  // Null until it is written, which takes longer on a busy machine.
+  Object? pins() {
+    final file = File('${directory.path}/settings.json');
+    if (!file.existsSync()) return null;
+    return (jsonDecode(file.readAsStringSync()) as Map)['pinsDuty'];
+  }
 
   testWidgets('the next duty is kept there from the switch on', (tester) async {
     await open(tester);
