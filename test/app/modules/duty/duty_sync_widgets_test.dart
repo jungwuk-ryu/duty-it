@@ -460,14 +460,21 @@ void main() {
         child: SignedInDevices(clock: () => DateTime.utc(2026, 12, 8, 3)),
       ),
     );
-    SignedInDevice device(int id, String name, String openedAt) =>
-        SignedInDevice(
-          id: id,
-          name: name,
-          isTablet: false,
-          isCurrent: id == 1,
-          openedAt: dutyTime(openedAt),
-        );
+    SignedInDevice device(
+      int id,
+      String name,
+      String openedAt, {
+      String? signedInAt,
+      String? appVersion,
+    }) => SignedInDevice(
+      id: id,
+      name: name,
+      isTablet: false,
+      isCurrent: id == 1,
+      openedAt: dutyTime(openedAt),
+      signedInAt: signedInAt == null ? null : dutyTime(signedInAt),
+      appVersion: appVersion,
+    );
 
     testWidgets('are listed with when they were last opened', (tester) async {
       await open();
@@ -475,19 +482,69 @@ void main() {
         device(5, '작년 폰', '2025-11-03 10:00'),
         device(4, '오래된 폰', '2026-11-03 10:00'),
         device(1, '내 폰', '2026-12-08 08:00'),
-        device(3, '남의 폰', '2026-12-05 08:00'),
+        device(3, '남의 폰', '2026-12-07 23:08'),
         device(2, '집 폰', '2026-12-08 01:00'),
+        device(6, '옆 폰', '2026-12-08 11:48'),
+        device(7, '방금 폰', '2026-12-08 11:57'),
       ];
       await pump(tester);
       for (final text in [
         '이 기기 · 지금 쓰고 있어요',
-        '오늘 열었어요',
-        '3일 전에 열었어요',
-        '11월 3일에 열었어요',
-        '2025년 11월 3일에 열었어요',
+        '방금 열었어요',
+        '12분 전에 열었어요',
+        '오늘 01:00에 열었어요',
+        '어제 23:08에 열었어요',
+        '11월 3일 10:00에 열었어요',
+        '2025년 11월 3일 10:00에 열었어요',
       ]) {
         expect(findText(text), findsOneWidget, reason: text);
       }
+    });
+
+    testWidgets('tell since when they are signed in, where that is known', (
+      tester,
+    ) async {
+      await open();
+      api.devices = [
+        device(
+          1,
+          '내 폰',
+          '2026-12-08 08:00',
+          signedInAt: '2026-12-01 09:00',
+          appVersion: '1.8.0',
+        ),
+        device(2, '집 폰', '2026-12-08 01:00', signedInAt: '2025-11-03 10:00'),
+        device(3, '옛 폰', '2026-12-08 02:00', appVersion: '1.7.0'),
+      ];
+      await pump(tester);
+      for (final text in [
+        '이 기기 · 지금 쓰고 있어요\n12월 1일에 로그인 · 버전 1.8.0',
+        '오늘 01:00에 열었어요\n2025년 11월 3일에 로그인',
+        '오늘 02:00에 열었어요\n버전 1.7.0',
+      ]) {
+        expect(findText(text), findsOneWidget, reason: text);
+      }
+    });
+
+    test('are read as the server tells them', () {
+      final told = {
+        'id': 12,
+        'name': 'iPhone 16',
+        'platform': 'IPHONE',
+        'openedAt': '2026-12-26T08:10:00',
+        'current': false,
+        'diaryOpen': false,
+      };
+      final before = SignedInDevice.fromJson(told);
+      expect(before.openedAt, dutyTime('2026-12-26 08:10'));
+      expect(before.signedInAt, isNull);
+      final now = SignedInDevice.fromJson({
+        ...told,
+        'signedInAt': '2026-12-01T09:00:00',
+        'appVersion': '1.8.0',
+      });
+      expect(now.signedInAt, dutyTime('2026-12-01 09:00'));
+      expect(now.appVersion, '1.8.0');
     });
 
     testWidgets('are signed out one by one, once asked', (tester) async {

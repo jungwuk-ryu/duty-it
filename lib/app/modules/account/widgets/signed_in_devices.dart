@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
@@ -94,29 +95,47 @@ class _SignedInDevicesState extends State<SignedInDevices> {
     if (await widget.onLockDiary!(device) && mounted) await _load();
   }
 
-  static String _opened(DateTime openedAt, DateTime today) {
-    final days = today.difference(AppUtils.calendarDay(openedAt)).inDays;
-    if (days <= 0) return '오늘 열었어요';
-    if (days == 1) return '어제 열었어요';
-    if (days < 7) return '$days일 전에 열었어요';
-    final date = '${openedAt.month}월 ${openedAt.day}일';
-    return openedAt.year == today.year
-        ? '$date에 열었어요'
-        : '${openedAt.year}년 $date에 열었어요';
+  static String _opened(DateTime openedAt, DateTime now) {
+    final minutes = now.difference(openedAt).inMinutes;
+    // The server notes an opening once in five minutes.
+    if (minutes < 5) return '방금 열었어요';
+    if (minutes < 60) return '$minutes분 전에 열었어요';
+    final today = AppUtils.calendarDay(now);
+    final day = switch (today
+        .difference(AppUtils.calendarDay(openedAt))
+        .inDays) {
+      0 => '오늘',
+      1 => '어제',
+      _ => _date(openedAt, today),
+    };
+    return '$day ${DutyWords.clockOf(openedAt)}에 열었어요';
   }
+
+  static String _date(DateTime at, DateTime today) => at.year == today.year
+      ? '${at.month}월 ${at.day}일'
+      : '${at.year}년 ${at.month}월 ${at.day}일';
 
   @override
   Widget build(BuildContext context) {
     final devices = _devices;
-    final today = kstToday(now: widget.clock());
+    final now = widget.clock().toUtc().seoulWallTime;
     final isOfDiary = widget.onLockDiary != null;
-    String describe(SignedInDevice device) => switch (device) {
+    String use(SignedInDevice device) => switch (device) {
       SignedInDevice(isCurrent: true) when isOfDiary => '이 기기 · 일지가 열려 있어요',
       SignedInDevice(isCurrent: true) => '이 기기 · 지금 쓰고 있어요',
       SignedInDevice(:final hasDiaryOpen) when isOfDiary =>
         hasDiaryOpen ? '일지가 열려 있어요' : '비밀번호를 넣으면 열려요',
-      SignedInDevice(:final openedAt) => _opened(openedAt, today),
+      SignedInDevice(:final openedAt) => _opened(openedAt, now),
     };
+    String describe(SignedInDevice device) => [
+      use(device),
+      if (!isOfDiary)
+        [
+          if (device.signedInAt case final at?)
+            '${_date(at, AppUtils.calendarDay(now))}에 로그인',
+          if (device.appVersion case final version?) '버전 $version',
+        ].join(' · '),
+    ].where((line) => line.isNotEmpty).join('\n');
     Widget? action(SignedInDevice device) => switch (device) {
       SignedInDevice(isCurrent: true) => null,
       SignedInDevice(hasDiaryOpen: false) when isOfDiary => null,

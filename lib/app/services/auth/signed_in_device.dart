@@ -6,6 +6,8 @@ class SignedInDevice {
     required this.isTablet,
     required this.isCurrent,
     required this.openedAt,
+    this.signedInAt,
+    this.appVersion,
     this.hasDiaryOpen = false,
   });
 
@@ -15,6 +17,11 @@ class SignedInDevice {
     isTablet: const {'IPAD', 'ANDROID_TABLET'}.contains(json['platform']),
     isCurrent: json['current'] == true,
     openedAt: DateTime.parse('${json['openedAt']}Z'),
+    signedInAt: switch (json['signedInAt']) {
+      final String at => DateTime.tryParse('${at}Z'),
+      _ => null,
+    },
+    appVersion: json['appVersion'] as String?,
     hasDiaryOpen: json['diaryOpen'] == true,
   );
 
@@ -27,6 +34,11 @@ class SignedInDevice {
 
   /// When someone last opened the app there, on Korea's clocks.
   final DateTime openedAt;
+
+  /// When someone signed in there, on Korea's clocks. The app signs in again by
+  /// itself later on, which does not count.
+  final DateTime? signedInAt;
+  final String? appVersion;
 
   /// Whether the locked diary of the account can be read there.
   final bool hasDiaryOpen;
