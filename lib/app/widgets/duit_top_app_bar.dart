@@ -117,6 +117,8 @@ class DuitTopAppBar extends StatelessWidget {
     button: true,
     child: Tooltip(
       message: label,
+      // An iPhone would read the name twice.
+      excludeFromSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: onTap,

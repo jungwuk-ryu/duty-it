@@ -298,6 +298,26 @@ void main() {
       expect(phone.calls, contains(('settings', 'exact')));
     }, platform: TargetPlatform.iOS);
 
+    for (final (isAllowed, title) in const [
+      (false, '지금은 알람이 울리지 않아요'),
+      (null, '알람을 아직 허용하지 않았어요'),
+    ]) {
+      sheet('look off while they may not ring, allowed: $isAllowed', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          WakeSheet.show,
+          told: {..._fine, 'isAllowed': isAllowed},
+        );
+        expect(inCard(title), findsOneWidget);
+        expect(findTextContaining('알람 꺼짐'), findsOneWidget);
+        expect(find.byType(AppToggleButton), findsNothing);
+        expect(find.text('데이 알람'), findsNothing);
+        expect(find.text('알람 점검'), findsOneWidget);
+      }, platform: TargetPlatform.iOS);
+    }
+
     sheet('have nothing to ring for without a duty', (tester) async {
       await open(tester, WakeSheet.show, ids: 'D D O O O O O O');
       expect(find.text('앞으로 들어온 근무가 없어요'), findsOneWidget);

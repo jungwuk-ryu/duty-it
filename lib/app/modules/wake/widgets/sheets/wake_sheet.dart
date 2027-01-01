@@ -112,8 +112,9 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       final settings = _store.wake.value;
       final roster = _store.roster.value;
       final hasAlarms = standing != WakeStanding.timesOnly || ringer != null;
-      // Nothing may look switched on while this phone stays silent.
-      final rings = hasAlarms && standing != WakeStanding.off;
+      final isWanted = hasAlarms && standing != WakeStanding.off;
+      // Nothing may look switched on while nothing is to be heard.
+      final rings = isWanted && !_isSilent(ringer);
       final alarm = _shown(now, _keeper.plan.value);
       return ConditionSheet(
         title: hasAlarms ? '근무별 알람' : '근무별 기상 시각',
@@ -141,7 +142,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
               _turnOnButton,
             ],
           ],
-          if (rings) ...[
+          if (isWanted) ...[
             const SizedBox(height: 14),
             ..._links(settings, standing, ringer),
           ],
@@ -193,6 +194,10 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
     return shown;
   }
 
+  /// Whether the phone that is asked to ring has no leave to.
+  bool _isSilent(AccountPhone? ringer) =>
+      ringer?.isSilent ?? _keeper.trouble?.isSilent ?? false;
+
   /// Where [ringer] rings, it is that phone's alarm, changed from here.
   Widget _card(
     WakeAlarm alarm,
@@ -204,7 +209,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
     final isPlanned = plan.alarms.any((it) => it.key == alarm.key);
     final rings = isPlanned && !alarm.isSkipped;
     final trouble = _keeper.trouble;
-    final isSilent = ringer?.isSilent ?? trouble?.isSilent ?? false;
+    final isSilent = _isSilent(ringer);
     final isTimeOnly = standing == WakeStanding.timesOnly && ringer == null;
     final isTaken =
         ringer == null || _isTaken(alarm.key, rings ? alarm.ringsAt : null);
@@ -224,7 +229,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       now: now,
       heading: isTimeOnly
           ? '다음 기상'
-          : standing == WakeStanding.off
+          : standing == WakeStanding.off || isSilent
           ? '알람 꺼짐'
           : plan.after(now)?.key == alarm.key
           ? '다음 알람'
