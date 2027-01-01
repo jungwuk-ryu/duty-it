@@ -49,70 +49,36 @@ class DutyCard extends StatelessWidget {
     required this.title,
     required this.child,
     this.note,
-    this.badge,
-    this.isBadgeGood = false,
     this.margin = const EdgeInsets.fromLTRB(16, 12, 16, 0),
   });
 
   final EdgeInsets margin;
   final String title;
   final String? note;
-
-  /// Something about to run out, or done with [isBadgeGood].
-  final String? badge;
-  final bool isBadgeGood;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final duty = DutyColors.of(context);
     return DutyCardFrame(
       margin: margin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  // Only large text needs another line.
-                  stacksForText(context) ? AppUtils.keepWords(title) : title,
-                  semanticsLabel: title,
-                  style: TextStyle(
-                    color: colors.text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.3,
-                    height: 1.4,
-                  ),
-                ),
+          Semantics(
+            header: true,
+            child: Text(
+              // Only large text needs another line.
+              stacksForText(context) ? AppUtils.keepWords(title) : title,
+              semanticsLabel: title,
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.3,
+                height: 1.4,
               ),
-              if (badge case final badge?)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isBadgeGood ? duty.okSurface : colors.accentSurface,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    badge,
-                    style: TextStyle(
-                      color: isBadgeGood ? duty.ok : colors.accent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
           if (note case final note?) ...[
             const SizedBox(height: 2),
@@ -128,6 +94,36 @@ class DutyCard extends StatelessWidget {
           const SizedBox(height: 14),
           child,
         ],
+      ),
+    );
+  }
+}
+
+/// Something about to run out, or done with [isGood], in a word.
+class DutyBadge extends StatelessWidget {
+  const DutyBadge(this.text, {super.key, this.isGood = false});
+
+  final String text;
+  final bool isGood;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final duty = DutyColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: isGood ? duty.okSurface : colors.accentSurface,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: isGood ? duty.ok : colors.accent,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          height: 1.3,
+        ),
       ),
     );
   }

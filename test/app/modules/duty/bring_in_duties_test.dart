@@ -168,10 +168,10 @@ void main() {
       await open(tester, const DutyCalendarView(), ids: _december);
       // Days off can still be asked for on the 8th.
       expect(find.text('쉬고 싶은 날 고르기'), findsOneWidget);
-      expect(find.text('근무표가 나왔어요'), findsNothing);
+      expect(find.text('근무표 사진으로 1월 채우기'), findsNothing);
       duty.store.setWishDeadline(DateTime.utc(2027), DateTime.utc(2026, 12, 7));
       await tester.pumpAndSettle();
-      await expectOffered(tester, find.text('근무표가 나왔어요'));
+      await expectOffered(tester, find.text('근무표 사진으로 1월 채우기'));
       expect(find.text('사진 고르기'), findsOneWidget);
     });
 

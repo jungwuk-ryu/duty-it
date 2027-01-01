@@ -16,8 +16,18 @@ import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+/// Takes up the brush on [month], which may not be the one on screen.
+void _paint(DateTime month) {
+  final calendar = Get.find<CalendarViewController>();
+  if (!DateUtils.isSameMonth(calendar.currentDate, month)) {
+    calendar.showDay(month);
+  }
+  Get.find<DutySpaceController>().startPainting();
+}
 
 /// For somebody who starts out: brings the roster in from where it is now.
 class FirstRosterCard extends StatelessWidget {
@@ -74,7 +84,7 @@ class EmptyMonthCard extends StatelessWidget {
       note: '근무표 사진에서 내 줄만 누르면 한 달이 채워져요',
       child: MonthFillers(
         isAhead: isAhead,
-        onPaint: Get.find<DutySpaceController>().startPainting,
+        onPaint: () => _paint(month),
         // Days are asked for before the month is announced.
         onWish: isAhead
             ? () => unawaited(WishSheet.show(context, first))
@@ -148,53 +158,95 @@ class NextMonthCard extends StatelessWidget {
       ];
       final deadline = store.wishDeadlines[month];
       final left = deadline?.difference(AppUtils.calendarDay(now)).inDays;
-      void edit() => unawaited(WishSheet.show(context, month));
-      return DutyCard(
-        title: '${month.month}월 희망 오프',
-        badge: left == null || left < 0
-            ? null
-            : left == 0
-            ? '오늘 마감'
-            : 'D-$left',
-        note: deadline == null
-            ? '쉬고 싶은 날을 표시해 두면 근무표가 나왔을 때 견줘 드려요'
-            : left! < 0
-            ? '신청 마감일이 지났어요. 근무표가 나오면 견줘 드려요'
-            : '${DutyWords.dateWithWeekday(deadline)}까지 신청해요',
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final day in wishes) _WishChip(day),
-            DutyCardButton(
-              icon: Icons.favorite_border_rounded,
-              label: wishes.isEmpty ? '쉬고 싶은 날 고르기' : '고치기',
-              onTap: edit,
-            ),
-            // Wards announce the next month once nobody can ask any more, or
-            // in the second half of this one.
-            if (left == null ? now.day >= 15 : left < 0)
+      // Wards announce the next month in the second half of this one, or once
+      // nobody can ask for days any more.
+      final isDue = now.day >= 15 || (left != null && left < 0);
+      return RecordSection(
+        title: '${month.month}월 근무표',
+        aside: '입력 전',
+        children: [
+          _Line(
+            badge: switch (left) {
+              null => null,
+              0 => const DutyBadge('오늘 마감'),
+              < 0 => null,
+              _ => DutyBadge('D-$left'),
+            },
+            switch (left) {
+              null => '희망 오프를 표시해 두면 근무표가 나왔을 때 견줘 드려요',
+              < 0 when wishes.isEmpty => '희망 오프 신청이 끝났어요',
+              < 0 => '희망 오프 신청이 끝났어요. 근무표가 나오면 견줘 드려요',
+              _ => '희망 오프 신청 마감 · ${DutyWords.dateWithWeekday(deadline!)}',
+            },
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final day in wishes) _WishChip(day),
               DutyCardButton(
-                icon: Icons.document_scanner_outlined,
-                label: '근무표가 나왔어요',
-                onTap: () =>
-                    unawaited(bringInDuties(source: ImportSource.photo)),
+                icon: Icons.favorite_border_rounded,
+                label: wishes.isEmpty ? '쉬고 싶은 날 고르기' : '고치기',
+                onTap: () => unawaited(WishSheet.show(context, month)),
               ),
+            ],
+          ),
+          if (isDue) ...[
+            const SizedBox(height: 14),
+            AppNormalButton(
+              text: '근무표 사진으로 ${month.month}월 채우기',
+              onTap: () => unawaited(bringInDuties(source: ImportSource.photo)),
+            ),
           ],
-        ),
+        ],
       );
     });
   }
+}
+
+/// What a card begins with: how things stand, after a [badge] if there is one.
+class _Line extends StatelessWidget {
+  const _Line(this.text, {this.badge});
+
+  final String text;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      ?badge,
+      Text(
+        AppUtils.keepWords(text),
+        semanticsLabel: text,
+        style: TextStyle(
+          color: context.colors.secondaryText,
+          fontSize: 14,
+          height: 1.5,
+        ),
+      ),
+    ],
+  );
 }
 
 /// The month after this one once something of it is entered: what it holds, how
 /// many of the days asked for came through, and where it leaves too little time
 /// to recover.
 class MonthAheadCard extends StatelessWidget {
-  const MonthAheadCard({super.key, required this.month});
+  const MonthAheadCard({
+    super.key,
+    required this.month,
+    this.isOnScreen = false,
+  });
 
   final DateTime month;
+
+  /// Whether the calendar above shows it.
+  final bool isOnScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -204,63 +256,64 @@ class MonthAheadCard extends StatelessWidget {
       final summary = DutyMonthSummary.of(roster, month);
       final left = summary.days - summary.knownDays;
       final facts = [?_wishes(roster), ?_shortRests(roster)];
-      return DutyCard(
+      final buttons = [
+        if (left > 0)
+          DutyCardButton(
+            icon: Icons.brush_rounded,
+            label: '이어서 채우기',
+            onTap: () => _paint(month),
+          )
+        else if (!isOnScreen)
+          DutyCardButton(
+            icon: Icons.calendar_month_rounded,
+            label: '${month.month}월 보기',
+            onTap: () => Get.find<CalendarViewController>().showDay(month),
+          ),
+        // A training is known long before the rest is announced.
+        if (!summary.isStarted)
+          DutyCardButton(
+            icon: Icons.favorite_border_rounded,
+            label: '희망 오프',
+            onTap: () => unawaited(WishSheet.show(context, month)),
+          ),
+      ];
+      return RecordSection(
         title: '${month.month}월 근무표',
-        badge: left == 0 ? '다 채웠어요' : null,
-        isBadgeGood: true,
-        note: left == 0
-            ? '근무 ${summary.workDays}일 · 쉬는 날 ${summary.restDays}일'
-            : '${summary.days}일 중 ${summary.knownDays}일을 채웠어요',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              spacing: 14,
-              runSpacing: 8,
-              children: [
-                for (final type in _typesOf(roster, summary))
-                  _TypeCount(type, summary.countOf(type)),
-              ],
+        aside: left == 0
+            ? '다음 달 준비 끝'
+            : '${summary.days}일 중 ${summary.knownDays}일 입력',
+        children: [
+          if (left == 0) ...[
+            _Line(
+              '근무 ${summary.workDays}일 · 쉬는 날 ${summary.restDays}일',
+              badge: const DutyBadge('입력 완료', isGood: true),
             ),
-            if (facts.isNotEmpty) const SizedBox(height: 6),
-            for (final (index, fact) in facts.indexed)
-              RecordFact(
-                icon: fact.icon,
-                tone: fact.tone,
-                label: fact.label,
-                value: fact.value,
-                isLast: index == facts.length - 1,
-              ),
-            SizedBox(height: facts.isEmpty ? 14 : 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                DutyCardButton(
-                  icon: left == 0
-                      ? Icons.calendar_month_rounded
-                      : Icons.brush_rounded,
-                  label: left == 0 ? '${month.month}월 보기' : '이어서 채우기',
-                  onTap: () => _open(isFilled: left == 0),
-                ),
-                // A training is known long before the rest is announced.
-                if (!summary.isStarted)
-                  DutyCardButton(
-                    icon: Icons.favorite_border_rounded,
-                    label: '희망 오프',
-                    onTap: () => unawaited(WishSheet.show(context, month)),
-                  ),
-              ],
-            ),
+            const SizedBox(height: 12),
           ],
-        ),
+          Wrap(
+            spacing: 14,
+            runSpacing: 8,
+            children: [
+              for (final type in _typesOf(roster, summary))
+                _TypeCount(type, summary.countOf(type)),
+            ],
+          ),
+          if (facts.isNotEmpty) const SizedBox(height: 6),
+          for (final (index, fact) in facts.indexed)
+            RecordFact(
+              icon: fact.icon,
+              tone: fact.tone,
+              label: fact.label,
+              value: fact.value,
+              isLast: index == facts.length - 1,
+            ),
+          if (buttons.isNotEmpty) ...[
+            SizedBox(height: facts.isEmpty ? 14 : 6),
+            Wrap(spacing: 8, runSpacing: 8, children: buttons),
+          ],
+        ],
       );
     });
-  }
-
-  void _open({required bool isFilled}) {
-    Get.find<CalendarViewController>().showDay(month);
-    if (!isFilled) Get.find<DutySpaceController>().startPainting();
   }
 
   static List<DutyType> _typesOf(DutyRoster roster, DutyMonthSummary summary) =>

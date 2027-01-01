@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
 import '../../../helpers/friend_space.dart';
 import '../../../helpers/shown_text.dart';
@@ -131,10 +132,16 @@ void main() {
   testWidgets('asks for my own duties where there are none to come', (
     tester,
   ) async {
-    final space = await FriendSpace.open(now: '2027-01-02 12:00');
+    final space = await FriendSpace.open(now: '2026-12-28 12:00');
     await show(tester, space);
     expect(within(find.text('내 근무표 넣기')), findsOneWidget);
     expect(within(find.text('2주 겹쳐보기')), findsNothing);
+
+    // The month on screen asks for them itself.
+    space.duty.calendar.showDay(dutyDate('2027-01-10'));
+    await tester.pumpAndSettle();
+    expect(find.text('1월 근무표가 아직 없어요'), findsOneWidget);
+    expect(within(find.byType(Text)), findsNothing);
     await closeFriends(tester);
   });
 

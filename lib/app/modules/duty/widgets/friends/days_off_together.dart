@@ -23,21 +23,31 @@ import 'package:get/get.dart';
 
 /// The next days friends and I have all of off, under the calendar.
 class DaysOffTogether extends StatelessWidget {
-  const DaysOffTogether({super.key, required this.now, required this.roster});
+  const DaysOffTogether({
+    super.key,
+    required this.now,
+    required this.roster,
+    this.asksForMine = true,
+  });
 
   /// Korea's wall clock.
   final DateTime now;
   final DutyRoster roster;
 
+  /// Whether to ask for my own duties where there are none to come.
+  final bool asksForMine;
+
   /// So many of the days get a row. The page about friends has them all.
   static const _most = 2;
 
   @override
-  Widget build(BuildContext context) => Obx(() {
-    final service = FriendService.current;
-    if (service == null || !service.isOffered.value) {
-      return const SizedBox.shrink();
-    }
+  Widget build(BuildContext context) => switch (FriendService.current) {
+    final service? => Obx(() => _build(context, service)),
+    null => const SizedBox.shrink(),
+  };
+
+  Widget _build(BuildContext context, FriendService service) {
+    if (!service.isOffered.value) return const SizedBox.shrink();
     final book = service.book.value;
     if (!service.isSignedIn.value || book.friends.isEmpty) {
       // Whether there are any is not known yet, or they are about to be asked
@@ -58,6 +68,7 @@ class DaysOffTogether extends StatelessWidget {
 
     final together = Together(now: now, roster: roster, rosters: book.rosters);
     if (!together.knowsMine) {
+      if (!asksForMine) return const SizedBox.shrink();
       return _section([
         RecordLink(
           icon: Icons.calendar_month_rounded,
@@ -71,7 +82,7 @@ class DaysOffTogether extends StatelessWidget {
       _days(context, together, service.withDays),
       onMore: () => unawaited(seeTogether(scope: FriendScope.everyone)),
     );
-  });
+  }
 
   static Widget _section(List<Widget> children, {VoidCallback? onMore}) =>
       RecordSection(

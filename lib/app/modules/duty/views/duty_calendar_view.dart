@@ -558,7 +558,15 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       return [FirstRosterCard(key: _firstRosterKey)];
     }
     final month = _calendar.currentDate;
+    final current = DateTime.utc(now.year, now.month);
     final next = DateTime.utc(now.year, now.month + 1);
+    final isCurrentIn = roster.hasMonth(current);
+    // This month comes before the next, whichever is looked at.
+    final empty = !roster.hasMonth(month)
+        ? month
+        : isCurrentIn
+        ? null
+        : current;
     return [
       if (roster.hasMonth(month)) ClashCard(month: month),
       if (!_store.setup.value.isOver)
@@ -566,13 +574,15 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       // It came to this phone after the rest was set up.
       else if (WakeOfferCard.isDue(roster, now))
         const WakeOfferCard(),
-      if (!roster.hasMonth(month)) EmptyMonthCard(month: month, now: now),
-      DaysOffTogether(now: now, roster: roster),
-      if (roster.hasMonth(month) && DateUtils.isSameMonth(month, now))
-        if (roster.hasMonth(next))
-          MonthAheadCard(month: next)
-        else
-          NextMonthCard(month: next, now: now),
+      if (empty != null) EmptyMonthCard(month: empty, now: now),
+      DaysOffTogether(now: now, roster: roster, asksForMine: empty == null),
+      if (roster.hasMonth(next))
+        MonthAheadCard(
+          month: next,
+          isOnScreen: DateUtils.isSameMonth(month, next),
+        )
+      else if (isCurrentIn && !DateUtils.isSameMonth(month, next))
+        NextMonthCard(month: next, now: now),
     ];
   }
 }

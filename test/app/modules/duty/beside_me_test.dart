@@ -110,7 +110,7 @@ void main() {
     expect(find.text('치과'), findsNothing);
     // It is still said, and there once the day is opened.
     expect(cell('12월 9일 .*내 캘린더 치과'), findsOneWidget);
-    await tester.tap(cell('12월 9일'));
+    await tester.tap(cell('12월 9일').first);
     await tester.pumpAndSettle();
     expect(find.text('치과'), findsOneWidget);
     await closeFriends(tester);
