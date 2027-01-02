@@ -39,7 +39,11 @@ class DutySettingsGroup extends StatelessWidget {
       final timing = store.timing.value;
       final alarms = wakeEntry();
       return SettingsGroup(
-        title: '근무표',
+        title: switch (settings.role) {
+          // Neither has a roster.
+          DutyRole.student || DutyRole.waiting => '캘린더',
+          DutyRole.nurse || null => '근무표',
+        },
         children: [
           SettingsTile(
             icon: Icons.badge_outlined,
