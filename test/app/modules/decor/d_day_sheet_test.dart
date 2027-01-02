@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('has another day picked on a calendar', (tester) async {
     await open(tester);
-    await tester.tap(inSheet(find.text('날짜 고르기')));
+    await tester.tap(inSheet(find.text('12월 24일 (목)')));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(

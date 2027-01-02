@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/controllers/d_day_photo_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/d_day_choices.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
+import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/widgets/ask_for_day.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -65,6 +69,7 @@ class _DDaySheetState extends State<DDaySheet> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final dDay = _decor.dDay;
+    final tags = dDayTags(_decor, months: _months);
     return ConditionSheet(
       title: '디데이',
       reachesEdges: true,
@@ -78,16 +83,18 @@ class _DDaySheetState extends State<DDaySheet> {
           ),
           SheetGroup(
             title: '날짜',
-            child: ChoiceRow(
-              label: '셀 날',
-              margin: _margin,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ChoiceTag(
-                  label: '날짜 고르기',
-                  isOn: false,
-                  onTap: () => unawaited(_askForDay(dDay.date)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _margin),
+                  child: _DayField(
+                    dDay.date,
+                    onTap: () => unawaited(_askForDay(dDay.date)),
+                  ),
                 ),
-                ...dDayTags(_decor, months: _months),
+                if (tags.isNotEmpty)
+                  ChoiceRow(label: '다가오는 날', margin: _margin, children: tags),
               ],
             ),
           ),
@@ -115,24 +122,83 @@ class _DDaySheetState extends State<DDaySheet> {
             ),
           ),
           const SizedBox(height: 10),
-          Center(
-            child: TextButton(
-              onPressed: _stop,
-              style: TextButton.styleFrom(
-                foregroundColor: context.colors.secondaryText,
-                minimumSize: const Size(48, 48),
-                textStyle: const TextStyle(
-                  // A button's own style replaces the theme's font.
-                  fontFamily: FontFamily.pretendard,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              child: const Text('디데이 그만 세기'),
-            ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              if (HomeWidgetService.current?.isAvailable ?? false)
+                _action('위젯으로 꺼내기', _showWidget),
+              _action('디데이 그만 세기', _stop),
+            ],
           ),
         ],
       ],
     );
   });
+
+  void _showWidget() => unawaited(
+    HomeWidgetOfferSheet.add(const HomeWidgetOffer(HomeWidgetKind.dDay)),
+  );
+
+  Widget _action(String label, VoidCallback onTap) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(
+      foregroundColor: context.colors.secondaryText,
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      textStyle: const TextStyle(
+        // A button's own style replaces the theme's font.
+        fontFamily: FontFamily.pretendard,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    child: Text(label),
+  );
+}
+
+/// The day as it is, which opens a calendar.
+class _DayField extends StatelessWidget {
+  const _DayField(this.day, {required this.onTap});
+
+  final DateTime day;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: colors.mutedSurface,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    DutyWords.dateWithWeekday(day),
+                    style: TextStyle(
+                      color: colors.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 18,
+                  color: colors.secondaryText,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
