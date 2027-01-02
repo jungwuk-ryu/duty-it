@@ -156,8 +156,8 @@ class YearPaper {
   void _figures(double top) {
     int sum(int Function(DutyMonthSummary month) value) => _year.sum(value);
     final figures = [
-      ('일한 날', '${sum((month) => month.workDays)}일'),
-      ('쉰 날', '${sum((month) => month.restDays)}일'),
+      ('근무', '${sum((month) => month.workDays)}일'),
+      ('쉬는 날', '${sum((month) => month.restDays)}일'),
       ('나이트', '${sum(DutyYearWords.nights)}번'),
       ('한 주 평균', '${DutyYearWords.hoursPerWeek(_year)}시간'),
       (
@@ -307,7 +307,7 @@ class YearPaper {
       for (final type in types.take(most))
         (type, [type.name, ?DutyWords.hours(type)].join(' ')),
       if (types.length > most) (null, '외 ${types.length - most}개'),
-      (null, '회색 칸: 토·일·공휴일, ‘휴일’: 그중 일한 날'),
+      (null, '회색 칸: 토·일·공휴일, ‘휴일’: 그중 근무한 날'),
       if (_hasOvertime) (null, '‘초과’: 시간'),
     ];
     final lines = <List<(DutyType?, String)>>[[]];

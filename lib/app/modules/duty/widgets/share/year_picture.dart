@@ -61,8 +61,8 @@ class YearPicture extends StatelessWidget {
             Row(
               children: [
                 for (final (label, value, unit) in [
-                  ('일한 날', sum((month) => month.workDays), '일'),
-                  ('쉰 날', sum((month) => month.restDays), '일'),
+                  ('근무', sum((month) => month.workDays), '일'),
+                  ('쉬는 날', sum((month) => month.restDays), '일'),
                   ('나이트', sum(DutyYearWords.nights), '번'),
                 ])
                   Expanded(child: _number(context, label, '$value', unit)),

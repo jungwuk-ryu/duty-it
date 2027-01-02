@@ -242,6 +242,21 @@ void main() {
       }
     });
 
+    testWidgets('does not say that days to come are over', (tester) async {
+      // Christmas is over, the last days of the month are not.
+      await open(tester, before: (duty) => duty.space.isYearly.value = true);
+      expect(findText('근무 22일'), findsOneWidget);
+      expect(findTextContaining('쉬는 날 9일 · 한 주 평균'), findsOneWidget);
+      expect(findText('1일 근무'), findsOneWidget);
+      for (final focus in YearFocus.values) {
+        await tapDown(tester, find.text(focus.label).first);
+        for (final past in ['일한 날', '쉰 날', '일했어요', '쉬었어요']) {
+          expect(findTextContaining(past), findsNothing);
+          expect(spoken(past), findsNothing);
+        }
+      }
+    });
+
     testWidgets('leads to a month that is tapped', (tester) async {
       final duty = await open(
         tester,

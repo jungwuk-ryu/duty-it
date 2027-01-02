@@ -85,8 +85,8 @@ extension on YearFocus {
   String get unit => switch (this) {
     YearFocus.everything => '근무 · 쉼',
     YearFocus.nights => '나이트',
-    YearFocus.rest => '쉰 날',
-    YearFocus.redDays => '일한 날',
+    YearFocus.rest => '쉬는 날',
+    YearFocus.redDays => '근무',
     YearFocus.overtime => '시간',
   };
 }
@@ -125,7 +125,7 @@ class _MonthRow extends StatelessWidget {
       '이브닝 ${month.countOfKind(DutyKind.evening)}번',
       '나이트 ${month.countOfKind(DutyKind.night)}번',
       if (others > 0) '그 밖의 근무 $others번',
-      '쉰 날 ${month.restDays}일',
+      '쉬는 날 ${month.restDays}일',
       if (month.overtimeMinutes > 0)
         '초과 ${DutyWords.length(month.overtimeMinutes)}',
     ].join(', ');

@@ -159,10 +159,10 @@ class _MapCard extends StatelessWidget {
     switch (focus) {
       case YearFocus.everything:
         return (
-          '일한 날 ',
+          '근무 ',
           '${sum((month) => month.workDays)}',
           '일',
-          '쉰 날 $rest일 · 한 주 평균 ${DutyYearWords.hoursPerWeek(year)}시간',
+          '쉬는 날 $rest일 · 한 주 평균 ${DutyYearWords.hoursPerWeek(year)}시간',
         );
       case YearFocus.nights:
         final nights = sum(DutyYearWords.nights);
@@ -181,7 +181,7 @@ class _MapCard extends StatelessWidget {
         final leave = sum((month) => month.leaveDays);
         final longest = year.longestRest;
         return (
-          '쉰 날 ',
+          '쉬는 날 ',
           '$rest',
           '일',
           [
@@ -404,7 +404,7 @@ class _Holidays extends StatelessWidget {
       aside: '대체공휴일까지 ${days.length}일',
       children: [
         RecordHeadline(
-          worked == 0 ? '모두 쉬었어요' : '$worked일 일했어요',
+          worked == 0 ? '모두 쉬는 날' : '$worked일 근무',
           note: '희망 오프를 낼 때의 근거',
         ),
         const SizedBox(height: 6),
@@ -591,14 +591,14 @@ class _Weekdays extends StatelessWidget {
     final most = at(highest);
     final least = at(lowest);
     return RecordSection(
-      title: '요일마다 쉰 비율',
+      title: '요일마다 쉬는 비율',
       children: [
         if (highest == lowest)
           const RecordHeadline('어느 요일이나 똑같음')
         else
           RecordHeadline(
-            '${most.map(name).join('과 ')}에 가장 자주 쉬었어요',
-            note: '가장 드물게 쉰 날은 ${least.map(name).join('과 ')}',
+            '가장 자주 쉬는 날은 ${most.map(name).join('과 ')}',
+            note: '가장 드물게 쉬는 날은 ${least.map(name).join('과 ')}',
           ),
         const SizedBox(height: 10),
         RecordColumns(
@@ -615,7 +615,7 @@ class _Weekdays extends StatelessWidget {
                     : null,
                 spoken:
                     '${name(weekday)} ${known(weekday)}번 중 '
-                    '${rest(weekday)}번 쉬었어요, '
+                    '${rest(weekday)}번 쉼, '
                     '${(shares[weekday]! * 100).round()}%',
               ),
           ],
