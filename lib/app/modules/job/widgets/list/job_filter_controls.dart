@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/widgets/filter_condition_chips.dart';
+import 'package:duty_it/app/widgets/filter_line.dart';
 import 'package:duty_it/app/widgets/filter_switch.dart';
 import 'package:duty_it/app/widgets/job_roster_cell.dart';
 import 'package:duty_it/app/widgets/sort_menu.dart';
@@ -35,12 +36,19 @@ class JobFilterControls extends StatelessWidget {
   final bool offersShifts;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      AdaptiveFilterRow(
-        children: [
-          if (offersShifts)
+  Widget build(BuildContext context) {
+    final menu = SortMenu(selected: sort, options: sorts, onSelected: onSort);
+    if (!offersShifts) {
+      return FilterLine(
+        filters: FilterConditionChips.each(conditions, onChanged: onChanged),
+        sort: menu,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdaptiveFilterRow(
+          children: [
             for (final shift in ShiftTime.values)
               FilterSwitch(
                 label: shift.label,
@@ -53,10 +61,11 @@ class JobFilterControls extends StatelessWidget {
                 ),
                 onTap: () => onChanged(filter.togglingShift(shift)),
               ),
-          SortMenu(selected: sort, options: sorts, onSelected: onSort),
-        ],
-      ),
-      FilterConditionChips(conditions: conditions, onChanged: onChanged),
-    ],
-  );
+            menu,
+          ],
+        ),
+        FilterConditionChips(conditions: conditions, onChanged: onChanged),
+      ],
+    );
+  }
 }

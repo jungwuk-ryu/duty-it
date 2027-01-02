@@ -28,7 +28,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           Obx(
             () => Row(
               spacing: 8,
@@ -57,7 +57,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -105,7 +105,7 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 6),
           Obx(
             () => switch (controller.selectedTab) {
               BookmarkContentTab.event => EventFilterControls(

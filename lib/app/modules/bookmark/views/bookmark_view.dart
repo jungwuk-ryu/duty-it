@@ -30,7 +30,7 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 class BookmarkView extends GetView<BookmarkViewController> {
   const BookmarkView({super.key});
 
-  static const double _listTopSpacing = 16;
+  static const double _listTopSpacing = 6;
 
   @override
   Widget build(BuildContext context) {
