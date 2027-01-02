@@ -165,6 +165,7 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
       ),
     ),
     const SizedBox(height: 8),
+                hasEditBrush: HomeWidgetGuide.hasEditBrush(),
     AppNormalButton(text: '확인', onTap: () => Navigator.of(context).pop()),
     const SizedBox(height: 8),
   ];
@@ -303,7 +304,12 @@ abstract final class HomeWidgetGuide {
     if ((platform ?? defaultTargetPlatform) == TargetPlatform.iOS) {
       return [
         '홈 화면 빈 곳을 길게 누르기',
-        hasEditMenu(version) ? '왼쪽 위 ‘편집’에서 ‘위젯 추가’' : '왼쪽 위 + 누르기',
+        if (!hasEditMenu(version))
+          '왼쪽 위 + 누르기'
+        else if (hasEditBrush(version))
+          '왼쪽 위 붓 단추에서 ‘위젯 추가’'
+        else
+          '왼쪽 위 ‘편집’에서 ‘위젯 추가’',
         if (size == null)
           '‘듀잇’에서 ‘${kind.displayName}’ 추가하기'
         else
@@ -340,3 +346,7 @@ abstract final class HomeWidgetGuide {
     HomeWidgetSize.large: '한 달 근무표',
   };
 }
+  /// Whether a brush stands there in place of the word: iOS 27 draws one.
+  static bool hasEditBrush([String? systemVersion]) =>
+      iosVersionOf(systemVersion ?? Platform.operatingSystemVersion) >= 27;
+

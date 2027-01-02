@@ -188,8 +188,12 @@ void main() {
       '왼쪽 위 + 누르기',
     );
     expect(
-      steps(TargetPlatform.iOS, 'Version 27.2 (Build 1)')[1],
+      steps(TargetPlatform.iOS, 'Version 26.1 (Build 1)')[1],
       '왼쪽 위 ‘편집’에서 ‘위젯 추가’',
+    );
+    expect(
+      steps(TargetPlatform.iOS, 'Version 27.2 (Build 1)')[1],
+      '왼쪽 위 붓 단추에서 ‘위젯 추가’',
     );
     expect(steps(TargetPlatform.android, '')[1], '‘위젯’ 누르기');
   });

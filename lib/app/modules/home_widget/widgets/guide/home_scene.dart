@@ -14,6 +14,7 @@ class HomeScene extends StatelessWidget {
     required this.size,
     required this.isAndroid,
     required this.hasEditMenu,
+    this.hasEditBrush = false,
     required this.name,
     required this.child,
   });
@@ -24,6 +25,9 @@ class HomeScene extends StatelessWidget {
 
   /// Whether the way to widgets is in a menu, and not behind a plus.
   final bool hasEditMenu;
+
+  /// Whether that menu is behind a brush, and not behind a word.
+  final bool hasEditBrush;
 
   /// What the widget goes by among others.
   final String name;
@@ -161,9 +165,13 @@ class HomeScene extends StatelessWidget {
                 color: const Color(0xD9FFFFFF),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: hasEditMenu
+              child: hasEditMenu && !hasEditBrush
                   ? Text('편집', style: guideText(context, 11, color: _ink))
-                  : const Icon(Icons.add_rounded, size: 16, color: _ink),
+                  : Icon(
+                      hasEditMenu ? Icons.brush_rounded : Icons.add_rounded,
+                      size: hasEditMenu ? 13 : 16,
+                      color: _ink,
+                    ),
             ),
           ),
         ),
