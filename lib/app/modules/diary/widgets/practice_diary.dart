@@ -8,6 +8,7 @@ import 'package:duty_it/app/modules/diary/widgets/diary_lock_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_shelf.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
+import 'package:duty_it/app/modules/diary/widgets/page_photo.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_row.dart';
 import 'package:duty_it/app/modules/diary/widgets/vault/diary_vault_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
@@ -94,7 +95,11 @@ class PracticeDiary extends StatelessWidget {
                 const DiaryDivider(),
                 DiaryVaultRow(vault),
               ],
-              if (lock != null) ...[const DiaryDivider(), DiaryLockRow(lock)],
+              // What is locked without a page here is a nurse's.
+              if (lock != null && !(isLocked && pages.isEmpty)) ...[
+                const DiaryDivider(),
+                DiaryLockRow(lock),
+              ],
             ],
           ),
         );
@@ -124,15 +129,14 @@ class _Day extends StatelessWidget {
     final date = DutyWords.dateWithWeekday(at.day);
     final action = page == null ? '쓰기' : '펼쳐 보기';
     return MarkedLine(
-      mark: const IconTile(Icons.edit_outlined),
-      title: switch (page) {
-        _ when !isToday => date,
-        null => '오늘도 한 장',
-        _ => '오늘 쓴 장',
+      mark: switch (page?.photo) {
+        final photo? when !isLocked => PagePhoto.tile(photo),
+        _ => const IconTile(Icons.edit_outlined),
       },
+      title: isToday ? '오늘 일지' : date,
       text: switch (page) {
-        null => '한 장 남기면 학교 양식으로도 낼 수 있어요',
-        _ when isLocked => '잠겨 있어요',
+        null => '학교 양식으로도 출력',
+        _ when isLocked => '잠긴 일지',
         final page => DiaryWords.gist(page),
       },
       button: RecordButton(

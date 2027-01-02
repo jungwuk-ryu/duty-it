@@ -204,7 +204,7 @@ void main() {
     await tap(tester, '예비');
     await tap(tester, '신규');
     expect(findText('예비·신규 간호사를 위한\n전국 병원·시설 공고'), findsOneWidget);
-    expect(findText('경력 필수 공고는 빼고 볼게요'), findsOneWidget);
+    expect(findText('경력 필수 공고 제외'), findsOneWidget);
 
     await tap(tester, '수도권');
     await tap(tester, '강원');
@@ -218,10 +218,7 @@ void main() {
       findText('예비·신규 간호사를 위한\n나이트 없는 서울 외 3곳 병원·의원 정규직 공고'),
       findsOneWidget,
     );
-    expect(
-      findText('나이트 없는 자리가 있는 공고를 볼게요\n근무 시간을 알 수 없는 공고는 빠져요'),
-      findsOneWidget,
-    );
+    expect(findText('나이트 없는 자리가 있는 공고\n근무 시간을 알 수 없는 공고는 제외'), findsOneWidget);
     expect(findText('공고 1개 보기'), findsOneWidget);
 
     await apply(tester);
@@ -525,7 +522,7 @@ void main() {
 
     testWidgets('bookmarks have no place to measure from', (tester) async {
       await open(tester, scope: const JobFilterScope(isBookmarks: true));
-      expect(find.text('현재 위치에서'), findsNothing);
+      expect(find.text('현재 위치에서 가까운'), findsNothing);
 
       await apply(tester);
       expect(result, isTrue);
@@ -538,7 +535,7 @@ void main() {
           opened: JobFilter(workRegions: {WorkRegion.busan}, showClosed: false),
         ),
       );
-      expect(find.text('현재 위치에서'), findsNothing);
+      expect(find.text('현재 위치에서 가까운'), findsNothing);
       expect(findText('간호사를 위한\n부산 병원·시설 공고'), findsOneWidget);
 
       // What a widget leaves out is no condition of the person's.
@@ -554,11 +551,11 @@ void main() {
         scope: const JobFilterScope(distance: JobFilterDistance(nearby: false)),
       );
       expect(controller.radiusKm, isNull);
-      expect(findTextContaining('현재 위치를 확인'), findsNothing);
+      expect(findTextContaining('현재 위치에서 가까운'), findsNothing);
 
       await tap(tester, '5km');
       expect(controller.radiusKm, 5);
-      expect(findTextContaining('현재 위치를 확인'), findsOneWidget);
+      expect(findTextContaining('현재 위치에서 가까운'), findsOneWidget);
       expect(findText('간호사를 위한\n내 주변 5km 병원·시설 공고'), findsOneWidget);
       // Nobody knows how many there are around a place not found yet.
       expect(findText('이 조건으로 보기'), findsOneWidget);
@@ -610,7 +607,7 @@ void main() {
       expect(findText('간호사를 위한\n내 주변 10km 서울 병원·시설 공고'), findsOneWidget);
       expect(findText('공고 1개 보기'), findsOneWidget);
       // The place is known already, so nothing more is said of finding it.
-      expect(findTextContaining('현재 위치를 확인'), findsNothing);
+      expect(findTextContaining('현재 위치에서 가까운'), findsNothing);
       expect(findTextContaining('주소가 확인된'), findsOneWidget);
 
       await tap(tester, '초기화');

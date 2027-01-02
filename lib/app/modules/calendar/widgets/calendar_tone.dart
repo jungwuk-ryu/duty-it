@@ -41,6 +41,20 @@ extension CalendarColors on AppPalette {
     CalendarHue.gray => calendarNeutral,
   };
 
+  /// The fill as the bands of the duties have it, with light from above.
+  LinearGradient hueBand(CalendarHue hue, {double opacity = 1}) {
+    final fill = hueFill(hue);
+    final light = fill.computeLuminance() > .5 ? .28 : .07;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        for (final color in [Color.lerp(fill, AppColors.white, light)!, fill])
+          color.withValues(alpha: color.a * opacity),
+      ],
+    );
+  }
+
   Color hueInk(CalendarHue hue) => switch (hue) {
     CalendarHue.violet => violet,
     CalendarHue.red => accent,

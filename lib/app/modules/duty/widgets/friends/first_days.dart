@@ -46,7 +46,7 @@ Future<void> pickFirstDay(BuildContext context, FriendGroup group) {
     context,
     DayPickSheet(
       title: '내 시작일',
-      note: '‘${group.name}’ 사람들에게만 보여요',
+      note: '‘${group.name}’ 사람들에게만 공개',
       today: today,
       // As far as the server takes it.
       first: DutyRoster.dayAfter(
@@ -80,12 +80,12 @@ Future<void> pickFirstDay(BuildContext context, FriendGroup group) {
             label: '${other.names.join(', ')} 시작',
           ),
       },
-      marksNote: '점은 다른 사람이 시작하는 날이에요',
+      marksNote: '점은 다른 사람이 시작하는 날',
       choices: [
         if (group.startOn != null)
           (
             icon: Icons.event_busy_rounded,
-            label: '아직 몰라요',
+            label: '아직 모름',
             onTap: () => unawaited(save(null)),
           ),
       ],
@@ -149,11 +149,11 @@ class _DayState extends State<_Day> {
   static const _most = 7;
 
   String get _when => switch (widget.first.day) {
-    null => '날짜를 기다려요',
+    null => '날짜 미정',
     final day => switch (day.difference(widget.today).inDays) {
       0 => '오늘 시작',
       1 => '내일 시작',
-      < 0 => '시작했어요',
+      < 0 => '시작함',
       final days => '$days일 뒤 시작',
     },
   };

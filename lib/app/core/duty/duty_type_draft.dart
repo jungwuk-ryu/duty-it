@@ -35,6 +35,7 @@ class DutyTypeDraft {
       leaveQuarters = type.leaveQuarters,
       sleepLeaveNights = type.sleepLeaveNights,
       countsWholeStandby = type.countsWholeStandby,
+      color = type.color,
       _type = type;
 
   String letter = '';
@@ -45,6 +46,9 @@ class DutyTypeDraft {
   int leaveQuarters = 4;
   int? sleepLeaveNights;
   bool countsWholeStandby = false;
+
+  /// Null for the one of its kind.
+  String? color;
 
   /// What is being changed, null for a new duty.
   DutyType? _type;
@@ -188,5 +192,6 @@ class DutyTypeDraft {
     countsWholeStandby: _kind == DutyKind.call && countsWholeStandby,
     archived: _type?.archived ?? false,
     sortOrder: _type?.sortOrder ?? 0,
+    color: color,
   );
 }

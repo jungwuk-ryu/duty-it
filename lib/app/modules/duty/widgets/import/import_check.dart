@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/kept_in_sight.dart';
+import 'package:duty_it/app/modules/duty/widgets/month_pick_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
@@ -129,9 +130,7 @@ class _ImportCheckState extends State<ImportCheck> {
       if (month.isMonthSure)
         MonthHead(
           month: month.month,
-          choices: import.choicesFor(month).length > 1
-              ? _choices(import, month)
-              : null,
+          choices: month.picture == null ? null : _choices(import, month),
           isOpen: _choosesMonth,
           onOpen: () => setState(() => _choosesMonth = !_choosesMonth),
           other: month.picture == null
@@ -184,21 +183,23 @@ class _ImportCheckState extends State<ImportCheck> {
       what: _controller.openDay,
       bringUp: _bringUp,
       child: QuestionPage(
-        title: '이렇게 옮길게요',
-        question: '이렇게 옮길게요',
-        note: compares
-            ? '위가 $origin, 아래가 읽은 결과예요. 다르면 눌러서 바꿔요'
-            : '칸을 누르면 바꿀 수 있어요',
+        title: '이렇게 옮길까요?',
+        question: '이렇게 옮길까요?',
+        note: compares ? '위가 $origin, 아래가 읽은 결과 · 다르면 눌러서 수정' : '칸을 눌러 수정',
         sectionGap: 16,
         controller: _scroll,
         sections: [
           ...above,
+          if (month.isMonthSure && !month.isOnItsDays)
+            RecordNote(
+              '$origin${KoreanParticle.and(origin)} 요일이 달라요. '
+              '맞는 달인지 확인해 주세요',
+              top: 0,
+            ),
           if (month.hiddenDays case final hidden
               when hidden.isNotEmpty && month.isMonthSure)
             RecordNote(
-              '사진에 안 나온 '
-              '${DutyWords.dayList(hidden.map(month.dateOf))}은 '
-              '그대로 둬요. 칸을 눌러 채워도 돼요.',
+              '사진에 안 나온 ${DutyWords.dayList(hidden.map(month.dateOf))}은 그대로',
               top: 0,
             ),
           if (import.canFillRest(month))
@@ -226,7 +227,7 @@ class _ImportCheckState extends State<ImportCheck> {
               onChanged: (keeps) => _controller.keepRoster(keeps: keeps),
             )
           else if (change.known > 2 && change.added.isEmpty && open.isEmpty)
-            _Same('${month.month.month}월은 지금 근무표와 같아서 그대로 둬요'),
+            _Same('${month.month.month}월은 지금 근무표와 같음'),
           ImportSigns(
             signs: import.signs,
             title: import.source == ImportSource.phone ? '찾은 제목' : '알아본 표시',
@@ -252,10 +253,7 @@ class _ImportCheckState extends State<ImportCheck> {
                   day: day,
                 )
               : _controller.openCount > 0
-              ? _Note(
-                  '확인할 칸 ${_controller.openCount}개는 그대로 둘게요. '
-                  '나중에 채워도 돼요',
-                )
+              ? _Note('확인할 칸 ${_controller.openCount}개는 비워 두기')
               : const SizedBox(width: double.infinity),
         ),
         // Beside the days it is about.
@@ -316,13 +314,15 @@ class _ImportCheckState extends State<ImportCheck> {
       _controller.decideMonth(choice);
       setState(() => _choosesMonth = false);
     },
+    today: _controller.today,
+    canChoose: (to) => import.isFreeFor(month, to),
   );
 
   static Widget? _leftOut(DutyImport import) {
     final lines = [
-      if (import.unreadable > 0) '달력을 못 찾은 그림 ${import.unreadable}장은 뺐어요',
-      if (import.blanks > 0) '근무 표시가 없는 그림 ${import.blanks}장은 뺐어요',
-      if (import.doubles > 0) '같은 달이 여러 장이면 더 잘 보이는 그림만 썼어요',
+      if (import.unreadable > 0) '달력을 못 찾은 그림 ${import.unreadable}장 제외',
+      if (import.blanks > 0) '근무 표시가 없는 그림 ${import.blanks}장 제외',
+      if (import.doubles > 0) '같은 달은 더 잘 보이는 그림만 사용',
     ];
     return lines.isEmpty ? null : _Note(lines.join('\n'));
   }
@@ -472,7 +472,7 @@ class MonthHead extends StatelessWidget {
           Wrap(
             children: [
               if (choices != null)
-                _HeadButton(label: '다른 달이에요', isOpen: isOpen, onTap: onOpen),
+                _HeadButton(label: '다른 달', isOpen: isOpen, onTap: onOpen),
               if (other case final other?)
                 _HeadButton(label: other, onTap: onOther),
             ],
@@ -484,14 +484,7 @@ class MonthHead extends StatelessWidget {
             ? const SizedBox(width: double.infinity)
             : Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 9,
-                  children: [
-                    ?choices,
-                    const _Note('같은 요일에 시작하고 날수가 같은 달만 보여요'),
-                  ],
-                ),
+                child: choices,
               ),
       ),
     ],
@@ -530,20 +523,50 @@ class _HeadButton extends StatelessWidget {
   );
 }
 
-/// The months a picture may be of.
+/// The months a picture may be of, and a way to any other.
 class MonthChoices extends StatelessWidget {
   const MonthChoices(
     this.months, {
     super.key,
     required this.chosen,
     required this.onChosen,
+    required this.today,
+    this.canChoose,
+    this.reach,
   });
 
+  /// The likeliest ones.
   final List<DateTime> months;
 
   /// Null as long as nobody knows.
   final DateTime? chosen;
   final ValueChanged<DateTime> onChosen;
+  final DateTime today;
+
+  /// Whether a month is to be had at all.
+  final bool Function(DateTime month)? canChoose;
+
+  /// How many months it may be away from this one. Of old duties there is no
+  /// telling how old they are.
+  final int? reach;
+  static const _longAgo = 20 * 12;
+  static const _ahead = 12;
+
+  Future<void> _chooseAny(BuildContext context) async {
+    DateTime away(int months) => DateTime.utc(today.year, today.month + months);
+    final month = await MonthPickSheet.show(
+      context,
+      MonthPickSheet(
+        title: '몇 월 근무표인가요?',
+        first: away(-(reach ?? _longAgo)),
+        last: away(reach ?? _ahead),
+        selected: chosen,
+        shown: months.firstOrNull,
+        canPick: canChoose,
+      ),
+    );
+    if (month != null && context.mounted) onChosen(month);
+  }
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -559,6 +582,7 @@ class MonthChoices extends StatelessWidget {
             onChosen(month);
           },
         ),
+      DutyChoice(label: '직접 고르기', onTap: () => unawaited(_chooseAny(context))),
     ],
   );
 }
@@ -635,7 +659,7 @@ class _Difference extends StatelessWidget {
       spacing: 12,
       children: [
         Text(
-          '지금 근무표와 $count일 달라요',
+          '지금 근무표와 $count일 다름',
           style: TextStyle(
             color: context.colors.text,
             fontSize: 15.5,

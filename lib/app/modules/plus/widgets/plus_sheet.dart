@@ -240,8 +240,8 @@ class _PlusSheetState extends State<PlusSheet> {
       if (month.knownDays == month.days) {
         final nights = month.countOfKind(DutyKind.night);
         return nights > 0
-            ? '${today.month}월 나이트는 $nights번이에요'
-            : '${today.month}월에 쉬는 날은 ${month.restDays}일이에요';
+            ? '${today.month}월 나이트 $nights번'
+            : '${today.month}월 쉬는 날 ${month.restDays}일';
       }
     }
     if (HomeWidgetService.current case final service?) {
@@ -250,7 +250,7 @@ class _PlusSheetState extends State<PlusSheet> {
           .where((it) => it.$2.daysLeft < 7)
           .length;
       if (closing != null && closing > 0) {
-        return '일주일 안에 마감하는 북마크가 $closing개예요';
+        return '일주일 안에 마감하는 북마크 $closing개';
       }
     }
     return '궁금한 건 저한테 물어보세요';
@@ -280,12 +280,12 @@ class _PlusSheetState extends State<PlusSheet> {
         isUse: isUse,
         note: isUse
             ? made < itemSlots
-                  ? '${itemSlots - made}칸 남았어요'
-                  : '다 찼어요'
+                  ? '${itemSlots - made}칸 남음'
+                  : '모두 사용 중'
             // Whoever has none yet may not know what they are.
             : '${made == 0 ? '사진으로 만들어요. ' : ''}무료는 ${free.itemSlots}칸',
         spoken: isUse
-            ? '내 스티커 $itemSlots칸 중 $made칸 썼어요'
+            ? '내 스티커 $itemSlots칸 중 $made칸 사용'
             : '내 스티커 $itemSlots칸, 무료는 ${free.itemSlots}칸',
       ),
       PlusMeasure(
@@ -296,9 +296,9 @@ class _PlusSheetState extends State<PlusSheet> {
         count: dailyQuestions,
         first: asked ?? (isUse ? 0 : free.dailyQuestions),
         isUse: asked != null,
-        note: isUse ? '매일 다시 채워져요' : '무료는 하루 ${free.dailyQuestions}번',
+        note: isUse ? '매일 초기화' : '무료는 하루 ${free.dailyQuestions}번',
         spoken: asked != null
-            ? '오늘 AI 콩이에게 $dailyQuestions번 중 $asked번 물었어요'
+            ? '오늘 AI 콩이 질문 $dailyQuestions번 중 $asked번 사용'
             : isUse
             ? 'AI 콩이 하루 $dailyQuestions번'
             : 'AI 콩이 하루 $dailyQuestions번, 무료는 하루 ${free.dailyQuestions}번',
@@ -345,15 +345,15 @@ class _PlusSheetState extends State<PlusSheet> {
           const _News(
             icon: Icons.hourglass_top_rounded,
             title: '결제는 됐어요',
-            text: '확인되면 바로 쓸 수 있어요. 앱을 닫아도 계속 확인해요',
+            text: '확인되면 바로 시작. 앱을 닫아도 괜찮아요',
           ),
           main('다시 확인하기', () => unawaited(_askAgain())),
         ),
         PurchaseEnd.linked => (
           const _News(
             icon: Icons.switch_account_outlined,
-            title: '다른 듀잇 계정에서 쓰고 있어요',
-            text: '옮기면 이 계정에서 쓰고, 그 계정에서는 끝나요',
+            title: '다른 듀잇 계정에서 사용 중',
+            text: '옮기면 그 계정에서는 끝나요',
           ),
           main('이 계정으로 옮기기', () => unawaited(_restore())),
         ),
@@ -361,8 +361,8 @@ class _PlusSheetState extends State<PlusSheet> {
           hold == PurchaseEnd.waiting
               ? const _News(
                   icon: Icons.family_restroom_rounded,
-                  title: '허락을 기다리고 있어요',
-                  text: '가족이 허락하면 바로 시작돼요. 앱을 닫아도 괜찮아요',
+                  title: '허락 대기 중',
+                  text: '가족이 허락하면 바로 시작',
                 )
               : null,
           now.price == null ? null : main(now.start, () => unawaited(_start())),
@@ -371,7 +371,7 @@ class _PlusSheetState extends State<PlusSheet> {
       PlusStanding.overdue => (
         _News(
           icon: Icons.credit_card_off_outlined,
-          title: '아직은 그대로 쓸 수 있어요',
+          title: '아직은 그대로 이용 가능',
           text: '$where에서 결제 수단을 확인해 주세요',
         ),
         manage('결제 수단 확인하기', isMain: true),
@@ -379,7 +379,7 @@ class _PlusSheetState extends State<PlusSheet> {
       PlusStanding.resting => (
         _News(
           icon: Icons.pause_circle_outline_rounded,
-          title: '결제 수단을 고치면 이어져요',
+          title: '결제 수단을 바꾸면 계속 이용',
           text: '$where에서 확인해 주세요. 만든 스티커는 그대로 있어요',
         ),
         manage('결제 수단 확인하기', isMain: true),
@@ -401,14 +401,14 @@ class _PlusSheetState extends State<PlusSheet> {
     return [
       MarkedLine(
         mark: const IconTile(Icons.favorite_outline_rounded),
-        title: '나머지는 모두 무료예요',
+        title: '나머지는 모두 무료',
         text: others,
       ),
       const SizedBox(height: 12),
       const MarkedLine(
         mark: IconTile(Icons.inventory_2_outlined),
-        title: '해지해도 만든 스티커는 그대로예요',
-        text: '새로 만들 때만 칸을 비워요',
+        title: '해지해도 만든 스티커는 그대로',
+        text: '새로 만들 때만 칸 수 적용',
       ),
     ];
   }
@@ -432,7 +432,7 @@ class _PlusSheetState extends State<PlusSheet> {
         ),
         if (now.standing == PlusStanding.without && now.store != null)
           _Link(
-            _isRestoring ? '확인하고 있어요' : '구독 복원',
+            _isRestoring ? '확인 중' : '구독 복원',
             onTap: () => unawaited(_restore()),
           ),
       ],

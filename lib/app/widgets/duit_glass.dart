@@ -121,11 +121,41 @@ class DuitGlass extends StatelessWidget {
       shadows: shadows,
       child: child,
     );
-    return _RepaintWhileArriving(
-      route: ModalRoute.of(context),
-      child: LiquidGlassCapture(child: glass),
-    );
+    return _SharedCopy.isAround(context) ? glass : _copied(context, glass);
   }
+
+  /// [glass] over a copy of what is behind it, no larger than it needs.
+  static Widget _copied(BuildContext context, Widget glass) =>
+      _RepaintWhileArriving(
+        route: ModalRoute.of(context),
+        child: LiquidGlassCapture(child: glass),
+      );
+}
+
+/// Pieces of [DuitGlass] side by side, which share one copy of what is behind
+/// them. Each copy has the phone read its screen back, and a bar of three
+/// pieces would do so three times in every frame of a page that scrolls.
+///
+/// What lies behind the glass is to be painted before the group, not in it.
+class DuitGlassGroup extends StatelessWidget {
+  const DuitGlassGroup({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DuitGlass.prefersOpaque(context)
+      ? child
+      : DuitGlass._copied(context, _SharedCopy(child: child));
+}
+
+class _SharedCopy extends InheritedWidget {
+  const _SharedCopy({required super.child});
+
+  static bool isAround(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SharedCopy>() != null;
+
+  @override
+  bool updateShouldNotify(_SharedCopy oldWidget) => false;
 }
 
 /// Fades [DuitGlass] in and out, with what lies in it.

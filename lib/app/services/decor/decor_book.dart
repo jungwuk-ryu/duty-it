@@ -177,8 +177,13 @@ class DecorBook extends GetxService {
   static DutyRecordKey _itemKey(String id) =>
       (collection: DutyCollection.myItems, key: id);
 
-  /// Throws [item] away, and off the days it stands on.
+  /// The file of a picture that is in use. Null while this phone has none.
+  Future<Uint8List?> fileOf(String image) async => _pictures?.fileOf(image);
+
+  /// Throws [item] away, and off the days it stands on or beside.
   void deleteItem(OwnItem item) => _change({
+    if (decor.value.dDay case final dDay? when dDay.sticker == item.id)
+      _dDay: Decor.dDayValue(dDay.beside()),
     for (final MapEntry(key: day, value: id) in decor.value.items.entries)
       if (id == item.id) _dayKey(day): const {'sticker': null},
     _itemKey(item.id): null,
@@ -268,7 +273,7 @@ class DecorBook extends GetxService {
   Future<void> setDDayPicture(Uint8List file) async {
     final image = await _pictures!.keep(file);
     if (decor.value.dDay case final dDay?) {
-      setDDay(dDay.copyWith(image: () => image));
+      setDDay(dDay.beside(image: image));
     }
   }
 

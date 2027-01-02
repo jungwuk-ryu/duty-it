@@ -105,7 +105,7 @@ class _OpenedNotice extends StatelessWidget {
       spacing: 10,
       children: [
         Text(
-          '위젯에 맞춘 목록이에요',
+          '위젯에 맞춘 목록',
           style: TextStyle(color: colors.muted, fontSize: 13.5, height: 1.5),
         ),
         TextButton(

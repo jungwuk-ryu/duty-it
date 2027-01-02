@@ -311,7 +311,7 @@ void main() {
     await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
     expect(find.text('간호 리더십 세미나'), findsNothing);
-    expect(findText('조건에 맞는 행사가 없어요'), findsOneWidget);
+    expect(findText('조건에 맞는 행사 없음'), findsOneWidget);
     await tester.tap(find.text('조건 모두 지우기'));
     await tester.pumpAndSettle();
     expect(find.text('간호 리더십 세미나'), findsOneWidget);
@@ -321,7 +321,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '리더십');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(findText('찾는 행사가 없어요'), findsOneWidget);
+    expect(findText('찾는 행사 없음'), findsOneWidget);
     await tester.tap(find.text('모든 행사에서 찾기'));
     await tester.pumpAndSettle();
     expect(find.text('간호 리더십 세미나'), findsOneWidget);

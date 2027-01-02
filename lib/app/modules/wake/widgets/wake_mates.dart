@@ -137,13 +137,13 @@ class _Mate extends StatelessWidget {
   /// since, without a line.
   String get _state => switch (mate.state) {
     WakeMateState.awake => switch (mate.awakeAt) {
-      final at? => '${DutyWords.clockOf(at.seoulWallTime)}에 일어났어요',
-      null => '일어났어요',
+      final at? => '${DutyWords.clockOf(at.seoulWallTime)} 기상',
+      null => '기상',
     },
-    _ when nudge == _Nudge.isSent => '한 번 더 깨웠어요',
+    _ when nudge == _Nudge.isSent => '한 번 더 깨움',
     _ when nudge == _Nudge.hasFailed => '못 보냈어요. 다시 눌러 주세요',
     WakeMateState.noAnswer => '아직 답이 없어요',
-    WakeMateState.beforeAlarm => '아직 알람 전이에요',
+    WakeMateState.beforeAlarm => '알람 전',
   };
 
   @override

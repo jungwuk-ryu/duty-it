@@ -7,30 +7,27 @@ class PageLook {
 
   final bool _isNight;
 
-  static const shape = BorderRadius.all(Radius.circular(16));
+  static const shape = BorderRadius.all(Radius.circular(18));
 
-  Color get ink => Color(_isNight ? 0xFFF2EDE3 : 0xFF2B2620);
-  Color get quiet => Color(_isNight ? 0xFFC9C1B2 : 0xFF5E574C);
+  Color get ink => Color(_isNight ? 0xFFF3F4F7 : 0xFF15171C);
+  Color get quiet => Color(_isNight ? 0xFFB4B8C1 : 0xFF5A5E67);
+
+  /// Where a photo is still to come.
+  Color get noPhoto => Color(_isNight ? 0xFF4A4D55 : 0xFF8B909B);
 
   BoxDecoration get paper => BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: _isNight
-          ? const [Color(0xFF322E27), Color(0xFF28251F)]
-          : const [Color(0xFFFFFFFF), Color(0xFFFFF9EC)],
-    ),
+    color: Color(_isNight ? 0xFF2C2D32 : 0xFFFFFFFF),
     borderRadius: shape,
     border: Border.all(
-      color: Color(_isNight ? 0x1FFFFFFF : 0x293C321E),
+      color: Color(_isNight ? 0x1AFFFFFF : 0x14000000),
       width: .5,
     ),
-    boxShadow: const [
+    boxShadow: [
       BoxShadow(
-        color: Color(0x73281E0A),
-        blurRadius: 20,
-        spreadRadius: -14,
-        offset: Offset(0, 12),
+        color: Color(_isNight ? 0x66000000 : 0x2E1B2440),
+        blurRadius: 18,
+        spreadRadius: -8,
+        offset: const Offset(0, 8),
       ),
     ],
   );

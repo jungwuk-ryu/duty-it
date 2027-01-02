@@ -40,7 +40,7 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
                   title: '마감 알림',
                   subtitle: controller.bookmarkNoti
                       ? deadlines.summary
-                      : '북마크 알림을 켜면 알려드려요',
+                      : '북마크 알림을 켜야 작동',
                   trailing: const SettingsChevron(),
                   enabled: controller.bookmarkNoti,
                   onTap: () => DeadlineAlarmSheet.show(context),
@@ -48,7 +48,6 @@ class NotificationSettingsView extends GetView<NotificationSettingsController> {
               SettingsToggleTile(
                 icon: Icons.event_outlined,
                 title: '캘린더 알림',
-                subtitle: '북마크한 일정을 알려드려요',
                 checked: controller.calendarNoti,
                 onToggle: controller.toggleCalendarNoti,
               ),

@@ -117,8 +117,8 @@ class WidgetTogether {
     final knowsMine = !last.isBefore(DutyRoster.dayAfter(today));
     return WidgetTogether(
       days: days,
-      title: knowsMine ? '아직 같이 쉬는 날이 없어요' : '근무표를 넣어 주세요',
-      text: knowsMine ? '근무표가 나오면 찾아 드려요' : '같이 쉬는 날을 찾아 드려요',
+      title: knowsMine ? '아직 같이 쉬는 날 없음' : '근무표를 넣어 주세요',
+      text: knowsMine ? '근무표가 나오면 표시' : '같이 쉬는 날 표시',
       friend: friends.first.name,
     );
   }
@@ -132,10 +132,7 @@ class WidgetTogether {
   static const _worthwhile = Duration(hours: 6);
 
   /// Nobody is there to have a day off with, or nobody is signed in.
-  static const nobody = WidgetTogether(
-    title: '친구를 추가해 주세요',
-    text: '같이 쉬는 날이 여기 보여요',
-  );
+  static const nobody = WidgetTogether(title: '친구를 추가해 주세요', text: '같이 쉬는 날');
 
   /// In order.
   final List<WidgetTogetherDay> days;

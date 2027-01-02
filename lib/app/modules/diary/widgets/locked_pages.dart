@@ -89,7 +89,7 @@ class LockedSheet extends StatelessWidget {
   Widget build(BuildContext context) => Obx(
     () => ConditionSheet(
       title: title,
-      note: '일지가 잠겨 있어요',
+      note: '잠긴 일지',
       onApply: () => unawaited(lock.open()),
       applyLabel: '${lock.way.value?.by ?? '다시'} 열기',
       children: const [
@@ -151,7 +151,7 @@ class SealedPage extends StatelessWidget {
                                 ),
                                 children: [
                                   TextSpan(
-                                    text: '장 잠겨 있어요',
+                                    text: '장 잠김',
                                     style: TextStyle(
                                       color: look.quiet,
                                       fontSize: 11.5,

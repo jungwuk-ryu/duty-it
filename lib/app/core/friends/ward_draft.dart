@@ -91,12 +91,13 @@ class WardDraft {
   /// The one it is. Null as long as nobody knows.
   DateTime? month;
 
-  static const _reach = 12;
+  /// How far from this month a ward keeps rosters, by months.
+  static const reach = 12;
 
   /// Whether a ward keeps the roster of [month], as of [today].
   static bool isInReach(DateTime month, DateTime today) =>
       ((month.year - today.year) * 12 + month.month - today.month).abs() <=
-      _reach;
+      reach;
 
   // ---------- Whose the rows are ----------
 

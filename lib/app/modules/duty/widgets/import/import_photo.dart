@@ -18,14 +18,12 @@ class ImportPhoto extends StatelessWidget {
   final DutyImportController controller;
 
   static const _steps = [
-    ('표가 다 보이는 사진을 골라요', '날짜 줄과 내 이름 줄이 같이 나와야 해요'),
-    ('내 줄을 눌러요', '이름은 읽지 않아요. 직접 눌러 알려주세요'),
-    ('모르는 글자만 알려줘요', '채우기 전에 달력으로 먼저 보여드려요'),
+    ('표가 다 보이는 사진 고르기', '날짜 줄과 내 이름 줄이 모두 나온 것'),
+    ('내 줄 누르기', '이름은 읽지 않음'),
+    ('모르는 글자만 알려주기', '채우기 전에 달력으로 미리 보기'),
   ];
 
-  static const _promise =
-      '사진은 이 기기 안에서만 읽고 바로 잊어요. '
-      '다른 사람의 근무는 저장하지 않아요';
+  static const _promise = '사진은 이 기기 안에서만 읽어요. 다른 사람의 근무는 저장하지 않아요';
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -34,7 +32,6 @@ class ImportPhoto extends StatelessWidget {
     return QuestionPage(
       title: '근무표 사진으로 넣기',
       question: '근무표 사진으로 넣기',
-      note: '내 줄만 누르면 한 달이 채워져요',
       sectionGap: 20,
       sections: [
         if (problem != null)

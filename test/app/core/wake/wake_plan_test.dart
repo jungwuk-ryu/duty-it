@@ -180,6 +180,15 @@ void main() {
     );
     // Straight on into the day there is no sleep to be woken from.
     expect(_plan('N D').said, ['12-07 19:30 낮잠 기상']);
+    // Either of the two without the other.
+    expect(_plan('N N', settings: const WakeSettings(napOn: false)).said, [
+      '12-08 14:00 나이트 뒤 기상',
+      '12-09 14:00 나이트 뒤 기상',
+    ]);
+    expect(
+      _plan('N N', settings: const WakeSettings(afterNightOn: false)).said,
+      ['12-07 19:30 낮잠 기상'],
+    );
   });
 
   test('goes by the kind of a duty of one\'s own', () {
@@ -253,14 +262,14 @@ void main() {
       final morning = hard('E D')!;
       expect(morning.reason, HardMorningReason.shortRest);
       expect(morning.words, '앞 근무가 끝나고 8시간 뒤 출근');
-      expect(morning.sentence, '퇴근하고 8시간 만의 출근이라 단단히 깨워요');
+      expect(morning.sentence, '퇴근 8시간 만의 출근, 단단히 깨우는 날');
       expect(hard('D D'), isNull);
     });
 
     test('comes after nights, until they are slept off', () {
       final morning = hard('N N O D')!;
       expect(morning.words, '나이트 뒤 첫 데이');
-      expect(morning.sentence, '나이트 뒤 첫 데이라 단단히 깨워요');
+      expect(morning.sentence, '나이트 뒤 첫 데이, 단단히 깨우는 날');
       expect(hard('N O O O O D')!.reason, HardMorningReason.afterNights);
       expect(hard('N O O O O O T')!.words, '5일 쉬고 첫 교육');
       expect(hard('N O D D'), isNull);
@@ -270,7 +279,7 @@ void main() {
       final morning = hard('D O O T')!;
       expect(morning.reason, HardMorningReason.afterDaysOff);
       expect(morning.words, '2일 쉬고 첫 교육');
-      expect(morning.sentence, '2일 쉬고 첫 교육이라 단단히 깨워요');
+      expect(morning.sentence, '2일 쉬고 첫 교육, 단단히 깨우는 날');
       expect(hard('D O D'), isNull);
       // Nobody knows what was before the first duty written down.
       expect(hard('O O D'), isNull);
@@ -291,7 +300,6 @@ void main() {
         settings: const WakeSettings(eveningOn: true),
       ).alarms.last;
       expect(evening.hard, isNull);
-      expect(evening.backups, [5]);
     });
   });
 
@@ -310,21 +318,21 @@ void main() {
       expect(missions(MissionDays.never), [null, null, null, null, null]);
     });
 
-    test('has the phone ring a third time', () {
-      final alarms = _plan('D D O O D').alarms;
-      expect(alarms.map((alarm) => alarm.backups), [
-        [5],
-        [5],
-        [5, 12],
-      ]);
-      // Whether or not there is anything to do for it.
-      expect(
-        _plan(
-          'D O O D',
-          settings: const WakeSettings(missionDays: MissionDays.never),
-        ).alarms.last.backups,
-        [5, 12],
-      );
+    test('is for the days picked by hand, whatever the rule', () {
+      List<bool> missions(MissionDays days) => [
+        for (final alarm in _plan(
+          'D D O O D',
+          settings: WakeSettings(missionDays: days),
+          days: const {
+            '2026-12-07': WakeDay(usesMission: true),
+            '2026-12-11': WakeDay(usesMission: false),
+          },
+        ).alarms)
+          alarm.mission != null,
+      ];
+      expect(missions(MissionDays.hard), [true, false, false]);
+      expect(missions(MissionDays.early), [true, true, false]);
+      expect(missions(MissionDays.never), [true, false, false]);
     });
 
     test('is one the phone is able to give', () {

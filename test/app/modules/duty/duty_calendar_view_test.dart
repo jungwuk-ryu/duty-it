@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/duty/duty_day.dart';
+import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
@@ -10,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -17,6 +19,23 @@ import 'package:get/get.dart';
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
 import '../../../helpers/shown_text.dart';
+
+/// The phone of a nurse, whose calendar this is.
+Future<DutySpaceFixture> _open({
+  String now = '2026-12-08 12:00',
+  String first = '2026-12-01',
+  String ids = '',
+  List<DutyType> types = const [],
+}) async {
+  final duty = await DutySpaceFixture.open(
+    now: now,
+    first: first,
+    ids: ids,
+    types: types,
+  );
+  duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+  return duty;
+}
 
 /// December 2026, from its first day on, a Tuesday.
 const _december =
@@ -33,10 +52,7 @@ void main() {
   Finder cell(String spoken) => find.bySemanticsLabel(RegExp('^$spoken'));
 
   testWidgets('counts down to the next duty over the month', (tester) async {
-    final duty = await DutySpaceFixture.open(
-      now: '2026-12-08 05:20',
-      ids: _december,
-    );
+    final duty = await _open(now: '2026-12-08 05:20', ids: _december);
     await pumpDutyPage(tester, const DutyCalendarView());
     expect(tester.takeException(), isNull);
     expect(find.byType(NextDutyCard), findsOneWidget);
@@ -57,7 +73,7 @@ void main() {
   testWidgets('opens a day, steps through the next ones and closes', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     await pumpDutyPage(tester, const DutyCalendarView());
     await tester.tap(cell('12월 30일'));
     await tester.pumpAndSettle();
@@ -65,7 +81,7 @@ void main() {
     expect(duty.space.openedDay.value, dutyDate('2026-12-30'));
     expect(find.text('12월 30일 (수)'), findsOneWidget);
     expect(find.text('22일 후'), findsOneWidget);
-    expect(findTextContaining('권장 11시간보다 3시간 짧아요'), findsOneWidget);
+    expect(findTextContaining('권장 11시간보다 3시간 짧음'), findsOneWidget);
     // Nothing to write down about a day still ahead.
     expect(find.text('초과 근무'), findsNothing);
     expect(find.text('희망 오프'), findsOneWidget);
@@ -76,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1월 1일 (금)'), findsOneWidget);
     expect(find.text('24일 후 · 신정'), findsOneWidget);
-    expect(find.text('아직 비어 있어요'), findsOneWidget);
+    expect(find.text('아직 비어 있음'), findsOneWidget);
     // The calendar behind turned along.
     expect(duty.calendar.currentDate.month, 1);
 
@@ -86,10 +102,61 @@ void main() {
     expect(duty.space.openedDay.value, isNull);
   });
 
+  testWidgets('tells the day however far its sheet is scrolled', (
+    tester,
+  ) async {
+    final duty = await _open(ids: _december);
+    await pumpDutyPage(
+      tester,
+      const DutyCalendarView(),
+      size: const Size(390, 560),
+      moves: true,
+    );
+    await tester.tap(cell('12월 30일'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(DutyDaySheet);
+    final page = find.descendant(
+      of: sheet,
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.drag(page.first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('12월 30일 (수)').hitTestable(), findsOneWidget);
+
+    // The next day comes in after this one, from its top.
+    await tester.fling(page.first, const Offset(-150, 0), 900);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('12월 30일 (수)'), findsOneWidget);
+    expect(find.text('12월 31일 (목)'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('12월 30일 (수)'), findsNothing);
+    expect(duty.space.openedDay.value, dutyDate('2026-12-31'));
+    expect(
+      tester.getTopLeft(page.first).dx,
+      moreOrLessEquals(tester.getTopLeft(sheet).dx),
+    );
+    expect(
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(of: page.first, matching: find.byType(Scrollable))
+                .first,
+          )
+          .position
+          .pixels,
+      0,
+    );
+    // A short pull leaves it there.
+    await tester.drag(page.first, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(duty.space.openedDay.value, dutyDate('2026-12-31'));
+  });
+
   testWidgets('a day’s duty is chosen and changed in its sheet', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open();
+    final duty = await _open();
     await pumpDutyPage(tester, const DutyCalendarView());
     await tester.tap(cell('12월 10일'));
     await tester.pumpAndSettle();
@@ -119,7 +186,7 @@ void main() {
   testWidgets('writes down when a shift ended and whether one ate', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     await pumpDutyPage(tester, const DutyCalendarView());
     await tester.tap(cell('12월 7일'));
     await tester.pumpAndSettle();
@@ -148,7 +215,7 @@ void main() {
   });
 
   testWidgets('says nothing false about a rest that is fine', (tester) async {
-    await DutySpaceFixture.open(ids: _december);
+    await _open(ids: _december);
     await pumpDutyPage(tester, const DutyCalendarView());
     await tester.tap(cell('12월 2일'));
     await tester.pumpAndSettle();
@@ -172,7 +239,7 @@ void main() {
     );
 
     testWidgets('takes the times one was called in', (tester) async {
-      final duty = await DutySpaceFixture.open(
+      final duty = await _open(
         first: '2026-12-07',
         ids: 'c1',
         types: const [standby],
@@ -180,7 +247,7 @@ void main() {
       await pumpDutyPage(tester, const DutyCalendarView());
       await tester.tap(cell('12월 7일'));
       await tester.pumpAndSettle();
-      expect(find.text('불려 나가지 않았으면 대기는 근무로 세지 않아요.'), findsOneWidget);
+      expect(find.text('불려 나간 시간만 근무로 계산'), findsOneWidget);
       await tester.tap(find.text('불려 나갔어요'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
@@ -198,7 +265,7 @@ void main() {
         (start: 21 * 60, end: 23 * 60 + 30),
       ]);
       expect(find.text('21:00–23:30 불려 나감'), findsOneWidget);
-      expect(find.text('2시간 30분 근무로 세요 · 야간 1시간 30분'), findsOneWidget);
+      expect(find.text('2시간 30분 근무 · 야간 1시간 30분'), findsOneWidget);
       await tester.tap(find.byTooltip('21:00–23:30 기록 지우기'));
       await tester.pumpAndSettle();
       expect(
@@ -208,21 +275,48 @@ void main() {
     });
 
     testWidgets('has nothing to write before its day', (tester) async {
-      await DutySpaceFixture.open(
-        first: '2026-12-09',
-        ids: 'c1',
-        types: const [standby],
-      );
+      await _open(first: '2026-12-09', ids: 'c1', types: const [standby]);
       await pumpDutyPage(tester, const DutyCalendarView());
       await tester.tap(cell('12월 9일'));
       await tester.pumpAndSettle();
       expect(find.text('불려 나갔어요'), findsNothing);
-      expect(find.text('불려 나가면 그날 여기서 시간을 적어요.'), findsOneWidget);
+      expect(find.text('불려 나간 시간은 그날 여기에'), findsOneWidget);
     });
   });
 
+  testWidgets('the brush has the month right under the bar', (tester) async {
+    final duty = await _open();
+    await pumpDutyPage(
+      tester,
+      const DutyCalendarView(),
+      size: const Size(393, 956),
+      moves: true,
+      settles: false,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    duty.space.startPainting();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // Not with the card halfway under it, where the blur takes the top of what
+    // it says, nor with the blur on the month itself.
+    expect(duty.space.isCardAway.value, isTrue);
+    final bar = DuitTopAppBarSliver.extentOf(
+      tester.element(find.byType(NextDutyCard)),
+    );
+    expect(
+      tester.getRect(find.byType(NextDutyCard)).bottom,
+      lessThanOrEqualTo(bar + 12),
+    );
+    expect(
+      tester.getRect(find.byIcon(Icons.brush_rounded).last).top,
+      greaterThan(bar + 32),
+    );
+    expect(find.byType(NextDutyChip), findsOneWidget);
+  });
+
   testWidgets('a finger paints the days it passes over', (tester) async {
-    final duty = await DutySpaceFixture.open();
+    final duty = await _open();
     await pumpDutyPage(tester, const DutyCalendarView());
     duty.space.startPainting(brush: 'N');
     await tester.pumpAndSettle();
@@ -256,12 +350,12 @@ void main() {
   });
 
   testWidgets('asks somebody new where their roster is', (tester) async {
-    final duty = await DutySpaceFixture.open(ids: 'D E');
+    final duty = await _open(ids: 'D E');
     await pumpDutyPage(tester, const DutyCalendarView());
     expect(find.text('근무표가 어디에 있나요?'), findsOneWidget);
-    expect(find.text('쓰던 달력 앱에 있어요'), findsOneWidget);
+    expect(find.text('쓰던 달력 앱'), findsOneWidget);
     expect(find.text('1월 희망 오프'), findsNothing);
-    await tapDown(tester, find.text('아직 없어요'));
+    await tapDown(tester, find.text('아직 없음'));
     expect(duty.space.isPainting.value, isTrue);
     duty.space.stopPainting();
     duty.fill('2026-12-03', 'N');
@@ -270,22 +364,22 @@ void main() {
   });
 
   testWidgets('a month without duties offers to fill it', (tester) async {
-    final duty = await DutySpaceFixture.open(first: '2026-11-01', ids: 'D D E');
+    final duty = await _open(first: '2026-11-01', ids: 'D D E');
     await pumpDutyPage(tester, const DutyCalendarView());
-    expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('12월 근무표 없음'), findsOneWidget);
     // It has begun: nobody asks for days off in it any more, and it may be in
     // another calendar.
     expect(find.text('희망 오프'), findsNothing);
     expect(find.text('캡처로 옮겨오기'), findsOneWidget);
     await tapDown(tester, find.text('칠해서 채우기'));
     expect(duty.space.isPainting.value, isTrue);
-    expect(find.text('12월 근무표가 아직 없어요'), findsNothing);
+    expect(find.text('12월 근무표 없음'), findsNothing);
   });
 
   testWidgets('days off are asked for before the next month is out', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     await pumpDutyPage(tester, const DutyCalendarView());
     expect(find.text('1월 근무표'), findsOneWidget);
     expect(find.text('입력 전'), findsOneWidget);
@@ -299,14 +393,14 @@ void main() {
       ..setWishDeadline(dutyDate('2027-01-01'), dutyDate('2026-12-20'));
     await tester.pumpAndSettle();
     expect(find.text('D-12'), findsOneWidget);
-    expect(findText('희망 오프 신청 마감 · 12월 20일 (일)'), findsOneWidget);
+    expect(findText('병동 신청 마감 · 12월 20일 (일)'), findsOneWidget);
     expect(find.text('1/9 토'), findsOneWidget);
   });
 
   testWidgets('a month that is out is held against the days asked for', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     duty.store
       ..setWishedOff(dutyDate('2027-01-02'), true)
       ..setWishedOff(dutyDate('2027-01-03'), true);
@@ -326,7 +420,7 @@ void main() {
   testWidgets('days are still asked for beside a training known early', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     duty.store.setDuties({
       dutyDate('2027-01-14'): 'T',
       dutyDate('2027-01-15'): 'T',
@@ -339,17 +433,17 @@ void main() {
   });
 
   testWidgets('the next month is told of beside any other', (tester) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     await pumpDutyPage(tester, const DutyCalendarView());
     duty.calendar.showDay(dutyDate('2026-11-10'));
     await tester.pumpAndSettle();
-    expect(find.text('11월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('11월 근무표 없음'), findsOneWidget);
     expect(find.text('1월 근무표'), findsOneWidget);
 
     // There it is the month on screen that is still to be filled.
     duty.calendar.showDay(dutyDate('2027-01-10'));
     await tester.pumpAndSettle();
-    expect(find.text('1월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('1월 근무표 없음'), findsOneWidget);
     expect(find.text('1월 근무표'), findsNothing);
 
     duty.fill('2027-01-01', List.filled(31, 'D').join(' '));
@@ -365,14 +459,11 @@ void main() {
   testWidgets('a month that has begun empty is asked for from any other', (
     tester,
   ) async {
-    final duty = await DutySpaceFixture.open(
-      ids: _december,
-      now: '2027-01-01 12:00',
-    );
+    final duty = await _open(ids: _december, now: '2027-01-01 12:00');
     await pumpDutyPage(tester, const DutyCalendarView());
     duty.calendar.showDay(dutyDate('2026-12-10'));
     await tester.pumpAndSettle();
-    expect(find.text('1월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('1월 근무표 없음'), findsOneWidget);
     // One after the other.
     expect(find.text('2월 근무표'), findsNothing);
     await tapDown(tester, find.text('칠해서 채우기'));
@@ -381,10 +472,7 @@ void main() {
   });
 
   testWidgets('the bar on top takes over from the card', (tester) async {
-    final duty = await DutySpaceFixture.open(
-      now: '2026-12-08 05:20',
-      ids: _december,
-    );
+    final duty = await _open(now: '2026-12-08 05:20', ids: _december);
     duty.store.saveTiming(
       commuteMinutes: 40,
       prepareMinutes: 60,
@@ -408,7 +496,7 @@ void main() {
   });
 
   testWidgets('opens the day a home-screen widget asked for', (tester) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
     // Before the page is up, and again over a day that is open.
     duty.space.requestedDay.value = dutyDate('2026-12-24');
     await pumpDutyPage(tester, const DutyCalendarView());
@@ -428,7 +516,8 @@ void main() {
   });
 
   testWidgets('shows what else a day holds under its duty', (tester) async {
-    final duty = await DutySpaceFixture.open(ids: _december);
+    final duty = await _open(ids: _december);
+    duty.calendar.showAllLayers();
     duty.calendar.data = CalendarMonthData(
       jobs: [
         for (final (id, company) in ['가온병원', '나래병원', '다온병원'].indexed)
@@ -466,10 +555,7 @@ void main() {
       startMinute: 18 * 60,
       endMinute: 8 * 60,
     );
-    final duty = await DutySpaceFixture.open(
-      ids: _december,
-      types: const [standby],
-    );
+    final duty = await _open(ids: _december, types: const [standby]);
     // A deadline's flag, the call and the number of others in one narrow name.
     duty.store
       ..setDuties({dutyDate('2026-12-20'): 'c1'})
@@ -499,10 +585,7 @@ void main() {
   });
 
   testWidgets('stacks the card where the text is large', (tester) async {
-    final duty = await DutySpaceFixture.open(
-      now: '2026-12-08 05:20',
-      ids: _december,
-    );
+    final duty = await _open(now: '2026-12-08 05:20', ids: _december);
     duty.store.saveCardFolded(true);
     await pumpDutyPage(tester, const DutyCalendarView());
     final title = find.text('오늘 데이');
@@ -526,7 +609,7 @@ void main() {
     ('a tablet', const Size(1000, 700), 1.0, true),
   ]) {
     testWidgets('fits $name', (tester) async {
-      final duty = await DutySpaceFixture.open(ids: _december);
+      final duty = await _open(ids: _december);
       duty.store
         ..saveCardFolded(false)
         ..saveTiming(commuteMinutes: 40, prepareMinutes: 60, earlyMinutes: 10);
@@ -554,7 +637,7 @@ void main() {
   testWidgets('the whole month fits a small screen with the card folded', (
     tester,
   ) async {
-    await DutySpaceFixture.open(ids: _december);
+    await _open(ids: _december);
     await pumpDutyPage(
       tester,
       const DutyCalendarView(),

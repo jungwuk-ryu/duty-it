@@ -374,7 +374,7 @@ void main() {
     final wide = tester.getRect(find.byType(DecorTray));
     expect(wide.top, lessThan(top - 40));
     expect(wide.bottom, bottom);
-    expect(inTray(find.text('끌어서 순서를 바꿔요')), findsOneWidget);
+    expect(inTray(find.text('끌어서 순서 바꾸기')), findsOneWidget);
     expect(inTray(find.text('겨울')), findsNothing);
     expect(inGrid(find.byType(FreePlace)), findsNWidgets(3));
 
@@ -399,7 +399,7 @@ void main() {
     expect(find.byType(OwnItemsGrid), findsNothing);
     expect(duty.decor.isOn.value, isTrue);
     expect(tester.getRect(find.byType(DecorTray)).top, top);
-    expect(inTray(findText('사진 속 물건으로 만들어요')), findsOneWidget);
+    expect(inTray(findText('사진 속 물건으로 만들기')), findsOneWidget);
     await tap(tester, inTray(find.text('완료')));
     expect(duty.decor.isOn.value, isFalse);
   });
@@ -539,7 +539,7 @@ void main() {
 
   testWidgets('another tool, or a day, leaves them', (tester) async {
     final (:duty, ids: _) = await sort(tester, items: ['보리']);
-    expect(inTray(find.text('계정에 보관해요')), findsOneWidget);
+    expect(inTray(find.text('계정에 보관')), findsOneWidget);
     await tap(tester, inTray(find.text('테이프')));
     expect(find.byType(OwnItemsGrid), findsNothing);
     duty.decor
@@ -596,7 +596,7 @@ void main() {
     expect(findText('듀잇 플러스 · 월 2,200원'), findsOneWidget);
     await tap(tester, find.text('보기'));
     await tap(tester, find.text('월 2,200원으로 시작하기'));
-    expect(find.text('쓰는 중이에요 · 다음 결제 1월 8일'), findsOneWidget);
+    expect(find.text('이용 중 · 다음 결제 1월 8일'), findsOneWidget);
     Navigator.of(tester.element(find.byType(PlusSheet))).pop();
     await tester.pumpAndSettle();
     expect(inGrid(find.text('2/100')), findsOneWidget);
@@ -609,7 +609,7 @@ void main() {
       tester,
       items: [for (var i = 1; i <= 8; i++) '$i', '보리', '모자', '장갑', '컵'],
     );
-    expect(inTray(find.text('새로 만들 때만 10칸에 맞춰요')), findsOneWidget);
+    expect(inTray(find.text('새로 만들 때만 10칸 제한')), findsOneWidget);
     // The account would not take it back.
     await tap(tester, removes('모자'));
     expect(findText('‘모자’를 지울까요?'), findsOneWidget);

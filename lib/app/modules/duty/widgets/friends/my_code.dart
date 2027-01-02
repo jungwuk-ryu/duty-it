@@ -50,8 +50,8 @@ class MyCode extends StatelessWidget {
     final colors = context.colors;
     final note = _code == null
         ? _isQr
-              ? 'QR을 준비하고 있어요'
-              : '코드를 준비하고 있어요'
+              ? 'QR 준비 중'
+              : '코드 준비 중'
         : this.note;
     return CodeGround(
       hasDuties: true,
@@ -85,7 +85,7 @@ class MyCode extends StatelessWidget {
           Text(
             until == null || _code == null
                 ? ''
-                : '${DutyWords.clockOf(until!)}까지 쓸 수 있어요',
+                : '${DutyWords.clockOf(until!)}까지 유효',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: colors.secondaryText,

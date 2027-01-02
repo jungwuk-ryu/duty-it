@@ -61,7 +61,7 @@ class VolunteerFilterWhatSection
     final draft = controller.draft;
     return FilterSection(
       title: '분야',
-      note: '${VolunteerConditionWords.what(draft.categories)} 봉사를 볼게요',
+      note: '${VolunteerConditionWords.what(draft.categories)} 봉사',
       child: ChoiceCards<VolunteerCategory>(
         choices: [
           for (final category in VolunteerCategory.values)

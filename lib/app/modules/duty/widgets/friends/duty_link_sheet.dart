@@ -94,7 +94,7 @@ class _DutyLinkSheetState extends State<DutyLinkSheet> {
     final name = _service.profile.value?.name;
     return ConditionSheet(
       title: '링크로 근무 보여 주기',
-      note: '듀잇이 없는 사람도 웹에서 볼 수 있어요',
+      note: '듀잇 없이 웹에서 보는 링크',
       isBusy: _isBusy,
       applyLabel: '링크 만들기',
       onApply: url == null
@@ -128,9 +128,7 @@ class _DutyLinkSheetState extends State<DutyLinkSheet> {
               SettingsToggleTile(
                 icon: Icons.history_rounded,
                 title: '지난 근무 빼기',
-                subtitle: hidesPast
-                    ? '오늘부터 다음 달까지 보여요'
-                    : '이번 달 1일부터 다음 달까지 보여요',
+                subtitle: hidesPast ? '오늘부터 다음 달까지' : '이번 달 1일부터 다음 달까지',
                 checked: hidesPast,
                 enabled: !_isBusy,
                 onToggle: () => _change(open, hidesPast: !hidesPast),
@@ -144,7 +142,7 @@ class _DutyLinkSheetState extends State<DutyLinkSheet> {
               SettingsToggleTile(
                 icon: Icons.bedtime_outlined,
                 title: '자는 시간 보이기',
-                subtitle: '나이트 뒤에 자는 때를 알려요',
+                subtitle: '나이트 뒤 자는 시간 표시',
                 checked: showsSleep,
                 enabled: !_isBusy,
                 onToggle: () => _change(open, showsSleep: !showsSleep),
@@ -152,10 +150,7 @@ class _DutyLinkSheetState extends State<DutyLinkSheet> {
             ],
           ),
         ),
-        const RecordNote(
-          '근무를 고치면 링크에서도 바뀌어요. 주소를 아는 사람은 누구나 볼 수 있고, 개인 일정은 보이지 않아요.',
-          top: 14,
-        ),
+        const RecordNote('주소를 아는 사람은 누구나 볼 수 있어요. 개인 일정은 비공개', top: 14),
         if (url != null) ...[
           const SizedBox(height: 12),
           Wrap(

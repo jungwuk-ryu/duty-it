@@ -30,14 +30,14 @@ abstract final class DutyWords {
 
   /// What a duty comes to in a line: its hours, or what a day off costs.
   static String about(DutyType type) => switch (type.kind) {
-    DutyKind.unknown => '무슨 근무인지 아직 몰라요',
+    DutyKind.unknown => '아직 모르는 근무',
     DutyKind.call when type.hasTimes => '${hours(type)} 대기',
     _ when type.hasTimes => '${hours(type)} · ${length(type.length)}',
     DutyKind.leave when type.leaveQuarters > 0 =>
       '연차 ${quarters(type.leaveQuarters)} 사용',
     DutyKind.leave when type.sleepLeaveNights != null =>
       '한 달 나이트 ${type.sleepLeaveNights}개를 넘으면 1일',
-    DutyKind.leave => '연차에서 안 빠져요',
+    DutyKind.leave => '연차 차감 없음',
     DutyKind.off when type.emergencyOff => '당일에 쉬라고 한 날',
     final kind => kind.label,
   };
@@ -173,10 +173,9 @@ abstract final class DutyWords {
 
   /// What a rest that is too short falls short of.
   static String shortfall(RestGap gap) => switch (gap.reason) {
-    ShortRest.afterNights => '나이트 ${gap.nights}번 뒤에는 48시간 넘게 쉬는 걸 권해요.',
+    ShortRest.afterNights => '나이트 ${gap.nights}번 뒤 권장 휴식은 48시간',
     ShortRest.underElevenHours =>
-      '권장 11시간보다 '
-          '${length((DutyRoster.minimumRest - gap.rest).inMinutes)} 짧아요.',
+      '권장 11시간보다 ${length((DutyRoster.minimumRest - gap.rest).inMinutes)} 짧음',
   };
 
   /// The day a moment falls on as one says it at [now]: 오늘, 오늘 밤, 내일,

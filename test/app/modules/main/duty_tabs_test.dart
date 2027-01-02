@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
@@ -11,6 +12,8 @@ import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -40,11 +43,14 @@ void main() {
   }
 
   group('starts', () {
-    test('on the roster for a nurse who has one', () async {
-      final (_, main) = await open(role: DutyRole.nurse);
-      expect(main.pageIndex.value, MainViewController.dutyCalendar);
-      // Going back from there leaves the app.
-      expect(main.canGoBackInDuty, isFalse);
+    test('on the roster for a nurse, even while it is empty', () async {
+      for (final ids in ['D D E', '']) {
+        final (_, main) = await open(role: DutyRole.nurse, ids: ids);
+        expect(main.pageIndex.value, MainViewController.dutyCalendar);
+        // Going back from there leaves the app.
+        expect(main.canGoBackInDuty, isFalse);
+        closeDutySpace();
+      }
     });
 
     test('on the events for everyone else', () async {
@@ -52,7 +58,6 @@ void main() {
         (null, true, 'D D E'),
         (DutyRole.student, true, 'D D E'),
         (DutyRole.nurse, false, 'D D E'),
-        (DutyRole.nurse, true, ''),
       ]) {
         final (_, main) = await open(
           role: role,
@@ -134,6 +139,45 @@ void main() {
     expect(find.byKey(const ValueKey('/home')), findsOneWidget);
     expect(find.text('채용'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the pieces of the bar share one copy of the page', (
+    tester,
+  ) async {
+    await open(role: DutyRole.nurse);
+    await pumpDutyPage(tester, const MainView(), moves: true);
+    expect(
+      find.descendant(
+        of: find.byType(DuitGlassGroup),
+        matching: find.byType(DuitGlass),
+      ),
+      findsNWidgets(3),
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(MainTabBar),
+        matching: find.byType(DuitGlassGroup),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the buttons beside the tabs leave as the next one comes', (
+    tester,
+  ) async {
+    await open(role: DutyRole.nurse);
+    await pumpDutyPage(tester, const MainView(), moves: true);
+    final back = find.bySemanticsLabel('행사와 채용으로 돌아가기');
+    final button = find.byType(DutyAddButton);
+    final full = tester.getRect(button).width;
+    await tester.tap(back);
+    await tester.pump();
+    // The page is new, and the buttons are still all there.
+    expect(tester.getRect(button).width, full);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.getRect(button).width, inExclusiveRange(0, full));
+    await tester.pump(const Duration(seconds: 1));
+    expect(button, findsNothing);
   });
 
   group('friends', () {
@@ -325,7 +369,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(main.pageIndex.value, MainViewController.calendar);
     expect(duty.calendar.selectedDay.day, 17);
-    expect(duty.space.requestedDay.value, isNull);
+    // Their calendar opens it.
+    expect(duty.space.requestedDay.value, DateTime.utc(2026, 12, 17));
+    expect(duty.store.settings.value.role, isNull);
 
     // Putting a roster in starts with who is asking.
     widgets.handleLink(Uri.parse('dutyit://duty?add=1'));
@@ -457,6 +503,68 @@ void main() {
       expect(bar(tester).selectedIndex, 4);
       closeDutySpace();
     });
+
+    // The screens of a folding phone, and its bar beside the page.
+    for (final screen in const [Size(466, 678), Size(951, 669)]) {
+      testWidgets('of $screen lets the places take turns', (tester) async {
+        final (_, main) = await open(role: DutyRole.nurse);
+        const foot = FakeViewPadding(bottom: 34);
+        tester.view
+          ..padding = foot
+          ..viewPadding = foot;
+        await pumpDutyPage(
+          tester,
+          const MainView(),
+          duo: DuoLayoutData(
+            isDuo: true,
+            verticalBarEdge: 'right',
+            // The clock and the camera.
+            obstructions: [Rect.fromLTWH(screen.width - 72, 0, 72, 177)],
+          ),
+          size: screen,
+        );
+        void expectAllInReach() {
+          for (final part in [
+            MainTabBar,
+            DutyRoundButton,
+            AssistantEntryButton,
+          ]) {
+            for (final element in find.byType(part).evaluate()) {
+              final box = element.renderObject! as RenderBox;
+              final rect = box.localToGlobal(Offset.zero) & box.size;
+              expect(rect.top, greaterThanOrEqualTo(0), reason: '$part');
+              expect(
+                rect.bottom,
+                lessThanOrEqualTo(screen.height - 34),
+                reason: '$part',
+              );
+            }
+          }
+        }
+
+        expect(bar(tester).tabs.map((tab) => tab.label), ['캘린더', '기록']);
+        expect(find.byType(DutyAddButton), findsOneWidget);
+        expectAllInReach();
+        await tester.tap(find.text('기록'));
+        await tester.pumpAndSettle();
+        expect(main.pageIndex.value, MainViewController.dutyRecords);
+
+        await tester.tap(find.bySemanticsLabel('행사와 채용으로 돌아가기'));
+        await tester.pumpAndSettle();
+        expect(bar(tester).tabs.map((tab) => tab.label), [
+          '행사',
+          '채용',
+          '북마크',
+          '캘린더',
+        ]);
+        expect(find.byType(DutyAddButton), findsNothing);
+        expectAllInReach();
+        await tester.tap(find.text('캘린더'));
+        await tester.pumpAndSettle();
+        expect(main.pageIndex.value, MainViewController.dutyCalendar);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('has the four places for everybody else', (tester) async {
       final (duty, _) = await open(role: DutyRole.student);

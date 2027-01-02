@@ -45,7 +45,7 @@ class _LightMissionState extends State<LightMission> with SensesPhone {
 
   @override
   void onMissing() =>
-      widget.session.askInstead(because: '밝기를 잴 수 없어서 근무로 물어봐요');
+      widget.session.askInstead(because: '밝기를 잴 수 없어 근무 고르기로 대신');
 
   @override
   void onValue(Object value) {
@@ -60,7 +60,7 @@ class _LightMissionState extends State<LightMission> with SensesPhone {
 
   void _begin() {
     if (_now >= _bright) {
-      return widget.session.askInstead(because: '방이 벌써 밝아서 근무로 물어봐요');
+      return widget.session.askInstead(because: '방이 벌써 밝아 근무 고르기로 대신');
     }
     setState(() => _dark = _now);
   }
@@ -100,7 +100,7 @@ class _LightMissionState extends State<LightMission> with SensesPhone {
     final share = isWon ? 1.0 : _share;
     return WakeCard(
       title: '방 불을 켜 주세요',
-      note: isWon ? WakeCard.done : '방이 밝아지면 저절로 꺼져요',
+      note: isWon ? WakeCard.done : '방이 밝아지면 자동으로 꺼짐',
       children: [
         Container(
           margin: const EdgeInsets.only(top: 16),
@@ -130,8 +130,8 @@ class _LightMissionState extends State<LightMission> with SensesPhone {
                       isWon
                           ? '밝아졌어요'
                           : share > .35
-                          ? '밝아지고 있어요'
-                          : '아직 어두워요',
+                          ? '밝아지는 중'
+                          : '아직 어두움',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,

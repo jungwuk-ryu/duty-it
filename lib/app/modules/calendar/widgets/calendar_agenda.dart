@@ -42,53 +42,18 @@ class CalendarAgenda extends StatelessWidget {
           }),
         ),
         const SizedBox(height: 4),
-        AppAnimatedSize(child: Obx(_body)),
+        AppAnimatedSize(
+          child: Obx(
+            () => CalendarDayEntries(
+              controller,
+              controller.selectedDay,
+              onNext: controller.selectDay,
+            ),
+          ),
+        ),
       ],
     ),
   );
-
-  Widget _body() {
-    final calendar = Get.find<CalendarViewController>();
-    final day = controller.selectedDay;
-    final entries = controller.entriesOn(day);
-    if (entries.isNotEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: entrySections(controller, day, byKind: true),
-      );
-    }
-    final data = controller.data.value;
-    if (data == null || controller.isLoading) {
-      return const _Loading();
-    } else if (!calendar.layers.any) {
-      return _Notice(
-        title: '표시할 일정을 모두 껐어요',
-        action: '모두 보기',
-        onPressed: calendar.showAllLayers,
-      );
-    } else if (data.failed && controller.entries.every((e) => e.type.isOwn)) {
-      return _Notice(
-        title: '일정을 불러오지 못했어요',
-        message: '연결을 확인하고 다시 시도해 주세요.',
-        action: '다시 시도',
-        onPressed: controller.retry,
-      );
-    } else if (calendar.showsBookmarksOnly &&
-        data.settled &&
-        data.events.isEmpty &&
-        (data.jobs ?? const []).isEmpty) {
-      return _Notice(
-        title: '이번 달 북마크한 일정이 없어요',
-        message: '전체 일정에서 관심 있는 행사와 공고를 찾아보세요.',
-        action: '전체 일정 보기',
-        onPressed: calendar.showEverything,
-      );
-    }
-    return _FreeDay(
-      next: controller.nextDayWithEntries(day),
-      onNext: controller.selectDay,
-    );
-  }
 
   /// What [controller]'s month has on [day], by kind, for wherever a day is
   /// told in full. The colors tell what each asks for, or [byKind] what it is
@@ -137,6 +102,56 @@ class CalendarAgenda extends StatelessWidget {
       );
     }
   }
+}
+
+/// What [controller]'s month has on one day, or why there is nothing to see.
+class CalendarDayEntries extends StatelessWidget {
+  const CalendarDayEntries(
+    this.controller,
+    this.day, {
+    super.key,
+    required this.onNext,
+  });
+
+  final CustomCalendarController controller;
+  final DateTime day;
+
+  /// Goes to the next day that has something.
+  final ValueChanged<DateTime> onNext;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    if (controller.entriesOn(day).isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: CalendarAgenda.entrySections(controller, day, byKind: true),
+      );
+    }
+    if (controller.isLoading) return const _Loading();
+    return _Notice.of(controller) ??
+        _FreeDay(next: controller.nextDayWithEntries(day), onNext: onNext);
+  });
+}
+
+/// Under a month that shows nothing of anybody else's: why that is, and what
+/// can be done about it.
+class CalendarMonthNotice extends StatelessWidget {
+  const CalendarMonthNotice(this.controller, {super.key});
+
+  final CustomCalendarController controller;
+
+  @override
+  Widget build(BuildContext context) => AppAnimatedSize(
+    child: Obx(() {
+      final notice = controller.isLoading ? null : _Notice.of(controller);
+      return notice == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: notice,
+            );
+    }),
+  );
 }
 
 /// The selected date, with its weekday set back beside it and how far it is
@@ -235,20 +250,12 @@ class _SectionHeader extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          SizedBox.square(
-            dimension: 8,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.hueInk(hue),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
           Text(
             section.label,
             style: TextStyle(
-              color: colors.text,
+              color: hue == CalendarHue.violet
+                  ? colors.hueInk(hue)
+                  : colors.hueText(hue),
               fontSize: 14,
               fontWeight: FontWeight.w700,
               height: 1.40,
@@ -392,6 +399,40 @@ class _Notice extends StatelessWidget {
     required this.onPressed,
     this.message,
   });
+
+  /// Null where the month of [controller] has all there is to have. Read it
+  /// where changes are listened to.
+  static _Notice? of(CustomCalendarController controller) {
+    final calendar = Get.find<CalendarViewController>();
+    final data = controller.data.value;
+    if (!calendar.layers.any) {
+      return _Notice(
+        title: '모든 일정 표시 꺼짐',
+        action: '모두 보기',
+        onPressed: calendar.showAllLayers,
+      );
+    } else if (data == null) {
+      return null;
+    } else if (data.failed && controller.entries.every((e) => e.type.isOwn)) {
+      return _Notice(
+        title: '일정을 불러오지 못했어요',
+        message: '연결을 확인하고 다시 시도해 주세요.',
+        action: '다시 시도',
+        onPressed: controller.retry,
+      );
+    } else if (calendar.showsBookmarksOnly &&
+        data.settled &&
+        data.events.isEmpty &&
+        (data.jobs ?? const []).isEmpty) {
+      return _Notice(
+        title: '이번 달 북마크한 일정 없음',
+        message: '전체 일정에서 찾아보세요.',
+        action: '전체 일정 보기',
+        onPressed: calendar.showEverything,
+      );
+    }
+    return null;
+  }
 
   final String title;
   final String? message;

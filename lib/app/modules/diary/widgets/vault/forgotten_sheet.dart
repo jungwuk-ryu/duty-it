@@ -96,7 +96,7 @@ class _ForgottenSheetState extends State<ForgottenSheet> {
   @override
   Widget build(BuildContext context) => ConditionSheet(
     title: '비밀번호를 잊었나요?',
-    note: '듀잇도 몰라서 알려드릴 수는 없어요',
+    note: '듀잇도 모르는 비밀번호',
     children: [
       const SizedBox(height: 6),
       if (_open case [final device, ...]) ...[
@@ -104,23 +104,21 @@ class _ForgottenSheetState extends State<ForgottenSheet> {
           mark: IconTile(
             device.isTablet ? Icons.tablet_rounded : Icons.smartphone_rounded,
           ),
-          title: '${device.name}에는 일지가 열려 있어요',
-          text:
-              '그 기기의 ‘다른 기기에서도 보기’에서 비밀번호를 새로 정하면 '
-              '여기서도 그 비밀번호로 열려요',
+          title: '${device.name}에는 열려 있음',
+          text: '그 기기의 ‘다른 기기에서도 보기’에서 비밀번호를 새로 정하기',
         ),
         const SizedBox(height: 8),
       ],
       RecordLink(
         icon: Icons.key_outlined,
         title: '복구 코드로 열기',
-        note: '사진이나 종이에 남겨 둔 ${RecoveryCode.length}자예요',
+        note: '사진이나 종이에 남겨 둔 ${RecoveryCode.length}자',
         onTap: () => unawaited(_useCode()),
       ),
       RecordLink(
         icon: Icons.delete_outline_rounded,
         title: '잠긴 일지를 지우고 새로 시작하기',
-        note: '이 기기에 쓴 일지는 그대로 있어요',
+        note: '이 기기에 쓴 일지는 그대로',
         onTap: () => unawaited(_startAnew()),
       ),
     ],

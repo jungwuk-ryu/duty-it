@@ -394,7 +394,7 @@ private struct DuitDutyMonthView: View {
 
   private func empty(_ month: DuitDutyMonth) -> some View {
     VStack(spacing: 10) {
-      Text("\(month.title) 근무표가 아직 없어요").font(.system(size: 15, weight: .bold))
+      Text("\(month.title) 근무표 없음").font(.system(size: 15, weight: .bold))
         .foregroundStyle(ink.text)
       Link(destination: DuitDutyFile.link(to: month.first, adds: true).from(Self.source)) {
         Text("근무표 넣기").font(.system(size: 14, weight: .bold))
@@ -485,11 +485,13 @@ private struct DuitDutyRow: View {
       let width = space.size.width / CGFloat(max(cells.count, 1))
       ZStack(alignment: .topLeading) {
         ForEach(bars, id: \.start) { bar in
-          DuitDutyFill(kind: cells[bar.start].duty?.kind ?? .unknown)
-            .padding(.horizontal, 1.5)
-            .frame(width: width * CGFloat(bar.count), height: room.bar)
-            .duitFaded(cells[bar.start..<bar.start + bar.count].map(\.isFaded))
-            .offset(x: width * CGFloat(bar.start), y: room.date + 1)
+          if let duty = cells[bar.start].duty {
+            DuitDutyFill(duty: duty)
+              .padding(.horizontal, 1.5)
+              .frame(width: width * CGFloat(bar.count), height: room.bar)
+              .duitFaded(cells[bar.start..<bar.start + bar.count].map(\.isFaded))
+              .offset(x: width * CGFloat(bar.start), y: room.date + 1)
+          }
         }
         DuitUnderLines(
           under: under, cells: cells, columns: columns, today: today, room: room, width: width,
@@ -531,7 +533,7 @@ private struct DuitDutyRow: View {
       ZStack {
         if let duty = cell.duty {
           DuitDutyLetter(letter: duty.letter, size: room.bar * 0.6)
-            .foregroundStyle(DuitDutyTone.of(duty.kind).ink)
+            .foregroundStyle(DuitDutyTone.of(duty).ink)
             .opacity(cell.isFaded ? 0.5 : 1)
         }
       }
@@ -561,10 +563,10 @@ private struct DuitDutyFill: View {
   @Environment(\.widgetRenderingMode) private var mode
   @Environment(\.duitInk) private var ink
 
-  let kind: DuitDutyKind
+  let duty: DuitDutyDay
 
   var body: some View {
-    let tone = DuitDutyTone.of(kind)
+    let (kind, tone) = (duty.kind, DuitDutyTone.of(duty))
     if kind == .unknown {
       Capsule().strokeBorder(
         mode == .accented ? Color.white.opacity(0.6) : ink.outline,
@@ -599,7 +601,7 @@ struct DuitDutyWidget: Widget {
       DuitDutyView(entry: $0)
     }
     .configurationDisplayName("내 근무")
-    .description("다음 근무까지 남은 시간과 근무표를 앱을 열지 않고 봐요.")
+    .description("다음 근무까지 남은 시간과 근무표")
     .supportedFamilies(families)
     .contentMarginsDisabled()
   }

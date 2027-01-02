@@ -109,8 +109,8 @@ void main() {
       await tester.tap(find.byType(DutySyncChip));
       await tester.pumpAndSettle();
       expect(findText('인터넷이 끊겼어요'), findsOneWidget);
-      expect(findText('바꾼 것 1개는 연결되면 바로 보내요'), findsOneWidget);
-      expect(find.text('연결이 끊겨도 로그아웃되지 않아요.'), findsOneWidget);
+      expect(findText('바꾼 것 1개는 연결되면 전송'), findsOneWidget);
+      expect(find.text('연결이 끊겨도 로그인은 유지'), findsOneWidget);
 
       await tester.tap(find.text('다시 연결해 보기'));
       await tester.pumpAndSettle();
@@ -143,7 +143,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('서버 복구 중 · 보낼 것 1'));
       await tester.pumpAndSettle();
-      expect(findText('듀잇 서버를 고치고 있어요'), findsOneWidget);
+      expect(findText('듀잇 서버 점검 중'), findsOneWidget);
       expect(findText('저장 장치를 바꾸고 있어요'), findsOneWidget);
       expect(find.text('내일 03:00까지 끝낼 예정이에요'), findsOneWidget);
       fixture.sync.onClose();
@@ -186,10 +186,10 @@ void main() {
       );
       await tester.tap(find.text('이 기기 것'));
       await tester.pumpAndSettle();
-      expect(findText('계정에 다르게 적힌 3일은 빠져요.'), findsOneWidget);
+      expect(findText('계정에 다르게 적힌 3일은 사라져요.'), findsOneWidget);
       await tester.tap(find.text('계정 것'));
       await tester.pumpAndSettle();
-      expect(findText('이 기기에 다르게 적힌 9일은 빠져요.'), findsOneWidget);
+      expect(findText('이 기기에 다르게 적힌 9일은 사라져요.'), findsOneWidget);
       // Nothing has happened yet.
       expect(fixture.dutyOn('2026-12-20'), isNull);
 
@@ -253,7 +253,7 @@ void main() {
       fixture.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       await tester.pumpAndSettle(const Duration(seconds: 7));
-      await tester.tap(find.text('다른 계정 기록이 있어요'));
+      await tester.tap(find.text('다른 계정 기록 있음'));
       await tester.pumpAndSettle();
       expect(
         findText('빈 달력으로 시작해요. 지원한 2곳과 디데이도 이 기기에서 빠져요. 이 기기에만 있는 2개는 사라져요.'),
@@ -262,7 +262,7 @@ void main() {
       await tester.tap(find.text('가져오기'));
       await tester.pumpAndSettle();
       expect(
-        findText('이 기기에 있던 근무표를 이 계정에도 저장해요. 지원한 2곳과 디데이도 함께 저장해요.'),
+        findText('이 기기의 근무표를 이 계정에도 저장해요. 지원한 2곳과 디데이도 함께 저장해요.'),
         findsOneWidget,
       );
       await tester.tap(find.text('새로 시작하기'));
@@ -294,7 +294,7 @@ void main() {
       expect(findText('이 기기에 다른 계정에서 쓰던 기록이 있어요'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 7));
 
-      expect(findText('이 기기와 계정이 서로 달라요'), findsOneWidget);
+      expect(findText('이 기기와 계정이 서로 다름'), findsOneWidget);
       await tester.tap(findText('저장과 동기화'));
       await tester.pumpAndSettle();
       expect(find.text('다른 계정에서 쓰던 기록이 있어요'), findsOneWidget);
@@ -409,12 +409,12 @@ void main() {
       await pumpSettings(tester);
       await tester.pumpAndSettle(const Duration(seconds: 2));
       expect(fixture.sync.status.value, DutySyncStatus.saved);
-      expect(findText('모두 저장했어요'), findsOneWidget);
+      expect(findText('모두 저장됨'), findsOneWidget);
       await tapDown(tester, find.text('저장과 동기화'));
       expect(find.byType(DutySyncSheet), findsOneWidget);
-      expect(find.text('계정에 저장해요'), findsOneWidget);
-      expect(find.text('이 기기에만 둬요'), findsOneWidget);
-      expect(findText('이 기기 · 지금 쓰고 있어요'), findsOneWidget);
+      expect(find.text('계정에 저장'), findsOneWidget);
+      expect(find.text('이 기기에만 두기'), findsOneWidget);
+      expect(findText('이 기기 · 지금 사용 중'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('iPhone 17e')).dy,
         lessThan(tester.getTopLeft(find.text('iPad Air')).dy),
@@ -424,9 +424,9 @@ void main() {
     testWidgets('tell a guest what signing in brings', (tester) async {
       await nurse(uid: null);
       await pumpSettings(tester);
-      expect(findText('지금은 이 기기에만 있어요'), findsOneWidget);
+      expect(findText('이 기기에만 있음'), findsOneWidget);
       await tapDown(tester, find.text('저장과 동기화'));
-      expect(find.text('로그인하면 계정에도 저장해요'), findsOneWidget);
+      expect(find.text('로그인하고 계정에도 저장'), findsOneWidget);
       expect(find.text('로그인하기'), findsOneWidget);
       expect(find.byType(SignedInDevices), findsNothing);
     });
@@ -436,7 +436,7 @@ void main() {
       _elsewhere(api, {'2026-12-20': 'N'}, now: api.now());
       await pumpSettings(tester);
       await tester.pumpAndSettle(const Duration(seconds: 7));
-      await tapDown(tester, findText('이 기기와 계정이 서로 달라요'));
+      await tapDown(tester, findText('이 기기와 계정이 서로 다름'));
       expect(find.byType(DutyMergeSheet), findsOneWidget);
     });
 
@@ -489,13 +489,13 @@ void main() {
       ];
       await pump(tester);
       for (final text in [
-        '이 기기 · 지금 쓰고 있어요',
-        '방금 열었어요',
-        '12분 전에 열었어요',
-        '오늘 01:00에 열었어요',
-        '어제 23:08에 열었어요',
-        '11월 3일 10:00에 열었어요',
-        '2025년 11월 3일 10:00에 열었어요',
+        '이 기기 · 지금 사용 중',
+        '방금 사용',
+        '12분 전 사용',
+        '오늘 01:00 사용',
+        '어제 23:08 사용',
+        '11월 3일 10:00 사용',
+        '2025년 11월 3일 10:00 사용',
       ]) {
         expect(findText(text), findsOneWidget, reason: text);
       }
@@ -518,9 +518,9 @@ void main() {
       ];
       await pump(tester);
       for (final text in [
-        '이 기기 · 지금 쓰고 있어요\n12월 1일에 로그인 · 버전 1.8.0',
-        '오늘 01:00에 열었어요\n2025년 11월 3일에 로그인',
-        '오늘 02:00에 열었어요\n버전 1.7.0',
+        '이 기기 · 지금 사용 중\n12월 1일에 로그인 · 버전 1.8.0',
+        '오늘 01:00 사용\n2025년 11월 3일에 로그인',
+        '오늘 02:00 사용\n버전 1.7.0',
       ]) {
         expect(findText(text), findsOneWidget, reason: text);
       }
@@ -577,7 +577,7 @@ void main() {
       final fixture = await open();
       api.trouble = FakeDutyApi.fail(503);
       await pump(tester);
-      expect(findText('지금 쓰고 있어요'), findsOneWidget);
+      expect(findText('지금 사용 중'), findsOneWidget);
       api
         ..trouble = null
         ..devices = [device(1, '내 폰', '2026-12-08 08:00')];

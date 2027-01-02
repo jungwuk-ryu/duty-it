@@ -365,7 +365,7 @@ class _DutyNowReader {
       if (lastCoffee.isAfter(shift.start))
         (
           hint: DutyHint.caffeine,
-          text: passed ? '카페인 마감 지났어요' : '카페인은 ${_hour(lastCoffee)}까지',
+          text: passed ? '카페인 마감 지남' : '카페인은 ${_hour(lastCoffee)}까지',
           done: passed,
         ),
     ];
@@ -375,7 +375,7 @@ class _DutyNowReader {
     final skipped = roster.dayOf(shift.day).mealSkipped;
     return (
       hint: DutyHint.logMeal,
-      text: skipped ? '식사 못 함 기록됨' : '식사 못 했어요',
+      text: skipped ? '식사 못 함 기록됨' : '식사 못 함',
       done: skipped,
     );
   }
@@ -483,8 +483,7 @@ class _DutyNowReader {
       type: shift.type,
       eyebrow: gap == null
           ? _place(shift)
-          : '휴식 ${DutyWords.length(gap.rest.inMinutes)} · 권장 '
-                '${gap.reason == ShortRest.afterNights ? 48 : 11}시간보다 짧아요',
+          : '휴식 ${DutyWords.length(gap.rest.inMinutes)} · 권장 ${gap.reason == ShortRest.afterNights ? 48 : 11}시간 미달',
       title: '${DutyWords.near(shift.start, now)} ${shift.type.name}',
       detail: _hours(shift),
       countdownLabel: toLeave ? '출발까지' : '시작까지',
@@ -605,7 +604,7 @@ class _DutyNowReader {
       return null;
     }
     this.alarm = WakeAlarm.keyOf(shift.day, WakeKind.wake);
-    return (hint: DutyHint.noAlarm, text: '알람 없이 푹 자도 돼요', done: false);
+    return (hint: DutyHint.noAlarm, text: '알람 없이 푹 자기', done: false);
   }
 
   /// Whether the way home from the last shift is behind them by [time].
@@ -626,13 +625,13 @@ class _DutyNowReader {
       eyebrow: switch (type) {
         _ when off && roster.isRecovery(today) => '나이트 회복일 · 오후부터 내 시간',
         _ when off && run != null => run,
-        DutyType(kind: DutyKind.unknown) => '아직 모르는 글자예요',
+        DutyType(kind: DutyKind.unknown) => '아직 모르는 글자',
         DutyType(kind: DutyKind.call, hasTimes: true) =>
           '${DutyWords.dateWithWeekday(today)} · 대기 ${DutyWords.hours(type)}',
         _ => _date(today),
       },
       title: switch (type) {
-        null => '오늘은 비어 있어요',
+        null => '오늘은 비어 있음',
         DutyType(kind: DutyKind.unknown) => '오늘은 ‘${type.letter}’',
         _ when ended && !off => '오늘 근무 끝',
         _ => '오늘은 ${type.name}',

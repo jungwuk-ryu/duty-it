@@ -355,6 +355,16 @@ void main() {
       expect(items(), isEmpty);
     });
 
+    test('leaves the D-day it stood beside', () async {
+      final id = await make();
+      book
+        ..setDDay(DDay(date: dutyDate('2026-12-29'), sticker: id))
+        ..deleteItem(decor().own[id]!);
+      expect(decor().dDay, DDay(date: dutyDate('2026-12-29')));
+      book.undo();
+      expect(decor().dDay?.sticker, id);
+    });
+
     test('does not once another one may have its place', () async {
       final id = await make();
       book
@@ -447,6 +457,7 @@ void main() {
         'date': '2026-12-29',
         'name': '강릉 여행',
         'image': hashOf(sea),
+        'sticker': null,
       });
       book.undo();
       expect(decor().dDay, trip);
@@ -455,9 +466,19 @@ void main() {
       // A look at the name leaves it alone.
       book.setDDay(decor().dDay!.copyWith(name: '바다'), writing: true);
       expect(decor().dDay?.picture, isNotNull);
-      book.setDDay(decor().dDay!.copyWith(image: () => null));
+      book.setDDay(decor().dDay!.beside(sticker: 'bag'));
       expect(decor().dDay?.image, isNull);
       expect(decor().dDay?.picture, isNull);
+      expect(record(DutyCollection.dDays, 'main'), {
+        'date': '2026-12-29',
+        'name': '바다',
+        'image': null,
+        'sticker': 'bag',
+      });
+      // A photo takes its place again.
+      await book.setDDayPicture(sea);
+      expect(decor().dDay?.sticker, isNull);
+      expect(decor().dDay?.picture, isNotNull);
     });
 
     test('needs a day to be beside', () async {

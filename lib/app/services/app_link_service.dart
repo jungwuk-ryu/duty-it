@@ -152,7 +152,8 @@ class AppLinkService extends GetxService {
     if (isNurse) {
       final look = Get.find<DutySpaceController>().friends;
       switch (link) {
-        case WardLink(:final month):
+        case WardLink(:final me, :final month):
+          if (me != null) service.wards.pick(me);
           look.openWard(month: month);
         case _:
           look.open(FriendScope.everyone);

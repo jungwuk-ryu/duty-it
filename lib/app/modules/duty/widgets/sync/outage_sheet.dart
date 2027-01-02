@@ -70,7 +70,7 @@ class _OutageSheetState extends State<OutageSheet> {
     final now = Get.find<DutySpaceController>().readNow();
     return ConditionSheet(
       title: DutySyncWords.outageTitle(_outage),
-      note: _outage.isServer ? '내 기기 문제가 아니에요. 달력은 그대로 써요' : '달력은 그대로 볼 수 있어요',
+      note: _outage.isServer ? '내 기기 문제가 아니에요. 달력은 그대로 사용 가능' : '달력은 그대로 사용 가능',
       applyLabel: '다시 연결해 보기',
       isBusy: _isTrying,
       onApply: () => unawaited(_try()),
@@ -86,23 +86,19 @@ class _OutageSheetState extends State<OutageSheet> {
           icon: Icons.check_rounded,
           color: DutyColors.of(context).ok,
           title: '근무표 보기와 고치기, 기록',
-          note: '이 기기에 저장해 둔 것으로 움직여요',
+          note: '이 기기에 저장된 것으로 작동',
         ),
         _Point(
           icon: Icons.schedule_rounded,
           color: colors.secondaryText,
-          title: unsent > 0
-              ? '바꾼 것 $unsent개는 연결되면 바로 보내요'
-              : '지금 바꾸는 것은 연결되면 바로 보내요',
-          note: '그때까지 이 기기에 그대로 있어요',
+          title: unsent > 0 ? '바꾼 것 $unsent개는 연결되면 전송' : '지금 바꾸는 것은 연결되면 전송',
+          note: '그때까지 이 기기에 보관',
         ),
         _Point(
           icon: Icons.cloud_off_rounded,
           color: colors.muted,
-          title: '새 행사와 채용 소식, 콩이는 쉬어요',
-          note: _outage.isServer
-              ? '서버가 돌아오면 다시 볼 수 있어요'
-              : '인터넷이 연결되면 다시 볼 수 있어요',
+          title: '새 행사와 채용 소식, 콩이는 쉬는 중',
+          note: _outage.isServer ? '서버가 돌아오면 다시 표시' : '인터넷이 연결되면 다시 표시',
         ),
         const SizedBox(height: 6),
         Semantics(
@@ -110,7 +106,7 @@ class _OutageSheetState extends State<OutageSheet> {
           child: Text(
             _failed && !_isTrying
                 ? '아직 연결되지 않아요. 연결되면 알아서 보낼게요.'
-                : '연결이 끊겨도 로그아웃되지 않아요.',
+                : '연결이 끊겨도 로그인은 유지',
             style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
           ),
         ),

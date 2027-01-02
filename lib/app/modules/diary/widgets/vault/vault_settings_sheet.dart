@@ -70,7 +70,7 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
       context,
       (context) => NewPassword(
         title: '새 비밀번호를 정해 주세요',
-        note: '지금 비밀번호로는 더 이상 열리지 않아요',
+        note: '지금 비밀번호는 못 쓰게 돼요',
         applyLabel: '바꾸기',
         isAmong: _vault.goesAlong,
         count: _vault.count.value,
@@ -186,11 +186,11 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
     return ConditionSheet(
       title: '다른 기기에서도 보기',
       note: _vault.isWaiting
-          ? '연결되면 기다리는 일지를 잠가서 보내요'
+          ? '연결되면 잠가서 전송'
           : switch (count) {
-              0 => '일지를 쓰면 잠가서 보관해요',
-              1 => '일지 1장을 잠가 뒀어요',
-              _ => '일지 $count장을 비밀번호 하나로 잠가 뒀어요',
+              0 => '쓰는 대로 잠가서 보관',
+              1 => '잠긴 일지 1장',
+              _ => '잠긴 일지 $count장',
             },
       children: [
         const SizedBox(height: 6),
@@ -202,14 +202,14 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
             SettingsTile(
               icon: Icons.lock_outline_rounded,
               title: '비밀번호 바꾸기',
-              subtitle: '모든 일지에 한꺼번에 바뀌어요',
+              subtitle: '모든 일지에 적용',
               trailing: const SettingsChevron(),
               onTap: () => unawaited(_changePassword()),
             ),
             SettingsTile(
               icon: Icons.key_outlined,
               title: '복구 코드 새로 만들기',
-              subtitle: '전에 받은 코드는 못 쓰게 돼요',
+              subtitle: '전에 받은 코드는 무효',
               trailing: const SettingsChevron(),
               onTap: () => unawaited(_renewCode()),
             ),
@@ -220,7 +220,7 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
           MarkedLine(
             mark: const IconTile(Icons.phonelink_lock_rounded),
             title: '다른 계정에서 쓴 일지 $apart장',
-            text: '이 기기에만 있어요',
+            text: '이 기기에만 있음',
             button: RecordButton(
               label: '함께 보관',
               spoken: '다른 계정에서 쓴 일지도 함께 보관하기',
@@ -229,8 +229,7 @@ class _VaultSettingsSheetState extends State<VaultSettingsSheet> {
           ),
         ],
         const RecordNote(
-          '듀잇 서버가 아는 건 일지가 몇 장인지와 언제 저장했는지뿐이에요. '
-          '날짜와 글, 기분, 사진은 모두 잠겨 있어요.',
+          '서버가 아는 것은 일지 수와 저장 시각뿐. 날짜 · 글 · 기분 · 사진은 모두 잠겨 있어요.',
           top: 14,
         ),
         const SizedBox(height: 4),

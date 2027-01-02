@@ -199,10 +199,10 @@ class ChatTurn extends ChangeNotifier {
   /// What the assistant is busy with, while nothing new shows for it.
   String? get activity {
     if (!running) return null;
-    if (_phase == TurnPhase.reconnecting) return '다시 연결하고 있어요';
-    if (_stopRequested) return '멈추고 있어요';
+    if (_phase == TurnPhase.reconnecting) return '다시 연결 중';
+    if (_stopRequested) return '멈추는 중';
     if (_statusSeq > _contentSeq || !hasVisibleOutput) {
-      return _statusText ?? '생각하고 있어요';
+      return _statusText ?? '생각 중';
     }
     return null;
   }

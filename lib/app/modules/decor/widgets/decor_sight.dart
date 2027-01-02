@@ -39,6 +39,15 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   /// For the calendar.
   final calendarKey = GlobalKey();
 
+  /// For the frame around what is worked on, and the days that are counted.
+  /// Each page has its own: both are there while one fades into the other.
+  final frameKey = GlobalKey(debugLabel: 'decorated day');
+  final countKey = GlobalKey(debugLabel: 'days to the D-day');
+
+  /// That of the page around [context].
+  static DecorSight? around(BuildContext context) =>
+      context.findAncestorStateOfType<DecorSight>();
+
   /// Of the page the calendar is on, under a [DuitTopAppBarSliver].
   ScrollController get calendarsPage;
 
@@ -47,7 +56,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
 
   /// Between the bar on top, which blurs what is right under it, and the name
   /// of the month.
-  static const air = 16.0;
+  static const air = 26.0;
 
   /// Enough for the title above it to be clear of that blur as well.
   static const _titleAir = 40.0;
@@ -120,7 +129,9 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     }
     final calendar = placeOf(calendarKey);
     if (calendar == null) return;
-    var target = calendar.atTop - air;
+    final hasTitle =
+        decor.writesTitle.value || decor.decor.titleOf(decor.month) != null;
+    var target = calendar.atTop - (hasTitle ? _titleAir : air);
     switch (decor.tool.value) {
       case DecorTool.paper:
         // The ground of a scene is at the calendar's foot.
@@ -128,16 +139,16 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
           target = math.max(target, calendar.atFoot + 18);
         }
       case DecorTool.text when decor.writesTitle.value:
-        target = calendar.atTop - _titleAir;
+        break;
       case DecorTool.dDay:
         if (!countsOnCalendar) continue day;
-        if (placeOf(decor.countKey) case final count?) {
+        if (placeOf(countKey) case final count?) {
           target = math.max(target, count.atFoot + 12);
         }
         continue day;
       day:
       case _:
-        if (placeOf(decor.frameKey) case final frame?) {
+        if (placeOf(frameKey) case final frame?) {
           target = math.max(target, frame.atFoot + 12);
           target = math.min(target, frame.atTop - 40);
         }

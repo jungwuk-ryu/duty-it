@@ -273,27 +273,27 @@ void main() {
 
     await tester.tap(find.text('예비 간호사'));
     await tester.pumpAndSettle();
-    expect(find.text('모두 볼게요'), findsNothing);
+    expect(find.text('모두'), findsNothing);
     expect(filters.filter.careerFilters, {JobCareerFilter.graduate});
     expect(listed(tester), isNot(contains('숲속의원')));
     expect(findText('경력 필수를 뺀 공고'), findsOneWidget);
-    expect(findTextContaining('면허가 나온 뒤에'), findsOneWidget);
+    expect(findTextContaining('면허가 나온 뒤'), findsOneWidget);
     expect(find.semantics.byLabel('예비 간호사를 위한 전국 병원·시설 공고'), findsOne);
 
     // Back to everyone's list, it does not ask again.
     jobs.applyFilter(const JobFilter());
     await tester.pumpAndSettle();
     expect(listed(tester), contains('숲속의원'));
-    expect(find.text('모두 볼게요'), findsNothing);
+    expect(find.text('모두'), findsNothing);
   });
 
   testWidgets('whoever would rather see all of them is not asked again', (
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.text('모두 볼게요'));
+    await tester.tap(find.text('모두'));
     await tester.pumpAndSettle();
-    expect(find.text('모두 볼게요'), findsNothing);
+    expect(find.text('모두'), findsNothing);
     expect(filters.filter, const JobFilter());
     expect(settings.jobCareerAnswered.value, isTrue);
     expect(api.calls.where((call) => call == 'CREATED_AT'), hasLength(1));
@@ -356,7 +356,7 @@ void main() {
       await tester.tap(find.text('전국 공고 7건 보기'));
       await tester.pumpAndSettle();
       expect(onBoard(findText('한빛병원')), findsOneWidget);
-      expect(onBoard(findTextContaining('전국에서')), findsOneWidget);
+      expect(onBoard(findTextContaining('전국 · ')), findsOneWidget);
 
       // Another place without any says so again.
       filters.updateFilter(
@@ -545,7 +545,7 @@ void main() {
         '숲속의원',
       ], reason: 'one rotates, one is all nights and the others do not say');
       // Which the end of the list owns up to.
-      expect(find.text('근무 시간을 알 수 있는 공고만 보여드렸어요.'), findsOneWidget);
+      expect(find.text('근무 시간을 알 수 있는 공고만'), findsOneWidget);
 
       await tester.tap(shift('데이'));
       await tester.pumpAndSettle();
@@ -636,7 +636,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '별빛');
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(findText('지금 조건 안에서만 찾았어요.'), findsOneWidget);
+      expect(findText('지금 조건 안에서만 찾은 결과'), findsOneWidget);
       await tester.tap(findText('전체 공고에서 찾기'));
       await tester.pumpAndSettle();
       expect(listed(tester), ['별빛병원']);

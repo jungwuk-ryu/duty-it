@@ -75,7 +75,6 @@ class _BlockedPeopleSheetState extends State<BlockedPeopleSheet> {
     final people = _people;
     return ConditionSheet(
       title: '차단한 사람',
-      note: '풀어도 저절로 친구가 되지는 않아요',
       children: [
         if (_hasFailed && people == null)
           FriendRow(
@@ -90,7 +89,7 @@ class _BlockedPeopleSheetState extends State<BlockedPeopleSheet> {
             child: Center(child: CircularProgressIndicator.adaptive()),
           )
         else if (people.isEmpty)
-          const RecordNote('차단한 사람이 없어요', top: 6),
+          const RecordNote('차단한 사람 없음', top: 6),
         for (final person in people ?? const <BlockedPerson>[])
           Row(
             children: [
@@ -98,7 +97,7 @@ class _BlockedPeopleSheetState extends State<BlockedPeopleSheet> {
                 child: FriendRow(
                   face: FriendFace(name: person.name),
                   name: person.name,
-                  note: '${DutyWords.date(person.blockedAt)}에 차단했어요',
+                  note: '${DutyWords.date(person.blockedAt)} 차단',
                 ),
               ),
               TextButton(

@@ -13,11 +13,13 @@ import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_head.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_member_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_month_gate.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_months.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_pill.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
+import 'package:duty_it/app/widgets/icon_tile.dart';
 import 'package:flutter/material.dart';
 
 /// Who of the ward works when on a day, and with whom I do.
@@ -52,11 +54,11 @@ class WardBoard extends StatelessWidget {
     return RecordSection(
       title: switch (day.difference(today).inDays) {
         // Those of the night before are still at it.
-        -1 when day == on => '지금 누가 일해요',
-        < 0 => '누가 일했어요',
-        0 => '오늘 누가 일해요',
-        1 => '내일 누가 일해요',
-        _ => '누가 일해요',
+        -1 when day == on => '지금 일하는 사람',
+        < 0 => '일한 사람',
+        0 => '오늘 일하는 사람',
+        1 => '내일 일하는 사람',
+        _ => '일하는 사람',
       },
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -125,7 +127,7 @@ class _Day extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (day.isEmpty) return const RecordNote('이날 근무표는 아직 없어요.', top: 0);
+    if (day.isEmpty) return const RecordNote('이날 근무표 없음', top: 0);
     final shifts = [
       for (final shift in day.shifts)
         (
@@ -134,8 +136,8 @@ class _Day extends StatelessWidget {
           shift.people,
           shift.isOnAt(now, day: day.day),
         ),
-      if (day.off.isNotEmpty)
-        (_off, day.isPastAt(now) ? '쉬었어요' : '쉬어요', day.off, false),
+      if (day.off.isNotEmpty) (_off, '쉬는 사람', day.off, false),
+      if (day.elsewhere.isNotEmpty) (null, '다른 병동', day.elsewhere, false),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,7 +153,7 @@ class _Day extends StatelessWidget {
                 _Shift(
                   type: type,
                   name: name,
-                  hours: WardWords.hours(type),
+                  hours: type == null ? null : WardWords.hours(type),
                   isOn: isOn,
                   people: people,
                   me: me,
@@ -179,7 +181,7 @@ class _Day extends StatelessWidget {
           },
         ),
         if (day.unknown.isNotEmpty)
-          RecordNote('${day.unknown.length}명은 이날 근무가 아직 없어요.', top: 14),
+          RecordNote('${day.unknown.length}명은 이날 근무 없음', top: 14),
       ],
     );
   }
@@ -231,7 +233,8 @@ class _Shift extends StatelessWidget {
     required this.isStacked,
   });
 
-  final DutyType type;
+  /// Null for those who are at work, but not here.
+  final DutyType? type;
   final String name;
   final String? hours;
   final bool isOn;
@@ -251,7 +254,13 @@ class _Shift extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          DutyTile(type, size: 38),
+          if (type case final type?)
+            DutyTile(type, size: 38)
+          else
+            const SizedBox(
+              width: 38,
+              child: Center(child: IconTile(WardHead.icon)),
+            ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

@@ -397,7 +397,7 @@ void main() {
         await open(tester, const WardLink());
         expect(space.duty.tabs.opened, [MainViewController.dutyFriends]);
         expect(find.byType(WardPage), findsOneWidget);
-        expect(find.text('오늘 누가 일해요').hitTestable(), findsOneWidget);
+        expect(find.text('오늘 일하는 사람').hitTestable(), findsOneWidget);
         expect(month('12월 근무표'), findsNothing);
         await closeFriends(tester);
       });
@@ -422,6 +422,22 @@ void main() {
         await space.service.refresh();
         await tester.pumpAndSettle();
         expect(month('1월 근무표'), findsNothing);
+        await closeFriends(tester);
+      });
+
+      testWidgets('is the one of several that it is about', (tester) async {
+        await start(tester);
+        // Somebody let me in, which the phone has yet to hear of.
+        final icu = space.wards.open(space.people['윤채원']!, name: '중환자실');
+        final me = space.wards.enter(icu, space.me).id;
+        await open(tester, WardLink(me: me));
+        expect(space.keeper.ward!.name, '중환자실');
+        expect(find.byType(WardPage), findsOneWidget);
+        await open(tester, WardLink(me: space.numberOf(WardSpace.myName)));
+        expect(space.keeper.ward!.name, '72병동');
+        // One that is not mine any more leaves the others.
+        await open(tester, const WardLink(me: 999));
+        expect(find.byType(WardPage), findsOneWidget);
         await closeFriends(tester);
       });
 

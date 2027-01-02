@@ -140,7 +140,7 @@ class _SetupCardState extends State<SetupCard> {
       case SetupStep.appointments:
         await _space.deviceCalendar.toggle();
         if (_space.deviceCalendar.isOn) {
-          AppUtils.showSnackBar('폰 캘린더를 이었어요. 약속이 근무 옆에 나와요');
+          AppUtils.showSnackBar('약속을 근무 옆에 표시해요');
         }
       case SetupStep.friends:
         // What an account is good for there is told on their page.
@@ -187,10 +187,10 @@ class _SetupCardState extends State<SetupCard> {
     return isLeft(SetupStep.alarm) ||
             isLeft(SetupStep.widget) ||
             isLeft(SetupStep.appointments)
-        ? '앱 설정에서 언제든 할 수 있어요'
+        ? '나중에 앱 설정에서'
         : isLeft(SetupStep.friends)
-        ? '‘함께’ 탭에서 언제든 부를 수 있어요'
-        : '‘기록’ 탭에서 언제든 볼 수 있어요';
+        ? '나중에 ‘함께’ 탭에서'
+        : '나중에 ‘기록’ 탭에서';
   }
 
   @override
@@ -209,16 +209,16 @@ class _SetupCardState extends State<SetupCard> {
         _countWords(month),
         '보기',
       ),
-      SetupStep.alarm => ('출근 알람 맞추기', '근무마다 일어날 시각이 달라요', '맞추기'),
+      SetupStep.alarm => ('출근 알람 맞추기', '근무마다 다른 기상 시각', '맞추기'),
       SetupStep.widget => (
         defaultTargetPlatform == TargetPlatform.iOS
             ? '홈·잠금 화면에 놓기'
             : '홈 화면에 놓기',
-        '앱을 열지 않아도 다음 근무가 보여요',
+        '홈 화면에서 다음 근무 보기',
         '고르기',
       ),
-      SetupStep.appointments => ('약속도 같이 보기', '폰 캘린더를 이으면 근무 옆에 나와요', '잇기'),
-      SetupStep.friends => ('친구 부르기', '같이 쉬는 날이 저절로 보여요', '부르기'),
+      SetupStep.appointments => ('약속도 같이 보기', '폰 캘린더의 약속을 근무 옆에', '잇기'),
+      SetupStep.friends => ('친구 부르기', '같이 쉬는 날 자동 표시', '부르기'),
     };
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -294,7 +294,7 @@ class _SetupCardState extends State<SetupCard> {
   static String _countWords(DutyMonthSummary month) {
     final nights = month.countOfKind(DutyKind.night);
     return '${nights == 0 ? '' : '나이트 $nights번, '}'
-        '쉰 날 ${month.restDays}일을 벌써 세어 뒀어요';
+        '쉰 날 ${month.restDays}일';
   }
 }
 
@@ -351,7 +351,7 @@ class _Head extends StatelessWidget {
                 ),
               ),
               Semantics(
-                label: '${steps.length + 1}개 가운데 $doneCount개 했어요',
+                label: '${steps.length + 1}개 중 $doneCount개 완료',
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 5,

@@ -15,6 +15,7 @@ import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,15 +76,7 @@ class VolunteerFeedSliver extends StatelessWidget {
             : const VolunteerProgramTilesLoading(),
         newPageProgressIndicatorBuilder: (_) => isPullToRefreshing
             ? const SizedBox.shrink()
-            : const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator.adaptive(),
-                  ),
-                ),
-              ),
+            : const NextPageSpinner(),
         noItemsFoundIndicatorBuilder: (_) => _Nothing(controller),
         noMoreItemsIndicatorBuilder: (_) => _EndNote(controller),
         firstPageErrorIndicatorBuilder: (_) => EmptyStateMessage(
@@ -130,7 +123,7 @@ class VolunteerFeedSliver extends StatelessWidget {
     if (previous != null && !_isSure(previous, free)) return null;
     final asked = VolunteerConditionWords.asked(free);
     return ListGroupHeader(
-      hasSure() ? '$asked을 확인해야 하는 봉사' : '$asked이 확인된 봉사는 없어요',
+      hasSure() ? '$asked을 확인해야 하는 봉사' : '$asked이 확인된 봉사 없음',
       note: '활동 $asked을 확실히 알 수 없는 봉사예요. 신청 전에 확인해 주세요',
       aside: aside,
     );
@@ -159,8 +152,8 @@ class _Nothing extends StatelessWidget {
       return EmptyStateMessage(
         padding: padding,
         icon: Icons.search_off_rounded,
-        title: '찾는 봉사가 없어요',
-        message: isNarrowed ? '지금 조건 안에서만 찾았어요.' : '기관 이름이나 활동을 짧게 적어 보세요.',
+        title: '찾는 봉사 없음',
+        message: isNarrowed ? '지금 조건 안에서만 찾은 결과' : '더 짧게 검색해 보세요.',
         actionLabel: isNarrowed ? '모든 봉사에서 찾기' : null,
         onAction: () => controller.applyFilter(_everyKind),
       );
@@ -169,8 +162,8 @@ class _Nothing extends StatelessWidget {
       return EmptyStateMessage(
         padding: padding,
         icon: Icons.event_busy_rounded,
-        title: '그때 활동하는 봉사가 없어요',
-        message: '다른 날이나 시간으로 바꿔 보세요.',
+        title: '그때 활동하는 봉사 없음',
+        message: '다른 날이나 시간으로 찾아보세요.',
         actionLabel: '날짜·시간 조건 빼기',
         onAction: () => controller.applyFilter(
           filter.copyWith(freeTime: const VolunteerFreeTime()),
@@ -181,7 +174,7 @@ class _Nothing extends StatelessWidget {
       return EmptyStateMessage(
         padding: padding,
         icon: Icons.search_off_rounded,
-        title: '조건에 맞는 봉사가 없어요',
+        title: '조건에 맞는 봉사 없음',
         message: '지역이나 분야를 넓혀 보세요.',
         actionLabel: '조건 모두 지우기',
         onAction: controller.resetFilter,
@@ -190,8 +183,7 @@ class _Nothing extends StatelessWidget {
     return const EmptyStateMessage(
       padding: padding,
       icon: Icons.volunteer_activism_outlined,
-      title: '지금 모집 중인 봉사가 없어요',
-      message: '새 봉사가 올라오면 여기에 보여드릴게요.',
+      title: '모집 중인 봉사 없음',
     );
   });
 }
@@ -218,7 +210,7 @@ class _EndNote extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            AppUtils.keepWords('요양원이나 장애인 시설에서 하는 돌봄 봉사도 있어요.'),
+            AppUtils.keepWords('요양원 · 장애인 시설의 돌봄 봉사도 있음'),
             textAlign: TextAlign.center,
             style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
           ),

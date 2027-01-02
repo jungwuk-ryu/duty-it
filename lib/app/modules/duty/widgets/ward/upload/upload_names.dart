@@ -123,7 +123,7 @@ class _UploadNamesState extends State<UploadNames> {
     final left = _rows.length - people;
     return QuestionPage(
       title: '이름 확인하기',
-      question: _draft.wereNamesRead ? '$people명을 찾았어요' : '누구의 줄이에요?',
+      question: _draft.wereNamesRead ? '찾은 사람 $people명' : '누구의 줄이에요?',
       note: !_draft.wereNamesRead
           ? '사진을 보고 이름을 적어 주세요. 합계처럼 사람이 아닌 줄은 비워 두세요'
           : doubtful > 0
@@ -136,7 +136,7 @@ class _UploadNamesState extends State<UploadNames> {
             child: SettingsTile(
               icon: Icons.history_rounded,
               title: '지난번 이름으로 채우기',
-              subtitle: '그때 근무표의 순서대로 들어가요',
+              subtitle: '지난 근무표 순서대로',
               onTap: _fill,
             ),
           ),
@@ -150,11 +150,7 @@ class _UploadNamesState extends State<UploadNames> {
           spacing: 10,
           children: [for (var row = 0; row < _rows.length; row++) _row(row)],
         ),
-        const RecordNote(
-          '이름은 다음 근무표에서 다시 쓰게 이 기기에만 적어 둬요. '
-          '아직 병동에 안 들어온 사람은 이름을 가려서 보여줘요.',
-          top: 0,
-        ),
+        const RecordNote('이름은 이 기기에만 저장돼요. 병동에 안 들어온 사람의 이름은 가려요.', top: 0),
       ],
       button: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,7 +161,7 @@ class _UploadNamesState extends State<UploadNames> {
           else if (!areClear)
             const RecordNote('같은 이름이 있어요. 끝에 A, B를 붙여 구분해 주세요.', top: 0)
           else if (_open == null && people > 0 && left > 0)
-            RecordNote('이름이 빈 $left줄은 빼고 올려요.', top: 0),
+            RecordNote('이름이 빈 $left줄은 제외', top: 0),
           AppNormalButton(
             text: people == 0
                 ? '이름을 적어 주세요'
@@ -190,8 +186,7 @@ class _UploadNamesState extends State<UploadNames> {
     final ward = _controller.ward;
     if (ward == null) return null;
     if (!_draft.has(ward.me.name)) {
-      return '‘${ward.me.name}’ 이름이 안 보여요. '
-          '내 줄에 이 이름을 적으면 내 달력도 채워져요';
+      return '‘${ward.me.name}’ 이름이 없어요. 내 줄에 적으면 내 달력도 채워져요';
     }
     final others = [
       for (final member in ward.members)

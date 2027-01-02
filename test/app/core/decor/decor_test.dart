@@ -147,6 +147,26 @@ void main() {
       ).isEmpty,
       isFalse,
     );
+    expect(
+      Decor(
+        dDay: DDay(date: dutyDate('2026-12-29'), sticker: 'bag'),
+      ).isEmpty,
+      isFalse,
+    );
+  });
+
+  test('has a photo or an item beside the day, never both', () {
+    DDay? read(Map<String, dynamic> beside) =>
+        _read(dDay: {'date': '2026-12-29', 'name': '강릉 여행', ...beside}).dDay;
+    expect(read({'sticker': 'bag'})?.sticker, 'bag');
+    final both = read({'sticker': 'bag', 'image': 'a' * 64})!;
+    expect((both.image, both.sticker), ('a' * 64, null));
+    final trip = read({'sticker': 'bag'})!;
+    expect(trip.copyWith(name: '바다').sticker, 'bag');
+    expect(trip.beside(image: 'b' * 64).sticker, isNull);
+    expect(trip.beside().sticker, isNull);
+    expect(both.beside(sticker: 'kong').image, isNull);
+    expect(Decor.dDayValue(trip)['sticker'], 'bag');
   });
 
   test('gives each month its own scene where that is chosen', () {
@@ -216,6 +236,7 @@ void main() {
       'date': '2026-12-29',
       'name': null,
       'image': null,
+      'sticker': null,
     });
     expect(Decor.lightValue(true), 'night');
     expect(Decor.lightValue(false), 'day');

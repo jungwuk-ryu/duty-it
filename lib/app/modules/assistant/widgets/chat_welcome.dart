@@ -129,8 +129,8 @@ class ChatWelcome extends StatelessWidget {
                   child: Text(
                     AppUtils.keepWords(
                       countsDuties
-                          ? '근무표를 세고, 채용과 행사를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.'
-                          : '채용·행사·봉사 정보를 찾고, 계산기나 퀴즈도 바로 만들어 드려요.',
+                          ? '근무표 세기 · 채용과 행사 찾기 · 계산기와 퀴즈'
+                          : '채용 · 행사 · 봉사 찾기, 계산기와 퀴즈',
                     ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -166,7 +166,7 @@ class ChatWelcome extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        AppUtils.keepWords('대화는 나만 볼 수 있고, 하나로 계속 이어져요'),
+                        AppUtils.keepWords('나만 보는 대화, 하나로 계속'),
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.5,

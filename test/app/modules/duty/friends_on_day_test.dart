@@ -51,15 +51,15 @@ void main() {
     await FriendSpace.open(names: const ['김서연', '박지우', '이하늘']);
     await show(tester, '2026-12-13');
     expect(friends(tester), [
-      '김서연, 쉬는 날, 종일 같이 쉬어요',
-      '박지우, 쉬는 날, 종일 같이 쉬어요',
-      '이하늘, 쉬는 날, 종일 같이 쉬어요',
+      '김서연, 쉬는 날, 종일 같이 쉼',
+      '박지우, 쉬는 날, 종일 같이 쉼',
+      '이하늘, 쉬는 날, 종일 같이 쉼',
     ]);
 
     await tester.tap(find.byTooltip('다음 날'));
     await tester.pumpAndSettle();
     // Whoever has the whole day comes first.
-    expect(friends(tester).first, '이하늘, 쉬는 날, 종일 같이 쉬어요');
+    expect(friends(tester).first, '이하늘, 쉬는 날, 종일 같이 쉼');
     expect(friends(tester), contains('김서연, 데이 · 07:00–15:00, 15:40부터 같이 비어요'));
     await tester.tap(find.byType(FriendRow).first);
     await tester.pumpAndSettle();

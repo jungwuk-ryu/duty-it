@@ -63,6 +63,7 @@ class SettingsViewController extends GetxController {
     for (final kind in HomeWidgetKind.values)
       if (switch (kind) {
         HomeWidgetKind.duty => HomeWidgetService.current?.hasDuties ?? false,
+        HomeWidgetKind.dDay => HomeWidgetService.current?.hasDDay ?? false,
         HomeWidgetKind.together =>
           HomeWidgetService.current?.hasFriends ?? false,
         HomeWidgetKind.schedule || HomeWidgetKind.newJobs => true,

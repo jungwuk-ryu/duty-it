@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/wake/account_alarms.dart';
 import 'package:duty_it/app/core/wake/wake_call.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:duty_it/app/core/wake/wake_settings.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_clock.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
@@ -27,6 +28,7 @@ import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
+import 'package:duty_it/app/widgets/app_toggle_button.dart';
 import 'package:duty_it/app/widgets/choice_cards.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/filter_section.dart';
@@ -60,7 +62,10 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
     builder: (context, now) => Obx(() {
       final settings = _settings;
       final plan = _keeper.plan.value;
-      final isUsed = settings.missionDays != MissionDays.never;
+      final mornings = _mornings(plan, now);
+      final isUsed =
+          settings.missionDays != MissionDays.never ||
+          mornings.any((alarm) => alarm.mission != null);
       final mission = settings.mission;
       // What another phone asks for can only be chosen from here.
       final ringer = WakeReporter.ringer;
@@ -70,7 +75,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
           : WakeMission.on(isIPhone: ringer.isIPhone);
       return ConditionSheet(
         title: '일어나게 만들기',
-        note: '끄려면 몸이나 머리를 한 번 써야 해요',
+        note: '미션을 마쳐야 꺼지는 알람',
         applyLabel: '지금 해 보기',
         onApply: isUsed && ringer == null ? () => _rehearse(now) : null,
         children: [
@@ -84,11 +89,33 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
             onSelected: (days) =>
                 _store.saveWake(settings.copyWith(missionDays: days)),
           ),
-          const SizedBox(height: 6),
-          if (!isUsed)
-            const RecordNote('그냥 눌러서 꺼요. 예비 알람은 그대로 울려요')
+          const SizedBox(height: 8),
+          if (mornings.isEmpty)
+            RecordNote(
+              _store.timing.value.knowsCommute
+                  ? '앞으로 들어온 근무 없음'
+                  : '출근 시간을 넣으면 표시',
+            )
           else ...[
-            ..._mornings(plan, now),
+            for (final alarm in mornings.take(_isLong ? mornings.length : _few))
+              _Morning(
+                alarm: alarm,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _keeper.toggleMission(alarm);
+                },
+              ),
+            if (!_isLong && mornings.length > _few)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: DutyCardButton(
+                  icon: Icons.keyboard_arrow_down_rounded,
+                  label: '${mornings.length - _few}일 더 보기',
+                  onTap: () => setState(() => _isLong = true),
+                ),
+              ),
+          ],
+          if (isUsed) ...[
             const SizedBox(height: 22),
             FilterSection(
               title: '끄는 방법',
@@ -124,7 +151,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
               RecordLink(
                 icon: Icons.photo_camera_outlined,
                 title: '카메라 허용하기',
-                note: '허용할 때까지는 오늘 근무로 물어봐요',
+                note: '허용 전에는 근무 고르기로 대신',
                 needsCare: true,
                 onTap: () => unawaited(_pick(mission)),
               ),
@@ -139,7 +166,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
                     SettingsToggleTile(
                       icon: Icons.replay_5_rounded,
                       title: '5분 뒤 한 번 더 묻기',
-                      subtitle: '답이 없으면 다시 울려요',
+                      subtitle: '답이 없으면 다시 울림',
                       checked: settings.asksAgain,
                       onToggle: () async => _store.saveWake(
                         settings.copyWith(asksAgain: !settings.asksAgain),
@@ -156,7 +183,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
                     SettingsToggleTile(
                       icon: Icons.vibration_rounded,
                       title: '진동부터 3분',
-                      subtitle: '소리는 3분 뒤에 나요',
+                      subtitle: '소리는 3분 뒤부터',
                       checked: settings.vibratesFirst,
                       onToggle: () async => _store.saveWake(
                         settings.copyWith(
@@ -175,24 +202,19 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
     }),
   );
 
-  /// The next ones it is for, so that it is plain what is meant by it.
-  List<Widget> _mornings(WakePlan plan, DateTime now) {
-    final next = plan.alarms
-        .where((alarm) => alarm.mission != null && !alarm.isSkipped)
-        .where((alarm) => alarm.ringsAt.isAfter(now))
-        .take(3);
-    return [
-      for (final alarm in next) _Morning(alarm: alarm),
-      if (next.isEmpty)
-        RecordNote(
-          _store.timing.value.knowsCommute
-              ? '넣어 둔 근무표에는 아직 없어요'
-              : '집에서 병원까지 걸리는 시간을 넣으면 보여요',
-        )
-      else
-        const RecordNote('낮잠과 나이트 뒤에는 늘 그냥 눌러서 꺼요', top: 6),
-    ];
-  }
+  /// The mornings one can pick from, which those with a mission stand out of.
+  static const _ahead = Duration(days: 31);
+  static const _few = 5;
+  bool _isLong = false;
+
+  static List<WakeAlarm> _mornings(WakePlan plan, DateTime now) => [
+    for (final alarm in plan.alarms)
+      if (alarm.kind == WakeKind.wake &&
+          !alarm.isSkipped &&
+          alarm.ringsAt.isAfter(now) &&
+          alarm.ringsAt.isBefore(now.add(_ahead)))
+        alarm,
+  ];
 
   Widget _things(WakeThing thing, AccountPhone? ringer) {
     final isKnown = _keeper.codes.containsKey(thing);
@@ -200,11 +222,11 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
     return FilterSection(
       title: '찍을 물건',
       note: switch (thing) {
-        WakeThing.door => '뽑아서 현관에 붙여 두면 가방을 들고 끄게 돼요',
+        WakeThing.door => '현관에 붙여 두는 QR',
         // The rest is to know where it is registered.
         _ when ringer != null => null,
-        WakeThing.badge => '바코드만 읽어서 이 폰에만 둬요. 사진은 남기지 않아요',
-        WakeThing.bath => '샴푸처럼 늘 욕실에 있는 물건이면 돼요. 사진은 남기지 않아요',
+        WakeThing.badge => '바코드만 이 폰에 저장. 사진은 남기지 않음',
+        WakeThing.bath => '샴푸처럼 늘 욕실에 있는 물건. 사진은 남기지 않음',
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,7 +246,6 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
               builder: (context) => RecordLink(
                 icon: Icons.qr_code_2_rounded,
                 title: '현관 QR 저장하기',
-                note: '그림으로 드려요',
                 onTap: () => unawaited(DoorPicture.share(context)),
               ),
             ),
@@ -232,12 +253,12 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
             RecordLink(
               icon: Icons.center_focus_strong_rounded,
               title: isKnown ? '$label 다시 등록하기' : '$label 등록하기',
-              note: isKnown ? '등록해 뒀어요' : '등록할 때까지는 오늘 근무로 물어봐요',
+              note: isKnown ? '등록됨' : '등록 전에는 근무 고르기로 대신',
               needsCare: !isKnown,
               onTap: () => unawaited(WakeThingSheet.show(context, thing)),
             )
           else
-            RecordNote('등록은 ${ringer.name}에서 해요. 그 전에는 오늘 근무로 물어봐요', top: 4),
+            RecordNote('등록은 ${ringer.name}에서. 그 전에는 근무 고르기로 대신', top: 4),
         ],
       ),
     );
@@ -324,64 +345,76 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
       mission: missions.contains(_settings.mission)
           ? _settings.mission
           : missions[now.minute % missions.length],
+      backups: _settings.backups,
     );
   }
 }
 
-/// One of the mornings with a mission, and why it is one.
+/// One of the mornings, why it is a hard one, and whether it has a mission.
 class _Morning extends StatelessWidget {
-  const _Morning({required this.alarm});
+  const _Morning({required this.alarm, required this.onTap});
 
   final WakeAlarm alarm;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final why = alarm.hard?.words ?? '일찍 나가는 날';
+    final why = alarm.hard?.words;
+    final isOn = alarm.mission != null;
     return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          spacing: 12,
-          children: [
-            ExcludeSemantics(child: DutyTile(alarm.shift.type, size: 36)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    DutyWords.dateWithWeekday(alarm.day),
-                    style: TextStyle(
-                      color: colors.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
-                    ),
-                  ),
-                  Text(
-                    AppUtils.keepWords(why),
-                    semanticsLabel: why,
-                    style: TextStyle(
-                      color: colors.secondaryText,
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              DutyWords.clockOf(alarm.ringsAt),
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
+      child: Semantics(
+        toggled: isOn,
+        enabled: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: _row(colors, why, isOn: isOn),
+          ),
         ),
       ),
     );
   }
+
+  Widget _row(AppPalette colors, String? why, {required bool isOn}) => Row(
+    spacing: 12,
+    children: [
+      ExcludeSemantics(child: DutyTile(alarm.shift.type, size: 36)),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${DutyWords.dateWithWeekday(alarm.day)} '
+              '${DutyWords.clockOf(alarm.ringsAt)}',
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1.4,
+              ),
+            ),
+            if (why != null)
+              Text(
+                AppUtils.keepWords(why),
+                semanticsLabel: why,
+                style: TextStyle(
+                  color: colors.secondaryText,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+          ],
+        ),
+      ),
+      IgnorePointer(
+        child: ExcludeSemantics(
+          child: AppToggleButton(checked: isOn, busy: false, onTap: onTap),
+        ),
+      ),
+    ],
+  );
 }

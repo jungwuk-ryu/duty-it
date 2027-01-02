@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// The two signs of decorating that no icon font has, in its line.
-enum DecorSign { item, tape }
+/// The signs for the calendar that no icon font has, in its line.
+enum DecorSign { item, tape, eraser }
 
 class DecorIcon extends StatelessWidget {
   const DecorIcon(this.sign, {super.key, this.size, this.color});
@@ -60,6 +60,27 @@ class _SignPainter extends CustomPainter {
     ..moveTo(17.8, 7.8)
     ..relativeLineTo(-2.6, 8.4);
 
+  /// A block on its edge, its sleeve on the upper half, over what it rubbed
+  /// out.
+  static final _block = Path()
+    ..moveTo(13.9, 4.4)
+    ..relativeLineTo(5.7, 5.7)
+    ..relativeArcToPoint(const Offset(0, 2.8), radius: const Radius.circular(2))
+    ..relativeLineTo(-7, 7)
+    ..lineTo(8.4, 19.9)
+    ..relativeLineTo(-4, -4)
+    ..relativeArcToPoint(
+      const Offset(0, -2.8),
+      radius: const Radius.circular(2),
+    )
+    ..lineTo(11.1, 4.4)
+    ..relativeArcToPoint(const Offset(2.8, 0), radius: const Radius.circular(2))
+    ..close()
+    ..moveTo(8.2, 8.9)
+    ..relativeLineTo(7, 7.1)
+    ..moveTo(15.8, 19.9)
+    ..relativeLineTo(4.6, 0);
+
   @override
   void paint(Canvas canvas, Size size) => canvas
     ..save()
@@ -68,6 +89,7 @@ class _SignPainter extends CustomPainter {
       switch (sign) {
         DecorSign.item => _face,
         DecorSign.tape => _strip,
+        DecorSign.eraser => _block,
       },
       Paint()
         ..color = color

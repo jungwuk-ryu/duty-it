@@ -4,10 +4,7 @@ import 'package:flutter/widgets.dart';
 class NoBookmarkedItemIndicator extends StatelessWidget {
   final String text;
 
-  const NoBookmarkedItemIndicator({
-    super.key,
-    this.text = '북마크된 행사가 없습니다.\n행사 리스트에서 북마크를 추가해보세요.',
-  });
+  const NoBookmarkedItemIndicator({super.key, this.text = '북마크한 행사 없음'});
 
   @override
   Widget build(BuildContext context) {

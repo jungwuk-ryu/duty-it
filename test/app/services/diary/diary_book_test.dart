@@ -146,7 +146,7 @@ void main() {
     final during = dutyTime('2026-12-18 06:30');
     expect(days(book.daysOf(DiaryRole.nurse, now: during)), ['12/14', '12/16']);
     expect(book.lastDuty(during)!.day, dutyDate('2026-12-16'));
-    expect(book.isDue(nurse('2026-12-17'), now: during), isFalse);
+    expect(book.atHand(DiaryRole.nurse, now: during), nurse('2026-12-16'));
 
     final after = dutyTime('2026-12-18 07:00');
     expect(days(book.daysOf(DiaryRole.nurse, now: after)), [
@@ -154,9 +154,10 @@ void main() {
       '12/16',
       '12/17',
     ]);
-    expect(book.isDue(nurse('2026-12-17'), now: after), isTrue);
-    // A day off has none unless something was written.
-    expect(book.isDue(nurse('2026-12-15'), now: after), isFalse);
+    expect(book.atHand(DiaryRole.nurse, now: after), nurse('2026-12-17'));
+    // That of a day off is to be written as well, but nobody expects one.
+    expect(book.isDue(nurse('2026-12-15'), now: after), isTrue);
+    expect(book.isDue(nurse('2026-12-19'), now: after), isFalse);
     book.edit(nurse('2026-12-15'), {'text': '푹 쉬었다'});
     expect(days(book.daysOf(DiaryRole.nurse, now: after)), [
       '12/14',
@@ -164,6 +165,16 @@ void main() {
       '12/16',
       '12/17',
     ]);
+  });
+
+  test('has the page of today at hand before the first duty is over', () {
+    final now = dutyTime('2026-12-14 09:00');
+    expect(book.atHand(DiaryRole.nurse, now: now), nurse('2026-12-14'));
+    fill('2026-12-14', 'D D');
+    expect(book.atHand(DiaryRole.nurse, now: now), nurse('2026-12-14'));
+    fill('2026-12-10', 'D');
+    expect(book.atHand(DiaryRole.nurse, now: now), nurse('2026-12-10'));
+    expect(book.atHand(DiaryRole.student, now: now), student('2026-12-14'));
   });
 
   test('has a page for today and those written for a student', () {

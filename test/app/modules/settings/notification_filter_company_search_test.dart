@@ -80,7 +80,7 @@ void main() {
 
   Future<void> search(WidgetTester tester, String text) async {
     await tester.enterText(
-      find.widgetWithText(TextField, '이름으로 찾거나 북마크한 곳에서 골라 보세요.'),
+      find.widgetWithText(TextField, '이름 검색 · 북마크에서 고르기'),
       text,
     );
     await tester.pump(const Duration(milliseconds: 300));

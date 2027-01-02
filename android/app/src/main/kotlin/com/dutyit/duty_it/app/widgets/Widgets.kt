@@ -29,6 +29,7 @@ internal class Widgets(private val context: Context) {
     private val scheduleIds get() = ids(DuitScheduleWidget::class.java)
     private val newJobsIds get() = ids(DuitNewJobsWidget::class.java)
     private val togetherIds get() = ids(DuitTogetherWidget::class.java)
+    private val dDayIds get() = ids(DuitDDayWidget::class.java)
 
     /** Each with the size it is drawn for until it is placed. */
     private val dutyIds: List<Pair<Int, Pair<Int, Int>>>
@@ -63,6 +64,12 @@ internal class Widgets(private val context: Context) {
             val face = together?.face(now, store.settings?.hidesNames ?: true, isTimely)
             for (id in togetherIds) draw(id) { TogetherViews(context).draw(face ?: TogetherFace.unopened, it) }
         }
+        val dDayIds = dDayIds
+        val dDay = if (dDayIds.isEmpty()) null else store.dDay
+        if (dDayIds.isNotEmpty()) {
+            val face = dDay?.face(now, store.settings?.hidesNames ?: true, isTimely)
+            for (id in dDayIds) draw(id) { DDayViews(context).draw(face ?: DDayFace.unopened, it) }
+        }
         if (scheduleIds.isNotEmpty()) {
             val face = scheduleFace(now)
             for (id in scheduleIds) draw(id) { WidgetViews(context).schedule(face, it) }
@@ -76,6 +83,7 @@ internal class Widgets(private val context: Context) {
             if (dutyIds.isEmpty()) null else roster?.changes.orEmpty() + listOfNotNull(DutySky.nextChange(now)),
             if (pinsDuty == true) roster?.changes.orEmpty() else null,
             if (togetherIds.isEmpty()) null else together?.changes.orEmpty(),
+            if (dDayIds.isEmpty()) null else dDay?.changes.orEmpty(),
         )
         setAlarm(now, scheduleIds, newJobsIds, if (changes.isEmpty()) null else changes.flatten())
         if (needsLoad(now)) startLoad(hurries)
@@ -160,8 +168,8 @@ internal class Widgets(private val context: Context) {
 
     /**
      * The next moment something changes: midnight, a deadline, a duty, or a time to load. There are no
-     * [changes] at all without a widget of the roster or of the days off with friends, and without a
-     * duty in the notification shade.
+     * [changes] at all without a widget of the roster, of the days off with friends or of the D-day,
+     * and without a duty in the notification shade.
      */
     private fun setAlarm(now: Long, scheduleIds: IntArray, newJobsIds: IntArray, changes: List<Long>?) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return

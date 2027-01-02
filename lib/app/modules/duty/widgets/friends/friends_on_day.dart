@@ -120,7 +120,7 @@ class _Row extends StatelessWidget {
       face: FriendFace(name: friend.name, size: 36),
       name: friend.name,
       note: [
-        if (type == null) '아직 몰라요' else type.name,
+        if (type == null) '아직 모름' else type.name,
         if (type != null && !type.isOff) ?DutyWords.hours(type),
       ].join(' · '),
       trailing: Row(
@@ -140,7 +140,7 @@ class _Row extends StatelessWidget {
       ),
       spoken: switch (time) {
         null => null,
-        final time when time.isWholeDay => '종일 같이 쉬어요',
+        final time when time.isWholeDay => '종일 같이 쉼',
         final time => '${MeetChip.wordsOf(time, spoken: true)} 같이 비어요',
       },
       hint: '친구 보기',

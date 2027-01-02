@@ -113,7 +113,7 @@ class _MonthRow extends StatelessWidget {
   final VoidCallback onTap;
 
   String get _spoken {
-    if (!month.isStarted) return '${month.month.month}월, 비어 있어요';
+    if (!month.isStarted) return '${month.month.month}월, 비어 있음';
     final others =
         month.workDays -
         month.countOfKind(DutyKind.day) -
@@ -287,7 +287,7 @@ class _DaysPainter extends CustomPainter {
   static const _columns = 37;
 
   Color? _colorOf(DateTime day, DutyType type) {
-    final tone = duty.toneOf(type.kind);
+    final tone = duty.toneFor(type);
     return switch (focus) {
       YearFocus.everything =>
         type.kind == DutyKind.off ? duty.recovery : tone.chart,

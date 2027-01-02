@@ -12,12 +12,12 @@ import 'package:flutter/material.dart';
 abstract final class DutySyncWords {
   /// How the roster stands, in a line.
   static String status(DutySyncStatus status, int unsent) => switch (status) {
-    DutySyncStatus.off || DutySyncStatus.phoneOnly => '지금은 이 기기에만 있어요',
-    DutySyncStatus.undecided => '이 기기와 계정이 서로 달라요',
-    DutySyncStatus.saving => '저장하고 있어요',
-    DutySyncStatus.saved => '모두 저장했어요',
-    DutySyncStatus.waiting when unsent > 0 => '$unsent개가 저장을 기다려요',
-    DutySyncStatus.waiting => '지금은 계정과 연결되지 않아요',
+    DutySyncStatus.off || DutySyncStatus.phoneOnly => '이 기기에만 있음',
+    DutySyncStatus.undecided => '이 기기와 계정이 서로 다름',
+    DutySyncStatus.saving => '저장 중',
+    DutySyncStatus.saved => '모두 저장됨',
+    DutySyncStatus.waiting when unsent > 0 => '$unsent개 저장 대기',
+    DutySyncStatus.waiting => '계정과 연결 안 됨',
   };
 
   static IconData icon(DutySyncStatus status) => switch (status) {
@@ -39,8 +39,8 @@ abstract final class DutySyncWords {
   static String outageTitle(ServerOutage outage) => !outage.isServer
       ? '인터넷이 끊겼어요'
       : outage.title == null
-      ? '듀잇 서버와 연결되지 않아요'
-      : '듀잇 서버를 고치고 있어요';
+      ? '듀잇 서버 연결 안 됨'
+      : '듀잇 서버 점검 중';
 
   /// `오늘 03:00까지`, by Korea's clocks as [now] is.
   static String until(DateTime until, DateTime now) {
@@ -87,13 +87,13 @@ abstract final class DutySyncWords {
             : '빈 날은 서로 채워요. 둘 다 있는 ${DutyWords.datesList(both)}은 '
                   '이 기기 것을 둬요.';
       case DutyMerge.phone:
-        if (met.isAccountEmpty) return '이 기기에 있던 근무표를 이 계정에도 저장해요.';
+        if (met.isAccountEmpty) return '이 기기의 근무표를 이 계정에도 저장해요.';
         final lost = met.onlyThere.length;
-        return lost == 0 ? '빠지는 날은 없어요.' : '계정에 다르게 적힌 $lost일은 빠져요.';
+        return lost == 0 ? '사라지는 날은 없어요.' : '계정에 다르게 적힌 $lost일은 사라져요.';
       case DutyMerge.account:
         return met.isAccountEmpty
             ? '빈 달력으로 시작해요.'
-            : '이 기기에 다르게 적힌 ${met.onlyHere.length}일은 빠져요.';
+            : '이 기기에 다르게 적힌 ${met.onlyHere.length}일은 사라져요.';
     }
   }
 

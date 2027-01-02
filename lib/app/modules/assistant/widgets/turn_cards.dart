@@ -799,7 +799,7 @@ class _DailyLimitCardState extends State<DailyLimitCard>
           ? plus.plan.dailyQuestions
           : 0;
       final when = hasRoom
-          ? '오늘 ${quota.remaining}번 남았어요'
+          ? '오늘 ${quota.remaining}번 남음'
           : '${DailyLimitCard.refillAt(quota?.resetsAt)} 다시 채워져요';
       return Container(
         padding: const EdgeInsets.all(16),
@@ -853,7 +853,7 @@ class _DailyLimitCardState extends State<DailyLimitCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        hasRoom ? '다시 물어볼 수 있어요' : '오늘 질문을 모두 썼어요',
+                        hasRoom ? '다시 물어볼 수 있어요' : '오늘 질문 모두 사용',
                         style: TextStyle(
                           fontSize: 15,
                           height: 1.45,

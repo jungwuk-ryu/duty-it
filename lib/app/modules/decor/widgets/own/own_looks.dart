@@ -69,7 +69,7 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
     final slots = _controller.slots;
     if (slots == null) return '내 스티커에 저장';
     return _controller.isFull
-        ? '저장하기 · $slots칸이 다 찼어요'
+        ? '저장하기 · $slots칸 모두 사용 중'
         : '내 스티커에 저장 · ${_controller.others + 1}/$slots칸';
   }
 
@@ -161,8 +161,7 @@ class _OwnLooksState extends State<OwnLooks> with SignInRefresh {
           ),
         ),
         RecordNote(
-          '${isSignedIn ? '' : '스티커는 계정에 보관해서 저장할 때 로그인이 필요해요. '}'
-          '고른 사진은 이 기기 밖으로 나가지 않아요',
+          '${isSignedIn ? '' : '저장할 때 로그인 필요. '}고른 사진은 이 기기 밖으로 나가지 않아요',
           top: 0,
         ),
       ],

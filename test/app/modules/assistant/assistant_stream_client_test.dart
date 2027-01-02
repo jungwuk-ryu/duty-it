@@ -50,7 +50,7 @@ void main() {
             'turnId': 7,
             'clientMessageId': 'c-1',
             'status': 'RUNNING',
-            'statusText': '생각하고 있어요',
+            'statusText': '생각 중',
             'parts': [
               {'type': 'text', 'text': '', 'part': 0},
               {

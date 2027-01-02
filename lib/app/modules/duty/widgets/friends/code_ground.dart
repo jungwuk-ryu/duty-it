@@ -144,7 +144,7 @@ class CodeDigits extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: code == null ? '코드를 준비하고 있어요' : '코드 ${code!.split('').join(' ')}',
+    label: code == null ? '코드 준비 중' : '코드 ${code!.split('').join(' ')}',
     excludeSemantics: true,
     child: FittedBox(
       fit: BoxFit.scaleDown,

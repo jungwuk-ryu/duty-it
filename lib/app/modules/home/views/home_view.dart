@@ -1,6 +1,7 @@
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
@@ -162,14 +163,7 @@ class HomeView extends GetView<HomeViewController> {
                         newPageProgressIndicatorBuilder: (_) =>
                             isPullToRefreshing
                             ? const SizedBox.shrink()
-                            : Align(
-                                alignment: Alignment.center,
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator.adaptive(),
-                                ),
-                              ),
+                            : const NextPageSpinner(),
                         noItemsFoundIndicatorBuilder: (_) =>
                             _Nothing(controller),
                         firstPageErrorIndicatorBuilder: (_) => Center(
@@ -252,8 +246,8 @@ class _Nothing extends StatelessWidget {
     if (controller.searchQuery.isNotEmpty) {
       return EmptyStateMessage(
         icon: Icons.search_off_rounded,
-        title: '찾는 행사가 없어요',
-        message: isNarrowed ? '지금 조건 안에서만 찾았어요.' : '행사나 주최 이름을 짧게 적어 보세요.',
+        title: '찾는 행사 없음',
+        message: isNarrowed ? '지금 조건 안에서만 찾은 결과' : '더 짧게 검색해 보세요.',
         actionLabel: isNarrowed ? '모든 행사에서 찾기' : null,
         onAction: () => filters.resetFilter(false),
       );
@@ -261,8 +255,8 @@ class _Nothing extends StatelessWidget {
     if (!isNarrowed) return const NoSearchItemIndicator();
     return EmptyStateMessage(
       icon: Icons.search_off_rounded,
-      title: '조건에 맞는 행사가 없어요',
-      message: '조건을 줄이면 더 많은 행사를 볼 수 있어요.',
+      title: '조건에 맞는 행사 없음',
+      message: '조건을 줄여 보세요.',
       actionLabel: '조건 모두 지우기',
       onAction: () => filters.resetFilter(false),
     );

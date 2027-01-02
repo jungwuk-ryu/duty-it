@@ -132,9 +132,9 @@ void main() {
         8: ('약국', '09:00-10:00'),
       },
     );
-    expect(find.text('근무와 겹치는 일정이 2개 있어요'), findsOneWidget);
-    expect(findText('10일 (목) 16:00 · 이브닝 근무와 겹쳐요'), findsOneWidget);
-    expect(findText('15일 (화) 10:00 · 데이 근무와 겹쳐요'), findsOneWidget);
+    expect(find.text('근무와 겹치는 일정 2개'), findsOneWidget);
+    expect(findText('10일 (목) 16:00 · 이브닝 근무와 겹침'), findsOneWidget);
+    expect(findText('15일 (화) 10:00 · 데이 근무와 겹침'), findsOneWidget);
     for (final title in ['심전도 세미나', '은행', '산책', '약국']) {
       expect(find.text(title), findsNothing);
     }
@@ -152,15 +152,15 @@ void main() {
       tester,
       onPhone: {10: ('치과', '16:00-17:00'), 14: ('산책', '14:00-15:00')},
     );
-    expect(find.text('근무와 겹치는 일정이 있어요'), findsOneWidget);
-    await tester.tap(find.text('확인했어요'));
+    expect(find.text('근무와 겹치는 일정'), findsOneWidget);
+    await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     expect(card(), findsNothing);
 
     // The roster changes, and only what is new is told.
     duty.store.setDuties({dutyDate('2026-12-14'): 'D'});
     await tester.pumpAndSettle();
-    expect(find.text('근무와 겹치는 일정이 있어요'), findsOneWidget);
+    expect(find.text('근무와 겹치는 일정'), findsOneWidget);
     expect(find.text('산책'), findsOneWidget);
     expect(find.text('치과'), findsNothing);
   });
@@ -183,7 +183,7 @@ void main() {
         child: SingleChildScrollView(child: ClashCard(month: DateTime(2027))),
       ),
     );
-    expect(findText('14일 (목) 10:00 · 데이 근무와 겹쳐요'), findsOneWidget);
+    expect(findText('14일 (목) 10:00 · 데이 근무와 겹침'), findsOneWidget);
   });
 
   testWidgets('leads to a day that shows the event, or to the event', (
@@ -228,9 +228,9 @@ void main() {
     );
     duty.phoneCalendar.revision.value += 1;
     await tester.pumpAndSettle();
-    expect(find.text('근무와 겹치는 일정이 있어요'), findsOneWidget);
-    expect(findText('9, 16일 · 이브닝 근무와 겹쳐요'), findsOneWidget);
-    await tester.tap(find.text('확인했어요'));
+    expect(find.text('근무와 겹치는 일정'), findsOneWidget);
+    expect(findText('9, 16일 · 이브닝 근무와 겹침'), findsOneWidget);
+    await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
 
     duty.calendar.data = CalendarMonthData(
@@ -259,7 +259,7 @@ void main() {
     );
     duty.phoneCalendar.revision.value += 1;
     await tester.pumpAndSettle();
-    expect(findText('13–15일 · 3일 중 하루가 근무예요'), findsOneWidget);
+    expect(findText('13–15일 · 3일 중 하루 근무'), findsOneWidget);
     // The day that is in the way.
     await tester.tap(find.text('제주 여행'));
     await tester.pumpAndSettle();
@@ -275,13 +275,13 @@ void main() {
         11: ('일정 4', '23:00-23:30'),
       },
     );
-    expect(find.text('근무와 겹치는 일정이 5개 있어요'), findsOneWidget);
-    expect(find.textContaining('일정 '), findsNWidgets(3));
+    expect(find.text('근무와 겹치는 일정 5개'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^일정 \d')), findsNWidgets(3));
     await tester.tap(find.text('2개 더 보기'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('일정 '), findsNWidgets(5));
+    expect(find.textContaining(RegExp(r'^일정 \d')), findsNWidgets(5));
     expect(find.textContaining('더 보기'), findsNothing);
-    await tester.tap(find.text('확인했어요'));
+    await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     expect(card(), findsNothing);
   });
@@ -295,10 +295,10 @@ void main() {
         11: ('일정 4', '23:00-23:30'),
       },
     );
-    await tester.tap(find.text('확인했어요'));
+    await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
-    expect(find.text('근무와 겹치는 일정이 2개 있어요'), findsOneWidget);
-    expect(find.textContaining('일정 '), findsNWidgets(2));
+    expect(find.text('근무와 겹치는 일정 2개'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^일정 \d')), findsNWidgets(2));
   });
 
   testWidgets('a single one more is not worth hiding', (tester) async {
@@ -309,7 +309,7 @@ void main() {
           day: ('일정 $index', '14:00-16:00'),
       },
     );
-    expect(find.textContaining('일정 '), findsNWidgets(4));
+    expect(find.textContaining(RegExp(r'^일정 \d')), findsNWidgets(4));
     expect(find.textContaining('더 보기'), findsNothing);
   });
 
@@ -325,7 +325,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('근무와 겹치는 일정이 있어요'), findsOneWidget);
+      expect(find.text('근무와 겹치는 일정'), findsOneWidget);
     });
 
     testWidgets('has none for a month without a roster', (tester) async {
@@ -352,10 +352,10 @@ void main() {
       ];
       unawaited(DutyDaySheet.show(page, dentist.startDay));
       await tester.pumpAndSettle();
-      expect(findText('이브닝 근무와 겹쳐요'), findsOneWidget);
+      expect(findText('이브닝 근무와 겹침'), findsOneWidget);
       expect(
         find.semantics.byLabel(
-          RegExp(r'치과, \d\d:\d\d ~ \d\d:\d\d, 이브닝 근무와 겹쳐요'),
+          RegExp(r'치과, \d\d:\d\d ~ \d\d:\d\d, 이브닝 근무와 겹침'),
         ),
         findsOne,
       );
@@ -365,7 +365,7 @@ void main() {
       // The sleep after a night, too, which the card leaves out.
       unawaited(DutyDaySheet.show(page, bank.startDay));
       await tester.pumpAndSettle();
-      expect(findText('나이트 마치고 자는 시간이에요'), findsOneWidget);
+      expect(findText('나이트 마치고 자는 시간'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -380,7 +380,7 @@ void main() {
       );
       await Get.delete<HomeViewController>(force: true);
       Get.put<HomeViewController>(_Home());
-      expect(findText('데이 근무와 겹쳐요'), findsOneWidget);
+      expect(findText('데이 근무와 겹침'), findsOneWidget);
       await tester.tap(find.byTooltip('북마크 해제'));
       await tester.pumpAndSettle();
       expect(find.byType(FitWords), findsNothing);

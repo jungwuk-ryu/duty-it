@@ -24,7 +24,7 @@ abstract final class FriendWords {
 
   /// What somebody is shown: `근무 · 쉬는 날`.
   static String sharing(Sharing sharing) {
-    if (sharing.parts.isEmpty) return '아무것도 안 보여요';
+    if (sharing.parts.isEmpty) return '비공개';
     final parts = [
       for (final part in SharePart.values)
         if (sharing.shows(part)) part.label,

@@ -238,10 +238,10 @@ class _Wish {
 
     return _Wish(
       note: deadline != null && !isLate
-          ? '희망 오프는 ${DutyWords.date(deadline)}까지 신청해요'
+          ? '병동 희망 오프 신청 ${DutyWords.date(deadline)}까지'
           : isWished
           ? null
-          : '근무표를 넣으면 갈 수 있는지 알려드려요',
+          : '근무표를 넣으면 갈 수 있는지 표시',
       action: isWished
           ? (
               icon: Icons.heart_broken_outlined,

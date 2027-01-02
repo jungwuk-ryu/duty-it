@@ -76,10 +76,8 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
     final offered = plus != null && plus.isOffered ? plus.plan.itemSlots : 0;
     final isOffered = offered > items.length;
     return ConditionSheet(
-      title: tooMany == 0 ? '이제 저장할 수 있어요' : '$slots칸이 다 찼어요',
-      note:
-          '${tooMany > 1 ? '$tooMany개를' : '하나를'} 지우면 바로 '
-          '‘$waiting’${KoreanParticle.object(waiting)} 저장해요',
+      title: tooMany == 0 ? '저장 가능' : '$slots칸 모두 사용 중',
+      note: '${tooMany > 1 ? '$tooMany개를' : '하나를'} 지우면 ‘$waiting’ 저장',
       applyLabel: isOffered ? '듀잇 플러스로 $offered칸 쓰기' : '저장하기',
       onApply: tooMany == 0
           ? () => Navigator.of(context).pop(true)
@@ -99,7 +97,7 @@ class _OwnItemsSheetState extends State<OwnItemsSheet> {
             onKeep: () => setState(() => _asked = null),
             onDelete: () => _delete(item),
           ),
-        if (isOffered) RecordNote('듀잇 플러스는 ${plus!.perMonth}이고 언제든 해지해요'),
+        if (isOffered) RecordNote('듀잇 플러스 ${plus!.perMonth} · 언제든 해지'),
         // One that is paid for and on its way is no longer offered.
         if (!isOffered && plus?.hold != null)
           const PlusBox(margin: EdgeInsets.only(top: 10)),
@@ -147,7 +145,7 @@ class _Row extends StatelessWidget {
             [
               ?item.look?.label,
               if (days > 0) '$days곳에 붙임',
-              if (isOnlyHere) '이 기기에만 있어요',
+              if (isOnlyHere) '이 기기에만 있음',
             ].join(' · '),
           );
     return AppAnimatedSize(

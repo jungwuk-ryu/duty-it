@@ -96,7 +96,7 @@ class _SearchFilterHostSelectionBottomModal
                 child: HomeSearchBar(
                   controller: editingController,
                   filled: true,
-                  hintText: '찾으시는 주최기관을 검색해 보세요.',
+                  hintText: '주최기관 검색',
                 ),
               ),
 
@@ -140,7 +140,7 @@ class _SearchFilterHostSelectionBottomModal
                   if (hosts.isEmpty) {
                     return Center(
                       child: Text(
-                        '검색 결과가 존재하지 않습니다.',
+                        '검색 결과 없음',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: context.colors.icon,

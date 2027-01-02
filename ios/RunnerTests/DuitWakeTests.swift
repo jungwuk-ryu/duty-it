@@ -325,4 +325,19 @@ final class DuitWakeTests: XCTestCase {
     XCTAssertEqual(book.records.count, 60)
     XCTAssertEqual(book.records.last?.key, "79")
   }
+
+  func testTakesACodeOnlyOnceItWasReadTheSameAFewTimes() {
+    func seen(_ text: String, _ x: Double = 0.5) -> SteadyCode.Seen {
+      SteadyCode.Seen(text: text, center: CGPoint(x: x, y: 0.5))
+    }
+    var steady = SteadyCode()
+    XCTAssertNil(steady.take([seen("soap")]))
+    XCTAssertNil(steady.take([seen("soap")]))
+    // Misread once, it starts over.
+    XCTAssertNil(steady.take([seen("soup")]))
+    XCTAssertNil(steady.take([seen("soap")]))
+    XCTAssertNil(steady.take([]))
+    XCTAssertNil(steady.take([seen("towel", 0.9), seen("soap")]))
+    XCTAssertEqual(steady.take([seen("towel", 0.1), seen("soap", 0.4)]), "soap")
+  }
 }

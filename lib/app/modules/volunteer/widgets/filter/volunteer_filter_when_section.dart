@@ -35,8 +35,8 @@ class VolunteerFilterWhenSection
   };
 
   static String _noteOf(VolunteerFreeTime free) => free.asksAnything
-      ? '${VolunteerConditionWords.asked(free)}을 알 수 없는 봉사는 뒤에 모아 보여드려요'
-      : '요일을 누르면 매주 그 요일을 골라요';
+      ? '${VolunteerConditionWords.asked(free)}을 알 수 없는 봉사는 뒤에'
+      : '요일을 누르면 매주 그 요일';
 
   @override
   Widget build(BuildContext context) => Obx(() {

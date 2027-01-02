@@ -215,15 +215,23 @@ class DiaryBook extends GetxService {
   /// The last duty that was over at [now].
   DutyShift? lastDuty(DateTime now) => _endedDuties(now).lastOrNull;
 
-  /// Whether there is something to write on a day: after a duty, or on any day
-  /// so far for a student.
-  bool isDue(DiaryDay at, {required DateTime now}) => switch (at.role) {
-    DiaryRole.nurse => _endedDuties(now).any((shift) => shift.day == at.day),
-    DiaryRole.student => !at.day.isAfter(now),
-  };
+  /// The page to write on next: that of the duty that ended last, or of today
+  /// where there is none.
+  DiaryDay atHand(DiaryRole role, {required DateTime now}) => (
+    role: role,
+    day:
+        switch (role) {
+          DiaryRole.nurse => lastDuty(now)?.day,
+          DiaryRole.student => null,
+        } ??
+        AppUtils.calendarDay(now),
+  );
 
-  /// The days to leaf through: those with a page, and those one may be written
-  /// for. A student was not at practice every day, so of these there is only
+  /// Whether there is something to write on a day, which is so until today.
+  bool isDue(DiaryDay at, {required DateTime now}) => !at.day.isAfter(now);
+
+  /// The days to leaf through: those with a page, and those most likely to get
+  /// one. A student was not at practice every day, so of these there is only
   /// today.
   List<DateTime> daysOf(DiaryRole role, {required DateTime now}) => {
     for (final at in pages.value.keys)

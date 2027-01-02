@@ -265,8 +265,8 @@ void main() {
           (widget) =>
               widget is DecoratedBox &&
               widget.decoration is BoxDecoration &&
-              (widget.decoration as BoxDecoration).color ==
-                  AppPalette.dark.accent,
+              (widget.decoration as BoxDecoration).gradient?.colors.last ==
+                  AppPalette.dark.calendarPink,
         ),
       ),
       findsOneWidget,

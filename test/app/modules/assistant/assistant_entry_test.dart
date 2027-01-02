@@ -84,6 +84,20 @@ void main() {
     expect(find.byType(AssistantCoach), findsNothing);
   });
 
+  testWidgets('draws nothing more once it has been seen', (tester) async {
+    register().introduced.value = false;
+    await tester.pumpWidget(bar());
+    await settle(tester);
+    expect(find.byType(AssistantCoach), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(AssistantCoach), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('the button shows once the server says the assistant is here, '
       'and opens the chat from the tab', (tester) async {
     register();
@@ -108,6 +122,35 @@ void main() {
     await settle(tester);
 
     expect(opened, [const AssistantVisit(screen: 'JOBS')]);
+  });
+
+  testWidgets('pops up only where there was no button before', (tester) async {
+    double ink() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(AssistantEntryButton),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+
+    final service = register();
+    await tester.pumpWidget(bar());
+    service.available.value = false;
+    await tester.pump();
+    expect(find.byType(AssistantEntryButton), findsNothing);
+    service.available.value = true;
+    await tester.pump();
+    expect(ink(), lessThan(1));
+    await settle(tester);
+    expect(ink(), 1);
+
+    // Back from a place with tabs of its own, it is there at once.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(bar());
+    expect(ink(), 1);
+    await settle(tester);
   });
 
   testWidgets('its glass is not gray while it arrives', (tester) async {

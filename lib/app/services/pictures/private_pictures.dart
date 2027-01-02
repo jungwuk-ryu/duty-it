@@ -178,8 +178,7 @@ class PrivatePictures extends GetxService {
       format: ui.ImageByteFormat.rawStraightRgba,
     );
     return (
-      day: image,
-      night: await _byNight(image),
+      image: image,
       shape: ItemMaker.shapeOf(
         Pixels(
           pixels!.buffer.asUint8List(),
@@ -188,36 +187,6 @@ class PrivatePictures extends GetxService {
         ),
       ),
     );
-  }
-
-  /// Lit like the items of the app are by night: by the moon from the top left,
-  /// and a little by the lamps below.
-  static Future<ui.Image> _byNight(ui.Image image) async {
-    final size = ui.Size(image.width.toDouble(), image.height.toDouble());
-    final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder)
-      ..drawImage(image, ui.Offset.zero, ui.Paint())
-      ..drawRect(
-        ui.Offset.zero & size,
-        ui.Paint()
-          ..blendMode = ui.BlendMode.modulate
-          ..shader = ui.Gradient.linear(
-            ui.Offset.zero,
-            ui.Offset(size.width, size.height * .7),
-            const [
-              ui.Color(0xFFA9A2E4),
-              ui.Color(0xFFC7A6CC),
-              ui.Color(0xFFFFB287),
-            ],
-            const [0, .55, 1],
-          ),
-      );
-    final picture = recorder.endRecording();
-    try {
-      return await picture.toImage(image.width, image.height);
-    } finally {
-      picture.dispose();
-    }
   }
 
   static String _hashOf(Uint8List file) => sha256.convert(file).toString();
@@ -234,6 +203,9 @@ class PrivatePictures extends GetxService {
     }
     return hash;
   }
+
+  /// The picture of [hash] as it is kept. Null while this phone has none.
+  Future<Uint8List?> fileOf(String hash) => _files.read(hash);
 
   /// Leaves only the pictures of [hashes] on this phone.
   Future<void> keepOnly(Set<String> hashes) async {

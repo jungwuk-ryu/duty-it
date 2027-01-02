@@ -91,7 +91,7 @@ class VolunteerProgramTilesLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListingTilesLoading(
-    label: '봉사를 불러오고 있어요',
+    label: '봉사 불러오는 중',
     whenWidth: VolunteerWeekCell.widthOf(context),
     count: count,
   );

@@ -85,7 +85,7 @@ class NearbyAccessSheet extends StatelessWidget {
                 foregroundColor: colors.muted,
               ),
               child: const Text(
-                '다음에 할게요',
+                '다음에',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
               ),
             ),

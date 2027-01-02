@@ -23,11 +23,11 @@ WakeEntry? wakeEntry() {
     icon: Icons.alarm_rounded,
     title: isTimeOnly ? '근무별 기상 시각' : '근무별 알람',
     note: switch (standing) {
-      WakeStanding.timesOnly when isTimeOnly => '언제 일어나고 나설지 알려드려요',
+      WakeStanding.timesOnly when isTimeOnly => '근무마다 일어날 시각',
       WakeStanding.timesOnly => _elsewhere(ringer!, now),
-      WakeStanding.off => '꺼져 있어요 · 켜면 근무마다 울려요',
+      WakeStanding.off => '꺼짐',
       WakeStanding.refused => keeper.trouble!.brief,
-      WakeStanding.on when next == null => '앞으로 울릴 알람이 없어요',
+      WakeStanding.on when next == null => '앞으로 울릴 알람 없음',
       WakeStanding.on =>
         '다음은 ${DutyWords.near(next!.ringsAt, now)} '
             '${DutyWords.clockOf(next.ringsAt)}',
@@ -37,12 +37,12 @@ WakeEntry? wakeEntry() {
 
 /// How the alarms of another phone stand, as that told the account.
 String _elsewhere(AccountPhone ringer, DateTime now) {
-  if (ringer.isSilent) return '폰에서 알람 권한이 꺼져 있어요';
-  if (!ringer.isUpToDate) return '폰에서 듀잇을 열면 바뀐 알람이 들어가요';
+  if (ringer.isSilent) return '폰의 알람 권한 꺼짐';
+  if (!ringer.isUpToDate) return '폰에서 듀잇을 열어야 적용';
   final next = WakeReporter.current?.account.value
       ?.after(now.seoulInstant)
       .firstOrNull;
-  if (next == null) return '앞으로 울릴 알람이 없어요';
+  if (next == null) return '앞으로 울릴 알람 없음';
   final at = next.ringsAt.seoulWallTime;
   return '다음은 ${DutyWords.near(at, now)} ${DutyWords.clockOf(at)} · '
       '${ringer.name}';

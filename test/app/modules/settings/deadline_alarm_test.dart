@@ -143,7 +143,7 @@ void main() {
     expect(none.copyWith(postingChanged: false).summary, '접수가 시작될 때만');
     expect(
       none.copyWith(applicationStart: false, postingChanged: false).summary,
-      '꺼져 있어요',
+      '꺼짐',
     );
   });
 
@@ -254,10 +254,10 @@ void main() {
 
     settings.bookmarks.value = false;
     await tester.pumpAndSettle();
-    expect(findText('북마크 알림을 켜면 알려드려요'), findsOneWidget);
+    expect(findText('북마크 알림을 켜야 작동'), findsOneWidget);
     await tester.tap(find.text('마감 알림'));
     await tester.pumpAndSettle();
-    expect(find.text('언제 알려줄까요'), findsNothing);
+    expect(find.text('알림 받을 때'), findsNothing);
   });
 
   testWidgets('each choice is saved at once and shows what comes next', (
@@ -282,7 +282,7 @@ void main() {
     expect(api.saved.last.daysBefore, {7, 1});
 
     // Whoever is told at noon hears too late of what closes before that.
-    final late = findTextContaining('당일 알림이 오지 않아요');
+    final late = findTextContaining('당일 알림 없음');
     await tester.tap(find.text('당일'));
     await tester.pumpAndSettle();
     expect(late, findsNothing);
@@ -299,7 +299,7 @@ void main() {
     await tester.tap(find.text('공고가 바뀔 때'));
     await tester.pumpAndSettle();
     expect(api.saved.last.postingChanged, isFalse);
-    expect(findText('지금 고른 때에는 올 알림이 없어요'), findsOneWidget);
+    expect(findText('지금 고른 때에는 올 알림 없음'), findsOneWidget);
   });
 
   testWidgets('says that nothing comes while push is off', (tester) async {

@@ -144,14 +144,14 @@ void main() {
       expect(duty.wake.isOn.value, isTrue);
       expect(phone.times.first, startsWith('12/28 05:30'));
       expect(inCard('다음 알람 · 내일 (월)'), findsOneWidget);
-      expect(inCard('끄면 이번만 안 울려요'), findsOneWidget);
+      expect(inCard('끄면 이번만 안 울림'), findsOneWidget);
     });
 
     sheet('have nothing that looks switched on before they ring', (
       tester,
     ) async {
       await open(tester, WakeSheet.show, isTurnedOn: false);
-      expect(inCard('지금은 울리지 않아요'), findsOneWidget);
+      expect(inCard('꺼짐. 켜면'), findsOneWidget);
       expect(find.byType(AppToggleButton), findsNothing);
       expect(find.text('데이 알람'), findsNothing);
       expect(find.text('알람 점검'), findsNothing);
@@ -162,7 +162,8 @@ void main() {
 
       await tap(tester, find.text('알람 켜기'));
       await settle(tester);
-      expect(find.byType(AppToggleButton), findsNWidgets(2));
+      // This one alarm, its mission, and all for day duties.
+      expect(find.byType(AppToggleButton), findsNWidgets(3));
       expect(find.text('데이 알람'), findsOneWidget);
       expect(find.text('알람 점검'), findsOneWidget);
     });
@@ -205,13 +206,13 @@ void main() {
     sheet('are turned off for once, and on again', (tester) async {
       await open(tester, WakeSheet.show);
       expect(phone.times.first, startsWith('12/28 05:20'));
-      await tap(tester, inCard('끄면 이번만 안 울려요'));
+      await tap(tester, inCard('끄면 이번만 안 울림'));
       await settle(tester);
       expect(phone.times.first, startsWith('12/29 05:20'));
       // It stays where it was: that is where it is turned on again.
       expect(inCard('05:20'), findsOneWidget);
       expect(inCard('이 알람 · 내일 (월)'), findsOneWidget);
-      await tap(tester, inCard('이번만 꺼 뒀어요'));
+      await tap(tester, inCard('이번만 끔'));
       await settle(tester);
       expect(phone.times.first, startsWith('12/28 05:20'));
       expect(inCard('다음 알람 · 내일 (월)'), findsOneWidget);
@@ -222,14 +223,14 @@ void main() {
         tester,
         (context) => WakeSheet.show(context, alarm: '2027-01-01:WAKE'),
       );
-      expect(inCard('이브닝 알람을 꺼 뒀어요'), findsOneWidget);
+      expect(inCard('이브닝 알람 꺼짐'), findsOneWidget);
       expect(find.text('이브닝 알람'), findsOneWidget);
       // Nothing to set before it rings at all.
-      expect(find.byType(StepperRow), findsNWidgets(3));
-      await tap(tester, inCard('이브닝 알람을 꺼 뒀어요'));
+      expect(more('기상'), findsNothing);
+      await tap(tester, inCard('이브닝 알람 꺼짐'));
       await settle(tester);
       expect(duty.store.wake.value.eveningOn, isTrue);
-      expect(inCard('끄면 이번만 안 울려요'), findsOneWidget);
+      expect(inCard('끄면 이번만 안 울림'), findsOneWidget);
       expect(phone.alarms, contains('2027-01-01:WAKE'));
 
       await tap(tester, more('기상'));
@@ -245,20 +246,58 @@ void main() {
       await settle(tester);
       expect(duty.store.timing.value.dayAdjustMinutes, -20);
       expect(inCard('05:00'), findsOneWidget);
-      expect(find.text('20분 일찍 맞췄어요'), findsOneWidget);
+      expect(find.textContaining('20분 일찍'), findsOneWidget);
       expect(phone.times.first, startsWith('12/28 05:00'));
 
       await tap(tester, find.text('나이트'));
-      expect(find.text('나이트 알람'), findsOneWidget);
-      await tap(tester, more('나이트 뒤 기상'));
-      await tap(tester, less('낮잠 기상'));
+      // The nap, and the sleep after the night.
+      expect(find.text('깨우는 시각'), findsNWidgets(2));
+      await tap(tester, more('깨우는 시각').last);
+      await tap(tester, less('깨우는 시각').first);
       expect(duty.store.timing.value.afterNightMinutes, 430);
       expect(duty.store.timing.value.nightAdjustMinutes, -10);
-      await tap(tester, find.text('나이트 알람'));
+
+      bool rings(String kind) =>
+          phone.alarms.keys.any((key) => key.endsWith(':$kind'));
       await settle(tester);
+      expect((rings('NAP'), rings('AFTER_NIGHT')), (true, true));
+      await tap(tester, find.text('낮잠 기상'));
+      await settle(tester);
+      expect((rings('NAP'), rings('AFTER_NIGHT')), (false, true));
+      expect(find.text('깨우는 시각'), findsOneWidget);
+      await tap(tester, find.text('나이트 뒤 기상'));
+      await settle(tester);
+      expect((rings('NAP'), rings('AFTER_NIGHT')), (false, false));
       expect(duty.store.wake.value.nightOn, isFalse);
-      expect(find.text('나이트 뒤 기상'), findsNothing);
-      expect(phone.alarms.keys.where((key) => key.contains('NIGHT')), isEmpty);
+    });
+
+    sheet('ring again as often as somebody wants', (tester) async {
+      await open(tester, WakeSheet.show);
+      expect(phone.times.first, '12/28 05:20 +5 +10');
+      await tap(tester, more('횟수'));
+      await tap(tester, less('간격'));
+      await settle(tester);
+      expect(phone.times.first, '12/28 05:20 +4 +8 +12');
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, less('횟수'));
+      }
+      await settle(tester);
+      expect(phone.times.first, '12/28 05:20');
+      expect(find.text('간격'), findsNothing);
+    });
+
+    sheet('take a mission or none just for one day', (tester) async {
+      await open(tester, WakeSheet.show);
+      expect(phone.alarms['2026-12-28:WAKE']!['task'], isNotNull);
+      await tap(tester, inCard('일어나게 만들기'));
+      await settle(tester);
+      expect(phone.alarms['2026-12-28:WAKE']!['task'], isNull);
+      expect(duty.store.wake.value.missionDays, MissionDays.hard);
+      await tap(tester, inCard('일어나게 만들기'));
+      await settle(tester);
+      expect(phone.alarms['2026-12-28:WAKE']!['task'], isNotNull);
+      // As the rule has it again, nothing is kept for that day.
+      expect(duty.store.wakeDays.values, everyElement(WakeDay.none));
     });
 
     sheet('are all turned off at once, and that is undone', (tester) async {
@@ -282,7 +321,7 @@ void main() {
         isTurnedOn: false,
       );
       expect(find.text('근무별 기상 시각'), findsOneWidget);
-      expect(inCard('알람은 폰에서만 울려요'), findsOneWidget);
+      expect(inCard('알람은 폰에서만'), findsOneWidget);
       expect(inCard('05:20'), findsOneWidget);
       expect(find.text('일어나게 만들기'), findsNothing);
       expect(find.text('알람 점검'), findsNothing);
@@ -320,7 +359,7 @@ void main() {
 
     sheet('have nothing to ring for without a duty', (tester) async {
       await open(tester, WakeSheet.show, ids: 'D D O O O O O O');
-      expect(find.text('앞으로 들어온 근무가 없어요'), findsOneWidget);
+      expect(find.text('앞으로 들어온 근무 없음'), findsOneWidget);
       expect(card(), findsNothing);
     });
 
@@ -363,11 +402,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
       expect(phone.extras, contains('TEST'));
-      expect(find.text('10초 뒤에 울려요'), findsOneWidget);
+      expect(find.text('10초 뒤 울림'), findsOneWidget);
       expect(find.text('잠근 채로 울려 보기'), findsNothing);
       duty.now = duty.now.add(const Duration(seconds: 3));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('7초 뒤에 울려요'), findsOneWidget);
+      expect(find.text('7초 뒤 울림'), findsOneWidget);
       duty.now = duty.now.add(const Duration(seconds: 7));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('지금 울려요'), findsOneWidget);
@@ -384,32 +423,56 @@ void main() {
       await tap(tester, find.text('넣기'));
       final (_, given) = phone.calls.firstWhere((call) => call.$1 == 'clock');
       expect(given, {'minute': 5 * 60 + 25, 'label': '데이 기상'});
-      expect(findText('05:25에 넣었어요'), findsOneWidget);
+      expect(findText('05:25에 추가함'), findsOneWidget);
       expect(find.text('넣기'), findsNothing);
     });
 
     sheet('has nothing of it on an iPhone', (tester) async {
       await open(tester, WakeCheckSheet.show);
-      expect(find.text('이럴 때도 울리나요'), findsOneWidget);
+      expect(find.text('이럴 때 울리는지'), findsOneWidget);
       expect(find.text('자기 전 한 번 살피기'), findsNothing);
       expect(find.text('폰 시계에도 하나 더'), findsNothing);
     }, platform: TargetPlatform.iOS);
   });
 
   group('the missions', () {
+    /// The mornings in the list whose switch is on.
+    List<String> picked(WidgetTester tester) => [
+      for (final line in tester.widgetList<Text>(
+        find.textContaining(RegExp(r'^\d+월 \d+일 \(.\) \d\d:\d\d$')),
+      ))
+        if (tester
+            .widget<AppToggleButton>(
+              find.descendant(
+                of: find
+                    .ancestor(
+                      of: find.text(line.data!),
+                      matching: find.byType(InkWell),
+                    )
+                    .first,
+                matching: find.byType(AppToggleButton),
+              ),
+            )
+            .checked)
+          line.data!,
+    ];
+
     const hard = 'E E N N O O D D D O E D N N O D';
 
     sheet('are for the mornings that need one', (tester) async {
       await open(tester, WakeMissionSheet.show, ids: hard);
       // The day after the nights and a day off, and the one after an evening.
-      expect(find.text('12월 28일 (월)'), findsOneWidget);
-      expect(find.text('1월 2일 (토)'), findsOneWidget);
+      expect(picked(tester), [
+        '12월 28일 (월) 05:20',
+        '1월 2일 (토) 05:20',
+        '1월 6일 (수) 05:20',
+      ]);
       await tap(tester, find.text('일찍 나갈 때'));
       expect(duty.store.wake.value.missionDays, MissionDays.early);
-      expect(find.text('12월 29일 (화)'), findsOneWidget);
-      await tap(tester, find.text('안 쓰기'));
+      expect(picked(tester), contains('12월 29일 (화) 05:20'));
+      await tap(tester, find.text('고른 날만'));
       expect(duty.store.wake.value.missionDays, MissionDays.never);
-      expect(findText('그냥 눌러서 꺼요. 예비 알람은 그대로 울려요'), findsOneWidget);
+      expect(picked(tester), isEmpty);
       expect(find.text('끄는 방법'), findsNothing);
       expect(
         tester
@@ -417,6 +480,23 @@ void main() {
             .where((button) => button.enabled),
         isEmpty,
       );
+    });
+
+    sheet('are for the days somebody picks', (tester) async {
+      await open(
+        tester,
+        WakeMissionSheet.show,
+        ids: hard,
+        settings: const WakeSettings(missionDays: MissionDays.never),
+      );
+      await tap(tester, find.text('12월 30일 (수) 05:20'));
+      await settle(tester);
+      expect(picked(tester), ['12월 30일 (수) 05:20']);
+      expect(find.text('끄는 방법'), findsOneWidget);
+      expect(phone.alarms['2026-12-30:WAKE']!['task'], isNotNull);
+      expect(phone.alarms['2026-12-29:WAKE']!['task'], isNull);
+      await tap(tester, find.text('12월 30일 (수) 05:20'));
+      expect(picked(tester), isEmpty);
     });
 
     sheet('are done one way at a time', (tester) async {

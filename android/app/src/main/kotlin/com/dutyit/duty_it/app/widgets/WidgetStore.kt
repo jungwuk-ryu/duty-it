@@ -57,6 +57,9 @@ internal class WidgetStore(private val directory: File) {
         /** Written by the app: the days to come that friends have off as well. */
         TOGETHER("together"),
 
+        /** Written by the app: the D-day, and what there is to do until then. */
+        D_DAY("d_day"),
+
         /** Which month each roster widget was turned to. */
         DUTY_PAGES("duty_pages"),
 
@@ -108,6 +111,7 @@ internal class WidgetStore(private val directory: File) {
     val underDuties: UnderDuties get() = UnderDuties.of(read(Name.UNDER_DUTY))
     val paper: WidgetPaper? get() = WidgetPaper.of(read(Name.PAPER))
     val together: TogetherFile? get() = TogetherFile.of(read(Name.TOGETHER))
+    val dDay: DDayFile? get() = DDayFile.of(read(Name.D_DAY))
     val settings: WidgetSettings? get() = WidgetSettings.of(read(Name.SETTINGS))
 
     val events: WeekEvents? get() = WeekEvents.of(read(Name.EVENTS))

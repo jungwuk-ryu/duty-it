@@ -82,11 +82,13 @@ class TrayChoices extends StatelessWidget {
     this.perRow,
     this.cell,
     this.chosen,
+    this.margin = trayMargin,
     required this.children,
   });
 
   /// What they are, for a screen reader.
   final String label;
+  final double margin;
 
   /// See [ChoiceRow].
   final Size? cell;
@@ -102,7 +104,7 @@ class TrayChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) => !TraySpread.of(context)
       ? ChoiceRow(
-          margin: trayMargin,
+          margin: margin,
           label: label,
           cell: cell,
           chosen: chosen,
@@ -113,7 +115,7 @@ class TrayChoices extends StatelessWidget {
           explicitChildNodes: true,
           label: label,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: trayMargin),
+            padding: EdgeInsets.symmetric(horizontal: margin),
             child: LayoutBuilder(
               builder: (context, constraints) => Wrap(
                 spacing: _gap,

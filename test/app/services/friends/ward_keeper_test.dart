@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/services/friends/ward_keeper.dart';
+import 'package:duty_it/app/services/friends/wards.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/duty_rosters.dart';
@@ -39,6 +40,7 @@ class _Phone extends FriendPhone {
   late final FakeWardServer wards;
   late final FakeWard there;
 
+  Wards get mine => service.wards;
   WardKeeper get keeper => service.ward;
   Ward get ward => keeper.ward!;
   WardMember member(String name) =>
@@ -70,8 +72,8 @@ void main() {
   _on('brings in the ward with the rosters around today', (phone, _) async {
     phone.wards.upload(phone.there, phone.yerin, '2027-01', {'김하린': 'D E'});
     await phone.open();
-    expect(phone.keeper.isOffered.value, isTrue);
-    expect(phone.keeper.isBehind.value, isFalse);
+    expect(phone.mine.isOffered.value, isTrue);
+    expect(phone.mine.isBehind.value, isFalse);
     expect((phone.ward.hospital, phone.ward.name), ('가나대학교병원', '72병동'));
     expect(phone.names, ['강예린', '김하린', '박지수']);
     expect(phone.ward.owner!.name, '강예린');
@@ -82,8 +84,8 @@ void main() {
       ['김하린', '강예린', '박지수', '임○아'],
     );
     expect(phone.line.asked.where((line) => line.contains('rosters')), [
-      'GET /v1/ward/rosters/2026-12',
-      'GET /v1/ward/rosters/2027-01',
+      'GET /v1/ward/rosters/2026-12?me=${phone.ward.me.id}',
+      'GET /v1/ward/rosters/2027-01?me=${phone.ward.me.id}',
     ]);
   });
 
@@ -91,18 +93,18 @@ void main() {
     final storage = MemoryStorage();
     final old = _Phone(storage: storage)..server.wards = null;
     await old.open();
-    expect(old.keeper.isOffered.value, isFalse);
-    expect(old.keeper.mine.value, isNull);
+    expect(old.mine.isOffered.value, isFalse);
+    expect(old.keeper.ward, isNull);
     expect(old.service.isOffered.value, isTrue, reason: 'friends it has');
     old.service.onClose();
 
     // Nor at the next start, until it answers.
     final next = _Phone(storage: storage)..line.holdsBack = Completer();
     await next.open();
-    expect(next.keeper.isOffered.value, isFalse);
+    expect(next.mine.isOffered.value, isFalse);
     next.line.holdsBack!.complete();
     await settle();
-    expect(next.keeper.isOffered.value, isTrue);
+    expect(next.mine.isOffered.value, isTrue);
     expect(next.ward.name, '72병동');
     next.service.onClose();
   });
@@ -119,15 +121,15 @@ void main() {
     expect(away.names, ['강예린', '김하린', '박지수']);
     final yerin = away.keeper.rosters.value[_december]!.people[1];
     expect(yerin.roster.typeOn(dutyDate('2026-12-08'))!.name, '휴가');
-    expect(away.keeper.isBehind.value, isTrue);
+    expect(away.mine.isBehind.value, isTrue);
     away.service.onClose();
 
     final other = _Phone(storage: storage)
       ..uid = 'B'
       ..line.trouble = 0;
     await other.open();
-    expect(other.keeper.mine.value, isNull);
-    expect(storage.saved.containsKey('ward'), isFalse);
+    expect(other.keeper.ward, isNull);
+    expect(storage.saved.containsKey('wards'), isFalse);
     other.service.onClose();
   });
 
@@ -146,7 +148,7 @@ void main() {
       ..line.me = null
       ..signIn(null);
     await settle();
-    expect(phone.keeper.mine.value, isNull);
+    expect(phone.keeper.ward, isNull);
     expect(phone.keeper.rosters.value, isEmpty);
     phone
       ..line.me = phone.jisu
@@ -163,7 +165,7 @@ void main() {
       ..signIn(null)
       ..line.holdsBack!.complete();
     await settle();
-    expect(phone.keeper.mine.value, isNull);
+    expect(phone.mine.isKnown, isFalse);
   });
 
   _on('reads another month once it is looked at', (phone, _) async {
@@ -179,7 +181,10 @@ void main() {
 
     // It is as old as the rest afterwards, and comes anew with it.
     await phone.service.refresh();
-    expect(phone.line.asked, contains('GET /v1/ward/rosters/2026-11'));
+    expect(
+      phone.line.asked,
+      contains('GET /v1/ward/rosters/2026-11?me=${phone.ward.me.id}'),
+    );
   });
 
   _on('a month that did not come is asked for again', (phone, _) async {
@@ -285,7 +290,8 @@ void main() {
     expect(await phone.keeper.leave(), isA<RequestFail>());
     expect(phone.names, hasLength(3));
     await phone.keeper.leave(successor: phone.member('강예린'));
-    expect(phone.keeper.mine.value!.ward, isNull);
+    expect(phone.mine.isKnown, isTrue);
+    expect(phone.keeper.ward, isNull);
     expect(phone.keeper.rosters.value, isEmpty);
     expect(phone.there.owner.person, phone.yerin);
     expect(phone.me.duties, isNotEmpty, reason: 'the calendar is mine');
@@ -307,9 +313,10 @@ void main() {
 
   _on('opens a ward', (phone, _) async {
     await phone.open();
-    expect(phone.keeper.mine.value!.ward, isNull);
+    expect(phone.mine.isKnown, isTrue);
+    expect(phone.keeper.ward, isNull);
     expect(phone.keeper.rosters.value, isEmpty);
-    Future<RequestResult<MyWard>> create(String name) => phone.keeper.create(
+    Future<RequestResult<MyWard>> create(String name) => phone.mine.create(
       hospital: '가나대학교병원',
       name: name,
       myName: '김하린',
@@ -317,11 +324,11 @@ void main() {
       asksFirst: true,
       isOpenToUploads: false,
     );
-    final taken = await create('72병동') as RequestFail;
-    expect(taken.serverFail?.code, 'WARD_ALREADY_EXISTS');
+    // There is one by that name. That is not mine to know.
+    expect(await create('72병동'), isA<RequestSuccess<MyWard>>());
     await settle();
-    await create('71병동');
-    expect((phone.ward.name, phone.ward.me.isOwner), ('71병동', true));
+    expect((phone.ward.name, phone.ward.me.isOwner), ('72병동', true));
+    expect(phone.ward.members, hasLength(1));
 
     final invite = await phone.keeper.loadInvite();
     final code = (invite as RequestSuccess<WardInvite>).data.code;
@@ -334,7 +341,7 @@ void main() {
     await phone.open();
     final found = await phone.service.api.ward.find(phone.there.code);
     final invited = (found as RequestSuccess<WardPreview>).data;
-    await phone.keeper.join(
+    await phone.mine.join(
       invited,
       name: '김하린',
       visibility: WardVisibility.joinedMonth,
@@ -347,17 +354,114 @@ void main() {
   _on('waits to be let in', (phone, _) async {
     phone.there.asksFirst = true;
     await phone.open();
-    await phone.keeper.apply(
-      hospital: '가나대학교병원',
-      name: '72병동',
-      myName: '김하린',
+    final found = await phone.service.api.ward.find(phone.there.code);
+    await phone.mine.join(
+      (found as RequestSuccess<WardPreview>).data,
+      name: '김하린',
       visibility: WardVisibility.joinedMonth,
     );
-    expect(phone.keeper.mine.value!.application!.name, '72병동');
-    await phone.keeper.dropApplication();
-    expect(phone.keeper.mine.value!.application, isNull);
+    final application = phone.mine.applications.value.single;
+    expect(application.name, '72병동');
+    await phone.mine.dropApplication(application);
+    expect(phone.mine.applications.value, isEmpty);
     expect(phone.there.requests, isEmpty);
   }, isIn: false);
+
+  _on('has several at hand, each with its own', (phone, _) async {
+    final icu = phone.wards.open(phone.me, name: '중환자실');
+    phone.wards
+      ..enter(icu, phone.jisu)
+      ..ask(icu, phone.server.add('임은아'))
+      ..upload(icu, phone.me, '2026-12', {'박지수': '- - D', '김하린': '- - E'});
+    await phone.open();
+    final mine = phone.mine;
+    expect([for (final it in mine.all) it.ward!.name], ['72병동', '중환자실']);
+    expect(phone.keeper, mine.all.first, reason: 'until another is picked');
+    final [ward, other] = mine.all;
+    expect(ward.rosters.value[_december]!.uploaderName, '강예린');
+    expect(other.rosters.value[_december]!.uploaderName, '김하린');
+    expect(ward.rosters.value[_december]!.people.first.elsewhere, {
+      dutyDate('2026-12-03'),
+    });
+    mine.pick(other.id!);
+    expect(phone.keeper, other);
+
+    // What is changed in one leaves the other as it is, and what the server
+    // says of both brings no new ones.
+    await other.saveRules(asksFirst: false);
+    expect((icu.asksFirst, ward.ward!.asksFirst), (false, false));
+    await other.accept(other.ward!.requests.single);
+    expect(icu.members, hasLength(3));
+    expect(ward.ward!.members, hasLength(3));
+    expect(mine.all, [ward, other]);
+
+    await other.leave(successor: other.ward!.others.first);
+    await settle();
+    expect(other.ward, isNull);
+    expect(phone.keeper, ward);
+    expect(mine.all, [ward]);
+  });
+
+  _on('opens another beside the first, and has an end', (phone, _) async {
+    await phone.open();
+    Future<RequestResult<MyWard>> create(String name) => phone.mine.create(
+      hospital: '가나대학교병원',
+      name: name,
+      myName: '김하린',
+      visibility: WardVisibility.today,
+      asksFirst: true,
+      isOpenToUploads: false,
+    );
+    await create('중환자실');
+    expect(phone.ward.name, '중환자실', reason: 'it is looked at');
+    expect(phone.mine.all, hasLength(2));
+    for (final name in ['응급실', '분만실', '수술실']) {
+      expect(phone.mine.hasRoom, isTrue);
+      await create(name);
+    }
+    expect(phone.mine.hasRoom, isFalse);
+    expect(await create('신생아실'), isA<RequestFail>());
+    await settle();
+    expect(phone.mine.all, hasLength(5));
+  });
+
+  _on('takes one request back and not the other', (phone, _) async {
+    final icu = phone.wards.open(phone.yerin, name: '중환자실');
+    phone.wards
+      ..ask(phone.there, phone.me)
+      ..ask(icu, phone.me);
+    await phone.open();
+    final [first, second] = phone.mine.applications.value;
+    await phone.mine.dropApplication(first);
+    expect(phone.mine.applications.value, [second]);
+    expect(phone.there.requests, isEmpty);
+    expect(icu.requests, hasLength(1));
+  }, isIn: false);
+
+  testWidgets('goes on with what the version for one ward kept', (_) async {
+    final storage = MemoryStorage();
+    final first = _Phone(storage: storage);
+    await first.open();
+    first.service.onClose();
+    final {'wards': [Map<String, dynamic> ward], 'at': int at} =
+        storage.saved.remove('wards')! as Map<String, dynamic>;
+    storage.saved['ward'] = {
+      ...ward,
+      'mine': {'ward': ward['ward'], 'request': null},
+      'names': ['김하린', '박지수'],
+      'at': at,
+    }..remove('ward');
+
+    final next = _Phone(storage: storage)..line.trouble = 0;
+    await next.open();
+    expect(next.names, ['강예린', '김하린', '박지수']);
+    expect(next.keeper.rosterNames, ['김하린', '박지수']);
+    expect(next.keeper.rosters.value[_december]!.isUploaded, isTrue);
+    await settle();
+    expect(storage.saved.containsKey('ward'), isFalse);
+    expect(storage.saved.containsKey('wards'), isTrue);
+    next.service.onClose();
+  });
 
   _on('uploads a month and takes it away again', (phone, _) async {
     await phone.open();
@@ -483,7 +587,7 @@ void main() {
     phone.wards.upload(phone.there, phone.yerin, '2026-12', {
       '김하린': 'N N O O D D O N',
     });
-    await keeper.refresh();
+    await phone.mine.refresh();
     expect(keeper.openDifferences, [today, next]);
   });
 
@@ -497,7 +601,7 @@ void main() {
     first.keeper.keepOwn([today]);
     // The phone's own clock, nine hours behind the one on the wall.
     final heard = first.now.subtract(const Duration(hours: 9));
-    expect(first.keeper.at, heard);
+    expect(first.mine.at, heard);
     first.service.onClose();
 
     final away = _Phone(storage: storage)..line.trouble = 0;
@@ -505,7 +609,7 @@ void main() {
     away.store.setDuties({today: 'O'});
     expect(away.keeper.differencesIn(_december), {today: 'D'});
     expect(away.keeper.openDifferences, isEmpty);
-    expect(away.keeper.at!.isAtSameMomentAs(heard), isTrue);
+    expect(away.mine.at!.isAtSameMomentAs(heard), isTrue);
     away.service.onClose();
   });
 

@@ -89,7 +89,7 @@ class PaperPainter extends CustomPainter {
         specks(every, const Offset(14, 18), 2.3);
         specks(every, const Offset(40, 44), 1.7);
         specks(every, const Offset(30, 8), 1.2);
-      case PlainPaper.dusk:
+      case PlainPaper.dusk || PlainPaper.blank:
         fade(ground, pattern);
     }
   }

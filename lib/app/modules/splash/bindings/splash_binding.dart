@@ -22,10 +22,7 @@ class SplashBinding extends Bindings {
       Get.put(AuthService(), permanent: true);
     }
     if (!Get.isRegistered<FirstStart>()) {
-      Get.put(
-        FirstStart(isSignedIn: Get.find<AuthService>().isLoggined),
-        permanent: true,
-      );
+      Get.put(FirstStart(), permanent: true);
     }
     final api = Get.put(ApiClient(), permanent: true);
     if (!Get.isRegistered<PushTokenService>()) {

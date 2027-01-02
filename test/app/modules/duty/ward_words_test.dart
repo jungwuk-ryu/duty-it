@@ -35,35 +35,35 @@ void main() {
   );
 
   test('says what a day of the ward is to me', () {
-    expect(mine(null), '이날 내 근무는 아직 없어요');
-    expect(mine('O'), '나는 쉬는 날이에요');
-    expect(mine('N', others: {'박서윤': 'N'}), '박서윤님과 함께 나이트예요');
+    expect(mine(null), '이날 내 근무 아직 없음');
+    expect(mine('O'), '나는 쉬는 날');
+    expect(mine('N', others: {'박서윤': 'N'}), '박서윤님과 함께 나이트');
     expect(
       mine('D', others: {'박서윤': 'D', '강예린': 'D', '임은아': 'E'}),
-      '박서윤 · 강예린님과 함께 데이예요',
+      '박서윤 · 강예린님과 함께 데이',
     );
-    expect(mine('E'), '이브닝은 나 혼자예요');
+    expect(mine('E'), '이브닝은 나 혼자');
   });
 
   test('says that I am alone only where that is known', () {
-    expect(mine('E', isWhole: false), '나는 이브닝이에요');
-    expect(mine('E', others: {'박서윤': null}), '나는 이브닝이에요');
+    expect(mine('E', isWhole: false), '나는 이브닝');
+    expect(mine('E', others: {'박서윤': null}), '나는 이브닝');
     // Nobody has company in a course.
-    expect(mine('T'), '나는 교육이에요');
+    expect(mine('T'), '나는 교육');
   });
 
   test('speaks of a shift that is over as of one', () {
     String at(String now, String? typeId, {String? other}) =>
         mine(typeId, others: {'박서윤': ?other}, now: now);
-    expect(at('2026-12-08 22:59', 'E'), '이브닝은 나 혼자예요');
-    expect(at('2026-12-08 23:00', 'E'), '이브닝은 나 혼자였어요');
-    expect(at('2026-12-09 03:20', 'E', other: 'E'), '박서윤님과 함께 이브닝이었어요');
+    expect(at('2026-12-08 22:59', 'E'), '이브닝은 나 혼자');
+    expect(at('2026-12-08 23:00', 'E'), '이브닝은 나 혼자');
+    expect(at('2026-12-09 03:20', 'E', other: 'E'), '박서윤님과 함께 이브닝');
     // Those of the night are still there.
-    expect(at('2026-12-09 03:20', 'N', other: 'N'), '박서윤님과 함께 나이트예요');
-    expect(at('2026-12-09 07:00', 'N', other: 'N'), '박서윤님과 함께 나이트였어요');
-    expect(at('2026-12-08 23:59', 'O'), '나는 쉬는 날이에요');
-    expect(at('2026-12-09 00:00', 'O'), '나는 쉬는 날이었어요');
-    expect(at('2026-12-09 00:00', null), '이날 내 근무는 없어요');
+    expect(at('2026-12-09 03:20', 'N', other: 'N'), '박서윤님과 함께 나이트');
+    expect(at('2026-12-09 07:00', 'N', other: 'N'), '박서윤님과 함께 나이트');
+    expect(at('2026-12-08 23:59', 'O'), '나는 쉬는 날');
+    expect(at('2026-12-09 00:00', 'O'), '나는 쉬는 날');
+    expect(at('2026-12-09 00:00', null), '이날 내 근무 없음');
   });
 
   Ward ward({
@@ -82,20 +82,17 @@ void main() {
   );
 
   test('says who is in and who is missing', () {
-    expect(WardWords.whoIsIn(ward()), ('아직 나 혼자예요', '같이 일하는 사람을 불러 보세요'));
+    expect(WardWords.whoIsIn(ward()), ('아직 나 혼자', '같이 일하는 사람 초대하기'));
     expect(WardWords.whoIsIn(ward(waiting: ['강○린'], hasRoster: true)), (
-      '아직 나 혼자예요',
-      '1명은 아직이에요',
+      '아직 나 혼자',
+      '1명 남음',
     ));
     expect(WardWords.whoIsIn(ward(members: 3, hasRoster: true)), (
-      '3명이 들어왔어요',
-      '모두 모였어요',
+      '3명 참여',
+      '모두 참여',
     ));
     // Nobody knows how many there should be without a roster.
-    expect(WardWords.whoIsIn(ward(members: 3)), (
-      '3명이 들어왔어요',
-      '같이 일하는 사람을 불러 보세요',
-    ));
+    expect(WardWords.whoIsIn(ward(members: 3)), ('3명 참여', '같이 일하는 사람 초대하기'));
   });
 
   test('names a month by its year only where that is needed', () {

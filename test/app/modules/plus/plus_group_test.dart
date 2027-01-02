@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byType(PlusSheet))).pop();
     await tester.pumpAndSettle();
-    expect(findText('결제 허락을 기다리고 있어요'), findsOneWidget);
+    expect(findText('결제 허락 대기 중'), findsOneWidget);
     shop
       ..refuses = null
       ..bring()

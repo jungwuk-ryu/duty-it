@@ -109,8 +109,8 @@ class NotificationsView extends GetView<NotificationsViewController> {
                   child: _ConditionCard(
                     title: condition,
                     message: tab == NotificationTab.volunteer
-                        ? '조건을 정하면 새 봉사를 알려 드려요'
-                        : '조건을 정하면 새 공고를 알려 드려요',
+                        ? '조건을 정하면 새 봉사 알림'
+                        : '조건을 정하면 새 공고 알림',
                     onTap: controller.openSelectedConditionSettings,
                   ),
                 ),
@@ -377,19 +377,10 @@ class _EmptyNotificationIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final (title, description) = switch (tab) {
-      NotificationTab.all => (
-        '아직 받은 알림이 없어요',
-        '북마크한 행사의 일정과\n조건에 맞는 새 공고를 알려 드려요',
-      ),
-      NotificationTab.event => (
-        '받은 행사 알림이 없어요',
-        '북마크한 행사의 일정과\n조건에 맞는 새 행사를 알려 드려요',
-      ),
-      NotificationTab.volunteer => (
-        '받은 봉사 알림이 없어요',
-        '북마크한 봉사의 마감과\n조건에 맞는 새 봉사를 알려 드려요',
-      ),
-      NotificationTab.job => ('받은 채용 알림이 없어요', '조건에 맞는 새 채용공고를 알려 드려요'),
+      NotificationTab.all => ('받은 알림 없음', '북마크한 일정과 조건에 맞는 새 소식'),
+      NotificationTab.event => ('받은 행사 알림 없음', '북마크한 행사의 일정과 새 행사'),
+      NotificationTab.volunteer => ('받은 봉사 알림 없음', '북마크한 봉사의 마감과 새 봉사'),
+      NotificationTab.job => ('받은 채용 알림 없음', '조건에 맞는 새 채용공고'),
     };
     return Center(
       child: Padding(

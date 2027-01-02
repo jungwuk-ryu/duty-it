@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 /// The home-screen widgets the app has.
 enum HomeWidgetKind {
   duty('duty', '내 근무'),
+  dDay('d_day', '디데이'),
   together('together', '같이 쉬는 날'),
   schedule('schedule', '내 일정'),
   newJobs('new_jobs', '새 공고');
@@ -36,9 +37,9 @@ typedef InstalledWidget = ({HomeWidgetKind kind, String size});
 /// The native side of the home-screen widgets.
 ///
 /// Widgets run without the app, so it leaves them files: the duties, what
-/// stands under them and the paper they lie on, the days off with friends and
-/// the bookmarks to count down to, and the settings they load postings with. No
-/// file holds a login or anything that leads to one.
+/// stands under them and the paper they lie on, the D-day, the days off with
+/// friends and the bookmarks to count down to, and the settings they load
+/// postings with. No file holds a login or anything that leads to one.
 class HomeWidgetPlatform {
   HomeWidgetPlatform({
     MethodChannel? channel,
@@ -73,6 +74,8 @@ class HomeWidgetPlatform {
 
   Future<bool> saveTogether(Map<String, Object?> together) =>
       _save('together', together);
+
+  Future<bool> saveDDay(Map<String, Object?> dDay) => _save('d_day', dDay);
 
   Future<bool> saveUnderDuties(Map<String, Object?> underDuties) =>
       _save('under_duty', underDuties);

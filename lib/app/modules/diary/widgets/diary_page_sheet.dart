@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
@@ -32,6 +31,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sheet_group.dart';
 import 'package:duty_it/app/widgets/warning_card.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -68,7 +68,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   final _photo = DiaryPhotoController.instance;
   final DiaryLock? _lock = DiaryLock.current;
 
-  static const _margin = 20.0;
+  static const _margin = SheetGroup.margin;
 
   static final _shown = <_DiaryPageSheetState>{};
 
@@ -173,13 +173,13 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
                   FocusManager.instance.primaryFocus?.unfocus();
                   unawaited(PracticeFormSheet.show(context, _at.day));
                 },
-                main: '다 썼어요',
+                main: '완료',
                 onMain: close,
               ),
             )
           : null,
       onApply: isHandedIn ? null : close,
-      applyLabel: kept == null ? '닫기' : '다 썼어요',
+      applyLabel: kept == null ? '닫기' : '완료',
       children: [
         if (vault?.refusalOf(_at) case final refusal?)
           WarningCard(
@@ -203,7 +203,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             ),
           ),
         ),
-        _Group(
+        SheetGroup(
           title: '스티커',
           child: ChoiceRow(
             key: ValueKey(('items', _at)),
@@ -212,7 +212,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             children: [
               if (DecorController.current?.offersOwnItems ?? false)
                 MakeItemCell(onTap: () => unawaited(_makeItem())),
-              for (final each in _items(own ?? const []))
+              for (final each in _items(own ?? const [], _at.day))
                 ItemCell(
                   each,
                   pose: pose,
@@ -225,7 +225,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             ],
           ),
         ),
-        _Group(
+        SheetGroup(
           title: '사진',
           child: other == null
               ? PhotoLine(
@@ -233,7 +233,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
                   hasPhoto: page.photo != null,
                   picture: _picture(page.photo),
                   invitation: '사진 넣기',
-                  note: '액자에 넣은 사진',
+                  note: page.photo == null ? null : '붙인 사진',
                   onPick: () => _photo.pickFor(_at),
                   onTakeOff: () => _photo.takeOff(_at),
                   margin: _margin,
@@ -250,7 +250,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
                   ),
                 ),
         ),
-        _Group(
+        SheetGroup(
           title: '속지',
           child: ChoiceRow(
             label: '속지',
@@ -276,10 +276,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(_margin, 6, _margin, 0),
-          child: RecordNote(
-            '환자 이름, 병실 호수, 등록번호처럼 누구인지 알 수 있는 건 적지 않는 게 좋아요. '
-            '그래 보이는 글은 바로 짚어 드려요.',
-          ),
+          child: RecordNote('환자 이름 · 병실 호수 · 등록번호는 적지 마세요. 그래 보이는 글은 바로 표시해요.'),
         ),
         if (_removed case final removed? when kept == null)
           Padding(
@@ -333,7 +330,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
 
   /// What there is to stand on a page: what everybody likes, one's own, and
   /// what goes with the work and the season.
-  static Iterable<DecorItem> _items(Iterable<DecorItem> own) => {
+  static Iterable<DecorItem> _items(Iterable<DecorItem> own, DateTime day) => {
     DecorItem.kong,
     DecorItem.heart,
     DecorItem.star,
@@ -341,8 +338,9 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
     DecorItem.coffee,
     DecorItem.book,
     ...own,
-    ...DecorItem.of(DecorPack.nursing),
-    ...DecorItem.of(DecorPack.winter),
+    for (final pack in DecorPack.on(day))
+      if (pack != DecorPack.own && pack != DecorPack.basic)
+        ...DecorItem.of(pack),
   };
 }
 
@@ -411,39 +409,6 @@ class _SwipesState extends State<_Swipes> {
 }
 
 /// What else goes on a page.
-class _Group extends StatelessWidget {
-  const _Group({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: _DiaryPageSheetState._margin,
-          ),
-          child: Text(
-            title,
-            style: TextStyle(
-              color: context.colors.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              height: 1.4,
-            ),
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
-}
-
 /// The next page comes in from its side.
 class _PageTurn extends StatelessWidget {
   const _PageTurn({required this.goesOn, required this.child});

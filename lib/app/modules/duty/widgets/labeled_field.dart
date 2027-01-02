@@ -112,6 +112,7 @@ class DutyTextField extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: label,
     child: TextField(
+      cursorOpacityAnimates: false,
       controller: controller,
       focusNode: focusNode,
       onChanged: onChanged,

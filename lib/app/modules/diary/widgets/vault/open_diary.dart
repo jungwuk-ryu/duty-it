@@ -165,17 +165,17 @@ class _OpenDiaryState extends State<OpenDiary>
       return const SecretMessage('일지 비밀번호는 영문, 숫자, 기호로만 되어 있어요');
     }
     return SecretMessage(switch (unseen) {
-      0 when !widget.vault.isAllItsOwn => '넣으면 앞으로 쓰는 일지가 이어져요',
-      0 => '넣으면 이 기기의 일지도 이어져요',
-      1 => '잠긴 일지 1장이 기다려요',
-      _ => '한 번만 넣으면 $unseen장이 모두 열려요',
+      0 when !widget.vault.isAllItsOwn => '앞으로 쓰는 일지부터 연결',
+      0 => '이 기기의 일지도 연결',
+      1 => '잠긴 일지 1장',
+      _ => '잠긴 일지 $unseen장',
     });
   }
 
   @override
   Widget build(BuildContext context) => ConditionSheet(
     title: '일지 비밀번호를 넣어 주세요',
-    note: '정해 둔 비밀번호 그대로예요',
+    note: '정해 둔 비밀번호 그대로',
     applyLabel: '열기',
     canApply: _typed.isNotEmpty,
     isBusy: _isBusy,

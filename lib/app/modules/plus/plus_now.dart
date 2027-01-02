@@ -144,34 +144,34 @@ class PlusNow {
   /// All of it in a few words, beside its name.
   String get line => switch (standing) {
     PlusStanding.without => switch (hold) {
-      PurchaseEnd.unconfirmed => '결제를 확인하고 있어요',
-      PurchaseEnd.waiting => '결제 허락을 기다리고 있어요',
-      PurchaseEnd.linked => '다른 듀잇 계정에서 쓰고 있어요',
+      PurchaseEnd.unconfirmed => '결제 확인 중',
+      PurchaseEnd.waiting => '결제 허락 대기 중',
+      PurchaseEnd.linked => '다른 듀잇 계정에서 사용 중',
       _ => _join([
         '스티커 ${plan.itemSlots}칸과 AI 하루 ${plan.dailyQuestions}번',
         perMonth,
       ]),
     },
     PlusStanding.renewing => _join(['쓰는 중', paysNext]),
-    PlusStanding.ending => lasts == null ? '해지했어요' : '$lasts 써요',
+    PlusStanding.ending => lasts == null ? '해지됨' : '$lasts 이용',
     PlusStanding.overdue => '결제 수단을 확인해 주세요',
-    PlusStanding.resting => '결제가 되지 않아 쉬고 있어요',
+    PlusStanding.resting => '결제 실패로 일시 중지',
     PlusStanding.given => _join(['듀잇이 드린 선물', lasts]),
     PlusStanding.there => '쓰는 중',
   };
 
   /// The same under its name on its own page.
   String? get note => switch (standing) {
-    PlusStanding.without => _join([perMonth, '언제든 해지해요']),
-    PlusStanding.renewing => _join(['쓰는 중이에요', paysNext]),
+    PlusStanding.without => _join([perMonth, '언제든 해지']),
+    PlusStanding.renewing => _join(['이용 중', paysNext]),
     PlusStanding.ending => _join([
-      '해지했어요',
-      if (lasts case final lasts?) '$lasts 써요',
+      '해지됨',
+      if (lasts case final lasts?) '$lasts 이용',
     ]),
-    PlusStanding.overdue => '결제가 되지 않았어요',
-    PlusStanding.resting => '결제가 되지 않아 쉬고 있어요',
-    PlusStanding.given => _join(['듀잇이 드린 선물이에요', lasts]),
-    PlusStanding.there => '쓰는 중이에요',
+    PlusStanding.overdue => '결제 실패',
+    PlusStanding.resting => '결제 실패로 일시 중지',
+    PlusStanding.given => _join(['듀잇의 선물', lasts]),
+    PlusStanding.there => '이용 중',
   };
 
   static String _join(List<String?> parts) => parts.nonNulls.join(' · ');

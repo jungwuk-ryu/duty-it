@@ -90,7 +90,7 @@ class SignQuestions extends StatelessWidget {
       question: questions.length == 1
           ? '이 $noun${KoreanParticle.topic(noun)} 어떤 근무예요?'
           : '이 $noun들은 어떤 근무예요?',
-      note: isFirst ? '한 번 알려주면 다음부터는 기억해요' : '모르는 것만 물어볼게요. 다음부터는 기억해요',
+      note: isFirst ? '한 번만 알려주면 기억' : '한 번만 알려주면 기억',
       sectionGap: 14,
       sections: questions,
       button: AppNormalButton(
@@ -153,11 +153,10 @@ class SignQuestion extends StatelessWidget {
                     children: [
                       Text(
                         switch ((answer, type)) {
-                          (null, _) => '${sign.count}칸에 있어요',
-                          (_, null) => '근무가 아니에요',
+                          (null, _) => '${sign.count}칸',
+                          (_, null) => '근무 아님',
                           (_, final type?) =>
-                            '${type.name}${KoreanParticle.by(type.name)} '
-                                '읽을게요',
+                            '${type.name}${KoreanParticle.by(type.name)} 읽기',
                         },
                         style: TextStyle(
                           color: colors.text,
@@ -192,7 +191,7 @@ class SignQuestion extends StatelessWidget {
             used: used,
             selected: answer?.typeId,
             onSelected: (typeId) => onAnswer(SignAnswer.of(typeId)),
-            noneLabel: '근무가 아니에요',
+            noneLabel: '근무 아님',
             isNone: answer == const SignAnswer.none(),
             hint: sign.hint,
             word: sign.word,

@@ -99,6 +99,8 @@ void main() {
     expect(findText('봉사 보기'), findsOneWidget);
     expect(canReset(tester), isFalse);
     expect(server.calls, isEmpty);
+    // Under the choice of everybody, what that adds to the others.
+    expect(findText('면허가 필요한 봉사도 포함'), findsOneWidget);
   });
 
   testWidgets('what is picked makes a sentence and a number', (tester) async {
@@ -130,7 +132,7 @@ void main() {
     expect(findText('간호학생을 위한\n주말 오전에 하는 수도권 보건·의료 봉사'), findsOneWidget);
     // The one whose hours nobody can tell is in the list too, after it.
     expect(findText('봉사 1개 보기'), findsOneWidget);
-    expect(findText('요일·시간을 알 수 없는 봉사는 뒤에 모아 보여드려요'), findsOneWidget);
+    expect(findText('요일·시간을 알 수 없는 봉사는 뒤에'), findsOneWidget);
     expect(canReset(tester), isTrue);
 
     expect(filters.filter, const VolunteerFilter(), reason: 'not applied yet');
@@ -265,9 +267,9 @@ void main() {
     tester,
   ) async {
     final controller = await open(tester);
-    expect(findText('보건·의료 봉사를 볼게요'), findsOneWidget);
+    expect(findText('보건·의료 봉사'), findsOneWidget);
     await tap(tester, VolunteerCategory.care.displayName);
-    expect(findText('보건·의료·돌봄 봉사를 볼게요'), findsOneWidget);
+    expect(findText('보건·의료·돌봄 봉사'), findsOneWidget);
     await tap(tester, VolunteerCategory.care.displayName);
     expect(controller.draft, const VolunteerFilter());
 

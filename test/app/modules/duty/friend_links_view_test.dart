@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/sample_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ void main() {
       expect(find.text('나님이 근무를 같이 보자고 해요'), findsOneWidget);
       // What they get to see has none of my duties, and nor has this.
       expect(find.byType(SampleTogether), findsOneWidget);
-      expect(findTextContaining('내 근무는 친구가 된 뒤에만 보여요'), findsOneWidget);
+      expect(findTextContaining('근무는 친구가 된 뒤에만 공개'), findsOneWidget);
       space.takeTold();
 
       await _tap(tester, find.text('보내기'));
@@ -135,7 +136,7 @@ void main() {
       final space = await FriendSpace.open(before: (it) => it.meet('하은'));
       await _open(tester, _sendLink);
       expect(find.text('다른 일 하는 친구'), findsNothing);
-      expect(findTextContaining('보낼 때 만들어져요'), findsOneWidget);
+      expect(findTextContaining('보낼 때 생성'), findsOneWidget);
       space.takeTold();
       await _tap(tester, find.text('보내기'));
       await _tap(tester, find.text('메시지 복사'));
@@ -152,6 +153,28 @@ void main() {
       final invite = FriendInvite.findIn(message)! as InviteLink;
       space.asks('하은', 'POST', '/v1/friend-links/open/${invite.token}/accept');
       expect(space.server.areFriends(space.me, space.people['하은']!), isTrue);
+      await closeFriends(tester);
+    });
+
+    testWidgets('takes over once a link turns out to lead nowhere', (
+      tester,
+    ) async {
+      final phone = SharingPhone(tester);
+      await FriendSpace.open();
+      await _open(tester, _sendLink);
+      final links = Get.find<FriendService>().links..isOpen.value = true;
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('다른 일 하는 친구'));
+      await _tap(tester, find.text('간호사 친구'));
+      await _tap(tester, find.text('보내기'));
+      expect(findText('지금은 링크가 열리지 않아요. 메시지로 보내 주세요'), findsOneWidget);
+      expect(links.isOpen.value, isFalse);
+      expect(phone.shared, isEmpty);
+      // What it says lies over the button for a while.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('보내기'));
+      expect(phone.shared.single, isNot(contains('https://')));
       await closeFriends(tester);
     });
 
@@ -208,11 +231,16 @@ void main() {
     testWidgets('is a row among those who see my roster', (tester) async {
       final space = await FriendSpace.open(pages: _all);
       await pumpFriends(tester);
-      expect(find.text('링크로 보는 사람'), findsNothing);
-      await space.service.links.leads('https://www.dutyit.net/f/x');
-      await tester.pumpAndSettle();
       await _tap(tester, find.text('링크로 보는 사람'));
       expect(find.byType(DutyLinkSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(DutyLinkSheet))).pop();
+      await tester.pumpAndSettle();
+
+      // Should the website no longer have such pages.
+      space.line.pages.clear();
+      await space.service.links.leads('https://www.dutyit.net/f/x');
+      await tester.pumpAndSettle();
+      expect(find.text('링크로 보는 사람'), findsNothing);
       await closeFriends(tester);
     });
   });
@@ -253,7 +281,7 @@ void main() {
       final space = await scene();
       final token = _tokenFrom(space, '하은', 'MANY');
       await _open(tester, (context) => ReceivedLinkSheet.show(context, token));
-      expect(find.text('하은님이 확인하면 친구가 돼요'), findsOneWidget);
+      expect(find.text('하은님이 확인하면 연결'), findsOneWidget);
       await _tap(tester, find.text('친구 되기'));
       expect(find.text('친구 요청을 보냈어요'), findsOneWidget);
       await _tap(tester, find.text('확인'));

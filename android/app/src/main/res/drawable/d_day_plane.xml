@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What stands beside the D-day of the preview. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="52dp"
+    android:height="52dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <path
+        android:fillColor="#9CC4FF"
+        android:pathData="M13,0h26a13,13 0,0 1,13 13v26a13,13 0,0 1,-13 13h-26a13,13 0,0 1,-13 -13v-26a13,13 0,0 1,13 -13z" />
+    <path
+        android:fillColor="#FFE08A"
+        android:pathData="M31,14a6,6 0,1 1,12 0a6,6 0,1 1,-12 0z" />
+    <path
+        android:fillColor="#4C8DF0"
+        android:pathData="M0,33q6.5,-4 13,0t13,0t13,0t13,0v6a13,13 0,0 1,-13 13h-26a13,13 0,0 1,-13 -13z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,31h22l-4,7h-14zM22,29v-15l10,15z" />
+</vector>

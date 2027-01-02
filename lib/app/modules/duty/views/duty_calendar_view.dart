@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_beside.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_door.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
@@ -78,6 +79,12 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   var _isWide = false;
   var _hasColumn = false;
 
+  /// How a fold divides the page, with the calendar of a phone on the one side
+  /// and everything else on the other.
+  ({double calendar, double gap})? _split;
+
+  bool get _isBeside => _hasColumn || _split != null;
+
   @override
   void initState() {
     super.initState();
@@ -115,10 +122,11 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final before = (_isWide, _hasColumn);
+    final before = (_isWide, _isBeside);
     _isWide = AdaptiveLayout.isWideWindow(context);
     _hasColumn = AdaptiveLayout.hasColumn(context);
-    if (before == (_isWide, _hasColumn)) return;
+    _split = CalendarBeside.aroundFold(context);
+    if (before == (_isWide, _isBeside)) return;
     // Something else is scrolled now.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _noticeCard();
@@ -143,15 +151,20 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     _openDay(day);
   }
 
+  /// Where the month stands right under the bar on top.
+  double get _pastCard => _cardTop + _cardHeight + _cardBottom - DecorSight.air;
+
   /// The whole month has to be in reach of the brush.
   void _reachMonth() {
-    if (!_isWide) {
-      scrollTo(_cardTop + _cardHeight + _cardBottom - DecorSight.air, _scroll);
-    } else if (!_hasColumn) {
-      // Above the brushes, once they are there.
+    if (_isBeside) {
+      scrollTo(0, _calendarScroll);
+    } else {
+      // Above the brushes, once they and the room below are there.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) return;
-        if (placeOf(calendarKey) case final calendar?) {
+        if (!_isWide) {
+          scrollTo(_pastCard, _scroll);
+        } else if (placeOf(calendarKey) case final calendar?) {
           scrollTo(
             math.max(
               _scroll.offset,
@@ -203,7 +216,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
 
   /// Whether there is room for all of the card at all times.
   bool get _staysOpen =>
-      _hasColumn || _isWide && MediaQuery.sizeOf(context).height >= 960;
+      _isBeside || _isWide && MediaQuery.sizeOf(context).height >= 960;
 
   bool get _isFolded => !_staysOpen && _store.cardFolded.value;
 
@@ -222,7 +235,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
 
   void _scrollToTop() {
     scrollTo(0, _scroll);
-    if (_hasColumn) scrollTo(0, _calendarScroll);
+    if (_isBeside) scrollTo(0, _calendarScroll);
     _calendar.showToday();
   }
 
@@ -241,7 +254,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   }
 
   @override
-  ScrollController get calendarsPage => _hasColumn ? _calendarScroll : _scroll;
+  ScrollController get calendarsPage => _isBeside ? _calendarScroll : _scroll;
 
   @override
   bool get countsOnCalendar => !_isWide;
@@ -275,12 +288,12 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
           DutyHint.noAlarm:
         unawaited(WakeSheet.show(context, alarm: state.alarm));
       case DutyHint.diary:
-        if (DiaryBook.current?.lastDuty(now) case final duty?) {
+        if (DiaryBook.current case final book?) {
           unawaited(
-            DiaryPageSheet.show(context, (
-              role: DiaryRole.nurse,
-              day: duty.day,
-            )),
+            DiaryPageSheet.show(
+              context,
+              book.atHand(DiaryRole.nurse, now: now),
+            ),
           );
         }
       case DutyHint.logLeaving when shift != null:
@@ -373,21 +386,20 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
             const CandidacySection(),
           ],
         ];
-        final foot = SliverPadding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom + 24,
-          ),
-        );
+        final footRoom = MediaQuery.paddingOf(context).bottom + 24;
+        final foot = SliverPadding(padding: EdgeInsets.only(bottom: footRoom));
         return SheetRoom(
           hasColumn: _hasColumn,
-          child: _hasColumn
+          child: _isBeside
               ? CalendarBeside(
                   bar: _barOverColumn(chip),
+                  split: _split,
                   calendarScroll: _calendarScroll,
-                  calendar: (context, bottom) =>
-                      _fitted(context, calendar, foot: bottom + 12),
+                  calendar: (context, bottom) => _split == null
+                      ? _fitted(context, calendar, foot: bottom + 12)
+                      : SliverToBoxAdapter(child: calendar),
                   scroll: _scroll,
-                  isCovered: decorating?.isOn.value ?? false,
+                  isCovered: _hasColumn && (decorating?.isOn.value ?? false),
                   column: [
                     SliverToBoxAdapter(
                       child: Column(
@@ -406,12 +418,13 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                             padding: const EdgeInsets.only(top: 6),
                             child: offer,
                           ),
-                          if (decorating?.hasDDay ?? false)
+                          if (_hasColumn && (decorating?.hasDDay ?? false))
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                               child: DDayCard.beside(onDay: _onDay),
                             ),
-                          ...cards,
+                          // The tools stand over them beside a fold.
+                          if (_hasColumn || !isWorkedOn) ...cards,
                         ],
                       ),
                     ),
@@ -460,7 +473,23 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                           ),
                         ),
                       ),
-                    foot,
+                    if (!_isWide && _space.isPainting.value)
+                      // Without the cards a tall screen has nothing to scroll,
+                      // and the one on top would stop halfway under the bar.
+                      SliverLayoutBuilder(
+                        builder: (context, constraints) => SliverPadding(
+                          padding: EdgeInsets.only(
+                            bottom: math.max(
+                              footRoom,
+                              constraints.viewportMainAxisExtent +
+                                  _pastCard -
+                                  constraints.precedingScrollExtent,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      foot,
                   ],
                 ),
         );
@@ -479,7 +508,13 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         : Align(
             alignment: Alignment.centerRight,
             child: SizedBox(
-              width: SheetColumn.width - 14 - 26 - DuitAppBarActions.extent * 2,
+              width: switch (_split) {
+                // Duo has the buttons down its side.
+                _? =>
+                  DuoLayoutData.of(context).besideFold!.right - 12 - 16 - 12,
+                null =>
+                  SheetColumn.width - 14 - 26 - DuitAppBarActions.extent * 2,
+              },
               child: Align(alignment: Alignment.centerLeft, child: chip),
             ),
           ),
@@ -500,7 +535,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: math.max(
-              least,
+              least(constraints.crossAxisExtent),
               window - constraints.precedingScrollExtent - foot,
             ),
           ),
@@ -576,6 +611,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       else if (WakeOfferCard.isDue(roster, now))
         const WakeOfferCard(),
       if (empty != null) EmptyMonthCard(month: empty, now: now),
+      DiaryDoor(now: now),
       DaysOffTogether(now: now, roster: roster, asksForMine: empty == null),
       if (roster.hasMonth(next))
         MonthAheadCard(

@@ -46,7 +46,9 @@ class DuitDetailScaffold extends StatelessWidget {
             ? Colors.transparent
             : context.colors.canvas,
         flexibleSpace: extendBodyBehindAppBar
-            ? const DuitScrollEdgeBlur()
+            // Down to the foot of the title, which could not be read over
+            // what scrolls under it.
+            ? const DuitScrollEdgeBlur(fadeExtent: 20)
             : null,
         surfaceTintColor: Colors.transparent,
         elevation: 0,

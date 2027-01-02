@@ -24,7 +24,7 @@ void main() {
       box: box,
       now: () => now.subtract(const Duration(hours: 9)),
       isThere: line.isOnWeb,
-    )..recall();
+    );
   }
 
   setUp(() async {
@@ -37,9 +37,11 @@ void main() {
 
   String code() => links.code.value!.url;
 
-  group('while the website has no page for them', () {
+  group('should the website have no page for them', () {
     test('a code is shown for others to scan in the app', () async {
+      expect(links.isOpen.value, isTrue);
       await links.renewCode();
+      await pumpEventQueue();
       expect(links.code.value?.url, startsWith('https://www.dutyit.net/f/'));
       expect(links.isOpen.value, isFalse);
       expect(line.told, ['POST /v1/friend-links {"kind":"QR"}']);
@@ -56,7 +58,8 @@ void main() {
       expect(result, isA<RequestFail>());
       expect(line.told.last, 'DELETE /v1/duty-link');
       expect(links.duty.value?.url, isNull);
-      // Nor is there a reason to ask how it stands.
+      // Nor is there a reason to ask how it stands, without a page for friends.
+      await links.leads('https://www.dutyit.net/f/abc');
       line.asked.clear();
       await links.loadDuty();
       expect(line.asked, isEmpty);
@@ -77,8 +80,21 @@ void main() {
     });
 
     test('a page for one kind says nothing about the others', () async {
+      line.pages.remove('o');
+      expect(await links.leads('https://www.dutyit.net/o/abc'), isFalse);
+      expect(links.isOpen.value, isTrue);
+      line.pages.remove('f');
+      expect(await links.leads('https://www.dutyit.net/f/abc'), isFalse);
       await links.leads('https://www.dutyit.net/d/abc');
       expect(links.isOpen.value, isFalse);
+    });
+
+    test('a website out of reach has not lost its page', () async {
+      line.isWebSilent = true;
+      expect(await links.leads('https://www.dutyit.net/f/abc'), isFalse);
+      expect(links.isOpen.value, isTrue);
+      line.isWebSilent = false;
+      expect(await links.leads('https://www.dutyit.net/f/abc'), isTrue);
     });
 
     test('a code is changed before it stops making friends at once', () async {

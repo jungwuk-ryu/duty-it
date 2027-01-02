@@ -13,7 +13,6 @@ import 'package:duty_it/app/modules/diary/widgets/locked_pages.dart';
 import 'package:duty_it/app/modules/diary/widgets/practice_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/modules/duty/widgets/check_row.dart';
-import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
@@ -90,7 +89,7 @@ class _PracticeFormSheetState extends State<PracticeFormSheet> {
     final patients = PracticeForm.patientsIn(pages);
     return ConditionSheet(
       title: _title,
-      note: '꾸민 건 빼고 글만 칸에 맞춰요',
+      note: '꾸민 것은 빼고 글만',
       footer: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TwoButtons(
@@ -147,7 +146,6 @@ class _PracticeFormSheetState extends State<PracticeFormSheet> {
               setState(() => _isCovered = !_isCovered);
             },
           ),
-        const RecordNote('파일은 이 기기에서 만들고, 보낼 곳은 다음에 골라요.', top: 4),
       ],
     );
   });
@@ -177,7 +175,7 @@ class _PracticeFormSheetState extends State<PracticeFormSheet> {
       for (final word in words.take(most)) '‘$word’',
       if (words.length > most) '그 밖에 ${words.length - most}개',
     ].join(', ');
-    return _isCovered ? '$named 대신 ○로 적어요' : '$named 그대로 담아요';
+    return _isCovered ? '$named 대신 ○ 표시' : '$named 그대로';
   }
 }
 
@@ -190,7 +188,7 @@ class _Days extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final days = DutyWords.datesList(pages.map((page) => page.day));
-    final text = '$days을 날짜순으로 담아요';
+    final text = '$days, 날짜순';
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Text(
@@ -215,7 +213,7 @@ class _NamesLine extends StatelessWidget {
   /// Null while everything is called what it was in the beginning.
   final VoidCallback? onReset;
 
-  static const _text = '제목과 칸 이름은 눌러서 학교 양식에 맞게 바꿀 수 있어요';
+  static const _text = '제목과 칸 이름을 눌러 학교 양식에 맞추기';
 
   @override
   Widget build(BuildContext context) {

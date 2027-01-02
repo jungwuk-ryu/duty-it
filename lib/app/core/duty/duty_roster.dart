@@ -136,6 +136,14 @@ class DutyRoster {
     (index) => DateTime.utc(month.year, month.month, index + 1),
   );
 
+  /// Whether there are duties in [year] that are still to come [after] a day.
+  bool hasPlans(int year, {required DateTime after}) => days.entries.any(
+    (entry) =>
+        entry.key.year == year &&
+        entry.key.isAfter(after) &&
+        entry.value.typeId != null,
+  );
+
   DutyDay dayOf(DateTime day) => days[day] ?? DutyDay.empty;
 
   /// The duty on [day], null when none was entered. One whose type this phone

@@ -57,7 +57,14 @@ struct DuitDutyTone {
   private static let education = DuitDutyTone(
     (0xEFF1F5, 0x272B34), (0xDEE2E9, 0x2F343F), ink: (0x343C49, 0xCBD1DC), tint: 0.18)
 
-  static func of(_ kind: DuitDutyKind) -> DuitDutyTone {
+  static func of(_ duty: DuitDutyDay) -> DuitDutyTone {
+    let (usual, tone) = (of(duty.kind), duty.tone)
+    guard tone.count == 6 else { return usual }
+    return DuitDutyTone(
+      (tone[0], tone[1]), (tone[2], tone[3]), ink: (tone[4], tone[5]), tint: usual.tint)
+  }
+
+  private static func of(_ kind: DuitDutyKind) -> DuitDutyTone {
     switch kind {
     case .day: return day
     case .evening: return evening

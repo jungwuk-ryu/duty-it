@@ -185,9 +185,9 @@ class DecorController extends GetxController {
       DecorTool.item => (
         onDay,
         switch (item) {
-          final item? => '${item.name} · 끌어서 옮겨요',
-          null when picksUp => '끌어서 날짜에 붙여요',
-          null => '달력에서 날을 눌러 골라요',
+          final item? => '${item.name} · 끌어서 옮기기',
+          null when picksUp => '끌어서 날짜에 붙이기',
+          null => '달력에서 날짜 누르기',
         },
       ),
       DecorTool.tape => (
@@ -198,15 +198,15 @@ class DecorController extends GetxController {
         },
       ),
       DecorTool.text when writesTitle.value => (whole, '달력 맨 위 제목'),
-      DecorTool.text => (onDay, '그날 아래에 적어요'),
+      DecorTool.text => (onDay, '그날 아래에 적기'),
       DecorTool.dDay => switch (dDay) {
         final dDay? => (
           DutyWords.dateWithWeekday(dDay.date),
           countOf(dDay).summary,
         ),
-        null => (tool.value.label, '셀 날을 달력에서 눌러요'),
+        null => (tool.value.label, '달력에서 셀 날 누르기'),
       },
-      DecorTool.paper => (whole, '달력 전체에 깔려요'),
+      DecorTool.paper => (whole, '달력 전체 배경'),
     };
     return (title: title, note: news.value ?? note);
   }
@@ -214,17 +214,12 @@ class DecorController extends GetxController {
   String get _ownNote {
     final items = decor.own.values;
     final slots = PlusService.current?.itemSlots;
-    if (items.any(book.isOnlyHere)) return '구름 표시는 이 기기에만 있어요';
+    if (items.any(book.isOnlyHere)) return '구름 표시는 이 기기에만 있는 것';
     if (slots != null && items.length > slots) {
-      return '새로 만들 때만 $slots칸에 맞춰요';
+      return '새로 만들 때만 $slots칸 제한';
     }
-    return items.length > 1 ? '끌어서 순서를 바꿔요' : '계정에 보관해요';
+    return items.length > 1 ? '끌어서 순서 바꾸기' : '계정에 보관';
   }
-
-  /// On what the page keeps in sight: the frame around what is worked on, and
-  /// the days that are counted.
-  final frameKey = GlobalKey(debugLabel: 'decorated day');
-  final countKey = GlobalKey(debugLabel: 'days to the D-day');
 
   void take(DecorTool next) {
     _moveOn();
@@ -579,7 +574,8 @@ class DecorController extends GetxController {
   static const _mostPicks = 8;
 
   /// The next days on which something begins, until the end of the next month.
-  List<DateTime> get picks {
+  List<DateTime> picksFrom([MonthsInUse? months]) {
+    final plansFrom = (months ?? _months).plansFrom;
     final today = this.today;
     final last = DateTime.utc(today.year, today.month + 2, 0);
     final days = <DateTime>[];
@@ -588,7 +584,7 @@ class DecorController extends GetxController {
       !day.isAfter(last) && days.length < _mostPicks;
       day = DutyRoster.dayAfter(day)
     ) {
-      if (_months.plansFrom(day).isNotEmpty) days.add(day);
+      if (plansFrom(day).isNotEmpty) days.add(day);
     }
     if (dDay case final dDay? when !days.contains(dDay.date)) {
       days
@@ -598,7 +594,7 @@ class DecorController extends GetxController {
     return days;
   }
 
-  /// Counts down to [day] from now on. The picture stays.
+  /// Counts down to [day] from now on. What is beside it stays.
   void countTo(DateTime day, {MonthsInUse? months}) {
     if (day.isBefore(today)) {
       news.value = '지난 날은 셀 수 없어요';
@@ -611,6 +607,7 @@ class DecorController extends GetxController {
         date: day,
         name: nameFor(day, months: months),
         image: before?.image,
+        sticker: before?.sticker,
       ),
     );
   }
@@ -628,11 +625,26 @@ class DecorController extends GetxController {
     }
   }
 
-  void dropDDayPicture() {
+  /// What stands beside it in place of a photo.
+  DecorItem? get dDayItem => decor.itemById(dDay?.sticker);
+
+  /// Has [item] stand beside it, in place of a photo. Takes it away if it is
+  /// there already.
+  void putBesideDDay(DecorItem item) {
     if (dDay case final dDay?) {
       _moveOn();
       HapticFeedback.selectionClick();
-      book.setDDay(dDay.copyWith(image: () => null));
+      book.setDDay(
+        dDay.beside(sticker: dDay.sticker == item.id ? null : item.id),
+      );
+    }
+  }
+
+  void clearBesideDDay() {
+    if (dDay case final dDay?) {
+      _moveOn();
+      HapticFeedback.selectionClick();
+      book.setDDay(dDay.beside());
     }
   }
 

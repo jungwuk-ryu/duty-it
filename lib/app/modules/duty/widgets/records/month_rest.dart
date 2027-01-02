@@ -34,7 +34,7 @@ class MonthRest extends StatelessWidget {
         ].join(' · '),
         children: [
           if (summary.restRuns.isEmpty)
-            const RecordNote('이 달에는 쉬는 날이 없어요', top: 0)
+            const RecordNote('이 달에는 쉬는 날 없음', top: 0)
           else ...[
             Wrap(
               spacing: 6,
@@ -44,14 +44,14 @@ class MonthRest extends StatelessWidget {
                   _RestRun(roster: roster, days: run),
               ],
             ),
-            const RecordNote('붙어 있는 만큼 이어서 쉬어요. 밑줄은 토·일·공휴일이에요'),
+            const RecordNote('밑줄은 토·일·공휴일'),
           ],
           const SizedBox(height: 4),
           ..._facts(roster, summary),
           const SizedBox(height: 14),
           RecordBasis(
             text: '오프 기준은 ${offQuotaWords(quota)}',
-            note: '병원마다 달라요',
+            note: '병원마다 다름',
             action: '바꾸기',
             onTap: () => unawaited(OffQuotaSheet.show(context, month)),
           ),
@@ -79,9 +79,9 @@ class MonthRest extends StatelessWidget {
                 tone: balance < 0 ? FactTone.short : FactTone.good,
                 label: '받은 오프 ${summary.offDays}일',
                 value: balance == 0
-                    ? '기준 $quota일과 같아요'
+                    ? '기준 $quota일과 같음'
                     : '기준 $quota일보다 ${balance.abs()}일 '
-                          '${balance > 0 ? '많아요' : '적어요'}',
+                          '${balance > 0 ? '많음' : '적음'}',
               )
             : RecordFact(
                 icon: Icons.event_available_outlined,
@@ -99,9 +99,9 @@ class MonthRest extends StatelessWidget {
           icon: Icons.celebration_outlined,
           label: '공휴일 ${summary.holidays.length}일',
           value: knownHolidays.isEmpty
-              ? '아직 비어 있어요'
+              ? '아직 비어 있음'
               : worked.isEmpty
-              ? '모두 쉬어요'
+              ? '모두 쉼'
               : worked.length < 3
               ? [
                   for (final day in worked)

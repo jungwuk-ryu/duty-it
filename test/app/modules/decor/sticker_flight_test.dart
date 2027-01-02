@@ -42,11 +42,7 @@ void main() {
       look: OwnLook.photo,
       image: 'bori',
       madeAt: 1,
-      picture: (
-        day: picture,
-        night: picture,
-        shape: const DecorShape(1.4, 1.75, .5, .6),
-      ),
+      picture: (image: picture, shape: const DecorShape(1.4, 1.75, .5, .6)),
     );
     await pumpDutyPage(
       tester,

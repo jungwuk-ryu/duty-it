@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/pinned_search_bar.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ class CompanySearchView extends GetView<CompanySearchController> {
                   slivers: [
                     PinnedSearchBar(
                       controller: controller.searchController,
-                      hintText: '병원·시설 이름으로 찾아보세요',
+                      hintText: '병원·시설 이름 검색',
                     ),
                     SliverToBoxAdapter(
                       child: Obx(
@@ -79,28 +80,19 @@ class CompanySearchView extends GetView<CompanySearchController> {
                             firstPageProgressIndicatorBuilder: (_) =>
                                 const _Loading(),
                             newPageProgressIndicatorBuilder: (_) =>
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: Center(
-                                    child: SizedBox.square(
-                                      dimension: 20,
-                                      child:
-                                          CircularProgressIndicator.adaptive(),
-                                    ),
-                                  ),
-                                ),
+                                const NextPageSpinner(),
                             noItemsFoundIndicatorBuilder: (_) =>
                                 controller.isBrowsing
                                 ? const EmptyStateMessage(
                                     icon: Icons.apartment_rounded,
-                                    title: '아직 채용 중인 병원이 없어요',
-                                    message: '공고가 없는 곳도 이름으로 찾을 수 있어요.',
+                                    title: '채용 중인 병원 없음',
+                                    message: '공고가 없는 곳도 이름으로 검색 가능',
                                   )
                                 : EmptyStateMessage(
                                     icon: Icons.search_off_rounded,
                                     title:
                                         '‘${controller.query.value}’ 검색 결과가 없어요',
-                                    message: '이름의 일부만 입력하거나 다른 이름으로 찾아보세요.',
+                                    message: '이름의 일부만 입력해 보세요.',
                                   ),
                             firstPageErrorIndicatorBuilder: (_) =>
                                 EmptyStateMessage(
@@ -173,9 +165,7 @@ class _ListHeader extends StatelessWidget {
         ? '검색 결과'
         : '검색 결과 ${CompanyText.count(total!)}곳';
     // One sentence a line, so neither wraps to a word on its own.
-    final subtitle = browsing
-        ? '진행 중인 공고가 많은 순서예요.\n북마크하면 새 공고를 놓치지 않아요.'
-        : '이름이 정확히 같은 곳부터 보여드려요.';
+    final subtitle = browsing ? '진행 중인 공고가 많은 순' : '이름이 같은 곳부터';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
       child: Column(

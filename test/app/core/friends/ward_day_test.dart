@@ -21,11 +21,17 @@ const _early = DutyType(
   endMinute: 15 * 60,
 );
 
-WardPerson _person(int? id, String name, DutyType? type) => WardPerson(
+WardPerson _person(
+  int? id,
+  String name,
+  DutyType? type, {
+  bool isElsewhere = false,
+}) => WardPerson(
   memberId: id,
   name: name,
   isInRoster: true,
   roster: SharedRoster(days: {if (type != null) _day: SharedDay(type)}),
+  elsewhere: {if (isElsewhere) _day},
 );
 
 List<String> _names(Iterable<WardPerson> people) => [
@@ -86,6 +92,18 @@ void main() {
       _person(_me, '김하린', other),
     ], me: _me);
     expect(mine.shifts.last.type.letter, '데');
+  });
+
+  test('whoever works on another ward is not at work here', () {
+    final day = WardDay.of(_day, [
+      _person(_me, '김하린', _type('D'), isElsewhere: true),
+      _person(2, '강예린', _type('D')),
+      _person(3, '박지수', _type('N'), isElsewhere: true),
+    ], me: _me);
+    expect(_names(day.shifts.single.people), ['강예린']);
+    expect(_names(day.elsewhere), ['김하린', '박지수']);
+    expect((day.mine!.letter, day.isMineElsewhere), ('D', true));
+    expect(day.withMe, isEmpty);
   });
 
   test('education comes after the shifts', () {

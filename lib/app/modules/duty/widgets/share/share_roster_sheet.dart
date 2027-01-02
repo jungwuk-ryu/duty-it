@@ -4,19 +4,16 @@ import 'dart:math' as math;
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/duty_link_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/picture_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/share/roster_picture.dart';
-import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
-import 'package:duty_it/app/modules/duty/widgets/wide_button.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/share_footer.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
-import 'package:duty_it/app/services/pictures/photo_album.dart';
-import 'package:duty_it/app/services/shared_file.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -42,8 +39,6 @@ class ShareRosterSheet extends StatefulWidget {
 }
 
 class _ShareRosterSheetState extends State<ShareRosterSheet> {
-  static const _album = PhotoAlbum();
-
   final _picture = GlobalKey();
   final _roster = Get.find<DutyStore>().roster.value;
   final _today = AppUtils.calendarDay(
@@ -56,8 +51,6 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
   /// As the calendar itself shows it right now.
   late bool _showsDecor = _isDecorated && !_decor!.isClean.value;
   bool _hidesPast = false;
-  bool _canAdd = true;
-  bool _isBusy = false;
 
   /// Whether there are duties in the month to be left out.
   late final bool _hasPast = DutyRoster.daysOf(widget.month)
@@ -69,56 +62,9 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
   void initState() {
     super.initState();
     unawaited(FriendService.current?.loadProfile());
-    unawaited(
-      _album.canAdd.then((canAdd) {
-        if (mounted) setState(() => _canAdd = canAdd);
-      }),
-    );
   }
 
   String get _name => '듀잇 ${widget.month.year}년 ${widget.month.month}월 근무.png';
-
-  /// Does something with the picture, and says [otherwise] where it did not
-  /// work.
-  Future<void> _run(
-    Future<bool> Function(RenderRepaintBoundary picture) act, {
-    required String otherwise,
-  }) async {
-    if (_isBusy) return;
-    setState(() => _isBusy = true);
-    var isDone = false;
-    try {
-      isDone = await act(
-        _picture.currentContext!.findRenderObject()! as RenderRepaintBoundary,
-      );
-    } catch (error, stack) {
-      unawaited(
-        reportError('Roster picture failed (${error.runtimeType})', stack),
-      );
-    }
-    if (mounted) setState(() => _isBusy = false);
-    if (!isDone) AppUtils.showSnackBar(otherwise);
-  }
-
-  Future<void> _save() => _run((picture) async {
-    final isSaved = await _album.add(
-      await RosterPicture.draw(picture),
-      name: _name,
-    );
-    if (isSaved) AppUtils.showSnackBar('사진에 저장했어요');
-    return isSaved;
-  }, otherwise: '사진에 저장하지 못했어요. 설정에서 사진 권한을 확인해 주세요');
-
-  Future<void> _send(BuildContext button) => _run((picture) async {
-    final box = button.findRenderObject()! as RenderBox;
-    await SharedFile.send(
-      await RosterPicture.draw(picture),
-      name: _name,
-      type: 'image/png',
-      origin: box.localToGlobal(Offset.zero) & box.size,
-    );
-    return true;
-  }, otherwise: '공유 화면을 열지 못했어요. 다시 해 주세요');
 
   static bool get _hasLinks {
     final service = FriendService.current;
@@ -150,7 +96,7 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
         SettingsTile(
           icon: Icons.link_rounded,
           title: '링크로 보내기',
-          subtitle: '근무를 고치면 링크에서도 바뀌어요',
+          subtitle: '고치면 링크에도 반영',
           trailing: Icon(Icons.chevron_right_rounded, color: colors.muted),
           onTap: () {
             final page = Navigator.of(context)..pop();
@@ -160,21 +106,13 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
     ];
     return ConditionSheet(
       title: '근무표 보내기',
-      note: '보이는 그대로 담겨요',
-      footer: Builder(
-        builder: (context) {
-          final send = _isBusy ? null : () => unawaited(_send(context));
-          // Whoever it is sent with may still save it.
-          if (!_canAdd) {
-            return WideButton(label: '보내기', isMain: true, onTap: send);
-          }
-          return TwoButtons(
-            quiet: '이미지 저장',
-            onQuiet: _isBusy ? null : () => unawaited(_save()),
-            main: '보내기',
-            onMain: send,
-          );
-        },
+      note: '보이는 그대로',
+      footer: ShareFooter(
+        kind: ShareKind.picture,
+        name: _name,
+        make: () => PictureSheet.draw(
+          _picture.currentContext!.findRenderObject()! as RenderRepaintBoundary,
+        ),
       ),
       children: [
         _preview(context),
@@ -202,46 +140,27 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
     );
   });
 
-  Widget _preview(BuildContext context) {
-    const shape = BorderRadius.all(Radius.circular(18));
-    return Semantics(
-      image: true,
-      label: '보낼 그림, ${widget.month.month}월 근무표',
-      excludeSemantics: true,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: math.min(440, MediaQuery.sizeOf(context).height * .48),
-          ),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: shape,
-              border: Border.all(color: context.colors.border),
+  Widget _preview(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: math.min(440, MediaQuery.sizeOf(context).height * .48),
+      ),
+      child: SharePreview(
+        spoken: '보낼 그림, ${widget.month.month}월 근무표',
+        child: RepaintBoundary(
+          key: _picture,
+          child: RosterPicture(
+            month: widget.month,
+            roster: RosterPicture.duties(
+              _roster,
+              widget.month,
+              from: _hidesPast ? _today : null,
             ),
-            child: ClipRRect(
-              borderRadius: shape,
-              child: FittedBox(
-                child: IgnorePointer(
-                  child: RepaintBoundary(
-                    key: _picture,
-                    child: RosterPicture(
-                      month: widget.month,
-                      roster: RosterPicture.duties(
-                        _roster,
-                        widget.month,
-                        from: _hidesPast ? _today : null,
-                      ),
-                      name: FriendService.current?.profile.value?.name,
-                      decor: _showsDecor ? _decor!.decor : null,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            name: FriendService.current?.profile.value?.name,
+            decor: _showsDecor ? _decor!.decor : null,
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

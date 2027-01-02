@@ -125,11 +125,11 @@ void main() {
     await tester.pumpAndSettle();
     // The first sheet is the first day.
     expect(findText('2026년 11월 23일 (월)'), findsOneWidget);
-    expect(findText('11월 23–25일을 날짜순으로 담아요'), findsOneWidget);
+    expect(findText('11월 23–25일, 날짜순'), findsOneWidget);
 
     await tester.tap(find.text('11월 4장'));
     await tester.pumpAndSettle();
-    expect(findText('11월 23–25, 30일을 날짜순으로 담아요'), findsOneWidget);
+    expect(findText('11월 23–25, 30일, 날짜순'), findsOneWidget);
 
     await tester.tap(find.text('이 장만'));
     await tester.pumpAndSettle();
@@ -193,18 +193,18 @@ void main() {
         ..edit(at('2026-11-24'), {'text': '이다라 님, 최나라 님 드레싱'}),
     );
     expect(find.text('환자 정보 가리기'), findsOneWidget);
-    expect(findText('‘702호’, ‘김가나’ 대신 ○로 적어요'), findsOneWidget);
+    expect(findText('‘702호’, ‘김가나’ 대신 ○ 표시'), findsOneWidget);
     expect(findText('○○○호 김○○ 님 낙상 위험 사정'), findsOneWidget);
 
     await tester.tap(find.text('환자 정보 가리기'));
     await tester.pumpAndSettle();
-    expect(findText('‘702호’, ‘김가나’ 그대로 담아요'), findsOneWidget);
+    expect(findText('‘702호’, ‘김가나’ 그대로'), findsOneWidget);
     expect(findText('702호 김가나 님 낙상 위험 사정'), findsOneWidget);
 
     // Those of the other days count, too.
     await tester.tap(find.text('이 실습지 3장'));
     await tester.pumpAndSettle();
-    expect(findText('‘이다라’, ‘최나라’, ‘702호’, 그 밖에 1개 그대로 담아요'), findsOneWidget);
+    expect(findText('‘이다라’, ‘최나라’, ‘702호’, 그 밖에 1개 그대로'), findsOneWidget);
   });
 
   testWidgets('sends a PDF with what the paper shows', (tester) async {
@@ -286,7 +286,7 @@ void main() {
       before: () =>
           duty.diary.edit(at('2026-11-25'), {'text': '활력징후를 재고 적었다. ' * 30}),
     );
-    expect(findText('파일에는 끝까지 담겨요'), findsOneWidget);
+    expect(findText('파일에는 전체 포함'), findsOneWidget);
   });
 
   for (final size in const [Size(320, 568), Size(390, 844)]) {

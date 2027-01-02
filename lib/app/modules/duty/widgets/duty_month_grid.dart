@@ -138,6 +138,14 @@ class DutyGridMetrics {
   /// A week of a wide window should not be lower, with letters as usual.
   static const leastWideWeek = 60.0;
 
+  /// In the lowest windows a decorated month gives up all between its weeks,
+  /// so that as much of it as possible is on the screen. Any lower, a date
+  /// would stand on the duty above it.
+  static const _tightWideWeek = 52.0;
+
+  static double leastWideWeekOf(BuildContext context, {bool isTight = false}) =>
+      (isTight ? _tightWideWeek : leastWideWeek) * scaleOf(context);
+
   /// How much larger than usual the text of the days is.
   static double scaleOf(BuildContext context) =>
       (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, maxScale);
@@ -513,8 +521,8 @@ class _Week extends StatelessWidget {
           ],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: _inset),
-            child: DutyFill(
-              kind: type.kind,
+            child: DutyFill.of(
+              type,
               radius: metrics.isWide
                   ? metrics.capsuleHeight / 2
                   : math.min(
@@ -1030,7 +1038,7 @@ class _Day extends StatelessWidget {
         '앞 근무와 휴식 ${DutyWords.length(gap.rest.inMinutes)}',
       if (wished)
         type == null
-            ? '희망 오프 신청'
+            ? '희망 오프 표시'
             : type.isOff
             ? '희망 오프 반영'
             : '희망 오프 미반영',

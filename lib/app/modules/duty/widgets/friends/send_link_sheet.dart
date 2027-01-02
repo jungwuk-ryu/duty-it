@@ -24,7 +24,7 @@ import 'package:get/get.dart';
 /// Sends something to friends who are not here: a link that makes friends of
 /// those who have the app, or one that shows the days off to anybody else.
 ///
-/// While the website has no page for either, it is a message instead, which
+/// Should the website have no page for it, it is a message instead, which
 /// whoever gets it puts into the app.
 class SendLinkSheet extends StatefulWidget {
   const SendLinkSheet({super.key, required this.onBack});
@@ -43,7 +43,10 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
 
   /// Whether a link leads anywhere.
   bool get _hasPages => _service.links.isOpen.value;
-  bool _showsDuties = true;
+  bool _asksForDuties = true;
+
+  /// The days off alone need a page to be seen on.
+  bool get _showsDuties => _asksForDuties || !_hasPages;
   bool _isForMany = false;
   bool _isBusy = false;
 
@@ -87,13 +90,17 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
     setState(() => _isBusy = true);
     if (_ready == null) {
       final links = _service.links;
-      final result = _hasPages
+      final asLink = _hasPages;
+      final result = asLink
           ? await links.create(_kind)
           : await links.createForApp(_kind);
       if (result is RequestSuccess<FriendLink>) _ready = result.data;
       if (result is RequestFail) {
         AppUtils.showSnackBar(
-          result.serverFail?.message ?? '초대를 만들지 못했어요. 잠시 뒤 다시 해 주세요',
+          result.serverFail?.message ??
+              (asLink && !_hasPages
+                  ? '지금은 링크가 열리지 않아요. 메시지로 보내 주세요'
+                  : '초대를 만들지 못했어요. 잠시 뒤 다시 해 주세요'),
         );
       }
     }
@@ -111,10 +118,10 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
       onBack: widget.onBack,
       title: '카톡·문자 초대',
       note: !_hasPages
-          ? '친구가 듀잇에 붙여 넣으면 이어져요'
+          ? '친구의 듀잇에 붙여 넣으면 연결'
           : _showsDuties
-          ? '멀리 있어도 한 번 누르면 이어져요'
-          : '앱이 없어도 바로 볼 수 있어요',
+          ? '한 번 누르면 연결'
+          : '앱 없이 바로 보기',
       footer: TwoButtons(
         quiet: _hasPages ? '링크 복사' : '메시지 복사',
         onQuiet: _isBusy
@@ -153,18 +160,15 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
             ],
             selected: _showsDuties,
             onSelected: (showsDuties) =>
-                _choose(() => _showsDuties = showsDuties),
+                _choose(() => _asksForDuties = showsDuties),
           ),
           const SizedBox(height: 14),
         ],
         if (!_hasPages)
-          _Message(FriendInvite.messageFor('보낼 때 만들어져요', line: line))
+          _Message(FriendInvite.messageFor('보낼 때 생성', line: line))
         else
           _Preview(
             line: line,
-            note: _showsDuties
-                ? '친구가 되면 같이 쉬는 날을 볼 수 있어요'
-                : '근무표를 몰라도 날짜로 알 수 있어요',
             together: Together(
               now: _now,
               roster: _store.roster.value,
@@ -177,21 +181,15 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
           child: SettingsToggleTile(
             icon: Icons.groups_outlined,
             title: '여러 명에게 보내기',
-            subtitle: _isForMany ? '7일 동안 열려 있어요' : '지금은 한 사람만 쓸 수 있어요',
+            subtitle: _isForMany ? '7일 동안 유효' : '한 사람만',
             checked: _isForMany,
             onToggle: () async => _choose(() => _isForMany = !_isForMany),
           ),
         ),
         RecordNote(switch (_kind) {
-          FriendLinkKind.many =>
-            '들어온 사람은 함께 탭에서 한 명씩 확인해요. '
-                '내 근무는 친구가 된 뒤에만 보여요.',
-          FriendLinkKind.daysOffOne ||
-          FriendLinkKind.daysOffMany => '근무 글자 대신 쉬는 날만 보여요.',
-          _ =>
-            _hasPages
-                ? '7일 동안 쓸 수 있어요. 내 근무는 친구가 된 뒤에만 보여요.'
-                : '내 근무는 친구가 된 뒤에만 보여요.',
+          FriendLinkKind.many => '들어온 사람은 함께 탭에서 확인. 근무는 친구가 된 뒤에만 공개',
+          FriendLinkKind.daysOffOne || FriendLinkKind.daysOffMany => '쉬는 날만 공개',
+          _ => _hasPages ? '7일 동안 유효. 근무는 친구가 된 뒤에만 공개' : '근무는 친구가 된 뒤에만 공개',
         }, top: 14),
         const SizedBox(height: 4),
       ],
@@ -238,13 +236,11 @@ class _Message extends StatelessWidget {
 class _Preview extends StatelessWidget {
   const _Preview({
     required this.line,
-    required this.note,
     required this.together,
     required this.showsDuties,
   });
 
   final String line;
-  final String note;
   final Together together;
   final bool showsDuties;
 
@@ -283,14 +279,6 @@ class _Preview extends StatelessWidget {
                       height: 1.45,
                     ),
                   ),
-                  Text(
-                    note,
-                    style: TextStyle(
-                      color: colors.secondaryText,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -323,7 +311,7 @@ class _Preview extends StatelessWidget {
     }
     String weekday(DateTime day) => AppUtils.weekDay2Text(day.weekday);
     if (spans.isEmpty) {
-      return const RecordNote('앞으로 2주 안에 적어 둔 쉬는 날이 없어요.', top: 0);
+      return const RecordNote('앞으로 2주 안에 적어 둔 쉬는 날 없음', top: 0);
     }
     return Wrap(
       spacing: 6,

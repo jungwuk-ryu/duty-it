@@ -28,7 +28,7 @@ class ImportPerson extends StatelessWidget {
     return QuestionPage(
       title: '내 근무 고르기',
       question: '어느 쪽이 내 근무예요?',
-      note: '캘린더에 서로 다른 근무가 있어요. 고른 것만 옮겨요',
+      note: '고른 것만 옮기기',
       sectionGap: 14,
       sections: [
         for (final (index, person) in controller.people.indexed)

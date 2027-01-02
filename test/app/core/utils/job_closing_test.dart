@@ -22,7 +22,7 @@ void main() {
       '적합자 채용 시 조기 마감될 수 있습니다.',
       '※ 충원 시 마감',
     ]) {
-      expect(note(words), '채용되면 더 일찍 마감될 수 있어요', reason: words);
+      expect(note(words), '채용 시 조기 마감 가능', reason: words);
     }
     expect(note('', title: '진료지원전담 간호사 (경력직) 수시 채용'), isNotNull);
     expect(note('근무시간 09:00~18:00\n면접 시 개별 연락'), isNull);

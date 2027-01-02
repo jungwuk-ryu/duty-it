@@ -34,8 +34,8 @@ class CalendarLinkTile extends StatelessWidget {
       icon: Icons.sync_alt_rounded,
       title: '캘린더 연결',
       subtitle: Get.find<DutyStore>().phoneCalendarId.value == null
-          ? '다른 캘린더를 잇거나 근무를 내보내요'
-          : '근무를 폰 캘린더에도 넣고 있어요',
+          ? '가져오기 · 내보내기'
+          : '폰 캘린더로 내보내는 중',
       trailing: const SettingsChevron(),
       onTap: () => unawaited(CalendarLinkSheet.show(context)),
     ),
@@ -178,7 +178,6 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
       final putsOut = _duties.isOn;
       return ConditionSheet(
         title: '캘린더 연결',
-        note: '한 번 이어 두면 서로 알아서 맞춰요',
         children: [
           CalendarLinkStage(
             week: _week,
@@ -210,7 +209,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
             ),
           if (putsOut) ...[const SizedBox(height: 24), ..._going()],
           if (takesIn) ...[const SizedBox(height: 24), _coming(usual)],
-          const _Note('폰 캘린더의 일정은 이 기기에서만 보여줘요. 듀잇 서버로 보내지 않아요.'),
+          const _Note('폰 캘린더의 일정은 이 기기에만. 서버로 보내지 않아요.'),
           const SizedBox(height: 8),
         ],
       );
@@ -227,7 +226,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
     );
     return [
       SettingsGroup(
-        title: '폰 캘린더에 이렇게 들어가요',
+        title: '폰 캘린더에 보이는 모습',
         children: [
           if (_trouble() case final trouble?) trouble,
           SettingsSegmentedTile<DutyEntryName>(
@@ -244,9 +243,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
           SettingsToggleTile(
             icon: Icons.weekend_outlined,
             title: '쉬는 날도 넣기',
-            subtitle: style.includesDaysOff
-                ? '오프와 휴가도 함께 보여요'
-                : '지금은 일하는 날만 들어가요',
+            subtitle: style.includesDaysOff ? '오프와 휴가 포함' : '일하는 날만',
             checked: style.includesDaysOff,
             onToggle: () async => _store.saveEntryStyle(
               style.copyWith(includesDaysOff: !style.includesDaysOff),
@@ -255,7 +252,7 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
           SettingsToggleTile(
             icon: Icons.schedule_rounded,
             title: '시간에 맞춰 넣기',
-            subtitle: style.isTimed ? '출근부터 퇴근까지로 들어가요' : '지금은 하루 종일 일정으로 들어가요',
+            subtitle: style.isTimed ? '출근부터 퇴근까지' : '하루 종일 일정',
             checked: style.isTimed,
             onToggle: () async =>
                 _store.saveEntryStyle(style.copyWith(isTimed: !style.isTimed)),
@@ -270,14 +267,14 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
     DutyCalendarStatus.refused => const SettingsTile(
       icon: Icons.lock_outline_rounded,
       title: '캘린더 접근이 꺼져 있어요',
-      subtitle: '설정에서 허용하면 근무를 다시 맞춰요',
+      subtitle: '설정에서 허용 필요',
       trailing: SettingsExternalLinkIcon(),
       onTap: openAppSettings,
     ),
     DutyCalendarStatus.failed => SettingsTile(
       icon: Icons.refresh_rounded,
       title: '이번엔 다 맞추지 못했어요',
-      subtitle: '눌러서 다시 해 보세요',
+      subtitle: '눌러서 다시 시도',
       onTap: () => unawaited(_duties.update()),
     ),
     _ => null,
@@ -285,17 +282,16 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
 
   String _state() {
     if (_duties.status.value == DutyCalendarStatus.writing) {
-      return '근무를 넣고 있어요.';
+      return '근무 넣는 중';
     }
     final count = _duties.count.value;
     if (count == 0) {
-      return '이번 달부터 넣은 근무가 아직 없어요. 근무표를 채우면 바로 들어가요.';
+      return '아직 넣은 근무 없음. 근무표를 채우면 자동으로 추가';
     }
     return [
-      '${count == null ? '근무가' : '$count일치가'} ‘${DutyEntry.calendarName}’ '
-          '캘린더에 따로 들어 있어요.',
-      '근무표를 고치면 따라 바뀌고, 끄면 이 캘린더만 지워요.',
-      if (_account == 'iCloud') 'iCloud에 있어서 다른 애플 기기에서도 보여요.',
+      '${count == null ? '근무를' : '$count일치를'} ‘${DutyEntry.calendarName}’ 캘린더에 따로 보관',
+      '근무표를 고치면 자동 반영. 끄면 이 캘린더만 삭제',
+      if (_account == 'iCloud') 'iCloud 캘린더라 다른 애플 기기에서도 표시',
       '쓰는 캘린더 앱에 안 보이면 그 앱 설정에서 ‘${DutyEntry.calendarName}’를 켜 주세요.',
     ].join(' ');
   }
@@ -324,9 +320,9 @@ class _CalendarLinkSheetState extends State<CalendarLinkSheet> {
             title: calendar.name,
             subtitle: [
               if (calendar.hidden)
-                '폰에서는 꺼 둔 캘린더예요'
+                '폰에서 꺼 둔 캘린더'
               else if (calendar.isOnlyHere)
-                '이 기기에만 있어요'
+                '이 기기에만 있음'
               else if (calendar.accountName?.trim() case final account?
                   when account.isNotEmpty && account != calendar.name)
                 account,

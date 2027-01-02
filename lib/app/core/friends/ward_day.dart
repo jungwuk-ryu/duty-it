@@ -27,8 +27,10 @@ class WardDay {
     required this.day,
     this.shifts = const [],
     this.off = const [],
+    this.elsewhere = const [],
     this.unknown = const [],
     this.mine,
+    this.isMineElsewhere = false,
     this.withMe = const [],
   });
 
@@ -39,6 +41,7 @@ class WardDay {
     required int me,
   }) {
     final off = <WardPerson>[];
+    final elsewhere = <WardPerson>[];
     final unknown = <WardPerson>[];
     final byHours = <Object, List<(WardPerson, DutyType)>>{};
     DutyType? mine;
@@ -49,6 +52,8 @@ class WardDay {
         unknown.add(person);
       } else if (type.isOff) {
         off.add(person);
+      } else if (person.elsewhere.contains(day)) {
+        elsewhere.add(person);
       } else {
         (byHours[_keyOf(type)] ??= []).add((person, type));
       }
@@ -68,8 +73,10 @@ class WardDay {
       day: day,
       shifts: shifts,
       off: off,
+      elsewhere: elsewhere,
       unknown: unknown,
       mine: mine,
+      isMineElsewhere: elsewhere.any((person) => person.memberId == me),
       withMe: [
         for (final shift in shifts)
           if (shift.people.any((person) => person.memberId == me))
@@ -87,16 +94,22 @@ class WardDay {
   /// Everybody who has the day off. For what is their own business.
   final List<WardPerson> off;
 
+  /// Those at work on another ward of theirs.
+  final List<WardPerson> elsewhere;
+
   /// Those of whom nothing is known on this day.
   final List<WardPerson> unknown;
 
   /// My own duty, null where there is none yet.
   final DutyType? mine;
 
-  /// Those who have the same shift as I do.
+  /// I have it on another ward.
+  final bool isMineElsewhere;
+
+  /// Those who have the same shift as I do, here.
   final List<WardPerson> withMe;
 
-  bool get isEmpty => shifts.isEmpty && off.isEmpty;
+  bool get isEmpty => shifts.isEmpty && off.isEmpty && elsewhere.isEmpty;
 
   /// Whether the day has gone by at [now].
   bool isPastAt(DateTime now) =>

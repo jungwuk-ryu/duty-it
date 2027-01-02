@@ -36,7 +36,8 @@ sealed class AppLink {
   /// for.
   static AppLink? of(Object? path, {Object? type}) {
     if (path is! String || !path.startsWith('/')) return null;
-    final segments = _segmentsOf(Uri.tryParse(path));
+    final uri = Uri.tryParse(path);
+    final segments = _segmentsOf(uri);
     return switch (segments) {
       ['friends'] || ['friends', 'requests'] => const FriendsLink(),
       ['friends', 'blocked'] => const BlockedPeopleLink(),
@@ -51,8 +52,9 @@ sealed class AppLink {
           ),
           null => null,
         },
-      ['ward'] => const WardLink(),
+      ['ward'] => WardLink(me: _memberOf(uri)),
       ['ward', 'rosters', final month] when _month.hasMatch(month) => WardLink(
+        me: _memberOf(uri),
         month: AppUtils.parseIsoDate('$month-01'),
       ),
       ['job-applications', final id] when _number.hasMatch(id) => CandidacyLink(
@@ -84,6 +86,18 @@ sealed class AppLink {
       ['w', final token] when _token.hasMatch(token) => WardInviteLink(token),
       _ => null,
     };
+  }
+
+  /// Which of my wards it is about, by the number I have in it.
+  static int? _memberOf(Uri? uri) {
+    try {
+      final me = uri?.queryParameters['me'];
+      return me != null && _number.hasMatch(me) ? int.parse(me) : null;
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
   }
 
   static List<String> _segmentsOf(Uri? uri) {
@@ -137,17 +151,21 @@ final class MeetupLink extends AppLink {
   int get hashCode => Object.hash(MeetupLink, day, isMine);
 }
 
-/// The ward I am in, and its roster of a [month] by the first day of it.
+/// The ward in which I am the member [me], and its roster of a [month] by the
+/// first day of it.
 final class WardLink extends AppLink {
-  const WardLink({this.month});
+  const WardLink({this.me, this.month});
 
+  /// Null from a server that knows of one ward only.
+  final int? me;
   final DateTime? month;
 
   @override
-  bool operator ==(Object other) => other is WardLink && other.month == month;
+  bool operator ==(Object other) =>
+      other is WardLink && other.me == me && other.month == month;
 
   @override
-  int get hashCode => Object.hash(WardLink, month);
+  int get hashCode => Object.hash(WardLink, me, month);
 }
 
 /// A job I applied for, by its posting.

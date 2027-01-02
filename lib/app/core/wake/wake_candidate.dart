@@ -3,7 +3,6 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:flutter/foundation.dart';
@@ -49,16 +48,17 @@ class WakeCandidate {
     List<Friend> friends = const [],
     Map<int, SharedRoster> rosters = const {},
     List<FriendGroup> groups = const [],
-    Ward? ward,
-    Iterable<WardPerson> wardPeople = const [],
+    Iterable<(Ward, Iterable<WardPerson>)> wards = const [],
   }) {
-    final members = {
-      for (final member in ward?.others ?? const <WardMember>[])
-        member.friendId: member,
-    };
+    final colleagues = [
+      for (final (ward, _) in wards)
+        for (final member in ward.others) (member, ward.name),
+    ];
+    final members = {for (final it in colleagues) it.$1.friendId: it};
     final wardRosters = {
-      for (final person in wardPeople)
-        if (person.memberId case final id?) id: person.roster,
+      for (final (_, people) in wards)
+        for (final person in people)
+          if (person.memberId case final id?) id: person.roster,
     };
     final date = switch (alarm?.day) {
       null => '',
@@ -66,7 +66,8 @@ class WakeCandidate {
       final day => DutyWords.date(day),
     };
 
-    WakeCandidate candidate(Friend? friend, WardMember? member) {
+    WakeCandidate candidate(Friend? friend, (WardMember, String)? colleague) {
+      final member = colleague?.$1;
       final own = rosters[friend?.id];
       final inWard = wardRosters[member?.id];
       final (fit, reason) = alarm == null
@@ -77,7 +78,7 @@ class WakeCandidate {
           : groups
                 .where((group) => group.friendIds.contains(friend.id))
                 .firstOrNull;
-      final from = member == null ? group?.name : ward!.name;
+      final from = colleague?.$2 ?? group?.name;
       return WakeCandidate(
         name: friend?.name ?? member!.name,
         person: WakePerson(friendId: friend?.id, memberId: member?.id),
@@ -93,9 +94,9 @@ class WakeCandidate {
 
     final all = [
       for (final friend in friends) candidate(friend, members[friend.id]),
-      for (final member in ward?.others ?? const <WardMember>[])
-        if (friends.every((friend) => friend.id != member.friendId))
-          candidate(null, member),
+      for (final it in colleagues)
+        if (friends.every((friend) => friend.id != it.$1.friendId))
+          candidate(null, it),
     ];
     return [
       // Whoever goes to the same place at the same time comes first of all.
@@ -123,22 +124,20 @@ class WakeCandidate {
         theirs.hasTimes &&
         mine.hasTimes &&
         (theirs.startMinute! - mine.startMinute!).abs() <= _close) {
-      final being = KoreanParticle.being(mine.name);
-      return (WakeFit.sameDuty, '$date 같은 ${mine.name}$being 비슷한 시간에 일어나요');
+      return (WakeFit.sameDuty, '$date 같은 ${mine.name}, 비슷한 기상 시각');
     }
     final before = DutyRoster.dayAfter(alarm.day, -1);
     if (on(before)?.type case final night?
         when night.isNight && night.hasTimes) {
       final shift = DutyShift.timed(before, night);
       if (shift.isOnAt(alarm.ringsAt)) {
-        final being = KoreanParticle.being(night.name);
         final until = DutyWords.clockOf(shift.end);
-        return (WakeFit.atWork, '$date $until까지 ${night.name}$being 깨 있어요');
+        return (WakeFit.atWork, '$date $until까지 ${night.name} 근무');
       }
     }
     // Which half of the day a leave takes is not known.
     if (today != null && today.type.isOff && !today.isPartial) {
-      return (WakeFit.dayOff, '$date 쉬는 날이에요');
+      return (WakeFit.dayOff, '$date 쉬는 날');
     }
     return (WakeFit.unknown, null);
   }

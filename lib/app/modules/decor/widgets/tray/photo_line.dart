@@ -1,12 +1,13 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/decor/controllers/small_photo_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/developing_photo.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/widgets/warning_card.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The photo that goes with something, and the ways to have another one or
-/// none.
+/// The photo that goes with something, or what stands in for one, and the ways
+/// to have another or none.
 class PhotoLine extends StatelessWidget {
   const PhotoLine({
     super.key,
@@ -26,11 +27,11 @@ class PhotoLine extends StatelessWidget {
   /// Null until it can be shown.
   final Widget? picture;
 
-  /// While there is none.
+  /// While there is nothing.
   final String invitation;
 
-  /// What the photo is, while there is one.
-  final String note;
+  /// What is there. Null while there is nothing.
+  final String? note;
 
   final VoidCallback onPick;
   final VoidCallback onTakeOff;
@@ -42,6 +43,7 @@ class PhotoLine extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() {
     final isAdding = photo.isAdding.value;
     final problem = photo.problem.value;
+    final note = this.note;
     final warningMargin = EdgeInsets.fromLTRB(margin, 6, margin, 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,22 +69,26 @@ class PhotoLine extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child:
-                    picture ??
-                    Icon(
-                      Icons.image_outlined,
-                      size: 20,
-                      color: context.colors.icon,
-                    ),
+                child: isAdding || picture != null
+                    ? DevelopingPhoto(
+                        isLoading: isAdding,
+                        picked: photo.picked.value,
+                        photo: picture,
+                      )
+                    : Icon(
+                        Icons.image_outlined,
+                        size: 20,
+                        color: context.colors.icon,
+                      ),
               ),
             ),
             Expanded(
               child: TrayNote(
                 isAdding
-                    ? '사진을 넣고 있어요'
-                    : !hasPhoto
+                    ? '사진 넣는 중'
+                    : note == null
                     ? invitation
-                    : photo.isUnsure.value
+                    : hasPhoto && photo.isUnsure.value
                     ? '환자 정보가 보이는 사진은 빼주세요'
                     : note,
               ),
@@ -91,7 +97,7 @@ class PhotoLine extends StatelessWidget {
               label: hasPhoto ? '바꾸기' : '사진 고르기',
               onTap: isAdding ? null : onPick,
             ),
-            if (hasPhoto)
+            if (note != null)
               TrayAction(label: '빼기', onTap: isAdding ? null : onTakeOff),
           ],
         ),

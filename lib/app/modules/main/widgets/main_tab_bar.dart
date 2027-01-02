@@ -53,6 +53,21 @@ class MainTabBar extends StatefulWidget {
 
   static const _inset = 4.0;
 
+  /// Between two groups, with their line in the middle.
+  static const _groupGap = 9.0;
+
+  /// How high a vertical bar of [count] tabs is.
+  static double heightOf(
+    BuildContext context,
+    int count, {
+    bool isGrouped = false,
+  }) => _slotOf(context) * count + (isGrouped ? _groupGap : 0) + 2 * _inset;
+
+  static double _slotOf(BuildContext context) => math.max(
+    64,
+    24 + 1 + MediaQuery.textScalerOf(context).scale(11) * 1.2 + 16,
+  );
+
   @override
   State<MainTabBar> createState() => _MainTabBarState();
 }
@@ -74,10 +89,7 @@ class _MainTabBarState extends State<MainTabBar>
 
   int get _count => widget.tabs.length;
 
-  /// Between two groups, with their line in the middle.
-  static const _groupGap = 9.0;
-
-  double get _gap => widget.secondGroup == null ? 0 : _groupGap;
+  double get _gap => widget.secondGroup == null ? 0 : MainTabBar._groupGap;
 
   /// How far down a vertical bar the tab at [position] begins.
   double _topOf(int position, double slot) =>
@@ -222,13 +234,12 @@ class _MainTabBarState extends State<MainTabBar>
     );
     if (!vertical) return bar;
     // A finite height also allows this bar inside the rail's IntrinsicHeight.
-    final slotHeight =
-        (24 + 1 + MediaQuery.textScalerOf(context).scale(11) * 1.2 + 16).clamp(
-          64.0,
-          double.infinity,
-        );
     return SizedBox(
-      height: slotHeight * _count + _gap + 2 * MainTabBar._inset,
+      height: MainTabBar.heightOf(
+        context,
+        _count,
+        isGrouped: widget.secondGroup != null,
+      ),
       child: bar,
     );
   }
@@ -363,7 +374,8 @@ class _MainTabBarState extends State<MainTabBar>
   );
 }
 
-/// Comes up to its place, a little smaller at first.
+/// Comes up to its place, a little smaller at first. It is there in full from
+/// the start: a page that takes long to draw would hold an empty bar.
 class _Rising extends AnimatedWidget {
   const _Rising({required Animation<double> arrival, required this.child})
     : super(listenable: arrival);
@@ -373,12 +385,9 @@ class _Rising extends AnimatedWidget {
   @override
   Widget build(BuildContext context) {
     final way = (listenable as Animation<double>).value;
-    return Opacity(
-      opacity: way.clamp(0, 1),
-      child: Transform.translate(
-        offset: Offset(0, 8 * (1 - way)),
-        child: Transform.scale(scale: .9 + .1 * way, child: child),
-      ),
+    return Transform.translate(
+      offset: Offset(0, 8 * (1 - way)),
+      child: Transform.scale(scale: .9 + .1 * way, child: child),
     );
   }
 }
@@ -389,7 +398,7 @@ class _GroupLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: _MainTabBarState._groupGap,
+    height: MainTabBar._groupGap,
     child: Center(
       child: Container(
         height: 1,

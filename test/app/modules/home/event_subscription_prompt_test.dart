@@ -94,7 +94,7 @@ void main() {
         final semantics = tester.ensureSemantics();
         await mountDialog(tester, dark: dark);
         expect(find.text('알림 예시'), findsOneWidget);
-        expect(find.text('키워드 · 행사 유형 · 주최를 골라 받아보세요.'), findsOneWidget);
+        expect(find.text('키워드 · 행사 유형 · 주최로 고르기'), findsOneWidget);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

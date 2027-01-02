@@ -16,7 +16,9 @@ import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/line_icon.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
@@ -31,6 +33,9 @@ class MainView extends GetView<MainViewController> {
   /// Of the places beside the page in a wide window, with the room around.
   static const _railWidth = 94.0;
 
+  /// Over and under what stands on a side, and between its parts.
+  static const _sideAir = 8.0;
+
   @override
   Widget build(BuildContext context) {
     final layout = DuoLayoutData.of(context);
@@ -43,6 +48,9 @@ class MainView extends GetView<MainViewController> {
         ? layout.sideBarWidth(media)
         : _railWidth;
     final controlsTop = layout.sideControlsTop(media);
+    final fold = layout
+        .withContentBounds(Offset.zero & media.size)
+        .verticalFold;
     final main = DuitSidebar(
       key: controller.sidebarKey,
       menu: const EndDrawer(),
@@ -143,7 +151,8 @@ class MainView extends GetView<MainViewController> {
             // As high as what it keeps the lists clear of without it.
             ? CalendarTraySwitcher(
                 margin: EdgeInsets.only(
-                  left: edge == 'left' ? sideWidth : 0,
+                  // Across the fold from the calendar.
+                  left: fold?.right ?? (edge == 'left' ? sideWidth : 0),
                   right:
                       (edge == 'right' ? sideWidth : 0) +
                       (AdaptiveLayout.hasColumn(context)
@@ -209,39 +218,41 @@ class MainView extends GetView<MainViewController> {
   /// to its own, between the way back and what can be added.
   Widget _bottomBar() => Padding(
     padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-    child: Obx(() {
-      final inDuty = controller.isInDutySpace;
-      return Row(
-        children: [
-          BarSlot(
-            isOpen: inDuty,
-            isLeading: true,
-            child: Padding(
-              padding: const EdgeInsets.only(right: MainTabBar.gap),
-              child: _backButton(),
+    child: DuitGlassGroup(
+      child: Obx(() {
+        final inDuty = controller.isInDutySpace;
+        return Row(
+          children: [
+            BarSlot(
+              isOpen: inDuty,
+              child: Padding(
+                padding: const EdgeInsets.only(right: MainTabBar.gap),
+                child: _backButton(),
+              ),
             ),
-          ),
-          Expanded(child: inDuty ? _dutyTabs() : _tabs(Axis.horizontal)),
-          BarSlot(
-            isOpen: inDuty,
-            child: Padding(
-              padding: const EdgeInsets.only(left: MainTabBar.gap),
-              child: DutyAddButton(visit: _assistantVisit),
+            Expanded(child: inDuty ? _dutyTabs() : _tabs(Axis.horizontal)),
+            BarSlot(
+              isOpen: inDuty,
+              child: Padding(
+                padding: const EdgeInsets.only(left: MainTabBar.gap),
+                child: DutyAddButton(visit: _assistantVisit),
+              ),
             ),
-          ),
-          BarSlot(
-            isOpen: !inDuty,
-            child: AssistantEntrySlot(visit: _assistantVisit),
-          ),
-        ],
-      );
-    }),
+            BarSlot(
+              isOpen: !inDuty,
+              child: AssistantEntrySlot(visit: _assistantVisit),
+            ),
+          ],
+        );
+      }),
+    ),
   );
 
-  Widget _backButton() => DutyRoundButton(
+  Widget _backButton({double extent = MainTabBar.extent}) => DutyRoundButton(
     icon: LineIcon(LineIcons.back, width: 2.1),
     label: '행사와 채용으로 돌아가기',
     onTap: controller.leaveDutySpace,
+    extent: extent,
   );
 
   /// Out of a sheet as well, which can stand beside the calendar meanwhile.
@@ -260,16 +271,17 @@ class MainView extends GetView<MainViewController> {
     onSelected: _go,
   );
 
-  Widget _dutyTabs() {
+  Widget _dutyTabs([Axis axis = Axis.horizontal]) {
     final pages = controller.dutyPages;
     return MainTabBar(
+      axis: axis,
       tabs: [for (final page in pages) dutyTabs[page]!],
       selectedIndex: math.max(0, pages.indexOf(controller.pageIndex.value)),
-      onSelected: (index) => controller.changeTab(pages[index]),
+      onSelected: (index) => _go(pages[index]),
     );
   }
 
-  /// Every place at once, where a column has room for them. A nurse's own come
+  /// Every place at once, where a side has room for them. A nurse's own come
   /// after a line instead of in turn with the others.
   Widget _places(int page) {
     if (!controller.isNurse) return _tabs(Axis.vertical);
@@ -306,6 +318,59 @@ class MainView extends GetView<MainViewController> {
     }
   }
 
+  /// What stands on the [height] of a side, [extent] wide. Where it does not
+  /// hold all of a nurse's places, they take turns as in the bar of a phone.
+  Widget _sidePlaces(
+    BuildContext context, {
+    required double height,
+    required double extent,
+  }) => Obx(() {
+    final isNurse = controller.isNurse;
+    final takesTurns =
+        isNurse &&
+        height <
+            MainTabBar.heightOf(
+                  context,
+                  MainViewController.calendar + controller.dutyPages.length,
+                  isGrouped: true,
+                ) +
+                2 * (MainTabBar.gap + extent);
+    final inDuty = takesTurns && controller.isInDutySpace;
+    return Column(
+      children: [
+        BarSlot(
+          axis: Axis.vertical,
+          isOpen: inDuty,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: MainTabBar.gap),
+            child: _backButton(extent: extent),
+          ),
+        ),
+        if (!takesTurns)
+          _places(controller.pageIndex.value)
+        else if (inDuty)
+          _dutyTabs(Axis.vertical)
+        else
+          _tabs(Axis.vertical),
+        // What can be added leads there as well.
+        if (!inDuty)
+          AssistantEntrySlot(
+            axis: Axis.vertical,
+            extent: extent,
+            visit: _assistantVisit,
+          ),
+        BarSlot(
+          axis: Axis.vertical,
+          isOpen: takesTurns ? inDuty : isNurse,
+          child: Padding(
+            padding: const EdgeInsets.only(top: MainTabBar.gap),
+            child: DutyAddButton(visit: _assistantVisit, extent: extent),
+          ),
+        ),
+      ],
+    );
+  });
+
   Widget _sideNavigation(
     double width,
     double top,
@@ -314,16 +379,20 @@ class MainView extends GetView<MainViewController> {
   }) {
     final (before, after) = showActions ? (8.0, 8.0) : (16.0, 10.0);
     final extent = math.min(MainTabBar.extent, width - before - after);
+    final actions = showActions ? 2 * DuitAppBarActions.extent : 0.0;
     return SizedBox(
       width: width,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(before, top + 8, after, 8 + bottom),
+        padding: EdgeInsets.only(top: top, bottom: bottom),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Scroll if the keyboard or Split View leaves too little vertical room.
+            final height = constraints.maxHeight - 2 * _sideAir;
+            // Scroll if the keyboard or Split View leaves too little vertical
+            // room. The shadows of the glass have the room around it.
             return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(before, _sideAir, after, _sideAir),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                constraints: BoxConstraints(minHeight: math.max(0, height)),
                 child: IntrinsicHeight(
                   child: Column(
                     children: [
@@ -336,32 +405,12 @@ class MainView extends GetView<MainViewController> {
                             _ => const HomeAppBar(actionsOnly: true),
                           },
                         ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: _sideAir),
                       const Spacer(),
-                      Obx(
-                        () => Column(
-                          children: [
-                            _places(controller.pageIndex.value),
-                            AssistantEntrySlot(
-                              axis: Axis.vertical,
-                              extent: extent,
-                              visit: _assistantVisit,
-                            ),
-                            BarSlot(
-                              axis: Axis.vertical,
-                              isOpen: controller.isNurse,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  top: MainTabBar.gap,
-                                ),
-                                child: DutyAddButton(
-                                  visit: _assistantVisit,
-                                  extent: extent,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      _sidePlaces(
+                        context,
+                        height: height - actions - _sideAir,
+                        extent: extent,
                       ),
                       if (!showActions) const Spacer(),
                     ],

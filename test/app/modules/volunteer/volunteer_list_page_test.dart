@@ -542,14 +542,14 @@ void main() {
       await tap(tester, find.bySemanticsLabel('1월 2일 토요일'));
       expect(tester.takeException(), isNull);
       expect(find.text('요일을 확인해야 하는 봉사'), findsNothing);
-      expect(findTextContaining('요일을 알 수 없는 봉사는 뒤에 모아 뒀어요'), findsOneWidget);
+      expect(findTextContaining('요일을 알 수 없는 봉사는 뒤에'), findsOneWidget);
     });
 
     for (final width in [390.0, 1024.0]) {
       testWidgets('credits AI only where it wrote a line, $width wide', (
         tester,
       ) async {
-        final note = findText('한 줄 소개는 AI가 정리했어요');
+        final note = findText('한 줄 소개는 AI가 정리');
         server.programs = [volunteerProgram(1), volunteerProgram(2)];
         await show(tester, size: Size(width, 1600));
         expect(listed(tester), [1, 2]);
@@ -572,7 +572,7 @@ void main() {
       ];
       await show(tester);
       await tap(tester, switchOf('주말'));
-      expect(findText('그때 활동하는 봉사가 없어요'), findsOneWidget);
+      expect(findText('그때 활동하는 봉사 없음'), findsOneWidget);
       await tap(tester, find.text('날짜·시간 조건 빼기'));
       expect(listed(tester), [1]);
     });
@@ -591,13 +591,13 @@ void main() {
       await show(tester);
       await search(tester, '말벗');
       expect(findText('‘말벗’ 검색 결과'), findsOneWidget);
-      expect(findText('찾는 봉사가 없어요'), findsOneWidget);
+      expect(findText('찾는 봉사 없음'), findsOneWidget);
       await tap(tester, find.text('모든 봉사에서 찾기'));
       expect(listed(tester), [2]);
       // With the words that were searched for in sight.
       expect(findText('말벗 봉사'), findsOneWidget);
       expect(findText('어르신과 이야기를 나눠요'), findsNothing);
-      expect(find.text('한 줄 소개는 AI가 정리했어요'), findsNothing);
+      expect(find.text('한 줄 소개는 AI가 정리'), findsNothing);
     });
 
     testWidgets('ends with the kind it leaves out', (tester) async {

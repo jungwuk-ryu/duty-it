@@ -283,8 +283,9 @@ void main() {
       const HomeWidgetSettingsView(),
       size: const Size(390, 2600),
     );
-    await settle(tester);
-    await tester.tap(find.text('알림창에 근무 고정하기'));
+    final offer = find.text('알림창에 근무 고정하기');
+    await settle(tester, until: () => offer.evaluate().isNotEmpty);
+    await tester.tap(offer);
     await settle(tester, until: () => pins() == false);
     expect(pins(), isFalse);
     await close(tester);

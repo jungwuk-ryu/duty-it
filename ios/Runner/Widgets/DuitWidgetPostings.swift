@@ -222,7 +222,7 @@ struct DuitPostingsFace: Hashable, Sendable {
       let latest = result.latest.filter { $0.isOpen(now: now) }
       guard !latest.isEmpty else {
         return notice(
-          conditions, title: "이 조건에 열린 공고가 없어요", text: "위젯을 길게 눌러 지역을 바꿔 보세요")
+          conditions, title: "이 조건에 열린 공고 없음", text: "위젯을 길게 눌러 지역을 바꿔 보세요")
       }
       return DuitPostingsFace(
         lead: .closing, header: "\(region) \(kind)공고", shortHeader: "\(kind)공고", region: region,

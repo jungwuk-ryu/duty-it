@@ -48,6 +48,36 @@ void main() {
     );
   });
 
+  testWidgets('glass in a group shares one copy of what is behind it', (
+    tester,
+  ) async {
+    const pieces = [
+      DuitGlass(child: Text('뒤로')),
+      DuitGlass(style: DuitGlassStyle.bar, child: Text('캘린더')),
+      DuitGlass(child: Text('추가')),
+    ];
+    Widget page(Widget child, {bool isOpaque = false}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(highContrast: isOpaque),
+        child: Scaffold(body: child),
+      ),
+    );
+
+    await tester.pumpWidget(page(const Row(children: pieces)));
+    expect(find.byType(LiquidGlassCapture), findsNWidgets(3));
+    await tester.pumpWidget(
+      page(const DuitGlassGroup(child: Row(children: pieces))),
+    );
+    expect(find.byType(LiquidGlassCapture), findsOneWidget);
+    expect(find.byType(LiquidGlass), findsNWidgets(3));
+    expect(find.text('캘린더'), findsOneWidget);
+    // A solid fill needs none.
+    await tester.pumpWidget(
+      page(const DuitGlassGroup(child: Row(children: pieces)), isOpaque: true),
+    );
+    expect(find.byType(LiquidGlassCapture), findsNothing);
+  });
+
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     testWidgets('$platform opaque fallback preserves controls and semantics', (
       tester,

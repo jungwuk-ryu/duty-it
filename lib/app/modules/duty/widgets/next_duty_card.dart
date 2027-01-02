@@ -7,10 +7,10 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_ribbon_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_sky.dart';
 import 'package:duty_it/app/modules/duty/widgets/sky_button.dart';
+import 'package:duty_it/app/modules/duty/widgets/sky_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
-import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 
 /// Whatever fills the roster when no duty is ahead. The folded card has room
@@ -50,7 +50,7 @@ class NextDutyCard extends StatefulWidget {
   final FillAction? fill;
 
   /// How round its corners are, [fold] of the way to the one line.
-  static double radiusAt(double fold) => 32 - 5 * fold;
+  static double radiusAt(double fold) => SkyFrame.radiusAt(fold);
 
   @override
   State<NextDutyCard> createState() => _NextDutyCardState();
@@ -97,73 +97,40 @@ class _NextDutyCardState extends State<NextDutyCard>
     final motion = _reduced ? Duration.zero : _duration;
     return AnimatedBuilder(
       animation: Listenable.merge([_fold, _line]),
-      builder: (context, child) {
-        final radius = BorderRadius.circular(
-          NextDutyCard.radiusAt(_fold.value),
-        );
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x4D0E163C),
-                blurRadius: 30,
-                spreadRadius: -16,
-                offset: Offset(0, 16),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: CustomPaint(
-              painter: DutySkyPainter(
-                sky: sky,
-                fold: _fold.value,
-                line: _line.value,
-              ),
-              child: child,
+      builder: (context, child) => SkyFrame(
+        sky: sky,
+        fold: _fold.value,
+        line: _line.value,
+        child: child!,
+      ),
+      child: SkyInk(
+        sky: sky,
+        child: AppAnimatedSize(
+          duration: _duration,
+          curve: _curve,
+          child: AnimatedSwitcher(
+            duration: motion,
+            switchInCurve: const Interval(.25, 1, curve: Curves.easeOut),
+            switchOutCurve: const Interval(.6, 1, curve: Curves.easeIn),
+            // What leaves gives up its place at once, so that the card
+            // takes the height of what comes.
+            layoutBuilder: (current, previous) => Stack(
+              children: [
+                for (final child in previous)
+                  Positioned(top: 0, left: 0, right: 0, child: child),
+                ?current,
+              ],
             ),
-          ),
-        );
-      },
-      child: Material(
-        type: MaterialType.transparency,
-        child: DefaultTextStyle.merge(
-          style: TextStyle(
-            color: sky.ink,
-            fontFamily: FontFamily.pretendard,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-          child: IconTheme.merge(
-            data: IconThemeData(color: sky.ink),
-            child: AppAnimatedSize(
-              duration: _duration,
-              curve: _curve,
-              child: AnimatedSwitcher(
-                duration: motion,
-                switchInCurve: const Interval(.25, 1, curve: Curves.easeOut),
-                switchOutCurve: const Interval(.6, 1, curve: Curves.easeIn),
-                // What leaves gives up its place at once, so that the card
-                // takes the height of what comes.
-                layoutBuilder: (current, previous) => Stack(
-                  children: [
-                    for (final child in previous)
-                      Positioned(top: 0, left: 0, right: 0, child: child),
-                    ?current,
-                  ],
-                ),
-                child: MediaQuery.withClampedTextScaling(
-                  key: ValueKey(widget.folded),
-                  maxScaleFactor: 1.6,
-                  child: widget.folded
-                      ? _FoldedCard(
-                          card: widget,
-                          sky: sky,
-                          onLine: (height) => _line.value = height,
-                        )
-                      : _OpenCard(card: widget, sky: sky),
-                ),
-              ),
+            child: MediaQuery.withClampedTextScaling(
+              key: ValueKey(widget.folded),
+              maxScaleFactor: 1.6,
+              child: widget.folded
+                  ? _FoldedCard(
+                      card: widget,
+                      sky: sky,
+                      onLine: (height) => _line.value = height,
+                    )
+                  : _OpenCard(card: widget, sky: sky),
             ),
           ),
         ),
@@ -175,54 +142,6 @@ class _NextDutyCardState extends State<NextDutyCard>
 String _timeLeft(NextDutyCard card) =>
     '${card.state.countdownLabel} '
     '${DutyWords.countdown(card.state.minutesLeft(card.now)!).map((part) => '${part.$1}${part.$2}').join(' ')}';
-
-/// The numbers of the countdown larger than their units.
-class _Countdown extends StatelessWidget {
-  const _Countdown({
-    required this.minutes,
-    required this.number,
-    required this.unit,
-    required this.gap,
-  });
-
-  final int minutes;
-  final double number;
-  final double unit;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = DutyWords.countdown(minutes);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        for (final (index, (value, name)) in parts.indexed) ...[
-          Text(
-            '$value',
-            style: TextStyle(
-              fontSize: number,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -number * .045,
-              height: 1.05,
-            ),
-          ),
-          SizedBox(width: unit * .16),
-          Text(
-            name,
-            style: TextStyle(
-              fontSize: unit,
-              fontWeight: FontWeight.w700,
-              height: 1.05,
-            ),
-          ),
-          if (index < parts.length - 1) SizedBox(width: gap),
-        ],
-      ],
-    );
-  }
-}
 
 /// The amber mark of too short a rest.
 class _RestMark extends StatelessWidget {
@@ -278,60 +197,28 @@ class _FoldedCard extends StatelessWidget {
             onTap: card.fill!.onTap,
           )
         : null;
+    final timeLeft = showsTime
+        ? SkyTimeLeft(
+            sky: sky,
+            label: state.countdownLabel == '다음 근무까지'
+                ? '근무까지'
+                : state.countdownLabel!,
+            parts: DutyWords.countdown(minutes),
+            isStacked: stacks,
+          )
+        : null;
     final words = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                state.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.6,
-                  height: 1.3,
-                ),
-              ),
-            ),
-            if (state.gap != null) ...[
-              const SizedBox(width: 6),
-              const _RestMark(),
-            ],
-          ],
+        SkyWords(
+          sky: sky,
+          title: state.title,
+          detail: state.shortDetail,
+          mark: state.gap == null ? null : const _RestMark(),
         ),
-        const SizedBox(height: 1),
-        Text(
-          state.shortDetail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: sky.ink.withValues(alpha: .86),
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            height: 1.35,
-          ),
-        ),
-        if (stacks && showsTime)
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                spacing: 8,
-                children: [
-                  _countdownName(state),
-                  _Countdown(minutes: minutes, number: 21, unit: 13.5, gap: 5),
-                ],
-              ),
-            ),
-          )
+        if (stacks && timeLeft != null)
+          timeLeft
         else if (stacks && button != null)
           Padding(padding: const EdgeInsets.only(top: 8), child: _room(button)),
       ],
@@ -357,26 +244,13 @@ class _FoldedCard extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 76),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(_left, 12, 12, 12),
+                padding: const EdgeInsets.fromLTRB(SkyWords.left, 12, 12, 12),
                 child: Row(
                   children: [
                     Expanded(child: words),
                     const SizedBox(width: 10),
-                    if (!stacks && showsTime)
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _countdownName(state),
-                          const SizedBox(height: 1),
-                          _Countdown(
-                            minutes: minutes,
-                            number: 21,
-                            unit: 13.5,
-                            gap: 5,
-                          ),
-                        ],
-                      )
+                    if (!stacks && timeLeft != null)
+                      timeLeft
                     else if (!stacks && button != null)
                       _room(button),
                     const SizedBox(width: 6),
@@ -394,7 +268,7 @@ class _FoldedCard extends StatelessWidget {
         ),
         if (button != null)
           if (stacks)
-            Positioned(left: _left, bottom: 12, child: button)
+            Positioned(left: SkyWords.left, bottom: 12, child: button)
           else
             Padding(
               padding: EdgeInsets.only(right: card.onFold == null ? 18 : 40),
@@ -415,19 +289,6 @@ class _FoldedCard extends StatelessWidget {
       ],
     );
   }
-
-  /// Beside the moon or the sun.
-  static const _left = 65.0;
-
-  Widget _countdownName(DutyNow state) => Text(
-    state.countdownLabel == '다음 근무까지' ? '근무까지' : state.countdownLabel!,
-    style: TextStyle(
-      color: sky.ink.withValues(alpha: .86),
-      fontSize: 12.5,
-      fontWeight: FontWeight.w700,
-      height: 1.35,
-    ),
-  );
 
   /// The place of a button that lies on top of the card: it is no part of what
   /// unfolds it.
@@ -601,7 +462,12 @@ class _OpenCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    _Countdown(minutes: minutes, number: 44, unit: 19, gap: 8),
+                    SkyCountdown(
+                      DutyWords.countdown(minutes),
+                      number: 44,
+                      unit: 19,
+                      gap: 8,
+                    ),
                   ],
                 ),
               ),

@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/theme/app_theme.dart';
+import 'package:duty_it/app/modules/duty/widgets/step_button.dart';
 import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
@@ -153,6 +154,26 @@ void main() {
       await tester.tap(close);
       await tester.pumpAndSettle();
       expect(find.byType(ConditionSheet), findsNothing);
+    });
+
+    testWidgets('its buttons are in line', (tester) async {
+      await open(
+        tester,
+        ConditionSheet(
+          title: '1월 10일',
+          trailing: StepButton(
+            icon: Icons.chevron_right_rounded,
+            label: '다음 날',
+            onTap: () {},
+          ),
+          children: rows(2),
+        ),
+        floats: true,
+      );
+      expect(
+        tester.getCenter(find.byIcon(Icons.chevron_right_rounded)).dy,
+        tester.getCenter(find.byIcon(Icons.close_rounded)).dy,
+      );
     });
 
     testWidgets('it can be pulled down', (tester) async {

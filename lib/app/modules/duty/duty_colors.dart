@@ -1,4 +1,6 @@
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/modules/duty/duty_palette.dart';
+import 'package:duty_it/app/modules/duty/own_duty_colors.dart';
 import 'package:flutter/material.dart';
 
 /// The colors one kind of duty wears wherever it shows: on the calendar, on
@@ -33,12 +35,14 @@ class DutyTone {
 @immutable
 class DutyColors extends ThemeExtension<DutyColors> {
   const DutyColors._({
+    required this.isDark,
     required this.day,
     required this.evening,
     required this.night,
     required this.off,
     required this.leave,
     required this.education,
+    required this.standby,
     required this.recovery,
     required this.warn,
     required this.warnInk,
@@ -53,12 +57,16 @@ class DutyColors extends ThemeExtension<DutyColors> {
     required this.outline,
   });
 
+  final bool isDark;
   final DutyTone day;
   final DutyTone evening;
   final DutyTone night;
   final DutyTone off;
   final DutyTone leave;
   final DutyTone education;
+
+  /// Being on call, hatched, and duties nobody explained yet, in dashes.
+  final DutyTone standby;
 
   /// The day off a night's work is slept away on, in a chart.
   final Color recovery;
@@ -84,51 +92,98 @@ class DutyColors extends ThemeExtension<DutyColors> {
   /// Those of the paper the calendar lies on come with its theme.
   static DutyColors of(BuildContext context) {
     final theme = Theme.of(context);
-    return theme.extension<DutyColors>() ??
-        (theme.brightness == Brightness.dark ? dark : light);
+    return (theme.extension<DutyColors>() ??
+            (theme.brightness == Brightness.dark ? dark : light))
+        .wearing(OwnDutyColors.of(context));
+  }
+
+  static final _worn = Expando<(OwnColors, DutyColors)>();
+
+  /// With what somebody gave the duties everyone has in place of the colors
+  /// of their kinds, in charts and on friends as well: one duty is one color.
+  DutyColors wearing(OwnColors own) {
+    if (own.isEmpty) return this;
+    if (_worn[this] case (final before, final colors) when before == own) {
+      return colors;
+    }
+    DutyTone tone(DutyKind kind, DutyTone usual) =>
+        DutyPalette.toneOf(own[kind], isDark: isDark) ?? usual;
+    final off = tone(DutyKind.off, this.off);
+    final colors = _with(
+      day: tone(DutyKind.day, day),
+      evening: tone(DutyKind.evening, evening),
+      night: tone(DutyKind.night, night),
+      off: off,
+      leave: tone(DutyKind.leave, leave),
+      education: tone(DutyKind.education, education),
+      recovery: off == this.off
+          ? recovery
+          : Color.lerp(off.chart, isDark ? Colors.black : Colors.white, .5),
+    );
+    _worn[this] = (own, colors);
+    return colors;
   }
 
   /// The duties look the same on every paper. What is written around them has
   /// to be read on it.
   @override
   DutyColors copyWith({Color? sunday, Color? saturday, Color? outline}) =>
-      DutyColors._(
-        day: day,
-        evening: evening,
-        night: night,
-        off: off,
-        leave: leave,
-        education: education,
-        recovery: recovery,
-        warn: warn,
-        warnInk: warnInk,
-        warnSurface: warnSurface,
-        warnSurfaceInk: warnSurfaceInk,
-        alarm: alarm,
-        alarmInk: alarmInk,
-        ok: ok,
-        okSurface: okSurface,
-        sunday: sunday ?? this.sunday,
-        saturday: saturday ?? this.saturday,
-        outline: outline ?? this.outline,
-      );
+      _with(sunday: sunday, saturday: saturday, outline: outline);
+
+  DutyColors _with({
+    DutyTone? day,
+    DutyTone? evening,
+    DutyTone? night,
+    DutyTone? off,
+    DutyTone? leave,
+    DutyTone? education,
+    Color? recovery,
+    Color? sunday,
+    Color? saturday,
+    Color? outline,
+  }) => DutyColors._(
+    isDark: isDark,
+    day: day ?? this.day,
+    evening: evening ?? this.evening,
+    night: night ?? this.night,
+    off: off ?? this.off,
+    leave: leave ?? this.leave,
+    education: education ?? this.education,
+    standby: standby,
+    recovery: recovery ?? this.recovery,
+    warn: warn,
+    warnInk: warnInk,
+    warnSurface: warnSurface,
+    warnSurfaceInk: warnSurfaceInk,
+    alarm: alarm,
+    alarmInk: alarmInk,
+    ok: ok,
+    okSurface: okSurface,
+    sunday: sunday ?? this.sunday,
+    saturday: saturday ?? this.saturday,
+    outline: outline ?? this.outline,
+  );
 
   @override
   DutyColors lerp(DutyColors? other, double t) =>
       other == null || t < .5 ? this : other;
 
-  /// Being on call and duties nobody explained yet take the education tone,
-  /// hatched or in dashes.
+  /// What [type] wears: the color it was given, or the one of its kind.
+  DutyTone toneFor(DutyType type) =>
+      DutyPalette.toneOf(type.color, isDark: isDark) ?? toneOf(type.kind);
+
   DutyTone toneOf(DutyKind kind) => switch (kind) {
     DutyKind.day => day,
     DutyKind.evening => evening,
     DutyKind.night => night,
     DutyKind.off => off,
     DutyKind.leave => leave,
-    DutyKind.education || DutyKind.call || DutyKind.unknown => education,
+    DutyKind.education => education,
+    DutyKind.call || DutyKind.unknown => standby,
   };
 
   static const light = DutyColors._(
+    isDark: false,
     day: DutyTone(
       top: Color(0xFFFFE49E),
       bottom: Color(0xFFFFC94F),
@@ -165,6 +220,12 @@ class DutyColors extends ThemeExtension<DutyColors> {
       ink: Color(0xFF343C49),
       chart: Color(0xFFA3ABB9),
     ),
+    standby: DutyTone(
+      top: Color(0xFFEFF1F5),
+      bottom: Color(0xFFDEE2E9),
+      ink: Color(0xFF343C49),
+      chart: Color(0xFFA3ABB9),
+    ),
     recovery: Color(0xFFC5EBDF),
     warn: Color(0xFFF5A50B),
     warnInk: Color(0xFF3A2400),
@@ -180,6 +241,7 @@ class DutyColors extends ThemeExtension<DutyColors> {
   );
 
   static const dark = DutyColors._(
+    isDark: true,
     day: DutyTone(
       top: Color(0xFF4A3A12),
       bottom: Color(0xFF5E4612),
@@ -211,6 +273,12 @@ class DutyColors extends ThemeExtension<DutyColors> {
       chart: Color(0xFF519FD6),
     ),
     education: DutyTone(
+      top: Color(0xFF272B34),
+      bottom: Color(0xFF2F343F),
+      ink: Color(0xFFCBD1DC),
+      chart: Color(0xFF6D7482),
+    ),
+    standby: DutyTone(
       top: Color(0xFF272B34),
       bottom: Color(0xFF2F343F),
       ink: Color(0xFFCBD1DC),

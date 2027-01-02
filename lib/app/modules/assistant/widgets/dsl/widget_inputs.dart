@@ -899,6 +899,7 @@ class _WidgetNumberInputState extends State<WidgetNumberInput> {
               stepButton(Icons.remove_rounded, -1, '줄이기'),
               Expanded(
                 child: TextField(
+                  cursorOpacityAnimates: false,
                   controller: _controller,
                   focusNode: _focus,
                   textAlign: TextAlign.center,
@@ -1016,6 +1017,7 @@ class _WidgetTextInputState extends State<WidgetTextInput> {
       children: [
         _InputLabel(asText(widget.node['label'])),
         TextField(
+          cursorOpacityAnimates: false,
           controller: _controller,
           minLines: multiline ? 3 : 1,
           maxLines: multiline ? 8 : 1,

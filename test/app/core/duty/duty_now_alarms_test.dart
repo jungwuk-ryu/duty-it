@@ -135,7 +135,7 @@ void main() {
         standing: WakeStanding.refused,
         trouble: WakeTrouble.silent,
       );
-      expect(now.texts.take(2), ['알람 권한이 꺼졌어요', '05:20 기상']);
+      expect(now.texts.take(2), ['알람 권한 꺼짐', '05:20 기상']);
       expect(now.first, DutyHint.alarmTrouble);
       expect(now.trouble, WakeTrouble.silent);
       // Also during a duty, long before the next alarm.
@@ -144,7 +144,7 @@ void main() {
         standing: WakeStanding.refused,
         trouble: WakeTrouble.late,
       );
-      expect(working.texts.first, '알람이 늦을 수 있어요');
+      expect(working.texts.first, '알람이 늦을 수 있음');
     });
 
     test('is none where nothing is to ring any more', () {
@@ -211,7 +211,7 @@ void main() {
   group('for an evening', () {
     test('has people sleep in the night before', () {
       final now = _at('2026-12-14 23:30');
-      expect(now.texts.first, '알람 없이 푹 자도 돼요');
+      expect(now.texts.first, '알람 없이 푹 자기');
       expect(now.first, DutyHint.noAlarm);
       expect(now.alarm, '2026-12-15:WAKE');
       // In the morning they are up already.

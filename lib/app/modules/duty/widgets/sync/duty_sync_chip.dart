@@ -37,7 +37,7 @@ class DutySyncChip extends StatelessWidget {
     if (met == null) return null;
     return DutySyncChip._(
       icon: Icons.call_merge_rounded,
-      text: met.wasElsewhere ? '다른 계정 기록이 있어요' : DutySyncWords.met(met),
+      text: met.wasElsewhere ? '다른 계정 기록 있음' : DutySyncWords.met(met),
       shorter: met.wasElsewhere ? '다른 계정 기록' : '근무표 2개',
       onTap: () => unawaited(DutyMergeSheet.show(context)),
     );

@@ -9,6 +9,8 @@ import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
+import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -201,7 +203,7 @@ class BesideMeTile extends StatelessWidget {
     return SettingsTile(
       icon: Icons.people_outline_rounded,
       title: '친구 근무 겹쳐보기',
-      subtitle: friend == null ? '내 근무 아래에 나란히 보여요' : '${friend.name}님 근무가 보여요',
+      subtitle: friend == null ? '내 근무 아래에 나란히' : '${friend.name}님 근무 표시 중',
       trailing: const SettingsChevron(),
       onTap: () => unawaited(BesideMeSheet.show(context)),
     );
@@ -209,47 +211,93 @@ class BesideMeTile extends StatelessWidget {
 }
 
 /// Picks whose days stand under mine.
-class BesideMeSheet extends StatelessWidget {
+class BesideMeSheet extends StatefulWidget {
   const BesideMeSheet({super.key});
 
   static Future<void> show(BuildContext context) =>
       ConditionSheet.show(context, (_) => const BesideMeSheet());
 
   @override
+  State<BesideMeSheet> createState() => _BesideMeSheetState();
+}
+
+class _BesideMeSheetState extends State<BesideMeSheet> {
+  final _search = TextEditingController();
+
+  /// So many can be looked over without searching.
+  static const _few = 12;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Obx(() {
     final service = Get.find<FriendService>();
+    final book = service.book.value;
     final picked = friendBesideMe();
-    final friends = service.withDays;
+    final all = service.withDays;
+    final query = _search.text.trim();
+    // Whoever is there now is not to be looked for among many.
+    final first = all.length > _few && query.isEmpty
+        ? all.where((friend) => friend.id == picked?.id).firstOrNull
+        : null;
+    final friends = [
+      ?first,
+      for (final friend in all)
+        if (friend.id != first?.id && book.finds(query, friend)) friend,
+    ];
     void pick(int? id) {
       service.layBeside(id);
       Navigator.of(context).pop();
     }
 
     final sign = Icon(Icons.check_rounded, color: context.colors.accent);
-    final rows = [
-      FriendRow(
-        face: const FriendFace.icon(Icons.person_outline_rounded),
-        name: '내 근무만 보기',
-        trailing: picked == null ? sign : null,
-        spoken: picked == null ? '고름' : null,
-        onTap: () => pick(null),
-      ),
-      for (final friend in friends)
-        FriendRow(
+    final hasNone = query.isEmpty;
+    return ConditionSheet(
+      title: '누구 근무를 겹쳐 볼까요?',
+      note: '내 근무 아래에 나란히',
+      rowCount: friends.length + (hasNone ? 1 : 0),
+      rowBuilder: (context, index) {
+        if (hasNone && index == 0) {
+          return FriendRow(
+            face: const FriendFace.icon(Icons.person_outline_rounded),
+            name: '내 근무만 보기',
+            trailing: picked == null ? sign : null,
+            spoken: picked == null ? '고름' : null,
+            onTap: () => pick(null),
+          );
+        }
+        final friend = friends[index - (hasNone ? 1 : 0)];
+        return FriendRow(
           face: FriendFace(name: friend.name),
           name: friend.name,
-          note: friend.sharesWithMe.shows(SharePart.duty) ? null : '쉬는 날만 보여요',
+          note: friend.sharesWithMe.shows(SharePart.duty) ? null : '쉬는 날만 공개',
           trailing: friend.id == picked?.id ? sign : null,
           spoken: friend.id == picked?.id ? '고름' : null,
           onTap: () => pick(friend.id),
-        ),
-    ];
-    return ConditionSheet(
-      title: '누구 근무를 겹쳐 볼까요?',
-      note: '내 근무 아래에 나란히 보여요',
-      rowCount: rows.length,
-      rowBuilder: (context, index) => rows[index],
-      children: const [],
+        );
+      },
+      children: [
+        if (all.length > _few)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: HomeSearchBar(
+              controller: _search,
+              hintText: '이름, 초성, 그룹으로 찾기',
+              filled: true,
+            ),
+          ),
+        if (friends.isEmpty) RecordNote('‘$query’ 친구를 못 찾았어요', top: 12),
+      ],
     );
   });
 }

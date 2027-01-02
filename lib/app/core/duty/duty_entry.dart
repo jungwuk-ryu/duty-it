@@ -112,8 +112,8 @@ class DutyEntry {
   static const calendarName = '듀잇 근무';
 
   /// Written into each of them, for those who find it in their calendar.
-  static const note = '$_mark 듀잇에서 바꾸면 여기도 바뀌어요.';
-  static const _mark = '듀잇에서 넣은 근무예요.';
+  static const note = '$_mark 듀잇에서 바꾸면 여기도 변경';
+  static const _mark = '듀잇에서 넣은 근무';
 
   /// Whether an event with this [description] is a duty the app wrote, and not
   /// something somebody added to that calendar by hand.

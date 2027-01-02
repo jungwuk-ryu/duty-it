@@ -1,5 +1,6 @@
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_profile.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:flutter/material.dart';
 
 /// The main menu, over the main view and below the button that opened it: who
@@ -22,7 +23,7 @@ class EndDrawer extends StatelessWidget {
             children: [
               DrawerProfile(),
               SizedBox(height: 20),
-              DrawerCategorySection(),
+              SidebarPart(child: DrawerCategorySection()),
             ],
           ),
         ),

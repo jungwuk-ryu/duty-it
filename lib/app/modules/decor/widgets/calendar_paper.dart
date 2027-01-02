@@ -43,6 +43,28 @@ class CalendarPaper extends StatelessWidget {
   /// How far the title reaches onto the paper.
   static const _overlap = 7.0;
 
+  /// What the month's title and its paper take above and below a calendar on a
+  /// page that is so wide. Read it where changes are listened to.
+  static double Function(double width) roomAround(BuildContext context) {
+    final decor = DecorController.current;
+    if (decor == null || !decor.isShown) return (_) => 0;
+    final month = decor.month;
+    final hasTitle = decor.decor.titleOf(month) != null;
+    final look = PaperLook.of(
+      decor.decor,
+      month: month,
+      isDark: Theme.of(context).brightness == Brightness.dark,
+    );
+    final title = hasTitle ? MonthTitleTape.heightOf(context) : 0.0;
+    if (look == null) return (_) => hasTitle ? title + 2 : 0;
+    final paper = (hasTitle ? title - _overlap : 0) - _lift + _top + _bottom;
+    return (width) =>
+        paper +
+        (look.scene == null
+            ? 0
+            : PixelSceneView.clearHeight(context, width - 2 * side));
+  }
+
   @override
   Widget build(BuildContext context) {
     final decor = DecorController.current;

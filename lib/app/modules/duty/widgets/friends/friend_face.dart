@@ -150,8 +150,8 @@ class FaceWithState extends StatelessWidget {
   Widget _sign(BuildContext context) {
     final type = now.type;
     if (now.state == PersonState.working && type != null) {
-      return DutyFill(
-        kind: type.kind,
+      return DutyFill.of(
+        type,
         radius: _extent / 2,
         child: Center(
           child: FittedBox(
@@ -190,7 +190,7 @@ extension PersonStateLook on PersonState {
     PersonState.beforeWork => '출근 전',
     PersonState.working => '근무 중',
     PersonState.sleeping => '나이트 뒤',
-    PersonState.unknown => '아직 몰라요',
+    PersonState.unknown => '아직 모름',
   };
 
   /// Told apart by people with color blindness too, side by side in a bar.

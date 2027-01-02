@@ -37,7 +37,7 @@ class _CardLook {
 
 const _title = '듀잇 일지 복구 코드';
 
-String _madeOn(DateTime day) => '${day.year}년 ${day.month}월 ${day.day}일에 만들었어요';
+String _madeOn(DateTime day) => '${day.year}년 ${day.month}월 ${day.day}일 발급';
 
 /// The code that opens the diary when the password is forgotten, to be written
 /// down or kept as a picture.

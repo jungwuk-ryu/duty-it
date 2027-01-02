@@ -79,7 +79,7 @@ class _WageSheetState extends State<WageSheet> {
     ).extraWon(wage);
     return ConditionSheet(
       title: '급여 기준',
-      note: '수당 계산에만 써요. 이 기기에만 저장돼요',
+      note: '수당 계산용. 이 기기에만 저장',
       trailing: _hasSaved
           ? TextButton(
               onPressed: _clear,
@@ -94,7 +94,7 @@ class _WageSheetState extends State<WageSheet> {
         AppSegmentedControl(
           segments: const [
             AppSegment(value: false, label: '월 통상임금으로'),
-            AppSegment(value: true, label: '시급을 알아요'),
+            AppSegment(value: true, label: '시급 입력'),
           ],
           selected: _byHour,
           onSelected: (value) => setState(() => _byHour = value),
@@ -111,7 +111,7 @@ class _WageSheetState extends State<WageSheet> {
               onChanged: (won) => setState(() => _hourly = won),
             ),
           ),
-          const RecordNote('급여명세서에 적힌 통상시급을 그대로 넣어요', top: 8),
+          const RecordNote('급여명세서에 적힌 통상시급', top: 8),
         ] else ...[
           LabeledField(
             label: '월 통상임금',
@@ -126,7 +126,7 @@ class _WageSheetState extends State<WageSheet> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               wage.perHour == null || !_isFilled
-                  ? '209시간으로 나눠 시급을 구해요'
+                  ? '209시간으로 나눈 시급'
                   : '÷ ${DutyWage.monthlyHours}시간 = 통상시급 '
                         '${DutyWords.grouped(wage.perHour!)}원',
               style: TextStyle(
@@ -137,11 +137,7 @@ class _WageSheetState extends State<WageSheet> {
               ),
             ),
           ),
-          const RecordNote(
-            '기본급에 매달 똑같이 받는 수당을 더하고, 정기상여금은 12로 나눠 더해요. '
-            '식대 같은 실비는 빼요',
-            top: 4,
-          ),
+          const RecordNote('기본급 + 매달 같은 수당 + 정기상여금 ÷ 12. 식대 같은 실비는 제외', top: 4),
         ],
         const SizedBox(height: 18),
         LabeledField(
@@ -149,7 +145,7 @@ class _WageSheetState extends State<WageSheet> {
           child: WonField(
             label: '나이트 1번에 받는 병원 수당',
             won: _perNight,
-            hint: '없으면 비워 두세요',
+            hint: '없으면 비우기',
             digits: 7,
             onChanged: (won) => setState(() => _perNight = won),
           ),
@@ -161,7 +157,7 @@ class _WageSheetState extends State<WageSheet> {
             child: WonField(
               label: '${type.name} 1번에 받는 수당',
               won: _perStandby[type.id],
-              hint: '없으면 비워 두세요',
+              hint: '없으면 비우기',
               digits: 7,
               onChanged: (won) =>
                   setState(() => _perStandby[type.id] = won ?? 0),
@@ -189,8 +185,7 @@ class _WageSheetState extends State<WageSheet> {
                   ),
                 ),
               const RecordNote(
-                '밤 10시부터 아침 6시까지와 휴일 8시간까지는 시급의 50%, 휴일에 8시간을 '
-                '넘기면 100%를 더해요. 근로기준법 기준이고, 병원 규정에 따라 다를 수 있어요',
+                '밤 10시~아침 6시와 휴일 8시간까지 50%, 휴일 8시간 초과 100% 가산. 근로기준법 기준이며 병원 규정에 따라 달라요',
                 top: 0,
               ),
             ],

@@ -18,7 +18,7 @@ void main() {
   test('has nothing on it at first', () {
     expect(blank.isEmpty, isTrue);
     expect(blank.gist, '');
-    expect(blank.paper, PlainPaper.grid);
+    expect(blank.paper, PlainPaper.blank);
     expect(blank.item, isNull);
     expect(blank.writtenAt, isNull);
     expect(blank.value, {'role': 'NURSE', 'date': '2026-12-17'});
@@ -77,7 +77,7 @@ void main() {
     expect(page.day, DateTime.utc(2026, 11, 25));
     // Neither is one this version has.
     expect(page.mood, isNull);
-    expect(page.paper, PlainPaper.grid);
+    expect(page.paper, PlainPaper.blank);
 
     final edited = page.edited({'text': ''}, now: now);
     expect(edited.isEmpty, isFalse);

@@ -67,11 +67,11 @@ void main() {
     // The first day after a day off is one like any other, and the evening is
     // left to sleep in.
     expect(phone.times, [
-      '12/9 05:20 +5',
-      '12/10 05:20 +5',
-      '12/12 19:30 +5',
-      '12/13 14:00 +5',
-      '12/14 14:00 +5',
+      '12/9 05:20 +5 +10',
+      '12/10 05:20 +5 +10',
+      '12/12 19:30 +5 +10',
+      '12/13 14:00 +5 +10',
+      '12/14 14:00 +5 +10',
     ]);
     expect(phone.alarms.keys, [
       '2026-12-09:WAKE',
@@ -80,7 +80,7 @@ void main() {
       '2026-12-12:AFTER_NIGHT',
       '2026-12-13:AFTER_NIGHT',
     ]);
-    expect(duty.wake.phone.value!.set, hasLength(10));
+    expect(duty.wake.phone.value!.set, hasLength(15));
   });
 
   test('says on the phone what the alarm is for', () async {
@@ -96,10 +96,10 @@ void main() {
   test('a morning after nights takes a mission, and rings once more', () async {
     await open('D N N O D');
     final alarm = phone.alarms['2026-12-12:WAKE']!;
-    expect(phone.times.last, '12/12 05:20 +5 +12');
+    expect(phone.times.last, '12/12 05:20 +5 +10');
     expect(alarm['task'], '근무 고르기');
     final page = pageOf('2026-12-12:WAKE');
-    expect(page['why'], '나이트 뒤 첫 데이라 단단히 깨워요');
+    expect(page['why'], '나이트 뒤 첫 데이, 단단히 깨우는 날');
     expect(page['mission'], 'DUTY');
     expect(
       [for (final it in page['duties'] as List) (it as Map)['id']],
@@ -125,14 +125,14 @@ void main() {
     await open('O D D');
     duty.store.setDuties({dutyDate('2026-12-09'): 'O'});
     await duty.wake.handIn();
-    expect(phone.times, ['12/10 05:20 +5']);
+    expect(phone.times, ['12/10 05:20 +5 +10']);
     duty.store.saveTiming(
       commuteMinutes: 20,
       prepareMinutes: 60,
       earlyMinutes: 0,
     );
     await duty.wake.handIn();
-    expect(phone.times, ['12/10 05:40 +5']);
+    expect(phone.times, ['12/10 05:40 +5 +10']);
   });
 
   testWidgets('hands in many edits at once', (tester) async {
@@ -154,17 +154,17 @@ void main() {
     final day = dutyDate('2026-12-09');
     duty.store.setAlarmSkipped(day, WakeKind.wake, true);
     await duty.wake.handIn();
-    expect(phone.times, ['12/10 05:20 +5']);
+    expect(phone.times, ['12/10 05:20 +5 +10']);
     expect(duty.wake.plan.value.on(day).single.isSkipped, isTrue);
     duty.store.setAlarmSkipped(day, WakeKind.wake, false);
     await duty.wake.handIn();
-    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+    expect(phone.times, ['12/9 05:20 +5 +10', '12/10 05:20 +5 +10']);
   });
 
   test('gives it no more than the next two months', () async {
     await open(List.filled(70, 'D').join(' '));
-    expect(phone.times.first, '12/8 05:20 +5');
-    expect(phone.times.last, '2/7 05:20 +5');
+    expect(phone.times.first, '12/8 05:20 +5 +10');
+    expect(phone.times.last, '2/7 05:20 +5 +10');
     // The pages of the app know of all of them.
     expect(duty.wake.plan.value.alarms, hasLength(70));
   });
@@ -191,7 +191,7 @@ void main() {
       ..alarms = {};
     duty = await DutySpaceFixture.open(wake: phone);
     expect(phone.names.toSet(), {'state', 'set'});
-    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+    expect(phone.times, ['12/9 05:20 +5 +10', '12/10 05:20 +5 +10']);
   });
 
   test('a roster that cannot be read takes no alarm away', () async {
@@ -309,7 +309,7 @@ void main() {
     expect(at, DateTime.utc(2026, 12, 8, 3, 0, 10));
     expect(phone.extras['TEST']!['rings'], [at!.millisecondsSinceEpoch]);
     // The others are left alone.
-    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+    expect(phone.times, ['12/9 05:20 +5 +10', '12/10 05:20 +5 +10']);
 
     phone
       ..isAllowed = false
@@ -360,7 +360,7 @@ void main() {
     }
     await duty.wake.mend(WakeFix.turnOn);
     expect(duty.wake.isOn.value, isTrue);
-    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+    expect(phone.times, ['12/9 05:20 +5 +10', '12/10 05:20 +5 +10']);
   });
 
   test('gives the clock of the phone one as well', () async {
@@ -415,7 +415,7 @@ void main() {
     duty.wake.didChangeAppLifecycleState(AppLifecycleState.resumed);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     expect(duty.wake.phone.value!.isAllowed, isTrue);
-    expect(duty.wake.phone.value!.set, hasLength(4));
+    expect(duty.wake.phone.value!.set, hasLength(6));
   });
 
   test('asks to show notices where the phone lets none through', () async {

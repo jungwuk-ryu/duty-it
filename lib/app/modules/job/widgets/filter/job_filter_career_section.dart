@@ -21,13 +21,13 @@ class JobFilterCareerSection extends GetView<JobFilterViewController> {
   };
 
   static String _noteOf(Set<JobCareerFilter> careers) {
-    if (careers.isEmpty) return '고르지 않으면 모두 볼게요';
+    if (careers.isEmpty) return '고르지 않으면 모두';
     if (careers.every((career) => career.isExperienced)) {
-      return '경력을 찾는 공고만 볼게요';
+      return '경력을 찾는 공고만';
     }
     return careers.any((career) => career.isExperienced)
-        ? '고른 경력 중 하나라도 맞는 공고를 볼게요'
-        : '경력 필수 공고는 빼고 볼게요';
+        ? '하나라도 맞는 공고'
+        : '경력 필수 공고 제외';
   }
 
   @override

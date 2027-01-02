@@ -241,11 +241,14 @@ class PreviewStage extends StatelessWidget {
 
   final Widget child;
 
+  static ThemeData themeOf(BuildContext context) =>
+      MediaQuery.platformBrightnessOf(context) == Brightness.dark
+      ? AppTheme.dark
+      : AppTheme.light;
+
   @override
   Widget build(BuildContext context) => Theme(
-    data: MediaQuery.platformBrightnessOf(context) == Brightness.dark
-        ? AppTheme.dark
-        : AppTheme.light,
+    data: themeOf(context),
     child: Builder(
       builder: (context) => Container(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),

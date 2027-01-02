@@ -102,13 +102,17 @@ class FakeWakeServer {
 
   // ---------- Who knows whom ----------
 
-  FakeWard? _wardOf(int person) => friends.wards?.wardOf(person);
+  /// Everybody in a ward with [person].
+  Iterable<FakeWardMember> _colleaguesOf(int person) => [
+    for (final ward in friends.wards?.wardsOf(person) ?? const <FakeWard>[])
+      ...ward.members,
+  ];
 
   int _find(int me, Map<String, dynamic> body) {
     final (friend, member) = (body['friendId'], body['wardMemberId']);
     if ((friend == null) == (member == null)) throw FakeRefusal.wrong;
     final other = friend == null
-        ? _wardOf(me)?.members
+        ? _colleaguesOf(me)
               .where((it) => it.id == member)
               .firstOrNull
               ?.person
@@ -124,8 +128,7 @@ class FakeWakeServer {
   /// What [me] sees of [other], or null where they do not know each other.
   Map<String, Object?>? _person(int me, int other) {
     final friend = friends.friendIdOf(me, other);
-    final ward = _wardOf(me);
-    final member = ward?.members
+    final member = _colleaguesOf(me)
         .where((it) => it.person.id == other)
         .firstOrNull;
     if (friend == null && member == null) return null;
@@ -354,8 +357,7 @@ class FakeWakeServer {
     if (day.compareTo(isoDay(friends.now())) < 0) return const [];
     return [
       for (final id in {
-        for (final it in _wardOf(me)?.members ?? const <FakeWardMember>[])
-          it.person.id,
+        for (final it in _colleaguesOf(me)) it.person.id,
         ...friends.people.keys,
       })
         if (id != me &&

@@ -90,9 +90,7 @@ class PostingCandidacy extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: _Note(
-                    posting.isClosed
-                        ? '누르면 발표와 면접 날을 캘린더에서 볼 수 있어요'
-                        : '고르면 마감부터 최종 발표까지 캘린더에서 볼 수 있어요',
+                    posting.isClosed ? '발표와 면접 날을 캘린더에서' : '마감부터 최종 발표까지 캘린더에서',
                   ),
                 ),
             ],

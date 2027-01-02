@@ -42,6 +42,8 @@ sealed class WidgetLink {
         return _duty(uri);
       case 'together' when segments.isEmpty:
         return const WidgetTogetherLink();
+      case 'd-day' when segments.isEmpty:
+        return const WidgetDDayLink();
       case 'bookmarks' when segments.isEmpty:
         return const WidgetBookmarksLink();
       case 'wake' when segments.length == 1 && segments.single == 'alarms':
@@ -124,7 +126,8 @@ sealed class WidgetLink {
 
   static final _source = RegExp(
     r'^(?:(?:schedule|new_jobs)_(?:small|medium|lock)|'
-    r'duty_(?:small|medium|large|lock|week|notice)|together_(?:small|lock))$',
+    r'duty_(?:small|medium|large|lock|week|notice)|'
+    r'(?:together|d_day)_(?:small|lock))$',
   );
 
   /// Which widget, at which size, opened the app: `schedule_small`.
@@ -181,6 +184,11 @@ final class WidgetDutyLink extends WidgetLink {
 
   /// To put duties in where there are none yet, from [day] on.
   final bool adds;
+}
+
+/// The day that is counted down to, or the way to have one.
+final class WidgetDDayLink extends WidgetLink {
+  const WidgetDDayLink();
 }
 
 /// The friends I have days off with.

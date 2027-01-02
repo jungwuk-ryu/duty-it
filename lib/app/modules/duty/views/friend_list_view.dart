@@ -62,6 +62,9 @@ class _FriendListViewState extends State<FriendListView> {
   /// Fewer are found at a glance, without letters between them.
   static const _few = 12;
 
+  /// So many are picked as fast one by one.
+  static const _fewTaps = 3;
+
   @override
   void initState() {
     super.initState();
@@ -82,12 +85,6 @@ class _FriendListViewState extends State<FriendListView> {
     super.dispose();
   }
 
-  bool _finds(FriendBook book, Friend friend) =>
-      HangulSearch.finds(_search.text, friend.name) ||
-      book
-          .groupsOf(friend.id)
-          .any((group) => HangulSearch.finds(_search.text, group.name));
-
   List<_Line> _linesOf(
     FriendBook book,
     Map<int, PersonNow> now, {
@@ -95,7 +92,7 @@ class _FriendListViewState extends State<FriendListView> {
   }) {
     final found = [
       for (final friend in book.friends)
-        if (_finds(book, friend)) friend,
+        if (book.finds(_search.text, friend)) friend,
     ];
     final parts = <String, List<Friend>>{};
     if (_byState) {
@@ -132,6 +129,13 @@ class _FriendListViewState extends State<FriendListView> {
     () => _picked!.contains(id) ? _picked!.remove(id) : _picked!.add(id),
   );
 
+  /// Picks all of [ids] as well, or lets go of them where all are picked.
+  void _toggleAll(List<int> ids) => setState(
+    () => _picked!.containsAll(ids)
+        ? _picked!.removeAll(ids)
+        : _picked!.addAll(ids),
+  );
+
   @override
   Widget build(BuildContext context) => DutyClock(
     builder: (context, now) => Obx(() {
@@ -153,6 +157,9 @@ class _FriendListViewState extends State<FriendListView> {
       final layout = DuoLayoutData.of(context);
       final sideWidth = layout.sideBarWidth(MediaQuery.of(context));
       final query = _search.text.trim();
+      final found = [
+        for (final (:friend, heading: _, count: _) in lines) ?friend?.id,
+      ];
 
       Widget row(Friend friend) {
         final roster = book.rosterOf(friend.id);
@@ -186,11 +193,18 @@ class _FriendListViewState extends State<FriendListView> {
                 ? '친구 ${book.friends.length}명'
                 : picked.isEmpty
                 ? '여러 명 고르기'
-                : '${picked.length}명 골랐어요',
+                : '${picked.length}명 선택',
           ),
           onBack: () =>
               picked == null ? AppUtils.back() : setState(() => _picked = null),
-          actions: picked != null || book.friends.length < 2
+          actions: picked != null
+              ? found.length <= _fewTaps
+                    ? null
+                    : PickAllButton(
+                        isAllPicked: picked.toSet().containsAll(found),
+                        onTap: () => _toggleAll(found),
+                      )
+              : book.friends.length < 2
               ? null
               : IconButton(
                   tooltip: '여러 명 고르기',
@@ -263,15 +277,15 @@ class _FriendListViewState extends State<FriendListView> {
                         child: query.isEmpty
                             ? EmptyStateMessage(
                                 icon: Icons.group_outlined,
-                                title: '아직 친구가 없어요',
+                                title: '아직 친구 없음',
                                 message: isWaiting
-                                    ? '캘린더 아래에서 입사 동기를 한 번에 모을 수 있어요.'
-                                    : '함께 탭에서 친구를 추가할 수 있어요.',
+                                    ? '입사 동기는 캘린더 아래에서 한 번에'
+                                    : '친구 추가는 함께 탭에서',
                               )
                             : EmptyStateMessage(
                                 icon: Icons.search_off_rounded,
                                 title: '‘$query’ 친구를 못 찾았어요',
-                                message: '이름이나 초성(ㅈㅅ), 그룹 이름으로 찾을 수 있어요.',
+                                message: '이름 · 초성(ㅈㅅ) · 그룹 이름으로 검색',
                               ),
                       ),
                     SliverPadding(

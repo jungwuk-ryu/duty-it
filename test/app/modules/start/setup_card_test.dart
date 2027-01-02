@@ -159,7 +159,7 @@ void main() {
   /// The step on the card, and how many are said to be done.
   void expectStep(String title, {required int done, int of = 6}) {
     expect(onCard(title), findsOneWidget);
-    expect(find.bySemanticsLabel('$of개 가운데 $done개 했어요'), findsOneWidget);
+    expect(find.bySemanticsLabel('$of개 중 $done개 완료'), findsOneWidget);
   }
 
   Future<void> press(WidgetTester tester, String label) async {
@@ -186,7 +186,7 @@ void main() {
   setting('offers one thing after the other, and then no more', (tester) async {
     await open(tester);
     expectStep('11월 돌아보기', done: 1);
-    expect(onCard('나이트 4번, 쉰 날 11일을 벌써 세어 뒀어요'), findsOneWidget);
+    expect(onCard('나이트 4번, 쉰 날 11일'), findsOneWidget);
     for (final title in ['출근 알람 맞추기', '홈·잠금 화면에 놓기', '약속도 같이 보기', '친구 부르기']) {
       await press(tester, '나중에');
       expectStep(title, done: 1);
@@ -194,7 +194,7 @@ void main() {
     expect(findTextContaining('언제든'), findsNothing);
     await press(tester, '나중에');
     expectGone();
-    expect(findText('앱 설정에서 언제든 할 수 있어요'), findsOneWidget);
+    expect(findText('나중에 앱 설정에서'), findsOneWidget);
     expect(kept().isOver, isTrue);
     // Nor are the alarms offered once more.
     expect(find.byType(WakeOfferCard), findsNothing);
@@ -264,7 +264,7 @@ void main() {
       expectStep('약속도 같이 보기', done: 1);
       await press(tester, '잇기');
       expect(duty.phoneCalendar.asked, 1);
-      expect(findText('폰 캘린더를 이었어요. 약속이 근무 옆에 나와요'), findsOneWidget);
+      expect(findText('약속을 근무 옆에 표시해요'), findsOneWidget);
       expectStep('친구 부르기', done: 2);
     });
 
@@ -341,7 +341,7 @@ void main() {
       );
       expectStep('친구 부르기', done: 5);
       await press(tester, '나중에');
-      expect(findText('‘함께’ 탭에서 언제든 부를 수 있어요'), findsOneWidget);
+      expect(findText('나중에 ‘함께’ 탭에서'), findsOneWidget);
     });
   });
 

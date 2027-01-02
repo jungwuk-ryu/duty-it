@@ -20,6 +20,7 @@ import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/code_reader.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/line_icon.dart';
@@ -214,7 +215,7 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
     if (!_service.isSignedIn.value) {
       return ConditionSheet(
         title: '친구 추가',
-        note: '로그인하면 내 QR이 나와요',
+        note: '로그인하면 내 QR 표시',
         applyLabel: '로그인',
         onApply: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
         children: const [SizedBox(height: 4)],
@@ -231,8 +232,8 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
           me: _service.profile.value,
           // Only a page on the web lets the phone's own camera lead here.
           note: links.isOpen.value
-              ? '친구가 카메라로 비추면 바로 친구가 돼요'
-              : '친구가 듀잇에서 ‘QR 찍기’로 비추면 친구가 돼요',
+              ? '친구가 카메라로 비추면 바로 연결'
+              : '친구의 듀잇에서 ‘QR 찍기’로 연결',
           until: code?.instantUntil,
         ),
         ..._below(),
@@ -264,8 +265,8 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
           child: SettingsTile(
             icon: Icons.group_outlined,
             title: room.isHosting
-                ? '친구 ${room.others.length}명이 들어와 있어요'
-                : '${room.host?.name ?? '친구'}님을 기다리고 있어요',
+                ? '친구 ${room.others.length}명 참여'
+                : '${room.host?.name ?? '친구'}님 기다리는 중',
             trailing: const SettingsChevron(),
             onTap: () => _go(AddFriendWay.gathering),
           ),
@@ -279,16 +280,13 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
         (LineIcons.message, '카톡·문자 초대', () => _go(AddFriendWay.message)),
         (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
       ]),
-      _Colleagues(_service),
-      const SizedBox(height: 14),
-      Text(
-        AppUtils.keepWords('친구에게는 근무와 쉬는 날만 보여요'),
-        semanticsLabel: '친구에게는 근무와 쉬는 날만 보여요',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: context.colors.muted,
-          fontSize: 13,
-          height: 1.5,
+      Obx(
+        () => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final keeper in _service.wards.all)
+              _Colleagues(_service, keeper, key: ValueKey(keeper.id)),
+          ],
         ),
       ),
       const SizedBox(height: 8),
@@ -376,11 +374,12 @@ class _Way extends StatelessWidget {
   }
 }
 
-/// Those of my ward who are no friends of mine yet.
+/// Those of one of my wards who are no friends of mine yet.
 class _Colleagues extends StatefulWidget {
-  const _Colleagues(this.service);
+  const _Colleagues(this.service, this.keeper, {super.key});
 
   final FriendService service;
+  final WardKeeper keeper;
 
   @override
   State<_Colleagues> createState() => _ColleaguesState();
@@ -400,7 +399,7 @@ class _ColleaguesState extends State<_Colleagues> {
     final isAsked = member.friendRequestId != null;
     final result = isAsked
         ? await widget.service.takeBackFrom(member)
-        : await widget.service.askColleague(member);
+        : await widget.service.askColleague(widget.keeper, member);
     if (!mounted) return;
     setState(() => _busyId = null);
     if (result case RequestFail(:final serverFail)) {
@@ -415,7 +414,7 @@ class _ColleaguesState extends State<_Colleagues> {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final ward = widget.service.ward.ward;
+    final ward = widget.keeper.ward;
     final members = [
       ...?ward?.others.where((member) => member.friendId == null),
     ];
@@ -431,7 +430,7 @@ class _ColleaguesState extends State<_Colleagues> {
             key: ValueKey(member.id),
             face: FriendFace(name: member.name),
             name: member.name,
-            note: member.friendRequestId == null ? null : '수락을 기다리고 있어요',
+            note: member.friendRequestId == null ? null : '수락 대기 중',
             onTap: () => unawaited(_change(member)),
             hint: member.friendRequestId == null ? '친구 추가' : '요청 취소',
             trailing: _Ask(

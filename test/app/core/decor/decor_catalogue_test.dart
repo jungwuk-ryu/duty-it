@@ -17,8 +17,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('every item has its pictures, by day and by night', () async {
-    expect(DecorItem.all, hasLength(28));
-    expect({for (final item in DecorItem.all) item.id}, hasLength(28));
+    expect(DecorItem.all, hasLength(52));
+    expect({for (final item in DecorItem.all) item.id}, hasLength(52));
     for (final item in DecorItem.all) {
       // One's own items start like that.
       expect(item.id, isNot(startsWith('my')));
@@ -35,6 +35,34 @@ void main() {
         }
       }
     }
+  });
+
+  test('the packs begin with the season of the day', () {
+    for (final (month, season) in [
+      (1, DecorPack.winter),
+      (3, DecorPack.spring),
+      (5, DecorPack.spring),
+      (6, DecorPack.summer),
+      (8, DecorPack.summer),
+      (9, DecorPack.autumn),
+      (11, DecorPack.autumn),
+      (12, DecorPack.winter),
+    ]) {
+      final packs = DecorPack.on(DateTime(2027, month, 15));
+      expect(packs.take(4), [
+        DecorPack.own,
+        DecorPack.basic,
+        season,
+        DecorPack.nursing,
+      ]);
+      expect(packs.toSet(), DecorPack.values.toSet());
+      expect(packs, hasLength(DecorPack.values.length));
+    }
+    expect(DecorPack.on(DateTime(2027, 7)).skip(4), [
+      DecorPack.autumn,
+      DecorPack.winter,
+      DecorPack.spring,
+    ]);
   });
 
   test('each month has a scene with all of its frames', () async {

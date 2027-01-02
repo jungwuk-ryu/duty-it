@@ -54,6 +54,6 @@ abstract final class DiaryWords {
   /// `처음 쓴 시각 12월 18일 00:26`.
   static String since(DiaryPage page) => switch (page.writtenAt) {
     final time? => '처음 쓴 시각 ${DutyWords.date(time)} ${DutyWords.clockOf(time)}',
-    null => '쓰기 시작한 시각이 남아요',
+    null => '쓰기 시작한 시각 기록',
   };
 }

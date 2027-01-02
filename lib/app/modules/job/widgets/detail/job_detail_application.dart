@@ -132,7 +132,7 @@ class JobDetailApplication extends StatelessWidget {
     ];
     return JobDetailSection(
       part: JobDetailPart.application,
-      headline: isClosed ? '모집이 끝난 공고예요' : application.headline,
+      headline: isClosed ? '모집이 끝난 공고' : application.headline,
       child: blocks.isEmpty
           ? null
           : Column(
@@ -249,10 +249,10 @@ class _Ask extends StatelessWidget {
   final ValueChanged<String> onCall;
 
   String get _title => switch ((toAsk.isEmpty, inDoubt.isEmpty)) {
-    (false, false) => '확인이 필요한 내용이에요',
-    (true, false) => '공고 안에서 서로 달라요',
-    _ when isWhole => '공고에 없는 내용이에요',
-    _ => '여기에는 없는 내용이에요',
+    (false, false) => '확인이 필요한 내용',
+    (true, false) => '공고 안에서 서로 다름',
+    _ when isWhole => '공고에 없는 내용',
+    _ => '여기에는 없는 내용',
   };
 
   String get _advice => switch (phone) {

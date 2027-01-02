@@ -14,7 +14,7 @@ import 'package:get/get.dart';
 
 /// The way into the assistant beside the main tabs, once the assistant is
 /// here: it makes room for itself and pops in.
-class AssistantEntrySlot extends StatelessWidget {
+class AssistantEntrySlot extends StatefulWidget {
   const AssistantEntrySlot({
     super.key,
     required this.visit,
@@ -28,12 +28,23 @@ class AssistantEntrySlot extends StatelessWidget {
   final double extent;
 
   @override
+  State<AssistantEntrySlot> createState() => _AssistantEntrySlotState();
+}
+
+class _AssistantEntrySlotState extends State<AssistantEntrySlot> {
+  /// Whether the slot has been without its button. The one that comes then
+  /// pops up; one that is there from the start, as where the tabs of another
+  /// place give way to these, is simply there.
+  bool _wasEmpty = false;
+
+  @override
   Widget build(BuildContext context) {
     final service = AssistantService.current;
     if (service == null) return const SizedBox.shrink();
-    final horizontal = axis == Axis.horizontal;
+    final horizontal = widget.axis == Axis.horizontal;
     return Obx(() {
       final shown = service.available.value;
+      if (!shown) _wasEmpty = true;
       final calling = shown && !service.introduced.value;
       return AppAnimatedSize(
         duration: const Duration(milliseconds: 420),
@@ -46,9 +57,11 @@ class AssistantEntrySlot extends StatelessWidget {
                     ? const EdgeInsets.only(left: MainTabBar.gap)
                     : const EdgeInsets.only(top: MainTabBar.gap),
                 child: AssistantEntryButton(
-                  extent: extent,
+                  extent: widget.extent,
                   calling: calling,
-                  onPressed: () => unawaited(service.open(visit: visit())),
+                  pops: _wasEmpty,
+                  onPressed: () =>
+                      unawaited(service.open(visit: widget.visit())),
                 ),
               ),
       );
@@ -62,10 +75,14 @@ class AssistantEntryButton extends StatefulWidget {
     super.key,
     required this.onPressed,
     this.calling = false,
+    this.pops = true,
     this.extent = MainTabBar.extent,
   });
 
   final VoidCallback onPressed;
+
+  /// Pops up as it comes, rather than being there at once.
+  final bool pops;
 
   /// As high as the tab bar it sits beside.
   final double extent;
@@ -110,7 +127,7 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (AssistantMotion.reduced(context)) {
+    if (!widget.pops || AssistantMotion.reduced(context)) {
       _pop.value = 1;
     } else {
       _pop.forward();
@@ -175,10 +192,10 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
                   FadeTransition(
                     opacity: _opacity,
                     child: TickerMode(
-                      enabled: _moving || widget.calling,
+                      enabled: _moving,
                       child: AssistantFace(
                         size: extent * .74,
-                        halo: widget.calling,
+                        halo: widget.calling && _moving,
                       ),
                     ),
                   ),
@@ -232,7 +249,9 @@ class AssistantCoachSlot extends StatelessWidget {
   }
 }
 
-/// A dark bubble pointing down at the assistant's button, bobbing gently.
+/// A dark bubble pointing down at the assistant's button. It bobs a few times
+/// and then rests: it may be there for days, and every frame of it has the
+/// whole screen drawn anew.
 class AssistantCoach extends StatefulWidget {
   const AssistantCoach({
     super.key,
@@ -255,17 +274,21 @@ class _AssistantCoachState extends State<AssistantCoach>
   );
   Timer? _start;
 
+  static const _bobs = 3;
+  bool _bobbed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _start?.cancel();
     if (AssistantMotion.reduced(context)) {
+      _start?.cancel();
       _bob.stop();
       return;
     }
-    if (_bob.isAnimating) return;
+    if (_bob.isAnimating || _bobbed) return;
+    _bobbed = true;
     _start = Timer(const Duration(milliseconds: 2200), () {
-      if (mounted) _bob.repeat(reverse: true);
+      if (mounted) _bob.repeat(reverse: true, count: _bobs * 2);
     });
   }
 

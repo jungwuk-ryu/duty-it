@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 class NoSearchItemIndicator extends StatelessWidget {
   final String text;
 
-  const NoSearchItemIndicator({super.key, this.text = '검색 결과가 존재하지 않습니다.'});
+  const NoSearchItemIndicator({super.key, this.text = '검색 결과 없음'});
 
   @override
   Widget build(BuildContext context) {

@@ -34,13 +34,13 @@ class JobDetailPlace extends StatelessWidget {
     return JobDetailSection(
       part: JobDetailPart.place,
       headline: distance != null
-          ? '내 위치에서 ${JobDistance.label(distance)} 거리예요'
+          ? '내 위치에서 ${JobDistance.label(distance)}'
           : station?.distance != null
-          ? '${station!.name}에서 ${station.distance} 거리예요'
-          : '$region에 있어요',
+          ? '${station!.name}에서 ${station.distance}'
+          : region,
       spoken: distance == null
           ? null
-          : '내 위치에서 ${JobDistance.spoken(distance)} 거리예요',
+          : '내 위치에서 ${JobDistance.spoken(distance)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
@@ -88,7 +88,7 @@ class JobDetailPlaces extends StatelessWidget {
   @override
   Widget build(BuildContext context) => JobDetailSection(
     part: JobDetailPart.place,
-    headline: '근무 지역이 여러 곳이에요',
+    headline: '근무 지역 여러 곳',
     child: Wrap(
       spacing: 6,
       runSpacing: 6,

@@ -128,8 +128,8 @@ void main() {
         tester.widgetList<FriendRow>(rows).map((it) => it.name),
         containsAllInOrder(['최유나', '박지우', '김서연', '정하지 않기']),
       );
-      expect(findText('9일 같은 데이라 비슷한 시간에 일어나요'), findsOneWidget);
-      expect(findText('9일 07:00까지 나이트라 깨 있어요'), findsOneWidget);
+      expect(findText('9일 같은 데이, 비슷한 기상 시각'), findsOneWidget);
+      expect(findText('9일 07:00까지 나이트 근무'), findsOneWidget);
       expect(isChosen(tester, '정하지 않기'), isTrue);
       expect(button(tester).enabled, isFalse);
 
@@ -210,7 +210,7 @@ void main() {
 
     testWidgets('has to be a friend or of the ward', (tester) async {
       await _open(tester, WakeHelperSheet.show, names: const []);
-      expect(findText('부탁할 사람이 아직 없어요'), findsOneWidget);
+      expect(findText('부탁할 사람 없음'), findsOneWidget);
       expect(find.text('친구 추가하기'), findsOneWidget);
       await closeFriends(tester);
     });
@@ -230,11 +230,8 @@ void main() {
         WakeMissionSheet.show,
         before: sameDuties,
       );
-      expect(
-        findText('9일 데이는 김서연 · 최유나님과 같아요.\n일어났는지만 서로 보여요'),
-        findsOneWidget,
-      );
-      expect(findText('10분 동안 답이 없으면 전화를 부탁해요'), findsOneWidget);
+      expect(findText('9일 데이는 김서연 · 최유나님과 같아요.\n일어났는지만 서로 공개'), findsOneWidget);
+      expect(findText('10분 동안 답이 없으면 전화 부탁'), findsOneWidget);
       await _tap(tester, row('깨워 줄 사람'));
       await _tap(
         tester,
@@ -244,15 +241,15 @@ void main() {
         ),
       );
       await _tap(tester, find.text('부탁 보내기'));
-      expect(findText('박지우님이 부탁을 받으면 켜져요'), findsOneWidget);
+      expect(findText('박지우님 수락 대기 중'), findsOneWidget);
       space.server.wake!.ask(space.me, _person(space, '박지우'), isAccepted: true);
       await space.duty.help.refresh();
       await tester.pumpAndSettle();
-      expect(findText('박지우님이 깨워 주기로 했어요'), findsOneWidget);
+      expect(findText('박지우님이 깨워 주기로 함'), findsOneWidget);
 
       await _tap(tester, row('같이 일어나기'));
       expect(space.duty.store.wake.value.wakesTogether, isFalse);
-      expect(findText('같은 근무끼리 일어났는지만 보여요'), findsOneWidget);
+      expect(findText('같은 근무끼리 일어났는지만 공개'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -287,7 +284,7 @@ void main() {
         tester.getTopLeft(link).dy,
         greaterThan(tester.getTopLeft(find.text('폰이 꺼져 있을 때')).dy),
       );
-      expect(findText('박지우님이 깨워 주기로 했어요'), findsOneWidget);
+      expect(findText('박지우님이 깨워 주기로 함'), findsOneWidget);
       await _tap(tester, link);
       expect(find.byType(WakeHelperSheet), findsOneWidget);
       Navigator.of(tester.element(find.byType(WakeHelperSheet))).pop();
@@ -441,7 +438,7 @@ void main() {
       space.server.wake!.ask(_person(space, '김서연'), _person(space, '박지우'));
       await _tap(tester, find.text('깨워 줄게요').last);
       expect(findText('이미 없어진 부탁이에요'), findsOneWidget);
-      expect(findText('깨워 달라는 부탁이 없어요'), findsOneWidget);
+      expect(findText('깨워 달라는 부탁 없음'), findsOneWidget);
       await closeFriends(tester);
     });
 

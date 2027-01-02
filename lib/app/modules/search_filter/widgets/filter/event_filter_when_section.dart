@@ -17,7 +17,7 @@ class EventFilterWhenSection extends GetView<SearchFilterViewController> {
     final months = controller.months;
     return FilterSection(
       title: '행사 기간',
-      note: period.isAnyDay ? '고르지 않으면 모두 볼게요' : '행사 날짜가 따로 없는 서포터즈·공모전 등은 빠져요',
+      note: period.isAnyDay ? '고르지 않으면 모두' : '날짜가 없는 서포터즈 · 공모전 등은 제외',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,

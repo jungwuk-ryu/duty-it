@@ -36,7 +36,7 @@ class NearbyEmptyIndicator extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             radius == null
-                ? '위치를 확인한 공고가 없어요'
+                ? '위치를 확인한 공고 없음'
                 : '${radius}km 안에 ${narrowed ? '조건에 맞는 ' : ''}공고가 없어요',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -48,9 +48,7 @@ class NearbyEmptyIndicator extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            radius == null
-                ? '근무지 주소를 확인한 공고만 거리로 찾을 수 있어요.'
-                : '거리를 넓히면 더 많은 공고를 볼 수 있어요.',
+            radius == null ? '근무지 주소가 확인된 공고만 표시' : '거리를 넓혀 보세요.',
             textAlign: TextAlign.center,
             style: TextStyle(color: colors.muted, fontSize: 14, height: 1.5),
           ),

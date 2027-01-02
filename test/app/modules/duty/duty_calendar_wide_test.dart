@@ -1,4 +1,6 @@
 import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/decor/decor_paper.dart';
+import 'package:duty_it/app/core/decor/decor_tape.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
@@ -322,6 +324,42 @@ void main() {
         expect(item.right, lessThanOrEqualTo(cell.right), reason: '$size');
         expect(date.right, lessThan(cell.center.dx), reason: '$size');
       }
+      await tester.pumpWidget(const SizedBox());
+    }
+    await close(tester);
+  });
+
+  testWidgets('keeps the weeks of a decorated month legible in a low window', (
+    tester,
+  ) async {
+    // Six weeks, with two notes and a scene, on a phone that is unfolded.
+    final duty = await DutySpaceFixture.open(
+      now: '2027-01-02 12:00',
+      first: '2027-01-01',
+      ids: _month,
+    );
+    duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
+    duty.decorBook
+      ..setPaper(PixelScene.snow)
+      ..setTitle(DateTime(2027), const MonthTitle('새해'));
+    for (final day in ['2027-01-07', '2027-01-20']) {
+      duty.decorBook.putTape(
+        dutyDate(day),
+        const DecorTape(patternCode: 'stripe', days: 2, text: '메모'),
+      );
+    }
+    for (final size in const [Size(951, 669), Size(700, 620), _landscape]) {
+      await pump(tester, size: size);
+      final metrics = grid(tester).metrics;
+      expect(metrics.weekHeight, greaterThanOrEqualTo(52), reason: '$size');
+      // What is under the weeks is not pushed out of the paper either.
+      final calendar = tester.getRect(find.byType(DutyCalendar));
+      expect(
+        tester.getRect(find.byType(DutyMonthGrid).first).bottom,
+        lessThan(calendar.bottom - 100),
+        reason: '$size',
+      );
+      expect(tester.takeException(), isNull, reason: '$size');
       await tester.pumpWidget(const SizedBox());
     }
     await close(tester);

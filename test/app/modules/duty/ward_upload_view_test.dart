@@ -186,26 +186,26 @@ void main() {
 
   testWidgets('puts in what a photo says of everybody', (tester) async {
     final controller = await open(tester, table: titled, found: _names);
-    expect(findText('근무표를 한 장 찍어요'), findsOneWidget);
+    expect(findText('근무표 한 장 찍기'), findsOneWidget);
     expect(find.text('사진 찍기'), findsNothing);
-    expect(findTextContaining('이 기기 안에서만 읽고 바로 잊어요'), findsOneWidget);
+    expect(findTextContaining('이 기기 안에서만 읽어요'), findsOneWidget);
 
     await tester.tap(find.text('사진 고르기'));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(picker.most, 1);
     expect(find.text('근무표 읽는 중'), findsOneWidget);
-    expect(find.text('이름과 날짜 칸을 맞추고 있어요'), findsOneWidget);
+    expect(find.text('이름과 날짜 칸 맞추는 중'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('12줄 · 31일을 읽고 있어요'), findsOneWidget);
+    expect(find.text('12줄 · 31일 읽는 중'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     // Whose the rows are.
     expect(picker.forgot, isTrue);
     expect(captures.opened.single.debugDisposed, isTrue);
-    expect(findText('12명을 찾았어요'), findsOneWidget);
+    expect(findText('찾은 사람 12명'), findsOneWidget);
     expect(find.bySemanticsLabel('내 줄'), findsOneWidget);
     await tap(tester, button('12명으로 계속하기'));
 
@@ -227,7 +227,10 @@ void main() {
     expect(controller.step.value, UploadStep.check);
     await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
-    expect(space.takeTold(), [startsWith('PUT /v1/ward/rosters/2027-01 {')]);
+    final me = space.numberOf(WardSpace.myName);
+    expect(space.takeTold(), [
+      startsWith('PUT /v1/ward/rosters/2027-01?me=$me {'),
+    ]);
     expect(visit.uploaded, _january);
     expect(visit.left, isNull);
 
@@ -270,7 +273,7 @@ void main() {
       expect(tester.widget<TextField>(field(4)).focusNode!.hasFocus, isTrue);
       FocusManager.instance.primaryFocus!.unfocus();
       await tester.pumpAndSettle();
-      expect(findText('이름이 빈 9줄은 빼고 올려요.'), findsOneWidget);
+      expect(findText('이름이 빈 9줄은 제외'), findsOneWidget);
 
       await tap(tester, button('3명으로 계속하기'));
       expect(find.byType(RosterName), findsNWidgets(3));
@@ -340,7 +343,7 @@ void main() {
     testWidgets('of the ward that are missing are said', (tester) async {
       await open(tester, table: titled, found: ['김하란', ..._names.skip(1)]);
       await read(tester);
-      expect(findTextContaining('‘김하린’ 이름이 안 보여요'), findsOneWidget);
+      expect(findTextContaining('‘김하린’ 이름이 없어요'), findsOneWidget);
       expect(find.bySemanticsLabel('내 줄'), findsNothing);
       await tester.enterText(field(1), '김하린');
       await tester.pumpAndSettle();
@@ -424,7 +427,7 @@ void main() {
         found: _names,
         before: (space) async {
           space.wards.upload(space.ward, space.me, '2027-01', {'김하린': 'O O'});
-          await space.keeper.refresh();
+          await space.service.wards.refresh();
         },
       );
       await read(tester);
@@ -448,13 +451,13 @@ void main() {
       await tap(tester, button('12명으로 계속하기'));
       await tapCell(tester, 1, 2);
       expect(findText('김하린님 1월 2일 (토)'), findsOneWidget);
-      expect(findText('이렇게 읽었어요'), findsOneWidget);
+      expect(findText('읽은 결과'), findsOneWidget);
       await tap(tester, choice('나이트'));
-      expect(findText('직접 골랐어요'), findsOneWidget);
+      expect(findText('직접 고름'), findsOneWidget);
       // Another tap puts the card away.
       await tapCell(tester, 1, 2);
       expect(findText('김하린님 1월 2일 (토)'), findsNothing);
-      expect(findText('확인할 칸 2개는 비워 두고 올려요.'), findsOneWidget);
+      expect(findText('확인할 칸 2개는 비워 둠'), findsOneWidget);
 
       await tap(tester, button('1월 근무표 올리기'));
       expect(dutiesOf('김하린'), rows[0].replaceRange(1, 2, 'N'));
@@ -466,7 +469,7 @@ void main() {
       await open(tester, table: cut, found: _names);
       await read(tester);
       await tap(tester, button('12명으로 계속하기'));
-      expect(findTextContaining('사진에 안 나온 30–31일은 비워 둬요'), findsOneWidget);
+      expect(findTextContaining('사진에 안 나온 30–31일은 비워 둠'), findsOneWidget);
       await tap(tester, button('1월 근무표 올리기'));
       expect(dutiesOf('김하린'), '${rows[0].substring(0, 29)}..');
       await closeFriends(tester);
@@ -518,9 +521,9 @@ void main() {
     await goBack(tester);
     expect(find.widgetWithText(TextField, '박지수A'), findsOneWidget);
     await goBack(tester);
-    expect(find.text('읽어 둔 근무표가 있어요'), findsOneWidget);
-    expect(findText('1월 · 12줄 · 이어서 확인해요'), findsOneWidget);
-    await tap(tester, find.text('읽어 둔 근무표가 있어요'));
+    expect(find.text('읽어 둔 근무표'), findsOneWidget);
+    expect(findText('1월 · 12줄 · 이어서 확인'), findsOneWidget);
+    await tap(tester, find.text('읽어 둔 근무표'));
     expect(find.widgetWithText(TextField, '박지수A'), findsOneWidget);
     await goBack(tester);
     await goBack(tester);
@@ -542,7 +545,7 @@ void main() {
     );
     Get.to<void>(() => const WardUploadView());
     await tester.pumpAndSettle();
-    expect(findText('12명을 찾았어요'), findsOneWidget);
+    expect(findText('찾은 사람 12명'), findsOneWidget);
     await tap(tester, button('12명으로 계속하기'));
     expect(findText('최서진님 1월 9일 (토)'), findsOneWidget);
     await tap(tester, button('1월 근무표 올리기'));
@@ -565,7 +568,7 @@ void main() {
   testWidgets('stays where it is without a photo', (tester) async {
     await open(tester, table: titled, picks: [0, 1]);
     await read(tester);
-    expect(findText('근무표를 한 장 찍어요'), findsOneWidget);
+    expect(findText('근무표 한 장 찍기'), findsOneWidget);
     captures.readings = [];
     await read(tester);
     expect(findTextContaining('사진을 열지 못했어요'), findsOneWidget);

@@ -12,14 +12,14 @@ import 'package:http/http.dart' as http;
 /// The addresses that lead to me on the web, as a code on the screen or as a
 /// link to send.
 ///
-/// None is sent before the website has a page for it: a link that leads nowhere
-/// is worse than none.
+/// None is sent before its page on the website was seen once: a link that leads
+/// nowhere is worse than none.
 class FriendLinks {
   FriendLinks({
     required this._api,
     required this._box,
     required this._now,
-    Future<bool> Function(String url)? isThere,
+    Future<bool?> Function(String url)? isThere,
   }) : _isThere = isThere ?? _answers;
 
   static const _pagesKey = 'webPages';
@@ -27,20 +27,18 @@ class FriendLinks {
   final FriendApi _api;
   final LocalBox _box;
   final DateTime Function() _now;
-  final Future<bool> Function(String url) _isThere;
+  final Future<bool?> Function(String url) _isThere;
 
-  /// The website knows what to do with those who come to be friends.
-  final isOpen = false.obs;
+  /// The website knows what to do with those who come to be friends. Should it
+  /// say otherwise, they are sent a message, which needs no page.
+  final isOpen = true.obs;
 
   /// The code for others to scan, as long as it makes friends at once. Within
-  /// Duit it can be scanned before there is a page.
+  /// Duit it can be scanned without a page.
   final code = Rxn<FriendLink>();
 
   /// Where my roster can be seen without the app. Null until it was asked for.
   final duty = Rxn<DutyLink>();
-
-  /// Takes up what an earlier run of the app found out.
-  void recall() => isOpen.value = _pages.contains('f');
 
   /// Goes up with each account. What was asked for in the time of another is
   /// not for this one.
@@ -64,22 +62,26 @@ class FriendLinks {
     if (page == null) return false;
     final known = _pages;
     if (known.contains(page)) return true;
-    if (!await _isThere(url)) return false;
-    unawaited(
-      _box.write(_pagesKey, [...known, page]).catchError((Object _) {}),
-    );
-    if (page == 'f') isOpen.value = true;
-    return true;
+    final isThere = await _isThere(url);
+    if (isThere == null) return false;
+    if (page == 'f') isOpen.value = isThere;
+    if (isThere) {
+      unawaited(
+        _box.write(_pagesKey, [...known, page]).catchError((Object _) {}),
+      );
+    }
+    return isThere;
   }
 
-  static Future<bool> _answers(String url) async {
+  /// Null where nothing answers, which says nothing about the page.
+  static Future<bool?> _answers(String url) async {
     try {
       final answer = await http
           .get(Uri.parse(url))
           .timeout(const Duration(seconds: 8));
       return answer.statusCode == HttpStatus.ok;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
@@ -111,7 +113,7 @@ class FriendLinks {
     if (account != _accounts) return;
     if (result is RequestSuccess<FriendLink>) {
       code.value = result.data;
-      if (!isOpen.value) unawaited(leads(result.data.url));
+      unawaited(leads(result.data.url));
     } else if (before != null && !before.instantUntil.isAfter(_today)) {
       code.value = null;
     }

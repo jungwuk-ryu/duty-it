@@ -341,12 +341,12 @@ struct DuitScheduleFace: Hashable, Sendable {
 
   /// Nothing has come from the app yet.
   static let unopened = DuitScheduleFace(
-    lead: .notice(title: "앱을 한 번 열면 일정이 보여요", text: "북마크한 행사와 공고의 날짜를 세어 드려요"),
+    lead: .notice(title: "앱을 한 번 열면 일정 표시", text: "북마크한 행사와 공고의 날짜"),
     header: "내 일정", note: "", rows: [], link: homeLink)
 
   /// The phone has not been unlocked since it started.
   static let sealed = DuitScheduleFace(
-    lead: .notice(title: "잠금을 풀면 일정이 보여요", text: ""),
+    lead: .notice(title: "잠금을 풀면 일정 표시", text: ""),
     header: "내 일정", note: "", rows: [], link: homeLink)
 
   static let maxRows = 3
@@ -381,17 +381,17 @@ struct DuitScheduleFace: Hashable, Sendable {
     }
     let hasPast = file.hasPast || !file.items.isEmpty
     if hasPast {
-      let pick = week.isEmpty ? "새 행사와 공고를 북마크해 보세요" : "\(shortHeading)에서 많이 본 것을 골라 봤어요"
+      let pick = week.isEmpty ? "새 행사와 공고를 북마크해 보세요" : "\(shortHeading)에서 많이 본 것"
       return DuitScheduleFace(
-        lead: .notice(title: "지난 일정만 남았어요", text: pick),
+        lead: .notice(title: "다가오는 일정 없음", text: pick),
         header: "내 일정", eventHeader: heading, note: "",
         rows: eventRows(maxRows - 1, kind: shortHeading), link: everythingLink)
     }
     if week.isEmpty {
       return DuitScheduleFace(
         lead: .notice(
-          title: "북마크한 일정이 여기에 보여요",
-          text: file.isSignedIn ? "행사와 공고의 날짜를 세어 드려요" : "로그인하고 행사와 공고를 북마크해 보세요"),
+          title: "북마크한 일정 없음",
+          text: file.isSignedIn ? "행사와 공고의 날짜" : "로그인하고 행사와 공고를 북마크해 보세요"),
         header: "내 일정", note: "", rows: [], link: homeLink)
     }
     return DuitScheduleFace(

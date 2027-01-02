@@ -167,7 +167,7 @@ class _NewPasswordState extends State<NewPassword> {
       return SecretMessage(problem, tone: SecretTone.bad);
     }
     if (first.isEmpty && widget.isThere) {
-      return const SecretMessage('일지는 잠긴 그대로 두고 자물쇠만 바꿔요');
+      return const SecretMessage('일지는 그대로, 비밀번호만 변경');
     }
     if (!look.isEnough) {
       return SecretMessage(
@@ -179,7 +179,7 @@ class _NewPasswordState extends State<NewPassword> {
     }
     if (_suggested != null) {
       return SecretMessage(
-        '다른 기기에서도 이대로 넣어요',
+        '다른 기기에서도 똑같이 입력',
         tone: SecretTone.good,
         link: '다른 걸로',
         onLink: _isBusy ? null : _suggest,
@@ -249,7 +249,7 @@ class _NewPasswordState extends State<NewPassword> {
                 isShown: _isShown,
                 enabled: !_isBusy,
                 autofillHint: AutofillHints.newPassword,
-                hint: '똑같이 적어요',
+                hint: '한 번 더',
                 onSubmitted: () => unawaited(_goOn()),
                 suffix: isSame
                     ? SizedBox.square(
@@ -258,7 +258,7 @@ class _NewPasswordState extends State<NewPassword> {
                           Icons.check_rounded,
                           size: 20,
                           color: context.colors.positive,
-                          semanticLabel: '똑같아요',
+                          semanticLabel: '같음',
                         ),
                       )
                     : null,

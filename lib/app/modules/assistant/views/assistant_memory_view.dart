@@ -238,10 +238,7 @@ class _Intro extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 310),
             child: Text(
-              AppUtils.keepWords(
-                '대화에서 알려 주신 내용을 기억해 다음 답에 써요. 나만 볼 수 있고, '
-                '언제든 고치거나 지울 수 있어요.',
-              ),
+              AppUtils.keepWords('대화에서 알게 된 내용. 나만 볼 수 있고 언제든 고치거나 지울 수 있어요.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -411,8 +408,7 @@ class _QuotaCard extends StatelessWidget {
                 // Not to how many: there are fewer on the day of joining.
                 Text(
                   AppUtils.keepWords(
-                    '${quota.exhausted ? '오늘 질문을 모두 썼어요. ' : ''}'
-                    '$refill 다시 채워져요.',
+                    '${quota.exhausted ? '오늘 질문 모두 사용 · ' : ''}$refill 초기화',
                   ),
                   style: TextStyle(
                     fontSize: 12,
@@ -457,9 +453,7 @@ class _UseCard extends StatelessWidget {
               SettingsToggleTile(
                 icon: Icons.psychology_outlined,
                 title: '기억 사용',
-                subtitle: on
-                    ? '대화에서 알게 된 내용을 기억해 답에 써요'
-                    : '새로 기억하지 않고, 있는 기억도 답에 쓰지 않아요',
+                subtitle: on ? '대화에서 알게 된 내용을 답에 활용' : '기억하지 않고, 있는 기억도 쓰지 않음',
                 checked: on,
                 enabled: ready,
                 onToggle: () => memory.setEnabled(!memory.enabled.value),
@@ -470,8 +464,8 @@ class _UseCard extends StatelessWidget {
                   icon: Icons.calendar_month_outlined,
                   title: '근무표 읽기',
                   subtitle: readsDuties
-                      ? '내 근무 종류와 시간만 읽어요. 친구 근무와 일지, 급여는 보내지 않아요'
-                      : '근무에 대해 물으면, 읽어도 되는지 먼저 물어봐요',
+                      ? '내 근무 종류와 시간만. 친구 근무 · 일지 · 급여는 제외'
+                      : '근무를 물으면 먼저 허락받기',
                   checked: readsDuties,
                   onToggle: () => onDutyAccess(!readsDuties),
                 ),
@@ -485,9 +479,8 @@ class _UseCard extends StatelessWidget {
                 tone: 'warning',
                 icon: Icons.pause_circle_outline_rounded,
                 text: kept
-                    ? '지금은 기억을 답에 쓰지 않아요. 다시 켜면 아래 기억을 그대로 써요.'
-                    : '지금은 새로 기억하지 않아요. 다시 켜면 대화에서 알려 주신 내용을 '
-                          '기억해요.',
+                    ? '기억 꺼짐. 다시 켜면 아래 기억을 그대로 사용'
+                    : '기억 꺼짐. 다시 켜면 대화에서 알게 된 내용을 기억',
               ),
             ),
           ),
@@ -521,7 +514,7 @@ class _ForgetTile extends StatelessWidget {
   Widget build(BuildContext context) => SettingsTile(
     icon: Icons.delete_outline_rounded,
     title: '대화 지우기',
-    subtitle: '기억과 설정은 그대로 남아요',
+    subtitle: '기억과 설정은 그대로',
     enabled: !isBusy,
     onTap: onTap,
     trailing: isBusy
@@ -614,11 +607,7 @@ class _PrivacyNote extends StatelessWidget {
       child: Column(
         spacing: 12,
         children: [
-          note(
-            Icons.lock_outline_rounded,
-            '기억은 내 계정에만 저장돼요. 다른 사람은 볼 수 없고, 콩이도 다른 '
-            '사용자의 기억에는 접근할 수 없어요.',
-          ),
+          note(Icons.lock_outline_rounded, '기억은 내 계정에만 저장되고, 다른 사람은 볼 수 없어요.'),
           note(
             Icons.shield_outlined,
             '질문은 듀잇 서버를 거쳐 외부 AI 회사로 가고, 거기서 답을 만들어요. '
@@ -1154,6 +1143,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: TextField(
+                        cursorOpacityAnimates: false,
                         controller: _text,
                         focusNode: _focus,
                         autofocus: true,
@@ -1302,7 +1292,7 @@ class _EmptyCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '아직 기억한 게 없어요',
+              '아직 기억한 것 없음',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
@@ -1312,7 +1302,7 @@ class _EmptyCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              AppUtils.keepWords('대화하면서 알려 주신 내용을 여기에 모아 둘게요.'),
+              AppUtils.keepWords('대화에서 알게 된 내용이 모이는 곳'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -1407,7 +1397,7 @@ class _LoadingCardState extends State<_LoadingCard>
       ),
     );
     return Semantics(
-      label: '기억을 불러오고 있어요',
+      label: '기억 불러오는 중',
       child: ExcludeSemantics(
         child: FadeTransition(
           opacity: _pulse,

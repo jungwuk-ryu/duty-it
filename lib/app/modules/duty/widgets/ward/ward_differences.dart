@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:flutter/material.dart';
@@ -24,8 +25,8 @@ class WardDifferencesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DutyCard(
-    title: '근무표와 다른 날이 ${days.length}일 있어요',
-    note: '${DutyWords.datesList(days)}은 내 달력에 적힌 그대로 뒀어요.',
+    title: '근무표와 다른 날 ${days.length}일',
+    note: '${DutyWords.datesList(days)} · 내 달력 그대로',
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: DutyCardButton(
@@ -40,11 +41,18 @@ class WardDifferencesCard extends StatelessWidget {
 /// The days on which the two differ, one under the other, to take over what
 /// the roster says or to leave them alone.
 class WardDifferencesSheet extends StatefulWidget {
-  const WardDifferencesSheet({super.key, required this.days});
+  const WardDifferencesSheet(this.keeper, {super.key, required this.days});
 
-  static Future<void> show(BuildContext context, List<DateTime> days) =>
-      ConditionSheet.show(context, (_) => WardDifferencesSheet(days: days));
+  /// To the roster of the ward that is looked at.
+  static Future<void> show(BuildContext context, List<DateTime> days) {
+    final keeper = Get.find<FriendService>().ward;
+    return ConditionSheet.show(
+      context,
+      (_) => WardDifferencesSheet(keeper, days: days),
+    );
+  }
 
+  final WardKeeper keeper;
   final List<DateTime> days;
 
   @override
@@ -52,7 +60,7 @@ class WardDifferencesSheet extends StatefulWidget {
 }
 
 class _WardDifferencesSheetState extends State<WardDifferencesSheet> {
-  final _keeper = Get.find<FriendService>().ward;
+  WardKeeper get _keeper => widget.keeper;
   final _store = Get.find<DutyStore>();
   late final _picked = {...widget.days};
 
@@ -91,7 +99,7 @@ class _WardDifferencesSheetState extends State<WardDifferencesSheet> {
     ];
     return ConditionSheet(
       title: '근무표와 다른 날',
-      note: '왼쪽이 내 달력, 오른쪽이 병동 근무표예요',
+      note: '왼쪽은 내 달력, 오른쪽은 병동 근무표',
       canApply: picked.isNotEmpty,
       applyLabel: picked.isEmpty
           ? '바꿀 날을 골라 주세요'

@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
+import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -146,38 +147,101 @@ class RowCheck extends StatelessWidget {
 
 /// A heading between the rows of a sheet, with how many there are under it.
 class RowsHeading extends StatelessWidget {
-  const RowsHeading(this.title, {super.key, this.count});
+  const RowsHeading(
+    this.title, {
+    super.key,
+    this.count,
+    this.isAllPicked = false,
+    this.onPickAll,
+  });
 
   final String title;
   final int? count;
+  final bool isAllPicked;
+
+  /// Picks everybody under it, or lets go of them when [isAllPicked]. Null
+  /// where nobody is picked or a few taps do it.
+  final VoidCallback? onPickAll;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 2),
-      child: Semantics(
-        header: true,
-        child: Text.rich(
-          TextSpan(
-            text: title,
-            children: [
-              if (count case final count?)
-                TextSpan(
-                  text: ' $count',
-                  semanticsLabel: ' $count명',
-                  style: TextStyle(color: colors.accent),
-                ),
-            ],
-          ),
-          style: TextStyle(
-            color: colors.secondaryText,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            height: 1.5,
-          ),
+    final heading = Semantics(
+      header: true,
+      child: Text.rich(
+        TextSpan(
+          text: title,
+          children: [
+            if (count case final count?)
+              TextSpan(
+                text: ' $count',
+                semanticsLabel: ' $count명',
+                style: TextStyle(color: colors.accent),
+              ),
+          ],
+        ),
+        style: TextStyle(
+          color: colors.secondaryText,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          height: 1.5,
         ),
       ),
+    );
+    final onPickAll = this.onPickAll;
+    return Padding(
+      padding: EdgeInsets.only(top: onPickAll == null ? 14 : 6, bottom: 2),
+      child: onPickAll == null
+          ? heading
+          : Row(
+              children: [
+                Expanded(child: heading),
+                PickAllButton(
+                  isAllPicked: isAllPicked,
+                  of: title,
+                  onTap: onPickAll,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Picks everybody there is, or lets go of them when [isAllPicked].
+class PickAllButton extends StatelessWidget {
+  const PickAllButton({
+    super.key,
+    required this.isAllPicked,
+    required this.onTap,
+    this.of,
+  });
+
+  final bool isAllPicked;
+  final VoidCallback onTap;
+
+  /// Whom it is about, for a screen reader.
+  final String? of;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = isAllPicked ? '모두 빼기' : '모두 고르기';
+    return TextButton(
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      style: TextButton.styleFrom(
+        foregroundColor: context.colors.text,
+        minimumSize: const Size(48, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        textStyle: const TextStyle(
+          // A button's own style replaces the theme's font.
+          fontFamily: FontFamily.pretendard,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      child: Text(label, semanticsLabel: [?of, label].join(' ')),
     );
   }
 }
