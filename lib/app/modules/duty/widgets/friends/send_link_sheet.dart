@@ -24,7 +24,7 @@ import 'package:get/get.dart';
 /// Sends something to friends who are not here: a link that makes friends of
 /// those who have the app, or one that shows the days off to anybody else.
 ///
-/// While the website has no page for either, it is a message instead, which
+/// Should the website have no page for it, it is a message instead, which
 /// whoever gets it puts into the app.
 class SendLinkSheet extends StatefulWidget {
   const SendLinkSheet({super.key, required this.onBack});
@@ -43,7 +43,10 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
 
   /// Whether a link leads anywhere.
   bool get _hasPages => _service.links.isOpen.value;
-  bool _showsDuties = true;
+  bool _asksForDuties = true;
+
+  /// The days off alone need a page to be seen on.
+  bool get _showsDuties => _asksForDuties || !_hasPages;
   bool _isForMany = false;
   bool _isBusy = false;
 
@@ -87,13 +90,17 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
     setState(() => _isBusy = true);
     if (_ready == null) {
       final links = _service.links;
-      final result = _hasPages
+      final asLink = _hasPages;
+      final result = asLink
           ? await links.create(_kind)
           : await links.createForApp(_kind);
       if (result is RequestSuccess<FriendLink>) _ready = result.data;
       if (result is RequestFail) {
         AppUtils.showSnackBar(
-          result.serverFail?.message ?? '초대를 만들지 못했어요. 잠시 뒤 다시 해 주세요',
+          result.serverFail?.message ??
+              (asLink && !_hasPages
+                  ? '지금은 링크가 열리지 않아요. 메시지로 보내 주세요'
+                  : '초대를 만들지 못했어요. 잠시 뒤 다시 해 주세요'),
         );
       }
     }
@@ -153,7 +160,7 @@ class _SendLinkSheetState extends State<SendLinkSheet> {
             ],
             selected: _showsDuties,
             onSelected: (showsDuties) =>
-                _choose(() => _showsDuties = showsDuties),
+                _choose(() => _asksForDuties = showsDuties),
           ),
           const SizedBox(height: 14),
         ],

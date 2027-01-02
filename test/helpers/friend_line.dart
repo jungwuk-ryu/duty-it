@@ -32,8 +32,11 @@ class FriendLine extends GetxService implements ApiClient {
   /// The pages the website has, such as `f`.
   final pages = <String>{};
 
-  Future<bool> isOnWeb(String url) async =>
-      pages.contains(Uri.parse(url).pathSegments.first);
+  /// The website does not answer.
+  bool isWebSilent = false;
+
+  Future<bool?> isOnWeb(String url) async =>
+      isWebSilent ? null : pages.contains(Uri.parse(url).pathSegments.first);
 
   /// The hospitals there are, by name with their address.
   final hospitals = <String, String>{};

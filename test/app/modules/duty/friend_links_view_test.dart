@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/duty_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/received_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/sample_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
+import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,6 +156,28 @@ void main() {
       await closeFriends(tester);
     });
 
+    testWidgets('takes over once a link turns out to lead nowhere', (
+      tester,
+    ) async {
+      final phone = SharingPhone(tester);
+      await FriendSpace.open();
+      await _open(tester, _sendLink);
+      final links = Get.find<FriendService>().links..isOpen.value = true;
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('다른 일 하는 친구'));
+      await _tap(tester, find.text('간호사 친구'));
+      await _tap(tester, find.text('보내기'));
+      expect(findText('지금은 링크가 열리지 않아요. 메시지로 보내 주세요'), findsOneWidget);
+      expect(links.isOpen.value, isFalse);
+      expect(phone.shared, isEmpty);
+      // What it says lies over the button for a while.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('보내기'));
+      expect(phone.shared.single, isNot(contains('https://')));
+      await closeFriends(tester);
+    });
+
     testWidgets('becomes a link as soon as there is one', (tester) async {
       final phone = SharingPhone(tester);
       final space = await FriendSpace.open(pages: _all);
@@ -208,11 +231,16 @@ void main() {
     testWidgets('is a row among those who see my roster', (tester) async {
       final space = await FriendSpace.open(pages: _all);
       await pumpFriends(tester);
-      expect(find.text('링크로 보는 사람'), findsNothing);
-      await space.service.links.leads('https://www.dutyit.net/f/x');
-      await tester.pumpAndSettle();
       await _tap(tester, find.text('링크로 보는 사람'));
       expect(find.byType(DutyLinkSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(DutyLinkSheet))).pop();
+      await tester.pumpAndSettle();
+
+      // Should the website no longer have such pages.
+      space.line.pages.clear();
+      await space.service.links.leads('https://www.dutyit.net/f/x');
+      await tester.pumpAndSettle();
+      expect(find.text('링크로 보는 사람'), findsNothing);
       await closeFriends(tester);
     });
   });

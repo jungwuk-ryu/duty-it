@@ -194,11 +194,9 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('a link is offered once the website has the page', (
-    tester,
-  ) async {
+  testWidgets('a link is offered as well', (tester) async {
     _album(tester);
-    final space = await FriendSpace.open(pages: const {'f', 'd'});
+    await FriendSpace.open(pages: const {'f', 'd'});
     await pumpFriends(tester);
     unawaited(
       ShareRosterSheet.show(tester.element(find.byType(DutyFriendsView))),
@@ -206,10 +204,6 @@ void main() {
     await tester.pumpAndSettle();
     // Whose it is, by the name friends know.
     expect(_inPicture(find.textContaining('나의 ')), findsOneWidget);
-    expect(find.text('링크로 보내기'), findsNothing);
-
-    await space.service.links.leads('https://www.dutyit.net/f/x');
-    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('링크로 보내기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('링크로 보내기'));

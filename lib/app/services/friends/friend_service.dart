@@ -72,7 +72,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   final LocalBox _box;
 
   /// Whether the website has a page at an address, for tests to say.
-  final Future<bool> Function(String url)? _isOnWeb;
+  final Future<bool?> Function(String url)? _isOnWeb;
 
   /// The server has friends, as far as it is known. Nothing of them is on the
   /// screen before.
@@ -198,7 +198,6 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     await _box.initStorage;
     if (isClosed) return;
     _isMissing = _box.read<bool>(_missingKey) ?? false;
-    links.recall();
     _recall();
     await check();
   }
