@@ -189,8 +189,8 @@ class _DutyDoor extends StatelessWidget {
           borderRadius: BorderRadius.circular(_radius),
           border: Border.all(color: const Color(0x33FFFFFF)),
         ),
-        child: DutyFill(
-          kind: type.kind,
+        child: DutyFill.of(
+          type,
           radius: _radius,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 76),
@@ -205,7 +205,7 @@ class _DutyDoor extends StatelessWidget {
                     type.name,
                     maxLines: 1,
                     style: TextStyle(
-                      color: DutyColors.of(context).toneOf(type.kind).ink,
+                      color: DutyColors.of(context).toneFor(type).ink,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       height: 1.4,

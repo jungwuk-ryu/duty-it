@@ -56,6 +56,7 @@ class DutyType {
     this.countsWholeStandby = false,
     this.archived = false,
     this.sortOrder = 0,
+    this.color,
   });
 
   /// Reads what was saved or sent. A field it cannot make sense of is taken as
@@ -75,6 +76,7 @@ class DutyType {
       countsWholeStandby: field<bool>('countsWholeStandby') ?? false,
       archived: field<bool>('archived') ?? false,
       sortOrder: field<int>('sortOrder') ?? 0,
+      color: field<String>('color'),
     );
   }
 
@@ -90,7 +92,8 @@ class DutyType {
       emergencyOff = false,
       countsWholeStandby = false,
       archived = false,
-      sortOrder = 0;
+      sortOrder = 0,
+      color = null;
 
   final String id;
 
@@ -119,6 +122,9 @@ class DutyType {
   /// No longer used, and so left out of lists. Past days keep showing it.
   final bool archived;
   final int sortOrder;
+
+  /// The name of the color somebody gave it. Null for the one of its [kind].
+  final String? color;
 
   static const maxLetterLength = 3;
   static const maxNameLength = 12;
@@ -227,6 +233,10 @@ class DutyType {
   DutyType archive({required bool archived}) =>
       DutyType.fromValue(id, {...toValue(), 'archived': archived});
 
+  /// The same duty in another [color], or in the one of its kind.
+  DutyType wearing(String? color) =>
+      DutyType.fromValue(id, {...toValue(), 'color': color});
+
   Map<String, dynamic> toValue() => {
     'letter': letter,
     'name': name,
@@ -239,6 +249,7 @@ class DutyType {
     'countsWholeStandby': countsWholeStandby,
     'archived': archived,
     'sortOrder': sortOrder,
+    'color': color,
   };
 
   /// Those that belong together next to each other: work by the time of day,

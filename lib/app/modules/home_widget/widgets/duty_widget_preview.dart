@@ -728,7 +728,7 @@ class _Week extends StatelessWidget {
                 ],
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: DutyFill(kind: type.kind, radius: barHeight / 2),
+                  child: DutyFill.of(type, radius: barHeight / 2),
                 ),
               ),
             ),

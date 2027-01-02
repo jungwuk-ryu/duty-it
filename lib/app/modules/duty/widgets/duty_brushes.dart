@@ -74,8 +74,8 @@ class DutyBrush extends StatelessWidget {
                       ),
                     ),
                   )
-                : DutyFill(
-                    kind: type.kind,
+                : DutyFill.of(
+                    type,
                     radius: 12,
                     child: Center(
                       widthFactor: 1,

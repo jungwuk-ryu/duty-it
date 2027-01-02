@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/duty_palette.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
@@ -389,6 +391,75 @@ void main() {
       await tester.tap(find.text('다시 쓰기'));
       await tester.pumpAndSettle();
       expect(duty.store.roster.value.types['sk']!.archived, isFalse);
+    });
+
+    DutyType ownOne(DutySpaceFixture duty) {
+      const type = DutyType(
+        id: 'mine0001',
+        letter: 'M',
+        name: '미드',
+        kind: DutyKind.day,
+        startMinute: 9 * 60,
+        endMinute: 17 * 60,
+      );
+      duty.store
+        ..saveType(type)
+        ..setDuties({
+          dutyDate('2026-12-03'): type.id,
+          dutyDate('2026-12-04'): type.id,
+        });
+      return type;
+    }
+
+    testWidgets('wear the color they are given', (tester) async {
+      final duty = await DutySpaceFixture.open(ids: 'D D');
+      final type = ownOne(duty);
+      await open(
+        tester,
+        (context) => DutyTypeSheet.edit(context, type),
+        size: const Size(390, 1600),
+      );
+      await tester.tap(spoken('^분홍'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('저장하기'));
+      await tester.pumpAndSettle();
+      expect(duty.store.roster.value.types[type.id]!.color, 'pink');
+
+      // And go back to the one of their kind.
+      await open(
+        tester,
+        (context) => DutyTypeSheet.edit(
+          context,
+          duty.store.roster.value.types[type.id]!,
+        ),
+        size: const Size(390, 1600),
+      );
+      await tester.tap(spoken('^기본색'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('저장하기'));
+      await tester.pumpAndSettle();
+      expect(duty.store.roster.value.types[type.id]!.color, isNull);
+    });
+
+    testWidgets('everyone has take all of their kind along', (tester) async {
+      final duty = await DutySpaceFixture.open(ids: 'N N');
+      duty.store.saveType(DutyType.builtInById['N']!.wearing('purple'));
+      late DutyColors colors;
+      await pumpDutyPage(
+        tester,
+        Builder(
+          builder: (context) {
+            colors = DutyColors.of(context);
+            return const SizedBox.expand();
+          },
+        ),
+      );
+      final purple = DutyPalette.toneOf('purple', isDark: false)!;
+      expect(colors.toneOf(DutyKind.night), purple);
+      expect(colors.toneOf(DutyKind.day), DutyColors.light.day);
+      duty.store.saveType(DutyType.builtInById['N']!);
+      await tester.pumpAndSettle();
+      expect(colors.toneOf(DutyKind.night), DutyColors.light.night);
     });
 
     testWidgets('ask about a letter this phone was never told of', (

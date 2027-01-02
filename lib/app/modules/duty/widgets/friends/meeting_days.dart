@@ -261,8 +261,8 @@ class _DayCell extends StatelessWidget {
             width: 26,
             child: mine == null
                 ? null
-                : DutyFill(
-                    kind: mine.kind,
+                : DutyFill.of(
+                    mine,
                     radius: 8,
                     child: Center(
                       child: FittedBox(

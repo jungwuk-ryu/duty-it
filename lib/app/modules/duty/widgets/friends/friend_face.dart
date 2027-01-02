@@ -150,8 +150,8 @@ class FaceWithState extends StatelessWidget {
   Widget _sign(BuildContext context) {
     final type = now.type;
     if (now.state == PersonState.working && type != null) {
-      return DutyFill(
-        kind: type.kind,
+      return DutyFill.of(
+        type,
         radius: _extent / 2,
         child: Center(
           child: FittedBox(

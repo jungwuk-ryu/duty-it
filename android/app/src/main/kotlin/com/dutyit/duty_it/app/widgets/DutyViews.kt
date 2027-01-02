@@ -2,6 +2,7 @@ package com.dutyit.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -9,6 +10,7 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import com.dutyit.app.R
 
 /**
@@ -374,7 +376,7 @@ internal class DutyViews(
     }
 
     private fun bar(duty: DutyDay, cell: DutyCell, room: DutyRoom): RemoteViews = views(
-        when (duty.kind) {
+        if (duty.tone != null) R.layout.widget_duty_bar_own else when (duty.kind) {
             DutyKind.DAY -> R.layout.widget_duty_bar_day
             DutyKind.EVENING -> R.layout.widget_duty_bar_evening
             DutyKind.NIGHT -> R.layout.widget_duty_bar_night
@@ -389,7 +391,20 @@ internal class DutyViews(
         setViewPadding(R.id.fill, side(cell.joinsPrevious), 0, side(cell.joinsNext), 0)
         setTextViewText(R.id.letter, duty.letter)
         setTextViewTextSize(R.id.letter, TypedValue.COMPLEX_UNIT_DIP, room.letter(duty.letter))
+        duty.tone?.let { (topLight, topDark, bottomLight, bottomDark) ->
+            color(R.id.fill, "setColorFilter", between(topLight, bottomLight), between(topDark, bottomDark))
+            color(R.id.letter, "setTextColor", duty.tone[4], duty.tone[5])
+        }
     }
+
+    /** The launcher chooses between the two where it can, like between those of the resources. */
+    private fun RemoteViews.color(id: Int, method: String, light: Int, dark: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return setColorInt(id, method, light, dark)
+        val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        setInt(id, method, if (mode == Configuration.UI_MODE_NIGHT_YES) dark else light)
+    }
+
+    private fun between(top: Int, bottom: Int): Int = ColorUtils.blendARGB(top, bottom, 0.5f)
 
     companion object {
         private const val SMALL = "duty_small"

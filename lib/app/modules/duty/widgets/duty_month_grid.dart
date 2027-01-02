@@ -513,8 +513,8 @@ class _Week extends StatelessWidget {
           ],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: _inset),
-            child: DutyFill(
-              kind: type.kind,
+            child: DutyFill.of(
+              type,
               radius: metrics.isWide
                   ? metrics.capsuleHeight / 2
                   : math.min(

@@ -28,6 +28,11 @@ internal data class DutyDay(
     /** A day off to oneself: not one a night is slept away on. */
     val isFree: Boolean,
     val isHoliday: Boolean,
+    /**
+     * The colours somebody gave it: its top, its bottom and its letter, each in the light and in the
+     * dark. Null for those of its kind.
+     */
+    val tone: List<Int>? = null,
 ) {
     class Shift(
         val name: String,
@@ -57,8 +62,16 @@ internal data class DutyDay(
                 },
                 isFree = json.flag("isFree") ?: false,
                 isHoliday = json.flag("isHoliday") ?: false,
+                tone = tone(json),
             )
         }
+
+        private fun tone(json: JSONObject): List<Int>? {
+            val colors = json.optJSONArray("tone")?.takeIf { it.length() == 6 } ?: return null
+            return List(6) { OPAQUE or colors.optInt(it) }
+        }
+
+        private const val OPAQUE = 0xFF shl 24
     }
 }
 

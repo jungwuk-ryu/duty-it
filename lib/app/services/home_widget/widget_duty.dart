@@ -6,6 +6,8 @@ import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/own_duty_colors.dart';
 
 /// What the next-duty widget says at one moment.
 typedef WidgetDutyCard = ({
@@ -134,6 +136,7 @@ abstract final class WidgetDuty {
   ) {
     final (:from, :to) = reach(roster, today);
     final lastDuty = _lastDay(roster, today);
+    final own = OwnColors.of(roster);
     final days = <Map<String, Object?>>[];
     for (var day = from; !day.isAfter(to); day = DutyRoster.dayAfter(day)) {
       final type = day.isAfter(lastDuty) ? null : roster.typeOn(day);
@@ -146,6 +149,7 @@ abstract final class WidgetDuty {
           'letter': type.letter,
           'name': type.name,
           'kind': type.kind.name,
+          'tone': ?_toneOf(type, own),
           if (shift != null) ...{
             'start': _time(shift.start),
             'end': _time(shift.end),
@@ -158,6 +162,25 @@ abstract final class WidgetDuty {
       });
     }
     return days;
+  }
+
+  /// The fill from its top to its bottom and the letter on it, each for the
+  /// day and for the night. Null for the colors a widget has itself.
+  static List<int>? _toneOf(DutyType type, OwnColors own) {
+    final light = DutyColors.light.wearing(own).toneFor(type);
+    if (light == DutyColors.light.toneOf(type.kind)) return null;
+    final dark = DutyColors.dark.wearing(own).toneFor(type);
+    return [
+      for (final color in [
+        light.top,
+        dark.top,
+        light.bottom,
+        dark.bottom,
+        light.ink,
+        dark.ink,
+      ])
+        color.toARGB32() & 0xFFFFFF,
+    ];
   }
 
   /// What the card on top of the roster says from each moment on, the first

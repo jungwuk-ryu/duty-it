@@ -485,11 +485,13 @@ private struct DuitDutyRow: View {
       let width = space.size.width / CGFloat(max(cells.count, 1))
       ZStack(alignment: .topLeading) {
         ForEach(bars, id: \.start) { bar in
-          DuitDutyFill(kind: cells[bar.start].duty?.kind ?? .unknown)
-            .padding(.horizontal, 1.5)
-            .frame(width: width * CGFloat(bar.count), height: room.bar)
-            .duitFaded(cells[bar.start..<bar.start + bar.count].map(\.isFaded))
-            .offset(x: width * CGFloat(bar.start), y: room.date + 1)
+          if let duty = cells[bar.start].duty {
+            DuitDutyFill(duty: duty)
+              .padding(.horizontal, 1.5)
+              .frame(width: width * CGFloat(bar.count), height: room.bar)
+              .duitFaded(cells[bar.start..<bar.start + bar.count].map(\.isFaded))
+              .offset(x: width * CGFloat(bar.start), y: room.date + 1)
+          }
         }
         DuitUnderLines(
           under: under, cells: cells, columns: columns, today: today, room: room, width: width,
@@ -531,7 +533,7 @@ private struct DuitDutyRow: View {
       ZStack {
         if let duty = cell.duty {
           DuitDutyLetter(letter: duty.letter, size: room.bar * 0.6)
-            .foregroundStyle(DuitDutyTone.of(duty.kind).ink)
+            .foregroundStyle(DuitDutyTone.of(duty).ink)
             .opacity(cell.isFaded ? 0.5 : 1)
         }
       }
@@ -561,10 +563,10 @@ private struct DuitDutyFill: View {
   @Environment(\.widgetRenderingMode) private var mode
   @Environment(\.duitInk) private var ink
 
-  let kind: DuitDutyKind
+  let duty: DuitDutyDay
 
   var body: some View {
-    let tone = DuitDutyTone.of(kind)
+    let (kind, tone) = (duty.kind, DuitDutyTone.of(duty))
     if kind == .unknown {
       Capsule().strokeBorder(
         mode == .accented ? Color.white.opacity(0.6) : ink.outline,

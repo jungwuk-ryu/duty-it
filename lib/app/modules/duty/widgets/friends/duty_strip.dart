@@ -174,8 +174,8 @@ class StripDuty extends StatelessWidget {
                 ),
               ),
             )
-          : DutyFill(
-              kind: type.kind,
+          : DutyFill.of(
+              type,
               radius: radius,
               child: Center(
                 child: FittedBox(

@@ -11,6 +11,7 @@ import 'package:duty_it/app/core/duty/duty_year_summary.dart';
 import 'package:duty_it/app/core/duty/duty_year_words.dart';
 import 'package:duty_it/app/core/utils/korean_holidays.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/own_duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:flutter/widgets.dart';
 
@@ -56,7 +57,7 @@ class YearPaper {
   static const _quiet = AppColors.g06;
   static const _band = AppColors.g02;
   static const _rule = AppColors.g03;
-  static const _duty = DutyColors.light;
+  late final _duty = DutyColors.light.wearing(OwnColors.of(_roster));
 
   final DutyRoster _roster;
   final DutyYearSummary _year;
@@ -276,7 +277,7 @@ class YearPaper {
   }
 
   void _tile(DutyType type, Rect box, {required double size}) {
-    final tone = _duty.toneOf(type.kind);
+    final tone = _duty.toneFor(type);
     _box(box, Color.lerp(tone.top, tone.bottom, .5)!, radius: 3.5);
     final letter = DutyLetterText.sizeFor(type.letter, size);
     _text(

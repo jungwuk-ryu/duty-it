@@ -48,6 +48,30 @@ void main() {
     jsonEncode(WidgetDuty.of(roster, today: at ?? today, timing: timing)),
   ) as Map<String, dynamic>;
 
+  test('tells the colors somebody gave a duty', () {
+    final roster = dutyRoster(
+      duty['first'] as String,
+      'D N O',
+      types: [
+        DutyType.builtInById['D']!.wearing('pink'),
+        DutyType.builtInById['N']!,
+      ],
+    );
+    final days = list(file(roster)['days'])
+        .where((day) => day['letter'] != null)
+        .toList();
+    expect(days.first['tone'], [
+      0xFFD6E7,
+      0x4C1C35,
+      0xFFADCF,
+      0x612343,
+      0x6E1242,
+      0xFFADD1,
+    ]);
+    expect(days[1].containsKey('tone'), isFalse);
+    expect(days[2].containsKey('tone'), isFalse);
+  });
+
   test('is what the widgets were tested with', () {
     final roster = dutyRoster(
       duty['first'] as String,

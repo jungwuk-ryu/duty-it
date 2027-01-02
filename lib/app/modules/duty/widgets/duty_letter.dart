@@ -32,7 +32,7 @@ class DutyLetterText extends StatelessWidget {
     // The box around it does not grow, so neither does it.
     textScaler: TextScaler.noScaling,
     style: TextStyle(
-      color: color ?? DutyColors.of(context).toneOf(type.kind).ink,
+      color: color ?? DutyColors.of(context).toneFor(type).ink,
       fontSize: sizeFor(type.letter, size),
       fontWeight: FontWeight.w800,
       letterSpacing: type.letter.length > 1 ? -.4 : -.1,
@@ -49,8 +49,13 @@ class DutyFill extends StatelessWidget {
     required this.kind,
     required this.radius,
     this.child,
-  });
+  }) : type = null;
 
+  /// In the color [type] was given.
+  DutyFill.of(DutyType this.type, {super.key, required this.radius, this.child})
+    : kind = type.kind;
+
+  final DutyType? type;
   final DutyKind kind;
   final double radius;
   final Widget? child;
@@ -58,7 +63,10 @@ class DutyFill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DutyColors.of(context);
-    final tone = colors.toneOf(kind);
+    final tone = switch (type) {
+      final type? => colors.toneFor(type),
+      null => colors.toneOf(kind),
+    };
     if (kind == DutyKind.unknown) {
       return CustomPaint(
         painter: DashedOutlinePainter(
@@ -195,8 +203,8 @@ class DutyTile extends StatelessWidget {
                 radius: corner,
               ),
             )
-          : DutyFill(
-              kind: type.kind,
+          : DutyFill.of(
+              type,
               radius: corner,
               child: Center(
                 child: FittedBox(

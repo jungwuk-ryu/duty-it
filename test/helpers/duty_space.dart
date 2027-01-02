@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
+import 'package:duty_it/app/modules/duty/own_duty_colors.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -674,7 +675,14 @@ Future<void> pumpDutyPage(
           disableAnimations: !moves,
           textScaler: TextScaler.linear(textScale),
         ),
-        child: Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        child: switch (Overlay(
+          initialEntries: [OverlayEntry(builder: (_) => child!)],
+        )) {
+          final page when Get.isRegistered<DutyStore>() => OwnDutyColors(
+            child: page,
+          ),
+          final page => page,
+        },
       ),
     ),
   );

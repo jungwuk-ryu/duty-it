@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_type_draft.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_color_picker.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
@@ -166,6 +167,16 @@ class _DutyTypeSheetState extends State<DutyTypeSheet> {
           _Problem(_problem, const {DutyTypeField.kind}),
         ],
         ..._details(),
+        if (_draft.kind != null) ...[
+          const SizedBox(height: 18),
+          LabeledField(
+            label: '색',
+            child: DutyColorPicker(
+              type: _draft.toType(type?.id ?? ''),
+              onSelected: (color) => _change(() => _draft.color = color),
+            ),
+          ),
+        ],
         if (type != null && !type.isBasic && !unexplained) ...[
           const SizedBox(height: 14),
           _ShelfButton(

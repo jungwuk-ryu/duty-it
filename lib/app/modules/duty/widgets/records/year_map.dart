@@ -287,7 +287,7 @@ class _DaysPainter extends CustomPainter {
   static const _columns = 37;
 
   Color? _colorOf(DateTime day, DutyType type) {
-    final tone = duty.toneOf(type.kind);
+    final tone = duty.toneFor(type);
     return switch (focus) {
       YearFocus.everything =>
         type.kind == DutyKind.off ? duty.recovery : tone.chart,
