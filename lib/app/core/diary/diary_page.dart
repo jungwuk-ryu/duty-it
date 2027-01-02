@@ -107,9 +107,10 @@ class DiaryPage {
 
   /// The papers light enough to write on.
   static const papers = [
-    PlainPaper.grid,
-    PlainPaper.dot,
+    PlainPaper.blank,
     PlainPaper.line,
+    PlainPaper.dot,
+    PlainPaper.grid,
     PlainPaper.kraft,
     PlainPaper.snow,
   ];

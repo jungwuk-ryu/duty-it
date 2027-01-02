@@ -9,10 +9,11 @@ import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/paper_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/diary/controllers/diary_photo_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
-import 'package:duty_it/app/modules/diary/widgets/photo_frame.dart';
+import 'package:duty_it/app/modules/diary/widgets/photo_print.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:flutter/material.dart';
@@ -208,7 +209,7 @@ void main() {
     expect(page.writtenAt, isNull);
 
     await tap(tester, item('콩이'));
-    await tap(tester, paper(PlainPaper.grid));
+    await tap(tester, paper(PlainPaper.blank));
     expect(duty.diary.find(at('2026-12-09')), isNull);
   });
 
@@ -239,7 +240,7 @@ void main() {
     expect(duty.decorBook.decor.value.items, isEmpty);
   });
 
-  testWidgets('frames a photo, but none of a paper', (tester) async {
+  testWidgets('puts up a photo, but none of a paper', (tester) async {
     await open(tester, at('2026-12-09'));
     Future<void> pick(String way) async {
       await tester.tap(find.text(way));
@@ -262,12 +263,18 @@ void main() {
     finder.paper = false;
     await pick('사진 고르기');
     expect(findText('넣지 않았어요'), findsNothing);
-    expect(onPaper(find.byType(PhotoFrame)), findsOneWidget);
-    expect(find.byType(OwnImage), findsOneWidget);
+    expect(onPaper(find.byType(PhotoPrint)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PhotoLine),
+        matching: find.byType(OwnImage),
+      ),
+      findsOneWidget,
+    );
     expect(photos.files.keys, [duty.diary.find(at('2026-12-09'))!.photo]);
 
     await tap(tester, find.text('빼기'));
-    expect(onPaper(find.byType(PhotoFrame)), findsNothing);
+    expect(onPaper(find.byType(PhotoPrint)), findsNothing);
     expect(duty.diary.find(at('2026-12-09')), isNull);
   });
 

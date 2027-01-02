@@ -61,9 +61,22 @@ enum PlainPaper implements DecorPaper {
     '노을',
     day: (ground: Color(0xFFFCE8DE), pattern: Color(0xFFEEE2F5)),
     night: (ground: Color(0xFF2A1A20), pattern: Color(0xFF1F1B2D)),
+  ),
+
+  /// Only to write on: a calendar without a pattern has no paper.
+  blank(
+    '민무늬',
+    day: (ground: Color(0xFFFFFFFF), pattern: Color(0xFFFBFAF8)),
+    night: (ground: Color(0xFF2A2B30), pattern: Color(0xFF232428)),
   );
 
   const PlainPaper(this.label, {required this._day, required this._night});
+
+  /// What a calendar can lie on.
+  static final forCalendar = [
+    for (final paper in values)
+      if (paper != blank) paper,
+  ];
 
   @override
   final String label;

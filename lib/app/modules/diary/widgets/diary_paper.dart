@@ -14,7 +14,7 @@ import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
-import 'package:duty_it/app/modules/diary/widgets/photo_frame.dart';
+import 'package:duty_it/app/modules/diary/widgets/photo_print.dart';
 import 'package:duty_it/app/modules/diary/widgets/written_text.dart';
 import 'package:duty_it/app/services/decor/decor_book.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
@@ -520,7 +520,7 @@ class _DashPainter extends CustomPainter {
   bool shouldRepaint(_DashPainter oldDelegate) => oldDelegate.color != color;
 }
 
-/// When the page was begun, and the photo that stands on it.
+/// The photo that is put up on the page, and when that was begun.
 class _Foot extends StatelessWidget {
   const _Foot(this.page, {required this.photo, required this.inks});
 
@@ -528,31 +528,38 @@ class _Foot extends StatelessWidget {
   final ui.Image? photo;
   final PaperInks inks;
 
+  static const _photo = 188.0;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 10,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
       children: [
-        Expanded(
-          child: Text(
-            DiaryWords.since(page),
-            style: TextStyle(
-              color: inks.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              fontFeatures: const [FontFeature.tabularFigures()],
+        if (photo case final photo?)
+          Center(
+            child: Semantics(
+              image: true,
+              label: '사진',
+              child: PhotoPrint(
+                photo,
+                side: _photo,
+                tape: DiaryTapes.of(page.role),
+                isNight: inks.isNight,
+              ),
             ),
           ),
-        ),
-        if (photo case final photo?)
-          Semantics(
-            image: true,
-            label: '사진',
-            child: PhotoFrame(photo, size: 96, isNight: inks.isNight),
+        Text(
+          DiaryWords.since(page),
+          style: TextStyle(
+            color: inks.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            height: 1.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
+        ),
       ],
     ),
   );

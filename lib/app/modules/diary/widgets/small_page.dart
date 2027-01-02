@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
@@ -7,10 +8,12 @@ import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
 import 'package:duty_it/app/modules/diary/widgets/page_look.dart';
+import 'package:duty_it/app/modules/diary/widgets/page_photo.dart';
 import 'package:flutter/material.dart';
 
 /// A page as it lies among the others: the day, how it was, and the first
-/// thing that was written.
+/// thing that was written. A photo lies under that, or all over a page that has
+/// nothing else.
 class SmallPage extends StatelessWidget {
   const SmallPage(
     this.page, {
@@ -28,6 +31,9 @@ class SmallPage extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const _size = Size(128, 146);
+
+  /// How high the photo is under what was written.
+  static const _photo = 54.0;
 
   /// How far what stands on a page reaches over its edge.
   static const over = 23.0;
@@ -51,6 +57,8 @@ class SmallPage extends StatelessWidget {
     final title = DiaryWords.title(page.at, roster: roster, now: now);
     final hasWords = page.gist.isNotEmpty;
     final gist = DiaryWords.gist(page);
+    final photo = page.photo;
+    final isPhoto = photo != null && !hasWords;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: mostScale,
       child: SizedBox(
@@ -71,34 +79,65 @@ class SmallPage extends StatelessWidget {
                 top: over,
                 child: DecoratedBox(
                   decoration: look.paper,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      onTap: onTap,
-                      borderRadius: PageLook.shape,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(11, 10, 11, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 6,
-                          children: [
-                            _Heading(page, roster: roster, look: look),
-                            Expanded(
-                              child: Text(
-                                AppUtils.keepWords(gist),
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: hasWords ? look.ink : look.quiet,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.5,
+                  child: ClipRRect(
+                    borderRadius: PageLook.shape,
+                    child: Stack(
+                      children: [
+                        if (photo != null)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: isPhoto ? 0 : null,
+                            bottom: 0,
+                            height: isPhoto ? null : _photo * _scaleOf(context),
+                            child: PagePhoto(photo),
+                          ),
+                        if (isPhoto) const Positioned.fill(child: _Shade()),
+                        Positioned.fill(
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: onTap,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  11,
+                                  10,
+                                  11,
+                                  8,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 6,
+                                  children: [
+                                    _Heading(
+                                      page,
+                                      roster: roster,
+                                      ink: isPhoto ? AppColors.white : look.ink,
+                                      quiet: isPhoto
+                                          ? AppColors.white
+                                          : look.quiet,
+                                    ),
+                                    if (!isPhoto)
+                                      Text(
+                                        AppUtils.keepWords(gist),
+                                        maxLines: photo == null ? 4 : 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: hasWords
+                                              ? look.ink
+                                              : look.quiet,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -126,13 +165,36 @@ class SmallPage extends StatelessWidget {
   }
 }
 
+/// Over the head of a photo, for the day to be read on it.
+class _Shade extends StatelessWidget {
+  const _Shade();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xA6000000), Color(0x59000000), Color(0x00000000)],
+        stops: [0, .28, .58],
+      ),
+    ),
+  );
+}
+
 /// The day, its duty and a face.
 class _Heading extends StatelessWidget {
-  const _Heading(this.page, {required this.roster, required this.look});
+  const _Heading(
+    this.page, {
+    required this.roster,
+    required this.ink,
+    required this.quiet,
+  });
 
   final DiaryPage page;
   final DutyRoster roster;
-  final PageLook look;
+  final Color ink;
+  final Color quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +214,7 @@ class _Heading extends StatelessWidget {
                 Text(
                   '${day.day}',
                   style: TextStyle(
-                    color: look.ink,
+                    color: ink,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -.4,
@@ -169,7 +231,7 @@ class _Heading extends StatelessWidget {
                     DiaryRole.student => '${day.month}월 $weekday',
                   },
                   style: TextStyle(
-                    color: look.quiet,
+                    color: quiet,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     height: 1.3,

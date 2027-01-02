@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:duty_it/app/core/diary/diary_page.dart';
+import 'package:duty_it/app/core/pictures/square_photo.dart';
 import 'package:duty_it/app/modules/decor/controllers/small_photo_controller.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:get/get.dart';
@@ -25,6 +26,9 @@ class DiaryPhotoController extends SmallPhotoController {
     _at = at;
     await pick();
   }
+
+  @override
+  List<int> get sides => SquarePhoto.forPage;
 
   @override
   Future<void> keep(Uint8List file) async {

@@ -2,7 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:duty_it/app/core/decor/d_day_photo.dart';
+import 'package:duty_it/app/core/pictures/square_photo.dart';
 import 'package:duty_it/app/core/decor/item_maker.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,19 +56,19 @@ void main() {
           ? 0x00FF00
           : 0xFF0000,
     );
-    final square = await _open(DDayPhoto.of(wide));
+    final square = await _open(SquarePhoto.of(wide));
     expect((square.width, square.height), (216, 216));
     for (final (x, y) in [(0, 0), (215, 0), (108, 108), (0, 215), (215, 215)]) {
       expect(at(square, x, y), 0xFF00FF00, reason: '$x, $y');
     }
 
     final tall = _photo(500, 1000, (_, y) => y < 250 ? 0xFF0000 : 0xFFFFFF);
-    expect(at(await _open(DDayPhoto.of(tall)), 100, 0), 0xFFFFFFFF);
+    expect(at(await _open(SquarePhoto.of(tall)), 100, 0), 0xFFFFFFFF);
   });
 
   test('a small photo is not blown up', () async {
     final square = await _open(
-      DDayPhoto.of(_photo(120, 80, (_, _) => 0x123456)),
+      SquarePhoto.of(_photo(120, 80, (_, _) => 0x123456)),
     );
     expect((square.width, square.height), (80, 80));
     expect(at(square, 40, 40), 0xFF123456);
@@ -77,7 +77,7 @@ void main() {
   test('one full of grain takes no more room than there is', () async {
     final random = Random(1);
     final noise = _photo(800, 800, (_, _) => random.nextInt(1 << 24));
-    final file = DDayPhoto.of(noise);
+    final file = SquarePhoto.of(noise);
     expect(file.length, lessThanOrEqualTo(ItemMaker.mostBytes));
     expect((await _open(file)).width, isIn([168, 192, 216]));
   });

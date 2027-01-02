@@ -116,7 +116,7 @@ class _Papers extends StatelessWidget {
         perRow: 3,
         children: [
           NoPaperCell(decor),
-          for (final paper in PlainPaper.values)
+          for (final paper in PlainPaper.forCalendar)
             PaperCell(
               name: paper.label,
               isOn: decor.decor.paper == paper,

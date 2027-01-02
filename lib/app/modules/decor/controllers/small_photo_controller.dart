@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duty_it/app/core/pictures/square_photo.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/modules/duty/controllers/picture_asking.dart';
 import 'package:duty_it/app/services/duty/picture_picker.dart';
@@ -33,6 +34,9 @@ abstract class SmallPhotoController extends GetxController with PictureAsking {
 
   /// Whether there is still something for it to go with.
   bool get isWanted => true;
+
+  /// How many pixels the small square may have across, the best first.
+  List<int> get sides => SquarePhoto.forCard;
 
   /// Puts the small square there. Throws where the phone has no room for it.
   Future<void> keep(Uint8List file);
@@ -75,7 +79,7 @@ abstract class SmallPhotoController extends GetxController with PictureAsking {
       isRefused.value = true;
       return;
     }
-    final file = await _workshop.square(pixels);
+    final file = await _workshop.square(pixels, sides: sides);
     // It may have been given up meanwhile.
     if (!isWanted) return;
     try {

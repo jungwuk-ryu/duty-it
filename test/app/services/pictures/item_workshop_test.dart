@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/decor/own_look.dart';
 import 'package:duty_it/app/core/decor/sticker_finish.dart';
 import 'package:duty_it/app/core/pictures/pixels.dart';
 import 'package:duty_it/app/core/pictures/thing_choice.dart';
+import 'package:duty_it/app/core/pictures/square_photo.dart';
 import 'package:duty_it/app/services/pictures/item_workshop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,7 +143,7 @@ void main() {
 
   test('a square goes beside a D-day', () async {
     final (:pixels, image: _) = await workshop.open(await _ball(600, 400));
-    final file = await workshop.square(pixels);
+    final file = await workshop.square(pixels, sides: SquarePhoto.forCard);
     final square = await workshop.open(file);
     expect((square.pixels.width, square.pixels.height), (216, 216));
     expect(at(square.pixels, 108, 108), [224, 32, 32, 255]);
