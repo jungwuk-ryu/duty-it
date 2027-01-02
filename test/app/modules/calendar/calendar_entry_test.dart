@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/models/event.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/plans/plan.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_entry.dart';
+import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 dcp.Event _deviceEvent(DateTime start, DateTime end, {bool allDay = false}) =>
@@ -124,6 +125,34 @@ void main() {
       expect(internship.lastDrawnDay, DateTime.utc(2026, 12, 1));
       expect(internship.isOngoingOn(DateTime.utc(2026, 12, 4)), isTrue);
     });
+
+    test(
+      'goes on only for those who are part of it once nobody else can be',
+      () {
+        CalendarEntry activity({required bool isBookmarked}) =>
+            CalendarEntry.forEvent(
+              Event.fromJson({
+                'id': 5,
+                'startAt': '2026-12-01T00:00:00',
+                'endAt': '2027-06-30T23:59:00',
+                'recruitmentEndAt': '2026-12-13T23:59:00',
+                'isBookmarked': isBookmarked,
+              }),
+              recruitment: false,
+            ).single;
+
+        final others = activity(isBookmarked: false);
+        expect(others.isOngoingOn(DateTime.utc(2026, 12, 13)), isTrue);
+        expect(others.isOngoingOn(DateTime.utc(2026, 12, 14)), isFalse);
+        expect(others.includesDay(DateTime.utc(2026, 12, 14)), isFalse);
+        final own = activity(isBookmarked: true);
+        expect(own.isOngoingOn(DateTime.utc(2027, 6, 30)), isTrue);
+
+        String told(DateTime today) => entryDetailText(own, today: today);
+        expect(told(DateTime.utc(2026, 12, 13)), '6월 30일까지');
+        expect(told(DateTime.utc(2026, 12, 14)), '모집 마감 · 활동 6월 30일까지');
+      },
+    );
 
     test('keeps the same key for the same date across loads', () {
       final first = CalendarEntry.forEvent(event);

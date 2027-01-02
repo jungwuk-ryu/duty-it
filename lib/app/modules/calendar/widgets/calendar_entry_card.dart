@@ -301,7 +301,7 @@ class _Text extends StatelessWidget {
 /// What a card says under its title: when, as briefly as the day above it
 /// allows, and who.
 @visibleForTesting
-String entryDetailText(CalendarEntry entry) {
+String entryDetailText(CalendarEntry entry, {DateTime? today}) {
   final event = entry.event;
   final job = entry.job;
   final at = entry.startDate;
@@ -318,7 +318,12 @@ String entryDetailText(CalendarEntry entry) {
         '${_shortDate(closes)} 마감',
     ],
     CalendarEntryType.eventDays when entry.isProgram => [
-      '${_shortDate(entry.endDate)}까지',
+      // Its title may well ask for people who cannot come any more.
+      if (entry.isClosedBy(today ?? kstToday())) ...[
+        '모집 마감',
+        '활동 ${_shortDate(entry.endDate)}까지',
+      ] else
+        '${_shortDate(entry.endDate)}까지',
     ],
     CalendarEntryType.eventDays ||
     CalendarEntryType.device => [eventTimeText(at, entry.endDate)],

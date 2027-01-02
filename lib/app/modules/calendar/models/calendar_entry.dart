@@ -132,7 +132,14 @@ class CalendarEntry {
   DateTime get lastDrawnDay => isProgram ? startDay : endDay;
 
   bool includesDay(DateTime day) =>
-      !day.isBefore(startDay) && !day.isAfter(endDay);
+      !day.isBefore(startDay) &&
+      !day.isAfter(endDay) &&
+      !(day != startDay && isProgram && !isBookmarked && isClosedBy(day));
+
+  /// Whether nobody can apply any more by [day]. What is left of a program
+  /// then concerns only those who are part of it.
+  bool isClosedBy(DateTime day) =>
+      event?.recruitmentEndAt?.seoulWallTime.isBefore(day) ?? false;
 
   /// Whether [day] falls in the middle of a program rather than on one of its
   /// dates.
