@@ -12,7 +12,6 @@ class DrawerTile extends StatelessWidget {
     required this.picture,
     required this.title,
     required this.tint,
-    required this.isWide,
     required this.onTap,
   });
 
@@ -21,9 +20,6 @@ class DrawerTile extends StatelessWidget {
 
   /// What its ground has a little of.
   final Color tint;
-
-  /// Whether it has the menu's width, and the picture room beside the name.
-  final bool isWide;
   final VoidCallback onTap;
 
   static const _radius = BorderRadius.all(Radius.circular(24));
@@ -53,7 +49,7 @@ class DrawerTile extends StatelessWidget {
       unit: ItemPicture.unitFor(
         picture.shape(ItemPose.day),
         width: 72,
-        height: isWide ? 60 : 72,
+        height: 60,
         most: 60,
       ),
     );
@@ -75,26 +71,13 @@ class DrawerTile extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
-              child: isWide
-                  ? Row(
-                      children: [
-                        Expanded(child: name),
-                        const SizedBox(width: 12),
-                        art,
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        name,
-                        const SizedBox(height: 14),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: art,
-                        ),
-                      ],
-                    ),
+              child: Row(
+                children: [
+                  Expanded(child: name),
+                  const SizedBox(width: 12),
+                  art,
+                ],
+              ),
             ),
           ),
         ),
