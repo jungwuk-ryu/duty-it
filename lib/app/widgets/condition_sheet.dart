@@ -111,7 +111,7 @@ class ConditionSheet extends StatelessWidget {
         if (shape != SheetShape.edge)
           Positioned(
             top:
-                (trailing == null ? 9.5 : 18) +
+                (trailing == null ? 9.5 : 20) +
                 (shape == SheetShape.float ? 8 : 0),
             right: shape == SheetShape.float ? 6 : 12,
             child: _RoundButton(
