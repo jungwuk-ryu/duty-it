@@ -173,7 +173,7 @@ class WardJoinRequest {
   final bool isInvited;
 }
 
-/// The ward I am in, as the server tells me of it.
+/// A ward I am in, as the server tells me of it.
 @immutable
 class Ward {
   const Ward({
@@ -230,6 +230,9 @@ class Ward {
   static const maxNameLength = 12;
   static const maxPersonNameLength = 20;
 
+  /// So many somebody can be in, those they asked to be let into among them.
+  static const most = 5;
+
   WardMember? get owner => members.where((it) => it.isOwner).firstOrNull;
 
   Iterable<WardMember> get others => members.where((it) => it.id != me.id);
@@ -283,10 +286,11 @@ class Ward {
   };
 }
 
-/// The ward I asked to be let into.
+/// A ward I asked to be let into.
 @immutable
 class WardApplication {
   const WardApplication({
+    required this.id,
     required this.hospital,
     required this.name,
     this.ownerName,
@@ -295,12 +299,14 @@ class WardApplication {
 
   factory WardApplication.fromValue(Map<String, dynamic> value) =>
       WardApplication(
+        id: value['id'] as int,
         hospital: value['hospital'] as String,
         name: value['name'] as String,
         ownerName: value['ownerName'] as String?,
         isDeclined: value['declined'] as bool,
       );
 
+  final int id;
   final String hospital;
   final String name;
 
@@ -309,6 +315,7 @@ class WardApplication {
   final bool isDeclined;
 
   Map<String, dynamic> toValue() => {
+    'id': id,
     'hospital': hospital,
     'name': name,
     'ownerName': ownerName,
@@ -316,8 +323,7 @@ class WardApplication {
   };
 }
 
-/// Where I stand with wards: in one, waiting to be let into one, or neither.
-/// Nobody is in two.
+/// Where I stand with one ward: in it, waiting to be let in, or neither.
 @immutable
 class MyWard {
   const MyWard({this.ward, this.application});
@@ -333,15 +339,27 @@ class MyWard {
     },
   );
 
-  static const none = MyWard();
-
   final Ward? ward;
   final WardApplication? application;
+}
 
-  Map<String, dynamic> toValue() => {
-    'ward': ward?.toValue(),
-    'request': application?.toValue(),
-  };
+/// Where I stand with all of them. Whoever looks after two, or helps out in
+/// another, is in both.
+@immutable
+class MyWards {
+  const MyWards({this.wards = const [], this.applications = const []});
+
+  factory MyWards.fromValue(Map<String, dynamic> value) => MyWards(
+    wards: ServerValue.list(value['wards'], Ward.fromValue),
+    applications: ServerValue.list(
+      value['requests'],
+      WardApplication.fromValue,
+    ),
+  );
+
+  /// In the order I came into them.
+  final List<Ward> wards;
+  final List<WardApplication> applications;
 }
 
 /// The way into my ward for those who work with me.
@@ -449,6 +467,7 @@ class WardPerson {
     required this.name,
     required this.isInRoster,
     required this.roster,
+    this.elsewhere = const {},
   });
 
   factory WardPerson.fromValue(Map<String, dynamic> value) => WardPerson(
@@ -456,6 +475,11 @@ class WardPerson {
     name: value['name'] as String,
     isInRoster: value['inRoster'] as bool,
     roster: SharedRoster.fromValue({...value, 'sleeps': const []}),
+    elsewhere: {
+      // What an older version kept on the phone has none.
+      for (final day in value['elsewhere'] as List? ?? const [])
+        ServerValue.day(day),
+    },
   );
 
   /// Null for somebody who did not come in yet: then the [name] has a letter
@@ -467,6 +491,10 @@ class WardPerson {
   /// Their own calendar once they came in, or else what the roster says.
   final SharedRoster roster;
 
+  /// The days they work on another ward they are in. Which one that is stays
+  /// with them.
+  final Set<DateTime> elsewhere;
+
   bool get hasJoined => memberId != null;
 
   Map<String, dynamic> toValue() => {
@@ -474,6 +502,7 @@ class WardPerson {
     'name': name,
     'inRoster': isInRoster,
     'duties': roster.toValue()['duties'],
+    'elsewhere': [for (final day in elsewhere) AppUtils.formatIsoDate(day)],
   };
 }
 
@@ -534,6 +563,7 @@ class WardRoster {
             name: person.name,
             isInRoster: person.isInRoster,
             roster: SharedRoster(days: {...person.roster.days, ...mine.days}),
+            elsewhere: person.elsewhere,
           )
         else
           person,

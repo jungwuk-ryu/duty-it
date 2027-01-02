@@ -158,7 +158,8 @@ void main() {
       await _tap(tester, find.text('병동에서 내보내기'));
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
-      expect(space.takeTold(), ['DELETE /v1/ward/members/$id']);
+      final me = space.numberOf(WardSpace.myName);
+      expect(space.takeTold(), ['DELETE /v1/ward/members/$id?me=$me']);
       expect(space.ward.memberOf(space.people['윤채원']!.id), isNull);
       await closeFriends(tester);
     });
@@ -183,7 +184,7 @@ void main() {
     testWidgets('may be gone meanwhile', (tester) async {
       final space = await open(tester, '윤채원');
       space.ward.members.removeWhere((it) => it.name == '윤채원');
-      await space.keeper.refresh();
+      await space.service.wards.refresh();
       await tester.pumpAndSettle();
       expect(find.text('지금은 볼 수 없는 사람이에요'), findsOneWidget);
       await closeFriends(tester);
@@ -640,11 +641,45 @@ void main() {
       await closeFriends(tester);
     });
 
-    testWidgets('is for one ward at a time', (tester) async {
+    testWidgets('leaves me in the ward I am in', (tester) async {
       late FakeWard other;
       final space = await WardSpace.open(
-        before: (space) =>
-            other = space.wards.open(space.server.add('수간호사'), name: '중환자실'),
+        before: (space) => other = space.wards.open(
+          space.server.add('수간호사'),
+          name: '중환자실',
+          asksFirst: false,
+        ),
+      );
+      await _open(
+        tester,
+        space,
+        (context) => WardJoinSheet.show(context, token: other.token),
+      );
+      await tester.enterText(find.byType(TextField), '김하린');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('근무표에서 내 이름 찾기'));
+      await _tap(tester, find.text('들어가기'));
+      expect(findText('중환자실에 들어왔어요'), findsOneWidget);
+      expect(space.wards.wardsOf(space.me.id), [space.ward, other]);
+      // It is the one to look at, and the other stands beside it.
+      expect(space.keeper.ward!.name, '중환자실');
+      expect(find.text('72병동 10'), findsOneWidget);
+      expect(find.text('중환자실 2'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('has an end at five', (tester) async {
+      late FakeWard other;
+      final space = await WardSpace.open(
+        before: (space) {
+          final head = space.server.add('수간호사');
+          for (final name in ['응급실', '분만실', '수술실']) {
+            space.wards.enter(space.wards.open(head, name: name), space.me);
+          }
+          // One that I wait for counts as well.
+          space.wards.ask(space.wards.open(head, name: '신생아실'), space.me);
+          other = space.wards.open(head, name: '중환자실');
+        },
       );
       await _open(
         tester,
@@ -652,10 +687,8 @@ void main() {
         (context) => WardJoinSheet.show(context, token: other.token),
       );
       expect(find.text('중환자실에 초대받았어요'), findsOneWidget);
-      expect(findTextContaining('72병동에서 먼저 나와야 해요'), findsOneWidget);
+      expect(findTextContaining('병동은 5곳까지 들어갈 수 있어요'), findsOneWidget);
       expect(find.text('근무표에서 내 이름 찾기'), findsNothing);
-      await _tap(tester, find.text('72병동 설정 보기'));
-      expect(find.byType(WardSettingsSheet), findsOneWidget);
       await closeFriends(tester);
     });
 

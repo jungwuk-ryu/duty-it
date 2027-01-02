@@ -11,15 +11,16 @@ import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// For somebody in no ward: what one is good for and the ways in, or how it
-/// stands with the one they asked to be let into.
+/// How it stands with a ward I asked to be let into, or, for somebody in none,
+/// what one is good for and the ways in.
 class WardDoor extends StatelessWidget {
   const WardDoor(this.application, {super.key});
 
   final WardApplication? application;
 
-  Future<void> _drop() async {
-    final result = await Get.find<FriendService>().ward.dropApplication();
+  Future<void> _drop(WardApplication application) async {
+    final wards = Get.find<FriendService>().wards;
+    final result = await wards.dropApplication(application);
     if (result is RequestFail) {
       AppUtils.showSnackBar('바꾸지 못했어요. 잠시 뒤 다시 해 주세요');
     }
@@ -55,7 +56,7 @@ class WardDoor extends StatelessWidget {
         DutyCardButton(
           icon: Icons.close_rounded,
           label: '지우기',
-          onTap: () => unawaited(_drop()),
+          onTap: () => unawaited(_drop(application)),
         ),
       ]),
     ),
@@ -69,7 +70,7 @@ class WardDoor extends StatelessWidget {
         DutyCardButton(
           icon: Icons.close_rounded,
           label: '요청 거두기',
-          onTap: () => unawaited(_drop()),
+          onTap: () => unawaited(_drop(application)),
         ),
       ]),
     ),

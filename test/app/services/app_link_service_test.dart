@@ -425,6 +425,22 @@ void main() {
         await closeFriends(tester);
       });
 
+      testWidgets('is the one of several that it is about', (tester) async {
+        await start(tester);
+        // Somebody let me in, which the phone has yet to hear of.
+        final icu = space.wards.open(space.people['윤채원']!, name: '중환자실');
+        final me = space.wards.enter(icu, space.me).id;
+        await open(tester, WardLink(me: me));
+        expect(space.keeper.ward!.name, '중환자실');
+        expect(find.byType(WardPage), findsOneWidget);
+        await open(tester, WardLink(me: space.numberOf(WardSpace.myName)));
+        expect(space.keeper.ward!.name, '72병동');
+        // One that is not mine any more leaves the others.
+        await open(tester, const WardLink(me: 999));
+        expect(find.byType(WardPage), findsOneWidget);
+        await closeFriends(tester);
+      });
+
       testWidgets('is waited for by whoever came in just now', (tester) async {
         await start(tester, isIn: false);
         space.wards.enter(space.ward, space.me, name: WardSpace.myName);

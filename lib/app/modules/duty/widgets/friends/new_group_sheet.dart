@@ -6,8 +6,7 @@ import 'package:flutter/material.dart';
 
 enum NewGroup { friends, ward, code }
 
-/// Whom to look at together: some of my friends, as many groups of them as I
-/// like, or those of my one ward.
+/// Whom to look at together: some of my friends, or those of a ward.
 class NewGroupSheet extends StatelessWidget {
   const NewGroupSheet({super.key});
 

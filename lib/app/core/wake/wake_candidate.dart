@@ -48,16 +48,17 @@ class WakeCandidate {
     List<Friend> friends = const [],
     Map<int, SharedRoster> rosters = const {},
     List<FriendGroup> groups = const [],
-    Ward? ward,
-    Iterable<WardPerson> wardPeople = const [],
+    Iterable<(Ward, Iterable<WardPerson>)> wards = const [],
   }) {
-    final members = {
-      for (final member in ward?.others ?? const <WardMember>[])
-        member.friendId: member,
-    };
+    final colleagues = [
+      for (final (ward, _) in wards)
+        for (final member in ward.others) (member, ward.name),
+    ];
+    final members = {for (final it in colleagues) it.$1.friendId: it};
     final wardRosters = {
-      for (final person in wardPeople)
-        if (person.memberId case final id?) id: person.roster,
+      for (final (_, people) in wards)
+        for (final person in people)
+          if (person.memberId case final id?) id: person.roster,
     };
     final date = switch (alarm?.day) {
       null => '',
@@ -65,7 +66,8 @@ class WakeCandidate {
       final day => DutyWords.date(day),
     };
 
-    WakeCandidate candidate(Friend? friend, WardMember? member) {
+    WakeCandidate candidate(Friend? friend, (WardMember, String)? colleague) {
+      final member = colleague?.$1;
       final own = rosters[friend?.id];
       final inWard = wardRosters[member?.id];
       final (fit, reason) = alarm == null
@@ -76,7 +78,7 @@ class WakeCandidate {
           : groups
                 .where((group) => group.friendIds.contains(friend.id))
                 .firstOrNull;
-      final from = member == null ? group?.name : ward!.name;
+      final from = colleague?.$2 ?? group?.name;
       return WakeCandidate(
         name: friend?.name ?? member!.name,
         person: WakePerson(friendId: friend?.id, memberId: member?.id),
@@ -92,9 +94,9 @@ class WakeCandidate {
 
     final all = [
       for (final friend in friends) candidate(friend, members[friend.id]),
-      for (final member in ward?.others ?? const <WardMember>[])
-        if (friends.every((friend) => friend.id != member.friendId))
-          candidate(null, member),
+      for (final it in colleagues)
+        if (friends.every((friend) => friend.id != it.$1.friendId))
+          candidate(null, it),
     ];
     return [
       // Whoever goes to the same place at the same time comes first of all.

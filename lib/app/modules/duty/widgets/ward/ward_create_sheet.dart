@@ -42,7 +42,6 @@ class WardCreateSheet extends StatefulWidget {
 
 class _WardCreateSheetState extends State<WardCreateSheet> {
   final _service = Get.find<FriendService>();
-  late final _keeper = _service.ward;
   final _hospital = TextEditingController();
   final _name = TextEditingController();
   final _myName = TextEditingController();
@@ -132,7 +131,7 @@ class _WardCreateSheetState extends State<WardCreateSheet> {
   Future<void> _create() async {
     final (hospital, name) = _place;
     setState(() => _isBusy = true);
-    final result = await _keeper.create(
+    final result = await _service.wards.create(
       hospital: hospital,
       name: name,
       myName: _myName.text.trim(),

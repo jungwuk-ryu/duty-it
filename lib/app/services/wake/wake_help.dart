@@ -13,6 +13,7 @@ import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -104,17 +105,19 @@ class WakeHelp extends GetxService with WidgetsBindingObserver {
     final friends = FriendService.current;
     final book = friends?.book.value ?? const FriendBook();
     final alarm = WakeKeeper.current?.plan.value.nextMorning(now);
-    final months = friends?.ward.rosters.value;
+    final month = alarm == null
+        ? null
+        : DateTime.utc(alarm.day.year, alarm.day.month);
     return WakeCandidate.among(
       today: AppUtils.calendarDay(now),
       alarm: alarm,
       friends: book.friends,
       rosters: book.rosters,
       groups: book.groups,
-      ward: friends?.ward.mine.value?.ward,
-      wardPeople: [
-        if (alarm != null)
-          ...?months?[DateTime.utc(alarm.day.year, alarm.day.month)]?.people,
+      wards: [
+        for (final keeper in friends?.wards.all ?? const <WardKeeper>[])
+          if (keeper.ward case final ward?)
+            (ward, keeper.rosters.value[month]?.people ?? const []),
       ],
     );
   }

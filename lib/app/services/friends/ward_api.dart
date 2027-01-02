@@ -4,25 +4,40 @@ import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/utils/server_answer.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 
-/// The server's side of a ward: who is in it, coming in, and its rosters.
+/// The server's side of wards: who is in one, coming in, and its rosters.
 class WardApi {
-  const WardApi(this._client);
+  const WardApi(this._client) : _me = null;
+
+  const WardApi._(this._client, this._me);
 
   final ApiClient _client;
 
+  /// The number I have as a member, which tells the server which of my wards
+  /// it is about.
+  final int? _me;
+
+  /// The same for the ward in which I am the member [me].
+  WardApi of(int me) => WardApi._(_client, me);
+
   static final _mine = ServerAnswer.one(MyWard.fromValue);
 
-  // ---------- My ward ----------
+  /// Where something of the ward is, [path] within it.
+  String _at(String path) => '/v1/ward/$path${_me == null ? '' : '?me=$_me'}';
 
-  Future<RequestResult<MyWard>> getMine() =>
-      _client.ask('GET', '/v1/ward', read: _mine);
+  // ---------- My wards ----------
+
+  Future<RequestResult<MyWards>> getAll() => _client.ask(
+    'GET',
+    '/v1/wards/mine',
+    read: ServerAnswer.one(MyWards.fromValue),
+  );
 
   Future<RequestResult<MyWard>> saveRules({
     required bool asksFirst,
     required bool isOpenToUploads,
   }) => _client.ask(
     'PUT',
-    '/v1/ward/rules',
+    _at('rules'),
     body: {'approvalRequired': asksFirst, 'openUpload': isOpenToUploads},
     read: _mine,
   );
@@ -32,7 +47,7 @@ class WardApi {
     required bool hearsOfRosters,
   }) => _client.ask(
     'PUT',
-    '/v1/ward/membership',
+    _at('membership'),
     body: {'visibility': visibility.code, 'rosterAlarm': hearsOfRosters},
     read: _mine,
   );
@@ -44,7 +59,7 @@ class WardApi {
     bool evenIfMissing = false,
   }) => _client.ask(
     'PUT',
-    '/v1/ward/my-name',
+    _at('my-name'),
     body: {'name': name, 'evenIfMissing': evenIfMissing},
     read: _mine,
   );
@@ -54,7 +69,7 @@ class WardApi {
     required bool isUploader,
   }) => _client.ask(
     'PUT',
-    '/v1/ward/members/$memberId',
+    _at('members/$memberId'),
     body: {'uploader': isUploader},
     read: _mine,
   );
@@ -62,18 +77,18 @@ class WardApi {
   /// Has [memberId] look after the ward from now on. I stay in it.
   Future<RequestResult<MyWard>> handOver(int memberId) => _client.ask(
     'PUT',
-    '/v1/ward/owner',
+    _at('owner'),
     body: {'memberId': memberId},
     read: _mine,
   );
 
   Future<RequestResult<bool>> removeMember(int memberId) =>
-      _client.drop('/v1/ward/members/$memberId');
+      _client.drop(_at('members/$memberId'));
 
   /// Leaves the ward. It goes on under [successorId] when I looked after it.
   Future<RequestResult<bool>> leave({int? successorId}) => _client.ask(
     'POST',
-    '/v1/ward/leave',
+    _at('leave'),
     body: {'successorId': successorId},
     read: ServerAnswer.none,
   );
@@ -82,7 +97,7 @@ class WardApi {
   /// they had asked me before.
   Future<RequestResult<int?>> befriend(int memberId) => _client.ask(
     'POST',
-    '/v1/ward/members/$memberId/friend-request',
+    _at('members/$memberId/friend-request'),
     read: ServerAnswer.one((answer) => answer['friendId'] as int?),
   );
 
@@ -90,27 +105,27 @@ class WardApi {
 
   Future<RequestResult<WardInvite>> getInvite() => _client.ask(
     'GET',
-    '/v1/ward/invite',
+    _at('invite'),
     read: ServerAnswer.one(WardInvite.fromValue),
   );
 
   /// Makes another one. Whoever has the one before cannot use it any more.
   Future<RequestResult<WardInvite>> renewInvite() => _client.ask(
     'POST',
-    '/v1/ward/invite/renew',
+    _at('invite/renew'),
     read: ServerAnswer.one(WardInvite.fromValue),
   );
 
   Future<RequestResult<MyWard>> acceptRequest(int id) =>
-      _client.ask('POST', '/v1/ward/requests/$id/accept', read: _mine);
+      _client.ask('POST', _at('requests/$id/accept'), read: _mine);
 
   /// Turns somebody down. They do not hear of it.
   Future<RequestResult<bool>> declineRequest(int id) =>
-      _client.drop('/v1/ward/requests/$id');
+      _client.drop(_at('requests/$id'));
 
   /// Takes back that I would like to come in.
-  Future<RequestResult<bool>> dropApplication() =>
-      _client.drop('/v1/ward/request');
+  Future<RequestResult<bool>> dropApplication(int id) =>
+      _client.drop('/v1/ward/request?id=$id');
 
   /// Hospitals whose name has [text] in it, for writing it as others do. None
   /// when the server has nothing to say.
@@ -182,8 +197,8 @@ class WardApi {
 
   // ---------- Rosters ----------
 
-  static String _month(DateTime month) =>
-      '/v1/ward/rosters/${ServerValue.writeMonth(month)}';
+  String _month(DateTime month) =>
+      _at('rosters/${ServerValue.writeMonth(month)}');
 
   Future<RequestResult<WardRoster>> getRoster(DateTime month) => _client.ask(
     'GET',

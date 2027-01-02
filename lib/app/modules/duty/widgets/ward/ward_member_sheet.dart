@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_leave_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/undo_snack.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
@@ -24,13 +25,20 @@ import 'package:get/get.dart';
 /// Somebody of the ward: their month beside mine, becoming friends, and what
 /// they may do in the ward.
 class WardMemberSheet extends StatefulWidget {
-  const WardMemberSheet({super.key, required this.id});
+  const WardMemberSheet({super.key, required this.id, required this.keeper});
 
-  static Future<void> show(BuildContext context, int id) =>
-      ConditionSheet.show(context, (_) => WardMemberSheet(id: id));
+  /// Somebody of the ward [of], or of the one that is looked at.
+  static Future<void> show(BuildContext context, int id, {WardKeeper? of}) {
+    final keeper = of ?? Get.find<FriendService>().ward;
+    return ConditionSheet.show(
+      context,
+      (_) => WardMemberSheet(id: id, keeper: keeper),
+    );
+  }
 
   /// Their number as a member.
   final int id;
+  final WardKeeper keeper;
 
   @override
   State<WardMemberSheet> createState() => _WardMemberSheetState();
@@ -39,7 +47,7 @@ class WardMemberSheet extends StatefulWidget {
 class _WardMemberSheetState extends State<WardMemberSheet> {
   final _service = Get.find<FriendService>();
   final _store = Get.find<DutyStore>();
-  late final _keeper = _service.ward;
+  WardKeeper get _keeper => widget.keeper;
   bool _isBusy = false;
 
   @override
@@ -54,7 +62,7 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
   Future<void> _befriend(WardMember member) async {
     if (_isBusy) return;
     setState(() => _isBusy = true);
-    final result = await _service.askColleague(member);
+    final result = await _service.askColleague(_keeper, member);
     if (!mounted) return;
     setState(() => _isBusy = false);
     // That it was sent, or that we are friends by now, shows by itself.
@@ -148,7 +156,11 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
                     title: '병동 담당 넘기기',
                     trailing: const SettingsChevron(),
                     onTap: () => unawaited(
-                      WardLeaveSheet.handOver(context, to: member.id),
+                      WardLeaveSheet.handOver(
+                        context,
+                        of: _keeper,
+                        to: member.id,
+                      ),
                     ),
                   ),
                 ],

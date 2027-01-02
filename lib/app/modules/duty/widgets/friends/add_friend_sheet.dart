@@ -20,6 +20,7 @@ import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/code_reader.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/line_icon.dart';
@@ -279,7 +280,15 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
         (LineIcons.message, '카톡·문자 초대', () => _go(AddFriendWay.message)),
         (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
       ]),
-      _Colleagues(_service),
+      Obx(
+        () => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final keeper in _service.wards.all)
+              _Colleagues(_service, keeper, key: ValueKey(keeper.id)),
+          ],
+        ),
+      ),
       const SizedBox(height: 8),
     ];
   }
@@ -365,11 +374,12 @@ class _Way extends StatelessWidget {
   }
 }
 
-/// Those of my ward who are no friends of mine yet.
+/// Those of one of my wards who are no friends of mine yet.
 class _Colleagues extends StatefulWidget {
-  const _Colleagues(this.service);
+  const _Colleagues(this.service, this.keeper, {super.key});
 
   final FriendService service;
+  final WardKeeper keeper;
 
   @override
   State<_Colleagues> createState() => _ColleaguesState();
@@ -389,7 +399,7 @@ class _ColleaguesState extends State<_Colleagues> {
     final isAsked = member.friendRequestId != null;
     final result = isAsked
         ? await widget.service.takeBackFrom(member)
-        : await widget.service.askColleague(member);
+        : await widget.service.askColleague(widget.keeper, member);
     if (!mounted) return;
     setState(() => _busyId = null);
     if (result case RequestFail(:final serverFail)) {
@@ -404,7 +414,7 @@ class _ColleaguesState extends State<_Colleagues> {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final ward = widget.service.ward.ward;
+    final ward = widget.keeper.ward;
     final members = [
       ...?ward?.others.where((member) => member.friendId == null),
     ];

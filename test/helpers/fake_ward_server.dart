@@ -44,6 +44,9 @@ class FakeWardRoster {
   final FakePerson uploader;
   final DateTime at;
 
+  /// How many were uploaded before it.
+  late final int order;
+
   FakeType? typeOf(String? id) => types[id] ?? FakeFriendServer.types[id];
 }
 
@@ -63,9 +66,6 @@ class FakeWard {
 
   /// By month, such as `2026-12`.
   final rosters = <String, FakeWardRoster>{};
-
-  /// What the last roster had for somebody on a day.
-  final followed = <(FakePerson, String), String?>{};
 
   /// Put out, so that the invitation alone does not get them in again.
   final guarded = <FakePerson>{};
@@ -88,9 +88,13 @@ class FakeWardServer {
   /// It has no key for names, as on a server that is still being set up.
   bool isReady = true;
 
+  /// What the rosters last had for somebody on a day, and which ward's it is.
+  final _followed = <(FakePerson, String), (FakeWard, String)>{};
+
   /// Wrong codes and names tried since the last right one.
   final _tries = <int, int>{};
   var _last = 0;
+  var _uploads = 0;
   int get _next => ++_last;
 
   static const _shares = {'duty': true, 'daysOff': true, 'sleep': false};
@@ -98,8 +102,14 @@ class FakeWardServer {
   DateTime get _now => friends.now();
   String get _today => isoDay(_now);
 
-  FakeWard? wardOf(int? person) =>
-      all.where((ward) => ward.memberOf(person) != null).firstOrNull;
+  /// Those [person] is in, in the order they came into them.
+  List<FakeWard> wardsOf(int? person) => [
+    for (final ward in all)
+      if (ward.memberOf(person) != null) ward,
+  ]..sort((a, b) => a.memberOf(person)!.id.compareTo(b.memberOf(person)!.id));
+
+  /// The first of them.
+  FakeWard? wardOf(int? person) => wardsOf(person).firstOrNull;
 
   // ---------- Setting the scene ----------
 
@@ -133,12 +143,11 @@ class FakeWardServer {
       visibility,
       _today,
     );
-    ward.members.add(member);
-    for (final other in all) {
-      other.requests.removeWhere((request) => request.person == person);
-    }
+    ward
+      ..members.add(member)
+      ..requests.removeWhere((request) => request.person == person);
     for (final month in ward.rosters.keys) {
-      _fill(ward, member, month);
+      _fill(person, month);
     }
     return member;
   }
@@ -224,23 +233,50 @@ class FakeWardServer {
     ];
   }
 
-  /// Puts the roster into the calendar of [member], but for the days they
-  /// changed themselves.
-  void _fill(FakeWard ward, FakeWardMember member, String month) {
-    final roster = ward.rosters[month];
-    final row = _row(roster, member.name);
-    final person = member.person;
-    for (final (index, day) in _daysOf(month).indexed) {
-      final before = ward.followed[(person, day)];
+  /// What the rosters of [wards] have for [person] on a day: work before a day
+  /// off, and of two the one uploaded last.
+  (FakeWard, String)? _dutyOf(
+    FakePerson person,
+    List<FakeWard> wards,
+    String month,
+    int index,
+  ) {
+    (FakeWard, String, bool, int)? best;
+    for (final ward in wards) {
+      final roster = ward.rosters[month];
+      final row = _row(roster, ward.memberOf(person.id)!.name);
       final id = row?.duties.elementAtOrNull(index);
-      ward.followed[(person, day)] = id;
-      if (person.duties[day] != before) continue;
-      if (id == null) {
-        person.duties.remove(day);
+      if (id == null) continue;
+      final works = roster!.typeOf(id)?.kind != 'OFF';
+      if (best == null ||
+          works && !best.$3 ||
+          works == best.$3 && roster.order > best.$4) {
+        best = (ward, id, works, roster.order);
+      }
+    }
+    return best == null ? null : (best.$1, best.$2);
+  }
+
+  /// Puts the rosters into the calendar of [person], but for the days they
+  /// changed themselves, and those of a ward they are no longer in.
+  void _fill(FakePerson person, String month) {
+    final wards = wardsOf(person.id);
+    for (final (index, day) in _daysOf(month).indexed) {
+      final before = _followed[(person, day)];
+      final next = _dutyOf(person, wards, month, index);
+      if (next == null) {
+        if (before == null || !wards.contains(before.$1)) continue;
+        _followed.remove((person, day));
+        if (person.duties[day] == before.$2) person.duties.remove(day);
         continue;
       }
+      _followed[(person, day)] = next;
+      if (person.duties[day] != before?.$2) continue;
+      final (ward, id) = next;
       person.duties[day] = id;
-      if (roster!.types[id] case final type?) person.types[id] = type;
+      if (ward.rosters[month]!.types[id] case final type?) {
+        person.types[id] = type;
+      }
     }
   }
 
@@ -248,10 +284,10 @@ class FakeWardServer {
     if (roster == null) {
       ward.rosters.remove(month);
     } else {
-      ward.rosters[month] = roster;
+      ward.rosters[month] = roster..order = _uploads++;
     }
     for (final member in ward.members) {
-      _fill(ward, member, month);
+      _fill(member.person, month);
     }
   }
 
@@ -288,7 +324,7 @@ class FakeWardServer {
     final person = friends.people[me]!;
     int id(String text) => int.tryParse(text) ?? (throw FakeRefusal.wrong);
     return switch ((method, path)) {
-      ('GET', ['ward']) => (200, _mine(me)),
+      ('GET', ['wards', 'mine']) => (200, _all(me)),
       ('POST', ['wards']) => (201, _create(person, body)),
       ('POST', ['wards', 'open', final token, 'roster-name']) => (
         200,
@@ -298,8 +334,11 @@ class FakeWardServer {
         200,
         _join(person, token, body),
       ),
-      ('DELETE', ['ward', 'request']) => (204, _takeBack(person)),
-      _ => _inside(me, method, path, body, id),
+      ('DELETE', ['ward', 'request']) => (
+        204,
+        _takeBack(person, query['id'] == null ? null : id(query['id']!)),
+      ),
+      _ => _inside(me, method, path, query, body, id),
     };
   }
 
@@ -308,10 +347,15 @@ class FakeWardServer {
     int me,
     String method,
     List<String> path,
+    Map<String, String> query,
     Map<String, dynamic> body,
     int Function(String) id,
   ) {
-    final ward = wardOf(me);
+    final ward = query['me'] == null
+        ? wardsOf(me).firstOrNull
+        : wardsOf(me)
+              .where((ward) => ward.memberOf(me)!.id == id(query['me']!))
+              .firstOrNull;
     if (ward == null) {
       return method == 'POST' && path.last == 'leave'
           ? (204, null)
@@ -332,12 +376,12 @@ class FakeWardServer {
         ward
           ..asksFirst = body['approvalRequired'] as bool
           ..isOpenToUploads = body['openUpload'] as bool;
-        return (200, _mine(me));
+        return (200, _mine(ward, me));
       case ('PUT', ['ward', 'membership']):
         mine
           ..visibility = body['visibility'] as String
           ..hearsOfRosters = body['rosterAlarm'] as bool;
-        return (200, _mine(me));
+        return (200, _mine(ward, me));
       case ('PUT', ['ward', 'my-name']):
         final name = body['name'] as String;
         if (body['evenIfMissing'] != true) {
@@ -348,20 +392,20 @@ class FakeWardServer {
         }
         mine.name = name;
         for (final month in ward.rosters.keys) {
-          _fill(ward, mine, month);
+          _fill(mine.person, month);
         }
-        return (200, _mine(me));
+        return (200, _mine(ward, me));
       case ('PUT', ['ward', 'members', final member]):
         owns();
         other(member).isUploader = body['uploader'] as bool;
-        return (200, _mine(me));
+        return (200, _mine(ward, me));
       case ('PUT', ['ward', 'owner']):
         final next = other('${body['memberId']}');
-        if (ward.owner == next && next != mine) return (200, _mine(me));
+        if (ward.owner == next && next != mine) return (200, _mine(ward, me));
         owns();
         if (next == mine) throw FakeRefusal.wrong;
         ward.owner = next;
-        return (200, _mine(me));
+        return (200, _mine(ward, me));
       case ('DELETE', ['ward', 'members', final member]):
         owns();
         if (id(member) == mine.id) throw FakeRefusal.wrong;
@@ -392,7 +436,7 @@ class FakeWardServer {
           name: asking.name,
           visibility: asking.visibility,
         );
-        return (200, _mine(me));
+        return (200, _mine(ward, me));
       case ('DELETE', ['ward', 'requests', final request]):
         owns();
         for (final asking in ward.requests) {
@@ -476,9 +520,8 @@ class FakeWardServer {
 
   Map<String, Object?> _create(FakePerson me, Map<String, dynamic> body) {
     final known = _named(body['hospital'], body['name']);
-    if (wardOf(me.id) case final ward?) {
-      return ward == known ? _mine(me.id) : throw FakeRefusal.conflict;
-    }
+    if (known?.memberOf(me.id) != null) return _mine(known!, me.id);
+    _checkRoom(me);
     final ward = open(
       me,
       hospital: body['hospital'] as String,
@@ -489,7 +532,19 @@ class FakeWardServer {
     ward.owner
       ..name = body['myName'] as String
       ..visibility = body['visibility'] as String;
-    return _mine(me.id);
+    return _mine(ward, me.id);
+  }
+
+  /// Nobody is in more than five, those they wait for among them.
+  void _checkRoom(FakePerson me, {FakeWard? but}) {
+    final waiting = all.where(
+      (ward) =>
+          ward != but &&
+          ward.requests.any((it) => it.person == me && !it.isDeclined),
+    );
+    if (wardsOf(me.id).length + waiting.length >= 5) {
+      throw FakeRefusal.conflict;
+    }
   }
 
   Map<String, Object?> _findName(int me, String token, String name) {
@@ -519,47 +574,52 @@ class FakeWardServer {
     Map<String, dynamic> body,
   ) {
     final ward = _invited(token);
-    if (ward.memberOf(me.id) != null) return _mine(me.id);
-    if (wardOf(me.id) != null) throw FakeRefusal.conflict;
+    if (ward.memberOf(me.id) != null) return _mine(ward, me.id);
+    _checkRoom(me, but: ward);
     final name = body['name'] as String;
     if (ward.asksFirst || ward.guarded.contains(me)) {
-      _takeBack(me);
-      ask(ward, me, name: name);
-    } else {
-      enter(ward, me, name: name, visibility: body['visibility'] as String);
+      return {
+        'ward': null,
+        'request': _application(ward, ask(ward, me, name: name)),
+      };
     }
-    return _mine(me.id);
+    enter(ward, me, name: name, visibility: body['visibility'] as String);
+    return _mine(ward, me.id);
   }
 
-  Object? _takeBack(FakePerson me) {
+  Object? _takeBack(FakePerson me, int? id) {
     for (final ward in all) {
-      ward.requests.removeWhere((request) => request.person == me);
+      ward.requests.removeWhere(
+        (request) => request.person == me && (id == null || request.id == id),
+      );
     }
     return null;
   }
 
   // ---------- Inside ----------
 
-  Map<String, Object?> _mine(int me) {
-    final ward = wardOf(me);
-    if (ward == null) {
-      for (final other in all) {
-        for (final request in other.requests) {
-          if (request.person.id != me) continue;
-          return {
-            'ward': null,
-            'request': {
-              'hospital': other.hospital,
-              'name': other.name,
-              'ownerName': request.isInvited ? other.owner.name : null,
-              'declined': request.isDeclined,
-              'requestedAt': isoTime(request.at),
-            },
-          };
-        }
-      }
-      return {'ward': null, 'request': null};
-    }
+  Map<String, Object?> _all(int me) => {
+    'wards': [for (final ward in wardsOf(me)) _mine(ward, me)['ward']],
+    'requests': [
+      for (final ward in all)
+        for (final request in ward.requests)
+          if (request.person.id == me) _application(ward, request),
+    ],
+  };
+
+  static Map<String, Object?> _application(
+    FakeWard ward,
+    FakeWardRequest request,
+  ) => {
+    'id': request.id,
+    'hospital': ward.hospital,
+    'name': ward.name,
+    'ownerName': request.isInvited ? ward.owner.name : null,
+    'declined': request.isDeclined,
+    'requestedAt': isoTime(request.at),
+  };
+
+  Map<String, Object?> _mine(FakeWard ward, int me) {
     final mine = ward.memberOf(me)!;
     final months = ward.rosters.keys.toList()..sort();
     final isOwner = ward.owner == mine;
@@ -742,6 +802,17 @@ class FakeWardServer {
               from: days.first,
               to: days.last,
             )['duties'],
+            'elsewhere': [
+              if (roster != null)
+                for (final day in days)
+                  if (_followed[(member.person, day)]
+                      case (final other, final id)
+                      when other != ward &&
+                          member.person.duties[day] == id &&
+                          member.person.typeOn(day)?.kind != 'OFF' &&
+                          day.compareTo(visibleFrom(member)) >= 0)
+                    day,
+            ],
           },
         if (roster != null)
           for (final row in roster.rows)
@@ -763,12 +834,13 @@ class FakeWardServer {
                   from: days.first,
                   to: days.last,
                 )['duties'],
+                'elsewhere': const <String>[],
               },
       ],
       'differences': [
         for (final day in days)
-          if (ward.followed[(person, day)] case final id?
-              when person.duties[day] != id)
+          if (_followed[(person, day)] case (final from, final id)
+              when from == ward && person.duties[day] != id)
             {'date': day, 'typeId': id},
       ],
     };

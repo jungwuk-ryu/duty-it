@@ -227,7 +227,10 @@ void main() {
     expect(controller.step.value, UploadStep.check);
     await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
-    expect(space.takeTold(), [startsWith('PUT /v1/ward/rosters/2027-01 {')]);
+    final me = space.numberOf(WardSpace.myName);
+    expect(space.takeTold(), [
+      startsWith('PUT /v1/ward/rosters/2027-01?me=$me {'),
+    ]);
     expect(visit.uploaded, _january);
     expect(visit.left, isNull);
 
@@ -424,7 +427,7 @@ void main() {
         found: _names,
         before: (space) async {
           space.wards.upload(space.ward, space.me, '2027-01', {'김하린': 'O O'});
-          await space.keeper.refresh();
+          await space.service.wards.refresh();
         },
       );
       await read(tester);

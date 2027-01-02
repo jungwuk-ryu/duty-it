@@ -15,16 +15,22 @@ import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_pill.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 /// Calls those who work with me into the ward, by a code or a link.
 class WardInviteSheet extends StatefulWidget {
-  const WardInviteSheet({super.key});
+  const WardInviteSheet(this.keeper, {super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WardInviteSheet());
+  /// Into the ward [of], or into the one that is looked at.
+  static Future<void> show(BuildContext context, {WardKeeper? of}) {
+    final keeper = of ?? Get.find<FriendService>().ward;
+    return ConditionSheet.show(context, (_) => WardInviteSheet(keeper));
+  }
+
+  final WardKeeper keeper;
 
   @override
   State<WardInviteSheet> createState() => _WardInviteSheetState();
@@ -32,7 +38,7 @@ class WardInviteSheet extends StatefulWidget {
 
 class _WardInviteSheetState extends State<WardInviteSheet> {
   final _service = Get.find<FriendService>();
-  late final _keeper = _service.ward;
+  WardKeeper get _keeper => widget.keeper;
 
   /// The code could not be had.
   bool _hasFailed = false;

@@ -103,7 +103,8 @@ class WardSpace {
   void signIn() => duty.signIn(line, me);
 
   /// The number [name] has in the ward.
-  int numberOf(String name) => ward.memberOf(people[name]!.id)!.id;
+  int numberOf(String name) =>
+      ward.memberOf(name == myName ? me.id : people[name]!.id)!.id;
 
   /// What went to the server besides questions, since the last look.
   List<String> takeTold() {

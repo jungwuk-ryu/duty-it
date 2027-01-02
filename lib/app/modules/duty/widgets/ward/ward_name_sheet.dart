@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,17 +18,22 @@ import 'package:get/get.dart';
 /// Changes the name I have in the ward. The rosters know me by it, so one that
 /// is in none of them is asked about once before it is taken.
 class WardNameSheet extends StatefulWidget {
-  const WardNameSheet({super.key});
+  const WardNameSheet(this.keeper, {super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WardNameSheet());
+  /// In the ward [of], or in the one that is looked at.
+  static Future<void> show(BuildContext context, {WardKeeper? of}) {
+    final keeper = of ?? Get.find<FriendService>().ward;
+    return ConditionSheet.show(context, (_) => WardNameSheet(keeper));
+  }
+
+  final WardKeeper keeper;
 
   @override
   State<WardNameSheet> createState() => _WardNameSheetState();
 }
 
 class _WardNameSheetState extends State<WardNameSheet> {
-  final _keeper = Get.find<FriendService>().ward;
+  WardKeeper get _keeper => widget.keeper;
   late final _name = TextEditingController(text: _keeper.ward?.me.name);
   String? _problem;
 

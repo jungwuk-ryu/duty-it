@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/snack_action.dart';
 import 'package:flutter/material.dart';
@@ -40,11 +41,18 @@ class WardDifferencesCard extends StatelessWidget {
 /// The days on which the two differ, one under the other, to take over what
 /// the roster says or to leave them alone.
 class WardDifferencesSheet extends StatefulWidget {
-  const WardDifferencesSheet({super.key, required this.days});
+  const WardDifferencesSheet(this.keeper, {super.key, required this.days});
 
-  static Future<void> show(BuildContext context, List<DateTime> days) =>
-      ConditionSheet.show(context, (_) => WardDifferencesSheet(days: days));
+  /// To the roster of the ward that is looked at.
+  static Future<void> show(BuildContext context, List<DateTime> days) {
+    final keeper = Get.find<FriendService>().ward;
+    return ConditionSheet.show(
+      context,
+      (_) => WardDifferencesSheet(keeper, days: days),
+    );
+  }
 
+  final WardKeeper keeper;
   final List<DateTime> days;
 
   @override
@@ -52,7 +60,7 @@ class WardDifferencesSheet extends StatefulWidget {
 }
 
 class _WardDifferencesSheetState extends State<WardDifferencesSheet> {
-  final _keeper = Get.find<FriendService>().ward;
+  WardKeeper get _keeper => widget.keeper;
   final _store = Get.find<DutyStore>();
   late final _picked = {...widget.days};
 

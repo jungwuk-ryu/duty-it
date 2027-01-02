@@ -40,6 +40,7 @@ import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/wards.dart';
 import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -103,7 +104,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       final isSignedIn = _service.isSignedIn.value;
       final book = isSignedIn ? _service.book.value : null;
       final hasPeople =
-          book != null && (book.friends.isNotEmpty || _ward != null);
+          book != null &&
+          (book.friends.isNotEmpty || _service.wards.all.isNotEmpty);
       return RefreshIndicator(
         // The spinner comes in below the app bar, not behind it.
         edgeOffset: DuitTopAppBarSliver.extentOf(context),
@@ -146,10 +148,6 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
     }),
   );
 
-  /// The one I am in, if the server has them.
-  Ward? get _ward =>
-      _service.ward.isOffered.value ? _service.ward.mine.value?.ward : null;
-
   /// Why friends need an account, before anybody is asked for one.
   Widget _signedOut(DateTime now) => FirstFriend(
     together: Together(
@@ -190,16 +188,15 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
     );
     final requests = book.requests.received;
     final invitations = book.meetups.unanswered;
-    final mine = _service.ward.isOffered.value
-        ? _service.ward.mine.value
-        : null;
-    final ward = _ward;
+    final wards = _service.wards;
+    // The one that is looked at, or would be.
+    final ward = _service.ward.ward;
     final wakes = WakeHelp.current?.waitingAt(now.seoulInstant) ?? const [];
     final isWaited =
         wakes.isNotEmpty ||
         requests.isNotEmpty ||
         invitations.isNotEmpty ||
-        (ward?.requests.isNotEmpty ?? false);
+        wards.all.any((it) => it.ward?.requests.isNotEmpty ?? false);
     final look = _space.friends;
     final scope =
         (look.scope.value ??
@@ -210,14 +207,13 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
     final friends = scope.friendsIn(book);
     return [
       if (scope.isWard) ...[
-        if (_service.ward.isBehind.value)
-          _Behind('병동 근무표는', at: _service.ward.at, now: now),
+        if (wards.isBehind.value) _Behind('병동 근무표는', at: wards.at, now: now),
       ] else if (_service.isBehind.value)
         _Behind('친구 근무는', at: book.at, now: now),
       if (isWaited)
         WaitingForMe(
           now: now,
-          ward: ward,
+          wards: wards.all,
           wakes: wakes,
           requests: requests,
           invitations: invitations,
@@ -225,15 +221,10 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
         ),
       if (isWaited) const SizedBox(height: 10),
       if (book.friends.isNotEmpty || book.groups.isNotEmpty || ward != null)
-        _Scopes(
-          book: book,
-          ward: ward,
-          canOpenWard: mine != null && ward == null,
-          scope: scope,
-          onPick: look.open,
-        ),
+        _Scopes(book: book, wards: wards, scope: scope, onPick: look.open),
       if (ward != null && scope.isWard)
-        WardPage(ward: ward, now: now, look: look)
+        // What belongs to one ward does not stay for the next.
+        WardPage(key: ValueKey(ward.me.id), ward: ward, now: now, look: look)
       else if (book.friends.isEmpty) ...[
         AdaptiveContent(
           maxWidth: 640,
@@ -295,8 +286,11 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
             RosterViewers(book: book, scope: scope),
           ],
           WakePromises(now: now),
-          if (mine != null && ward == null && scope.isEveryone)
-            WardDoor(mine.application),
+          if (wards.isKnown && (scope.isEveryone || scope.isWard))
+            if (wards.applications.value case final all when all.isNotEmpty)
+              for (final it in all) WardDoor(it, key: ValueKey(it.id))
+            else if (ward == null)
+              const WardDoor(null),
         ],
       ),
     ];
@@ -366,21 +360,17 @@ class _Head extends StatelessWidget {
   }
 }
 
-/// Everyone, the favorites, the ward, or one of the groups.
+/// Everyone, the favorites, one of my wards, or one of the groups.
 class _Scopes extends StatelessWidget {
   const _Scopes({
     required this.book,
-    required this.ward,
-    required this.canOpenWard,
+    required this.wards,
     required this.scope,
     required this.onPick,
   });
 
   final FriendBook book;
-  final Ward? ward;
-
-  /// I am in none yet, and the server has them.
-  final bool canOpenWard;
+  final Wards wards;
   final FriendScope scope;
   final ValueChanged<FriendScope> onPick;
 
@@ -388,7 +378,7 @@ class _Scopes extends StatelessWidget {
   static const _many = 12;
 
   Future<void> _add(BuildContext context) async {
-    final kind = canOpenWard
+    final kind = wards.hasRoom
         ? await NewGroupSheet.show(context)
         : NewGroup.friends;
     if (!context.mounted) return;
@@ -407,39 +397,56 @@ class _Scopes extends StatelessWidget {
     }
   }
 
+  /// With its hospital where another of [wards] is called the same.
+  static String _nameOf(Ward ward, List<Ward> wards) =>
+      wards.where((it) => it.name == ward.name).length > 1
+      ? '${ward.hospital} ${ward.name}'
+      : ward.name;
+
   @override
   Widget build(BuildContext context) {
     final favorites = FriendScope.favorites.friendsIn(book).length;
+    final wards = [for (final it in this.wards.all) ?it.ward];
+    final looksAt = this.wards.current.id;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         spacing: 6,
         children: [
-          for (final (choice, name, count) in [
+          for (final (choice, name, count, me) in [
             if (book.friends.isEmpty)
-              (FriendScope.everyone, '친구', null)
+              (FriendScope.everyone, '친구', null, null)
             else
-              (FriendScope.everyone, '전체', book.friends.length),
+              (FriendScope.everyone, '전체', book.friends.length, null),
             if (book.friends.length > _many && favorites > 0)
-              (FriendScope.favorites, '즐겨찾기', favorites),
-            if (ward case final ward?)
-              (FriendScope.ward, ward.name, ward.members.length),
+              (FriendScope.favorites, '즐겨찾기', favorites, null),
+            for (final ward in wards)
+              (
+                FriendScope.ward,
+                _nameOf(ward, wards),
+                ward.members.length,
+                ward.me.id,
+              ),
             for (final group in book.groups)
               (
                 FriendScope.group(group.id),
                 group.name,
                 FriendScope.group(group.id).friendsIn(book).length,
+                null,
               ),
           ])
             CategoryTag(
               compact: true,
               name: [name, ?count].join(' '),
               leading: choice.isWard ? const Icon(WardHead.icon) : null,
-              isSelected: choice == scope,
-              onTap: () => onPick(choice),
+              isSelected: choice == scope && (me == null || me == looksAt),
+              onTap: () {
+                if (me != null) this.wards.pick(me);
+                onPick(choice);
+              },
             ),
-          if (book.friends.isNotEmpty || canOpenWard)
+          if (book.friends.isNotEmpty || this.wards.hasRoom)
             CategoryTag(
               compact: true,
               name: '그룹',

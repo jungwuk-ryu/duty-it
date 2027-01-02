@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_pill.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_visibility_field.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -22,10 +23,15 @@ import 'package:get/get.dart';
 /// What the ward sees of me and tells me, and, for whoever looks after it, who
 /// may come in and upload rosters. A change holds at once.
 class WardSettingsSheet extends StatelessWidget {
-  const WardSettingsSheet({super.key});
+  const WardSettingsSheet(this.keeper, {super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WardSettingsSheet());
+  /// For the ward that is looked at.
+  static Future<void> show(BuildContext context) {
+    final keeper = Get.find<FriendService>().ward;
+    return ConditionSheet.show(context, (_) => WardSettingsSheet(keeper));
+  }
+
+  final WardKeeper keeper;
 
   static Future<void> _save(Future<RequestResult<MyWard>> saving) async {
     if (await saving is RequestFail) {
@@ -34,13 +40,12 @@ class WardSettingsSheet extends StatelessWidget {
   }
 
   Future<void> _leave(BuildContext context) async {
-    final isOut = await WardLeaveSheet.show(context);
+    final isOut = await WardLeaveSheet.show(context, of: keeper);
     if (isOut && context.mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final keeper = Get.find<FriendService>().ward;
     final ward = keeper.ward;
     if (ward == null) {
       return const ConditionSheet(
@@ -77,7 +82,7 @@ class WardSettingsSheet extends StatelessWidget {
             DutyCardButton(
               icon: Icons.person_add_alt_1_rounded,
               label: '초대하기',
-              onTap: () => unawaited(WardInviteSheet.show(context)),
+              onTap: () => unawaited(WardInviteSheet.show(context, of: keeper)),
             ),
           ],
         ),
@@ -108,7 +113,7 @@ class WardSettingsSheet extends StatelessWidget {
                     ? me.name
                     : '${me.name} · 근무표에 없음',
                 trailing: const SettingsChevron(),
-                onTap: () => unawaited(WardNameSheet.show(context)),
+                onTap: () => unawaited(WardNameSheet.show(context, of: keeper)),
               ),
               if (me.isOwner) ...[
                 divider,
@@ -136,7 +141,8 @@ class WardSettingsSheet extends StatelessWidget {
                   subtitle: ward.members.length > 1 ? null : '함께 보는 사람이 생긴 뒤에',
                   enabled: ward.members.length > 1,
                   trailing: const SettingsChevron(),
-                  onTap: () => unawaited(WardLeaveSheet.handOver(context)),
+                  onTap: () =>
+                      unawaited(WardLeaveSheet.handOver(context, of: keeper)),
                 ),
               ],
             ],
@@ -152,13 +158,14 @@ class WardSettingsSheet extends StatelessWidget {
               me.name,
               isMe: true,
               hint: '이름 고치기',
-              onTap: () => unawaited(WardNameSheet.show(context)),
+              onTap: () => unawaited(WardNameSheet.show(context, of: keeper)),
             ),
             for (final member in ward.others)
               WardPill(
                 member.name,
-                onTap: () =>
-                    unawaited(WardMemberSheet.show(context, member.id)),
+                onTap: () => unawaited(
+                  WardMemberSheet.show(context, member.id, of: keeper),
+                ),
               ),
           ],
         ),

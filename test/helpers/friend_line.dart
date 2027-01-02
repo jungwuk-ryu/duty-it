@@ -85,12 +85,11 @@ class FriendLine extends GetxService implements ApiClient {
     Object? body,
     Map<String, String>? query,
   }) async {
+    final uri = query == null
+        ? Uri.parse(path)
+        : Uri(path: path, queryParameters: query);
     asked.add(
-      [
-        method,
-        Uri(path: path, queryParameters: query).toString(),
-        if (body != null) jsonEncode(body),
-      ].join(' '),
+      [method, uri.toString(), if (body != null) jsonEncode(body)].join(' '),
     );
     // Whatever the server does it does with what it knows then.
     await holdsBack?.future;
@@ -101,8 +100,8 @@ class FriendLine extends GetxService implements ApiClient {
     return server.answer(
       me?.id,
       method,
-      path,
-      query: query ?? const {},
+      uri.path,
+      query: uri.queryParameters,
       body: body,
     );
   }

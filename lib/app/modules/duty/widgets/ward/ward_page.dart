@@ -18,7 +18,7 @@ import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The ward I am in: its people, who of them works when, and its rosters.
+/// A ward I am in: its people, who of them works when, and its rosters.
 class WardPage extends StatelessWidget {
   const WardPage({
     super.key,
@@ -33,8 +33,14 @@ class WardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final keeper = Get.find<FriendService>().ward;
+    final service = Get.find<FriendService>();
+    final keeper = service.ward;
     final differences = keeper.openDifferences;
+    // Whoever looks after a second ward, or is still in the one they left, is
+    // not in its roster by mistake.
+    final isMissing =
+        ward.months.isNotEmpty &&
+        service.wards.all.every((it) => !(it.ward?.me.isInRoster ?? false));
     // What others wrote in their own calendars shows without a roster.
     final isEmpty =
         ward.months.isEmpty &&
@@ -47,7 +53,7 @@ class WardPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         WardHead(ward),
-        if (ward.months.isNotEmpty && !ward.me.isInRoster)
+        if (isMissing)
           DutyCard(
             title: '근무표에서 내 이름을 못 찾았어요',
             note: '지금 이름은 ‘${ward.me.name}’. 근무표와 같아야 채워져요.',

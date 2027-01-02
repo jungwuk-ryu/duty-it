@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -18,21 +19,38 @@ import 'package:get/get.dart';
 /// Goes out of the ward, which whoever looks after it hands on first. They may
 /// as well hand it on and stay.
 class WardLeaveSheet extends StatefulWidget {
-  const WardLeaveSheet({super.key, this.stays = false, this.successorId});
+  const WardLeaveSheet(
+    this.keeper, {
+    super.key,
+    this.stays = false,
+    this.successorId,
+  });
 
-  /// Whether I am out.
-  static Future<bool> show(BuildContext context) async =>
-      await ConditionSheet.show<bool>(context, (_) => const WardLeaveSheet()) ??
-      false;
+  /// Whether I am out of the ward [of], or of the one that is looked at.
+  static Future<bool> show(BuildContext context, {WardKeeper? of}) async {
+    final keeper = of ?? Get.find<FriendService>().ward;
+    return await ConditionSheet.show<bool>(
+          context,
+          (_) => WardLeaveSheet(keeper),
+        ) ??
+        false;
+  }
 
-  /// Hands the ward on without leaving it, to the member [to] unless somebody
-  /// else is picked.
-  static Future<void> handOver(BuildContext context, {int? to}) =>
-      ConditionSheet.show(
-        context,
-        (_) => WardLeaveSheet(stays: true, successorId: to),
-      );
+  /// Hands the ward [of] on without leaving it, to the member [to] unless
+  /// somebody else is picked.
+  static Future<void> handOver(
+    BuildContext context, {
+    WardKeeper? of,
+    int? to,
+  }) {
+    final keeper = of ?? Get.find<FriendService>().ward;
+    return ConditionSheet.show(
+      context,
+      (_) => WardLeaveSheet(keeper, stays: true, successorId: to),
+    );
+  }
 
+  final WardKeeper keeper;
   final bool stays;
   final int? successorId;
 
@@ -41,7 +59,7 @@ class WardLeaveSheet extends StatefulWidget {
 }
 
 class _WardLeaveSheetState extends State<WardLeaveSheet> {
-  final _keeper = Get.find<FriendService>().ward;
+  WardKeeper get _keeper => widget.keeper;
   final _search = TextEditingController();
   late int? _successorId = widget.successorId;
   bool _isBusy = false;

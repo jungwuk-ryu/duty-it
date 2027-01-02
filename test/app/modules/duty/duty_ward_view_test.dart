@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/duty_rosters.dart';
+import '../../../helpers/fake_ward_server.dart';
 import '../../../helpers/friend_space.dart' show closeFriends;
 import '../../../helpers/shown_text.dart';
 import '../../../helpers/ward_space.dart';
@@ -60,8 +61,9 @@ void main() {
       expect(find.text('가나대학교병원'), findsOneWidget);
       expect(findText('10명 참여'), findsOneWidget);
       expect(findText('2명 남음'), findsOneWidget);
-      // There is no group to be made of nobody.
-      expect(find.text('그룹'), findsNothing);
+      // There may be another ward, if no friends to make a group of.
+      await _tap(tester, find.text('그룹'));
+      expect(findText('근무표 한 장 함께 쓰기'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -519,6 +521,90 @@ void main() {
       await _tap(tester, find.text('들어오게 하기'));
       expect(findText('배나은님이 72병동에 들어왔어요'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
+      await closeFriends(tester);
+    });
+  });
+
+  group('of two wards', () {
+    /// I look after an ICU as well, where 윤채원 helps out.
+    Future<(WardSpace, FakeWard)> open({
+      String name = '중환자실',
+      String hospital = '가나대학교병원',
+      void Function(WardSpace space, FakeWard icu)? before,
+    }) async {
+      late FakeWard icu;
+      final space = await WardSpace.open(
+        before: (space) {
+          icu = space.wards.open(space.me, name: name, hospital: hospital);
+          space.wards.enter(icu, space.people['윤채원']!);
+          before?.call(space, icu);
+        },
+      );
+      return (space, icu);
+    }
+
+    testWidgets('each has its own page', (tester) async {
+      final (space, _) = await open();
+      await pumpWard(tester, space);
+      expect(tester.widget<WardHead>(find.byType(WardHead)).ward.name, '72병동');
+      expect(find.byTooltip('12월 근무표 바꾸기'), findsOneWidget);
+      await _tap(tester, find.text('중환자실 2'));
+      expect(tester.widget<WardHead>(find.byType(WardHead)).ward.name, '중환자실');
+      // What was read of the other is not taken for this one's.
+      expect(find.byTooltip('12월 근무표 바꾸기'), findsNothing);
+      await _tap(tester, find.byTooltip('병동 설정'));
+      expect(find.text('중환자실 설정'), findsOneWidget);
+      expect(findText('가나대학교병원 · 내가 담당'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('one need not have me in its roster', (tester) async {
+      final (space, _) = await open(
+        before: (space, icu) =>
+            space.wards.upload(icu, space.me, '2026-12', {'윤채원': 'D E'}),
+      );
+      await pumpWard(tester, space);
+      await _tap(tester, find.text('중환자실 2'));
+      expect(space.keeper.ward!.me.isInRoster, isFalse);
+      expect(findTextContaining('내 이름을 못 찾았어요'), findsNothing);
+      await closeFriends(tester);
+    });
+
+    testWidgets('are told apart by the hospital when called the same', (
+      tester,
+    ) async {
+      final (space, _) = await open(name: '72병동', hospital: '다라의료원');
+      await pumpWard(tester, space);
+      expect(find.text('가나대학교병원 72병동 10'), findsOneWidget);
+      expect(find.text('다라의료원 72병동 2'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('both tell who would like to come in', (tester) async {
+      final (space, icu) = await open(
+        before: (space, icu) =>
+            space.wards.ask(icu, space.server.add('배나은'), isInvited: false),
+      );
+      await pumpWard(tester, space);
+      expect(space.keeper.ward!.name, '72병동');
+      await _tap(tester, find.text('들어오게 하기'));
+      expect(findText('배나은님이 중환자실에 들어왔어요'), findsOneWidget);
+      expect(icu.members, hasLength(3));
+      expect(find.text('중환자실 3'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('one is left without the other', (tester) async {
+      final (space, icu) = await open();
+      await pumpWard(tester, space);
+      await _tap(tester, find.byTooltip('병동 설정'));
+      await _tap(tester, find.text('병동 나가기'));
+      await _tap(tester, find.text('나가기'));
+      expect(findText('72병동에서 나왔어요'), findsOneWidget);
+      expect(space.ward.memberOf(space.me.id), isNull);
+      expect(icu.memberOf(space.me.id), isNotNull);
+      expect(tester.widget<WardHead>(find.byType(WardHead)).ward.name, '중환자실');
+      expect(find.textContaining('72병동'), findsNothing);
       await closeFriends(tester);
     });
   });

@@ -13,6 +13,7 @@ import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/services/friends/many_answers.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
@@ -72,9 +73,9 @@ class AnswerManySheet extends StatefulWidget {
     );
   }
 
-  /// Those who would like to come into the ward I look after.
-  static Future<void> showWard(BuildContext context) {
-    final keeper = Get.find<FriendService>().ward;
+  /// Those who would like to come into the ward of [keeper], which I look
+  /// after.
+  static Future<void> showWard(BuildContext context, WardKeeper keeper) {
     final name = keeper.ward!.name;
     List<WardJoinRequest> those(Set<int> ids) => [
       for (final request in keeper.ward?.requests ?? const <WardJoinRequest>[])
