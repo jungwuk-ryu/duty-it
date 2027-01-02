@@ -60,6 +60,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('nothing moves in the content behind it', (tester) async {
+    bool moves() => TickerMode.valuesOf(
+      tester.element(find.byType(TextField, skipOffstage: false)),
+    ).enabled;
+
+    await tester.pumpWidget(app());
+    expect(moves(), isTrue);
+    key.currentState!.open();
+    await tester.pumpAndSettle();
+    expect(moves(), isFalse);
+    key.currentState!.close();
+    await tester.pumpAndSettle();
+    expect(moves(), isTrue);
+  });
+
   testWidgets('a swipe from the trailing edge opens it and a swipe back '
       'closes it', (tester) async {
     await tester.pumpWidget(app());

@@ -124,7 +124,9 @@ class DuitSidebarState extends State<DuitSidebar>
           ExcludeFocus(
             key: const ValueKey('content'),
             excluding: visible,
-            child: widget.child,
+            // What moves behind the blur would have all of it blurred anew
+            // at every step.
+            child: TickerMode(enabled: !visible, child: widget.child),
           ),
           if (visible)
             KeyedSubtree(key: const ValueKey('menu'), child: _overlay(context)),
