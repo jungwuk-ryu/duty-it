@@ -151,7 +151,7 @@ class SealedPage extends StatelessWidget {
                                 ),
                                 children: [
                                   TextSpan(
-                                    text: '장 잠겨 있어요',
+                                    text: '장 잠김',
                                     style: TextStyle(
                                       color: look.quiet,
                                       fontSize: 11.5,

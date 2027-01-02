@@ -185,7 +185,7 @@ void main() {
       expect(findText('12월 기준 11일, 받은 오프 9일'), findsOneWidget);
       await tester.tapAt(const Offset(195, 30));
       await tester.pumpAndSettle();
-      expect(findText('기준 11일보다 2일 적어요'), findsOneWidget);
+      expect(findText('기준 11일보다 2일 적음'), findsOneWidget);
     });
 
     testWidgets('warns of the rest that is too short', (tester) async {
@@ -205,7 +205,7 @@ void main() {
       await open(tester, ids: List.filled(31, 'D').join(' '));
       expect(findText('이번 달 회복 시간 모두 지켜짐'), findsOneWidget);
       expect(findText('이 달에는 쉬는 날 없음'), findsOneWidget);
-      expect(findText('기준 9일보다 9일 적어요'), findsOneWidget);
+      expect(findText('기준 9일보다 9일 적음'), findsOneWidget);
       expect(find.textContaining('중 회복일'), findsNothing);
     });
 

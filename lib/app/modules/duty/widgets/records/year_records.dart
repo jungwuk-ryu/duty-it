@@ -258,8 +258,8 @@ class _MapCard extends StatelessWidget {
             const SizedBox(height: 14),
             PayRecords.year(roster: roster, months: year.filled, today: today),
             RecordNote(
-              '달을 누르면 그 달이 열려요'
-              '${isPlanned ? '. ${today.month}월은 근무표대로 셌어요' : ''}',
+              '달을 눌러 열기'
+              '${isPlanned ? ' · ${today.month}월은 근무표 기준' : ''}',
               top: 4,
             ),
           ],

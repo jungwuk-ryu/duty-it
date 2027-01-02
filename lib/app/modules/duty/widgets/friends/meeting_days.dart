@@ -418,7 +418,7 @@ class _DayBox extends StatelessWidget {
               text: DutyWords.dateWithWeekday(day),
               children: [
                 TextSpan(
-                  text: '  나는 ${mine!.name}${isBest ? ' · 가장 많이 모여요' : ''}',
+                  text: '  나는 ${mine!.name}${isBest ? ' · 가장 많이 모임' : ''}',
                   style: TextStyle(
                     color: colors.secondaryText,
                     fontSize: 13,

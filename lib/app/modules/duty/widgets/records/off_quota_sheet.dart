@@ -92,10 +92,10 @@ class OffQuotaSheet extends StatelessWidget {
                     ? null
                     : '${month.year}년에 채운 $months달은 기준'
                           '${balance == 0
-                              ? '만큼 받았어요'
+                              ? '만큼 받음'
                               : balance > 0
-                              ? '보다 $balance일 더 받았어요'
-                              : '보다 ${-balance}일 덜 받았어요'}',
+                              ? '보다 $balance일 더 받음'
+                              : '보다 ${-balance}일 덜 받음'}',
               ),
             ),
           ),

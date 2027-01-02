@@ -81,7 +81,7 @@ class MonthRest extends StatelessWidget {
                 value: balance == 0
                     ? '기준 $quota일과 같음'
                     : '기준 $quota일보다 ${balance.abs()}일 '
-                          '${balance > 0 ? '많아요' : '적어요'}',
+                          '${balance > 0 ? '많음' : '적음'}',
               )
             : RecordFact(
                 icon: Icons.event_available_outlined,

@@ -82,7 +82,7 @@ class _WakeRequestsSheetState extends State<WakeRequestsSheet>
               padding: const EdgeInsets.only(top: 6),
               child: WakeCare(
                 title: '알림이 꺼져 있어요',
-                note: '켜야 부탁을 받을 수 있어요',
+                note: '켜야 부탁 수신',
                 action: '켜기',
                 onAction: () => unawaited(mendAlertBarrier()),
               ),

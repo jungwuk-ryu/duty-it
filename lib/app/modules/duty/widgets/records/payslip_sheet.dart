@@ -371,7 +371,7 @@ class _Result extends StatelessWidget {
         Icons.bolt_rounded,
         duty.warnSurfaceInk,
         '명세서가 ${DutyPayslipCheck.number(more.abs())}${item.unit} '
-            '${more < 0 ? '적어요' : '많아요'}',
+            '${more < 0 ? '적음' : '많음'}',
       ),
     };
     return Semantics(

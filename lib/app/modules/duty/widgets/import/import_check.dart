@@ -185,7 +185,7 @@ class _ImportCheckState extends State<ImportCheck> {
       child: QuestionPage(
         title: '이렇게 옮길까요?',
         question: '이렇게 옮길까요?',
-        note: compares ? '위가 $origin, 아래가 읽은 결과예요. 다르면 눌러서 바꿔요' : '칸을 눌러 수정',
+        note: compares ? '위가 $origin, 아래가 읽은 결과 · 다르면 눌러서 수정' : '칸을 눌러 수정',
         sectionGap: 16,
         controller: _scroll,
         sections: [
