@@ -151,8 +151,8 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     _openDay(day);
   }
 
-  /// Where the month stands right under the bar on top.
-  double get _pastCard => _cardTop + _cardHeight + _cardBottom - DecorSight.air;
+  /// Where the card stands under the bar on top, and the month right below.
+  double get _pastCard => _cardTop + _cardHeight;
 
   /// The whole month has to be in reach of the brush.
   void _reachMonth() {
@@ -439,6 +439,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                     ),
                     if (_isWide) ...[
                       SliverToBoxAdapter(child: _besideDDay(context, card)),
+                      SliverToBoxAdapter(child: roomAbove(gap: _cardBottom)),
                       SliverToBoxAdapter(child: offer),
                       _fitted(
                         context,
@@ -466,6 +467,10 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                                 ),
                                 child: card,
                               ),
+                              roomAbove(
+                                gap: _cardBottom,
+                                isPainted: _space.isPainting.value,
+                              ),
                               offer,
                               calendar,
                               if (!isWorkedOn) ...cards,
@@ -473,7 +478,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                           ),
                         ),
                       ),
-                    if (!_isWide && _space.isPainting.value)
+                    if (!_isWide && isWorkedOn && !isGuided)
                       // Without the cards a tall screen has nothing to scroll,
                       // and the one on top would stop halfway under the bar.
                       SliverLayoutBuilder(

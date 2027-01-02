@@ -306,7 +306,7 @@ void main() {
     );
     expect(
       tester.getRect(find.byType(NextDutyCard)).bottom,
-      lessThanOrEqualTo(bar + 12),
+      lessThanOrEqualTo(bar + .5),
     );
     expect(
       tester.getRect(find.byIcon(Icons.brush_rounded).last).top,
