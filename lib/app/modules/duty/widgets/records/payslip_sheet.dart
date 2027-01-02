@@ -314,6 +314,7 @@ class _ItemRowState extends State<_ItemRow> {
                 child: Semantics(
                   label: '명세서에 적힌 ${item.label}',
                   child: TextField(
+                    cursorOpacityAnimates: false,
                     controller: _text,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,

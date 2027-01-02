@@ -116,6 +116,7 @@ class _RecoveryEntrySheetState extends State<RecoveryEntrySheet> {
             maxScaleFactor: 1.3,
             child: WhileInSight(
               child: TextField(
+                cursorOpacityAnimates: false,
                 controller: _field,
                 enabled: !_isBusy,
                 minLines: 2,

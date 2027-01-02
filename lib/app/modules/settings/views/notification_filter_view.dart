@@ -245,6 +245,7 @@ class _KeywordInput extends StatelessWidget {
         children: [
           Expanded(
             child: TextField(
+              cursorOpacityAnimates: false,
               controller: controller.keywordController,
               readOnly: controller.isSaving.value,
               textInputAction: TextInputAction.done,
@@ -301,6 +302,7 @@ class _TargetSearchField extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: TextField(
+        cursorOpacityAnimates: false,
         controller: controller,
         readOnly: readOnly,
         textInputAction: TextInputAction.search,

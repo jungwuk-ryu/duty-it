@@ -168,6 +168,7 @@ class CodeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextField(
+    cursorOpacityAnimates: false,
     controller: controller,
     autofocus: true,
     autocorrect: false,

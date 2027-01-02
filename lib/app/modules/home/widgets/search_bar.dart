@@ -57,6 +57,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
             SizedBox(width: 8),
             Expanded(
               child: TextField(
+                cursorOpacityAnimates: false,
                 controller: controller,
                 focusNode: _focus,
                 onTapUpOutside: (_) => FocusScope.of(context).unfocus(),

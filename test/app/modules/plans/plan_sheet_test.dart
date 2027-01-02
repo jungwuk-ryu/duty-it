@@ -78,6 +78,22 @@ void main() {
       .widget<AppNormalButton>(find.widgetWithText(AppNormalButton, '넣기'))
       .enabled;
 
+  testWidgets('leaves the phone at rest while it waits for words', (
+    tester,
+  ) async {
+    await begin(tester);
+    EditableText.debugDeterministicCursor = false;
+    await add(tester);
+    expect(tester.testTextInput.isVisible, isTrue);
+    var frames = 0;
+    for (var i = 0; i < 125; i++) {
+      if (tester.binding.hasScheduledFrame) frames++;
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    // A cursor that fades in and out has the whole screen drawn in each.
+    expect(frames, 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   group('what is written', () {
     testWidgets('is read, and goes into the phone’s calendar', (tester) async {
       await begin(tester);

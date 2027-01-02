@@ -48,6 +48,7 @@ class SecretField extends StatelessWidget {
     child: WhileInSight(
       isSecret: isShown,
       child: TextField(
+        cursorOpacityAnimates: false,
         controller: controller,
         focusNode: focusNode,
         enabled: enabled,

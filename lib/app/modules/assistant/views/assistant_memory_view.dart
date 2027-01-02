@@ -1143,6 +1143,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: TextField(
+                        cursorOpacityAnimates: false,
                         controller: _text,
                         focusNode: _focus,
                         autofocus: true,

@@ -203,6 +203,7 @@ class _ChatComposerState extends State<ChatComposer> {
     final textStyle = TextStyle(fontSize: 15, height: 1.4, color: colors.text);
 
     final field = TextField(
+      cursorOpacityAnimates: false,
       controller: widget.controller,
       focusNode: widget.focusNode,
       minLines: 1,

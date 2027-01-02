@@ -69,6 +69,7 @@ class _AccountBottomModalState extends State<AccountBottomModal> {
             children: [
               Expanded(
                 child: TextField(
+                  cursorOpacityAnimates: false,
                   controller: editingController,
                   autofocus: true,
                   maxLength: _maxLen,

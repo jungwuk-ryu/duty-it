@@ -343,6 +343,7 @@ class _PlaceState extends State<_Place> with WrittenText {
             child: Semantics(
               label: label,
               child: TextField(
+                cursorOpacityAnimates: false,
                 controller: text,
                 focusNode: focus,
                 onChanged: widget.onChanged,
@@ -453,6 +454,7 @@ class _AnswerState extends State<_Answer> with WrittenText {
         Semantics(
           label: label,
           child: TextField(
+            cursorOpacityAnimates: false,
             controller: text,
             focusNode: focus,
             onChanged: (text) {

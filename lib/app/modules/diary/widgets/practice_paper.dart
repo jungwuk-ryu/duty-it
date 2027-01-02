@@ -245,6 +245,7 @@ class _PaperFieldState extends State<_PaperField> with WrittenText {
   Widget build(BuildContext context) => Semantics(
     label: widget.label,
     child: TextField(
+      cursorOpacityAnimates: false,
       controller: text,
       focusNode: focus,
       onChanged: (text) {
