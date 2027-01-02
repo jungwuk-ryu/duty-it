@@ -76,6 +76,8 @@ class WakeSettings {
     this.eveningOn = false,
     this.eveningWakeMinute = 600,
     this.nightOn = true,
+    this.napOn = true,
+    this.afterNightOn = true,
     this.educationOn = true,
     this.missionDays = MissionDays.hard,
     this.mission = WakeMission.duty,
@@ -98,6 +100,8 @@ class WakeSettings {
           ? value['eveningWakeMinute'] as int
           : usual.eveningWakeMinute,
       nightOn: isOn('nightOn', usual.nightOn),
+      napOn: isOn('napOn', usual.napOn),
+      afterNightOn: isOn('afterNightOn', usual.afterNightOn),
       educationOn: isOn('educationOn', usual.educationOn),
       missionDays: MissionDays.fromCode(value['missionDays']),
       mission: WakeMission.fromCode(value['mission']),
@@ -117,8 +121,11 @@ class WakeSettings {
   final bool eveningOn;
   final int eveningWakeMinute;
 
-  /// The nap before the first night, and the sleep after each.
+  /// Whether any of the two of a night is on, the one from the nap before the
+  /// first and the one after the sleep that follows each.
   final bool nightOn;
+  final bool napOn;
+  final bool afterNightOn;
   final bool educationOn;
 
   final MissionDays missionDays;
@@ -139,6 +146,17 @@ class WakeSettings {
 
   /// A tablet rings where the phone gets no answer.
   final bool ringsOnTablet;
+
+  bool get ringsFromNap => nightOn && napOn;
+  bool get ringsAfterNight => nightOn && afterNightOn;
+
+  /// The same with one of the two alarms of a night turned on or off. The
+  /// other stays as it was.
+  WakeSettings ringingAtNight({bool? fromNap, bool? afterNight}) {
+    final nap = fromNap ?? ringsFromNap;
+    final after = afterNight ?? ringsAfterNight;
+    return copyWith(nightOn: nap || after, napOn: nap, afterNightOn: after);
+  }
 
   bool ringsFor(DutyKind kind) => switch (kind) {
     DutyKind.day => dayOn,
@@ -162,6 +180,8 @@ class WakeSettings {
     bool? eveningOn,
     int? eveningWakeMinute,
     bool? nightOn,
+    bool? napOn,
+    bool? afterNightOn,
     bool? educationOn,
     MissionDays? missionDays,
     WakeMission? mission,
@@ -176,6 +196,8 @@ class WakeSettings {
     eveningOn: eveningOn ?? this.eveningOn,
     eveningWakeMinute: eveningWakeMinute ?? this.eveningWakeMinute,
     nightOn: nightOn ?? this.nightOn,
+    napOn: napOn ?? this.napOn,
+    afterNightOn: afterNightOn ?? this.afterNightOn,
     educationOn: educationOn ?? this.educationOn,
     missionDays: missionDays ?? this.missionDays,
     mission: mission ?? this.mission,
@@ -192,6 +214,8 @@ class WakeSettings {
     'eveningOn': eveningOn,
     'eveningWakeMinute': eveningWakeMinute,
     'nightOn': nightOn,
+    'napOn': napOn,
+    'afterNightOn': afterNightOn,
     'educationOn': educationOn,
     'missionDays': missionDays.code,
     'mission': mission.code,

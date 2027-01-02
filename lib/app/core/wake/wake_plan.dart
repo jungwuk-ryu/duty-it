@@ -154,7 +154,8 @@ class WakePlan {
 
       switch (shift.type.kind) {
         case DutyKind.night:
-          if (!roster.isNight(DutyRoster.dayAfter(shift.day, -1))) {
+          if (settings.ringsFromNap &&
+              !roster.isNight(DutyRoster.dayAfter(shift.day, -1))) {
             add(
               WakeKind.nap,
               timing.napBefore(shift)?.to,
@@ -162,7 +163,8 @@ class WakePlan {
             );
           }
           final sleep = timing.sleepAfter(shift, next: next);
-          if (sleep.from.isBefore(sleep.to) &&
+          if (settings.ringsAfterNight &&
+              sleep.from.isBefore(sleep.to) &&
               !_getsUpBy(sleep.to, shift, next, timing, settings)) {
             add(
               WakeKind.afterNight,
@@ -240,7 +242,7 @@ class WakePlan {
     DutyTiming timing,
     WakeSettings settings,
   ) {
-    if (settings.nightOn &&
+    if (settings.ringsAfterNight &&
         roster.isNight(DutyRoster.dayAfter(shift.day, -1))) {
       return null;
     }

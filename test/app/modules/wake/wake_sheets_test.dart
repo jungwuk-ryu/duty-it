@@ -245,20 +245,29 @@ void main() {
       await settle(tester);
       expect(duty.store.timing.value.dayAdjustMinutes, -20);
       expect(inCard('05:00'), findsOneWidget);
-      expect(find.text('20분 일찍 맞췄어요'), findsOneWidget);
+      expect(find.textContaining('20분 일찍 맞췄어요'), findsOneWidget);
       expect(phone.times.first, startsWith('12/28 05:00'));
 
       await tap(tester, find.text('나이트'));
-      expect(find.text('나이트 알람'), findsOneWidget);
-      await tap(tester, more('나이트 뒤 기상'));
-      await tap(tester, less('낮잠 기상'));
+      // The nap, and the sleep after the night.
+      expect(find.text('깨우는 시각'), findsNWidgets(2));
+      await tap(tester, more('깨우는 시각').last);
+      await tap(tester, less('깨우는 시각').first);
       expect(duty.store.timing.value.afterNightMinutes, 430);
       expect(duty.store.timing.value.nightAdjustMinutes, -10);
-      await tap(tester, find.text('나이트 알람'));
+
+      bool rings(String kind) =>
+          phone.alarms.keys.any((key) => key.endsWith(':$kind'));
       await settle(tester);
+      expect((rings('NAP'), rings('AFTER_NIGHT')), (true, true));
+      await tap(tester, find.text('낮잠 기상'));
+      await settle(tester);
+      expect((rings('NAP'), rings('AFTER_NIGHT')), (false, true));
+      expect(find.text('깨우는 시각'), findsOneWidget);
+      await tap(tester, find.text('나이트 뒤 기상'));
+      await settle(tester);
+      expect((rings('NAP'), rings('AFTER_NIGHT')), (false, false));
       expect(duty.store.wake.value.nightOn, isFalse);
-      expect(find.text('나이트 뒤 기상'), findsNothing);
-      expect(phone.alarms.keys.where((key) => key.contains('NIGHT')), isEmpty);
     });
 
     sheet('are all turned off at once, and that is undone', (tester) async {

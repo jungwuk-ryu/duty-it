@@ -8,6 +8,8 @@ const _other = WakeSettings(
   eveningOn: true,
   eveningWakeMinute: 540,
   nightOn: false,
+  napOn: false,
+  afterNightOn: false,
   educationOn: false,
   missionDays: MissionDays.early,
   mission: WakeMission.mix,
@@ -61,6 +63,8 @@ void main() {
       eveningOn: _other.eveningOn,
       eveningWakeMinute: _other.eveningWakeMinute,
       nightOn: _other.nightOn,
+      napOn: _other.napOn,
+      afterNightOn: _other.afterNightOn,
       educationOn: _other.educationOn,
       missionDays: _other.missionDays,
       mission: _other.mission,
@@ -78,6 +82,20 @@ void main() {
       // Nothing else went with it.
       expect(flipped.ringing(kind, isOn: _other.ringsFor(kind)), _other);
     }
+  });
+
+  test('has the two alarms of a night apart', () {
+    var settings = const WakeSettings().ringingAtNight(fromNap: false);
+    expect((settings.ringsFromNap, settings.ringsAfterNight), (false, true));
+    expect(settings.ringsFor(DutyKind.night), isTrue);
+    settings = settings.ringingAtNight(afterNight: false);
+    expect(settings.ringsFor(DutyKind.night), isFalse);
+    // Where the whole night was turned off before they came apart, one of them
+    // comes back alone.
+    settings = WakeSettings.fromValue(const {'nightOn': false});
+    expect((settings.ringsFromNap, settings.ringsAfterNight), (false, false));
+    settings = settings.ringingAtNight(afterNight: true);
+    expect((settings.ringsFromNap, settings.ringsAfterNight), (false, true));
   });
 
   test('takes a word it does not know for the usual', () {

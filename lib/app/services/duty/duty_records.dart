@@ -43,6 +43,8 @@ enum DutyCollection {
     'eveningOn',
     'eveningWakeMinute',
     'nightOn',
+    'napOn',
+    'afterNightOn',
     'nightAdjustMinutes',
     'afterNightMinutes',
     'educationOn',

@@ -220,7 +220,9 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
         (true, false) => '폰에서 듀잇을 열면 이 시각에 울려요',
         (false, false) => '폰에서 듀잇을 열면 꺼져요',
         _ when isPlanned => '이번만 꺼 뒀어요. 다음부턴 다시 울려요',
-        _ => '${_nameOf(alarm.shift.type.kind)} 알람을 꺼 뒀어요',
+        _ when alarm.kind == WakeKind.wake =>
+          '${_nameOf(alarm.shift.type.kind)} 알람을 꺼 뒀어요',
+        _ => '${alarm.label}을 꺼 뒀어요',
       },
       onTap: () => _toggle(alarm, isPlanned: isPlanned),
     );
@@ -299,8 +301,12 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
   void _toggle(WakeAlarm alarm, {required bool isPlanned}) {
     HapticFeedback.selectionClick();
     if (!isPlanned) {
-      final kind = alarm.shift.type.kind;
-      _store.saveWake(_store.wake.value.ringing(kind, isOn: true));
+      final settings = _store.wake.value;
+      _store.saveWake(switch (alarm.kind) {
+        WakeKind.nap => settings.ringingAtNight(fromNap: true),
+        WakeKind.afterNight => settings.ringingAtNight(afterNight: true),
+        WakeKind.wake => settings.ringing(alarm.shift.type.kind, isOn: true),
+      });
       if (!alarm.isSkipped) return;
     }
     _store.setAlarmSkipped(
@@ -559,54 +565,106 @@ class _KindRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOn = settings.ringsFor(_kind);
-    final rows = !hasSwitch || isOn ? _rows : const <Widget>[];
+    final parts = [
+      for (final (:switchTile, :row) in _parts)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?switchTile,
+            AppAnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: row == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        switchTile == null ? 16 : SettingsTile.textInset,
+                        2,
+                        12,
+                        2,
+                      ),
+                      child: row,
+                    ),
+            ),
+          ],
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasSwitch)
-          SettingsToggleTile(
-            icon: switch (_kind) {
-              DutyKind.evening => Icons.wb_twilight_rounded,
-              DutyKind.night => Icons.nights_stay_outlined,
-              DutyKind.education => Icons.school_outlined,
-              _ => Icons.wb_sunny_outlined,
-            },
-            title: '$name 알람',
-            subtitle: switch (_kind) {
-              DutyKind.evening => '늦게 나가는 날에도 매번 같은 시각에',
-              DutyKind.night => '첫 나이트 전 낮잠, 나이트 뒤 기상',
-              _ => _start,
-            },
-            checked: isOn,
-            onToggle: () async =>
-                onSettings(settings.ringing(_kind, isOn: !isOn)),
-          ),
-        AppAnimatedSize(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, row) in rows.indexed) ...[
-                if (hasSwitch || index > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: 16,
-                    color: context.colors.border,
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 12, 2),
-                  child: row,
-                ),
-              ],
-            ],
-          ),
-        ),
+        for (final (index, part) in parts.indexed) ...[
+          if (index > 0)
+            Divider(
+              height: 1,
+              thickness: 1,
+              indent: 16,
+              color: context.colors.border,
+            ),
+          part,
+        ],
       ],
     );
+  }
+
+  /// Each alarm of the kind with its own switch, where it has one, and when it
+  /// rings. A night has two.
+  List<({Widget? switchTile, Widget? row})> get _parts {
+    ({Widget? switchTile, Widget? row}) part(
+      IconData icon,
+      String title, {
+      required bool isOn,
+      required Widget? row,
+      required WakeSettings Function() toggled,
+      String? note,
+    }) => (
+      switchTile: hasSwitch
+          ? SettingsToggleTile(
+              icon: icon,
+              title: title,
+              subtitle: note,
+              checked: isOn,
+              onToggle: () async => onSettings(toggled()),
+            )
+          : null,
+      row: !hasSwitch || isOn ? row : null,
+    );
+
+    if (_kind == DutyKind.night) {
+      return [
+        part(
+          Icons.hotel_outlined,
+          '낮잠 기상',
+          note: '첫 나이트 가기 전',
+          isOn: settings.ringsFromNap,
+          row: _nap,
+          toggled: () =>
+              settings.ringingAtNight(fromNap: !settings.ringsFromNap),
+        ),
+        part(
+          Icons.nights_stay_outlined,
+          '나이트 뒤 기상',
+          isOn: settings.ringsAfterNight,
+          row: _afterNight,
+          toggled: () =>
+              settings.ringingAtNight(afterNight: !settings.ringsAfterNight),
+        ),
+      ];
+    }
+    final isOn = settings.ringsFor(_kind);
+    return [
+      part(
+        switch (_kind) {
+          DutyKind.evening => Icons.wb_twilight_rounded,
+          DutyKind.education => Icons.school_outlined,
+          _ => Icons.wb_sunny_outlined,
+        },
+        '$name 알람',
+        isOn: isOn,
+        row: _kind == DutyKind.evening ? _evening : _morning,
+        toggled: () => settings.ringing(_kind, isOn: !isOn),
+      ),
+    ];
   }
 
   static const _step = 10;
@@ -616,12 +674,6 @@ class _KindRows extends StatelessWidget {
       '${DutyWords.clockOf(leave)} 출발',
     '${DutyWords.clockOf(shift.start)} 시작',
   ].join(' · ');
-
-  List<Widget> get _rows => switch (_kind) {
-    DutyKind.night => [?_nap, _afterNight],
-    DutyKind.evening => [_evening],
-    _ => [?_morning],
-  };
 
   /// How far it was moved from what is counted back.
   static String? _moved(int minutes) => switch (minutes) {
@@ -644,7 +696,7 @@ class _KindRows extends StatelessWidget {
         : timing.copyWith(educationAdjustMinutes: minutes);
     return StepperRow(
       title: '기상',
-      note: hasSwitch ? _moved(adjust) : _start,
+      note: [_start, ?_moved(adjust)].join('\n'),
       value: adjust,
       words: (minutes) => DutyWords.clockOf(moved(minutes!).wakeFor(shift)!),
       step: _step,
@@ -678,7 +730,7 @@ class _KindRows extends StatelessWidget {
     final nap = timing.napBefore(shift);
     if (nap == null) return null;
     return StepperRow(
-      title: '낮잠 기상',
+      title: hasSwitch ? '깨우는 시각' : '낮잠 기상',
       note: '${DutyWords.clockOf(nap.from)}부터 90분',
       value: timing.nightAdjustMinutes,
       words: (minutes) => DutyWords.clockOf(
@@ -695,7 +747,7 @@ class _KindRows extends StatelessWidget {
   Widget get _afterNight {
     final sleep = timing.sleepAfter(shift);
     return StepperRow(
-      title: '나이트 뒤 기상',
+      title: hasSwitch ? '깨우는 시각' : '나이트 뒤 기상',
       note:
           '${DutyWords.clockOf(shift.end)} 퇴근 · '
           '${DutyWords.length(sleep.to.difference(sleep.from).inMinutes)} 자요',

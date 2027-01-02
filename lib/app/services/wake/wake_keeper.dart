@@ -244,6 +244,8 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
                     dayOn: true,
                     eveningOn: true,
                     nightOn: true,
+                    napOn: true,
+                    afterNightOn: true,
                     educationOn: true,
                   ),
                   day,

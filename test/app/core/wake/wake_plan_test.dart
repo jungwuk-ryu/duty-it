@@ -180,6 +180,15 @@ void main() {
     );
     // Straight on into the day there is no sleep to be woken from.
     expect(_plan('N D').said, ['12-07 19:30 낮잠 기상']);
+    // Either of the two without the other.
+    expect(_plan('N N', settings: const WakeSettings(napOn: false)).said, [
+      '12-08 14:00 나이트 뒤 기상',
+      '12-09 14:00 나이트 뒤 기상',
+    ]);
+    expect(
+      _plan('N N', settings: const WakeSettings(afterNightOn: false)).said,
+      ['12-07 19:30 낮잠 기상'],
+    );
   });
 
   test('goes by the kind of a duty of one\'s own', () {
