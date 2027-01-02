@@ -59,9 +59,9 @@ abstract final class VolunteerConditionWords {
   /// What choosing [eligibility] leaves in the list.
   static String noteOf(VolunteerEligibility eligibility) =>
       switch (eligibility) {
-        VolunteerEligibility.nursingStudent => '면허가 없어도 할 수 있는 봉사만 볼게요',
-        VolunteerEligibility.nurse => '학생만 받는 봉사는 빼고 볼게요',
-        VolunteerEligibility.all => '누가 하는 봉사든 모두 볼게요',
+        VolunteerEligibility.nursingStudent => '면허가 없어도 할 수 있는 봉사',
+        VolunteerEligibility.nurse => '학생만 받는 봉사 제외',
+        VolunteerEligibility.all => '모두',
       };
 
   /// What follows [who].

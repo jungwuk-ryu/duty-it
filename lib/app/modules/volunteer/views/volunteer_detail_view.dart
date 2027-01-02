@@ -200,7 +200,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
       child = EmptyStateMessage(
         icon: Icons.search_off_rounded,
         title: '봉사를 찾을 수 없어요',
-        message: '모집이 끝나 내려간 봉사일 수 있어요.',
+        message: '모집이 끝난 봉사일 수 있어요.',
         actionLabel: '돌아가기',
         onAction: AppUtils.back,
       );
@@ -399,9 +399,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
           icon: Icons.schedule_outlined,
           label: '모집 기간',
           value: recruitment,
-          note: program.status == VolunteerStatus.upcoming
-              ? '모집이 시작되면 신청할 수 있어요'
-              : null,
+          note: program.status == VolunteerStatus.upcoming ? '모집 시작 전' : null,
         ),
       if (place != null)
         DetailInfoRow(
@@ -517,7 +515,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               SizedBox(width: 12),
-              Flexible(child: Text('봉사 내용을 불러오는 중이에요.')),
+              Flexible(child: Text('불러오는 중')),
             ],
           ),
         );
@@ -689,7 +687,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
       VoidCallback? onPressed,
     ) = switch (plan) {
       VolunteerApplyLoading() => (
-        '신청 정보를 확인하고 있어요',
+        '신청 정보 확인 중',
         Icons.hourglass_top_rounded,
         null,
       ),
@@ -713,7 +711,7 @@ class _VolunteerDetailContentState extends State<_VolunteerDetailContent> {
         Icons.call_outlined,
         () => controller.call(phone),
       ),
-      VolunteerApplyNone() => ('신청 링크가 없어요', Icons.link_off_rounded, null),
+      VolunteerApplyNone() => ('신청 링크 없음', Icons.link_off_rounded, null),
     };
     return DetailActionBar(
       isBookmarked: controller.program.isBookmarked,
