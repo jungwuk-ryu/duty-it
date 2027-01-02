@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
@@ -9,6 +10,7 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_beside.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_filter_bar.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_months.dart';
 import 'package:duty_it/app/modules/calendar/widgets/deadline_section.dart';
+import 'package:duty_it/app/modules/calendar/widgets/next_date_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/open_month.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
@@ -19,7 +21,9 @@ import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/diary/widgets/practice_diary.dart';
+import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_invitation.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_bar.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
@@ -27,7 +31,9 @@ import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_section.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
+import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:duty_it/app/modules/start/widgets/guide_starter.dart';
+import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
@@ -57,14 +63,35 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
   final _calendarScroll = ScrollController();
   var _isBeside = false;
 
+  /// A phone shows a day in a sheet, as the calendar with a roster does.
+  /// Beside the calendar it is there at all times.
+  final _space = Get.isRegistered<DutySpaceController>()
+      ? Get.find<DutySpaceController>()
+      : null;
+  StreamSubscription<DateTime?>? _asked;
+
   @override
   void initState() {
     super.initState();
     _calendar.scrollToTop = _scrollToTop;
+    _asked = _space?.requestedDay.listen((_) => _openRequested());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested());
+  }
+
+  void _openRequested() {
+    final day = _space?.requestedDay.value;
+    if (day == null || !mounted) return;
+    _space!.requestedDay.value = null;
+    // One day at a time.
+    if (ModalRoute.of(context) case final page?) {
+      Navigator.of(context).popUntil((route) => route == page);
+    }
+    _openDay(day);
   }
 
   @override
   void dispose() {
+    unawaited(_asked?.cancel());
     if (_calendar.scrollToTop == _scrollToTop) _calendar.scrollToTop = null;
     _scroll.dispose();
     _calendarScroll.dispose();
@@ -81,7 +108,15 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
 
   void _scrollToTop() => _show(DateTime.now());
 
-  /// Chooses a [day] that may be out of sight.
+  /// Opens a [day] that may be out of sight.
+  void _openDay(DateTime day) {
+    if (_space != null && !_isBeside) {
+      unawaited(DutyDaySheet.show(context, day));
+    } else {
+      _show(day);
+    }
+  }
+
   void _show(DateTime day) {
     scrollTo(0, _scroll);
     scrollTo(0, _calendarScroll);
@@ -90,6 +125,8 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
 
   void _onDay(DateTime day) => decorating?.isOn.value ?? false
       ? decorating!.choose(day)
+      : _space != null && !_isBeside
+      ? _openDay(day)
       : _calendar.showDay(
           day,
           animate: !MediaQuery.disableAnimationsOf(context),
@@ -97,8 +134,12 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
 
   // ---------- The sizes ----------
 
-  /// The least of the chosen day that is on the first screen: its date, and
-  /// the first thing it has.
+  /// What is around the month on the first screen of a phone: the card with the
+  /// next date over it, and the head of what comes after.
+  static const _around = NextDateCard.height + 22 + 40;
+
+  /// The least of the chosen day that is there where it has no sheet: its
+  /// date, and the first thing it has.
   static const _peek = 148.0;
 
   /// How the page is divided where there is room for the calendar and the day
@@ -137,7 +178,7 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
         52 +
         22 * DutyGridMetrics.scaleOf(context);
     const filters = 48.0;
-    var below = _peek;
+    var below = _space == null ? _peek : _around;
     if (isBeside) {
       final decor = decorating;
       final worn = decor != null && decor.isShown ? decor.decor : null;
@@ -191,12 +232,15 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_space != null)
+                NextDateCard(onDay: _openDay)
+              else
+                const SizedBox(height: 4),
               const DutyInvitation(),
-              const SizedBox(height: 4),
               _calendarOf(width, isBeside: false),
               const SizedBox(height: 4),
-              _AtRest(child: _day),
-              if (decorating != null) DDayCard(onDay: _show),
+              _AtRest(child: _space == null ? _day : _notice),
+              if (decorating != null) DDayCard(onDay: _openDay),
               _AtRest(child: Column(children: _rest)),
             ],
           ),
@@ -223,8 +267,14 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_space != null)
+                NextDateCard(
+                  onDay: _show,
+                  margin: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                )
+              else
+                const SizedBox(height: 6),
               const DutyInvitation(),
-              const SizedBox(height: 6),
               _day,
               if (decorating?.hasDDay ?? false)
                 Padding(
@@ -254,7 +304,13 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
           child: DutyMonthBar(
             today: AppUtils.calendarDay(DateTime.now()),
             choosesDay: true,
-            trailing: const _DecorButton(),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!isBeside && _space != null) const _AddButton(),
+                const _DecorButton(),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -297,6 +353,14 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
     ),
   );
 
+  Widget get _notice => Obx(
+    () => OpenMonth(
+      months: _months,
+      month: _calendar.currentDate,
+      builder: (_, month) => CalendarMonthNotice(month),
+    ),
+  );
+
   late final List<Widget> _rest = [
     const DeadlineSection(),
     const CandidacySection(),
@@ -321,6 +385,37 @@ class _AtRest extends StatelessWidget {
             ? const SizedBox(width: double.infinity)
             : child,
       ),
+    );
+  }
+}
+
+/// Puts something down for the chosen day, as the button at the foot of a
+/// roster does.
+class _AddButton extends StatelessWidget {
+  const _AddButton();
+
+  @override
+  Widget build(BuildContext context) {
+    if (PlanBook.current == null) return const SizedBox.shrink();
+    final decor = DecorController.current;
+    return Obx(
+      () => decor?.isOn.value ?? false
+          ? const SizedBox.shrink()
+          : BarCircle(
+              label: '일정 넣기',
+              onTap: () => unawaited(
+                PlanSheet.add(
+                  Navigator.of(context).context,
+                  Get.find<CalendarViewController>().selectedDay,
+                ),
+              ),
+              color: context.colors.text.withValues(alpha: .07),
+              child: Icon(
+                Icons.add_rounded,
+                size: 21,
+                color: context.colors.text,
+              ),
+            ),
     );
   }
 }

@@ -38,8 +38,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// One day of the roster in full: its duty and the rest before it, what else is
-/// on, and what was written down about it. The days beside it are one tap away.
+/// One day in full: its duty and the rest before it for whoever has a roster,
+/// what else is on, and what was written down about it. The days beside it are
+/// one tap away.
 class DutyDaySheet extends StatefulWidget {
   const DutyDaySheet({super.key, required this.day});
 
@@ -122,7 +123,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final today = AppUtils.calendarDay(_space.readNow());
-    final shift = _store.roster.value.shiftOn(_day);
+    final shift = _store.isNurse ? _store.roster.value.shiftOn(_day) : null;
     final holiday = KoreanHolidays.nameOf(_day);
     final page = _pageOf(_day);
     final sheet = ConditionSheet(
@@ -199,71 +200,88 @@ class _DayPageState extends State<_DayPage> {
   Widget build(BuildContext context) => Obx(() {
     final now = _space.readNow();
     final today = AppUtils.calendarDay(now);
-    final roster = _store.roster.value;
+    // One that was kept before says nothing about somebody's days now.
+    final roster = _store.isNurse ? _store.roster.value : DutyRoster.empty;
     final record = roster.dayOf(_day);
     final type = roster.typeOn(_day);
     final shift = roster.shiftOn(_day);
-    final entries = CalendarAgenda.entrySections(_entries, _day);
     final started = shift != null && !now.isBefore(shift.start);
-    return SingleChildScrollView(
+    final more = [
+      AddPlanButton(day: _day),
+      DayCountRow(day: _day),
+      FriendsOnDay(day: _day, now: now, roster: roster),
+      DiaryDaySection(day: _day, now: now),
+      DayDecorSection(day: _day),
+    ];
+    Widget page(List<Widget> children) => SingleChildScrollView(
       primary: false,
       padding: ConditionSheet.bodyPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _DutyLine(
-            type: type,
-            onChange: type == null ? null : () => _pick(!_picking),
-            isPicking: _picking,
-          ),
-          AppAnimatedSize(
-            child: type != null && !_picking
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: DutyBrushWrap(
-                      types: roster.usable,
-                      selected: type?.id,
-                      canErase: type != null,
-                      onSelected: (id) {
-                        _store.setDuties({_day: id});
-                        _pick(false);
-                      },
-                    ),
-                  ),
-          ),
-          ..._rest(roster, shift),
-          ..._alarms(now),
-          if (type != null && type.kind == DutyKind.call)
-            CallOutSection(
-              day: _day,
-              type: type,
-              callOuts: record.callOuts,
-              canAdd: !_day.isAfter(today),
-              onChanged: (spans) => _store.setCallOuts(_day, spans),
-            ),
-          if (started) ..._written(record, shift),
-          if (_day.isAfter(today) || record.wishedOff)
-            _WishRow(
-              type: type,
-              wished: record.wishedOff,
-              onTap: () => _store.setWishedOff(_day, !record.wishedOff),
-            ),
-          if (entries.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Divider(height: 1, color: context.colors.border),
-            const SizedBox(height: 18),
-            ...entries,
-          ] else
-            const SizedBox(height: 8),
-          AddPlanButton(day: _day),
-          DayCountRow(day: _day),
-          FriendsOnDay(day: _day, now: now, roster: roster),
-          DiaryDaySection(day: _day, now: now),
-          DayDecorSection(day: _day),
-        ],
+        children: children,
       ),
     );
+    if (!_store.isNurse) {
+      return page([
+        const SizedBox(height: 8),
+        CalendarDayEntries(
+          _entries,
+          _day,
+          onNext: (day) => _space.openedDay.value = day,
+        ),
+        const SizedBox(height: 4),
+        ...more,
+      ]);
+    }
+    final entries = CalendarAgenda.entrySections(_entries, _day);
+    return page([
+      _DutyLine(
+        type: type,
+        onChange: type == null ? null : () => _pick(!_picking),
+        isPicking: _picking,
+      ),
+      AppAnimatedSize(
+        child: type != null && !_picking
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: DutyBrushWrap(
+                  types: roster.usable,
+                  selected: type?.id,
+                  canErase: type != null,
+                  onSelected: (id) {
+                    _store.setDuties({_day: id});
+                    _pick(false);
+                  },
+                ),
+              ),
+      ),
+      ..._rest(roster, shift),
+      ..._alarms(now),
+      if (type != null && type.kind == DutyKind.call)
+        CallOutSection(
+          day: _day,
+          type: type,
+          callOuts: record.callOuts,
+          canAdd: !_day.isAfter(today),
+          onChanged: (spans) => _store.setCallOuts(_day, spans),
+        ),
+      if (started) ..._written(record, shift),
+      if (_day.isAfter(today) || record.wishedOff)
+        _WishRow(
+          type: type,
+          wished: record.wishedOff,
+          onTap: () => _store.setWishedOff(_day, !record.wishedOff),
+        ),
+      if (entries.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Divider(height: 1, color: context.colors.border),
+        const SizedBox(height: 18),
+        ...entries,
+      ] else
+        const SizedBox(height: 8),
+      ...more,
+    ]);
   });
 
   /// The rest behind the duty, or the sleep that takes the morning of a day

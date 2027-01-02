@@ -720,6 +720,10 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         unawaited(DutyRoleSheet.show(Get.context!));
       } else {
         calendar.showDay(day ?? DateTime.now(), animate: false);
+        if (day != null) {
+          Get.find<DutySpaceController>().requestedDay.value =
+              AppUtils.calendarDay(day);
+        }
       }
     } else if (adds) {
       var first = day ?? kstToday();

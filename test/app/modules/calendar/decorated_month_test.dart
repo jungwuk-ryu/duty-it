@@ -11,11 +11,13 @@ import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_day_header.
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_week_cell.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
@@ -112,7 +114,8 @@ void main() {
       // Outside the mode it is out of the way of a finger.
       await tester.tapAt(cell.centerLeft + const Offset(12, 0));
       await tester.pumpAndSettle();
-      expect(find.text('12월 10일  목요일', findRichText: true), findsOneWidget);
+      expect(find.byType(DutyDaySheet), findsOneWidget);
+      expect(find.text('12월 10일 (목)'), findsOneWidget);
     });
 
     testWidgets('makes room for its tapes under what its days have', (
@@ -199,9 +202,9 @@ void main() {
     ) async {
       await open(tester, paper: PlainPaper.night);
       final month = paletteAt(tester, header(10));
-      final agenda = paletteAt(tester, find.text('일정 없음'));
+      final below = paletteAt(tester, find.byType(DDayCard));
       expect(month.text, isNot(AppPalette.light.text));
-      expect(agenda.text, AppPalette.light.text);
+      expect(below.text, AppPalette.light.text);
       final paper = tester.getRect(find.byType(PaperFill));
       expect(paper.width, 390 - 2 * CalendarPaper.side);
       expect(
@@ -210,7 +213,7 @@ void main() {
       );
       expect(
         paper.bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(CalendarAgenda)).top),
+        lessThanOrEqualTo(tester.getRect(find.byType(DDayCard)).top),
       );
     });
 
@@ -266,10 +269,15 @@ void main() {
       expect(find.bySemanticsLabel('꾸미기'), findsNothing);
       expect(find.byType(CalendarAgenda), findsNothing);
       expect(find.byType(CalendarFilterBar), findsNothing);
-      // The days are where they were, and none stays behind the tools.
-      expect([
-        for (final sunday in [6, 13, 20, 27]) tester.getRect(week(sunday)),
-      ], weeks);
+      // The card above it has gone under the bar, and nothing else has moved.
+      final moved = tester.getRect(week(6)).top - weeks.first.top;
+      expect(moved, lessThan(0));
+      expect(
+        [
+          for (final sunday in [6, 13, 20, 27]) tester.getRect(week(sunday)),
+        ],
+        [for (final week in weeks) week.translate(0, moved)],
+      );
       await tester.ensureVisible(week(27));
       await tester.pumpAndSettle();
       final tools = tester.getRect(find.byType(DecorTray));
@@ -277,7 +285,6 @@ void main() {
 
       await tester.tap(find.text('완료'));
       await tester.pumpAndSettle();
-      expect(find.byType(CalendarAgenda), findsOneWidget);
       expect(find.byType(CalendarFilterBar), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
@@ -364,13 +371,13 @@ void main() {
   group('the day counted down to', () {
     Finder card() => find.bySemanticsLabel(RegExp('^디데이, 크리스마스 이브까지 16일'));
 
-    testWidgets('stands after what the day has', (tester) async {
+    testWidgets('stands under the month', (tester) async {
       await open(tester, size: const Size(390, 1400));
       expect(card(), findsOneWidget);
       expect(
         tester.getRect(card()).top,
         greaterThanOrEqualTo(
-          tester.getRect(find.byType(CalendarAgenda)).bottom,
+          tester.getRect(find.byType(CalendarFilterBar)).bottom,
         ),
       );
     });
@@ -387,15 +394,14 @@ void main() {
       expect(tester.getRect(card()).bottom, lessThanOrEqualTo(tools.top));
     });
 
-    testWidgets('brings its day back into sight', (tester) async {
-      final duty = await open(tester);
+    testWidgets('opens its day', (tester) async {
+      await open(tester);
       await tester.ensureVisible(card());
       await tester.pumpAndSettle();
-      expect(tester.getRect(week(6)).top, lessThan(100));
       await tester.tapAt(tester.getRect(card()).center);
       await tester.pumpAndSettle();
-      expect(duty.calendar.selectedDay, day(24));
-      expect(tester.getRect(week(6)).top, greaterThan(100));
+      expect(find.byType(DutyDaySheet), findsOneWidget);
+      expect(find.text('12월 24일 (목)'), findsOneWidget);
     });
 
     testWidgets('is not in months before today or after it', (tester) async {

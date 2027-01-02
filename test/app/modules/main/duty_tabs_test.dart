@@ -367,7 +367,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(main.pageIndex.value, MainViewController.calendar);
     expect(duty.calendar.selectedDay.day, 17);
-    expect(duty.space.requestedDay.value, isNull);
+    // Their calendar opens it.
+    expect(duty.space.requestedDay.value, DateTime.utc(2026, 12, 17));
+    expect(duty.store.settings.value.role, isNull);
 
     // Putting a roster in starts with who is asking.
     widgets.handleLink(Uri.parse('dutyit://duty?add=1'));

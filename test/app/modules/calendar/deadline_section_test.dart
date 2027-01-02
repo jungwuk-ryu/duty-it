@@ -7,7 +7,6 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/calendar/widgets/deadline_section.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
-import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
@@ -259,28 +258,8 @@ void main() {
   });
 
   group('without a deadline ahead', () {
-    testWidgets('somebody looking for work sees what it is for', (
-      tester,
-    ) async {
-      final duty = await _open(tester, role: DutyRole.waiting);
-      expect(findText('행사와 공고를 북마크하면 마감일 표시'), findsOneWidget);
-      await tester.tap(find.text('다가오는 마감'));
-      await tester.pumpAndSettle();
-      expect(duty.tabs.opened, [MainViewController.events]);
-      closeDutySpace();
-    });
-
-    testWidgets('a guest is led to signing in', (tester) async {
-      await _open(tester, isSignedIn: false);
-      expect(findText('로그인하고 북마크하면 마감일 표시'), findsOneWidget);
-      await tester.tap(find.text('다가오는 마감'));
-      await tester.pumpAndSettle();
-      expect(find.text('로그인 화면'), findsOneWidget);
-      closeDutySpace();
-    });
-
-    testWidgets('nothing is said to anybody else', (tester) async {
-      await _open(tester, role: null);
+    testWidgets('nothing is said', (tester) async {
+      await _open(tester);
       expect(find.text('다가오는 마감'), findsNothing);
       closeDutySpace();
     });
