@@ -637,9 +637,7 @@ void main() {
       expect(find.text('다라요양병원'), findsNothing);
 
       await tester.enterText(field(1), '중환자실');
-      await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
-      expect(findText('처음 만드는 병동이에요'), findsOneWidget);
       expect(_canApply(tester, '내 이름을 적어 주세요'), isFalse);
       await tester.enterText(field(2), '김하린');
       await tester.pumpAndSettle();
@@ -657,59 +655,33 @@ void main() {
       await closeFriends(tester);
     });
 
-    testWidgets('that is there already asks to be let in', (tester) async {
-      final space = await open(tester);
-      await tester.enterText(field(0), '가나 대학교병원');
-      await tester.enterText(field(1), '72병동');
-      await tester.enterText(field(2), '김하린');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-      expect(findText('이미 있는 병동이에요'), findsOneWidget);
-      expect(findTextContaining('9명이 함께 보고 있어요'), findsOneWidget);
-      await _tap(tester, find.text('들어가기 요청'));
-      expect(findText('들어가고 싶다고 알렸어요. 확인되면 알려드려요'), findsOneWidget);
-      expect(space.ward.requests.single.isInvited, isFalse);
-      expect(findText('가나대학교병원 · 병동을 맡은 분이 확인하면 알려드려요.'), findsOneWidget);
-      await closeFriends(tester);
-    });
-
-    testWidgets('keeps what was written when somebody was faster', (
+    testWidgets('does not tell whether others have one by that name', (
       tester,
     ) async {
       final space = await open(tester);
-      await tester.enterText(field(0), '다라의료원');
-      await tester.enterText(field(1), '중환자실');
+      await tester.enterText(field(0), space.ward.hospital);
+      await tester.enterText(field(1), space.ward.name);
       await tester.enterText(field(2), '김하린');
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
+      expect(findTextContaining('이미 있는'), findsNothing);
+      expect(findTextContaining('명이'), findsNothing);
       await _tap(tester, find.text('다음'));
-      space.wards.open(
-        space.server.add('다른 간호사'),
-        hospital: '다라의료원',
-        name: '중환자실',
-      );
-      await _tap(tester, find.text('중환자실 만들기'));
-      expect(findText('그사이 누가 먼저 만들었어요'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '중환자실'), findsOneWidget);
-      expect(find.text('들어가기 요청'), findsOneWidget);
+      await _tap(tester, find.text('72병동 만들기'));
+      expect(findText('72병동이 열렸어요'), findsOneWidget);
+      final mine = space.wards.wardOf(space.me.id)!;
+      expect(mine, isNot(space.ward));
+      expect(mine.members, hasLength(1));
       await closeFriends(tester);
     });
 
-    testWidgets('does not say there is none without an answer', (tester) async {
-      final space = await open(tester);
-      space.line
-        ..trouble = 0
-        ..troubledAt = 'GET /v1/wards/lookup';
-      await tester.enterText(field(0), '다라의료원');
-      await tester.enterText(field(1), '중환자실');
-      await tester.enterText(field(2), '김하린');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-      expect(findText('그 병동이 있는지 확인하지 못했어요'), findsOneWidget);
-      expect(find.text('다음'), findsNothing);
-      space.line.trouble = null;
-      await _tap(tester, find.text('다시 확인하기'));
-      expect(findText('처음 만드는 병동이에요'), findsOneWidget);
+    testWidgets('leads those with a code to where they put it in', (
+      tester,
+    ) async {
+      await open(tester);
+      await _tap(tester, find.text('초대 코드 넣기').last);
+      expect(find.byType(WardCreateSheet), findsNothing);
+      expect(find.text('초대 코드로 들어가기'), findsOneWidget);
       await closeFriends(tester);
     });
   });

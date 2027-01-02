@@ -112,14 +112,6 @@ class WardApi {
         RequestFail() => const [],
       };
 
-  Future<RequestResult<WardLookup>> lookUp(String hospital, String name) =>
-      _client.ask(
-        'GET',
-        '/v1/wards/lookup',
-        query: {'hospital': hospital, 'name': name},
-        read: ServerAnswer.one(WardLookup.fromValue),
-      );
-
   /// Opens a ward that I look after. Sent again it changes nothing.
   Future<RequestResult<MyWard>> create({
     required String hospital,
@@ -138,24 +130,6 @@ class WardApi {
       'visibility': visibility.code,
       'approvalRequired': asksFirst,
       'openUpload': isOpenToUploads,
-    },
-    read: _mine,
-  );
-
-  /// Asks to be let into a ward without having been invited.
-  Future<RequestResult<MyWard>> apply({
-    required String hospital,
-    required String name,
-    required String myName,
-    required WardVisibility visibility,
-  }) => _client.ask(
-    'POST',
-    '/v1/wards/join-requests',
-    body: {
-      'hospital': hospital,
-      'name': name,
-      'myName': myName,
-      'visibility': visibility.code,
     },
     read: _mine,
   );

@@ -290,8 +290,6 @@ class FakeWardServer {
     return switch ((method, path)) {
       ('GET', ['ward']) => (200, _mine(me)),
       ('POST', ['wards']) => (201, _create(person, body)),
-      ('GET', ['wards', 'lookup']) => (200, _lookUp(me, query)),
-      ('POST', ['wards', 'join-requests']) => (200, _apply(person, body)),
       ('POST', ['wards', 'open', final token, 'roster-name']) => (
         200,
         _findName(me, token, body['name'] as String),
@@ -469,21 +467,11 @@ class FakeWardServer {
       )
       .firstOrNull;
 
-  Map<String, Object?> _lookUp(int me, Map<String, String> query) {
-    final ward = _named(query['hospital'], query['name']);
-    return {
-      'exists': ward != null,
-      'memberCount': ward?.members.length ?? 0,
-      'joined': ward?.memberOf(me) != null,
-    };
-  }
-
   Map<String, Object?> _create(FakePerson me, Map<String, dynamic> body) {
     final known = _named(body['hospital'], body['name']);
     if (wardOf(me.id) case final ward?) {
       return ward == known ? _mine(me.id) : throw FakeRefusal.conflict;
     }
-    if (known != null) throw const FakeRefusal(409, 'WARD_ALREADY_EXISTS');
     final ward = open(
       me,
       hospital: body['hospital'] as String,
@@ -494,16 +482,6 @@ class FakeWardServer {
     ward.owner
       ..name = body['myName'] as String
       ..visibility = body['visibility'] as String;
-    return _mine(me.id);
-  }
-
-  Map<String, Object?> _apply(FakePerson me, Map<String, dynamic> body) {
-    final ward = _named(body['hospital'], body['name']);
-    if (ward == null) throw FakeRefusal.gone;
-    if (ward.memberOf(me.id) != null) return _mine(me.id);
-    if (wardOf(me.id) != null) throw FakeRefusal.conflict;
-    _takeBack(me);
-    ask(ward, me, name: body['myName'] as String, isInvited: false);
     return _mine(me.id);
   }
 

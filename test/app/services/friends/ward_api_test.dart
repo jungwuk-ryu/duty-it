@@ -38,7 +38,6 @@ void main() {
   test('opening a ward and looking after it', () async {
     final api = await signIn(me);
     expect(dataOf(await api.getMine()).ward, isNull);
-    expect(dataOf(await api.lookUp('가나대학교병원', '72병동')).exists, isFalse);
     final ward = dataOf(
       await api.create(
         hospital: '가나대학교병원',
@@ -52,8 +51,6 @@ void main() {
     expect((ward.hospital, ward.name), ('가나대학교병원', '72병동'));
     expect((ward.me.isOwner, ward.me.canUpload), (true, true));
     expect((ward.asksFirst, ward.isOpenToUploads), (true, false));
-    final known = dataOf(await api.lookUp('가나 대학교병원', '72 병동'));
-    expect((known.exists, known.memberCount, known.isMine), (true, 1, true));
 
     // Two would like to come in.
     final there = wards.wardOf(me.id)!;
@@ -145,13 +142,13 @@ void main() {
     expect(
       (changed.visibility, changed.hearsOfRosters),
       (WardVisibility.all, false),
+    );
+    expect(statusOf(await api.saveMyName('강예린')), 409);
+    expect(statusOf(await api.saveMyName('김하늘')), 404);
     expect(
       dataOf(await api.saveMyName('김하늘', evenIfMissing: true)).ward!.me.name,
       '김하늘',
     );
-    );
-    expect(statusOf(await api.saveMyName('강예린')), 409);
-    expect(statusOf(await api.saveMyName('김하늘')), 404);
     expect(dataOf(await api.saveMyName('김하린')).ward!.me.name, '김하린');
     expect(
       statusOf(await api.saveRules(asksFirst: true, isOpenToUploads: true)),
@@ -176,28 +173,13 @@ void main() {
     expect(dataOf(await api.dropApplication()), isTrue);
     expect(dataOf(await api.getMine()).application, isNull);
 
-    final uninvited = dataOf(
-      await api.apply(
-        hospital: '가나대학교병원',
-        name: '72병동',
-        myName: '김하린',
-        visibility: WardVisibility.joinedMonth,
-      ),
-    ).application!;
-    expect((uninvited.ownerName, uninvited.isDeclined), (null, false));
+    await api.join(
+      ward.token,
+      name: '김하린',
+      visibility: WardVisibility.joinedMonth,
+    );
     ward.requests.single.isDeclined = true;
     expect(dataOf(await api.getMine()).application!.isDeclined, isTrue);
-    expect(
-      statusOf(
-        await api.apply(
-          hospital: '가나대학교병원',
-          name: '71병동',
-          myName: '김하린',
-          visibility: WardVisibility.joinedMonth,
-        ),
-      ),
-      404,
-    );
   });
 
   test('rosters', () async {
@@ -264,7 +246,6 @@ void main() {
     // The rest stays on the phone rather than being asked for in vain.
     strangers.clear();
     expect(await api.getMine(), isA<RequestFail>());
-    expect(await api.lookUp('가나대학교병원', '72병동'), isA<RequestFail>());
     expect(
       await api.join(ward.token, name: '김하린', visibility: WardVisibility.today),
       isA<RequestFail>(),

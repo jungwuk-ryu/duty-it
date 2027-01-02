@@ -287,7 +287,7 @@ void main() {
       );
       await pumpWard(tester, space);
       expect(find.text('사진으로 올리기'), findsNothing);
-      expect(findText('강예린님이나 맡은 사람이 올리면 여기에 나와요'), findsOneWidget);
+      expect(findTextContaining('강예린님이나 맡은 사람이 올리면 여기에 나와요'), findsOneWidget);
       expect(find.byTooltip('12월 근무표 바꾸기'), findsNothing);
       await closeFriends(tester);
     });
@@ -332,7 +332,7 @@ void main() {
       expect(findText('아직 나 혼자예요'), findsOneWidget);
       expect(findText('같이 일하는 사람을 불러 보세요'), findsOneWidget);
       expect(find.byType(WardBoard), findsNothing);
-      expect(find.text('근무표가 아직 없어요'), findsOneWidget);
+      expect(find.text('아직 보이는 근무가 없어요'), findsOneWidget);
       await _tap(tester, find.text('근무표 올리기'));
       expect(find.text('올리기 화면'), findsOneWidget);
 
@@ -355,7 +355,7 @@ void main() {
       );
       await pumpWard(tester, space);
       expect(find.text('근무표 올리기'), findsNothing);
-      expect(findText('강예린님이나 맡은 사람이 올리면 여기에 나와요'), findsOneWidget);
+      expect(findTextContaining('강예린님이나 맡은 사람이 올리면 여기에 나와요'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -365,7 +365,7 @@ void main() {
         before: (space) => space.people['강예린']!.works('2026-12-08', 'N N O O'),
       );
       await pumpWard(tester, space);
-      expect(find.text('근무표가 아직 없어요'), findsNothing);
+      expect(find.text('아직 보이는 근무가 없어요'), findsNothing);
       expect(_shifts(tester), contains('나이트: 나, 강예린'));
       // Whether anybody else is there nobody knows.
       expect(findTextContaining('혼자'), findsNothing);
@@ -576,9 +576,8 @@ void main() {
       await pumpWard(tester, space, opensWard: false);
       expect(find.text('72병동에 들어가지 못했어요'), findsOneWidget);
       expect(findTextContaining('강예린'), findsNothing);
-      await _tap(tester, find.text('다시 요청하기'));
-      expect(find.widgetWithText(TextField, '가나대학교병원'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '72병동'), findsOneWidget);
+      await _tap(tester, find.text('초대 코드 넣기'));
+      expect(find.text('초대 코드로 들어가기'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _tap(tester, find.text('지우기'));

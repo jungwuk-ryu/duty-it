@@ -510,20 +510,6 @@ class WardKeeper {
     required WardVisibility visibility,
   }) => _enter(_api.join(invited.token, name: name, visibility: visibility));
 
-  Future<RequestResult<MyWard>> apply({
-    required String hospital,
-    required String name,
-    required String myName,
-    required WardVisibility visibility,
-  }) => _enter(
-    _api.apply(
-      hospital: hospital,
-      name: name,
-      myName: myName,
-      visibility: visibility,
-    ),
-  );
-
   Future<RequestResult<MyWard>> _enter(
     Future<RequestResult<MyWard>> asked,
   ) async {

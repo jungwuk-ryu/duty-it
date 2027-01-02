@@ -409,26 +409,6 @@ class WardPreview {
   final bool isMine;
 }
 
-/// Whether there is a ward by some name.
-@immutable
-class WardLookup {
-  const WardLookup({
-    required this.exists,
-    required this.memberCount,
-    required this.isMine,
-  });
-
-  factory WardLookup.fromValue(Map<String, dynamic> value) => WardLookup(
-    exists: value['exists'] as bool,
-    memberCount: value['memberCount'] as int,
-    isMine: value['joined'] as bool,
-  );
-
-  final bool exists;
-  final int memberCount;
-  final bool isMine;
-}
-
 /// What the rosters of a ward have under a name.
 @immutable
 class WardNameFound {

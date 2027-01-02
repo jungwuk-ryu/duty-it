@@ -111,10 +111,10 @@ class _FirstRoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DutyCard(
-    title: '근무표가 아직 없어요',
+    title: '아직 보이는 근무가 없어요',
     note: ward.me.canUpload
-        ? '한 장만 찍으면 누가 언제 일하는지 모두에게 보여요.'
-        : WardWords.whoUploads(ward),
+        ? '각자 달력에 쓴 근무가 여기에 모여요. 근무표를 올리면 한 번에 채워져요.'
+        : '각자 달력에 쓴 근무가 여기에 모여요. ${WardWords.whoUploads(ward)}.',
     child: ward.me.canUpload
         ? Align(
             alignment: AlignmentDirectional.centerStart,

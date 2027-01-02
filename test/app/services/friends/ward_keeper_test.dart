@@ -317,11 +317,11 @@ void main() {
       asksFirst: true,
       isOpenToUploads: false,
     );
-    final taken = await create('72병동') as RequestFail;
-    expect(taken.serverFail?.code, 'WARD_ALREADY_EXISTS');
+    // There is one by that name. That is not mine to know.
+    expect(await create('72병동'), isA<RequestSuccess<MyWard>>());
     await settle();
-    await create('71병동');
-    expect((phone.ward.name, phone.ward.me.isOwner), ('71병동', true));
+    expect((phone.ward.name, phone.ward.me.isOwner), ('72병동', true));
+    expect(phone.ward.members, hasLength(1));
 
     final invite = await phone.keeper.loadInvite();
     final code = (invite as RequestSuccess<WardInvite>).data.code;
@@ -347,10 +347,10 @@ void main() {
   _on('waits to be let in', (phone, _) async {
     phone.there.asksFirst = true;
     await phone.open();
-    await phone.keeper.apply(
-      hospital: '가나대학교병원',
-      name: '72병동',
-      myName: '김하린',
+    final found = await phone.service.api.ward.find(phone.there.code);
+    await phone.keeper.join(
+      (found as RequestSuccess<WardPreview>).data,
+      name: '김하린',
       visibility: WardVisibility.joinedMonth,
     );
     expect(phone.keeper.mine.value!.application!.name, '72병동');
