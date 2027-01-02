@@ -53,11 +53,6 @@ class DutySettingsGroup extends StatelessWidget {
             SettingsToggleTile(
               icon: Icons.start_rounded,
               title: '앱을 열면 근무표부터',
-              subtitle: !settings.opensFirst
-                  ? '지금은 행사 탭에서 시작해요'
-                  : store.roster.value.firstDay == null
-                  ? '근무표를 넣은 뒤부터 그렇게 열려요'
-                  : '끄면 행사 탭에서 시작해요',
               checked: settings.opensFirst,
               onToggle: () async => store.saveSettings(
                 DutySpaceSettings(

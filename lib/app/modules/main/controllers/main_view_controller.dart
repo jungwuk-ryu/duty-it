@@ -104,7 +104,7 @@ class MainViewController extends GetxController {
     super.onInit();
     final duty = _duty;
     if (duty == null) return;
-    if (isNurse && duty.settings.value.opensFirst && duty.hasDuties) {
+    if (isNurse && duty.settings.value.opensFirst) {
       pageIndex.value = dutyCalendar;
       _openedInDuty = true;
     }

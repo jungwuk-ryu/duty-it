@@ -504,14 +504,13 @@ void main() {
       await tester.tap(findText('간호사'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.role, DutyRole.nurse);
-      expect(findText('근무표를 넣은 뒤부터 그렇게 열려요'), findsOneWidget);
+      expect(duty.store.settings.value.opensFirst, isTrue);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       await tester.tap(find.text('앱을 열면 근무표부터'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.opensFirst, isFalse);
       expect(duty.store.settings.value.role, DutyRole.nurse);
-      expect(findText('지금은 행사 탭에서 시작해요'), findsOneWidget);
     });
   });
 

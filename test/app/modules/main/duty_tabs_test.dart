@@ -40,11 +40,14 @@ void main() {
   }
 
   group('starts', () {
-    test('on the roster for a nurse who has one', () async {
-      final (_, main) = await open(role: DutyRole.nurse);
-      expect(main.pageIndex.value, MainViewController.dutyCalendar);
-      // Going back from there leaves the app.
-      expect(main.canGoBackInDuty, isFalse);
+    test('on the roster for a nurse, even while it is empty', () async {
+      for (final ids in ['D D E', '']) {
+        final (_, main) = await open(role: DutyRole.nurse, ids: ids);
+        expect(main.pageIndex.value, MainViewController.dutyCalendar);
+        // Going back from there leaves the app.
+        expect(main.canGoBackInDuty, isFalse);
+        closeDutySpace();
+      }
     });
 
     test('on the events for everyone else', () async {
@@ -52,7 +55,6 @@ void main() {
         (null, true, 'D D E'),
         (DutyRole.student, true, 'D D E'),
         (DutyRole.nurse, false, 'D D E'),
-        (DutyRole.nurse, true, ''),
       ]) {
         final (_, main) = await open(
           role: role,
