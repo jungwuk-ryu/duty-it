@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
@@ -32,6 +31,7 @@ import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/sheet_group.dart';
 import 'package:duty_it/app/widgets/warning_card.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -68,7 +68,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
   final _photo = DiaryPhotoController.instance;
   final DiaryLock? _lock = DiaryLock.current;
 
-  static const _margin = 20.0;
+  static const _margin = SheetGroup.margin;
 
   static final _shown = <_DiaryPageSheetState>{};
 
@@ -203,7 +203,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             ),
           ),
         ),
-        _Group(
+        SheetGroup(
           title: '스티커',
           child: ChoiceRow(
             key: ValueKey(('items', _at)),
@@ -225,7 +225,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             ],
           ),
         ),
-        _Group(
+        SheetGroup(
           title: '사진',
           child: other == null
               ? PhotoLine(
@@ -250,7 +250,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
                   ),
                 ),
         ),
-        _Group(
+        SheetGroup(
           title: '속지',
           child: ChoiceRow(
             label: '속지',
@@ -408,39 +408,6 @@ class _SwipesState extends State<_Swipes> {
 }
 
 /// What else goes on a page.
-class _Group extends StatelessWidget {
-  const _Group({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: _DiaryPageSheetState._margin,
-          ),
-          child: Text(
-            title,
-            style: TextStyle(
-              color: context.colors.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              height: 1.4,
-            ),
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
-}
-
 /// The next page comes in from its side.
 class _PageTurn extends StatelessWidget {
   const _PageTurn({required this.goesOn, required this.child});
