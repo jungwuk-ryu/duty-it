@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/duty/widgets/import/import_sign_piece.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_signs.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/import_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/kept_in_sight.dart';
+import 'package:duty_it/app/modules/duty/widgets/month_pick_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
@@ -129,9 +130,7 @@ class _ImportCheckState extends State<ImportCheck> {
       if (month.isMonthSure)
         MonthHead(
           month: month.month,
-          choices: import.choicesFor(month).length > 1
-              ? _choices(import, month)
-              : null,
+          choices: month.picture == null ? null : _choices(import, month),
           isOpen: _choosesMonth,
           onOpen: () => setState(() => _choosesMonth = !_choosesMonth),
           other: month.picture == null
@@ -193,6 +192,12 @@ class _ImportCheckState extends State<ImportCheck> {
         controller: _scroll,
         sections: [
           ...above,
+          if (month.isMonthSure && !month.isOnItsDays)
+            RecordNote(
+              '$origin${KoreanParticle.and(origin)} 요일이 달라요. '
+              '맞는 달인지 확인해 주세요',
+              top: 0,
+            ),
           if (month.hiddenDays case final hidden
               when hidden.isNotEmpty && month.isMonthSure)
             RecordNote(
@@ -316,6 +321,8 @@ class _ImportCheckState extends State<ImportCheck> {
       _controller.decideMonth(choice);
       setState(() => _choosesMonth = false);
     },
+    today: _controller.today,
+    canChoose: (to) => import.isFreeFor(month, to),
   );
 
   static Widget? _leftOut(DutyImport import) {
@@ -484,14 +491,7 @@ class MonthHead extends StatelessWidget {
             ? const SizedBox(width: double.infinity)
             : Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 9,
-                  children: [
-                    ?choices,
-                    const _Note('같은 요일에 시작하고 날수가 같은 달만 보여요'),
-                  ],
-                ),
+                child: choices,
               ),
       ),
     ],
@@ -530,20 +530,50 @@ class _HeadButton extends StatelessWidget {
   );
 }
 
-/// The months a picture may be of.
+/// The months a picture may be of, and a way to any other.
 class MonthChoices extends StatelessWidget {
   const MonthChoices(
     this.months, {
     super.key,
     required this.chosen,
     required this.onChosen,
+    required this.today,
+    this.canChoose,
+    this.reach,
   });
 
+  /// The likeliest ones.
   final List<DateTime> months;
 
   /// Null as long as nobody knows.
   final DateTime? chosen;
   final ValueChanged<DateTime> onChosen;
+  final DateTime today;
+
+  /// Whether a month is to be had at all.
+  final bool Function(DateTime month)? canChoose;
+
+  /// How many months it may be away from this one. Of old duties there is no
+  /// telling how old they are.
+  final int? reach;
+  static const _longAgo = 20 * 12;
+  static const _ahead = 12;
+
+  Future<void> _chooseAny(BuildContext context) async {
+    DateTime away(int months) => DateTime.utc(today.year, today.month + months);
+    final month = await MonthPickSheet.show(
+      context,
+      MonthPickSheet(
+        title: '몇 월 근무표인가요?',
+        first: away(-(reach ?? _longAgo)),
+        last: away(reach ?? _ahead),
+        selected: chosen,
+        shown: months.firstOrNull,
+        canPick: canChoose,
+      ),
+    );
+    if (month != null && context.mounted) onChosen(month);
+  }
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -559,6 +589,7 @@ class MonthChoices extends StatelessWidget {
             onChosen(month);
           },
         ),
+      DutyChoice(label: '직접 고르기', onTap: () => unawaited(_chooseAny(context))),
     ],
   );
 }

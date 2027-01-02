@@ -94,6 +94,8 @@ class _UploadCheckState extends State<UploadCheck> {
         _controller.decideMonth(month);
         setState(() => _choosesMonth = false);
       },
+      today: _controller.today,
+      reach: WardDraft.reach,
     );
     final above = [
       if (month == null)
@@ -104,7 +106,7 @@ class _UploadCheckState extends State<UploadCheck> {
       else ...[
         MonthHead(
           month: month,
-          choices: draft.months.length > 1 ? choices : null,
+          choices: choices,
           isOpen: _choosesMonth,
           onOpen: () => setState(() => _choosesMonth = !_choosesMonth),
           other: _showsPhoto ? '표로 보기' : '사진 보기',
@@ -259,8 +261,9 @@ class _UploadCheckState extends State<UploadCheck> {
   Widget? _note(DateTime month) {
     final asked = _controller.visit.month;
     final isKnown = _controller.ward?.hasRosterOf(month) ?? false;
+    final table = _controller.draft!.table;
     final lines = [
-      if (month != asked && _controller.draft!.table.isMonthWritten)
+      if (month != asked && table.isMonthWritten && month == table.months.first)
         '사진은 ${asked.month}월이 아니라 ${month.month}월 근무표예요.',
       if (isKnown)
         '지금 올라와 있는 ${month.month}월 근무표를 이걸로 바꿔요. '

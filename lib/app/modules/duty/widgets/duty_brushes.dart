@@ -97,14 +97,20 @@ class DutyChoice extends StatelessWidget {
     required this.onTap,
     this.isSelected,
     this.leading,
+    this.isCentered = false,
   });
 
   final String label;
-  final VoidCallback onTap;
+
+  /// Null for one that is not to be had.
+  final VoidCallback? onTap;
 
   /// Null for one that leads to more to choose from.
   final bool? isSelected;
   final Widget? leading;
+
+  /// For one that fills its place in a grid.
+  final bool isCentered;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +119,7 @@ class DutyChoice extends StatelessWidget {
     final choice = Semantics(
       label: label,
       button: isSelected == null,
+      enabled: onTap == null ? false : null,
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -132,7 +139,10 @@ class DutyChoice extends StatelessWidget {
             ),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: isCentered ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: isCentered
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
             spacing: 8,
             children: [
               ?leading,
@@ -140,7 +150,9 @@ class DutyChoice extends StatelessWidget {
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: leading == null && !isOn
+                    color: onTap == null
+                        ? colors.disabled
+                        : leading == null && !isOn
                         ? colors.secondaryText
                         : colors.text,
                     fontSize: 15,

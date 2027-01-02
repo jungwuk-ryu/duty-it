@@ -54,6 +54,15 @@ class ImportMonth {
   };
   bool _isChosen = false;
 
+  /// Whether it begins on the day of the week the picture has it begin on.
+  bool get isOnItsDays => switch (reading) {
+    CaptureReading(:final months) =>
+      months.contains(month) ||
+          months.first.weekday == month.weekday &&
+              DutyRoster.daysIn(months.first) == DutyRoster.daysIn(month),
+    null => true,
+  };
+
   /// The sign of each day.
   late final List<ImportSign?> _signs;
 
@@ -511,19 +520,23 @@ class DutyImport {
   /// The months [month] may be: what it is taken for, then the others, the
   /// likeliest first. One that another picture shows is among them only if the
   /// two can trade places.
-  List<DateTime> choicesFor(ImportMonth month) {
-    final choices = month.reading?.months ?? const [];
-    bool isFree(DateTime choice) {
-      if (choice == month.month) return false;
-      final holder = months.where((other) => other.month == choice).firstOrNull;
-      return holder == null ||
-          !holder.isMonthSure && holder.reading!.months.contains(month.month);
-    }
+  List<DateTime> choicesFor(ImportMonth month) => [
+    month.month,
+    for (final choice in month.reading?.months ?? const <DateTime>[])
+      if (choice != month.month && isFreeFor(month, choice)) choice,
+  ].take(5).toList();
 
-    return [month.month, ...choices.where(isFree).take(4)];
+  /// Whether [month] can be [to], which another picture may show.
+  bool isFreeFor(ImportMonth month, DateTime to) {
+    final holder = months
+        .where((other) => other != month && other.month == to)
+        .firstOrNull;
+    return holder == null ||
+        !holder.isMonthSure && holder.reading!.months.contains(month.month);
   }
 
-  /// Says that [month] is [to], one of the [choicesFor] it.
+  /// Says that [month] is [to], which [isFreeFor] it. Whoever brings it in
+  /// knows that better than what is written on the picture.
   void move(ImportMonth month, DateTime to) {
     for (final other in months) {
       if (other != month && other.month == to) other._month = month.month;

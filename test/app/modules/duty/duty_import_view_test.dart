@@ -279,6 +279,35 @@ void main() {
     expect(visit.result!.month, DateTime.utc(2026, 3));
   });
 
+  testWidgets('takes any month, however long ago it was', (tester) async {
+    await open(tester, [readingOf(_november, _full)]);
+    await read(tester);
+    expect(find.text('2026년 11월'), findsOneWidget);
+    await tester.tap(find.text('다른 달이에요'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('직접 고르기'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026년'), findsOneWidget);
+    await tester.tap(find.byTooltip('이전 해'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('이전 해'));
+    await tester.pumpAndSettle();
+    await tester.tap(choice('4월'));
+    await tester.pumpAndSettle();
+    expect(find.text('2024년 4월'), findsOneWidget);
+    // It begins on another day of the week than what was read.
+    expect(findTextContaining('요일이 달라요'), findsOneWidget);
+    await tester.tap(button('30칸 옮기기'));
+    await tester.pumpAndSettle();
+    expect(visit.result!.month, DateTime.utc(2024, 4));
+    expect(
+      duty.store.roster.value.days.keys.every(
+        (day) => day.year == 2024 && day.month == 4,
+      ),
+      isTrue,
+    );
+  });
+
   testWidgets('shows several months with what is left of each', (tester) async {
     await open(tester, [
       readingOf(_november, _full),
