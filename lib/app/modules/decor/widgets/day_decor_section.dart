@@ -2,7 +2,6 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/decor/decor_ideas.dart';
 import 'package:duty_it/app/core/decor/decor_item.dart';
-import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
@@ -152,10 +151,6 @@ class _Items extends StatelessWidget {
     } else if (newest != null && chosen != offered.last) {
       offered.last = newest;
     }
-    final why = switch (DecorIdeas.reasonsOf(ideas)) {
-      final reasons? => '이날에 맞춰 골랐어요: $reasons',
-      null => null,
-    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -204,15 +199,6 @@ class _Items extends StatelessWidget {
               ),
           ],
         ),
-        if (why != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              AppUtils.keepWords(why),
-              semanticsLabel: why,
-              style: TextStyle(color: colors.muted, fontSize: 13, height: 1.45),
-            ),
-          ),
       ],
     );
   }
