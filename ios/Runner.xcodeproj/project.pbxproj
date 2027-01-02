@@ -25,6 +25,7 @@
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		D5170000000000000000D002 /* DuitDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D001 /* DuitDevice.swift */; };
 		D5170000000000000000D004 /* DuitPictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D003 /* DuitPictures.swift */; };
+		D51700000000000000F10002 /* DuitFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51700000000000000F10001 /* DuitFiles.swift */; };
 		D5170000000000000000D006 /* DuitCalendars.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D005 /* DuitCalendars.swift */; };
 		D5170000000000000000D038 /* DuitCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D037 /* DuitCamera.swift */; };
 		D5170000000000000000D03A /* DuitCodeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5170000000000000000D039 /* DuitCodeReader.swift */; };
@@ -152,6 +153,7 @@
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		D5170000000000000000D001 /* DuitDevice.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitDevice.swift; sourceTree = "<group>"; };
 		D5170000000000000000D003 /* DuitPictures.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitPictures.swift; sourceTree = "<group>"; };
+		D51700000000000000F10001 /* DuitFiles.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitFiles.swift; sourceTree = "<group>"; };
 		D5170000000000000000D005 /* DuitCalendars.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCalendars.swift; sourceTree = "<group>"; };
 		D5170000000000000000D037 /* DuitCamera.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCamera.swift; sourceTree = "<group>"; };
 		D5170000000000000000D039 /* DuitCodeReader.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DuitCodeReader.swift; sourceTree = "<group>"; };
@@ -335,6 +337,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				D5170000000000000000D001 /* DuitDevice.swift */,
 				D5170000000000000000D003 /* DuitPictures.swift */,
+				D51700000000000000F10001 /* DuitFiles.swift */,
 				D5170000000000000000D005 /* DuitCalendars.swift */,
 				D5170000000000000000D037 /* DuitCamera.swift */,
 				D5170000000000000000D039 /* DuitCodeReader.swift */,
@@ -693,6 +696,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				D5170000000000000000D002 /* DuitDevice.swift in Sources */,
 				D5170000000000000000D004 /* DuitPictures.swift in Sources */,
+				D51700000000000000F10002 /* DuitFiles.swift in Sources */,
 				D5170000000000000000D006 /* DuitCalendars.swift in Sources */,
 				D5170000000000000000D038 /* DuitCamera.swift in Sources */,
 				D5170000000000000000D03A /* DuitCodeReader.swift in Sources */,
