@@ -1030,7 +1030,7 @@ class _Day extends StatelessWidget {
         '앞 근무와 휴식 ${DutyWords.length(gap.rest.inMinutes)}',
       if (wished)
         type == null
-            ? '희망 오프 신청'
+            ? '희망 오프 표시'
             : type.isOff
             ? '희망 오프 반영'
             : '희망 오프 미반영',

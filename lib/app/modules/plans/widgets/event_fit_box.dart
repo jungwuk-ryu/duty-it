@@ -238,7 +238,7 @@ class _Wish {
 
     return _Wish(
       note: deadline != null && !isLate
-          ? '희망 오프 신청 ${DutyWords.date(deadline)}까지'
+          ? '병동 희망 오프 신청 ${DutyWords.date(deadline)}까지'
           : isWished
           ? null
           : '근무표를 넣으면 갈 수 있는지 표시',

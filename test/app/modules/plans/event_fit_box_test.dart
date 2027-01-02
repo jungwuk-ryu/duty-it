@@ -144,7 +144,7 @@ void main() {
     final january = dutyDate('2027-01-01');
     duty.store.setWishDeadline(january, dutyDate('2026-12-20'));
     await show(tester, _event('2027-01-14 10:00', '2027-01-14 17:00'));
-    expect(findText('희망 오프 신청 12월 20일까지'), findsOneWidget);
+    expect(findText('병동 희망 오프 신청 12월 20일까지'), findsOneWidget);
     expect(find.text('희망 오프로 표시'), findsOneWidget);
 
     duty.store.setWishDeadline(january, dutyDate('2026-12-07'));

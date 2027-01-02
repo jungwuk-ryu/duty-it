@@ -61,8 +61,10 @@ class WishSheet extends StatelessWidget {
       final deadline = store.wishDeadlines[month];
       return ConditionSheet(
         title: '${month.month}월 희망 오프',
-        note: '쉬고 싶은 날을 눌러 표시해요. 병동 신청은 따로 해 주세요',
+        note: '쉬고 싶은 날 표시',
         children: [
+          const _OnlyMine(),
+          const SizedBox(height: 12),
           MonthDays(
             month: month,
             dayBuilder: (day) {
@@ -88,7 +90,7 @@ class WishSheet extends StatelessWidget {
           SettingsCard(
             child: SettingsTile(
               icon: Icons.event_outlined,
-              title: '신청 마감일',
+              title: '병동 신청 마감일',
               subtitle: deadline == null
                   ? '남은 날 표시'
                   : DutyWords.dateWithWeekday(deadline),
@@ -110,5 +112,64 @@ class WishSheet extends StatelessWidget {
         ],
       );
     });
+  }
+}
+
+/// Somebody new to a ward must not wonder who reads along.
+class _OnlyMine extends StatelessWidget {
+  const _OnlyMine();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    const text = '수간호사, 병동, 친구에게 보이지 않아요. 신청은 병동에서 따로 해 주세요.';
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+        decoration: BoxDecoration(
+          color: colors.subtleSurface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.lock_outline_rounded,
+                size: 19,
+                color: colors.text,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '나만 보기',
+                    style: TextStyle(
+                      color: colors.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+                  Text(
+                    AppUtils.keepWords(text),
+                    semanticsLabel: text,
+                    style: TextStyle(
+                      color: colors.secondaryText,
+                      fontSize: 13.5,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -173,10 +173,9 @@ class NextMonthCard extends StatelessWidget {
               _ => DutyBadge('D-$left'),
             },
             switch (left) {
-              null => '근무표가 나오면 희망 오프와 비교',
-              < 0 when wishes.isEmpty => '희망 오프 신청 마감',
-              < 0 => '희망 오프 신청 마감',
-              _ => '희망 오프 신청 마감 · ${DutyWords.dateWithWeekday(deadline!)}',
+              null => '나만 보는 희망 오프, 근무표가 나오면 비교',
+              < 0 => '병동 신청 마감',
+              _ => '병동 신청 마감 · ${DutyWords.dateWithWeekday(deadline!)}',
             },
           ),
           const SizedBox(height: 12),

@@ -295,7 +295,7 @@ void main() {
     expect(duty.store.roster.value.wishes, {dutyDate('2027-01-09')});
 
     expect(findText('남은 날 표시'), findsOneWidget);
-    await tapDown(tester, find.text('신청 마감일'));
+    await tapDown(tester, find.text('병동 신청 마감일'));
     await tester.tap(find.text('20').last);
     await tester.tap(find.text('선택'));
     await tester.pumpAndSettle();

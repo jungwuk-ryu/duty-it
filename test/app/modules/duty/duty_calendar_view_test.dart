@@ -299,7 +299,7 @@ void main() {
       ..setWishDeadline(dutyDate('2027-01-01'), dutyDate('2026-12-20'));
     await tester.pumpAndSettle();
     expect(find.text('D-12'), findsOneWidget);
-    expect(findText('희망 오프 신청 마감 · 12월 20일 (일)'), findsOneWidget);
+    expect(findText('병동 신청 마감 · 12월 20일 (일)'), findsOneWidget);
     expect(find.text('1/9 토'), findsOneWidget);
   });
 

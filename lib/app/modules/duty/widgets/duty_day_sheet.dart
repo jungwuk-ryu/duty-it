@@ -601,8 +601,8 @@ class _WishRow extends StatelessWidget {
         icon: wished ? Icons.favorite_rounded : Icons.favorite_border_rounded,
         title: '희망 오프',
         note: switch (type) {
-          _ when !wished => '쉬고 싶은 날로 표시',
-          null => '근무표가 나오면 비교',
+          _ when !wished => '쉬고 싶은 날 표시 · 나만 보기',
+          null => '근무표가 나오면 비교 · 나만 보기',
           DutyType(isOff: true) => '희망대로 오프',
           _ => '이번엔 미반영',
         },
