@@ -52,7 +52,7 @@ void main() {
     ),
   ).single;
 
-  /// `N 12: 나이트 근무와 겹쳐요`, with a `z` where they do not work then.
+  /// `N 12: 나이트 근무와 겹침`, with a `z` where they do not work then.
   String? said(CalendarEntry entry) => switch (OwnDays.clashOf(entry)) {
     final clash? =>
       '${clash.isAtWork ? '' : 'z '}${clash.type.id} ${clash.day.day}: '
@@ -61,11 +61,11 @@ void main() {
   };
 
   test('an appointment at work', () {
-    expect(said(phone(15, '14:00-15:00')), 'D 15: 데이 근무와 겹쳐요');
-    expect(said(phone(10, '19:00-20:00')), 'E 10: 이브닝 근무와 겹쳐요');
+    expect(said(phone(15, '14:00-15:00')), 'D 15: 데이 근무와 겹침');
+    expect(said(phone(10, '19:00-20:00')), 'E 10: 이브닝 근무와 겹침');
     // It begins in the night, or goes on into it until midnight.
-    expect(said(phone(12, '06:00-06:30')), 'N 12: 전날 나이트 근무와 겹쳐요');
-    expect(said(phone(11, '21:00-00:00')), 'N 11: 나이트 근무와 겹쳐요');
+    expect(said(phone(12, '06:00-06:30')), 'N 12: 전날 나이트 근무와 겹침');
+    expect(said(phone(11, '21:00-00:00')), 'N 11: 나이트 근무와 겹침');
   });
 
   test('nothing for one that is out of the way', () {
@@ -93,21 +93,21 @@ void main() {
       earlyMinutes: 0,
       prepareMinutes: 0,
     );
-    expect(said(phone(10, '13:30-14:30')), 'E 10: 이브닝 출근 시간과 겹쳐요');
+    expect(said(phone(10, '13:30-14:30')), 'E 10: 이브닝 출근 시간과 겹침');
   });
 
   test('the sleep after a night is not work', () {
-    expect(said(phone(13, '10:00-11:00')), 'z N 13: 나이트 마치고 자는 시간이에요');
+    expect(said(phone(13, '10:00-11:00')), 'z N 13: 나이트 마치고 자는 시간');
   });
 
   test('an event counts once it is bookmarked', () {
     const start = '2026-12-15 10:00';
     const end = '2026-12-15 17:00';
-    expect(said(event(start, end)), 'D 15: 데이 근무와 겹쳐요');
+    expect(said(event(start, end)), 'D 15: 데이 근무와 겹침');
     expect(said(event(start, end, isBookmarked: false)), isNull);
     // So it does in the phone's calendar.
     duty.phoneCalendar.registered['7'] = 'copy';
-    expect(said(event(start, end, isBookmarked: false)), 'D 15: 데이 근무와 겹쳐요');
+    expect(said(event(start, end, isBookmarked: false)), 'D 15: 데이 근무와 겹침');
     duty.phoneCalendar.registered.clear();
     // One does not go anywhere for this one.
     duty.store.saveTiming(
@@ -126,7 +126,7 @@ void main() {
   test('of several days the first with a duty is looked at', () {
     expect(
       said(event('2026-12-13 10:00', '2026-12-16 17:00')),
-      'D 15: 4일 중 2일이 근무예요',
+      'D 15: 4일 중 2일 근무',
     );
     expect(said(event('2026-12-13 10:00', '2026-12-14 17:00')), isNull);
   });
@@ -139,7 +139,7 @@ void main() {
       Plan(title: '부산', day: dutyDate('2026-12-14'), nights: 1),
     );
     final MapEntry(key: id, value: plan) = duty.plans.kept.value.entries.single;
-    expect(said(CalendarEntry.forPlan(id, plan)), 'D 15: 이틀 중 하루가 근무예요');
+    expect(said(CalendarEntry.forPlan(id, plan)), 'D 15: 이틀 중 하루 근무');
   });
 
   test('nobody without duties hears of any', () {

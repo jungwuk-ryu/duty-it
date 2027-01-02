@@ -149,9 +149,9 @@ class _Reader {
   /// round, without a rush. Online there is only the way home.
   Duration get _room => Duration(hours: isOnline ? 1 : 2);
 
-  String get _canGo => isOnline ? '들을 수 있어요' : '갈 수 있어요';
+  String get _canGo => isOnline ? '시청 가능' : '참석 가능';
 
-  String? get _mindTheWay => isOnline ? null : '가는 시간을 봐 주세요';
+  String? get _mindTheWay => isOnline ? null : '가는 시간 확인 필요';
 
   EventFit _say(
     EventFitKind kind,
@@ -171,7 +171,7 @@ class _Reader {
     final other = fit.otherOn(plan);
     if (other == null) return verdict;
     return verdict.kind == EventFitKind.free && other.isCareful
-        ? _say(EventFitKind.clash, other.text, notes: ['근무와는 겹치지 않아요'])
+        ? _say(EventFitKind.clash, other.text, notes: ['근무와 겹치지 않음'])
         : _say(
             verdict.kind,
             verdict.title,
@@ -184,14 +184,14 @@ class _Reader {
     AtWork(:final shift) => _atWork(shift),
     Asleep(:final until) => _say(
       EventFitKind.clash,
-      '나이트 마치고 자는 시간이에요',
-      brief: '나이트 뒤 자는 시간이에요',
-      notes: ['${DutyWords.clockOf(until)}까지 자는 날이에요'],
+      '나이트 마치고 자는 시간',
+      brief: '나이트 뒤 자는 시간',
+      notes: ['${DutyWords.clockOf(until)}까지 자는 날'],
     ),
     OnStandby(:final type) => _say(
       EventFitKind.clash,
-      '${PlanFit.standbyOf(type)} 시간이에요',
-      notes: ['불려 나갈 수 있어요'],
+      '${PlanFit.standbyOf(type)} 시간',
+      notes: ['호출될 수 있음'],
     ),
     BeforeWork(:final shift) => _beforeWork(shift),
     AfterWork(:final shift) => _throughTheNight() ?? _afterWork(shift),
@@ -205,14 +205,12 @@ class _Reader {
 
   static String _startsAt(DutyShift shift) {
     final noun = _noun(shift);
-    return '$noun${KoreanParticle.topic(noun)} '
-        '${DutyWords.clockOf(shift.start)}부터예요';
+    return '$noun ${DutyWords.clockOf(shift.start)}부터';
   }
 
   static String _endsAt(DutyShift shift) {
     final noun = _noun(shift);
-    return '$noun${KoreanParticle.subject(noun)} '
-        '${DutyWords.clockOf(shift.end)}에 끝나요';
+    return '$noun ${DutyWords.clockOf(shift.end)} 종료';
   }
 
   EventFit _atWork(DutyShift shift) {
@@ -228,7 +226,7 @@ class _Reader {
           );
     return _say(
       EventFitKind.clash,
-      '$day$work${KoreanParticle.and(work)} 겹쳐요',
+      '$day$work${KoreanParticle.and(work)} 겹침',
       notes: [hours],
     );
   }
@@ -242,16 +240,16 @@ class _Reader {
       final isTraining = shift.type.kind == DutyKind.education;
       return _say(
         EventFitKind.clash,
-        '$name ${isTraining ? '가는' : '출근'} 시간과 겹쳐요',
-        notes: ['${DutyWords.clockOf(leave)}에 출발해요'],
+        '$name ${isTraining ? '가는' : '출근'} 시간과 겹침',
+        notes: ['${DutyWords.clockOf(leave)} 출발'],
       );
     }
     if (end == null) {
       return shift.start.difference(plan.from) < EventFit._longest
           ? _say(
               EventFitKind.near,
-              '$name 전에 시작해요',
-              notes: [_startsAt(shift), '언제 끝나는지는 적혀 있지 않아요'],
+              '$name 전에 시작',
+              notes: [_startsAt(shift), '끝나는 시각 미정'],
             )
           : _roomBefore(shift);
     }
@@ -278,8 +276,8 @@ class _Reader {
     return _say(
       EventFitKind.near,
       gap == Duration.zero
-          ? '끝나자마자 $name${KoreanParticle.isA(name)}'
-          : '$name ${DutyWords.length(gap.inMinutes)} 전에 끝나요',
+          ? '끝나자마자 $name'
+          : '$name ${DutyWords.length(gap.inMinutes)} 전에 종료',
       notes: notes,
     );
   }
@@ -310,8 +308,8 @@ class _Reader {
         : _say(
             EventFitKind.near,
             gap == Duration.zero
-                ? '$name 끝나자마자예요'
-                : '$name 끝나고 ${DutyWords.length(gap.inMinutes)} 뒤예요',
+                ? '$name 끝나자마자'
+                : '$name 끝나고 ${DutyWords.length(gap.inMinutes)} 뒤',
             notes: [_endsAt(shift), _mindTheWay],
           );
   }
@@ -331,45 +329,37 @@ class _Reader {
     if (type == null) return _open([day]);
     final name = type.name;
     final hours = DutyWords.hours(type);
-    final isUnclear = plan.isAllDay ? '행사 시간은 적혀 있지 않아요' : null;
+    final isUnclear = plan.isAllDay ? '행사 시간 미정' : null;
     switch (type.kind) {
       case DutyKind.unknown:
         return _say(
           EventFitKind.near,
-          '‘${type.letter}’ 근무가 있는 날이에요',
-          brief: '‘${type.letter}’ 근무 날이에요',
-          notes: ['무슨 근무인지 아직 몰라요'],
+          '‘${type.letter}’ 근무 날',
+          notes: ['아직 모르는 근무'],
         );
       case DutyKind.call:
         final standby = PlanFit.standbyOf(type);
-        return _say(
-          EventFitKind.near,
-          '$standby${KoreanParticle.subject(standby)} 있는 날이에요',
-          brief: '$standby 날이에요',
-          notes: [hours, isUnclear],
-        );
+        return _say(EventFitKind.near, '$standby 날', notes: [hours, isUnclear]);
       case DutyKind.off || DutyKind.leave when PlanFit.isPart(type):
         return _say(
           EventFitKind.near,
-          '$name${KoreanParticle.object(name)} 쓰는 날이에요',
-          brief: '$name 쓰는 날이에요',
-          notes: ['일하는 시간과 겹치는지 봐 주세요'],
+          '$name 쓰는 날',
+          notes: ['일하는 시간과 겹치는지 확인 필요'],
         );
       case DutyKind.off || DutyKind.leave:
         final asleep = switch (fit.asleepOn(day)) {
-          final until? => '${DutyWords.clockOf(until)}까지 자는 날이에요',
+          final until? => '${DutyWords.clockOf(until)}까지 자는 날',
           null => null,
         };
         return asleep != null && plan.isAllDay
             ? _say(
                 EventFitKind.near,
-                '나이트 마치고 쉬는 날이에요',
+                '나이트 마치고 쉬는 날',
                 notes: [asleep, isUnclear],
               )
             : _say(
                 EventFitKind.free,
-                '$name${KoreanParticle.being(name)} $_canGo',
-                brief: '$name · $_canGo',
+                '$name · $_canGo',
                 notes: [
                   fit.offTooOn(day),
                   ..._besides,
@@ -378,12 +368,7 @@ class _Reader {
               );
       case _:
         final work = PlanFit.workOf(type);
-        return _say(
-          EventFitKind.near,
-          '$work${KoreanParticle.subject(work)} 있는 날이에요',
-          brief: '$work 날이에요',
-          notes: [hours, isUnclear],
-        );
+        return _say(EventFitKind.near, '$work 날', notes: [hours, isUnclear]);
     }
   }
 
@@ -392,9 +377,7 @@ class _Reader {
     if (days.every(roster.wishes.contains)) {
       return _say(
         EventFitKind.wished,
-        days.length > 1
-            ? '${_all(days.length)} 모두 희망 오프로 표시했어요'
-            : '희망 오프로 표시한 날이에요',
+        days.length > 1 ? '${_all(days.length)} 모두 희망 오프' : '희망 오프로 표시한 날',
         brief: '희망 오프 표시한 날',
         notes: ['오프가 되면 $_canGo'],
       );
@@ -402,8 +385,8 @@ class _Reader {
     return _say(
       EventFitKind.open,
       days.every(roster.hasMonth)
-          ? '아직 근무를 적지 않은 날이에요'
-          : '${days.last.month}월 근무표가 아직 없어요',
+          ? '아직 근무를 적지 않은 날'
+          : '${days.last.month}월 근무표 없음',
     );
   }
 
@@ -419,14 +402,12 @@ class _Reader {
     final all = _all(count);
     String named(DateTime day) => '${day.day}일 ${roster.typeOn(day)!.name}';
     final unknown = _some(open.length);
-    final stillOpen = '$unknown${KoreanParticle.topic(unknown)} 근무표가 아직 없어요';
+    final stillOpen = '$unknown 근무표 없음';
     if (taken.isNotEmpty) {
       final some = _some(taken.length);
       return _say(
         EventFitKind.clash,
-        taken.length == count
-            ? '$all 모두 근무예요'
-            : '$all 중 $some${KoreanParticle.subject(some)} 근무예요',
+        taken.length == count ? '$all 모두 근무' : '$all 중 $some 근무',
         notes: [
           if (taken.length < count) taken.map(named).join(', '),
           if (open.isNotEmpty) stillOpen,
@@ -442,17 +423,16 @@ class _Reader {
       return _say(
         EventFitKind.near,
         '$all 중 $stillOpen',
-        brief: '$all 중 $unknown${KoreanParticle.topic(unknown)} 몰라요',
-        notes: [if (odd.isEmpty) '나머지는 쉬는 날이에요'],
+        brief: '$all 중 $unknown 모름',
+        notes: [if (odd.isEmpty) '나머지는 쉬는 날'],
       );
     }
     if (odd.isNotEmpty) {
       final names = odd.map(named).take(2).join(', ');
       return _say(
         EventFitKind.near,
-        '$names${odd.length > 2 ? ' 등이' : KoreanParticle.subject(names)} '
-        '있어요',
-        notes: ['불려 가거나 일할 수 있어요'],
+        '$names${odd.length > 2 ? ' 등' : ''} 있음',
+        notes: ['호출 · 근무 가능성 있음'],
       );
     }
     final until = fit.asleepOn(plan.day);
@@ -461,7 +441,7 @@ class _Reader {
       until != null && plan.from.isBefore(until)
           ? EventFitKind.near
           : EventFitKind.free,
-      '$all 모두 쉬는 날이에요',
+      '$all 모두 쉬는 날',
       notes: [..._besides],
     );
   }

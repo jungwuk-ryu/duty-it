@@ -51,7 +51,7 @@ void main() {
   testWidgets('a day off is told among the duties around it', (tester) async {
     await open(DutyRole.nurse);
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
-    expect(findText('오프라 갈 수 있어요'), findsOneWidget);
+    expect(findText('오프 · 참석 가능'), findsOneWidget);
     expect(days(), findsNWidgets(7));
     final semantics = tester.ensureSemantics();
     expect(
@@ -63,7 +63,7 @@ void main() {
     semantics.dispose();
 
     // The day itself is a tap away.
-    await tester.tap(findText('오프라 갈 수 있어요'));
+    await tester.tap(findText('오프 · 참석 가능'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyDaySheet), findsOneWidget);
     expect(find.text('12월 14일 (월)'), findsOneWidget);
@@ -75,15 +75,15 @@ void main() {
       phoneEvent('치과', DateTime.utc(2026, 12, 14), hours: '14:00-15:00'),
     ];
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
-    expect(findText('같은 시간에 ‘치과’가 있어요'), findsOneWidget);
-    expect(findText('근무와는 겹치지 않아요'), findsOneWidget);
+    expect(findText('같은 시간에 ‘치과’가 있음'), findsOneWidget);
+    expect(findText('근무와 겹치지 않음'), findsOneWidget);
 
     // It is gone there, and the page follows.
     duty.phoneCalendar
       ..events = []
       ..revision.value += 1;
     await tester.pumpAndSettle();
-    expect(findText('오프라 갈 수 있어요'), findsOneWidget);
+    expect(findText('오프 · 참석 가능'), findsOneWidget);
   });
 
   testWidgets('but not at one that was called off', (tester) async {
@@ -97,7 +97,7 @@ void main() {
       ),
     ];
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
-    expect(findText('오프라 갈 수 있어요'), findsOneWidget);
+    expect(findText('오프 · 참석 가능'), findsOneWidget);
     expect(findTextContaining('치과'), findsNothing);
   });
 
@@ -112,8 +112,8 @@ void main() {
       ]
       ..registered['7'] = duty.phoneCalendar.events.last.eventId;
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
-    expect(findText('오프라 갈 수 있어요'), findsOneWidget);
-    expect(findTextContaining('있어요'), findsOneWidget);
+    expect(findText('오프 · 참석 가능'), findsOneWidget);
+    expect(findTextContaining('있음'), findsNothing);
   });
 
   testWidgets('a day without a roster can be wished for', (tester) async {
@@ -121,16 +121,16 @@ void main() {
     final first = dutyDate('2027-01-14');
     final second = dutyDate('2027-01-15');
     await show(tester, _event('2027-01-14 10:00', '2027-01-15 17:00'));
-    expect(findText('1월 근무표가 아직 없어요'), findsOneWidget);
-    expect(findText('근무표를 넣으면 갈 수 있는지 알려드려요'), findsOneWidget);
+    expect(findText('1월 근무표 없음'), findsOneWidget);
+    expect(findText('근무표를 넣으면 갈 수 있는지 표시'), findsOneWidget);
     // Nothing but dashes would tell nobody anything.
     expect(days(), findsNothing);
 
     await tester.tap(find.text('희망 오프로 표시'));
     await tester.pumpAndSettle();
     expect(duty.store.roster.value.wishes, {first, second});
-    expect(findText('이틀 모두 희망 오프로 표시했어요'), findsOneWidget);
-    expect(findText('오프가 되면 갈 수 있어요'), findsOneWidget);
+    expect(findText('이틀 모두 희망 오프'), findsOneWidget);
+    expect(findText('오프가 되면 참석 가능'), findsOneWidget);
 
     await tester.tap(find.text('표시 지우기'));
     await tester.pumpAndSettle();
@@ -144,12 +144,12 @@ void main() {
     final january = dutyDate('2027-01-01');
     duty.store.setWishDeadline(january, dutyDate('2026-12-20'));
     await show(tester, _event('2027-01-14 10:00', '2027-01-14 17:00'));
-    expect(findText('희망 오프는 12월 20일까지 신청해요'), findsOneWidget);
+    expect(findText('희망 오프 신청 12월 20일까지'), findsOneWidget);
     expect(find.text('희망 오프로 표시'), findsOneWidget);
 
     duty.store.setWishDeadline(january, dutyDate('2026-12-07'));
     await tester.pumpAndSettle();
-    expect(findText('근무표를 넣으면 갈 수 있는지 알려드려요'), findsOneWidget);
+    expect(findText('근무표를 넣으면 갈 수 있는지 표시'), findsOneWidget);
     expect(find.text('희망 오프로 표시'), findsNothing);
   });
 
@@ -158,7 +158,7 @@ void main() {
   ) async {
     await open(DutyRole.nurse);
     await show(tester, _event('2026-12-21 10:00', '2026-12-21 17:00'));
-    expect(findText('아직 근무를 적지 않은 날이에요'), findsOneWidget);
+    expect(findText('아직 근무를 적지 않은 날'), findsOneWidget);
     expect(find.text('희망 오프로 표시'), findsNothing);
     await tester.tap(find.text('근무 적기'));
     await tester.pumpAndSettle();
@@ -170,10 +170,10 @@ void main() {
   ) async {
     await open(DutyRole.student, ids: '');
     await show(tester, _event('2026-12-14 10:00', '2026-12-14 17:00'));
-    expect(findText('이날은 다른 일정이 없어요'), findsOneWidget);
+    expect(findText('이날은 다른 일정 없음'), findsOneWidget);
     expect(days(), findsNothing);
     // There is no day of a roster to open.
-    await tester.tap(findText('이날은 다른 일정이 없어요'));
+    await tester.tap(findText('이날은 다른 일정 없음'));
     await tester.pumpAndSettle();
     expect(find.byType(DutyDaySheet), findsNothing);
   });

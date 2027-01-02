@@ -55,7 +55,7 @@ class _PlanTimeSheetState extends State<PlanTimeSheet> {
     final end = _end;
     return ConditionSheet(
       title: '몇 시예요?',
-      note: '끝나는 시각은 비워 둬도 돼요',
+      note: '끝나는 시각은 선택',
       applyLabel: '이 시각으로',
       canApply: _start != null,
       onApply: _apply,
@@ -98,7 +98,7 @@ class _PlanTimeSheetState extends State<PlanTimeSheet> {
           ],
         ),
         if (_isOneDay && end != null && end >= _day)
-          RecordNote('다음 날 ${DutyWords.clock(end)}에 끝나요'),
+          RecordNote('다음 날 ${DutyWords.clock(end)} 종료'),
         const SizedBox(height: 4),
       ],
     );

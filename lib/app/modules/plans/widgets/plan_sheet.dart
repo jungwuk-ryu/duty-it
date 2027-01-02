@@ -95,7 +95,7 @@ class PlanSheet extends StatefulWidget {
           _Deed.changed => '일정을 고쳤어요',
           _Deed.removed => '일정을 지웠어요',
         },
-        if (deed == _Deed.added && !change.isOnPhone) '듀잇에만 있어요',
+        if (deed == _Deed.added && !change.isOnPhone) '듀잇에만 있음',
         if (change.lacksReminder) '알림은 켜지 못했어요',
       ].join(' · '),
       duration: UndoWindow.time,
@@ -284,7 +284,7 @@ class _PlanSheetState extends State<PlanSheet> {
                   when roster.typeOn(day)?.isOff ?? false)
                 day: (color: color, label: roster.typeOn(day)!.name),
           },
-          marksNote: '점은 쉬는 날이에요',
+          marksNote: '점은 쉬는 날',
           onPick: (day) => _pick(_draft.onDay(day)),
         ),
       ),
@@ -317,7 +317,7 @@ class _PlanSheetState extends State<PlanSheet> {
     void save() => unawaited(_save(plan, reminder));
     return ConditionSheet(
       title: _isNew ? '일정 넣기' : '일정 고치기',
-      note: _isNew ? '적는 대로 날짜와 시각을 읽어요' : null,
+      note: _isNew ? '날짜와 시각 자동 인식' : null,
       reachesEdges: true,
       applyLabel: '넣기',
       canApply: canSave,
@@ -423,7 +423,7 @@ class _PlanSheetState extends State<PlanSheet> {
     final note = plan.title.isEmpty
         ? '무슨 일정인지도 적어 주세요'
         : _draft.repeats
-        ? '한 번만 넣어요. 반복은 휴대폰 캘린더에서 정할 수 있어요.'
+        ? '한 번만 추가. 반복은 휴대폰 캘린더에서'
         : null;
     if (_draft.text.trim().isNotEmpty) {
       return note == null
@@ -431,7 +431,7 @@ class _PlanSheetState extends State<PlanSheet> {
           : _inset(RecordNote(note, top: 8));
     }
     return ChoiceRow(
-      label: '이렇게 적어도 돼요',
+      label: '이렇게도 가능',
       margin: _margin,
       children: [
         for (final example in planExamples(
@@ -598,12 +598,11 @@ class _Whereabouts extends StatelessWidget {
       children: [
         RecordNote(switch (access) {
           CalendarAccess.unasked when goesToPhone =>
-            '휴대폰 캘린더에 넣어도 되는지 한 번 물어봐요. '
-                '허락하지 않으면 듀잇에만 남아요.',
+            '캘린더 접근을 허용하지 않으면 듀잇에만 저장돼요.',
           CalendarAccess.allowed when goesToPhone =>
             '${book.calendars.value.isEmpty ? '휴대폰에 ‘듀잇’ 캘린더를 만들어 넣어요' : '휴대폰 캘린더에 들어가서 다른 캘린더 앱에서도 보여요'}. '
                 '친구에게는 보이지 않아요.',
-          _ => '듀잇에만 남아요. 앱을 지우면 함께 사라져요.',
+          _ => '듀잇에만 저장. 앱을 지우면 함께 사라져요.',
         }, top: 6),
         if (access == CalendarAccess.refused)
           TextButton(

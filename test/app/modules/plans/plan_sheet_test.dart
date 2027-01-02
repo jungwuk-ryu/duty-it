@@ -86,7 +86,7 @@ void main() {
       await write(tester, '26일 저녁 7시 동기 모임');
       expect(findText('12월 26일 (토)'), findsOneWidget);
       expect(find.text('저녁 7시'), findsOneWidget);
-      expect(findText('오프예요'), findsOneWidget);
+      expect(findText('오프'), findsOneWidget);
       expect(isOn(tester, '저녁 19:00'), isTrue);
       expect(
         tester.widget<DutyMonthGrid>(find.byType(DutyMonthGrid)).addition,
@@ -148,7 +148,7 @@ void main() {
       await begin(tester);
       await add(tester);
       await write(tester, '23일 저녁 7시 저녁 약속');
-      expect(findTextContaining('이브닝 근무와 겹쳐요'), findsOneWidget);
+      expect(findTextContaining('이브닝 근무와 겹침'), findsOneWidget);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.byType(PlanSheet), findsOneWidget);
@@ -176,7 +176,7 @@ void main() {
       await begin(tester);
       await add(tester);
       await write(tester, '매주 화요일 7시 필라테스');
-      expect(findTextContaining('한 번만 넣어요'), findsOneWidget);
+      expect(findTextContaining('한 번만 추가'), findsOneWidget);
     });
   });
 
@@ -206,7 +206,7 @@ void main() {
       await tester.enterText(fields.at(0), '2230');
       await tester.enterText(fields.at(1), '0100');
       await tester.pumpAndSettle();
-      expect(findText('다음 날 01:00에 끝나요'), findsOneWidget);
+      expect(findText('다음 날 01:00 종료'), findsOneWidget);
       await tester.tap(find.widgetWithText(AppNormalButton, '이 시각으로'));
       await tester.pumpAndSettle();
       expect(isOn(tester, '22:30'), isTrue);
@@ -231,7 +231,7 @@ void main() {
 
       await tap(tester, find.text('다른 날'));
       expect(find.byType(DayPickSheet), findsOneWidget);
-      expect(findText('점은 쉬는 날이에요'), findsOneWidget);
+      expect(findText('점은 쉬는 날'), findsOneWidget);
       await tester.tap(
         find.descendant(
           of: find.byType(DayPickSheet),
@@ -249,7 +249,7 @@ void main() {
       await write(tester, '25일 부산');
       await tap(tester, find.byIcon(Icons.add_rounded));
       expect(findText('12월 25일 (금) – 26일 (토)'), findsOneWidget);
-      expect(findText('이틀 모두 쉬는 날이에요'), findsOneWidget);
+      expect(findText('이틀 모두 쉬는 날'), findsOneWidget);
       await save(tester);
       final event = duty.phoneCalendar.written.single;
       expect(event.isAllDay, isTrue);
@@ -296,7 +296,7 @@ void main() {
       await begin(tester);
       duty.phoneCalendar.isAllowed = false;
       await add(tester);
-      expect(findTextContaining('한 번 물어봐요'), findsOneWidget);
+      expect(findTextContaining('듀잇에만 저장돼요'), findsOneWidget);
       expect(duty.phoneCalendar.asked, 0);
       await write(tester, '26일 저녁 7시 동기 모임');
       await save(tester);
@@ -315,7 +315,7 @@ void main() {
       await save(tester);
       expect(duty.phoneCalendar.written, isEmpty);
       expect(duty.plans.kept.value.values.single.title, '동기 모임');
-      expect(findTextContaining('듀잇에만 있어요'), findsOneWidget);
+      expect(findTextContaining('듀잇에만 있음'), findsOneWidget);
       await waitOut(tester);
 
       await add(tester);
