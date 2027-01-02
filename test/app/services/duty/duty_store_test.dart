@@ -305,7 +305,7 @@ void main() {
       });
     });
 
-    test('are only deleted when no day has them', () {
+    test('go with the days that have them, unless everyone has them', () {
       final store = open();
       const mine = DutyType(
         id: 'mine0001',
@@ -316,14 +316,16 @@ void main() {
       store
         ..saveType(mine)
         ..setDuties({first: mine.id})
+        ..setOvertime(first, 30)
         ..deleteType(mine.id);
-      expect(store.roster.value.typeOn(first)!.name, '중간 근무');
-      store
-        ..setDuties({first: null})
-        ..deleteType(mine.id)
-        ..deleteType('D');
       expect(store.roster.value.types.containsKey(mine.id), isFalse);
-      expect(store.roster.value.types.containsKey('D'), isTrue);
+      expect(store.roster.value.typeOn(first), isNull);
+      // What was written down for the day stays.
+      expect(store.roster.value.dayOf(first).overtimeMinutes, 30);
+      store
+        ..setDuties({first: 'D'})
+        ..deleteType('D');
+      expect(store.roster.value.typeOn(first)!.name, '데이');
     });
   });
 

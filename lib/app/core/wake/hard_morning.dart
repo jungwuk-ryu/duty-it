@@ -1,6 +1,5 @@
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:flutter/foundation.dart';
 
 /// Why a morning is one of those that are easily slept through.
@@ -70,9 +69,9 @@ class HardMorning {
 
   /// What the ringing phone says about it.
   String get sentence {
-    final first = '$duty${KoreanParticle.being(duty)} 단단히 깨워요';
+    final first = '$duty, 단단히 깨우는 날';
     return switch (reason) {
-      HardMorningReason.shortRest => '퇴근하고 $amount시간 만의 출근이라 단단히 깨워요',
+      HardMorningReason.shortRest => '퇴근 $amount시간 만의 출근, 단단히 깨우는 날',
       HardMorningReason.afterNights => '나이트 뒤 첫 $first',
       HardMorningReason.afterDaysOff => '$amount일 쉬고 첫 $first',
     };

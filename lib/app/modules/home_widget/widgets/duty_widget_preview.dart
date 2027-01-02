@@ -259,7 +259,7 @@ class DutyWidgetPreview extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${month.month}월 근무표가 아직 없어요',
+                '${month.month}월 근무표 없음',
                 style: TextStyle(
                   color: context.colors.text,
                   fontSize: 15,
@@ -728,7 +728,7 @@ class _Week extends StatelessWidget {
                 ],
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: DutyFill(kind: type.kind, radius: barHeight / 2),
+                  child: DutyFill.of(type, radius: barHeight / 2),
                 ),
               ),
             ),

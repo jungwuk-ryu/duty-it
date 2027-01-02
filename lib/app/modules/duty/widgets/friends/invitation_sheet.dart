@@ -84,8 +84,8 @@ class _Asked extends StatelessWidget {
               child: MergeSemantics(
                 child: RecordHeadline(
                   invitation.isSettled
-                      ? '${invitation.name}님과 만나는 날이에요'
-                      : '${invitation.name}님이 볼지 물어봤어요',
+                      ? '${invitation.name}님과 만나는 날'
+                      : '${invitation.name}님의 약속 제안',
                   note: InvitationWords.linesOf(
                     invitation,
                     together,

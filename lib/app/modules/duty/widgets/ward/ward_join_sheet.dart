@@ -5,14 +5,12 @@ import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
-import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/see_together.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/time_together_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/way_in.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_head.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_name_sheet.dart';
-import 'package:duty_it/app/modules/duty/widgets/ward/ward_settings_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_visibility_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
@@ -41,7 +39,6 @@ class WardJoinSheet extends StatefulWidget {
 
 class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
   final _service = Get.find<FriendService>();
-  late final _keeper = _service.ward;
   final _code = TextEditingController();
   final _name = TextEditingController();
 
@@ -159,7 +156,7 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
 
   Future<void> _join(WardPreview ward, String name) async {
     setState(() => _isBusy = true);
-    final result = await _keeper.join(
+    final result = await _service.wards.join(
       ward,
       name: name,
       visibility: _visibility,
@@ -213,12 +210,12 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
   @override
   Widget build(BuildContext context) => Obx(() {
     final isSignedIn = _service.isSignedIn.value;
-    final current = _keeper.ward;
+    final wards = _service.wards;
     return switch ((_application, _ward)) {
       (final application?, _) => _asked(application),
       (null, final ward?) when ward.isMine => _mine(ward),
       (null, final ward?) when !isSignedIn => _signIn(ward),
-      (null, final ward?) when current != null => _elsewhere(ward, current),
+      (null, final ward?) when wards.isKnown && !wards.hasRoom => _full(ward),
       (null, final ward?) => _invited(ward),
       _ => widget.token == null ? _byCode() : _byLink(),
     };
@@ -228,7 +225,7 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
 
   Widget _byCode() => ConditionSheet(
     title: '초대 코드로 들어가기',
-    note: '병동에서 받은 여섯 글자를 넣어요',
+    note: '병동에서 받은 여섯 글자',
     isBusy: _isBusy,
     canApply: _code.text.length == WardInvite.codeLength,
     applyLabel: '병동 찾기',
@@ -260,7 +257,7 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
   Widget _byLink() => _problem == null
       ? const ConditionSheet(
           title: '병동 초대',
-          note: '어느 병동인지 보고 있어요',
+          note: '병동 확인 중',
           applyLabel: '들어가기',
           isBusy: true,
           onApply: _nothing,
@@ -284,14 +281,21 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
   static void _nothing() {}
 
   static String _aboutOf(WardPreview ward) =>
-      '${ward.hospital} · ${ward.memberCount}명이 함께 보고 있어요';
+      '${ward.hospital} · ${ward.memberCount}명';
 
   Widget _mine(WardPreview ward) => ConditionSheet(
     leading: _face,
-    title: '이미 들어와 있는 병동이에요',
+    title: '이미 들어와 있는 병동',
     note: '${ward.hospital} ${ward.name}',
     applyLabel: '보러 가기',
-    onApply: _enter,
+    onApply: () {
+      final mine = _service.wards.all.where(
+        (it) =>
+            it.ward?.hospital == ward.hospital && it.ward?.name == ward.name,
+      );
+      if (mine.firstOrNull?.id case final id?) _service.wards.pick(id);
+      _enter();
+    },
     children: const [SizedBox(height: 4)],
   );
 
@@ -302,38 +306,22 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
     applyLabel: '로그인하고 들어가기',
     onApply: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
     children: const [
-      RecordNote(
-        '병동 근무표를 받고 내 근무를 누구에게 보일지는 계정으로 정해요. '
-        '달력에 적어 둔 근무는 로그인해도 그대로예요.',
-        top: 0,
-      ),
+      RecordNote('병동 근무표를 받으려면 계정이 필요해요. 적어 둔 근무는 그대로예요.', top: 0),
       SizedBox(height: 4),
     ],
   );
 
-  /// Nobody is in two wards at once.
-  Widget _elsewhere(WardPreview ward, Ward current) => ConditionSheet(
+  /// Nobody is in so many wards.
+  Widget _full(WardPreview ward) => ConditionSheet(
     leading: _face,
     title: '${ward.name}에 초대받았어요',
     note: _aboutOf(ward),
-    footer: Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: DutyCardButton(
-          icon: Icons.tune_rounded,
-          label: '${current.name} 설정 보기',
-          onTap: () => unawaited(WardSettingsSheet.show(context)),
-        ),
-      ),
-    ),
-    children: [
+    children: const [
       RecordNote(
-        '지금은 ${current.name}에 들어가 있어요. 병동은 한 곳만 들어갈 수 있어서, '
-        '옮기려면 먼저 그 병동에서 나와야 해요.',
+        '병동은 ${Ward.most}곳까지 들어갈 수 있어요. 한 곳에서 나오거나 보낸 요청을 거둬 주세요.',
         top: 0,
       ),
-      const SizedBox(height: 4),
+      SizedBox(height: 4),
     ],
   );
 
@@ -364,10 +352,7 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
             ),
           ],
         ],
-        const RecordNote(
-          '병동에서는 이름과 근무만 보여요. 약속, 메모, 급여는 아무에게도 안 보여요.',
-          top: 14,
-        ),
+        const RecordNote('이름과 근무만 공개. 약속 · 메모 · 급여는 비공개', top: 14),
         const SizedBox(height: 4),
       ],
     );
@@ -376,16 +361,13 @@ class _WardJoinSheetState extends State<WardJoinSheet> with SignInRefresh {
   Widget _asked(WardApplication application) => ConditionSheet(
     leading: _face,
     title: switch (application.ownerName) {
-      final name? => '$name님이 확인하고 있어요',
-      null => '병동에서 확인하고 있어요',
+      final name? => '$name님 확인 대기 중',
+      null => '병동 확인 대기 중',
     },
-    note: '${application.name}에 들어가고 싶다고 알렸어요',
+    note: '${application.name}에 요청 보냄',
     applyLabel: '확인',
     onApply: () => Navigator.of(context).pop(),
-    children: const [
-      RecordNote('앱을 닫아도 돼요. 확인되면 알림으로 알려드려요.', top: 0),
-      SizedBox(height: 4),
-    ],
+    children: const [RecordNote('확인되면 알림으로 안내', top: 0), SizedBox(height: 4)],
   );
 }
 
@@ -407,7 +389,7 @@ class _InRoster extends StatelessWidget {
     if (!found.isFound) {
       return TimeTogetherCard(
         title: '근무표에 아직 ‘$name’ 이름이 없어요',
-        note: '그대로 들어가면 다음 근무표부터 이 이름을 찾아요.',
+        note: '다음 근무표부터 이 이름으로 찾기',
         isFound: false,
       );
     }
@@ -415,9 +397,8 @@ class _InRoster extends StatelessWidget {
     return TimeTogetherCard(
       title: '근무표에서 $name님을 찾았어요',
       note: found.days == 0
-          ? '들어가면 내 달력에 이어져요.'
-          : '${months.join(', ')}월 근무 ${found.days}칸이 있어요. '
-                '내 달력의 비어 있는 날에 채워져요.',
+          ? '내 달력에 연결'
+          : '${months.join(', ')}월 근무 ${found.days}칸을 내 달력의 빈 날에 채우기',
     );
   }
 }

@@ -219,8 +219,8 @@ class WakeView extends StatelessWidget {
       note: switch (page.leavesAt) {
         final leaves? when page.kind == WakePageKind.nap =>
           '씻고 ${DutyWords.clockOf(leaves)}에 나가면 돼요',
-        _ when next != null => '예비 알람은 ${_clock(next)}에 있어요',
-        _ => '이번이 마지막 알람이에요',
+        _ when next != null => '예비 알람 ${_clock(next)}',
+        _ => '마지막 알람',
       },
       children: [
         WakeButton(label: '끄기', onTap: session.turnOff),
@@ -252,7 +252,7 @@ class WakeView extends StatelessWidget {
     return WakeCard(
       title: '미션 없이 끌까요?',
       note: left.isEmpty
-          ? '이제 다시 울리지 않아요.'
+          ? '더는 울리지 않아요.'
           : '예비 알람 ${left.map(_clock).join(', ')}도 같이 꺼져요.',
       children: [
         WakeButton(label: '계속 깨워 주세요', onTap: session.begin),

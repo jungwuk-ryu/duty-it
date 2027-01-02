@@ -153,7 +153,7 @@ class _ScanFriendSheetState extends State<ScanFriendSheet> {
     if (_asked case final name?) {
       return ConditionSheet(
         title: '친구 요청을 보냈어요',
-        note: '$name님이 확인하면 친구가 돼요',
+        note: '$name님 확인 대기 중',
         applyLabel: '확인',
         onApply: Navigator.of(context).pop,
         children: const [SizedBox(height: 4)],
@@ -180,7 +180,7 @@ class _ScanFriendSheetState extends State<ScanFriendSheet> {
         if (isOff)
           RecordNote(
             _reading == CodeReading.refused
-                ? '카메라가 꺼져 있어요. 켜면 친구의 QR을 찍을 수 있어요.'
+                ? '카메라가 꺼져 있어요. 설정에서 켜 주세요.'
                 : '이 기기에서는 카메라를 쓸 수 없어요.',
             top: 0,
           )

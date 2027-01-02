@@ -33,6 +33,14 @@ class AssistantFace extends StatefulWidget {
   /// A ring that grows out of the window and fades, calling for attention.
   final bool halo;
 
+  static const _pose = ItemPose.study;
+  static String get _picture => DecorItem.kong.picture(_pose, isNight: false);
+
+  /// Reads the face ahead of time. It would otherwise be missing from its
+  /// window in the first picture that shows it.
+  static Future<void> prepare(BuildContext context) =>
+      precacheImage(AssetImage(_picture), context);
+
   @override
   State<AssistantFace> createState() => _AssistantFaceState();
 }
@@ -85,8 +93,7 @@ class _AssistantFaceState extends State<AssistantFace>
   Widget build(BuildContext context) {
     final size = widget.size;
     final isThinking = widget.motion == FaceMotion.thinking;
-    const pose = ItemPose.study;
-    final shape = DecorItem.kong.shape(pose);
+    final shape = DecorItem.kong.shape(AssistantFace._pose);
     // Wider than the window, so that the face fills it and the book in its
     // hands stays below.
     final width = size * 1.06;
@@ -135,7 +142,7 @@ class _AssistantFaceState extends State<AssistantFace>
                           );
                         },
                         child: Image.asset(
-                          DecorItem.kong.picture(pose, isNight: false),
+                          AssistantFace._picture,
                           fit: BoxFit.fill,
                           filterQuality: FilterQuality.medium,
                           gaplessPlayback: true,

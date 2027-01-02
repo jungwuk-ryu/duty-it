@@ -32,9 +32,9 @@ class WardVisibilityField extends StatelessWidget {
       Semantics(
         liveRegion: true,
         child: RecordNote(switch (selected) {
-          WardVisibility.joinedMonth => '그보다 앞선 달의 근무는 병동에 안 보여요.',
-          WardVisibility.today => '지난 근무는 날마다 가려져요.',
-          WardVisibility.all => '달력에 적어 둔 지난 근무까지 보여요.',
+          WardVisibility.joinedMonth => '그보다 앞선 달은 비공개',
+          WardVisibility.today => '지난 근무는 비공개',
+          WardVisibility.all => '지난 근무까지 공개',
         }, top: 8),
       ),
     ],

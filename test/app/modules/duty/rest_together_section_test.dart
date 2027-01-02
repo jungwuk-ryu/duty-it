@@ -41,7 +41,7 @@ void main() {
     // sleep after a night.
     expect(spoken(r'^김서연, 같이 쉰 날 3일$'), findsOneWidget);
     expect(spoken(r'^박지우, 같이 쉰 날 2일$'), findsOneWidget);
-    expect(within(findText('12월부터 오늘까지 셌어요')), findsOneWidget);
+    expect(within(findText('12월부터 오늘까지')), findsOneWidget);
     final bars = tester.widgetList<RecordBar>(within(find.byType(RecordBar)));
     expect([for (final bar in bars) bar.share], [1, 2 / 3]);
     await closeFriends(tester);
@@ -73,7 +73,7 @@ void main() {
     // They began at different times, which the numbers alone do not tell.
     expect(spoken(r'^박지우, 10월부터, 같이 쉰 날 5일$'), findsOneWidget);
     expect(spoken(r'^김서연, 12월부터, 같이 쉰 날 3일$'), findsOneWidget);
-    expect(within(findText('친구가 된 달부터 오늘까지 셌어요')), findsOneWidget);
+    expect(within(findText('친구가 된 달부터 오늘까지')), findsOneWidget);
     expect(
       space.line.asked.where((line) => line.contains('from=2026-10-01')),
       hasLength(1),
@@ -104,7 +104,7 @@ void main() {
     await space.service.refresh();
     await tester.pumpAndSettle();
     expect(spoken(r'^김서연, 같이 쉰 날 3일$'), findsOneWidget);
-    expect(within(findText('10월부터 오늘까지 셌어요')), findsOneWidget);
+    expect(within(findText('10월부터 오늘까지')), findsOneWidget);
     await closeFriends(tester);
   });
 
@@ -123,7 +123,7 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
     expect(spoken(r'^김서연, 같이 쉰 날 3일$'), findsOneWidget);
-    expect(within(findText('10월부터 오늘까지 셌어요')), findsOneWidget);
+    expect(within(findText('10월부터 오늘까지')), findsOneWidget);
     await closeFriends(tester);
   });
 

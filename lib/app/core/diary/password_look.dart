@@ -45,9 +45,9 @@ class PasswordLook {
     PasswordLook weak(String words, double share) =>
         PasswordLook._(PasswordStrength.weak, words, min(share, .86));
 
-    if (password.isEmpty) return weak('비밀번호를 치면 한 글자씩 잠겨요', 0);
+    if (password.isEmpty) return weak('비밀번호를 치면 한 글자씩 잠김', 0);
     if (hasOtherLetters(password)) {
-      return weak('영문, 숫자, 기호로 적어요. 어느 자판에서나 똑같이 넣을 수 있게요', .05);
+      return weak('영문 · 숫자 · 기호만', .05);
     }
 
     final length = password.length;
@@ -82,29 +82,21 @@ class PasswordLook {
     final share = bits / _plenty;
     if (hasOnlyDigits) return weak('숫자만으로는 금방 풀려요. 영문을 섞어 주세요', share);
     if (length < shortest) {
-      return weak('아직 읽혀요. ${shortest - length}자만 더 적어요', share);
+      return weak('${shortest - length}자 더 필요', share);
     }
     if (bits < _fair) {
       return weak(
         known.isNotEmpty
-            ? '많이 쓰는 말이 들어 있어서 금방 풀려요'
+            ? '많이 쓰는 말은 금방 풀려요'
             : isMonotonous
-            ? '되풀이하거나 이어지는 글자가 많아요'
-            : '조금만 더 길게 적어요',
+            ? '되풀이되는 글자가 많음'
+            : '조금만 더 길게',
         share,
       );
     }
     return bits < _plenty
-        ? const PasswordLook._(
-            PasswordStrength.good,
-            '이 비밀번호로 잠글 수 있어요. 길수록 더 안전해요',
-            1,
-          )
-        : const PasswordLook._(
-            PasswordStrength.strong,
-            '다 잠겼어요. 듀잇도 읽을 수 없어요',
-            1,
-          );
+        ? const PasswordLook._(PasswordStrength.good, '사용 가능. 길수록 안전', 1)
+        : const PasswordLook._(PasswordStrength.strong, '튼튼한 비밀번호', 1);
   }
 
   /// Four words that have nothing to do with each other: long enough not to be

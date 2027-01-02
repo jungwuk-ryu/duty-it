@@ -85,17 +85,17 @@ void main() {
       ...phoneEventsOf(_december, _full, names: {'D': '데이'}),
       phoneEvent('치과', DateTime(2026, 12, 9), hours: '10:00-11:00'),
     ];
-    expect(findText('제목과 날짜만 봐요. 메모와 장소는 읽지 않아요'), findsOneWidget);
+    expect(findText('제목과 날짜만 읽기. 메모와 장소는 제외'), findsOneWidget);
     // It is allowed already, so nothing will be asked for.
-    expect(findText('폰이 캘린더를 봐도 되는지 한 번 물어봐요'), findsNothing);
+    expect(findText('캘린더 접근 허용이 한 번 필요해요'), findsNothing);
 
     await search(tester);
-    expect(findText('이렇게 옮길게요'), findsWidgets);
+    expect(findText('이렇게 옮길까요?'), findsWidgets);
     expect(find.text('2026년 12월'), findsOneWidget);
     expect(cell('12월 1일 \\(화\\), 데이'), findsOneWidget);
     // There is no picture to look at.
     expect(find.textContaining('비교하기'), findsNothing);
-    expect(find.text('다른 달이에요'), findsNothing);
+    expect(find.text('다른 달'), findsNothing);
 
     await tester.tap(button('2달 61칸 옮기기'));
     await tester.pumpAndSettle();
@@ -115,7 +115,7 @@ void main() {
       ..events = phoneEventsOf(_december, _full);
     controller.usePhone();
     await tester.pumpAndSettle();
-    expect(findText('폰이 캘린더를 봐도 되는지 한 번 물어봐요'), findsOneWidget);
+    expect(findText('캘린더 접근 허용이 한 번 필요해요'), findsOneWidget);
 
     await search(tester);
     expect(duty.phoneCalendar.asked, 1);
@@ -188,10 +188,10 @@ void main() {
     await search(tester);
     expect(findText('이 제목은 어떤 근무예요?'), findsWidgets);
     expect(find.text('NC'), findsOneWidget);
-    expect(find.text('7칸에 있어요'), findsOneWidget);
+    expect(find.text('7칸'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp(r'^나이트$')));
     await tester.pumpAndSettle();
-    expect(find.text('나이트로 읽을게요'), findsOneWidget);
+    expect(find.text('나이트로 읽기'), findsOneWidget);
     await tester.tap(button('달력으로 확인하기'));
     await tester.pumpAndSettle();
     await tester.tap(button('31칸 옮기기'));
@@ -302,7 +302,7 @@ void main() {
     await open(tester, ids: _full.replaceFirst('DD', 'EE').split('').join(' '));
     duty.phoneCalendar.events = phoneEventsOf(_december, _full);
     await search(tester);
-    expect(find.text('지금 근무표와 2일 달라요'), findsOneWidget);
+    expect(find.text('지금 근무표와 2일 다름'), findsOneWidget);
     expect(find.text('캘린더대로 바꾸기'), findsOneWidget);
     expect(button('2칸 옮기기'), findsOneWidget);
   });
@@ -313,8 +313,8 @@ void main() {
     await search(tester);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('찾아 둔 근무가 있어요'), findsOneWidget);
-    await tester.tap(find.text('찾아 둔 근무가 있어요'));
+    expect(find.text('찾아 둔 근무'), findsOneWidget);
+    await tester.tap(find.text('찾아 둔 근무'));
     await tester.pumpAndSettle();
     expect(button('31칸 옮기기'), findsOneWidget);
     expect(visit.left!.import.source, ImportSource.phone);

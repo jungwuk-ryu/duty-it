@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ class DutyBrush extends StatelessWidget {
     required this.type,
     required this.isSelected,
     required this.onTap,
+    this.onHold,
     this.isNamed = false,
   });
 
@@ -18,6 +20,9 @@ class DutyBrush extends StatelessWidget {
   final DutyType? type;
   final bool isSelected;
   final VoidCallback onTap;
+
+  /// Where the duty itself can be changed.
+  final VoidCallback? onHold;
 
   /// Has its name beside the letter, for those who do not know the letters
   /// yet.
@@ -44,9 +49,12 @@ class DutyBrush extends StatelessWidget {
         label: type?.name ?? '지우개',
         excludeSemantics: true,
         onTap: onTap,
+        onLongPress: onHold,
+        onLongPressHint: onHold == null ? null : '고치기',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
+          onLongPress: onHold,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             height: height,
@@ -65,14 +73,16 @@ class DutyBrush extends StatelessWidget {
                       color: colors.mutedSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      Icons.auto_fix_normal_rounded,
-                      size: 20,
-                      color: colors.secondaryText,
+                    child: Center(
+                      child: DecorIcon(
+                        DecorSign.eraser,
+                        size: 24,
+                        color: colors.text,
+                      ),
                     ),
                   )
-                : DutyFill(
-                    kind: type.kind,
+                : DutyFill.of(
+                    type,
                     radius: 12,
                     child: Center(
                       widthFactor: 1,
@@ -97,14 +107,20 @@ class DutyChoice extends StatelessWidget {
     required this.onTap,
     this.isSelected,
     this.leading,
+    this.isCentered = false,
   });
 
   final String label;
-  final VoidCallback onTap;
+
+  /// Null for one that is not to be had.
+  final VoidCallback? onTap;
 
   /// Null for one that leads to more to choose from.
   final bool? isSelected;
   final Widget? leading;
+
+  /// For one that fills its place in a grid.
+  final bool isCentered;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +129,7 @@ class DutyChoice extends StatelessWidget {
     final choice = Semantics(
       label: label,
       button: isSelected == null,
+      enabled: onTap == null ? false : null,
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -132,7 +149,10 @@ class DutyChoice extends StatelessWidget {
             ),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: isCentered ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: isCentered
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
             spacing: 8,
             children: [
               ?leading,
@@ -140,7 +160,9 @@ class DutyChoice extends StatelessWidget {
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: leading == null && !isOn
+                    color: onTap == null
+                        ? colors.disabled
+                        : leading == null && !isOn
                         ? colors.secondaryText
                         : colors.text,
                     fontSize: 15,

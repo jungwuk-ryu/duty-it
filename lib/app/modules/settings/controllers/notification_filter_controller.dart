@@ -34,9 +34,9 @@ enum NotificationFilterMode {
   };
 
   String get description => switch (this) {
-    event => '선택한 조건 중 하나라도 맞는 새 행사를 알려드려요.',
-    job => '선택한 조건 중 하나라도 맞는 새 채용공고를 알려드려요.',
-    volunteer => '선택한 조건 중 하나라도 맞는 새 봉사를 알려드려요.',
+    event => '하나라도 맞는 새 행사 알림',
+    job => '하나라도 맞는 새 채용공고 알림',
+    volunteer => '하나라도 맞는 새 봉사 알림',
   };
 
   String get keywordHint => switch (this) {

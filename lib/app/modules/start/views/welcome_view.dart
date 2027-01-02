@@ -207,7 +207,7 @@ class _WelcomeViewState extends State<WelcomeView>
     '어젯밤 시작한 ${night.name}로 넣었어요',
     duration: const Duration(seconds: 6),
     mainButton: SnackAction(
-      label: '오늘 밤이에요',
+      label: '오늘 밤 근무',
       onTap: () {
         if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
         _store.setDuties({lastNight: null, today: night.id});
@@ -325,7 +325,7 @@ class _WelcomeViewState extends State<WelcomeView>
       onTap: () => _enter(
         MainViewController.jobs,
         role: DutyRole.student,
-        words: '지원하면 마감, 발표, 면접이 캘린더에 모여요',
+        words: '마감 · 발표 · 면접을 캘린더에',
       ),
     );
     return Column(
@@ -392,7 +392,7 @@ class _WelcomeViewState extends State<WelcomeView>
           to: .9,
           distance: 26,
           child: WideDoor(
-            who: '합격하고 기다려요',
+            who: '합격 후 대기',
             title: '발령 대기',
             item: DecorItem.stethoscope,
             onTap: () =>
@@ -462,7 +462,7 @@ class _WelcomeViewState extends State<WelcomeView>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Text(
-              '계정에서 근무표를 찾고 있어요',
+              '계정에서 근무표 찾는 중',
               style: TextStyle(
                 color: context.colors.secondaryText,
                 fontSize: 14,
@@ -491,10 +491,10 @@ class _Head extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final (title, note) = !isInvited
-        ? ('무엇부터 볼까요?', '고르지 않은 것도 그대로 있어요')
+        ? ('무엇부터 볼까요?', '고르지 않은 것도 메뉴에서 이용 가능')
         : (
             inviter == null ? '초대장이 왔어요' : '$inviter님이 초대했어요',
-            '오늘 근무를 고르면 초대장을 바로 열어 드려요',
+            '오늘 근무를 고르면 초대장 열기',
           );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),

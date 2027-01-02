@@ -23,6 +23,7 @@ import 'package:duty_it/app/modules/duty/widgets/records/record_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/rest_together_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/year_map.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/share_year_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -171,7 +172,7 @@ class _MapCard extends StatelessWidget {
           '$nights',
           '번',
           nights == 0
-              ? '기록한 달에는 나이트가 없어요'
+              ? '기록한 달에는 나이트 없음'
               : '한 달 평균 ${DutyWords.average(nights / months)}번 · '
                     '가장 많은 달은 ${DutyYearWords.months(most)}, '
                     '${DutyYearWords.nights(most.first)}번',
@@ -207,7 +208,7 @@ class _MapCard extends StatelessWidget {
           DutyWords.length(minutes),
           '',
           days == 0
-              ? '근무한 날을 열면 초과 근무를 적을 수 있어요'
+              ? '초과 근무는 근무한 날에서 기록'
               : '8시간 근무로 치면 ${DutyWords.average(minutes / 480)}일치 · '
                     '기록한 날 $days일',
         );
@@ -223,6 +224,7 @@ class _MapCard extends StatelessWidget {
             (focus != YearFocus.redDays || KoreanHolidays.isRedDay(day)))
           ?roster.typeOn(day)?.kind,
     };
+    final colors = context.colors;
     final isPlanned =
         year.year == today.year && year.months[today.month - 1].isStarted;
     return DutyCardFrame(
@@ -230,9 +232,21 @@ class _MapCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (year.isEmpty)
-            const RecordHeadline('아직 채운 달이 없어요', note: '근무표를 넣으면 한 칸이 하루로 칠해져요')
+            const RecordHeadline('아직 채운 달 없음')
           else ...[
-            _BigHeadline(_headline),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _BigHeadline(_headline)),
+                IconButton(
+                  icon: const Icon(Icons.ios_share_rounded, size: 21),
+                  color: colors.secondaryText,
+                  tooltip: '${year.year}년 기록 보내기',
+                  onPressed: () =>
+                      unawaited(ShareYearSheet.show(context, year: year.year)),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
           ],
           const SizedBox(height: 6),
@@ -258,8 +272,8 @@ class _MapCard extends StatelessWidget {
             const SizedBox(height: 14),
             PayRecords.year(roster: roster, months: year.filled, today: today),
             RecordNote(
-              '달을 누르면 그 달이 열려요'
-              '${isPlanned ? '. ${today.month}월은 근무표대로 셌어요' : ''}',
+              '달을 눌러 열기'
+              '${isPlanned ? ' · ${today.month}월은 근무표 기준' : ''}',
               top: 4,
             ),
           ],
@@ -333,15 +347,15 @@ class _OffAccount extends StatelessWidget {
       children: [
         RecordHeadline(
           balance == 0
-              ? '기준만큼 받았어요'
-              : '기준보다 ${balance.abs()}일 ${balance > 0 ? '더' : '덜'} 받았어요',
+              ? '기준만큼 받음'
+              : '기준보다 ${balance.abs()}일 ${balance > 0 ? '더' : '덜'} 받음',
           note:
               '다 채운 ${year.complete.length}달 기준 ${year.offQuota}일, '
               '받은 오프 $received일',
         ),
         const SizedBox(height: 10),
         RecordColumns(
-          hint: '달을 누르면 그 달이 보여요',
+          hint: '달을 눌러 보기',
           color: duty.off.chart,
           below: duty.education.chart,
           columns: [
@@ -355,9 +369,8 @@ class _OffAccount extends StatelessWidget {
                     ? _signed(month.offBalance!)
                     : null,
                 spoken: year.complete.contains(month)
-                    ? '${month.month.month}월은 기준 ${month.offQuota}일, '
-                          '받은 오프 ${month.offDays}일이에요'
-                    : '${month.month.month}월은 아직 다 채우지 않았어요',
+                    ? '${month.month.month}월 기준 ${month.offQuota}일, 받은 오프 ${month.offDays}일'
+                    : '${month.month.month}월은 아직 다 채우지 않음',
               ),
           ],
         ),
@@ -392,7 +405,7 @@ class _Holidays extends StatelessWidget {
       children: [
         RecordHeadline(
           worked == 0 ? '모두 쉬었어요' : '$worked일 일했어요',
-          note: '희망 오프를 낼 때 근거로 쓸 수 있어요',
+          note: '희망 오프를 낼 때의 근거',
         ),
         const SizedBox(height: 6),
         LayoutBuilder(
@@ -512,23 +525,17 @@ class _Longest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nights = year.top(DutyYearWords.nights);
-    final mostNights = nights.isEmpty ? 0 : DutyYearWords.nights(nights.first);
     final meals = year.sum((month) => month.skippedMeals);
     final facts = <(IconData, String, String)>[
-      if (year.longestRest case final rest?)
-        (Icons.bed_outlined, '가장 길게 쉰 때', DutyYearWords.stretch(rest)),
-      if (year.longestWork case final work?)
+      for (final (what, value) in DutyYearWords.highlights(year))
         (
-          Icons.work_outline_rounded,
-          '가장 길게 이어서 일한 때',
-          DutyYearWords.stretch(work),
-        ),
-      if (mostNights > 0)
-        (
-          Icons.bedtime_outlined,
-          '나이트가 가장 많던 달',
-          '${DutyYearWords.months(nights)}, $mostNights번',
+          switch (what) {
+            YearHighlight.rest => Icons.bed_outlined,
+            YearHighlight.work => Icons.work_outline_rounded,
+            YearHighlight.nights => Icons.bedtime_outlined,
+          },
+          what.label,
+          value,
         ),
       if (year.longestOvertime case final overtime?)
         (
@@ -587,15 +594,15 @@ class _Weekdays extends StatelessWidget {
       title: '요일마다 쉰 비율',
       children: [
         if (highest == lowest)
-          const RecordHeadline('어느 요일이나 똑같이 쉬었어요')
+          const RecordHeadline('어느 요일이나 똑같음')
         else
           RecordHeadline(
             '${most.map(name).join('과 ')}에 가장 자주 쉬었어요',
-            note: '가장 드물게 쉰 건 ${least.map(name).join('과 ')}이에요',
+            note: '가장 드물게 쉰 날은 ${least.map(name).join('과 ')}',
           ),
         const SizedBox(height: 10),
         RecordColumns(
-          hint: '요일을 누르면 횟수가 보여요',
+          hint: '요일을 눌러 횟수 보기',
           color: DutyColors.of(context).off.chart,
           extent: 72,
           columns: [

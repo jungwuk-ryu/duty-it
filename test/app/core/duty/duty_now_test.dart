@@ -29,7 +29,7 @@ void main() {
       expect(now.detail, '07:00 – 15:00');
       expect(now.countdownLabel, '퇴근까지');
       expect(now.minutesLeft(dutyTime('2026-12-07 09:00')), 6 * 60);
-      expect(now.texts, ['15:00 인계', '식사 못 했어요']);
+      expect(now.texts, ['15:00 인계', '식사 못 함']);
     });
 
     test('tells a night how far it has come', () {
@@ -39,11 +39,11 @@ void main() {
       expect(now.texts.take(3), ['02–06시 졸음 고비', '카페인은 02시까지', '07:00 인계']);
       expect(_at('2026-12-11 03:00').texts.take(2), [
         '지금이 졸음 고비예요 · 06시까지',
-        '카페인 마감 지났어요',
+        '카페인 마감 지남',
       ]);
       // The day it started on goes on being its day past midnight.
       expect(_at('2026-12-11 03:00').eyebrow, '나이트 3연속 중 2일차');
-      expect(_at('2026-12-11 06:30').texts.first, '카페인 마감 지났어요');
+      expect(_at('2026-12-11 06:30').texts.first, '카페인 마감 지남');
     });
 
     test('names a holiday and what was written down', () {
@@ -113,7 +113,7 @@ void main() {
       final leaving = _at('2026-12-10 07:40');
       expect(leaving.moment, DutyMoment.sleeping);
       expect(leaving.title, '수고했어요');
-      expect(leaving.texts, ['퇴근 07:40 · 초과 40분 기록', '식사 못 했어요']);
+      expect(leaving.texts, ['퇴근 07:40 · 초과 40분 기록', '식사 못 함']);
       expect(leaving.detail, '다음은 오늘 밤 나이트 23:00');
       expect(leaving.endedJustNow!.day, dutyDate('2026-12-09'));
       expect(_at('2026-12-10 07:03').texts.first, '정시 퇴근 기록');
@@ -173,7 +173,7 @@ void main() {
       );
       final before = _at('2026-12-10 10:00', roster: evening);
       expect(before.moment, DutyMoment.beforeShift);
-      expect(before.eyebrow, '휴식 6시간 · 권장 11시간보다 짧아요');
+      expect(before.eyebrow, '휴식 6시간 · 권장 11시간 미달');
       expect(before.gap!.rest, const Duration(hours: 6));
     });
   });
@@ -216,7 +216,7 @@ void main() {
     test('warns of too little rest', () {
       final roster = dutyRoster('2026-12-07', 'E D');
       final now = _at('2026-12-07 23:10', roster: roster);
-      expect(now.eyebrow, '휴식 8시간 · 권장 11시간보다 짧아요');
+      expect(now.eyebrow, '휴식 8시간 · 권장 11시간 미달');
       expect(now.gap!.reason, ShortRest.underElevenHours);
       expect(now.texts.first, '퇴근 23:10 · 초과 10분 기록');
       // Not home yet, so it does not say how long there is to sleep now.
@@ -244,7 +244,7 @@ void main() {
         roster: dutyRoster('2026-12-07', 'D O'),
       );
       expect(now.title, '오늘 근무 끝');
-      expect(now.texts, ['퇴근 15:20 · 초과 20분 기록', '식사 못 했어요']);
+      expect(now.texts, ['퇴근 15:20 · 초과 20분 기록', '식사 못 함']);
       expect(now.detail, '다음 근무 미정');
       expect(now.countdownTo, isNull);
       expect(now.minutesLeft(dutyTime('2026-12-07 15:20')), isNull);
@@ -253,7 +253,7 @@ void main() {
     test('says nothing is entered rather than calling it a day off', () {
       final now = _at('2026-12-20 12:00');
       expect(now.type, isNull);
-      expect(now.title, '오늘은 비어 있어요');
+      expect(now.title, '오늘은 비어 있음');
       expect(now.hasShiftAhead, isFalse);
     });
 
@@ -278,7 +278,7 @@ void main() {
       expect(_at('2026-12-02 12:00', roster: roster).title, '오늘은 연차');
       final unknown = _at('2026-12-03 12:00', roster: roster);
       expect(unknown.title, '오늘은 ‘?’');
-      expect(unknown.eyebrow, '아직 모르는 글자예요');
+      expect(unknown.eyebrow, '아직 모르는 글자');
     });
   });
 

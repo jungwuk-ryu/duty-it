@@ -22,6 +22,15 @@ void main() {
 
   test('knows the ward and its months', () {
     expect(AppLink.of('/ward', type: 'WARD_JOINED'), const WardLink());
+    expect(AppLink.of('/ward?me=12'), const WardLink(me: 12));
+    expect(
+      AppLink.of('/ward/rosters/2027-01?me=12'),
+      WardLink(me: 12, month: DateTime.utc(2027)),
+    );
+    // Which one it is does not keep it from leading to the ward.
+    for (final odd in ['me=', 'me=0', 'me=x', 'you=3', 'me=%FF', 'me=%']) {
+      expect(AppLink.of('/ward?$odd'), const WardLink(), reason: odd);
+    }
     expect(
       AppLink.of('/ward/rosters/2027-01'),
       WardLink(month: DateTime.utc(2027)),

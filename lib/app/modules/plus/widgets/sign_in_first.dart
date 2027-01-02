@@ -28,8 +28,8 @@ class _SignInFirstState extends State<SignInFirst>
 
   @override
   Widget build(BuildContext context) => ConditionSheet(
-    title: '로그인하고 시작해요',
-    note: '듀잇 플러스는 내 계정에 붙어요',
+    title: '로그인하고 시작하기',
+    note: '계정마다 따로 구독',
     applyLabel: '로그인하기',
     onApply: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
     children: const [
@@ -37,19 +37,19 @@ class _SignInFirstState extends State<SignInFirst>
       MarkedLine(
         mark: IconTile(Icons.devices_rounded),
         title: '폰을 바꿔도 그대로',
-        text: '내 스티커와 대화를 계정에 이어 둬요',
+        text: '내 스티커와 대화를 계정에 보관',
       ),
       SizedBox(height: 14),
       MarkedLine(
         mark: IconTile(Icons.credit_card_rounded),
         title: '결제는 앱스토어로',
-        text: '카드 정보는 듀잇에 오지 않아요',
+        text: '카드 정보는 듀잇에 전달되지 않음',
       ),
       SizedBox(height: 14),
       MarkedLine(
         mark: IconTile(Icons.undo_rounded),
-        title: '언제든 해지해요',
-        text: '해지해도 만든 스티커는 그대로예요',
+        title: '언제든 해지',
+        text: '해지해도 만든 스티커는 그대로',
       ),
       SizedBox(height: 8),
     ],

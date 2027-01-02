@@ -21,7 +21,7 @@ class JobListEndNote extends StatelessWidget {
             8,
           ),
           child: Text(
-            '근무 시간을 알 수 있는 공고만 보여드렸어요.',
+            '근무 시간을 알 수 있는 공고만',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: context.colors.muted,

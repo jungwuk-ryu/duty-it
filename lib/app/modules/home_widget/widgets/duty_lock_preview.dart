@@ -18,7 +18,21 @@ class DutyLockPreview extends StatelessWidget {
     required this.roster,
     this.timing = const DutyTiming(),
     this.now,
-  });
+  }) : _half = null;
+
+  /// Only what goes in one place under the clock: the next duty, or the week.
+  const DutyLockPreview.half({
+    super.key,
+    required this.roster,
+    this.timing = const DutyTiming(),
+    this.now,
+    required bool isWeek,
+  }) : _half = isWeek;
+
+  static const halfSize = Size(137, 58);
+
+  /// Whether the half is the week. Null for all of it.
+  final bool? _half;
 
   final DutyRoster roster;
   final DutyTiming timing;
@@ -46,6 +60,19 @@ class DutyLockPreview extends StatelessWidget {
         ? ' ${[for (final (count, unit) in DutyWords.countdown(card.to!.difference(now).inMinutes)) '$count$unit'].join(' ')}'
         : '';
     final today = AppUtils.calendarDay(now);
+    final next = _next(
+      lock?.title ?? card.title,
+      '${lock?.text ?? card.detail}$left',
+      lock?.note,
+      shown.shiftAt(now),
+      now,
+    );
+    final week = _week(shown, today);
+    if (_half case final isWeek?) {
+      return MediaQuery.withNoTextScaling(
+        child: SizedBox.fromSize(size: halfSize, child: isWeek ? week : next),
+      );
+    }
     return HomeWidgetSurface(
       width: 320,
       height: null,
@@ -83,17 +110,9 @@ class DutyLockPreview extends StatelessWidget {
             height: 58,
             child: Row(
               children: [
-                Expanded(
-                  child: _next(
-                    lock?.title ?? card.title,
-                    '${lock?.text ?? card.detail}$left',
-                    lock?.note,
-                    shown.shiftAt(now),
-                    now,
-                  ),
-                ),
+                Expanded(child: next),
                 const SizedBox(width: 14),
-                Expanded(child: _week(shown, today)),
+                Expanded(child: week),
               ],
             ),
           ),

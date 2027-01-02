@@ -103,7 +103,7 @@ void main() {
       turn.goOn();
       expect(turn.running, isTrue);
       expect(turn.parts, isEmpty);
-      expect(turn.activity, '생각하고 있어요');
+      expect(turn.activity, '생각 중');
       expect(turn.live, isTrue);
     });
 

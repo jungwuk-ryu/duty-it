@@ -42,10 +42,10 @@ class ImportReading extends StatelessWidget {
       message: isRevealed
           ? _outcome(reading, isRoster: isRoster)
           : pictures.length > 1
-          ? '${pictures.length}장 중 ${index + 1}장째예요'
+          ? '${pictures.length}장 중 ${index + 1}장째'
           : isRoster
-          ? '표의 칸과 날짜를 맞추고 있어요'
-          : '날짜와 표시를 찾고 있어요',
+          ? '표의 칸과 날짜 맞추는 중'
+          : '날짜와 표시 찾는 중',
       picture: AnimatedSwitcher(
         duration: DuoMotion.durationOf(context),
         child: PictureInReading(
@@ -78,7 +78,7 @@ class ImportReading extends StatelessWidget {
     final name = reading.isMonthWritten
         ? '${month.year}년 ${month.month}월'
         : '달력';
-    return '$name · ${reading.length}칸 중 $read칸을 읽었어요';
+    return '$name · ${reading.length}칸 중 $read칸 읽음';
   }
 }
 

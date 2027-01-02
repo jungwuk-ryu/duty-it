@@ -149,13 +149,10 @@ void main() {
     afar('are those of the phone', (tester) async {
       await open(tester, WakeSheet.show);
       expect(find.text('근무별 알람'), findsOneWidget);
-      expect(
-        find.text('여기서 바꾸면 알람도 바뀌고, 소리는 iPhone 17e에서만 나요'),
-        findsOneWidget,
-      );
+      expect(find.text('소리는 iPhone 17e에서만'), findsOneWidget);
       expect(inCard('05:20'), findsOneWidget);
       expect(inCard('다음 알람'), findsOneWidget);
-      expect(inCard('끄면 이번만 안 울려요'), findsOneWidget);
+      expect(inCard('끄면 이번만 안 울림'), findsOneWidget);
       expect(findText('iPhone 17e · 울릴 준비가 다 됐어요'), findsOneWidget);
       expect(find.text('이브닝'), findsOneWidget);
       expect(find.text('일어나게 만들기'), findsOneWidget);
@@ -167,13 +164,13 @@ void main() {
 
     afar('say what the phone has not taken in yet', (tester) async {
       await open(tester, WakeSheet.show);
-      await tap(tester, inCard('끄면 이번만 안 울려요'));
+      await tap(tester, inCard('끄면 이번만 안 울림'));
       expect(space.duty.store.wakeDays, isNotEmpty);
-      expect(inCard('폰에서 듀잇을 열면 꺼져요'), findsOneWidget);
+      expect(inCard('폰에서 듀잇을 열어야 꺼짐'), findsOneWidget);
       there.isUpToDate = false;
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
-      expect(findText('폰에서 듀잇을 열면 바뀐 알람이 들어가요'), findsOneWidget);
+      expect(findText('폰에서 듀잇을 열어야 적용'), findsOneWidget);
 
       // Somebody opened the app on the phone.
       there
@@ -181,11 +178,11 @@ void main() {
         ..isUpToDate = true;
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
-      expect(inCard('이번만 꺼 뒀어요'), findsOneWidget);
+      expect(inCard('이번만 끔'), findsOneWidget);
       expect(findText('iPhone 17e · 울릴 준비가 다 됐어요'), findsOneWidget);
 
-      await tap(tester, inCard('이번만 꺼 뒀어요'));
-      expect(inCard('폰에서 듀잇을 열면 이 시각에 울려요'), findsOneWidget);
+      await tap(tester, inCard('이번만 끔'));
+      expect(inCard('폰에서 듀잇을 열어야 적용'), findsOneWidget);
     });
 
     afar('say so of another time as well', (tester) async {
@@ -197,7 +194,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(inCard('05:10'), findsOneWidget);
-      expect(inCard('폰에서 듀잇을 열면 이 시각에 울려요'), findsOneWidget);
+      expect(inCard('폰에서 듀잇을 열어야 적용'), findsOneWidget);
     });
 
     afar('are quiet where the phone may not ring', (tester) async {
@@ -211,7 +208,7 @@ void main() {
       expect(find.text('설정 열기'), findsNothing);
       expect(find.byType(AppToggleButton), findsNothing);
       expect(findText('iPhone 17e · 1가지만 더 하면 돼요'), findsOneWidget);
-      expect(wakeEntry()!.note, '폰에서 알람 권한이 꺼져 있어요');
+      expect(wakeEntry()!.note, '폰의 알람 권한 꺼짐');
     });
 
     afar('are times to know where no phone rings', (tester) async {
@@ -224,7 +221,7 @@ void main() {
           ..check = null,
       );
       expect(find.text('근무별 기상 시각'), findsOneWidget);
-      expect(inCard('알람은 폰에서만 울려요'), findsOneWidget);
+      expect(inCard('알람은 폰에서만'), findsOneWidget);
       expect(find.text('알람 점검'), findsNothing);
       expect(wakeEntry()!.title, '근무별 기상 시각');
     });
@@ -243,13 +240,13 @@ void main() {
       expect(wakeEntry()!.note, '다음은 모레 05:20 · iPhone 17e');
       there.isUpToDate = false;
       await WakeReporter.current!.look();
-      expect(wakeEntry()!.note, '폰에서 듀잇을 열면 바뀐 알람이 들어가요');
+      expect(wakeEntry()!.note, '폰에서 듀잇을 열어야 적용');
     });
 
     afar('are those of a newer phone on an older one', (tester) async {
       await open(tester, WakeSheet.show, on: FakeWakePhone(canRing: false));
       expect(find.text('근무별 알람'), findsOneWidget);
-      expect(inCard('끄면 이번만 안 울려요'), findsOneWidget);
+      expect(inCard('끄면 이번만 안 울림'), findsOneWidget);
       expect(findTextContaining('iOS 26부터'), findsNothing);
     });
   });
@@ -261,14 +258,14 @@ void main() {
         WakeCheckSheet.show,
         before: () => look({..._fine, 'VOLUME': false}, battery: 48),
       );
-      expect(find.text('iPhone 17e에서 확인한 그대로예요'), findsOneWidget);
+      expect(find.text('iPhone 17e에서 확인한 결과'), findsOneWidget);
       expect(findText('1가지만 더 하면 돼요'), findsOneWidget);
-      expect(findText('오늘 08:10에 확인했어요'), findsOneWidget);
-      expect(findText('한 번 울려서 들어 봐야 해요'), findsOneWidget);
+      expect(findText('오늘 08:10 확인'), findsOneWidget);
+      expect(findText('한 번 울려서 들어 보기'), findsOneWidget);
       expect(find.text('울려 보기'), findsNothing);
       expect(find.text('잠근 채로 울려 보기'), findsNothing);
-      expect(findText('허용돼 있어요'), findsOneWidget);
-      expect(findText('근무표와 같아요'), findsOneWidget);
+      expect(findText('허용됨'), findsOneWidget);
+      expect(findText('근무표와 같음'), findsOneWidget);
       expect(findText('48%'), findsOneWidget);
       // It cannot tell what became of the last one.
       expect(find.text('지난 알람'), findsNothing);
@@ -297,8 +294,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('예비 '), findsNothing);
-      expect(findText('바뀐 알람이 아직 안 들어갔어요'), findsOneWidget);
-      expect(findText('근무표와 같아요'), findsNothing);
+      expect(findText('바뀐 알람 적용 전'), findsOneWidget);
+      expect(findText('근무표와 같음'), findsNothing);
     });
 
     afar('does not hide what only a newer app knows of', (tester) async {
@@ -308,7 +305,7 @@ void main() {
         before: () => look({..._fine, 'STANDBY': false, 'FOCUS': true}),
       );
       expect(findText('1가지만 더 하면 돼요'), findsOneWidget);
-      expect(findText('나머지 1가지는 폰에서 보여요'), findsOneWidget);
+      expect(findText('나머지 1가지는 폰에서 확인'), findsOneWidget);
     });
 
     afar('speaks of the phone as what it is', (tester) async {
@@ -330,8 +327,8 @@ void main() {
         },
       );
       expect(findText('3가지만 더 하면 돼요'), findsOneWidget);
-      expect(findText('꺼져 있어서 늦게 울릴 수 있어요'), findsOneWidget);
-      expect(findText('7칸 가운데 2칸이라 작아요'), findsOneWidget);
+      expect(findText('꺼져 있어 늦게 울릴 수 있음'), findsOneWidget);
+      expect(findText('7칸 중 2칸, 작은 편'), findsOneWidget);
       expect(find.text('설정 열기'), findsNothing);
       expect(findText('앱을 강제 종료했을 때'), findsOneWidget);
       // The phone looks itself over in the evening, wherever that is set.
@@ -358,7 +355,7 @@ void main() {
       await tester.pumpAndSettle();
       unawaited(WakeSheet.show(tester.element(find.byType(SizedBox).first)));
       await tester.pumpAndSettle();
-      expect(find.text('여기서 바꾸면 iPhone 17e에서 울리는 알람이 바뀌어요'), findsOneWidget);
+      expect(find.text('iPhone 17e에서 울리는 알람'), findsOneWidget);
     });
 
     afar('says so where it may not', (tester) async {
@@ -383,7 +380,7 @@ void main() {
         before: () =>
             space.duty.store.saveWake(const WakeSettings(ringsOnTablet: true)),
       );
-      expect(findText('iPadOS 26부터 알람처럼 울려요. 지금은 알림만 떠요'), findsOneWidget);
+      expect(findText('지금은 알림만. iPadOS 26부터 알람처럼 울림'), findsOneWidget);
     });
 
     SignedInDevice device(String name, {required bool isTablet}) =>
@@ -427,7 +424,7 @@ void main() {
       // One that was signed out since can still be let off.
       space.duty.store.saveWake(const WakeSettings(ringsOnTablet: true));
       await tester.pumpAndSettle();
-      expect(findText('지금은 로그인한 태블릿이 없어요'), findsOneWidget);
+      expect(findText('로그인한 태블릿 없음'), findsOneWidget);
     });
   });
 
@@ -442,10 +439,7 @@ void main() {
       expect(find.widgetWithText(AppNormalButton, '지금 해 보기'), findsNothing);
       await tap(tester, find.text('물건 찍기'));
       expect(findText('사원증 등록하기'), findsNothing);
-      expect(
-        findText('등록은 iPhone 17e에서 해요. 그 전에는 오늘 근무로 물어봐요'),
-        findsOneWidget,
-      );
+      expect(findText('등록은 iPhone 17e에서. 그 전에는 근무 고르기로 대신'), findsOneWidget);
       expect(findTextContaining('사진은 남기지 않아요'), findsNothing);
       // The picture for the door can be printed from anywhere.
       expect(find.text('현관 QR 저장하기'), findsNothing);

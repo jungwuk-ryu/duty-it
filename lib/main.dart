@@ -8,12 +8,13 @@ import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/core/theme/app_system_ui.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/app_link.dart';
+import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_deep_link.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
-import 'package:duty_it/app/core/utils/app_orientation.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
+import 'package:duty_it/app/modules/duty/own_duty_colors.dart';
 import 'package:duty_it/app/modules/home/cache/home_view_cache.dart';
 import 'package:duty_it/app/modules/splash/bindings/splash_binding.dart';
 import 'package:duty_it/app/modules/splash/controllers/splash_view_controller.dart';
@@ -49,10 +50,10 @@ import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/services/wake/wake_phone.dart';
 import 'package:duty_it/app/services/wake/wake_reporter.dart';
 import 'package:duty_it/app/services/wake/wake_watch.dart';
-import 'package:duty_it/firebase_options.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/touch_origin.dart';
+import 'package:duty_it/firebase_options.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -302,7 +303,7 @@ Future<Widget> _start() async {
   }
   SplashBinding.putServices();
   final first = FirstStart.current!;
-  await first.look(SplashViewController.storageBoxNames);
+  await first.look();
 
   return GetMaterialApp(
     useInheritedMediaQuery: true,
@@ -311,16 +312,18 @@ Future<Widget> _start() async {
     themeMode: themeMode.mode,
     debugShowCheckedModeBanner: false,
     title: "듀잇 - Du it!",
-    // Everything is read by now. Only a phone new to the app goes by the splash
-    // once more, for what it is asked first.
+    // Everything is read by now. Only who has yet to say what to see first
+    // goes by the splash once more.
     initialRoute: first.isAsking.value ? Routes.SPLASH : Routes.MAIN,
     getPages: AppPages.routes,
     builder: (context, child) {
       return TouchOrigin(
         child: AppSystemUi(
           child: DuoLayout(
-            child: Overlay(
-              initialEntries: [OverlayEntry(builder: (_) => child!)],
+            child: OwnDutyColors(
+              child: Overlay(
+                initialEntries: [OverlayEntry(builder: (_) => child!)],
+              ),
             ),
           ),
         ),

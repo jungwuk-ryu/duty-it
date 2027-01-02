@@ -14,7 +14,7 @@ class MyRosterFirst extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const RecordNote('내 근무표를 넣으면 같이 비는 날을 찾아드려요', top: 6),
+      const RecordNote('내 근무표를 넣으면 같이 비는 날 표시', top: 6),
       const SizedBox(height: 12),
       MonthFillers(
         isAhead: false,

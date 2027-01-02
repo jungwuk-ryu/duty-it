@@ -122,7 +122,7 @@ class _StripPainter extends CustomPainter {
         );
         continue;
       }
-      final tone = duty.toneOf(type.kind);
+      final tone = duty.toneFor(type);
       final gradient = roster.isRecovery(day)
           // The night runs into it, as on the calendar.
           ? LinearGradient(

@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_export.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/share_year_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/shared_file.dart';
@@ -24,11 +25,23 @@ class ExportCard extends StatelessWidget {
   Widget build(BuildContext context) => DutyCardFrame(
     margin: const EdgeInsets.fromLTRB(16, 26, 16, 0),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-    child: RecordLink(
-      icon: Icons.ios_share_rounded,
-      title: '기록 저장하기',
-      note: '날짜마다 한 줄인 표 파일로 내보내요',
-      onTap: () => unawaited(ExportSheet.show(context, from: from, to: to)),
+    child: Column(
+      children: [
+        if (from.month != to.month)
+          RecordLink(
+            icon: Icons.ios_share_rounded,
+            title: '한 장으로 보내기',
+            note: '한 해를 담은 이미지나 PDF',
+            onTap: () =>
+                unawaited(ShareYearSheet.show(context, year: from.year)),
+          ),
+        RecordLink(
+          icon: Icons.table_chart_outlined,
+          title: '기록 저장하기',
+          note: '날짜마다 한 줄인 표 파일',
+          onTap: () => unawaited(ExportSheet.show(context, from: from, to: to)),
+        ),
+      ],
     ),
   );
 }
@@ -79,7 +92,7 @@ class ExportSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ConditionSheet(
     title: '$_period 기록 저장하기',
-    note: '엑셀에서 열리는 표예요. 이름과 병원, 금액은 담기지 않아요',
+    note: '엑셀용 표. 이름 · 병원 · 금액 제외',
     children: [
       SettingsCard(
         child: Column(
@@ -93,7 +106,7 @@ class ExportSheet extends StatelessWidget {
             SettingsTile(
               icon: Icons.edit_note_rounded,
               title: '초과 근무와 식사 기록까지',
-              subtitle: '적어 둔 것만 담겨요',
+              subtitle: '적어 둔 것만',
               onTap: () => unawaited(_share(context, withRecords: true)),
             ),
           ],

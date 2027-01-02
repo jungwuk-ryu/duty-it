@@ -76,7 +76,7 @@ class DeadlineAlarmSettings {
       (true, true) => '접수가 시작되거나 공고가 바뀔 때만',
       (true, false) => '접수가 시작될 때만',
       (false, true) => '공고가 바뀔 때만',
-      (false, false) => '꺼져 있어요',
+      (false, false) => '꺼짐',
     };
   }
 

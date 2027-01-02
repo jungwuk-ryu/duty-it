@@ -185,10 +185,10 @@ class PlanFit {
         : null;
   }
 
-  /// `김가나님도 쉬어요`, null where nobody else has all of [day] off.
+  /// `김가나님도 쉬는 날`, null where nobody else has all of [day] off.
   String? offTooOn(DateTime day) => switch (offToo(day)) {
     [] => null,
-    final friends => '${_friends(friends)}도 쉬어요',
+    final friends => '${_friends(friends)}도 쉬는 날',
   };
 
   /// What else of one's own there is on the days of [plan], what is on at the
@@ -218,12 +218,12 @@ class PlanFit {
 
   PlanNote? _passed(Plan plan) {
     if (plan.lastDay.isBefore(today)) {
-      return const PlanNote(PlanNoteKind.unsure, '지난 날이에요');
+      return const PlanNote(PlanNoteKind.unsure, '지난 날');
     }
     if (plan.isAllDay ? plan.day.isBefore(today) : plan.from.isBefore(now)) {
       return PlanNote(
         PlanNoteKind.unsure,
-        plan.nights > 0 ? '이미 시작한 일정이에요' : '이미 지난 시간이에요',
+        plan.nights > 0 ? '이미 시작한 일정' : '이미 지난 시간',
       );
     }
     return null;
@@ -282,7 +282,7 @@ class PlanFit {
       Asleep(:final until) => _asleep(until),
       OnStandby(:final type) => PlanNote(
         PlanNoteKind.duty,
-        '${standbyOf(type)} 시간이에요 · 불려 나갈 수 있어요',
+        '${standbyOf(type)} 시간 · 호출될 수 있음',
         isCareful: true,
       ),
       BeforeWork(:final shift) => _beforeWork(plan, shift),
@@ -293,15 +293,15 @@ class PlanFit {
 
   static PlanNote _meets(Plan plan, DutyShift shift) {
     final work = workOf(shift.type);
-    final meets = '$work${KoreanParticle.and(work)} 겹쳐요';
+    final meets = '$work${KoreanParticle.and(work)} 겹침';
     final start = DutyWords.clockOf(shift.start);
     final end = DutyWords.clockOf(shift.end);
     return PlanNote(
       PlanNoteKind.duty,
       shift.day.isBefore(plan.day)
-          ? '전날 $meets · $end에 끝나요'
+          ? '전날 $meets · $end 종료'
           : shift.day.isAfter(plan.day)
-          ? '다음 날 $meets · $start에 시작해요'
+          ? '다음 날 $meets · $start 시작'
           : '$meets · $start–$end',
       isCareful: true,
     );
@@ -309,7 +309,7 @@ class PlanFit {
 
   static PlanNote _asleep(DateTime until, {bool isCareful = true}) => PlanNote(
     PlanNoteKind.sleep,
-    '나이트 마치고 ${DutyWords.clockOf(until)}까지 자는 날이에요',
+    '나이트 마치고 ${DutyWords.clockOf(until)}까지 자는 날',
     isCareful: isCareful,
   );
 
@@ -320,13 +320,13 @@ class PlanFit {
     final isTraining = shift.type.kind == DutyKind.education;
     final name = shift.type.name;
     final then = leave == null
-        ? '${DutyWords.clockOf(shift.start)}에 시작해요'
-        : '${DutyWords.clockOf(leave)}에 출발해요';
+        ? '${DutyWords.clockOf(shift.start)} 시작'
+        : '${DutyWords.clockOf(leave)} 출발';
     final room = limit.difference(plan.from).inMinutes;
     if (room <= 0 || (plan.to?.isAfter(limit) ?? false)) {
       return PlanNote(
         PlanNoteKind.duty,
-        '$name ${isTraining ? '가는' : '출근'} 시간과 겹쳐요 · $then',
+        '$name ${isTraining ? '가는' : '출근'} 시간과 겹침 · $then',
         isCareful: true,
       );
     }
@@ -334,10 +334,10 @@ class PlanFit {
     return plan.to == null && room < _enough
         ? PlanNote(
             PlanNoteKind.duty,
-            '$work까지 ${DutyWords.length(room)} 있어요 · $then',
+            '$work까지 ${DutyWords.length(room)} · $then',
             isCareful: true,
           )
-        : PlanNote(PlanNoteKind.fits, '$work 전이에요 · $then');
+        : PlanNote(PlanNoteKind.fits, '$work 전 · $then');
   }
 
   PlanNote _afterWork(Plan plan, DutyShift shift) {
@@ -346,8 +346,8 @@ class PlanFit {
     return PlanNote(
       onTime ? PlanNoteKind.fits : PlanNoteKind.duty,
       since == 0
-          ? '${shift.type.name} 끝나자마자예요'
-          : '${shift.type.name} 끝나고 ${DutyWords.length(since)} 뒤예요',
+          ? '${shift.type.name} 끝나자마자'
+          : '${shift.type.name} 끝나고 ${DutyWords.length(since)} 뒤',
       isCareful: !onTime,
     );
   }
@@ -360,11 +360,8 @@ class PlanFit {
       return PlanNote(
         PlanNoteKind.unsure,
         roster.hasMonth(day)
-            ? '아직 근무를 적지 않은 날이에요'
-            : [
-                '${day.month}월 근무표가 아직 없어요',
-                if (isTold) '나오면 겹치는지 알려드려요',
-              ].join(' · '),
+            ? '아직 근무를 적지 않은 날'
+            : ['${day.month}월 근무표 없음', if (isTold) '나오면 겹치는지 표시'].join(' · '),
       );
     }
     final name = type.name;
@@ -372,33 +369,23 @@ class PlanFit {
       case DutyKind.unknown:
         return PlanNote(
           PlanNoteKind.unsure,
-          '‘${type.letter}’ 근무가 있는 날이에요 · 무슨 근무인지 아직 몰라요',
+          '‘${type.letter}’ 근무 날 · 아직 모르는 근무',
         );
       case DutyKind.call:
         final standby = standbyOf(type);
         return PlanNote(
           PlanNoteKind.duty,
-          [
-            '$standby${KoreanParticle.subject(standby)} 있는 날이에요',
-            ?DutyWords.hours(type),
-          ].join(' · '),
+          ['$standby 날', ?DutyWords.hours(type)].join(' · '),
         );
       case DutyKind.off || DutyKind.leave when isPart(type):
-        return PlanNote(
-          PlanNoteKind.duty,
-          '$name${KoreanParticle.isA(name)} · 일하는 시간과 겹치는지 봐 주세요',
-        );
+        return PlanNote(PlanNoteKind.duty, '$name · 일하는 시간과 겹치는지 확인 필요');
       case DutyKind.off || DutyKind.leave:
-        return PlanNote(
-          PlanNoteKind.fits,
-          ['$name${KoreanParticle.isA(name)}', ?offTooOn(day)].join(' · '),
-        );
+        return PlanNote(PlanNoteKind.fits, [name, ?offTooOn(day)].join(' · '));
       case _:
         final work = workOf(type);
         return PlanNote(
           PlanNoteKind.duty,
-          '$work${KoreanParticle.subject(work)} 있는 날이에요 · '
-          '${DutyWords.hours(type) ?? '시간은 적혀 있지 않아요'}',
+          '$work 날 · ${DutyWords.hours(type) ?? '시간 미정'}',
         );
     }
   }
@@ -436,16 +423,14 @@ class PlanFit {
           ? null
           : PlanNote(
               PlanNoteKind.early,
-              '다음 날 $name${KoreanParticle.being(name)} '
-              '${DutyWords.clockOf(wake)}에 일어나요',
+              '다음 날 $name, ${DutyWords.clockOf(wake)} 기상',
             );
     }
     return next.start.hour >= 9
         ? null
         : PlanNote(
             PlanNoteKind.early,
-            '다음 날 $name${KoreanParticle.subject(name)} '
-            '${DutyWords.clockOf(next.start)}에 시작해요',
+            '다음 날 $name ${DutyWords.clockOf(next.start)} 시작',
           );
   }
 
@@ -486,9 +471,8 @@ class PlanFit {
         PlanNote(
           PlanNoteKind.duty,
           taken.length > 2
-              ? '${taken.take(2).map(named).join(', ')} 등 '
-                    '근무가 ${taken.length}일 있어요'
-              : '${[if (taken.length > 1) named(taken.first), '${taken.last.day}일 $last'].join(', ')}${KoreanParticle.subject(last)} 있어요',
+              ? '${taken.take(2).map(named).join(', ')} 등 근무 ${taken.length}일'
+              : '${[if (taken.length > 1) named(taken.first), '${taken.last.day}일 $last'].join(', ')} 있음',
           isCareful: true,
         ),
         if (open.isNotEmpty) _open(open, roster),
@@ -500,16 +484,14 @@ class PlanFit {
       return [
         PlanNote(
           PlanNoteKind.duty,
-          odd.length > 1
-              ? '$first 등 ${odd.length}일은 불려 가거나 일할 수 있어요'
-              : '$first${KoreanParticle.isA(first)}',
+          odd.length > 1 ? '$first 등 ${odd.length}일은 호출 · 근무 가능성 있음' : first,
         ),
       ];
     }
     return [
       PlanNote(
         PlanNoteKind.fits,
-        '${plan.nights == 1 ? '이틀' : '${plan.nights + 1}일'} 모두 쉬는 날이에요',
+        '${plan.nights == 1 ? '이틀' : '${plan.nights + 1}일'} 모두 쉬는 날',
       ),
       ?switch (asleepOn(plan.day)) {
         final until? => _asleepFirst(plan, until),
@@ -524,13 +506,13 @@ class PlanFit {
       ? null
       : PlanNote(
           PlanNoteKind.sleep,
-          '첫날은 나이트 마치고 ${DutyWords.clockOf(until)}까지 자요',
+          '첫날은 나이트 마치고 ${DutyWords.clockOf(until)}까지 수면',
           isCareful: !plan.isAllDay,
         );
 
   static PlanNote _open(List<DateTime> days, DutyRoster roster) => PlanNote(
     PlanNoteKind.unsure,
-    days.length == 1 ? '${days.single.day}일은 근무표가 아직 없어요' : '근무표가 아직 없는 날이 있어요',
+    days.length == 1 ? '${days.single.day}일은 근무표 없음' : '근무표가 없는 날 있음',
   );
 
   // What else there is -------------------------------------------------------
@@ -548,7 +530,7 @@ class PlanFit {
     if (met.isEmpty) return null;
     return PlanNote(
       PlanNoteKind.other,
-      '같은 시간에 ${_quoted(met.first.title)} 있어요',
+      '같은 시간에 ${_quoted(met.first.title)} 있음',
       isCareful: true,
     );
   }
@@ -569,16 +551,16 @@ class PlanFit {
       return PlanNote(
         PlanNoteKind.fits,
         holiday != null
-            ? '$holiday${KoreanParticle.isA(holiday)} · 다른 일정이 없어요'
+            ? '$holiday · 다른 일정 없음'
             : plan.nights > 0
-            ? '그동안 다른 일정이 없어요'
-            : '이날은 다른 일정이 없어요',
+            ? '그동안 다른 일정 없음'
+            : '이날은 다른 일정 없음',
       );
     }
     return PlanNote(
       PlanNoteKind.other,
       [
-        '${plan.nights > 0 ? '그동안' : '이날'} ${_quoted(found.first.title)} 있어요',
+        '${plan.nights > 0 ? '그동안' : '이날'} ${_quoted(found.first.title)} 있음',
         if (found.length > 1) '모두 ${found.length}개',
       ].join(' · '),
     );

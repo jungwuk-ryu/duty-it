@@ -158,14 +158,14 @@ void main() {
   testWidgets('brings in the row somebody points at', (tester) async {
     await open(tester, tables: [titled]);
     expect(find.text('사진 찍기'), findsNothing);
-    expect(findText('이름은 읽지 않아요. 직접 눌러 알려주세요'), findsOneWidget);
+    expect(findText('이름은 읽지 않음'), findsOneWidget);
 
     await tester.tap(find.text('사진 고르기'));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(picker.most, 1);
     expect(find.text('근무표 읽는 중'), findsOneWidget);
-    expect(find.text('표의 칸과 날짜를 맞추고 있어요'), findsOneWidget);
+    expect(find.text('표의 칸과 날짜 맞추는 중'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
     // Nobody's row is taken for granted.
@@ -310,15 +310,12 @@ void main() {
     await tester.tap(button('이 줄로 계속하기'));
     await tester.pumpAndSettle();
     await tapDown(tester, choice('2027년 1월'));
-    expect(
-      findText('사진에 안 나온 1–6, 22–31일은 그대로 둬요. 칸을 눌러 채워도 돼요.'),
-      findsOneWidget,
-    );
+    expect(findText('사진에 안 나온 1–6, 22–31일은 그대로'), findsOneWidget);
     expect(cell('1월 22일 \\(금\\), 사진에 안 나온 날'), findsOneWidget);
 
     // Whoever knows better fills one in.
     await tapDown(tester, cell('1월 22일 \\(금\\)'));
-    expect(findText('사진에 안 나온 날이에요'), findsOneWidget);
+    expect(findText('사진에 안 나온 날'), findsOneWidget);
     await tester.tap(choice('이브닝').last);
     await tester.pumpAndSettle();
     await tester.tap(button('16칸 옮기기'));
@@ -341,7 +338,7 @@ void main() {
     expect(button('31칸 옮기기'), findsOneWidget);
     await goBack(tester);
     expect(button('사진 고르기'), findsOneWidget);
-    expect(find.text('읽어 둔 근무표가 있어요'), findsOneWidget);
+    expect(find.text('읽어 둔 근무표'), findsOneWidget);
   });
 
   testWidgets('says why a photo led nowhere', (tester) async {

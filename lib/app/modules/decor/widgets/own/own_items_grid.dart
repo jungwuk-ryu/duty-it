@@ -483,7 +483,7 @@ class _Cell extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: [item.name, place, if (isOnlyHere) '이 기기에만 있어요'].join(', '),
+      label: [item.name, place, if (isOnlyHere) '이 기기에만 있음'].join(', '),
       customSemanticsActions: {
         if (onForward case final move?)
           const CustomSemanticsAction(label: '앞으로 옮기기'): move,

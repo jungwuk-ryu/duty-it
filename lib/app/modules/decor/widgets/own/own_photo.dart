@@ -19,9 +19,7 @@ class OwnPhoto extends StatelessWidget {
 
   final OwnItemController controller;
 
-  static const _promise =
-      '사진은 이 기기 안에서만 다듬고 바로 잊어요. '
-      '계정에는 만든 스티커만 올라가요';
+  static const _promise = '사진은 이 기기 안에서만. 계정에는 만든 스티커만 올라가요';
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -29,17 +27,16 @@ class OwnPhoto extends StatelessWidget {
     final slots = controller.slots;
     return QuestionPage(
       title: '내 스티커 만들기',
-      question: '내 물건을 달력에 붙여요',
-      note: '사진 한 장이면 스티커가 돼요',
+      question: '내 물건으로 스티커 만들기',
       sectionGap: 20,
       sections: [
         if (problem != null)
           ImportProblem(problem, icon: Icons.image_not_supported_outlined),
         const OwnItemScene(),
         ImportSteps([
-          ('사진을 골라요', '컵, 인형, 반려동물처럼 잘 보이는 게 좋아요'),
-          ('스티커로 만들 걸 톡 눌러요', '더 누르거나 손가락으로 두르면 더해져요'),
-          ('모습을 골라요', '말랑하게, 사진 그대로, 픽셀로 만들어 드려요'),
+          ('사진 고르기', '컵, 인형, 반려동물처럼 잘 보이는 것'),
+          ('만들 것 톡 누르기', '더 누르거나 손가락으로 두르면 추가'),
+          ('모습 고르기', '말랑하게 · 사진 그대로 · 픽셀'),
         ]),
         if (slots != null) OwnPlaces(items: controller.items, slots: slots),
         const RecordNote(_promise, top: 0),

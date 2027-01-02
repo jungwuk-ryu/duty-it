@@ -88,11 +88,11 @@ class _PayslipSheetState extends State<PayslipSheet> {
     final missing = slip.periodDays - slip.knownDays;
     return ConditionSheet(
       title: '급여명세서 맞춰 보기',
-      note: '적힌 수를 넣으면 다른 곳만 찾아드려요',
+      note: '적힌 수와 비교',
       applyLabel: _typed.isEmpty
           ? '명세서에 적힌 수를 넣어 주세요'
           : different == 0
-          ? '다른 곳이 없어요'
+          ? '다른 곳 없음'
           : '다른 $different곳 물어볼 말 복사',
       canApply: different > 0,
       onApply: () => _copy(check),
@@ -109,11 +109,11 @@ class _PayslipSheetState extends State<PayslipSheet> {
           onSelected: _store.savePayPeriodStart,
         ),
         if (slip.knownDays == 0)
-          const RecordNote('이 기간은 근무표가 비어 있어요')
+          const RecordNote('이 기간은 근무표가 비어 있음')
         else if (missing > 0)
-          RecordNote('이 기간에 비어 있는 날이 $missing일 있어요. 채우면 더 정확해요')
+          RecordNote('이 기간에 비어 있는 날 $missing일')
         else if (slip.to.isAfter(now))
-          const RecordNote('아직 끝나지 않은 기간이라 근무표대로 셌어요'),
+          const RecordNote('아직 끝나지 않은 기간, 근무표 기준'),
         const SizedBox(height: 14),
         const _Head(),
         for (final item in PayslipItem.values)
@@ -124,7 +124,7 @@ class _PayslipSheetState extends State<PayslipSheet> {
             typed: _typed[item.name] ?? '',
             onTyped: (text) => _type(item, text),
           ),
-        const RecordNote('세는 방법은 병원마다 달라요. 물어볼 때 쓰는 기록이고, 이 기기에만 저장돼요'),
+        const RecordNote('세는 방법은 병원마다 달라요. 이 기기에만 저장'),
       ],
     );
   });
@@ -246,7 +246,7 @@ class _ItemRowState extends State<_ItemRow> {
       PayslipItem.nightHours => '밤 10시–아침 6시',
       PayslipItem.overtimeHours =>
         switch (check.slip.days[widget.item]!.length) {
-          0 => '기록한 날이 없어요',
+          0 => '기록한 날 없음',
           final days => '기록한 $days일',
         },
       _ => check.daysOf(widget.item),
@@ -314,6 +314,7 @@ class _ItemRowState extends State<_ItemRow> {
                 child: Semantics(
                   label: '명세서에 적힌 ${item.label}',
                   child: TextField(
+                    cursorOpacityAnimates: false,
                     controller: _text,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -366,12 +367,12 @@ class _Result extends StatelessWidget {
     final difference = check.difference(item);
     final (icon, color, text) = switch (difference) {
       null => (Icons.error_outline_rounded, duty.warnSurfaceInk, '숫자로 넣어 주세요'),
-      0 => (Icons.check_rounded, duty.ok, '같아요'),
+      0 => (Icons.check_rounded, duty.ok, '같음'),
       final more => (
         Icons.bolt_rounded,
         duty.warnSurfaceInk,
         '명세서가 ${DutyPayslipCheck.number(more.abs())}${item.unit} '
-            '${more < 0 ? '적어요' : '많아요'}',
+            '${more < 0 ? '적음' : '많음'}',
       ),
     };
     return Semantics(

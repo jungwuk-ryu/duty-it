@@ -26,12 +26,12 @@ abstract final class CandidacyWords {
   }) {
     final isOther = posted != null && posted != candidacy.schedule[step];
     return switch (candidacy.sourceOf(step)) {
-      DaysSource.posting => '공고에서 읽었어요',
+      DaysSource.posting => '공고에 적힌 날',
       DaysSource.own when isOther => '직접 넣었어요 · 공고에는 ${shortDays(posted)}',
-      DaysSource.own => '직접 넣었어요',
+      DaysSource.own => '직접 넣은 날',
       DaysSource.cleared when isOther => '비워 뒀어요 · 공고에는 ${shortDays(posted)}',
-      DaysSource.cleared => '비워 뒀어요',
-      DaysSource.open => '공고에서 아직 못 찾았어요',
+      DaysSource.cleared => '비워 둠',
+      DaysSource.open => '공고에 아직 없음',
     };
   }
 }

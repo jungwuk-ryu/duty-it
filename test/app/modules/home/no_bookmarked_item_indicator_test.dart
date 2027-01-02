@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('says how to add a bookmark in full, however large the text', (
+  testWidgets('says that nothing is kept in full, however large the text', (
     tester,
   ) async {
     tester.view
@@ -22,7 +22,7 @@ void main() {
     );
 
     final text = tester.renderObject<RenderParagraph>(
-      find.textContaining('북마크를 추가해보세요.', findRichText: true),
+      find.text('북마크한 행사 없음', findRichText: true),
     );
     expect(text.didExceedMaxLines, isFalse);
   });

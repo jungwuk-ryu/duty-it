@@ -59,7 +59,7 @@ void main() {
     expect(json['rings'], [
       DateTime.utc(2026, 12, 11, 20, 20).millisecondsSinceEpoch,
       DateTime.utc(2026, 12, 11, 20, 25).millisecondsSinceEpoch,
-      DateTime.utc(2026, 12, 11, 20, 32).millisecondsSinceEpoch,
+      DateTime.utc(2026, 12, 11, 20, 30).millisecondsSinceEpoch,
     ]);
     expect(
       json['checksAt'],

@@ -43,15 +43,8 @@ void main() {
     Offset bar(WidgetTester tester) => tester.getTopLeft(find.text('듀잇'));
 
     double blurStrength(WidgetTester tester) => tester
-        .widget<Opacity>(
-          find
-              .ancestor(
-                of: find.byType(DuitScrollEdgeBlur),
-                matching: find.byType(Opacity),
-              )
-              .first,
-        )
-        .opacity;
+        .widget<DuitScrollEdgeBlur>(find.byType(DuitScrollEdgeBlur))
+        .strength;
 
     testWidgets('sits below the status bar, clear at the top of the list', (
       tester,

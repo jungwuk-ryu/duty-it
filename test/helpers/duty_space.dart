@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart'
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
+import 'package:duty_it/app/modules/duty/own_duty_colors.dart';
 import 'package:duty_it/app/services/app_settings_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/calendar_service.dart';
@@ -43,6 +44,7 @@ import 'package:duty_it/app/services/server_outage.dart';
 import 'package:duty_it/app/services/wake/wake_api.dart';
 import 'package:duty_it/app/services/wake/wake_help.dart';
 import 'package:duty_it/app/services/wake/wake_keeper.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -657,6 +659,7 @@ Future<void> pumpDutyPage(
   bool settles = true,
   bool moves = false,
   List<GetPage<dynamic>>? routes,
+  DuoLayoutData duo = const DuoLayoutData(),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -673,8 +676,16 @@ Future<void> pumpDutyPage(
         data: MediaQuery.of(context).copyWith(
           disableAnimations: !moves,
           textScaler: TextScaler.linear(textScale),
+          displayFeatures: duo.displayFeatures(MediaQuery.of(context)),
         ),
-        child: Overlay(initialEntries: [OverlayEntry(builder: (_) => child!)]),
+        child: DuoLayoutScope(
+          data: duo,
+          child: OwnDutyColors(
+            child: Overlay(
+              initialEntries: [OverlayEntry(builder: (_) => child!)],
+            ),
+          ),
+        ),
       ),
     ),
   );

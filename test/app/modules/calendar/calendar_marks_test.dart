@@ -8,8 +8,10 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_entry_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_filter_bar.dart';
 import 'package:duty_it/app/modules/calendar/widgets/calendar_tone.dart';
 import 'package:duty_it/app/modules/calendar/widgets/custom_calendar_week_cell.dart';
+import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
+import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -86,29 +88,76 @@ void main() {
 
   testWidgets('a mark has the color of what it is about', (tester) async {
     await open(tester);
+    // The light from above is at the top, its color at the foot.
     Color? fill(String label, {int at = 0}) =>
-        markOf(tester, label, at: at).color;
+        markOf(tester, label, at: at).gradient?.colors.last;
     expect(fill('세미나'), colors.hueFill(CalendarHue.green));
     expect(fill('이음'), colors.hueFill(CalendarHue.blue));
     expect(fill('실습'), colors.hueFill(CalendarHue.gray));
-    // What closes is filled, what opens is only drawn around.
-    expect(fill('공모전', at: 1), colors.hueFill(CalendarHue.red));
-    final opens = markOf(tester, '공모전');
-    expect(opens.color!.a, 0);
-    expect(opens.border, isNotNull);
+    // What opens is paler than what closes.
+    final closes = fill('공모전', at: 1)!;
+    expect(closes, colors.hueFill(CalendarHue.red));
+    expect(fill('공모전')!.withValues(alpha: closes.a), closes);
+    expect(fill('공모전')!.a, lessThan(closes.a * .6));
   });
 
   testWidgets('the day tells of the same things in the same colors', (
     tester,
   ) async {
     await open(tester);
+    duty.space.requestedDay.value = day(11);
+    await tester.pumpAndSettle();
+    expect(find.byType(DutyDaySheet), findsOneWidget);
     Iterable<CalendarHue?> hues() => tester
         .widgetList<CalendarEntryCard>(find.byType(CalendarEntryCard))
         .map((card) => card.hue);
     expect(hues(), unorderedEquals([CalendarHue.blue, CalendarHue.gray]));
-    duty.calendar.selectDay(day(16));
+    duty.space.requestedDay.value = day(16);
     await tester.pumpAndSettle();
     expect(hues(), [CalendarHue.red]);
+  });
+
+  testWidgets('a day opens with what it has, and nothing of a roster', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(
+      find.bySemanticsLabel(RegExp('^${month.year}년 3월 11일')).first,
+    );
+    await tester.pumpAndSettle();
+    final sheet = find.byType(DutyDaySheet);
+    Finder inSheet(Finder finder) =>
+        find.descendant(of: sheet, matching: finder);
+    expect(inSheet(find.byType(CalendarEntryCard)), findsNWidgets(2));
+    for (final ofRoster in ['근무', '희망 오프', '휴식', '알람']) {
+      expect(inSheet(find.textContaining(ofRoster)), findsNothing);
+    }
+    expect(inSheet(find.text('일정 넣기')), findsOneWidget);
+  });
+
+  testWidgets('a day without anything leads to the next that has', (
+    tester,
+  ) async {
+    await open(tester);
+    duty.space.requestedDay.value = day(10);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(DutyDaySheet);
+    expect(find.text('일정 없음'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: sheet, matching: find.byType(TextButton)).first,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: sheet, matching: find.byType(CalendarEntryCard)),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('something can be put down for the chosen day', (tester) async {
+    await open(tester);
+    await tester.tap(find.bySemanticsLabel('일정 넣기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanSheet), findsOneWidget);
   });
 
   testWidgets('each color can be taken off the month', (tester) async {
@@ -158,19 +207,20 @@ void main() {
     await open(tester, size: const Size(390, 600));
     final back = find.bySemanticsLabel('오늘로');
     expect(back, findsOneWidget);
+    double top() =>
+        tester.getRect(find.byType(CustomCalendarWeekCell).first).top;
+    final atRest = top();
     await tester.drag(
       find.byType(CustomCalendarWeekCell).at(2),
       const Offset(0, -300),
     );
     await tester.pumpAndSettle();
-    final scrolled = tester.getRect(find.byType(CustomCalendarWeekCell).first);
+    expect(top(), lessThan(atRest - 20));
     tabs.changeTab(MainViewController.calendar);
     await tester.pumpAndSettle();
     expect(duty.calendar.isTodaySelected, isTrue);
     expect(back, findsNothing);
-    expect(
-      tester.getRect(find.byType(CustomCalendarWeekCell).first).top,
-      greaterThan(scrolled.top + 100),
-    );
+    // A month of six weeks begins a little higher.
+    expect(top(), closeTo(atRest, 8));
   });
 }

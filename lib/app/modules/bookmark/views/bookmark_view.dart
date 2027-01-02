@@ -21,6 +21,7 @@ import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +31,7 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 class BookmarkView extends GetView<BookmarkViewController> {
   const BookmarkView({super.key});
 
-  static const double _listTopSpacing = 16;
+  static const double _listTopSpacing = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +99,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
           itemBuilder: (_, item, _) => BookmarkEventCard(eventRx: item),
           firstPageProgressIndicatorBuilder: (_) =>
               const Center(child: CircularProgressIndicator.adaptive()),
-          newPageProgressIndicatorBuilder: (_) =>
-              const _NewPageProgressIndicator(),
+          newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
           noItemsFoundIndicatorBuilder: (_) =>
               _NoBookmarkItems(tab: controller.selectedTab),
           firstPageErrorIndicatorBuilder: (_) => _LoadError(
@@ -121,8 +121,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
         itemBuilder: (_, item, _) => BookmarkJobCard(jobRx: item),
         firstPageProgressIndicatorBuilder: (_) =>
             const Center(child: CircularProgressIndicator.adaptive()),
-        newPageProgressIndicatorBuilder: (_) =>
-            const _NewPageProgressIndicator(),
+        newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
         noItemsFoundIndicatorBuilder: (_) =>
             _NoBookmarkItems(tab: controller.selectedTab),
         firstPageErrorIndicatorBuilder: (_) => _LoadError(
@@ -131,22 +130,6 @@ class BookmarkView extends GetView<BookmarkViewController> {
         ),
         newPageErrorIndicatorBuilder: (_) =>
             _RetryButton(onTap: controller.fetchNextJobPage),
-      ),
-    );
-  }
-}
-
-class _NewPageProgressIndicator extends StatelessWidget {
-  const _NewPageProgressIndicator();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Align(
-      alignment: Alignment.center,
-      child: SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator.adaptive(),
       ),
     );
   }
@@ -203,8 +186,8 @@ class _NoBookmarkItems extends GetView<BookmarkViewController> {
     if (isNarrowed) {
       return EmptyStateMessage(
         icon: Icons.search_off_rounded,
-        title: '조건에 맞는 북마크가 없어요',
-        message: '조건을 지우면 북마크한 ${isEvents ? '행사' : '채용공고'}를 모두 볼 수 있어요.',
+        title: '조건에 맞는 북마크 없음',
+        message: '조건을 지워 보세요.',
         actionLabel: '조건 모두 지우기',
         onAction: controller.resetCurrentFilter,
       );
@@ -212,9 +195,7 @@ class _NoBookmarkItems extends GetView<BookmarkViewController> {
 
     return isEvents
         ? const NoBookmarkedItemIndicator()
-        : const NoBookmarkedItemIndicator(
-            text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
-          );
+        : const NoBookmarkedItemIndicator(text: '북마크한 채용공고 없음');
   }
 }
 
@@ -243,15 +224,15 @@ class _CompanyList extends GetView<BookmarkViewController> {
           child = EmptyStateMessage(
             icon: Icons.search_off_rounded,
             title: '북마크에 ‘$query’ 검색 결과가 없어요',
-            message: '병원 찾기에서 더 많은 곳을 찾아볼 수 있어요.',
+            message: '병원 찾기에서 더 찾아보세요.',
             actionLabel: '병원 찾기',
             onAction: controller.openCompanySearch,
           );
         } else {
           child = EmptyStateMessage(
             icon: Icons.apartment_rounded,
-            title: '북마크한 병원이 없어요',
-            message: '관심 있는 병원·시설을 북마크하고 새 공고 알림을 받아 보세요.',
+            title: '북마크한 병원 없음',
+            message: '북마크하면 새 공고 알림',
             actionLabel: '병원 찾아보기',
             onAction: controller.openCompanySearch,
           );
@@ -297,15 +278,15 @@ class _VolunteerList extends GetView<BookmarkViewController> {
           child = EmptyStateMessage(
             icon: Icons.search_off_rounded,
             title: '‘$query’ 봉사가 북마크에 없어요',
-            message: '봉사 목록에서 더 많은 봉사를 찾아볼 수 있어요.',
+            message: '봉사 목록에서 더 찾아보세요.',
             actionLabel: '봉사 찾기',
             onAction: controller.openVolunteerFeed,
           );
         } else {
           child = EmptyStateMessage(
             icon: Icons.volunteer_activism_outlined,
-            title: '북마크한 봉사가 없어요',
-            message: '관심 있는 봉사를 북마크하면 마감 전에 알림을 보내 드려요.',
+            title: '북마크한 봉사 없음',
+            message: '북마크하면 마감 전 알림',
             actionLabel: '봉사 둘러보기',
             onAction: controller.openVolunteerFeed,
           );

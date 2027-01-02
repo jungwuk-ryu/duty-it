@@ -37,11 +37,11 @@ void main() {
   test('says how a month differs from the usual', () {
     expect(
       headline(_months([(6, 10), (6, 10), (6, 10), (6, 11)])),
-      '나이트 6번은 평소만큼이고, 쉬는 날 11일은 평소보다 1일 많아요',
+      '나이트 6번, 평소만큼\n쉬는 날 11일, 평소보다 1일 많음',
     );
     expect(
       headline(_months([(4, 10), (4, 10), (4, 10), (7, 8)])),
-      '나이트 7번은 평소보다 3번 많고, 쉬는 날 8일은 평소보다 2일 적어요',
+      '나이트 7번, 평소보다 3번 많음\n쉬는 날 8일, 평소보다 2일 적음',
     );
   });
 
@@ -49,18 +49,18 @@ void main() {
     // Usually five and a half nights.
     expect(
       headline(_months([(5, 10), (6, 10), (5, 10), (6, 10)])),
-      '나이트 6번은 평소만큼이고, 쉬는 날 10일은 평소만큼이에요',
+      '나이트 6번, 쉬는 날 10일\n둘 다 평소만큼',
     );
   });
 
   test('or from the month before', () {
     expect(
       headline(_months([(2, 9), (3, 9), (6, 10), (6, 9)]), previous: true),
-      '나이트 6번은 지난달과 같고, 쉬는 날 9일은 지난달보다 1일 적어요',
+      '나이트 6번, 지난달과 같음\n쉬는 날 9일, 지난달보다 1일 적음',
     );
     expect(
       headline(_months([(2, 9), (3, 9), (6, 10), (4, 10)]), previous: true),
-      '나이트 4번은 지난달보다 2번 적고, 쉬는 날 10일은 지난달과 같아요',
+      '나이트 4번, 지난달보다 2번 적음\n쉬는 날 10일, 지난달과 같음',
     );
   });
 
@@ -71,7 +71,7 @@ void main() {
       types: const {},
       days: {...full.days, ...started.days},
     );
-    expect(headline(roster), '나이트 2번, 쉬는 날 2일이에요');
-    expect(headline(dutyRoster('2026-12-01', 'N O D')), '나이트 1번, 쉬는 날 1일이에요');
+    expect(headline(roster), '나이트 2번, 쉬는 날 2일');
+    expect(headline(dutyRoster('2026-12-01', 'N O D')), '나이트 1번, 쉬는 날 1일');
   });
 }

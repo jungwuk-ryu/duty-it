@@ -9,10 +9,11 @@ import 'package:duty_it/app/modules/decor/models/own_item_visit.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/paper_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/photo_line.dart';
 import 'package:duty_it/app/modules/diary/controllers/diary_photo_controller.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
-import 'package:duty_it/app/modules/diary/widgets/photo_frame.dart';
+import 'package:duty_it/app/modules/diary/widgets/photo_print.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:flutter/material.dart';
@@ -119,7 +120,7 @@ void main() {
     expect(find.text('근무 일지'), findsOneWidget);
     expect(onPaper(find.text('12월 9일 수 · 나이트')), findsOneWidget);
     expect(onPaper(find.text('23:00–07:00')), findsOneWidget);
-    expect(onPaper(find.text('쓰기 시작한 시각이 남아요')), findsOneWidget);
+    expect(onPaper(find.text('쓰기 시작한 시각 기록')), findsOneWidget);
     expect(find.text('닫기'), findsOneWidget);
     expect(find.text('이 장 지우기'), findsNothing);
     expect(duty.diary.pages.value, isEmpty);
@@ -131,11 +132,11 @@ void main() {
     expect(page.answerTo(DiaryQuestion.text), '사흘 나이트 끝.');
     expect(page.answerTo(DiaryQuestion.learned), '물부터 마시기');
     expect(onPaper(find.text('처음 쓴 시각 12월 10일 12:00')), findsOneWidget);
-    expect(find.text('다 썼어요'), findsOneWidget);
+    expect(find.text('완료'), findsOneWidget);
     // No school wants to see it.
     expect(find.text('학교 양식'), findsNothing);
 
-    await tap(tester, find.text('다 썼어요'));
+    await tap(tester, find.text('완료'));
     expect(find.byType(DiaryPageSheet), findsNothing);
   });
 
@@ -208,7 +209,7 @@ void main() {
     expect(page.writtenAt, isNull);
 
     await tap(tester, item('콩이'));
-    await tap(tester, paper(PlainPaper.grid));
+    await tap(tester, paper(PlainPaper.blank));
     expect(duty.diary.find(at('2026-12-09')), isNull);
   });
 
@@ -239,7 +240,7 @@ void main() {
     expect(duty.decorBook.decor.value.items, isEmpty);
   });
 
-  testWidgets('frames a photo, but none of a paper', (tester) async {
+  testWidgets('puts up a photo, but none of a paper', (tester) async {
     await open(tester, at('2026-12-09'));
     Future<void> pick(String way) async {
       await tester.tap(find.text(way));
@@ -262,12 +263,18 @@ void main() {
     finder.paper = false;
     await pick('사진 고르기');
     expect(findText('넣지 않았어요'), findsNothing);
-    expect(onPaper(find.byType(PhotoFrame)), findsOneWidget);
-    expect(find.byType(OwnImage), findsOneWidget);
+    expect(onPaper(find.byType(PhotoPrint)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PhotoLine),
+        matching: find.byType(OwnImage),
+      ),
+      findsOneWidget,
+    );
     expect(photos.files.keys, [duty.diary.find(at('2026-12-09'))!.photo]);
 
     await tap(tester, find.text('빼기'));
-    expect(onPaper(find.byType(PhotoFrame)), findsNothing);
+    expect(onPaper(find.byType(PhotoPrint)), findsNothing);
     expect(duty.diary.find(at('2026-12-09')), isNull);
   });
 

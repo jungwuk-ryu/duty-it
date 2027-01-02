@@ -18,6 +18,7 @@ import 'package:duty_it/app/widgets/expandable_text.dart';
 import 'package:duty_it/app/widgets/fact_chip.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/widgets/skeleton_box.dart';
 import 'package:duty_it/app/widgets/toggle_action_button.dart';
@@ -178,23 +179,13 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
                 ),
                 firstPageProgressIndicatorBuilder: (_) =>
                     const JobPostingTilesLoading(count: 2),
-                newPageProgressIndicatorBuilder: (_) => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator.adaptive(),
-                    ),
-                  ),
-                ),
+                newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
                 noItemsFoundIndicatorBuilder: (_) => Obx(() {
                   final alert = controller.service.hasAlert(company.id);
                   return EmptyStateMessage(
                     icon: Icons.work_outline_rounded,
-                    title: '지금은 채용 중인 공고가 없어요',
-                    message: alert
-                        ? '새 공고가 올라오면 바로 알려드릴게요.'
-                        : '새 공고 알림을 켜 두면 올라오는 대로 알려드려요.',
+                    title: '채용 중인 공고 없음',
+                    message: alert ? '새 공고가 올라오면 바로 알림' : '새 공고 알림을 켜 두세요.',
                     actionLabel: alert ? null : '새 공고 알림 받기',
                     onAction: alert
                         ? null
@@ -372,8 +363,8 @@ class _Actions extends StatelessWidget {
               child: Text(
                 AppUtils.keepWords(
                   alert
-                      ? '새 공고가 올라오면 알려드려요. 밤 9시부터 아침 8시 사이 공고는 아침에 모아서 보내요.'
-                      : '알림을 켜면 이곳에 새 공고가 올라올 때 바로 알려드려요.',
+                      ? '새 공고 알림 켜짐. 밤 9시~아침 8시 공고는 아침에 모아서'
+                      : '새 공고가 올라오면 바로 알림',
                 ),
                 key: ValueKey(alert),
                 style: TextStyle(
@@ -610,7 +601,7 @@ class _About extends StatelessWidget {
                 ? const _AboutLoading()
                 : empty
                 ? Text(
-                    '등록된 정보가 아직 없어요.',
+                    '등록된 정보 없음',
                     style: TextStyle(color: colors.muted, fontSize: 14),
                   )
                 : Column(

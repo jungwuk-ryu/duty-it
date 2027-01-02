@@ -76,17 +76,11 @@ class _CallOutSectionState extends State<CallOutSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (type.countsWholeStandby)
-            Text(
-              '병원 규정대로 대기 ${DutyWords.length(type.length)} 전부를 근무로 세요. '
-              '따로 적지 않아도 돼요.',
-              style: note,
-            )
+            Text('대기 ${DutyWords.length(type.length)} 전부 근무로 계산', style: note)
           else ...[
             if (widget.callOuts.isEmpty)
               Text(
-                canAdd
-                    ? '불려 나가지 않았으면 대기는 근무로 세지 않아요.'
-                    : '불려 나가면 그날 여기서 시간을 적어요.',
+                canAdd ? '불려 나간 시간만 근무로 계산' : '불려 나간 시간은 그날 여기에',
                 style: note,
               ),
             for (final (index, span) in widget.callOuts.indexed)
@@ -194,7 +188,7 @@ class _CallOutRow extends StatelessWidget {
               ),
               Text(
                 [
-                  '${DutyWords.length(span.end - span.start)} 근무로 세요',
+                  '${DutyWords.length(span.end - span.start)} 근무',
                   if (night > 0) '야간 ${DutyWords.length(night)}',
                 ].join(' · '),
                 style: TextStyle(

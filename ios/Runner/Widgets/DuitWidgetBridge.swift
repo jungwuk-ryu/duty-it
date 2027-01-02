@@ -20,7 +20,7 @@ enum DuitWidgetBridge {
     case "save":
       guard let text = arguments["text"] as? String,
         let file = (arguments["file"] as? String).flatMap(DuitWidgetStore.File.init(rawValue:)),
-        [.schedule, .settings, .duty, .underDuty, .paper, .together].contains(file)
+        [.schedule, .settings, .duty, .underDuty, .paper, .together, .dDay].contains(file)
       else { return result(FlutterMethodNotImplemented) }
       save(Data(text.utf8), file, result: result)
     case "jobsSeen":
@@ -57,11 +57,13 @@ enum DuitWidgetBridge {
         reload(DuitWidgetKind.dutyWeek)
       case .underDuty, .paper: reload(DuitWidgetKind.duty)
       case .together: reload(DuitWidgetKind.together)
+      case .dDay: reload(DuitWidgetKind.dDay)
       case .settings:
         reload(DuitWidgetKind.schedule)
         reload(DuitWidgetKind.newJobs)
         reload(DuitWidgetKind.duty)
         reload(DuitWidgetKind.together)
+        reload(DuitWidgetKind.dDay)
       default: reload(DuitWidgetKind.schedule)
       }
       result(nil)
@@ -92,6 +94,7 @@ enum DuitWidgetBridge {
         // For the app it is one more size of the roster.
         case DuitWidgetKind.dutyWeek: return ["kind": "duty", "size": "week"]
         case DuitWidgetKind.together: kind = "together"
+        case DuitWidgetKind.dDay: kind = "d_day"
         default: return nil
         }
         switch info.family {

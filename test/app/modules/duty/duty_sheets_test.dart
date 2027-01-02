@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
+import 'package:duty_it/app/modules/duty/duty_colors.dart';
+import 'package:duty_it/app/modules/duty/duty_palette.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_layers_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/calendar_link_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
@@ -292,8 +294,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(duty.store.roster.value.wishes, {dutyDate('2027-01-09')});
 
-    expect(findText('정해 두면 며칠 남았는지 보여요'), findsOneWidget);
-    await tapDown(tester, find.text('신청 마감일'));
+    expect(findText('남은 날 표시'), findsOneWidget);
+    await tapDown(tester, find.text('병동 신청 마감일'));
     await tester.tap(find.text('20').last);
     await tester.tap(find.text('선택'));
     await tester.pumpAndSettle();
@@ -306,11 +308,11 @@ void main() {
   testWidgets('the way to work tells when to get up and leave', (tester) async {
     final duty = await DutySpaceFixture.open();
     await open(tester, DutyTimingSheet.show);
-    expect(findText('데이 날에는 05:20에 일어나 06:20에 나서요'), findsOneWidget);
+    expect(findText('데이 날 05:20 기상 · 06:20 출발'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.add_rounded).first);
     await tester.tap(find.byIcon(Icons.remove_rounded).at(1));
     await tester.pumpAndSettle();
-    expect(findText('데이 날에는 05:20에 일어나 06:15에 나서요'), findsOneWidget);
+    expect(findText('데이 날 05:20 기상 · 06:15 출발'), findsOneWidget);
     // Nothing is known until it is said.
     expect(duty.store.timing.value.knowsCommute, isFalse);
     await tester.tap(find.text('이대로 쓰기'));
@@ -381,7 +383,7 @@ void main() {
       await tester.tap(find.text('더는 안 쓰기'));
       await tester.pumpAndSettle();
       expect(duty.store.roster.value.types['sk']!.archived, isTrue);
-      expect(find.text('이제 안 써요'), findsOneWidget);
+      expect(find.text('더는 안 쓰는 근무'), findsOneWidget);
       // The day keeps it.
       expect(duty.dutyOn('2026-12-02'), 'sk');
       await tester.tap(sick);
@@ -391,14 +393,116 @@ void main() {
       expect(duty.store.roster.value.types['sk']!.archived, isFalse);
     });
 
+    DutyType ownOne(DutySpaceFixture duty) {
+      const type = DutyType(
+        id: 'mine0001',
+        letter: 'M',
+        name: '미드',
+        kind: DutyKind.day,
+        startMinute: 9 * 60,
+        endMinute: 17 * 60,
+      );
+      duty.store
+        ..saveType(type)
+        ..setDuties({
+          dutyDate('2026-12-03'): type.id,
+          dutyDate('2026-12-04'): type.id,
+        });
+      return type;
+    }
+
+    testWidgets('somebody made are thrown out with their days', (tester) async {
+      final duty = await DutySpaceFixture.open(ids: 'D D');
+      ownOne(duty);
+      await open(tester, DutyTypesSheet.show, size: const Size(390, 1600));
+      // Only what somebody made can go.
+      expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+      await tester.tap(find.byTooltip('미드 지우기'));
+      await tester.pumpAndSettle();
+      expect(findText('‘미드’를 지울까요?'), findsOneWidget);
+      expect(findTextContaining('2일이 빈칸'), findsOneWidget);
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      expect(duty.dutyOn('2026-12-03'), 'mine0001');
+
+      await tester.tap(find.byTooltip('미드 지우기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2일과 함께 지우기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DutyTypesSheet), findsOneWidget);
+      expect(find.text('미드'), findsNothing);
+      expect(duty.dutyOn('2026-12-03'), isNull);
+      expect(duty.dutyOn('2026-12-01'), 'D');
+    });
+
+    testWidgets('can be put away or thrown out where they are changed', (
+      tester,
+    ) async {
+      final duty = await DutySpaceFixture.open(ids: 'D D');
+      final type = ownOne(duty);
+      await open(
+        tester,
+        (context) => DutyTypeSheet.edit(context, type),
+        size: const Size(390, 1600),
+      );
+      expect(find.text('더는 안 쓰기'), findsOneWidget);
+      await tester.tap(find.text('지우기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2일과 함께 지우기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DutyTypeSheet), findsNothing);
+      expect(duty.store.roster.value.types.containsKey(type.id), isFalse);
+    });
+
+    testWidgets('wear the color they are given', (tester) async {
+      final duty = await DutySpaceFixture.open(ids: 'D D');
+      final type = ownOne(duty);
+      await open(tester, DutyTypesSheet.show, size: const Size(390, 1600));
+      Future<void> pick(String color) async {
+        await tester.tap(find.text('미드'));
+        await tester.pumpAndSettle();
+        await tester.tap(spoken('^$color'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('저장하기'));
+        await tester.pumpAndSettle();
+      }
+
+      await pick('분홍');
+      expect(duty.store.roster.value.types[type.id]!.color, 'pink');
+      // And back to the one of their kind.
+      await pick('기본색');
+      expect(duty.store.roster.value.types[type.id]!.color, isNull);
+    });
+
+    testWidgets('everyone has take all of their kind along', (tester) async {
+      final duty = await DutySpaceFixture.open(ids: 'N N');
+      duty.store.saveType(DutyType.builtInById['N']!.wearing('purple'));
+      late DutyColors colors;
+      await pumpDutyPage(
+        tester,
+        Builder(
+          builder: (context) {
+            colors = DutyColors.of(context);
+            return const SizedBox.expand();
+          },
+        ),
+      );
+      final purple = DutyPalette.toneOf('purple', isDark: false)!;
+      expect(colors.toneOf(DutyKind.night), purple);
+      expect(colors.toneOf(DutyKind.day), DutyColors.light.day);
+      duty.store.saveType(DutyType.builtInById['N']!);
+      await tester.pumpAndSettle();
+      expect(colors.toneOf(DutyKind.night), DutyColors.light.night);
+    });
+
     testWidgets('ask about a letter this phone was never told of', (
       tester,
     ) async {
       final duty = await DutySpaceFixture.open(ids: 'zz9');
       await open(tester, DutyTypesSheet.show, size: const Size(390, 1600));
       expect(find.text('무슨 근무인지 알려주세요'), findsOneWidget);
-      expect(find.text('근무표에 1칸 있어요'), findsOneWidget);
-      await tester.tap(find.text('근무표에 1칸 있어요'));
+      expect(find.text('근무표에 1칸'), findsOneWidget);
+      await tester.tap(find.text('근무표에 1칸'));
       await tester.pumpAndSettle();
       expect(find.text('어떤 근무인지 한 번만 알려주세요'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'M');
@@ -429,6 +533,37 @@ void main() {
       await tester.tap(spoken('^지우개'));
       await tester.pumpAndSettle();
       expect(duty.space.brush.value, isNull);
+    });
+
+    testWidgets('changes a duty that is held', (tester) async {
+      final duty = await DutySpaceFixture.open();
+      const type = DutyType(
+        id: 'mine0001',
+        letter: 'M',
+        name: '미드',
+        kind: DutyKind.leave,
+      );
+      duty.store.saveType(type);
+      duty.space.startPainting(brush: type.id);
+      await pumpDutyPage(
+        tester,
+        const PaintTray(),
+        size: const Size(700, 1600),
+      );
+      duty.space.paintDay(dutyDate('2026-12-03'));
+      duty.space.paintDay(dutyDate('2026-12-04'));
+      await tester.pumpAndSettle();
+      await tester.longPress(spoken('^미드'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지우기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2일과 함께 지우기'));
+      await tester.pumpAndSettle();
+      expect(duty.space.brush.value, isNot(type.id));
+      // A step back does not bring back a duty that is gone.
+      duty.space.undo();
+      expect(duty.dutyOn('2026-12-03'), isNull);
+      expect(duty.dutyOn('2026-12-04'), isNull);
     });
 
     testWidgets('undoes and ends', (tester) async {
@@ -476,7 +611,7 @@ void main() {
     await tester.tap(find.text('점만'));
     await tester.pumpAndSettle();
     expect(duty.store.nameLines.value, 0);
-    expect(findText('점으로만 보여요'), findsOneWidget);
+    expect(findText('점으로만 표시'), findsOneWidget);
     // Whose events they are only matters once there are some.
     expect(duty.calendar.layers.any, isFalse);
     expect(find.text('북마크만 보기'), findsNothing);
@@ -504,14 +639,13 @@ void main() {
       await tester.tap(findText('간호사'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.role, DutyRole.nurse);
-      expect(findText('근무표를 넣은 뒤부터 그렇게 열려요'), findsOneWidget);
+      expect(duty.store.settings.value.opensFirst, isTrue);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       await tester.tap(find.text('앱을 열면 근무표부터'));
       await tester.pumpAndSettle();
       expect(duty.store.settings.value.opensFirst, isFalse);
       expect(duty.store.settings.value.role, DutyRole.nurse);
-      expect(findText('지금은 행사 탭에서 시작해요'), findsOneWidget);
     });
   });
 

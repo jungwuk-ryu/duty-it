@@ -33,7 +33,7 @@ class ImportRow extends StatelessWidget {
     return QuestionPage(
       title: '내 줄 고르기',
       question: '내 줄을 눌러주세요',
-      note: '이름은 읽지 않아요. 고른 줄만 옮겨요',
+      note: '이름은 읽지 않고 고른 줄만',
       sectionGap: 16,
       sections: [
         _Table(

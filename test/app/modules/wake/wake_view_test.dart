@@ -140,7 +140,7 @@ void main() {
       // Whatever clock the phone goes by, a duty is of Korea.
       expect(find.text('05:20'), findsOneWidget);
       expect(find.text('06:20 출발 · 07:00 시작'), findsOneWidget);
-      expect(findText('예비 알람은 05:25에 있어요'), findsOneWidget);
+      expect(findText('예비 알람 05:25'), findsOneWidget);
       expect(find.text('그냥 끄기'), findsNothing);
       await tap(tester, '끄기');
       expect(phone.names, contains('off'));
@@ -159,7 +159,7 @@ void main() {
     wakeTest('the last one says that it is', (tester) async {
       await ring(tester, call(), index: 1);
       await show(tester);
-      expect(findText('이번이 마지막 알람이에요'), findsOneWidget);
+      expect(findText('마지막 알람'), findsOneWidget);
       expect(find.textContaining('분만 더', findRichText: true), findsNothing);
       await tap(tester, '끄기');
       expect(findTextContaining('예비 알람'), findsNothing);
@@ -232,7 +232,7 @@ void main() {
     wakeTest('turns it off, and it asks once more later', (tester) async {
       await ring(tester, call(mission: WakeMission.duty, asksAgain: true));
       await show(tester);
-      expect(findText('오늘 근무를 고르면 꺼져요'), findsOneWidget);
+      expect(findText('오늘 근무를 골라야 꺼짐'), findsOneWidget);
       expect(findText('나이트 뒤 첫 데이라 단단히 깨워요'), findsOneWidget);
       await tap(tester, '근무 고르기');
       expect(phone.names, contains('hush'));
@@ -308,7 +308,7 @@ void main() {
 
     wakeTest('has to stay on for a moment', (tester) async {
       await begin(tester, 1);
-      expect(find.text('아직 어두워요'), findsOneWidget);
+      expect(find.text('아직 어두움'), findsOneWidget);
       await phone.sense('light', 300);
       await tester.pump(const Duration(milliseconds: 300));
       // A car went by.
@@ -332,14 +332,14 @@ void main() {
       await begin(tester, 0);
       await phone.sense('light', 6);
       await tester.pump();
-      expect(find.text('밝아지고 있어요'), findsOneWidget);
+      expect(find.text('밝아지는 중'), findsOneWidget);
       expect(session.isWon, isFalse);
     });
 
     wakeTest('is no task in a bright room', (tester) async {
       await begin(tester, 180);
       expect(findText('오늘은 어떤 날이에요?'), findsOneWidget);
-      expect(findText('방이 벌써 밝아서 근무로 물어봐요'), findsOneWidget);
+      expect(findText('방이 벌써 밝아 근무 고르기로 대신'), findsOneWidget);
     });
   });
 
@@ -350,7 +350,7 @@ void main() {
       await show(tester);
       await tap(tester, '걷기 시작');
       expect(findText('오늘은 어떤 날이에요?'), findsOneWidget);
-      expect(findText('걸음을 셀 수 없어서 근무로 물어봐요'), findsOneWidget);
+      expect(findText('걸음을 셀 수 없어 근무 고르기로 대신'), findsOneWidget);
     });
 
     wakeTest('or a sum, where the duties are not known', (tester) async {
@@ -398,6 +398,21 @@ void main() {
       await tester.pump();
       expect(session.isWon, isTrue);
       await tester.pump(const Duration(milliseconds: 1200));
+    });
+
+    wakeTest('makes way for the duty of the day where it is not read', (
+      tester,
+    ) async {
+      await ring(tester, call(mission: WakeMission.scan));
+      await show(tester);
+      await tap(tester, '사원증 찍기');
+      await tester.pump(const Duration(seconds: 14));
+      expect(findText('안 읽히면 근무 고르기로 끄기'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      await tap(tester, '안 읽히면 근무 고르기로 끄기');
+      expect(session.mission, WakeMission.duty);
+      expect(session.step, WakeStep.mission);
+      expect(findText('오늘 근무를 맞혀야 꺼짐'), findsOneWidget);
     });
   });
 

@@ -255,8 +255,8 @@ void main() {
     expect(_title('무료 진료소 간호 봉사'), findsOneWidget);
     expect(_title('행사 1'), findsNothing);
     // Without a condition, the tab leads to choosing one.
-    expect(_title('봉사 맞춤 알림 조건이 없어요'), findsOneWidget);
-    expect(_title('조건을 정하면 새 봉사를 알려 드려요'), findsOneWidget);
+    expect(_title('봉사 맞춤 알림 조건 없음'), findsOneWidget);
+    expect(_title('조건을 정하면 새 봉사 알림'), findsOneWidget);
 
     await tester.tap(find.text('행사'));
     await tester.pumpAndSettle();
@@ -302,7 +302,7 @@ void main() {
     tester,
   ) async {
     final api = await open(tester, [_alarm(1, '2026-12-05T08:00:00')]);
-    final missing = _title('행사공고 맞춤 알림 조건이 없어요');
+    final missing = _title('행사공고 맞춤 알림 조건 없음');
     await tester.tap(find.text('행사'));
     await tester.pumpAndSettle();
     expect(missing, findsOneWidget);
@@ -392,7 +392,7 @@ void main() {
   ) async {
     await open(tester, []);
 
-    expect(find.text('아직 받은 알림이 없어요'), findsOneWidget);
+    expect(find.text('받은 알림 없음'), findsOneWidget);
     expect(find.text('알림 설정'), findsOneWidget);
   });
 }

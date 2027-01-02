@@ -166,8 +166,8 @@ class _Day extends StatelessWidget {
           height: _height,
           child: type == null
               ? _date
-              : DutyFill(
-                  kind: type.kind,
+              : DutyFill.of(
+                  type,
                   radius: _radius,
                   child: Center(child: DutyLetterText(type, size: 13)),
                 ),

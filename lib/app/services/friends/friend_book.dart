@@ -1,6 +1,7 @@
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/core/utils/hangul_search.dart';
 import 'package:flutter/foundation.dart';
 
 /// Friends and all there is with them, as the server told of it at [at]. An
@@ -55,6 +56,12 @@ class FriendBook {
       groups.where((group) => group.id == id).firstOrNull;
 
   SharedRoster rosterOf(int id) => rosters[id] ?? SharedRoster.empty;
+
+  /// Whether [query] is part of the name of [friend] or of a group they are in,
+  /// or its first letters.
+  bool finds(String query, Friend friend) =>
+      HangulSearch.finds(query, friend.name) ||
+      groupsOf(friend.id).any((group) => HangulSearch.finds(query, group.name));
 
   /// The groups somebody is in.
   Iterable<FriendGroup> groupsOf(int id) =>

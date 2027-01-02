@@ -492,16 +492,14 @@ class _AssistantViewState extends State<AssistantView> {
     final status = _service.status.value;
     if (status == null) return null;
     if (!status.available) {
-      return status.switchedOff ? '지금은 쓸 수 없어요' : '잠시 쉬는 중이에요';
+      return status.switchedOff ? '지금은 이용 불가' : '잠시 쉬는 중';
     }
     final quota = status.quota;
     if (quota == null) return null;
-    if (quota.exhausted) return '오늘 질문을 모두 썼어요';
-    if (quota.used <= 0) return '오늘 ${quota.limit}번 물어볼 수 있어요';
-    if (quota.remaining <= _fewLeft) return '오늘 ${quota.remaining}번 남았어요';
-    return _service.canAskAboutDuties
-        ? '근무표와 행사, 공부를 물어봐요'
-        : '채용과 행사, 공부를 물어봐요';
+    if (quota.exhausted) return '오늘 질문 모두 사용';
+    if (quota.used <= 0) return '오늘 질문 ${quota.limit}번';
+    if (quota.remaining <= _fewLeft) return '오늘 ${quota.remaining}번 남음';
+    return _service.canAskAboutDuties ? '근무표 · 행사 · 공부' : '채용 · 행사 · 공부';
   }
 
   ChatOrigin? get _origin {
@@ -581,10 +579,9 @@ class _AssistantViewState extends State<AssistantView> {
               child: IgnorePointer(
                 child: ValueListenableBuilder<double>(
                   valueListenable: _underHeader,
-                  builder: (context, value, child) => value <= 0
+                  builder: (context, value, _) => value <= 0
                       ? const SizedBox.shrink()
-                      : Opacity(opacity: value, child: child),
-                  child: const DuitScrollEdgeBlur(fadeExtent: 24),
+                      : DuitScrollEdgeBlur(fadeExtent: 24, strength: value),
                 ),
               ),
             ),
@@ -981,7 +978,7 @@ class _TurnItem extends StatelessWidget {
 class _MayBeWrong extends StatelessWidget {
   const _MayBeWrong();
 
-  static const _text = 'AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요';
+  static const _text = 'AI는 틀릴 수 있어요. 병원 지침과 공식 자료를 꼭 확인하세요';
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1028,7 +1025,7 @@ class _OlderStatus extends StatelessWidget {
         key: const ValueKey('end'),
         padding: const EdgeInsets.only(bottom: 24),
         child: Text(
-          '여기서부터 대화가 이어져요',
+          '여기서부터 이어지는 대화',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: colors.muted),
         ),
@@ -1088,7 +1085,7 @@ class _HistoryLoadingState extends State<_HistoryLoading> {
               const AssistantFace(size: 52, motion: FaceMotion.thinking),
               const SizedBox(height: 14),
               Text(
-                '대화를 불러오고 있어요',
+                '대화 불러오는 중',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,

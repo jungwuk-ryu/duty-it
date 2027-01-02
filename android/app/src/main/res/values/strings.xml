@@ -2,17 +2,19 @@
 <resources>
     <!-- The app names these three when it explains how to add one. -->
     <string name="widget_duty">다음 근무</string>
-    <string name="widget_duty_about">다음 근무까지 얼마나 남았는지 보여요.</string>
+    <string name="widget_duty_about">다음 근무까지 남은 시간</string>
     <string name="widget_duty_weeks">2주 근무표</string>
-    <string name="widget_duty_weeks_about">이번 주와 다음 주 근무를 보여요. 줄이면 7일, 늘리면 한 달이 보여요.</string>
+    <string name="widget_duty_weeks_about">이번 주와 다음 주. 줄이면 7일, 늘리면 한 달</string>
     <string name="widget_duty_month">한 달 근무표</string>
-    <string name="widget_duty_month_about">한 달 근무표를 보고, 화살표로 다른 달로 넘겨요.</string>
+    <string name="widget_duty_month_about">화살표로 넘기는 한 달 근무표</string>
+    <string name="widget_d_day">디데이</string>
+    <string name="widget_d_day_about">캘린더에서 정한 디데이까지 남은 날</string>
     <string name="widget_together">같이 쉬는 날</string>
-    <string name="widget_together_about">친구와 다음에 언제 같이 쉬는지 보여요.</string>
+    <string name="widget_together_about">친구와 다음에 같이 쉬는 날</string>
     <string name="widget_schedule">내 일정</string>
-    <string name="widget_schedule_about">북마크한 행사와 공고가 며칠 남았는지 보여요.</string>
+    <string name="widget_schedule_about">북마크한 행사와 공고의 남은 날</string>
     <string name="widget_new_jobs">새 공고</string>
-    <string name="widget_new_jobs_about">채용 목록을 마지막으로 본 뒤 올라온 공고를 세어요.</string>
+    <string name="widget_new_jobs_about">마지막으로 본 뒤 올라온 공고 수</string>
     <string name="widget_settings_facility">기관 유형</string>
     <string name="widget_settings_region">지역</string>
     <string name="widget_settings_save">저장</string>

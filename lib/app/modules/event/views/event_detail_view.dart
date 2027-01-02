@@ -496,7 +496,7 @@ class _EventDetailViewState extends State<_EventDetailContent>
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 SizedBox(width: 12),
-                Flexible(child: Text('행사 내용을 불러오는 중이에요.')),
+                Flexible(child: Text('불러오는 중')),
               ],
             )
           : Column(
@@ -576,7 +576,10 @@ class _EventDetailViewState extends State<_EventDetailContent>
       case 'FINISHED':
         return '종료';
       case 'ACTIVE':
-        return '진행 중';
+        final closed = event.recruitmentEndAt;
+        return closed != null && AppUtils.daysUntilKstDate(closed) < 0
+            ? '모집 마감 · 진행 중'
+            : '진행 중';
       case 'EVENT_WAITING':
         return '시작 대기';
       case 'RECRUITING':

@@ -47,7 +47,7 @@ class DutyTypesSheet extends StatelessWidget {
       ];
       return ConditionSheet(
         title: '근무 종류',
-        note: '병동 근무표에 적힌 글자 그대로 써요',
+        note: '병동 근무표에 적힌 글자 그대로',
         applyLabel: '근무 종류 추가',
         onApply: () => unawaited(DutyTypeSheet.create(context)),
         children: [
@@ -55,11 +55,11 @@ class DutyTypesSheet extends StatelessWidget {
             _Group(
               '무슨 근무인지 알려주세요',
               unknown,
-              about: (type) => '근무표에 ${roster.countOf(type.id)}칸 있어요',
+              about: (type) => '근무표에 ${roster.countOf(type.id)}칸',
             ),
           for (final (title, kinds) in _groups)
             _Group(title, live.where((type) => kinds.contains(type.kind))),
-          _Group('이제 안 써요', all.where((type) => type.archived)),
+          _Group('더는 안 쓰는 근무', all.where((type) => type.archived)),
         ],
       );
     });
@@ -109,7 +109,9 @@ class _TypeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return MergeSemantics(
+    // What everyone starts with can only be put away.
+    final isOwn = !type.isBuiltIn && type.kind != DutyKind.unknown;
+    final row = MergeSemantics(
       child: Semantics(
         button: true,
         child: SettingsInkWell(
@@ -145,12 +147,27 @@ class _TypeRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SettingsChevron(),
+                if (!isOwn) const SettingsChevron(),
               ],
             ),
           ),
         ),
       ),
+    );
+    if (!isOwn) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        IconButton(
+          tooltip: '${type.name} 지우기',
+          onPressed: () => unawaited(DutyTypeSheet.delete(context, type)),
+          icon: const Icon(Icons.delete_outline_rounded, size: 22),
+          color: colors.secondaryText,
+          // Its sign stands where the others have theirs.
+          padding: EdgeInsets.zero,
+          alignment: AlignmentDirectional.centerEnd,
+        ),
+      ],
     );
   }
 }

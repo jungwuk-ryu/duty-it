@@ -152,7 +152,7 @@ class _RecoveryCodeSheetState extends State<RecoveryCodeSheet> {
       child: ConditionSheet(
         title: '복구 코드를 남겨 두세요',
         note: widget.isFirst
-            ? '비밀번호를 잊었을 때 이 코드로 열어요'
+            ? '비밀번호를 잊었을 때 쓰는 코드'
             : '이 코드로 바꾸면 전에 받은 코드로는 열리지 않아요',
         footer: Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -186,8 +186,8 @@ class _RecoveryCodeSheetState extends State<RecoveryCodeSheet> {
           const SizedBox(height: 18),
           const MarkedLine(
             mark: IconTile(Icons.person_outline_rounded),
-            title: '내 계정에서만 통해요',
-            text: '코드를 주운 사람이 있어도 내 계정으로 로그인해야 써요',
+            title: '내 계정에서만 유효',
+            text: '누가 코드를 주워도 내 계정 로그인 필요',
           ),
           const SizedBox(height: 12),
           const MarkedLine(

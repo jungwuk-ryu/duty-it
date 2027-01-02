@@ -147,28 +147,27 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
   @override
   Widget build(BuildContext context) => switch (_step) {
     _Step.signIn => ConditionSheet(
-      title: '로그인하고 잠가서 보내요',
-      note: '잠근 일지를 내 계정에 보관해요',
+      title: '로그인하고 잠가서 보관',
       applyLabel: '로그인하기',
       onApply: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
       children: const [
         SizedBox(height: 6),
         MarkedLine(
           mark: IconTile(Icons.lock_outline_rounded),
-          title: '듀잇도 못 읽어요',
-          text: '내 비밀번호로 잠근 다음에만 보내요',
+          title: '듀잇도 못 읽는 일지',
+          text: '내 비밀번호로 잠근 뒤 전송',
         ),
         SizedBox(height: 14),
         MarkedLine(
           mark: IconTile(Icons.devices_rounded),
           title: '다른 기기에서도 그대로',
-          text: '비밀번호 하나로 모든 일지가 열려요',
+          text: '비밀번호 하나로 모든 일지',
         ),
         SizedBox(height: 14),
         MarkedLine(
           mark: IconTile(Icons.undo_rounded),
-          title: '언제든 그만둬요',
-          text: '계정에서 지우고 이 기기에만 둬요',
+          title: '언제든 그만두기',
+          text: '계정에서 지우고 이 기기에만',
         ),
         SizedBox(height: 8),
       ],
@@ -181,7 +180,7 @@ class _DiaryVaultSheetState extends State<DiaryVaultSheet> with SignInRefresh {
     _Step.password => NewPassword(
       key: const ValueKey(_Step.password),
       title: '일지 비밀번호를 정해 주세요',
-      note: '하나만 정하면 모든 일지를 잠가서 서버로 보내요',
+      note: '모든 일지를 잠그는 비밀번호 하나',
       applyLabel: '다음',
       isAmong: widget.vault.goesAlong,
       problem: _problem,

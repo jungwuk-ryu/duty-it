@@ -45,8 +45,8 @@ class WakePeopleSection extends StatelessWidget {
                     icon: Icons.group_outlined,
                     title: '같이 일어나기',
                     subtitle: mates == null
-                        ? '같은 근무끼리 일어났는지만 보여요'
-                        : '$mates.\n일어났는지만 서로 보여요',
+                        ? '같은 근무끼리 일어났는지만 공개'
+                        : '$mates.\n일어났는지만 서로 공개',
                     checked: settings.wakesTogether,
                     onToggle: () async => store.saveWake(
                       settings.copyWith(wakesTogether: !settings.wakesTogether),

@@ -108,14 +108,13 @@ class _FriendsNowState extends State<FriendsNow> {
 extension on PersonState {
   /// What the state means for writing to them at [now].
   String advice(DateTime now) => switch (this) {
-    PersonState.free when now.hour >= 23 || now.hour < 5 =>
-      '지금은 늦은 시간이에요. 급하지 않으면 아침에 보내요.',
-    PersonState.free when now.hour < 8 => '아직 이른 시간이에요. 급하지 않으면 조금 뒤에 보내요.',
-    PersonState.free => '지금 연락해도 괜찮아요.',
-    PersonState.beforeWork => '오늘 출근하는 친구예요. 이름 아래에 출근 시각이 있어요.',
-    PersonState.working => '근무 중이라 답이 늦을 수 있어요. 이름 아래에 퇴근 시각이 있어요.',
-    PersonState.sleeping => '나이트를 마치고 쉬고 있어요. 연락은 오후에 하는 게 좋아요.',
-    PersonState.unknown => '근무표가 아직 없거나, 근무를 보여 주지 않는 친구예요.',
+    PersonState.free when now.hour >= 23 || now.hour < 5 => '늦은 시간, 연락은 아침에',
+    PersonState.free when now.hour < 8 => '이른 시간, 연락은 조금 뒤에',
+    PersonState.free => '지금 연락 가능',
+    PersonState.beforeWork => '오늘 출근 · 이름 아래는 출근 시각',
+    PersonState.working => '근무 중 · 이름 아래는 퇴근 시각',
+    PersonState.sleeping => '나이트 마치고 쉬는 중, 연락은 오후에',
+    PersonState.unknown => '근무표가 없거나 비공개',
   };
 }
 

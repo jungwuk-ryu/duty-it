@@ -61,7 +61,7 @@ class WardUploadController extends GetxController with PictureAsking {
 
   final DutyStore _store = Get.find<DutyStore>();
   final DutySpaceController _space = Get.find<DutySpaceController>();
-  final WardKeeper _keeper = Get.find<FriendService>().ward;
+  late final WardKeeper _keeper = visit.ward ?? Get.find<FriendService>().ward;
 
   DateTime get today => AppUtils.calendarDay(_space.readNow());
   DutyRoster get roster => _store.roster.value;

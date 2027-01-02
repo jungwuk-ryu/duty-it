@@ -4,9 +4,9 @@ import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 
-enum NewGroup { ward, friends, code }
+enum NewGroup { friends, ward, code }
 
-/// Whom to look at together: those of one ward, or some of my friends.
+/// Whom to look at together: some of my friends, or those of a ward.
 class NewGroupSheet extends StatelessWidget {
   const NewGroupSheet({super.key});
 
@@ -22,19 +22,9 @@ class NewGroupSheet extends StatelessWidget {
         child: Column(
           children: [
             for (final (index, (choice, icon, title, note)) in const [
-              (NewGroup.ward, WardHead.icon, '병동', '근무표 한 장으로 모두의 달력이 채워져요'),
-              (
-                NewGroup.friends,
-                Icons.group_outlined,
-                '친구',
-                '자주 보는 친구끼리 묶어서 봐요',
-              ),
-              (
-                NewGroup.code,
-                Icons.vpn_key_outlined,
-                '초대 코드로 들어가기',
-                '이미 만든 병동이 있으면 코드만 넣어요',
-              ),
+              (NewGroup.friends, Icons.group_outlined, '친구', '각자 쓴 근무표 모아 보기'),
+              (NewGroup.ward, WardHead.icon, '병동', '근무표 한 장 함께 쓰기'),
+              (NewGroup.code, Icons.vpn_key_outlined, '병동 초대 코드 넣기', null),
             ].indexed) ...[
               if (index > 0)
                 Divider(

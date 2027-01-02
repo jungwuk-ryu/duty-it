@@ -80,8 +80,8 @@ class _ClashCardState extends State<ClashCard> {
     final hidden = clashes.length - shown.length;
     return DutyCard(
       title: clashes.length == 1
-          ? '근무와 겹치는 일정이 있어요'
-          : '근무와 겹치는 일정이 ${clashes.length}개 있어요',
+          ? '근무와 겹치는 일정'
+          : '근무와 겹치는 일정 ${clashes.length}개',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -99,7 +99,7 @@ class _ClashCardState extends State<ClashCard> {
             children: [
               DutyCardButton(
                 icon: Icons.check_rounded,
-                label: '확인했어요',
+                label: '확인',
                 // Those that are still hidden come up next.
                 onTap: () => PlanBook.current?.seeClashes([
                   for (final clash in shown)

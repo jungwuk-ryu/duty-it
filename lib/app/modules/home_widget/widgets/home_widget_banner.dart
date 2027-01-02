@@ -41,7 +41,7 @@ class HomeWidgetBanner extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '북마크한 일정을 홈 화면에서 보세요',
+                            '북마크한 일정을 홈 화면에서',
                             style: TextStyle(
                               color: colors.text,
                               fontSize: 14,
@@ -50,7 +50,7 @@ class HomeWidgetBanner extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '앱을 열지 않아도 며칠 남았는지 보여요.',
+                            '마감까지 남은 날 표시',
                             style: TextStyle(
                               color: colors.muted,
                               fontSize: 12,

@@ -282,7 +282,7 @@ internal data class ScheduleFace(
 
         /** Nothing has come from the app yet. */
         val unopened = ScheduleFace(
-            Lead.Notice("앱을 한 번 열면 일정이 보여요", "북마크한 행사와 공고의 날짜를 세어 드려요"),
+            Lead.Notice("앱을 한 번 열면 일정 표시", "북마크한 행사와 공고의 날짜"),
             header = "내 일정", link = HOME_LINK,
         )
 
@@ -315,9 +315,9 @@ internal data class ScheduleFace(
             if (schedule.hasPast || schedule.items.isNotEmpty()) {
                 return ScheduleFace(
                     Lead.Notice(
-                        "지난 일정만 남았어요",
+                        "다가오는 일정 없음",
                         if (week.isEmpty()) "새 행사와 공고를 북마크해 보세요"
-                        else "${shortHeading}에서 많이 본 것을 골라 봤어요",
+                        else "${shortHeading}에서 많이 본 것",
                     ),
                     header = "내 일정", eventHeader = heading, rows = eventRows(shortHeading),
                     link = EVERYTHING_LINK,
@@ -326,8 +326,8 @@ internal data class ScheduleFace(
             if (week.isEmpty()) {
                 return ScheduleFace(
                     Lead.Notice(
-                        "북마크한 일정이 여기에 보여요",
-                        if (schedule.isSignedIn) "행사와 공고의 날짜를 세어 드려요"
+                        "북마크한 일정 없음",
+                        if (schedule.isSignedIn) "행사와 공고의 날짜"
                         else "로그인하고 행사와 공고를 북마크해 보세요",
                     ),
                     header = "내 일정", link = HOME_LINK,

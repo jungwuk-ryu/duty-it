@@ -61,8 +61,8 @@ class DiaryLockRow extends StatelessWidget {
         padding: _padding,
         child: MarkedLine(
           mark: const IconTile(Icons.lock_outline_rounded),
-          title: '일지가 잠겨 있어요',
-          text: way == null ? '' : '${way.by} 열려요',
+          title: '잠긴 일지',
+          text: way == null ? '' : '${way.by} 열기',
           button: RecordButton(
             label: '열기',
             spoken: '일지 열기',
@@ -76,8 +76,8 @@ class DiaryLockRow extends StatelessWidget {
         padding: _padding,
         child: MarkedLine(
           mark: IconTile(Icons.lock_open_rounded),
-          title: '누구나 열 수 있어요',
-          text: '기기에 화면 잠금을 정하면 일지도 잠겨요',
+          title: '잠금 없음',
+          text: '기기의 화면 잠금을 켜면 일지도 잠금',
         ),
       );
     }
@@ -95,7 +95,7 @@ class DiaryLockRow extends StatelessWidget {
                 isOn ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
               ),
               title: '${way.by} 열기',
-              text: isOn ? '앱을 떠나고 1분이 지나면 다시 잠겨요' : '누구나 열 수 있어요',
+              text: isOn ? '앱을 떠나고 1분 뒤 자동 잠금' : '잠금 없음',
               // The row takes the tap and says what it is; the switch only
               // shows it.
               trailing: IgnorePointer(

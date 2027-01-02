@@ -287,11 +287,7 @@ void main() {
         '근무 중',
         '데이 · 15:00 퇴근',
       ));
-      expect(now('11 15:00', 'O D O'), (
-        PersonState.free,
-        '퇴근했어요',
-        '15:00에 끝났어요',
-      ));
+      expect(now('11 15:00', 'O D O'), (PersonState.free, '퇴근', '15:00 종료'));
     });
 
     test('a night goes on past midnight', () {
@@ -353,10 +349,10 @@ void main() {
     test('of what is not known nothing is made up', () {
       expect(now('11 10:00', 'O - O'), (
         PersonState.unknown,
-        '아직 몰라요',
-        '근무표가 아직 없어요',
+        '아직 모름',
+        '근무표 없음',
       ));
-      expect(now('11 10:00', 'O S O'), (PersonState.unknown, '상근', '시간은 몰라요'));
+      expect(now('11 10:00', 'O S O'), (PersonState.unknown, '상근', '시간 모름'));
     });
 
     test('the server may tell the state alone', () {
@@ -382,7 +378,7 @@ void main() {
           shown('O D O'),
           status: 'WORKING',
         ).title,
-        '퇴근했어요',
+        '퇴근',
       );
     });
   });

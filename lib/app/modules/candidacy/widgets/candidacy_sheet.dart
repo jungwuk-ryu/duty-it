@@ -9,7 +9,6 @@ import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/core/utils/web_page.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_actions.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_track.dart';
@@ -120,8 +119,7 @@ class _CandidacySheetState extends State<CandidacySheet>
         DayPickSheet(
           title: '${_book.nameOf(_id)} ${step.label}',
           note: days != null && !days.isOneDay
-              ? '공고에는 ${CandidacyWords.days(days)}이에요. '
-                    '내 날짜를 고르면 그날만 남아요'
+              ? '공고에는 ${CandidacyWords.days(days)}. 내 날짜만 남기기'
               : null,
           today: today,
           first: DateTime.utc(today.year - 1, today.month, today.day),
@@ -130,7 +128,7 @@ class _CandidacySheetState extends State<CandidacySheet>
           shown: days?.first ?? posted?.first ?? _near(candidacy, step),
           color: context.colors.calendarViolet,
           marks: _otherInterviews(),
-          marksNote: '점은 다른 곳 면접이에요',
+          marksNote: '점은 다른 곳 면접',
           onPick: (day) => put(SelectionDays(day), isOwn: true),
           choices: [
             if (isElsewhere)
@@ -142,7 +140,7 @@ class _CandidacySheetState extends State<CandidacySheet>
             if (days != null)
               (
                 icon: Icons.event_busy_rounded,
-                label: '아직 몰라요',
+                label: '아직 모름',
                 // Without a day in the posting there is none to keep out.
                 onTap: () => put(null, isOwn: posted != null),
               ),
@@ -239,7 +237,7 @@ class _CandidacySheetState extends State<CandidacySheet>
               ? _ago(candidacy.appliedOn!, today)
               : standing.deadline == null
               ? posting?.closeLabel
-              : '공고에 적힌 날이에요',
+              : '공고에 적힌 날',
           onTap: hasApplied ? () => _pickApplied(candidacy) : null,
         ),
         for (final (index, step) in SelectionStep.values.indexed)
@@ -269,12 +267,12 @@ class _CandidacySheetState extends State<CandidacySheet>
             child: DutyTextField(
               label: '수험번호',
               controller: _number,
-              hint: '받으면 적어 두세요',
+              hint: '받은 뒤 적기',
               maxLength: CandidacySheet.maxNumberLength,
               onChanged: (text) => _book.saveExamNumber(_id, text),
             ),
           ),
-          const RecordNote('이 폰에만 저장하고, 캘린더에 같이 보여요', top: 6),
+          const RecordNote('이 폰에만 저장 · 캘린더에 표시', top: 6),
         ],
         if (offersAlarms) ...[
           const SizedBox(height: 14),
@@ -284,9 +282,9 @@ class _CandidacySheetState extends State<CandidacySheet>
                     icon: Icons.notifications_none_rounded,
                     title: '발표와 면접 알림',
                     subtitle: switch (alertBarrier) {
-                      _ when !candidacy.alarm => '꺼져 있어요',
-                      AlertBarrier.device => '기기 설정에서 알림을 허용해야 와요',
-                      AlertBarrier.app => '앱 설정에서 푸시 알림을 켜야 와요',
+                      _ when !candidacy.alarm => '꺼짐',
+                      AlertBarrier.device => '기기 설정에서 알림 허용 필요',
+                      AlertBarrier.app => '앱 설정에서 푸시 알림 필요',
                       null => '발표 날 아침, 면접 전날 저녁에',
                     },
                     checked: candidacy.alarm,
@@ -295,7 +293,7 @@ class _CandidacySheetState extends State<CandidacySheet>
                 : SettingsTile(
                     icon: Icons.notifications_none_rounded,
                     title: '발표와 면접 알림',
-                    subtitle: '로그인하면 알려드려요',
+                    subtitle: '로그인 필요',
                     trailing: const SettingsChevron(),
                     onTap: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
                   ),
@@ -327,7 +325,7 @@ class _CandidacySheetState extends State<CandidacySheet>
     if (others.isEmpty) return null;
     final isOneDay =
         candidacy.schedule[SelectionStep.interview]?.isOneDay ?? true;
-    return '${isOneDay ? '이날' : '이 기간에'} ${others.join(', ')} 면접도 있어요';
+    return '${isOneDay ? '이날' : '이 기간에'} ${others.join(', ')} 면접도 있음';
   }
 
   /// What a nurse has on the day itself: `이날은 나이트예요`.
@@ -339,7 +337,7 @@ class _CandidacySheetState extends State<CandidacySheet>
     if (!store.isNurse) return null;
     final type = store.roster.value.typeOn(days.first);
     if (type == null) return null;
-    return '이날은 ${type.name}${KoreanParticle.isA(type.name)}';
+    return '이날은 ${type.name}';
   }
 }
 
@@ -562,7 +560,7 @@ class _Caution extends StatelessWidget {
         : null;
     final link = posting.externalPostingUri;
     final words = checked != null
-        ? '${DutyWords.date(checked.seoulWallTime)}에 공고를 다시 확인했어요.'
+        ? '${DutyWords.date(checked.seoulWallTime)} 공고 확인'
         : posting.isActive && !posting.isClosed
         ? '발표가 가까워지면 공고에서 한 번 더 확인해 주세요.'
         : '모집이 끝난 공고라 날짜가 바뀌면 알 수 없어요. '

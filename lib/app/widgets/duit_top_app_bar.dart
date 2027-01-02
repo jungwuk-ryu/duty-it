@@ -199,10 +199,7 @@ class _TopAppBarDelegate extends SliverPersistentHeaderDelegate {
             left: 0,
             right: 0,
             bottom: -_fadeExtent,
-            child: Opacity(
-              opacity: blur,
-              child: const DuitScrollEdgeBlur(fadeExtent: _fadeExtent),
-            ),
+            child: DuitScrollEdgeBlur(fadeExtent: _fadeExtent, strength: blur),
           ),
         Padding(
           padding: EdgeInsets.fromLTRB(16, statusBar, 16, 0),

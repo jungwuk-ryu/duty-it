@@ -53,7 +53,7 @@ void main() {
 
     test('has every month in every paper there is', () {
       for (final paper in <DecorPaper>[
-        ...PlainPaper.values,
+        ...PlainPaper.forCalendar,
         ...PixelScene.values,
         const SceneOfTheMonth(),
       ]) {

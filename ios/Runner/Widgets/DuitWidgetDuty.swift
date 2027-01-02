@@ -14,6 +14,9 @@ struct DuitDutyDay: Hashable, Sendable {
   var letter = ""
   var name = ""
   var kind = DuitDutyKind.unknown
+  /// The colours somebody gave it: its top, its bottom and its letter, each in
+  /// the light and in the dark. Empty for those of its kind.
+  var tone: [UInt32] = []
   /// The hours of a shift that has set ones.
   var start: Date?
   var end: Date?
@@ -28,12 +31,14 @@ struct DuitDutyDay: Hashable, Sendable {
 
   init(
     day: Date, letter: String = "", name: String = "", kind: DuitDutyKind = .unknown,
+    tone: [UInt32] = [],
     start: Date? = nil, end: Date? = nil, isFree: Bool = false, isHoliday: Bool = false
   ) {
     self.day = day
     self.letter = letter
     self.name = name
     self.kind = kind
+    self.tone = tone
     self.start = start
     self.end = end
     self.isFree = isFree
@@ -51,6 +56,7 @@ struct DuitDutyDay: Hashable, Sendable {
     self.init(
       day: day, letter: letter, name: DuitJSON.string(object["name"]) ?? letter,
       kind: DuitJSON.string(object["kind"]).flatMap(DuitDutyKind.init(rawValue:)) ?? .unknown,
+      tone: (object["tone"] as? [NSNumber])?.map(\.uint32Value) ?? [],
       start: hasHours ? start : nil, end: hasHours ? end : nil,
       isFree: DuitWidgetFormat.flag(object["isFree"]) ?? false,
       isHoliday: DuitWidgetFormat.flag(object["isHoliday"]) ?? false)
@@ -125,10 +131,10 @@ struct DuitDutyCard: Hashable, Sendable {
   }
 
   /// Nothing has come from the app yet.
-  static let unopened = DuitDutyCard(title: "앱을 한 번 열면 보여요", detail: "근무표를 이어서 보여드려요")
+  static let unopened = DuitDutyCard(title: "앱을 한 번 열면 표시", detail: "내 근무")
 
   /// The phone has not been unlocked since it started.
-  static let sealed = DuitDutyCard(title: "잠금을 풀면 보여요", detail: "내 근무")
+  static let sealed = DuitDutyCard(title: "잠금을 풀면 표시", detail: "내 근무")
 }
 
 /// One day in a grid.

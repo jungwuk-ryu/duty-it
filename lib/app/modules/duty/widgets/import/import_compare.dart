@@ -193,8 +193,8 @@ class _Read extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (type case final type?) {
-      return DutyFill(
-        kind: type.kind,
+      return DutyFill.of(
+        type,
         radius: 0,
         child: Center(
           child: FittedBox(

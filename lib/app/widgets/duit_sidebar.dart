@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
-/// A full-screen [menu] that fades in over its blurred, dimmed [child].
+/// A full-screen [menu] over its blurred, dimmed [child]. Its parts come in by
+/// themselves, each in a [SidebarPart].
 ///
 /// It opens from the trailing edge, by [DuitSidebarState.open] or an edge
 /// swipe, and closes by a tap outside the menu's items, a swipe back toward
@@ -40,11 +41,17 @@ class DuitSidebarState extends State<DuitSidebar>
   static const _maxDragExtent = 320.0;
   static const _minFlingVelocity = 365.0;
   static const _maxBlurSigma = 28.0;
-  static const _menuTravel = 32.0;
 
   late final AnimationController _controller = AnimationController(vsync: this)
     ..addStatusListener((_) => setState(() {}));
   bool _dragging = false;
+
+  /// The menu trails the backdrop so it lands on a blurred surface rather than
+  /// sharp content.
+  late final _arrival = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(.25, 1, curve: Curves.easeOut),
+  );
 
   /// Whether the menu shows, including while it opens or closes.
   bool get isOpen => !_controller.isDismissed;
@@ -59,6 +66,7 @@ class DuitSidebarState extends State<DuitSidebar>
 
   @override
   void dispose() {
+    _arrival.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -124,7 +132,9 @@ class DuitSidebarState extends State<DuitSidebar>
           ExcludeFocus(
             key: const ValueKey('content'),
             excluding: visible,
-            child: widget.child,
+            // What moves behind the blur would have all of it blurred anew
+            // at every step.
+            child: TickerMode(enabled: !visible, child: widget.child),
           ),
           if (visible)
             KeyedSubtree(key: const ValueKey('menu'), child: _overlay(context)),
@@ -163,9 +173,6 @@ class DuitSidebarState extends State<DuitSidebar>
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = context.colors.canvas;
     final tintAlpha = opaque ? 1.0 : (dark ? .58 : .7);
-    final travel =
-        _menuTravel *
-        (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
     return BlockSemantics(
       child: Semantics(
         scopesRoute: true,
@@ -213,26 +220,12 @@ class DuitSidebarState extends State<DuitSidebar>
                   ),
                   Semantics(
                     sortKey: const OrdinalSortKey(0),
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, menu) {
-                        // The menu trails the backdrop so it lands on a
-                        // blurred surface rather than sharp content.
-                        final t = Curves.easeOut.transform(
-                          ((_controller.value - .25) / .75).clamp(0.0, 1.0),
-                        );
-                        return Opacity(
-                          opacity: t,
-                          child: Transform.translate(
-                            offset: Offset(travel * (1 - t), 0),
-                            child: menu,
-                          ),
-                        );
-                      },
-                      // The menu sits above the Scaffold, so it needs its
-                      // own Material for text styles and ink.
-                      child: Material(
-                        type: MaterialType.transparency,
+                    // The menu sits above the Scaffold, so it needs its own
+                    // Material for text styles and ink.
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: _SidebarArrival(
+                        arrival: _arrival,
                         child: widget.menu,
                       ),
                     ),
@@ -242,6 +235,52 @@ class DuitSidebarState extends State<DuitSidebar>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SidebarArrival extends InheritedWidget {
+  const _SidebarArrival({required this.arrival, required super.child});
+
+  final Animation<double> arrival;
+
+  static Animation<double> of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SidebarArrival>()?.arrival ??
+      kAlwaysCompleteAnimation;
+
+  @override
+  bool updateShouldNotify(_SidebarArrival oldWidget) =>
+      arrival != oldWidget.arrival;
+}
+
+/// A part of the menu in a [DuitSidebar], which fades in from the side.
+class SidebarPart extends StatelessWidget {
+  const SidebarPart({super.key, required this.child}) : isGlass = false;
+
+  /// For [DuitGlass], which turns gray in an [Opacity]. It stays where it is:
+  /// the button that opened the menu was there.
+  const SidebarPart.glass({super.key, required this.child}) : isGlass = true;
+
+  final bool isGlass;
+  final Widget child;
+
+  static const _travel = 32.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final arrival = _SidebarArrival.of(context);
+    if (isGlass) return GlassFadeTransition(opacity: arrival, child: child);
+    final side = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    return FadeTransition(
+      opacity: arrival,
+      child: AnimatedBuilder(
+        animation: arrival,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(_travel * side * (1 - arrival.value), 0),
+          child: child,
+        ),
+        child: child,
       ),
     );
   }

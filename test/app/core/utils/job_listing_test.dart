@@ -101,7 +101,7 @@ void main() {
     });
 
     test('warns of a posting left up for years', () {
-      const old = ('오래된 공고일 수 있어요', ListingTone.unsure);
+      const old = ('오래된 공고일 수 있음', ListingTone.unsure);
       expect(closes('', title: '2024년 신규간호사 모집'), old);
       expect(closes('상시채용', title: '2022년 간호사 상시채용공고'), old);
       // Last spring's graduates, asked for in this year's words.

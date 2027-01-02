@@ -31,7 +31,7 @@ class ItemTray extends StatelessWidget {
     return switch (item) {
       OwnItem() => '내가 만든 스티커',
       PackItem(isLiving: false) => item.pack.label,
-      PackItem() => decor.isNurse ? '근무가 바뀌면 모습도 바뀌어요' : '일정에 따라 모습이 바뀌어요',
+      PackItem() => decor.isNurse ? '근무에 따라 바뀌는 모습' : '일정에 따라 바뀌는 모습',
     };
   }
 
@@ -62,7 +62,7 @@ class ItemTray extends StatelessWidget {
         ? const <DecorItem>[]
         : decor.decor.itemsIn(pack);
     final packs = [
-      for (final pack in DecorPack.values)
+      for (final pack in DecorPack.on(day))
         if (pack != DecorPack.own || offersOwn) pack,
     ];
     Widget cells(DecorPack pack, List<DecorItem> items) {
@@ -114,7 +114,7 @@ class ItemTray extends StatelessWidget {
           decor,
           note: pack == DecorPack.own
               ? items.isEmpty
-                    ? '사진 속 물건으로 만들어요'
+                    ? '사진 속 물건으로 만들기'
                     : null
               : chosen != null
               ? _reasonOf(chosen, ideas)
@@ -248,7 +248,10 @@ class OfferedItems extends StatelessWidget {
       children: [
         if (leadsOn)
           MakeItemCell(onTap: () => unawaited(makeItemForCalendar())),
-        for (final item in DecorIdeas.offered(decor.ideas.on(decor.day)))
+        for (final item in DecorIdeas.offered(
+          decor.ideas.on(decor.day),
+          decor.day,
+        ))
           _pick(decor, item),
       ],
     ),

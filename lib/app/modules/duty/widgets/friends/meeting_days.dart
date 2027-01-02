@@ -261,8 +261,8 @@ class _DayCell extends StatelessWidget {
             width: 26,
             child: mine == null
                 ? null
-                : DutyFill(
-                    kind: mine.kind,
+                : DutyFill.of(
+                    mine,
                     radius: 8,
                     child: Center(
                       child: FittedBox(
@@ -283,8 +283,8 @@ class _DayCell extends StatelessWidget {
       label: [
         if (isToday) '오늘',
         DutyWords.dateWithWeekday(day),
-        if (mine == null) '내 근무를 아직 몰라요' else '나는 ${mine.name}',
-        if (mine != null && !isKnown) '시간은 몰라요',
+        if (mine == null) '내 근무 미입력' else '나는 ${mine.name}',
+        if (mine != null && !isKnown) '시간 모름',
         if (whole.isNotEmpty) '종일 같이 쉬는 친구 ${whole.length}명',
         if (part.isNotEmpty) '몇 시간 볼 수 있는 친구 ${part.length}명',
         if (isKnown && !meeting.hasAnybody) '볼 수 있는 친구 없음',
@@ -418,7 +418,7 @@ class _DayBox extends StatelessWidget {
               text: DutyWords.dateWithWeekday(day),
               children: [
                 TextSpan(
-                  text: '  나는 ${mine!.name}${isBest ? ' · 가장 많이 모여요' : ''}',
+                  text: '  나는 ${mine!.name}${isBest ? ' · 가장 많이 모임' : ''}',
                   style: TextStyle(
                     color: colors.secondaryText,
                     fontSize: 13,
@@ -451,8 +451,7 @@ class _DayBox extends StatelessWidget {
               ],
               most: whole.isEmpty ? 6 : 3,
             ),
-          if (!meeting.hasAnybody)
-            const RecordNote('이날은 볼 수 있는 친구가 없어요.', top: 0),
+          if (!meeting.hasAnybody) const RecordNote('이날 만날 수 있는 친구 없음', top: 0),
           if (meeting.hasAnybody || meetup != null)
             AppNormalButton(
               text: switch (meetup) {
@@ -672,7 +671,7 @@ class _Rosters extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${friends.length}명 · 이름을 누르면 한 달이 나와요',
+                  '${friends.length}명',
                   style: TextStyle(
                     color: colors.muted,
                     fontSize: 12.5,

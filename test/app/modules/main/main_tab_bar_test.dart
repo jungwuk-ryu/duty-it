@@ -72,7 +72,9 @@ void main() {
     expect(tester.getSize(find.byType(MainTabBar)).height, MainTabBar.extent);
   });
 
-  testWidgets('the tabs of another place rise into the bar', (tester) async {
+  testWidgets('the tabs of another place rise into a bar that is never empty', (
+    tester,
+  ) async {
     Future<void> show(List<MainTab> tabs) => tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -84,26 +86,31 @@ void main() {
         ),
       ),
     );
-    double shown(String label) => tester
-        .widget<Opacity>(
-          find
-              .ancestor(of: find.text(label), matching: find.byType(Opacity))
-              .first,
-        )
-        .opacity;
+    double heightOf(String label) => tester.getCenter(find.text(label)).dy;
 
     await show(mainTabs);
-    expect(shown('행사'), 1);
+    final place = heightOf('행사');
     final others = [
       for (final label in ['함께', '기록'])
         MainTab(label: label, icon: LineIcons.bars),
     ];
     await show(others);
+    // The first picture can stay for a while, as the page changes with it.
+    for (final label in ['함께', '기록']) {
+      final around = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(Opacity),
+      );
+      expect(
+        tester.widgetList<Opacity>(around).map((e) => e.opacity),
+        everyElement(1),
+      );
+    }
     await tester.pump(const Duration(milliseconds: 60));
-    expect(shown('함께'), inExclusiveRange(0, 1));
-    expect(shown('기록'), lessThan(shown('함께')));
+    expect(heightOf('함께'), greaterThan(place));
+    expect(heightOf('기록'), greaterThan(heightOf('함께')));
     await tester.pumpAndSettle();
-    expect(shown('기록'), 1);
+    expect(heightOf('기록'), place);
   });
 
   testWidgets('tap, reselect, and refused tab match the active page', (

@@ -62,7 +62,7 @@ class JobListControls extends StatelessWidget {
     return (
       '경력 필수를 뺀 공고',
       careers.contains(JobCareerFilter.graduate)
-          ? '대부분 간호사 면허가 나온 뒤에 지원할 수 있어요'
+          ? '대부분 간호사 면허가 나온 뒤 지원 가능'
           : null,
     );
   }

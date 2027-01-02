@@ -11,15 +11,16 @@ import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// For somebody in no ward: what one is good for and the ways in, or how it
-/// stands with the one they asked to be let into.
+/// How it stands with a ward I asked to be let into, or, for somebody in none,
+/// what one is good for and the ways in.
 class WardDoor extends StatelessWidget {
   const WardDoor(this.application, {super.key});
 
   final WardApplication? application;
 
-  Future<void> _drop() async {
-    final result = await Get.find<FriendService>().ward.dropApplication();
+  Future<void> _drop(WardApplication application) async {
+    final wards = Get.find<FriendService>().wards;
+    final result = await wards.dropApplication(application);
     if (result is RequestFail) {
       AppUtils.showSnackBar('바꾸지 못했어요. 잠시 뒤 다시 해 주세요');
     }
@@ -29,9 +30,7 @@ class WardDoor extends StatelessWidget {
   Widget build(BuildContext context) => switch (application) {
     null => DutyCard(
       title: '우리 병동을 만들어 볼까요?',
-      note:
-          '근무표 사진 한 장이면 모두의 달력이 한 번에 채워져요. '
-          '오늘 누가 일하는지, 언제 같이 쉬는지도 보여요.',
+      note: '각자 써도, 근무표 한 장으로 채워도',
       child: _Buttons([
         DutyCardButton(
           icon: WardHead.icon,
@@ -47,28 +46,22 @@ class WardDoor extends StatelessWidget {
     ),
     final application when application.isDeclined => DutyCard(
       title: '${application.name}에 들어가지 못했어요',
-      note: '병동 이름과 내 이름을 확인하고 다시 요청할 수 있어요.',
+      note: '초대 코드로 다시 요청 가능',
       child: _Buttons([
         DutyCardButton(
-          icon: Icons.refresh_rounded,
-          label: '다시 요청하기',
-          onTap: () => unawaited(
-            WardCreateSheet.show(
-              context,
-              hospital: application.hospital,
-              name: application.name,
-            ),
-          ),
+          icon: Icons.vpn_key_outlined,
+          label: '초대 코드 넣기',
+          onTap: () => unawaited(WardJoinSheet.show(context)),
         ),
         DutyCardButton(
           icon: Icons.close_rounded,
           label: '지우기',
-          onTap: () => unawaited(_drop()),
+          onTap: () => unawaited(_drop(application)),
         ),
       ]),
     ),
     final application => DutyCard(
-      title: '${application.name}에서 확인하고 있어요',
+      title: '${application.name}에서 확인 중',
       note:
           '${application.hospital} · '
           '${application.ownerName ?? '병동을 맡은 분'}'
@@ -77,7 +70,7 @@ class WardDoor extends StatelessWidget {
         DutyCardButton(
           icon: Icons.close_rounded,
           label: '요청 거두기',
-          onTap: () => unawaited(_drop()),
+          onTap: () => unawaited(_drop(application)),
         ),
       ]),
     ),

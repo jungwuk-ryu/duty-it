@@ -24,9 +24,7 @@ class EventFilterWhatSection extends GetView<SearchFilterViewController> {
     final picked = controller.pickedTypes;
     return FilterSection(
       title: '카테고리',
-      note: picked.isEmpty
-          ? '고르지 않으면 모두 볼게요'
-          : '${EventConditionWords.what(picked)} 행사를 볼게요',
+      note: picked.isEmpty ? '고르지 않으면 모두' : null,
       child: ChoiceCards<String>(
         choices: [
           for (final type in controller.eventTypes)
@@ -56,12 +54,11 @@ class EventFilterRecruitmentSection
       note: switch (draft.recruitment) {
         RecruitmentFilter.all => null,
         RecruitmentFilter.withoutClosed =>
-          '모집이 끝난 행사는 빼고 보여드려요. '
-              '마감일을 알 수 없는 행사는 시작하기 전까지 나와요',
+          '모집이 끝난 행사 제외. 마감일을 알 수 없으면 시작 전까지 표시',
         RecruitmentFilter.dateRange =>
           draft.settled.recruitment == RecruitmentFilter.dateRange
-              ? '이 기간에 하루라도 모집하는 행사를 보여드려요'
-              : '시작일과 종료일 중 하나만 골라도 돼요',
+              ? '이 기간에 하루라도 모집하는 행사'
+              : '시작일이나 종료일만 골라도 가능',
       },
       child: AppAnimatedSize(
         duration: const Duration(milliseconds: 220),
@@ -218,9 +215,9 @@ class EventFilterEndedSection extends GetView<SearchFilterViewController> {
     return FilterSection(
       title: '종료된 행사',
       note: draft.withoutClosed
-          ? '마감 제외를 고르면 종료된 행사도 함께 빠져요'
+          ? '마감 제외 중에는 종료된 행사도 제외'
           : draft.showEnded
-          ? '아직 끝나지 않은 행사 뒤에 이어서 보여드려요'
+          ? '진행 중인 행사 뒤에 표시'
           : null,
       child: AppSegmentedControl<bool>(
         segments: const [

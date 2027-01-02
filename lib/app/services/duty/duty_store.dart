@@ -28,6 +28,9 @@ class DutyStore extends GetxService {
   static DutyStore? get current =>
       Get.isRegistered<DutyStore>() ? Get.find<DutyStore>() : null;
 
+  /// The same, for what is there before the first one and outlives the last.
+  static final latest = ValueNotifier<DutyStore?>(null);
+
   final LocalBox _box;
   final DateTime Function() _now;
 
@@ -48,7 +51,7 @@ class DutyStore extends GetxService {
   final timing = const DutyTiming().obs;
   final wake = const WakeSettings().obs;
 
-  /// The alarms turned off just once, by the day of the duty they are for.
+  /// What holds for the alarms of one duty just once, by its day.
   final wakeDays = <DateTime, WakeDay>{}.obs;
 
   /// The day to ask for days off by, by the first of its month.
@@ -103,8 +106,15 @@ class DutyStore extends GetxService {
   static const _payslipPrefix = 'local/payslip/';
 
   @override
+  void onClose() {
+    if (latest.value == this) latest.value = null;
+    super.onClose();
+  }
+
+  @override
   void onInit() {
     super.onInit();
+    latest.value = this;
     refreshFromRecords();
     if (_box.read<Map<String, dynamic>>(_wageKey) case final saved?) {
       wage.value = DutyWage.fromValue(saved);
@@ -159,9 +169,8 @@ class DutyStore extends GetxService {
     revision.value++;
   }
 
-  static const _main = 'main';
   Map<String, dynamic>? _only(DutyCollection collection) =>
-      records.find(collection, _main)?.value;
+      records.find(collection, DutyRecords.onlyKey)?.value;
 
   static String _key(DateTime day) => AppUtils.formatIsoDate(day);
 
@@ -295,11 +304,13 @@ class DutyStore extends GetxService {
     _changed();
   }
 
-  /// Takes a duty off the list for good. Only for one no day ever had: days
-  /// would be left with a letter nobody knows.
+  /// Takes a duty off the list for good, and off the days that have it: they
+  /// would be left with a letter nobody knows. What everyone starts with
+  /// stays.
   void deleteType(String id) {
-    if (roster.value.countOf(id) > 0 || DutyType.builtInById.containsKey(id)) {
-      return;
+    if (DutyType.builtInById.containsKey(id)) return;
+    for (final MapEntry(key: day, :value) in roster.value.days.entries) {
+      if (value.typeId == id) _editDay(day, const {'typeId': null});
     }
     records.delete(DutyCollection.types, id);
     _changed();
@@ -308,7 +319,7 @@ class DutyStore extends GetxService {
   void saveSettings(DutySpaceSettings next) {
     if (records.edit(
       DutyCollection.settings,
-      _main,
+      DutyRecords.onlyKey,
       next.toValue(),
       initial: const DutySpaceSettings().toValue(),
     )) {
@@ -347,13 +358,13 @@ class DutyStore extends GetxService {
       // The account may have the rest of it from another phone.
       records.create(
         DutyCollection.alarms,
-        _main,
+        DutyRecords.onlyKey,
         value,
         chosen: {...value.keys},
       );
     } else if (!records.edit(
       DutyCollection.alarms,
-      _main,
+      DutyRecords.onlyKey,
       value,
       initial: const {},
     )) {
@@ -370,6 +381,16 @@ class DutyStore extends GetxService {
         WakeKind.nap => 'skipsNap',
         WakeKind.afterNight => 'skipsAfterNight',
       }: isSkipped,
+    }, initial: WakeDay.none.toValue())) {
+      _changed();
+    }
+  }
+
+  /// Whether turning off the alarm of the duty on [day] takes a mission just
+  /// this once, or null for as it is on other days.
+  void setAlarmMission(DateTime day, bool? usesMission) {
+    if (records.edit(DutyCollection.wakeDays, _key(day), {
+      'usesMission': usesMission,
     }, initial: WakeDay.none.toValue())) {
       _changed();
     }

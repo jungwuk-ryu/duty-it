@@ -36,6 +36,19 @@ class FilterConditionChips<F> extends StatelessWidget {
   /// Takes the filter without the condition let go of.
   final ValueChanged<F> onChanged;
 
+  /// The chips by themselves, for a line that has more on it.
+  static List<Widget> each<F>(
+    List<FilterCondition<F>> conditions, {
+    required ValueChanged<F> onChanged,
+  }) => [
+    for (final condition in conditions)
+      _ConditionChip(
+        condition,
+        key: ValueKey((condition.name, condition.label)),
+        onDeleted: () => onChanged(condition.without),
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     if (conditions.isEmpty) return const SizedBox.shrink();
@@ -44,31 +57,34 @@ class FilterConditionChips<F> extends StatelessWidget {
       child: Wrap(
         spacing: 8,
         runSpacing: 4,
-        children: [
-          for (final FilterCondition(:name, :label, :without, :icon)
-              in conditions)
-            // Has a long name in full. It is read out in full as it is.
-            Tooltip(
-              message: label,
-              excludeFromSemantics: true,
-              child: Chip(
-                avatar: icon == null
-                    ? null
-                    : Icon(icon, color: context.colors.icon),
-                label: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                deleteIcon: const Icon(Icons.close_rounded, size: 17),
-                deleteButtonTooltipMessage: '$name 필터 해제',
-                onDeleted: () {
-                  HapticFeedback.selectionClick();
-                  onChanged(without);
-                },
-              ),
-            ),
-        ],
+        children: each(conditions, onChanged: onChanged),
+      ),
+    );
+  }
+}
+
+class _ConditionChip extends StatelessWidget {
+  const _ConditionChip(this.condition, {super.key, required this.onDeleted});
+
+  final FilterCondition<Object?> condition;
+  final VoidCallback onDeleted;
+
+  @override
+  Widget build(BuildContext context) {
+    final FilterCondition(:name, :label, :icon) = condition;
+    // Has a long name in full. It is read out in full as it is.
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Chip(
+        avatar: icon == null ? null : Icon(icon, color: context.colors.icon),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        deleteIcon: const Icon(Icons.close_rounded, size: 17),
+        deleteButtonTooltipMessage: '$name 필터 해제',
+        onDeleted: () {
+          HapticFeedback.selectionClick();
+          onDeleted();
+        },
       ),
     );
   }

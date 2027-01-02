@@ -49,7 +49,7 @@ class _WakeHelperSheetState extends State<WakeHelperSheet> {
   bool _isBusy = false;
 
   static const _title = '깨워 줄 사람';
-  static const _note = '알람에 10분 동안 답이 없을 때만 부탁해요';
+  static const _note = '알람에 10분 동안 답이 없을 때만';
 
   /// The first ones are there for a reason. The others can be looked for.
   static const _first = 6;
@@ -156,14 +156,13 @@ class _WakeHelperSheetState extends State<WakeHelperSheet> {
       FriendRow(
         face: const FriendFace.icon(Icons.block_rounded),
         name: '정하지 않기',
-        note: '폰이 꺼지면 알릴 곳이 없어요',
+        note: '폰이 꺼지면 알릴 곳 없음',
         isExclusive: true,
         isChecked: pick == null ? isKnown && helper == null : who == null,
         onTap: () => setState(() => _pick = (who: null)),
       ),
       const RecordNote(
-        '상대가 받아야 켜져요. ‘아직 답이 없어요’라는 알림만 가고, 근무나 위치는 가지 '
-        '않아요. 내 전화번호도 가지 않으니 서로 번호를 아는 사람이 좋아요.',
+        '상대가 수락해야 켜져요. 근무 · 위치 · 전화번호는 보내지 않으니, 서로 번호를 아는 사람으로 골라 주세요.',
         top: 14,
       ),
     ];
@@ -213,7 +212,7 @@ class _WakeHelperSheetState extends State<WakeHelperSheet> {
       EmptyStateMessage(
         icon: Icons.call_outlined,
         title: '폰이 꺼져 있어도 전화로 깨워 줘요',
-        message: '부탁을 주고받는 일이라 계정이 있어야 해요. 알람은 로그인 없이도 그대로 울려요.',
+        message: '부탁을 주고받으려면 계정이 필요해요. 알람은 로그인 없이도 울려요.',
         padding: EdgeInsets.fromLTRB(12, 20, 12, 24),
       ),
     ],
@@ -244,8 +243,8 @@ class _WakeHelperSheetState extends State<WakeHelperSheet> {
           else
             EmptyStateMessage(
               icon: Icons.group_add_outlined,
-              title: '부탁할 사람이 아직 없어요',
-              message: '친구나 같은 병동 사람에게 부탁할 수 있어요.',
+              title: '부탁할 사람 없음',
+              message: '친구나 같은 병동 사람에게 부탁 가능',
               actionLabel: '친구 추가하기',
               onAction: () => unawaited(AddFriendSheet.show(context)),
               padding: const EdgeInsets.fromLTRB(12, 20, 12, 24),

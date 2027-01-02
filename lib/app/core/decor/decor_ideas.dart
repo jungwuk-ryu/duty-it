@@ -41,6 +41,26 @@ class DecorIdeas {
     DecorItem.moon,
   ];
 
+  /// What goes with any day of its season.
+  static const _ofSeason = {
+    DecorPack.spring: [
+      DecorItem.springKong,
+      DecorItem.cherryBlossom,
+      DecorItem.tulip,
+    ],
+    DecorPack.summer: [
+      DecorItem.summerKong,
+      DecorItem.watermelon,
+      DecorItem.icePop,
+    ],
+    DecorPack.autumn: [
+      DecorItem.autumnKong,
+      DecorItem.mapleLeaf,
+      DecorItem.pumpkin,
+    ],
+    DecorPack.winter: [DecorItem.snowman, DecorItem.cocoa, DecorItem.mitten],
+  };
+
   /// So many days off in a row are worth a mark.
   static const _longBreak = 3;
 
@@ -52,11 +72,16 @@ class DecorIdeas {
     (RegExp('봉사|헌혈'), DecorItem.heart),
     (RegExp('여행'), DecorItem.bag),
     (RegExp('제야|종소리'), DecorItem.bell),
+    (RegExp('소풍|피크닉'), DecorItem.picnicBasket),
+    (RegExp('벚꽃|꽃구경|꽃놀이'), DecorItem.cherryBlossom),
+    (RegExp('단풍'), DecorItem.mapleLeaf),
+    (RegExp('바다|해수욕|물놀이|수영'), DecorItem.shell),
   ];
 
   static const _holidays = {
     '성탄절': [DecorItem.gift, DecorItem.tree],
     '신정': [DecorItem.sunrise],
+    '추석': [DecorItem.songpyeon],
   };
 
   /// What goes with [day], the closest first.
@@ -103,9 +128,12 @@ class DecorIdeas {
     return ideas;
   }
 
-  /// What to offer for a day with [ideas].
-  static List<DecorItem> offered(List<DecorIdea> ideas) =>
-      {for (final idea in ideas) idea.item, ..._usual}.take(most).toList();
+  /// What to offer for [day], which has [ideas].
+  static List<DecorItem> offered(List<DecorIdea> ideas, DateTime day) => {
+    for (final idea in ideas) idea.item,
+    ..._usual,
+    ..._ofSeason[DecorPack.seasonOf(day)]!,
+  }.take(most).toList();
 
   /// Why these, in a few words. Null where nothing about the day speaks for
   /// any.

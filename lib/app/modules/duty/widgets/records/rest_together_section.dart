@@ -127,7 +127,7 @@ class _RestTogetherSectionState extends State<RestTogetherSection> {
     };
     final until = widget.year == widget.today.year ? '오늘까지' : null;
     if (since == null && until == null) return null;
-    return '${[?since, ?until].join(' ')} 셌어요';
+    return [?since, ?until].join(' ');
   }
 }
 

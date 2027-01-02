@@ -169,7 +169,7 @@ class JobPostingTilesLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListingTilesLoading(
-    label: '공고를 불러오고 있어요',
+    label: '불러오는 중',
     whenWidth: JobRosterCell.widthOf(context),
     count: count,
   );

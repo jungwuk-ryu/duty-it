@@ -31,7 +31,7 @@ class GatheringSheet extends StatelessWidget {
       }
       return ConditionSheet(
         title: group.name,
-        note: '시작일은 이 그룹 사람들에게만 보여요',
+        note: '시작일은 이 그룹에만 공개',
         applyLabel: group.startOn == null ? '내 시작일 넣기' : '내 시작일 바꾸기',
         onApply: () => unawaited(pickFirstDay(context, group)),
         children: [

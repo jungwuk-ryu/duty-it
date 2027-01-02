@@ -8,7 +8,9 @@ enum MissionDays {
 
   /// Every early start.
   early('EARLY', '일찍 나갈 때'),
-  never('NEVER', '안 쓰기');
+
+  /// Only those picked by hand.
+  never('NEVER', '고른 날만');
 
   const MissionDays(this.code, this.label);
 
@@ -76,7 +78,11 @@ class WakeSettings {
     this.eveningOn = false,
     this.eveningWakeMinute = 600,
     this.nightOn = true,
+    this.napOn = true,
+    this.afterNightOn = true,
     this.educationOn = true,
+    this.backupCount = 2,
+    this.backupMinutes = 5,
     this.missionDays = MissionDays.hard,
     this.mission = WakeMission.duty,
     this.thing = WakeThing.badge,
@@ -91,6 +97,14 @@ class WakeSettings {
     const usual = WakeSettings();
     bool isOn(String name, bool otherwise) =>
         value[name] is bool ? value[name] as bool : otherwise;
+    int count(
+      String name,
+      int otherwise, {
+      required int least,
+      required int most,
+    }) => value[name] is int
+        ? (value[name] as int).clamp(least, most)
+        : otherwise;
     return WakeSettings(
       dayOn: isOn('dayOn', usual.dayOn),
       eveningOn: isOn('eveningOn', usual.eveningOn),
@@ -98,7 +112,21 @@ class WakeSettings {
           ? value['eveningWakeMinute'] as int
           : usual.eveningWakeMinute,
       nightOn: isOn('nightOn', usual.nightOn),
+      napOn: isOn('napOn', usual.napOn),
+      afterNightOn: isOn('afterNightOn', usual.afterNightOn),
       educationOn: isOn('educationOn', usual.educationOn),
+      backupCount: count(
+        'backupCount',
+        usual.backupCount,
+        least: 0,
+        most: mostBackups,
+      ),
+      backupMinutes: count(
+        'backupMinutes',
+        usual.backupMinutes,
+        least: shortestBackup,
+        most: longestBackup,
+      ),
       missionDays: MissionDays.fromCode(value['missionDays']),
       mission: WakeMission.fromCode(value['mission']),
       thing: WakeThing.fromCode(value['missionItem']),
@@ -117,9 +145,21 @@ class WakeSettings {
   final bool eveningOn;
   final int eveningWakeMinute;
 
-  /// The nap before the first night, and the sleep after each.
+  /// Whether any of the two of a night is on, the one from the nap before the
+  /// first and the one after the sleep that follows each.
   final bool nightOn;
+  final bool napOn;
+  final bool afterNightOn;
   final bool educationOn;
+
+  /// How often it rings again while nobody turns it off, and after how many
+  /// minutes each time.
+  final int backupCount;
+  final int backupMinutes;
+
+  static const mostBackups = 5;
+  static const shortestBackup = 3;
+  static const longestBackup = 15;
 
   final MissionDays missionDays;
   final WakeMission mission;
@@ -139,6 +179,22 @@ class WakeSettings {
 
   /// A tablet rings where the phone gets no answer.
   final bool ringsOnTablet;
+
+  bool get ringsFromNap => nightOn && napOn;
+  bool get ringsAfterNight => nightOn && afterNightOn;
+
+  /// The same with one of the two alarms of a night turned on or off. The
+  /// other stays as it was.
+  WakeSettings ringingAtNight({bool? fromNap, bool? afterNight}) {
+    final nap = fromNap ?? ringsFromNap;
+    final after = afterNight ?? ringsAfterNight;
+    return copyWith(nightOn: nap || after, napOn: nap, afterNightOn: after);
+  }
+
+  /// How many minutes after the first ring it rings again.
+  List<int> get backups => [
+    for (var i = 1; i <= backupCount; i++) i * backupMinutes,
+  ];
 
   bool ringsFor(DutyKind kind) => switch (kind) {
     DutyKind.day => dayOn,
@@ -162,7 +218,11 @@ class WakeSettings {
     bool? eveningOn,
     int? eveningWakeMinute,
     bool? nightOn,
+    bool? napOn,
+    bool? afterNightOn,
     bool? educationOn,
+    int? backupCount,
+    int? backupMinutes,
     MissionDays? missionDays,
     WakeMission? mission,
     WakeThing? thing,
@@ -176,7 +236,11 @@ class WakeSettings {
     eveningOn: eveningOn ?? this.eveningOn,
     eveningWakeMinute: eveningWakeMinute ?? this.eveningWakeMinute,
     nightOn: nightOn ?? this.nightOn,
+    napOn: napOn ?? this.napOn,
+    afterNightOn: afterNightOn ?? this.afterNightOn,
     educationOn: educationOn ?? this.educationOn,
+    backupCount: backupCount ?? this.backupCount,
+    backupMinutes: backupMinutes ?? this.backupMinutes,
     missionDays: missionDays ?? this.missionDays,
     mission: mission ?? this.mission,
     thing: thing ?? this.thing,
@@ -192,7 +256,11 @@ class WakeSettings {
     'eveningOn': eveningOn,
     'eveningWakeMinute': eveningWakeMinute,
     'nightOn': nightOn,
+    'napOn': napOn,
+    'afterNightOn': afterNightOn,
     'educationOn': educationOn,
+    'backupCount': backupCount,
+    'backupMinutes': backupMinutes,
     'missionDays': missionDays.code,
     'mission': mission.code,
     'missionItem': thing.code,
@@ -211,19 +279,24 @@ class WakeSettings {
   int get hashCode => Object.hashAll(toValue().values);
 }
 
-/// The alarms of one duty that were turned off just this once.
+/// What holds for the alarms of one duty just this once.
 @immutable
 class WakeDay {
   const WakeDay({
     this.skipsWake = false,
     this.skipsNap = false,
     this.skipsAfterNight = false,
+    this.usesMission,
   });
 
   factory WakeDay.fromValue(Map<String, dynamic> value) => WakeDay(
     skipsWake: value['skipsWake'] == true,
     skipsNap: value['skipsNap'] == true,
     skipsAfterNight: value['skipsAfterNight'] == true,
+    usesMission: switch (value['usesMission']) {
+      final bool uses => uses,
+      _ => null,
+    },
   );
 
   static const none = WakeDay();
@@ -232,10 +305,14 @@ class WakeDay {
   final bool skipsNap;
   final bool skipsAfterNight;
 
+  /// Whether turning it off takes a mission, null for as [MissionDays] has it.
+  final bool? usesMission;
+
   Map<String, dynamic> toValue() => {
     'skipsWake': skipsWake,
     'skipsNap': skipsNap,
     'skipsAfterNight': skipsAfterNight,
+    'usesMission': usesMission,
   };
 
   @override
@@ -243,8 +320,10 @@ class WakeDay {
       other is WakeDay &&
       other.skipsWake == skipsWake &&
       other.skipsNap == skipsNap &&
-      other.skipsAfterNight == skipsAfterNight;
+      other.skipsAfterNight == skipsAfterNight &&
+      other.usesMission == usesMission;
 
   @override
-  int get hashCode => Object.hash(skipsWake, skipsNap, skipsAfterNight);
+  int get hashCode =>
+      Object.hash(skipsWake, skipsNap, skipsAfterNight, usesMission);
 }

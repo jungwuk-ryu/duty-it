@@ -102,7 +102,7 @@ class _RecoveryEntrySheetState extends State<RecoveryEntrySheet> {
     final left = RecoveryCode.length - _code.length;
     return ConditionSheet(
       title: '복구 코드를 넣어 주세요',
-      note: '가장 나중에 받아 둔 ${RecoveryCode.length}자예요',
+      note: '가장 나중에 받은 ${RecoveryCode.length}자',
       applyLabel: '다음',
       canApply: left == 0,
       isBusy: _isBusy,
@@ -116,6 +116,7 @@ class _RecoveryEntrySheetState extends State<RecoveryEntrySheet> {
             maxScaleFactor: 1.3,
             child: WhileInSight(
               child: TextField(
+                cursorOpacityAnimates: false,
                 controller: _field,
                 enabled: !_isBusy,
                 minLines: 2,
@@ -141,14 +142,14 @@ class _RecoveryEntrySheetState extends State<RecoveryEntrySheet> {
         ),
         switch (_problem) {
           _ when _code.isEmpty => SecretMessage(
-            _problem ?? '띄어쓰기와 대문자는 저절로 맞춰요',
+            _problem ?? '띄어쓰기와 대문자는 자동',
             tone: _problem == null ? SecretTone.plain : SecretTone.bad,
             link: '붙여넣기',
             onLink: () => unawaited(_paste()),
           ),
           final problem? => SecretMessage(problem, tone: SecretTone.bad),
-          null when left > 0 => SecretMessage('$left자 남았어요'),
-          null => const SecretMessage('다 적었어요', tone: SecretTone.good),
+          null when left > 0 => SecretMessage('$left자 남음'),
+          null => const SecretMessage('모두 입력됨', tone: SecretTone.good),
         },
       ],
     );
@@ -243,7 +244,7 @@ class _NewPasswordSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NewPassword(
     title: '새 비밀번호를 정해 주세요',
-    note: '복구 코드가 맞아요',
+    note: '복구 코드 확인됨',
     applyLabel: '바꾸고 열기',
     isAmong: vault.goesAlong,
     count: vault.count.value,

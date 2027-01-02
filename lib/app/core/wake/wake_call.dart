@@ -193,7 +193,7 @@ class WakeCall {
       leavesAt: isAfterNight ? null : alarm.leavesAt,
       startsAt: isAfterNight ? null : shift.start,
       endsAt: shift.end,
-      why: alarm.hard?.sentence ?? (mission == null ? null : '미션을 끝내야 꺼져요'),
+      why: alarm.hard?.sentence ?? (mission == null ? null : '미션을 마쳐야 꺼짐'),
       mission: mission,
       thing: settings.thing,
       code: code,

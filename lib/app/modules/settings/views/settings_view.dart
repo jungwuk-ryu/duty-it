@@ -68,7 +68,7 @@ class SettingsView extends GetView<SettingsViewController> {
                 () => SettingsToggleTile(
                   icon: Icons.calendar_month_outlined,
                   title: '휴대폰 캘린더 일정 보기',
-                  subtitle: '듀잇 캘린더에 함께 표시돼요',
+                  subtitle: '듀잇 캘린더에 함께 표시',
                   checked: controller.includeDeviceEvents,
                   onToggle: controller.toggleIncludeDeviceEvents,
                 ),
@@ -80,8 +80,8 @@ class SettingsView extends GetView<SettingsViewController> {
                     icon: Icons.near_me_outlined,
                     title: '위치 정보 이용',
                     subtitle: controller.locationConsented
-                        ? '내 주변 공고의 거리 계산에 써요'
-                        : '내 주변 공고를 보려면 동의가 필요해요',
+                        ? '내 주변 공고의 거리 계산용'
+                        : '내 주변 공고를 보려면 동의 필요',
                     checked: controller.locationConsented,
                     onToggle: controller.toggleLocationConsent,
                   ),
@@ -111,9 +111,9 @@ class SettingsView extends GetView<SettingsViewController> {
                 icon: Icons.contrast_rounded,
                 title: '테마',
                 subtitle: switch (mode) {
-                  ThemeMode.system => '기기 설정에 맞춰 바뀌어요',
-                  ThemeMode.light => '항상 밝은 화면으로 보여요',
-                  ThemeMode.dark => '항상 어두운 화면으로 보여요',
+                  ThemeMode.system => '기기 설정에 맞춤',
+                  ThemeMode.light => '항상 밝게',
+                  ThemeMode.dark => '항상 어둡게',
                 },
                 segments: _themeSegments,
                 selected: mode,

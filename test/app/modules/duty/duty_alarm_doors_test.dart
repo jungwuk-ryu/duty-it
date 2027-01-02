@@ -124,7 +124,7 @@ void main() {
       );
       await tester.tap(onCard('05:20 기상 · 알람 꺼짐'));
       await tester.pumpAndSettle();
-      expectSheetFor('05:20', '이번만 꺼 뒀어요');
+      expectSheetFor('05:20', '이번만 끔');
     });
 
     door('offers an alarm once, and asks for the way first', (tester) async {
@@ -138,14 +138,14 @@ void main() {
     door('says so where the phone does not ring', (tester) async {
       await open(tester, on: FakeWakePhone(isAllowed: false));
       expect(onCard('05:20 기상'), findsOneWidget);
-      await tester.tap(onCard('알람 권한이 꺼졌어요'));
+      await tester.tap(onCard('알람 권한 꺼짐'));
       await tester.pumpAndSettle();
       expect(find.byType(WakeCheckSheet), findsOneWidget);
     });
 
     door('says so folded, too, beside what it is about', (tester) async {
       await open(tester, on: FakeWakePhone(isAllowed: false), isFolded: true);
-      expect(onCard('알람 권한이 꺼져서 울리지 않아요'), findsOneWidget);
+      expect(onCard('알람 권한이 꺼져 울리지 않음'), findsOneWidget);
       // The strip is no part of what unfolds the card.
       await tester.tap(onCard('고치기'));
       await tester.pumpAndSettle();
@@ -205,7 +205,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WakeOfferCard), findsNothing);
       expect(onCard('05:20 기상'), findsOneWidget);
-      expect(findTextContaining('언제든 맞출 수 있어요'), findsOneWidget);
+      expect(findTextContaining('’에서 언제든'), findsOneWidget);
       // The time still leads there.
       await tester.tap(onCard('05:20 기상'));
       await tester.pumpAndSettle();
@@ -292,7 +292,7 @@ void main() {
 
     door('say what is wrong instead', (tester) async {
       await open(tester, on: FakeWakePhone(isAllowed: false), page: group);
-      expect(findText('알람 권한이 꺼졌어요'), findsOneWidget);
+      expect(findText('알람 권한 꺼짐'), findsOneWidget);
     });
 
     door('have the times alone on a tablet', (tester) async {

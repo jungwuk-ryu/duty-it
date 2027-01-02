@@ -46,7 +46,7 @@ void main() {
     await tester.pump();
   }
 
-  final nothingFound = find.text('검색 결과가 존재하지 않습니다.');
+  final nothingFound = find.text('검색 결과 없음');
   const hosts = [Host(id: 1, name: '대한간호협회'), Host(id: 2, name: '한빛병원')];
 
   testWidgets('hosts on their way are not said to be missing', (tester) async {

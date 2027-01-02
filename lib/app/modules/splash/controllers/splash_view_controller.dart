@@ -38,7 +38,7 @@ class SplashViewController extends GetxController {
     // another device since came in without it: see DuitWakeCourier.swift.
     if (WakeKeeper.isBuiltIn) await LocalBox(DutyRecords.boxName).refresh();
     final first = FirstStart.current;
-    await first?.look(storageBoxNames);
+    await first?.look();
     if (isClosed) return;
 
     Get.offAllNamed(Routes.MAIN, arguments: arguments);

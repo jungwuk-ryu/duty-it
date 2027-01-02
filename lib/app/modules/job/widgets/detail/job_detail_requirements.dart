@@ -32,7 +32,7 @@ class JobDetailRequirements extends StatelessWidget {
           if (otherwise != null) JobDetailCaution(JobText.inText(otherwise)),
           if (otherwise != null && (needs || helps)) const SizedBox(height: 18),
           if (needs) ...[
-            const JobDetailSubtitle('꼭 필요해요'),
+            const JobDetailSubtitle('필수'),
             for (final (index, item) in required.indexed)
               Padding(
                 padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
@@ -45,7 +45,7 @@ class JobDetailRequirements extends StatelessWidget {
           ],
           if (needs && helps) const SizedBox(height: 24),
           if (helps) ...[
-            const JobDetailSubtitle('있으면 좋아요'),
+            const JobDetailSubtitle('우대'),
             if (preferred.isNotEmpty)
               Wrap(
                 spacing: 6,

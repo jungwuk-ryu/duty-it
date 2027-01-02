@@ -55,7 +55,7 @@ class ItemPicture extends StatelessWidget {
             excludeFromSemantics: true,
           ),
           OwnItem(:final picture?) => OwnImage(
-            night ? picture.night : picture.day,
+            picture.image,
             width: width,
             height: height,
           ),

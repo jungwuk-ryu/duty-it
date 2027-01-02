@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_day.dart';
@@ -15,10 +13,9 @@ import 'package:duty_it/app/modules/duty/widgets/decorated_month.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_month_grid.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_weekdays.dart';
-import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/picture_head.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/picture_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 
 /// A month of the roster as a picture for others. It has the duties with their
 /// hours, which not everybody knows by their letters, and nothing else of the
@@ -41,10 +38,6 @@ class RosterPicture extends StatelessWidget {
   /// What lies on the calendar, or null to leave it out.
   final Decor? decor;
 
-  static const width = 390.0;
-
-  /// The pixels to a point, whatever phone it is made on.
-  static const _sharpness = 3.0;
   static const _side = 18.0;
 
   /// The duties alone of [month] in [roster], of the days [from] on. What else
@@ -63,14 +56,6 @@ class RosterPicture extends StatelessWidget {
     },
   );
 
-  /// What is drawn inside of the [boundary] as a PNG.
-  static Future<Uint8List> draw(RenderRepaintBoundary boundary) async {
-    final image = await boundary.toImage(pixelRatio: _sharpness);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return bytes!.buffer.asUint8List();
-  }
-
   @override
   Widget build(BuildContext context) {
     final decor = this.decor;
@@ -78,40 +63,20 @@ class RosterPicture extends StatelessWidget {
     final look = decor == null
         ? null
         : PaperLook.of(decor, month: month, isDark: isDark);
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.noScaling,
-        devicePixelRatio: _sharpness,
-      ),
-      child: Theme(
-        data: look?.theme ?? Theme.of(context),
-        child: SizedBox(
-          width: width,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Builder(
-              builder: (context) => Stack(
-                children: [
-                  Positioned.fill(
-                    child: look == null
-                        ? ColoredBox(color: context.colors.canvas)
-                        : PaperFill(look, moves: false),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      _side,
-                      24,
-                      _side,
-                      look?.scene == null
-                          ? 24
-                          : 16 + PixelSceneView.clearHeight(context, width),
-                    ),
-                    child: _page(context, isNight: look?.inks.isNight),
-                  ),
-                ],
-              ),
-            ),
+    return PictureSheet(
+      theme: look?.theme,
+      ground: look == null ? null : PaperFill(look, moves: false),
+      child: Builder(
+        builder: (context) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            _side,
+            24,
+            _side,
+            look?.scene == null
+                ? 24
+                : 16 + PixelSceneView.clearHeight(context, PictureSheet.width),
           ),
+          child: _page(context, isNight: look?.inks.isNight),
         ),
       ),
     );
@@ -127,7 +92,7 @@ class RosterPicture extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _head(context),
+        PictureHead('${name == null ? '' : '$name의 '}${month.month}월 근무'),
         if (title != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -168,44 +133,6 @@ class RosterPicture extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _hours(context),
-      ],
-    );
-  }
-
-  Widget _head(BuildContext context) {
-    final colors = context.colors;
-    return Row(
-      spacing: 10,
-      children: [
-        Expanded(
-          child: Text(
-            '${name == null ? '' : '$name의 '}${month.month}월 근무',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: colors.text,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.5,
-              height: 1.3,
-            ),
-          ),
-        ),
-        Row(
-          spacing: 5,
-          children: [
-            Image.asset(Assets.icons.logo.path, width: 17, height: 17),
-            Text(
-              '듀잇',
-              style: TextStyle(
-                color: colors.secondaryText,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.3,
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }

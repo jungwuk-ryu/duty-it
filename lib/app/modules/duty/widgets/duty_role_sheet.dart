@@ -33,9 +33,9 @@ class DutyRoleSheet extends StatelessWidget {
 
   /// What each of them has the app for, in one line.
   static const _choices = [
-    (DutyRole.student, Icons.school_outlined, '행사, 봉사, 채용 일정을 모아 봐요'),
-    (DutyRole.waiting, Icons.schedule_rounded, '합격하고 첫 출근을 기다려요'),
-    (DutyRole.nurse, Icons.calendar_today_outlined, '근무표를 쓰고 친구와 맞춰 봐요'),
+    (DutyRole.student, Icons.school_outlined, '행사 · 봉사 · 채용 일정'),
+    (DutyRole.waiting, Icons.schedule_rounded, '합격 후 첫 출근까지'),
+    (DutyRole.nurse, Icons.calendar_today_outlined, '근무표 · 친구와 겹쳐 보기'),
   ];
 
   @override

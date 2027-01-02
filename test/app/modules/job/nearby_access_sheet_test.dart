@@ -68,7 +68,7 @@ void main() {
     );
     expect(find.text('앱 사용 중에만 허용'), findsOneWidget);
 
-    await tester.tap(find.text('다음에 할게요'));
+    await tester.tap(find.text('다음에'));
     await tester.pumpAndSettle();
     expect(await shown, isFalse);
   });
@@ -86,7 +86,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('다음에 할게요'));
+    await tester.tap(find.text('다음에'));
     await tester.pumpAndSettle();
     expect(await shown, isFalse);
   });
@@ -138,7 +138,7 @@ void main() {
     );
     expect(tester.hasRunningAnimations, isTrue);
 
-    await tester.tap(find.text('다음에 할게요'));
+    await tester.tap(find.text('다음에'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(await shown, isFalse);

@@ -13,6 +13,6 @@ struct DuitAssistantControl: ControlWidget {
       }
     }
     .displayName("AI 콩이")
-    .description("눌러서 바로 물어봐요.")
+    .description("눌러서 바로 질문")
   }
 }

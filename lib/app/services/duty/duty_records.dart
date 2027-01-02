@@ -43,6 +43,8 @@ enum DutyCollection {
     'eveningOn',
     'eveningWakeMinute',
     'nightOn',
+    'napOn',
+    'afterNightOn',
     'nightAdjustMinutes',
     'afterNightMinutes',
     'educationOn',
@@ -55,10 +57,17 @@ enum DutyCollection {
     'wakesTogether',
     'checksEvening',
     'ringsOnTablet',
+    'backupCount',
+    'backupMinutes',
   ]),
 
-  /// The alarms turned off just once, by the day of the duty they are for.
-  wakeDays('wakeAlarmDays', ['skipsWake', 'skipsNap', 'skipsAfterNight']),
+  /// What holds for the alarms of one duty just once, by its day.
+  wakeDays('wakeAlarmDays', [
+    'skipsWake',
+    'skipsNap',
+    'skipsAfterNight',
+    'usesMission',
+  ]),
   applications(
     'jobApplications',
     [
@@ -90,9 +99,9 @@ enum DutyCollection {
   myItems('myItems', ['name', 'look', 'image', 'madeAt']),
   dDays(
     'dDays',
-    ['date', 'name', 'image'],
+    ['date', 'name', 'image', 'sticker'],
     setTogether: [
-      ['date', 'name', 'image'],
+      ['date', 'name', 'image', 'sticker'],
     ],
   );
 
@@ -207,6 +216,15 @@ class DutyRecords {
   }
 
   static const boxName = 'dutySpace';
+
+  /// The key of a collection's one record, where it has no more.
+  static const onlyKey = 'main';
+
+  /// That record as [box] keeps it, for whoever cannot wait for all of them.
+  static Map<String, dynamic>? peek(LocalBox box, DutyCollection collection) =>
+      DutyRecord._fromSaved(box.read<Object>('${collection.code}/$onlyKey'))
+          ?.value;
+
   static const _cursorKey = 'cursor';
   static const _knownKey = 'collections';
   static const _ownerKey = 'owner';

@@ -9,7 +9,7 @@ class EmptyStateMessage extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.message,
+    this.message,
     this.actionLabel,
     this.onAction,
     this.padding = const EdgeInsets.fromLTRB(32, 48, 32, 48),
@@ -17,7 +17,7 @@ class EmptyStateMessage extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final String message;
+  final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
   final EdgeInsets padding;
@@ -50,12 +50,18 @@ class EmptyStateMessage extends StatelessWidget {
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            AppUtils.keepWords(message),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.muted, fontSize: 13.5, height: 1.5),
-          ),
+          if (message case final message?) ...[
+            const SizedBox(height: 6),
+            Text(
+              AppUtils.keepWords(message),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.muted,
+                fontSize: 13.5,
+                height: 1.5,
+              ),
+            ),
+          ],
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 18),
             FilledButton(

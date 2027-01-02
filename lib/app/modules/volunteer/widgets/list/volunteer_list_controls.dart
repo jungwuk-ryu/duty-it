@@ -139,7 +139,7 @@ class VolunteerListControls extends StatelessWidget {
                 (program) => program.value.summary != null,
               ) ??
               false)
-      ? '한 줄 소개는 AI가 정리했어요'
+      ? '한 줄 소개는 AI가 정리'
       : null;
 
   /// What to know about the programs below, once there are any. Side by side
@@ -158,7 +158,7 @@ class VolunteerListControls extends StatelessWidget {
       if (!hasGroups) ...[
         if (free.asksAnything)
           hasSure
-              ? '$asked을 알 수 없는 봉사는 뒤에 모아 뒀어요'
+              ? '$asked을 알 수 없는 봉사는 뒤에'
               : '$asked이 확인된 봉사는 없어요. 신청 전에 확인해 주세요',
         ?aiNoteOf(controller),
       ],

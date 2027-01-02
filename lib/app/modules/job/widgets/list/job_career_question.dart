@@ -37,9 +37,9 @@ class _Question extends StatelessWidget {
     final colors = context.colors;
     final answers = [
       for (final (title, note, careers) in [
-        ('예비 간호사', '졸업 예정이에요', {JobCareerFilter.graduate}),
-        ('신규 간호사', '경력이 없어요', {JobCareerFilter.entry}),
-        ('경력 간호사', '일한 적이 있어요', JobWhoSheet.experienced),
+        ('예비 간호사', '졸업 예정', {JobCareerFilter.graduate}),
+        ('신규 간호사', '경력 없음', {JobCareerFilter.entry}),
+        ('경력 간호사', '경력 있음', JobWhoSheet.experienced),
       ])
         _Answer(
           title: title,
@@ -81,7 +81,7 @@ class _Question extends StatelessWidget {
                 foregroundColor: colors.muted,
               ),
               child: const Text(
-                '모두 볼게요',
+                '모두',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             );

@@ -17,7 +17,7 @@ void main() {
     await FriendSpace.open(names: const [], isSignedIn: false);
     await pumpFriends(tester);
 
-    expect(find.text('친구와 같이 쉬는 날을 찾아보세요'), findsOneWidget);
+    expect(find.text('친구와 같이 쉬는 날 찾기'), findsOneWidget);
     expect(find.text('친구 추가'), findsNothing);
     await tester.tap(find.text('로그인하기'));
     await tester.pumpAndSettle();
@@ -55,7 +55,7 @@ void main() {
 
     expect(findText('유하린님이 친구가 되고 싶어 해요'), findsOneWidget);
     expect(findText('12월 13일 (일)에 볼래요?'), findsOneWidget);
-    expect(findText('나는 오프 · 종일 같이 쉬어요'), findsOneWidget);
+    expect(findText('나는 오프 · 종일 같이 쉼'), findsOneWidget);
     // It is no appointment before I said so.
     expect(find.text('약속'), findsNothing);
 
@@ -128,7 +128,7 @@ void main() {
     await FriendSpace.open(ids: '');
     await pumpFriends(tester);
 
-    expect(findText('내 근무표를 넣으면 같이 비는 날을 찾아드려요'), findsOneWidget);
+    expect(findText('내 근무표를 넣으면 같이 비는 날 표시'), findsOneWidget);
     expect(findTextContaining('다 같이 비는 때'), findsNothing);
     await closeFriends(tester);
   });
@@ -177,7 +177,7 @@ void main() {
     await tester.tap(find.text('입사 동기 1'));
     await tester.pumpAndSettle();
     expect(space.duty.space.friends.scope.value, FriendScope.group(group));
-    expect(findText('1명 · 그룹 이름은 나만 봐요'), findsOneWidget);
+    expect(findText('1명 · 나만 보는 그룹'), findsOneWidget);
     expect(find.text('김서연'), findsNothing);
 
     space.server.answer(space.me.id, 'DELETE', '/v1/friend-groups/$group');
@@ -198,7 +198,7 @@ void main() {
     // The page looks at the clock once a minute.
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
-    expect(findText('친구 근무는 12월 8일 12:00까지 받은 거예요'), findsOneWidget);
+    expect(findText('친구 근무는 12월 8일 12:00까지 받은 것'), findsOneWidget);
     expect(find.text('박지우'), findsWidgets);
     await closeFriends(tester);
   });

@@ -158,14 +158,14 @@ class _PersonMonthsState extends State<PersonMonths> {
       if (_day case final day?)
         _dayCard(day)
       else if (whole.isNotEmpty)
-        found(whole, '같이 쉬는 날', '날짜를 누르면 그날을 자세히 보여드려요')
+        found(whole, '같이 쉬는 날', '날짜를 눌러 자세히 보기')
       else if (part.isNotEmpty)
-        found(part, '몇 시간 볼 수 있는 날', '종일 같이 쉬는 날은 없어요')
+        found(part, '몇 시간 볼 수 있는 날', '종일 같이 쉬는 날 없음')
       else
         TimeTogetherCard(
           title: _store.roster.value.hasMonth(month)
-              ? '남은 날 중에는 같이 비는 때가 없어요'
-              : '내 ${month.month}월 근무표를 넣으면 같이 쉬는 날을 찾아드려요',
+              ? '남은 날 중 같이 비는 때 없음'
+              : '내 ${month.month}월 근무표를 넣으면 같이 쉬는 날 표시',
           isFound: false,
         ),
     ];
@@ -179,7 +179,7 @@ class _PersonMonthsState extends State<PersonMonths> {
         type.name,
         if (!type.isOff) ?DutyWords.hours(type),
       ].join(' '),
-      null => '아직 몰라요',
+      null => '아직 모름',
     };
     final isOver = day.isBefore(together.today);
     final freedom = together.on(day, [widget.id]);
@@ -188,11 +188,11 @@ class _PersonMonthsState extends State<PersonMonths> {
     return TimeTogetherCard(
       eyebrow: DutyWords.dateWithWeekday(day),
       title: switch (time) {
-        final time? when time.isWholeDay => '종일 같이 쉬어요',
-        final time? => '${FriendWords.free(time)} 같이 비어요',
-        null when isOver => '지난 날이에요',
-        null when freedom.isKnown => '같이 비는 때가 없어요',
-        null => '같이 비는지 아직 몰라요',
+        final time? when time.isWholeDay => '종일 같이 쉼',
+        final time? => '${FriendWords.free(time)} 같이 비는 시간',
+        null when isOver => '지난 날',
+        null when freedom.isKnown => '같이 비는 때 없음',
+        null => '아직 모름',
       },
       note:
           '${widget.name} ${of(together.rosterOf(widget.id))} · '

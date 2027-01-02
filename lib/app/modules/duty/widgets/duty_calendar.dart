@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/friends/free_time.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/models/month_decor.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_foot.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
@@ -39,17 +40,24 @@ class DutyCalendar extends StatelessWidget {
   /// taking what the names on them need.
   final bool fills;
 
-  /// How high it has to be, where it [fills] its place, for six weeks to be
-  /// read as well.
-  static double leastHeightOf(BuildContext context) {
+  /// How high it has to be on a page of a width, where it [fills] its place,
+  /// for six weeks to be read as well. Read it where changes are listened to.
+  static double Function(double width) leastHeightOf(BuildContext context) {
     final decor = DecorController.current;
-    final hasScene =
-        decor != null &&
-        decor.isShown &&
-        decor.decor.sceneOf(decor.month) != null;
-    return 150 * MediaQuery.textScalerOf(context).scale(1) +
-        6 * DutyGridMetrics.leastWideWeek * DutyGridMetrics.scaleOf(context) +
-        (hasScene ? 180 : 0);
+    final around = CalendarPaper.roomAround(context);
+    final isDecorated = decor != null && decor.isShown;
+    final tapes = isDecorated
+        ? MonthDecor(
+            decor.decor,
+            decor.month,
+          ).heightAt(DutyGridMetrics.scaleOf(context))
+        : 0.0;
+    final week = DutyGridMetrics.leastWideWeekOf(
+      context,
+      isTight: isDecorated && !decor.decor.isEmpty,
+    );
+    final bars = 150 * MediaQuery.textScalerOf(context).scale(1);
+    return (width) => bars + 6 * week + tapes + around(width);
   }
 
   @override

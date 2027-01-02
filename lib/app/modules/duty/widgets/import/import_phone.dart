@@ -20,9 +20,9 @@ class ImportPhone extends StatelessWidget {
   final DutyImportController controller;
 
   static const _promises = [
-    '제목과 날짜만 봐요. 메모와 장소는 읽지 않아요',
-    '자주 나오는 짧은 제목을 근무로 봐요',
-    '캘린더는 고치거나 지우지 않아요',
+    '제목과 날짜만 읽기. 메모와 장소는 제외',
+    '자주 나오는 짧은 제목을 근무로 인식',
+    '캘린더는 그대로',
   ];
 
   @override
@@ -33,7 +33,6 @@ class ImportPhone extends StatelessWidget {
     return QuestionPage(
       title: '폰 캘린더에서 찾기',
       question: '폰 캘린더에서 찾기',
-      note: '적어 둔 근무를 찾아 옮겨요',
       sectionGap: 20,
       sections: [
         if (problem != null)
@@ -51,7 +50,7 @@ class ImportPhone extends StatelessWidget {
           children: [for (final promise in _promises) _Promise(promise)],
         ),
         if (controller.isAllowed.value == false && !isRefused)
-          const RecordNote('폰이 캘린더를 봐도 되는지 한 번 물어봐요', top: 0),
+          const RecordNote('캘린더 접근 허용이 한 번 필요해요', top: 0),
         ImportOtherWays(controller: controller, than: ImportSource.phone),
       ],
       button: AppNormalButton(

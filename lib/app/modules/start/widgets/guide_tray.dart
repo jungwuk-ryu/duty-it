@@ -125,8 +125,8 @@ class _Head extends StatelessWidget {
     final isLast = step == steps.last;
     final text = Text(
       switch (step) {
-        GuideStep.paper => '배경을 골라 보세요',
-        GuideStep.items => '스티커도 붙여 보세요',
+        GuideStep.paper => '배경 고르기',
+        GuideStep.items => '스티커 붙이기',
         GuideStep.duties => '근무를 채우면',
       },
       style: TextStyle(

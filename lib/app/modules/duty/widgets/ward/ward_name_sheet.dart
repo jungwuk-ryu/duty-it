@@ -9,27 +9,39 @@ import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// Looks for me in the rosters of the ward by another name.
+/// Changes the name I have in the ward. The rosters know me by it, so one that
+/// is in none of them is asked about once before it is taken.
 class WardNameSheet extends StatefulWidget {
-  const WardNameSheet({super.key});
+  const WardNameSheet(this.keeper, {super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WardNameSheet());
+  /// In the ward [of], or in the one that is looked at.
+  static Future<void> show(BuildContext context, {WardKeeper? of}) {
+    final keeper = of ?? Get.find<FriendService>().ward;
+    return ConditionSheet.show(context, (_) => WardNameSheet(keeper));
+  }
+
+  final WardKeeper keeper;
 
   @override
   State<WardNameSheet> createState() => _WardNameSheetState();
 }
 
 class _WardNameSheetState extends State<WardNameSheet> {
-  final _keeper = Get.find<FriendService>().ward;
+  WardKeeper get _keeper => widget.keeper;
   late final _name = TextEditingController(text: _keeper.ward?.me.name);
   String? _problem;
+
+  /// The rosters do not have what was just tried.
+  bool _isMissing = false;
   bool _isBusy = false;
+
+  bool get _hasRosters => _keeper.ward?.months.isNotEmpty ?? false;
 
   @override
   void initState() {
@@ -37,7 +49,10 @@ class _WardNameSheetState extends State<WardNameSheet> {
     _name.addListener(_changed);
   }
 
-  void _changed() => setState(() => _problem = null);
+  void _changed() => setState(() {
+    _problem = null;
+    _isMissing = false;
+  });
 
   @override
   void dispose() {
@@ -48,23 +63,34 @@ class _WardNameSheetState extends State<WardNameSheet> {
   Future<void> _save() async {
     final name = _name.text.trim();
     setState(() => _isBusy = true);
-    final result = await _keeper.saveMyName(name);
+    final result = await _keeper.saveMyName(
+      name,
+      // There is nothing yet to look it up in.
+      evenIfMissing: _isMissing || !_hasRosters,
+    );
     if (!mounted) return;
     setState(() => _isBusy = false);
     switch (result) {
-      case RequestSuccess():
+      case RequestSuccess(:final data):
         HapticFeedback.mediumImpact();
         Navigator.of(context).pop();
-        AppUtils.showSnackBar('‘$name’의 근무로 달력을 채웠어요');
+        AppUtils.showSnackBar(
+          data.ward?.me.isInRoster ?? false
+              ? '‘$name’의 근무로 달력을 채웠어요'
+              : '이름을 바꿨어요',
+        );
       case final RequestFail fail:
-        setState(
-          () => _problem = switch (fail.response?.statusCode) {
-            HttpStatus.notFound => '근무표에 ‘$name’ 이름이 없어요',
+        setState(() {
+          final isUnknown =
+              fail.response?.statusCode == HttpStatus.notFound && !_isMissing;
+          _problem = switch (fail.response?.statusCode) {
+            _ when isUnknown => '근무표에 ‘$name’ 이름이 없어요',
             HttpStatus.conflict =>
               '‘$name’${KoreanParticle.by(name)} 이미 들어온 사람이 있어요',
-            _ => WardWords.problem(fail, '이름을 찾지 못했어요. 잠시 뒤 다시 해 주세요'),
-          },
-        );
+            _ => WardWords.problem(fail, '이름을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요'),
+          };
+          _isMissing = isUnknown && _hasRosters;
+        });
     }
   }
 
@@ -73,18 +99,18 @@ class _WardNameSheetState extends State<WardNameSheet> {
     final name = _name.text.trim();
     final me = _keeper.ward?.me;
     return ConditionSheet(
-      title: '근무표에 적힌 내 이름',
-      note: '근무표에서 이 이름을 찾아 내 달력을 채워요',
-      applyLabel: '이 이름으로 찾기',
-      canApply:
-          name.isNotEmpty && !(name == me?.name && (me?.isInRoster ?? false)),
+      title: '병동에서 쓰는 내 이름',
+      note: _hasRosters ? '근무표와 같은 이름이면 자동으로 채움' : null,
+      applyLabel: _isMissing ? '그래도 바꾸기' : '저장',
+      canApply: name.isNotEmpty && name != me?.name,
       isBusy: _isBusy,
       onApply: () => unawaited(_save()),
       children: [
         WardNameField(_name, label: null),
         if (_problem case final problem?)
           Semantics(liveRegion: true, child: RecordNote(problem)),
-        const RecordNote('이름을 바꾸면 지금 이름으로 채운 근무는 달력에서 빠져요. 직접 고친 날은 그대로예요.'),
+        if (me?.isInRoster ?? false)
+          RecordNote('‘${me!.name}’ 이름으로 채운 근무는 달력에서 사라져요'),
         const SizedBox(height: 8),
       ],
     );

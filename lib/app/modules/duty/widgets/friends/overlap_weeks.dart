@@ -51,7 +51,7 @@ class OverlapWeeks extends StatelessWidget {
     };
     return RecordSection(
       title: '2주 겹쳐보기',
-      aside: '자는 시간과 출퇴근은 뺐어요',
+      aside: '수면 · 출퇴근 제외',
       padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
       children: [
         if (friends.length > 1) ...[
@@ -113,13 +113,13 @@ class OverlapWeeks extends StatelessWidget {
       },
     ),
     if (chosen.isEmpty)
-      const RecordNote('친구를 고르면 다 같이 비는 때를 찾아드려요')
+      const RecordNote('친구를 고르면 다 같이 비는 때 표시')
     else if (!together.knowsMine)
       const MyRosterFirst()
     else ...[
       RecordNote(
-        '종일은 다 같이 하루 쉬는 날, 시각은 같이 비기 시작하는 때예요.'
-        '${common.values.every((freedom) => freedom.isKnown) ? '' : ' ?는 근무를 아직 모르는 날이에요.'}',
+        '시각은 같이 비기 시작하는 때'
+        '${common.values.every((freedom) => freedom.isKnown) ? '' : ' · ?는 아직 모르는 날'}',
       ),
       const SizedBox(height: 12),
       _Soonest(together: together, friends: chosen, meetups: meetups),
@@ -208,7 +208,7 @@ class _Weeks extends StatelessWidget {
         switch (freedom.time) {
           final time? => '다 같이 ${FriendWords.free(time)}',
           _ when freedom.isKnown => '다 같이 비는 때 없음',
-          _ => '다 같이 비는지 아직 몰라요',
+          _ => '아직 모름',
         },
     ].join(', ');
   }
@@ -316,14 +316,12 @@ class _Soonest extends StatelessWidget {
         (day) => !together.on(day, ids).isKnown,
       );
       return TimeTogetherCard(
-        title: unsure.isEmpty
-            ? '2주 안에는 다 같이 비는 때가 없어요'
-            : '다 같이 비는 때를 아직 못 찾았어요',
+        title: unsure.isEmpty ? '2주 안에 다 같이 비는 때 없음' : '다 같이 비는 때 아직 없음',
         note: unsure.isEmpty
             ? friends.length > 1
-                  ? '친구를 줄이면 더 찾을 수 있어요'
+                  ? '친구를 줄여 보세요'
                   : null
-            : '근무를 모르는 날이 ${unsure.length}일 있어요',
+            : '근무를 모르는 날 ${unsure.length}일',
         isFound: false,
       );
     }

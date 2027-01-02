@@ -15,9 +15,9 @@ class JobFilterDistanceSection extends GetView<JobFilterViewController> {
     () => FilterSection(
       title: '현재 위치에서',
       note: controller.findsPlaceOnApply
-          ? '적용하면 현재 위치를 확인하고 가까운 순으로 보여드려요'
+          ? '현재 위치에서 가까운 순'
           : controller.isNearby
-          ? '근무지 주소가 확인된 공고만 보여요'
+          ? '근무지 주소가 확인된 공고만'
           : null,
       child: AppSegmentedControl<int?>(
         segments: [

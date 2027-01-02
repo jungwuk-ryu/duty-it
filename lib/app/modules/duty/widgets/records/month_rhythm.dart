@@ -5,7 +5,6 @@ import 'package:duty_it/app/core/duty/duty_month_summary.dart';
 import 'package:duty_it/app/core/duty/duty_month_words.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/record_views.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -60,7 +59,7 @@ class MonthRhythm extends StatelessWidget {
             today: today,
             picked: picked,
           ),
-          if (empty > 0) RecordNote('비어 있는 날이 $empty일 있어요. 채우면 더 정확해요', top: 8),
+          if (empty > 0) RecordNote('비어 있는 날 $empty일', top: 8),
           const RecordDivider(),
           _Comparison(
             average: average,
@@ -101,7 +100,7 @@ class MonthRhythm extends StatelessWidget {
           RecordLink(
             icon: Icons.receipt_long_outlined,
             title: '급여명세서 맞춰 보기',
-            note: '적힌 횟수를 넣으면 다른 곳을 찾아드려요',
+            note: '적힌 횟수와 비교',
             onTap: () => unawaited(PayslipSheet.show(context, month)),
           ),
         ],
@@ -130,16 +129,16 @@ class _Comparison extends StatelessWidget {
     if (average == null && previous == null) {
       return RecordLink(
         icon: Icons.photo_library_outlined,
-        title: '지난달까지 채우면 견줄 수 있어요',
-        note: '쓰던 달력을 캡처해서 한 번에 옮겨 와요',
+        title: '지난달 채우고 비교하기',
+        note: '쓰던 달력 캡처로 한 번에',
         onTap: () => unawaited(bringInDuties()),
       );
     }
     final words = switch ((comparesPrevious, average, previous)) {
-      (true, _, final previous?) => '세로선은 ${previous.previousMonth!.month}월이에요',
-      (true, _, null) => '지난달이 비어 있어요',
-      (false, final average?, _) => '세로선은 ${average.months}달 평균이에요',
-      (false, null, _) => '두 달을 채우면 평균과 견줄 수 있어요',
+      (true, _, final previous?) => '세로선은 ${previous.previousMonth!.month}월',
+      (true, _, null) => '지난달은 비어 있음',
+      (false, final average?, _) => '세로선은 ${average.months}달 평균',
+      (false, null, _) => '두 달을 채우면 평균과 비교',
     };
     final note = Text(
       words,
@@ -198,13 +197,9 @@ class _PickedDays extends StatelessWidget {
         liveRegion: true,
         child: Text.rich(
           picked == null
-              ? const TextSpan(text: '줄을 누르면 날짜가 보여요')
+              ? const TextSpan(text: '줄을 눌러 날짜 보기')
               : days.isEmpty
-              ? TextSpan(
-                  text:
-                      '${month.month}월에는 ${picked.label}'
-                      '${KoreanParticle.subject(picked.label)} 없어요',
-                )
+              ? TextSpan(text: '${month.month}월에는 ${picked.label} 없음')
               : TextSpan(
                   text: '${picked.label} ',
                   children: [

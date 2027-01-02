@@ -88,6 +88,7 @@ class _TimeFieldState extends State<TimeField> {
     return Semantics(
       label: '${widget.label}, 24시간제',
       child: TextField(
+        cursorOpacityAnimates: false,
         controller: _text,
         focusNode: _focus,
         autofocus: widget.autofocus,

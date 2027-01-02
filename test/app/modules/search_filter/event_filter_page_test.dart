@@ -144,7 +144,7 @@ void main() {
     await tap(tester, '1월');
     expect(findText('1월에 열리는 모든 행사'), findsOneWidget);
     expect(findText('행사 1개 보기'), findsOneWidget);
-    expect(findText('행사 날짜가 따로 없는 서포터즈·공모전 등은 빠져요'), findsOneWidget);
+    expect(findText('날짜가 없는 서포터즈 · 공모전 등은 제외'), findsOneWidget);
 
     await tap(tester, '3월');
     expect(findText('1월~3월에 열리는 모든 행사'), findsOneWidget);
@@ -153,7 +153,6 @@ void main() {
     await tap(tester, '세미나');
     await tap(tester, '웨비나');
     expect(findText('1월~3월에 열리는 세미나·웨비나 행사'), findsOneWidget);
-    expect(findText('세미나·웨비나 행사를 볼게요'), findsOneWidget);
     expect(findText('행사 2개 보기'), findsOneWidget);
     expect(canReset(tester), isTrue);
 
@@ -242,17 +241,14 @@ void main() {
     await tap(tester, '마감 제외');
     expect(findText('마감되지 않은 모든 행사'), findsOneWidget);
     expect(findText('행사 1개 보기'), findsOneWidget);
-    expect(
-      findText('모집이 끝난 행사는 빼고 보여드려요. 마감일을 알 수 없는 행사는 시작하기 전까지 나와요'),
-      findsOneWidget,
-    );
-    expect(findText('마감 제외를 고르면 종료된 행사도 함께 빠져요'), findsOneWidget);
+    expect(findText('모집이 끝난 행사 제외. 마감일을 알 수 없으면 시작 전까지 표시'), findsOneWidget);
+    expect(findText('마감 제외 중에는 종료된 행사도 제외'), findsOneWidget);
     expect(controller.draft.includeFinished, isFalse);
 
     // Asking for those that ended takes the ones that closed back in.
     await tap(tester, '보기');
     expect(controller.draft, const SearchFilter());
-    expect(findText('아직 끝나지 않은 행사 뒤에 이어서 보여드려요'), findsOneWidget);
+    expect(findText('진행 중인 행사 뒤에 표시'), findsOneWidget);
 
     await tap(tester, '안 보기');
     expect(findText('종료되지 않은 모든 행사'), findsOneWidget);
@@ -274,7 +270,7 @@ void main() {
     final controller = await open(tester);
     await tap(tester, '기간 지정');
     expect(find.byType(DateRangeFilterFields), findsNWidgets(2));
-    expect(findText('시작일과 종료일 중 하나만 골라도 돼요'), findsOneWidget);
+    expect(findText('시작일이나 종료일만 골라도 가능'), findsOneWidget);
     expect(findText('모든 행사'), findsOneWidget);
     expect(findText('행사 보기'), findsOneWidget);
     expect(canReset(tester), isTrue);
@@ -282,7 +278,7 @@ void main() {
     controller.recruitmentDateTo = DateTime(2027, 1, 3);
     await settle(tester);
     expect(findText('1월 3일까지 모집을 시작하는 모든 행사'), findsOneWidget);
-    expect(findText('이 기간에 하루라도 모집하는 행사를 보여드려요'), findsOneWidget);
+    expect(findText('이 기간에 하루라도 모집하는 행사'), findsOneWidget);
     expect(findText('행사 1개 보기'), findsOneWidget);
 
     controller.recruitmentDateFrom = DateTime(2027, 1, 3);

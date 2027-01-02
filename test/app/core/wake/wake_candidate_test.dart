@@ -37,9 +37,9 @@ SharedRoster _shown(String ids, {List<DutyType> types = const []}) =>
       to: dutyDate('2026-12-10'),
     );
 
-Ward _ward(List<WardMember> others) => Ward(
+Ward _ward(List<WardMember> others, [String name = '72병동']) => Ward(
   hospital: '가나대학교병원',
-  name: '72병동',
+  name: name,
   me: const WardMe(id: 1, name: '김가나'),
   members: [
     const WardMember(id: 1, name: '김가나'),
@@ -72,18 +72,22 @@ void main() {
         4: _shown('O D'),
         5: _shown('O E'),
       },
-      ward: _ward(const [
-        WardMember(id: 2, name: '이다라'),
-        WardMember(id: 3, name: '최나라'),
-      ]),
-      wardPeople: [_person(2, '이다라', 'O D'), _person(3, '최나라', 'N em')],
+      wards: [
+        (
+          _ward(const [
+            WardMember(id: 2, name: '이다라'),
+            WardMember(id: 3, name: '최나라'),
+          ]),
+          [_person(2, '이다라', 'O D'), _person(3, '최나라', 'N em')],
+        ),
+      ],
     );
     expect(_said(all), [
-      '이다라: 72병동 · 10일 같은 데이라 비슷한 시간에 일어나요',
-      '데이친구: 10일 같은 데이라 비슷한 시간에 일어나요',
-      '밤근무친구: 10일 07:00까지 나이트라 깨 있어요',
-      '최나라: 72병동 · 10일 07:00까지 나이트라 깨 있어요',
-      '쉬는친구: 10일 쉬는 날이에요',
+      '이다라: 72병동 · 10일 같은 데이, 비슷한 기상 시각',
+      '데이친구: 10일 같은 데이, 비슷한 기상 시각',
+      '밤근무친구: 10일 07:00까지 나이트 근무',
+      '최나라: 72병동 · 10일 07:00까지 나이트 근무',
+      '쉬는친구: 10일 쉬는 날',
       '모르는친구: null',
       '이브닝친구: null',
     ]);
@@ -100,10 +104,14 @@ void main() {
         alarm: _alarm,
         // This one shows friends nothing.
         friends: [_friend(7, '가람')],
-        ward: _ward(const [WardMember(id: 2, name: '이가람', friendId: 7)]),
-        wardPeople: [_person(2, '이가람', 'O D')],
+        wards: [
+          (
+            _ward(const [WardMember(id: 2, name: '이가람', friendId: 7)]),
+            [_person(2, '이가람', 'O D')],
+          ),
+        ],
       );
-      expect(_said(all), ['가람: 10일 같은 데이라 비슷한 시간에 일어나요']);
+      expect(_said(all), ['가람: 10일 같은 데이, 비슷한 기상 시각']);
       expect(all.single.person, const WakePerson(friendId: 7, memberId: 2));
     },
   );
@@ -145,8 +153,9 @@ void main() {
       },
       // Whoever did not come in is nobody to ask, nor a stand-in for a friend
       // whose duties are not known.
-      ward: _ward(const []),
-      wardPeople: [_person(null, '박○라', 'O D')],
+      wards: [
+        (_ward(const []), [_person(null, '박○라', 'O D')]),
+      ],
     );
     expect(_said(all), ['가: null', '나: null', '다: null']);
   });
@@ -159,9 +168,12 @@ void main() {
       groups: const [
         FriendGroup(id: 1, name: '입사 동기', friendIds: [2]),
       ],
-      ward: _ward(const [WardMember(id: 2, name: '이다라')]),
+      wards: [
+        (_ward(const [WardMember(id: 2, name: '이다라')]), const []),
+        (_ward(const [WardMember(id: 9, name: '박마바')], '중환자실'), const []),
+      ],
     );
-    expect(_said(all), ['가: null', '나: 입사 동기', '이다라: 72병동']);
+    expect(_said(all), ['가: null', '나: 입사 동기', '이다라: 72병동', '박마바: 중환자실']);
   });
 
   test('names the month where it is another one', () {
@@ -171,7 +183,7 @@ void main() {
       friends: [_friend(1, '가')],
       rosters: {1: _shown('O D')},
     );
-    expect(all.single.note, '12월 10일 같은 데이라 비슷한 시간에 일어나요');
+    expect(all.single.note, '12월 10일 같은 데이, 비슷한 기상 시각');
   });
 
   test('is about the next hard morning, or else the next early one', () {

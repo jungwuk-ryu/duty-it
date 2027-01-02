@@ -244,12 +244,26 @@ class WakeKeeper extends GetxService with WidgetsBindingObserver {
                     dayOn: true,
                     eveningOn: true,
                     nightOn: true,
+                    napOn: true,
+                    afterNightOn: true,
                     educationOn: true,
                   ),
                   day,
                   days: 1,
                 ),
               ));
+  }
+
+  /// Has turning [alarm] off take a mission, or no longer. Only what differs
+  /// from the rule for all days is kept, so that the rest follows the rule.
+  void toggleMission(WakeAlarm alarm) {
+    final uses = alarm.mission == null;
+    final usual = WakePlan.takesMission(
+      alarm.shift,
+      alarm.hard,
+      _store.wake.value.missionDays,
+    );
+    _store.setAlarmMission(alarm.day, uses == usual ? null : uses);
   }
 
   List<WakeCall> get _calls {

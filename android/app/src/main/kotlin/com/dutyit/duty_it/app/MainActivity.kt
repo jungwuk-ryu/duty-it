@@ -39,6 +39,7 @@ class MainActivity : FlutterActivity() {
         DeviceBridge(applicationContext).attach(messenger)
         CalendarBridge(applicationContext).attach(messenger)
         SafeBridge(applicationContext).attach(messenger)
+        FileBridge(applicationContext).attach(messenger)
         pictures.attach(messenger)
         lock.attach(messenger)
         contacts.attach(messenger)

@@ -38,6 +38,7 @@ class WakeAlarm {
     this.leavesAt,
     this.hard,
     this.mission,
+    this.backups = const [],
     this.isSkipped = false,
   });
 
@@ -59,6 +60,9 @@ class WakeAlarm {
   /// [WakeMission.mix]: that has been drawn already.
   final WakeMission? mission;
 
+  /// How many minutes later the phone rings again, should nobody turn it off.
+  final List<int> backups;
+
   /// Turned off just this once.
   final bool isSkipped;
 
@@ -70,9 +74,6 @@ class WakeAlarm {
 
   static String keyOf(DateTime day, WakeKind kind) =>
       '${AppUtils.formatIsoDate(day)}:${kind.code}';
-
-  /// How many minutes later the phone rings again, should nobody turn it off.
-  List<int> get backups => hard == null && mission == null ? [5] : [5, 12];
 
   /// `데이 기상`.
   String get label => switch (kind) {
@@ -93,6 +94,7 @@ class WakeAlarm {
       other.shift.type == shift.type &&
       other.hard == hard &&
       other.mission == mission &&
+      listEquals(other.backups, backups) &&
       other.isSkipped == isSkipped;
 
   @override
@@ -145,8 +147,9 @@ class WakePlan {
             leavesAt: leave,
             hard: hard,
             mission: kind == WakeKind.wake
-                ? _missionFor(shift, hard, settings, missions)
+                ? _missionFor(shift, hard, settings, missions, skips)
                 : null,
+            backups: settings.backups,
             isSkipped: isSkipped,
           ),
         );
@@ -154,7 +157,8 @@ class WakePlan {
 
       switch (shift.type.kind) {
         case DutyKind.night:
-          if (!roster.isNight(DutyRoster.dayAfter(shift.day, -1))) {
+          if (settings.ringsFromNap &&
+              !roster.isNight(DutyRoster.dayAfter(shift.day, -1))) {
             add(
               WakeKind.nap,
               timing.napBefore(shift)?.to,
@@ -162,7 +166,8 @@ class WakePlan {
             );
           }
           final sleep = timing.sleepAfter(shift, next: next);
-          if (sleep.from.isBefore(sleep.to) &&
+          if (settings.ringsAfterNight &&
+              sleep.from.isBefore(sleep.to) &&
               !_getsUpBy(sleep.to, shift, next, timing, settings)) {
             add(
               WakeKind.afterNight,
@@ -240,7 +245,7 @@ class WakePlan {
     DutyTiming timing,
     WakeSettings settings,
   ) {
-    if (settings.nightOn &&
+    if (settings.ringsAfterNight &&
         roster.isNight(DutyRoster.dayAfter(shift.day, -1))) {
       return null;
     }
@@ -267,17 +272,27 @@ class WakePlan {
     return up != null && up.isAfter(night.end) && !up.isAfter(time);
   }
 
+  /// Whether getting up for [shift] takes a mission as long as nobody says
+  /// otherwise for that very day.
+  static bool takesMission(
+    DutyShift shift,
+    HardMorning? hard,
+    MissionDays days,
+  ) => switch (days) {
+    MissionDays.hard => hard != null,
+    MissionDays.early => HardMorning.isEarly(shift),
+    MissionDays.never => false,
+  };
+
   static WakeMission? _missionFor(
     DutyShift shift,
     HardMorning? hard,
     WakeSettings settings,
     List<WakeMission> missions,
+    WakeDay day,
   ) {
-    final isDue = switch (settings.missionDays) {
-      MissionDays.hard => hard != null,
-      MissionDays.early => HardMorning.isEarly(shift),
-      MissionDays.never => false,
-    };
+    final isDue =
+        day.usesMission ?? takesMission(shift, hard, settings.missionDays);
     if (!isDue || missions.isEmpty) return null;
     if (settings.mission == WakeMission.mix) {
       // Told by the date, so that it is the same one however often the alarms

@@ -45,6 +45,7 @@ class _WonFieldState extends State<WonField> {
   Widget build(BuildContext context) => Semantics(
     label: widget.label,
     child: TextField(
+      cursorOpacityAnimates: false,
       controller: _text,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,

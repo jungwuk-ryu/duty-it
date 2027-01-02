@@ -121,6 +121,17 @@
                 android:resource="@xml/widget_duty_month" />
         </receiver>
         <receiver
+            android:name=".widgets.DuitDDayWidget"
+            android:exported="false"
+            android:label="@string/widget_d_day">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_d_day" />
+        </receiver>
+        <receiver
             android:name=".widgets.DuitTogetherWidget"
             android:exported="false"
             android:label="@string/widget_together">

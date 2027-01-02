@@ -60,7 +60,6 @@ class DaysOffTogether extends StatelessWidget {
         RecordLink(
           icon: Icons.person_add_alt_rounded,
           title: '친구 추가',
-          note: '같이 쉬는 날이 여기에 모여요',
           onTap: () => unawaited(AddFriendSheet.show(context)),
         ),
       ]);
@@ -73,7 +72,6 @@ class DaysOffTogether extends StatelessWidget {
         RecordLink(
           icon: Icons.calendar_month_rounded,
           title: '내 근무표 넣기',
-          note: '친구와 같이 쉬는 날을 찾아드려요',
           onTap: () => unawaited(bringInDuties()),
         ),
       ]);
@@ -111,14 +109,13 @@ class DaysOffTogether extends StatelessWidget {
       ),
     );
     final note = switch ((more, part)) {
-      _ when !isAnyKnown => '아직 보이는 친구 근무가 없어요.',
-      (_, 0) when shown.isEmpty => '2주 안에 종일 같이 쉬는 날이 아직 없어요.',
-      _ when shown.isEmpty =>
-        '2주 안에 종일 같이 쉬는 날이 아직 없어요. 몇 시간 볼 수 있는 날은 $part일 있어요.',
+      _ when !isAnyKnown => '아직 보이는 친구 근무 없음',
+      (_, 0) when shown.isEmpty => '2주 안에 종일 같이 쉬는 날 없음',
+      _ when shown.isEmpty => '2주 안에 종일 같이 쉬는 날 없음 · 몇 시간 가능한 날 $part일',
       (0, 0) => null,
-      (0, _) => '이 밖에 몇 시간 볼 수 있는 날이 $part일 더 있어요.',
-      (_, 0) => '이 밖에 종일 같이 쉬는 날이 $more일 더 있어요.',
-      _ => '이 밖에 종일 $more일, 몇 시간 $part일 더 볼 수 있어요.',
+      (0, _) => '몇 시간 가능한 날 $part일 더',
+      (_, 0) => '종일 같이 쉬는 날 $more일 더',
+      _ => '종일 $more일 · 몇 시간 $part일 더',
     };
     return [
       for (final (index, meeting) in shown.indexed) ...[

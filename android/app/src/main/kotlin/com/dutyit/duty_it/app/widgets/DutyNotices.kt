@@ -60,7 +60,7 @@ internal class DutyNotices(context: Context) : WidgetDrawing(context) {
         }
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "근무 고정", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "다음 근무를 알림창에 계속 보여드려요"
+                description = "다음 근무를 알림창에 계속 표시"
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 // It is always there: nothing new to come and see.
                 setShowBadge(false)

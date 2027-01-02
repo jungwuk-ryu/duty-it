@@ -141,8 +141,7 @@ class _VolunteerOrganizationViewState extends State<VolunteerOrganizationView>
                   const SliverToBoxAdapter(
                     child: EmptyStateMessage(
                       icon: Icons.volunteer_activism_outlined,
-                      title: '지금 모집 중인 봉사가 없어요',
-                      message: '새 봉사가 올라오면 이곳에 보여 드릴게요.',
+                      title: '모집 중인 봉사 없음',
                       padding: EdgeInsets.fromLTRB(24, 20, 24, 12),
                     ),
                   )
@@ -242,8 +241,8 @@ class _Alert extends StatelessWidget {
               child: Text(
                 AppUtils.keepWords(
                   on
-                      ? '새 봉사가 올라오면 알려드려요. 밤 9시부터 아침 8시 사이에 올라온 봉사는 아침에 모아서 보내요.'
-                      : '알림을 켜면 이 기관에 새 봉사가 올라올 때 바로 알려드려요.',
+                      ? '새 봉사 알림 켜짐. 밤 9시~아침 8시 봉사는 아침에 모아서'
+                      : '새 봉사가 올라오면 바로 알림',
                 ),
                 key: ValueKey(on),
                 style: TextStyle(

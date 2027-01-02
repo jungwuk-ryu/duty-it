@@ -247,9 +247,9 @@ private struct DuitScheduleRectangular: View {
       } else {
         Text("내 일정").font(.headline).widgetAccentable()
         switch face {
-        case .sealed: Text("잠금을 풀면 보여요").font(.subheadline)
-        case .unopened: Text("앱을 한 번 열면 보여요").font(.subheadline)
-        default: Text("다가오는 날짜가 없어요").font(.subheadline)
+        case .sealed: Text("잠금을 풀면 표시").font(.subheadline)
+        case .unopened: Text("앱을 한 번 열면 표시").font(.subheadline)
+        default: Text("다가오는 날짜 없음").font(.subheadline)
         }
       }
     }
@@ -303,7 +303,7 @@ struct DuitScheduleWidget: Widget {
       DuitScheduleView(entry: $0)
     }
     .configurationDisplayName("내 일정")
-    .description("북마크한 행사와 공고가 며칠 남았는지 보여요.")
+    .description("북마크한 행사와 공고의 남은 날")
     .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
     .contentMarginsDisabled()
     .duitKeptOnHomeScreen([.systemSmall, .systemMedium])

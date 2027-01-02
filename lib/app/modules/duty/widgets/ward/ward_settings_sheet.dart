@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/duty/widgets/ward/ward_pill.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_visibility_field.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -22,10 +23,15 @@ import 'package:get/get.dart';
 /// What the ward sees of me and tells me, and, for whoever looks after it, who
 /// may come in and upload rosters. A change holds at once.
 class WardSettingsSheet extends StatelessWidget {
-  const WardSettingsSheet({super.key});
+  const WardSettingsSheet(this.keeper, {super.key});
 
-  static Future<void> show(BuildContext context) =>
-      ConditionSheet.show(context, (_) => const WardSettingsSheet());
+  /// For the ward that is looked at.
+  static Future<void> show(BuildContext context) {
+    final keeper = Get.find<FriendService>().ward;
+    return ConditionSheet.show(context, (_) => WardSettingsSheet(keeper));
+  }
+
+  final WardKeeper keeper;
 
   static Future<void> _save(Future<RequestResult<MyWard>> saving) async {
     if (await saving is RequestFail) {
@@ -34,17 +40,16 @@ class WardSettingsSheet extends StatelessWidget {
   }
 
   Future<void> _leave(BuildContext context) async {
-    final isOut = await WardLeaveSheet.show(context);
+    final isOut = await WardLeaveSheet.show(context, of: keeper);
     if (isOut && context.mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final keeper = Get.find<FriendService>().ward;
     final ward = keeper.ward;
     if (ward == null) {
       return const ConditionSheet(
-        title: '지금은 병동에 들어가 있지 않아요',
+        title: '들어가 있는 병동 없음',
         children: [SizedBox(height: 12)],
       );
     }
@@ -60,10 +65,7 @@ class WardSettingsSheet extends StatelessWidget {
       title: '${ward.name} 설정',
       note: [
         ward.hospital,
-        if (me.isOwner)
-          '내가 맡고 있어요'
-        else if (owner != null)
-          '${owner.name}님이 맡고 있어요',
+        if (me.isOwner) '내가 담당' else if (owner != null) '담당 ${owner.name}님',
       ].join(' · '),
       footer: Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -80,7 +82,7 @@ class WardSettingsSheet extends StatelessWidget {
             DutyCardButton(
               icon: Icons.person_add_alt_1_rounded,
               label: '초대하기',
-              onTap: () => unawaited(WardInviteSheet.show(context)),
+              onTap: () => unawaited(WardInviteSheet.show(context, of: keeper)),
             ),
           ],
         ),
@@ -98,7 +100,6 @@ class WardSettingsSheet extends StatelessWidget {
               SettingsToggleTile(
                 icon: Icons.notifications_none_rounded,
                 title: '새 근무표 알림',
-                subtitle: '근무표가 올라오면 바로 알려줘요',
                 checked: me.hearsOfRosters,
                 onToggle: () => _save(
                   keeper.saveMembership(hearsOfRosters: !me.hearsOfRosters),
@@ -107,24 +108,18 @@ class WardSettingsSheet extends StatelessWidget {
               divider,
               SettingsTile(
                 icon: Icons.badge_outlined,
-                title: '근무표에 적힌 내 이름',
-                subtitle: ward.months.isEmpty
-                    ? '${me.name} · 근무표가 올라오면 찾아요'
-                    : me.isInRoster
+                title: '내 이름',
+                subtitle: ward.months.isEmpty || me.isInRoster
                     ? me.name
-                    : '${me.name} · 근무표에 없어요',
-                // There is nothing yet to look another name up in.
-                trailing: ward.months.isEmpty ? null : const SettingsChevron(),
-                onTap: ward.months.isEmpty
-                    ? null
-                    : () => unawaited(WardNameSheet.show(context)),
+                    : '${me.name} · 근무표에 없음',
+                trailing: const SettingsChevron(),
+                onTap: () => unawaited(WardNameSheet.show(context, of: keeper)),
               ),
               if (me.isOwner) ...[
                 divider,
                 SettingsToggleTile(
                   icon: Icons.how_to_reg_outlined,
                   title: '들어올 때 내가 확인하기',
-                  subtitle: '모르는 사람은 들어오지 못해요',
                   checked: ward.asksFirst,
                   onToggle: () =>
                       _save(keeper.saveRules(asksFirst: !ward.asksFirst)),
@@ -133,13 +128,21 @@ class WardSettingsSheet extends StatelessWidget {
                 SettingsToggleTile(
                   icon: Icons.photo_camera_outlined,
                   title: '누구나 근무표 올리기',
-                  subtitle: ward.isOpenToUploads
-                      ? '끄면 나와 맡긴 사람만 올려요'
-                      : '지금은 나와 맡긴 사람만 올려요',
+                  subtitle: ward.isOpenToUploads ? null : '나와 맡긴 사람만',
                   checked: ward.isOpenToUploads,
                   onToggle: () => _save(
                     keeper.saveRules(isOpenToUploads: !ward.isOpenToUploads),
                   ),
+                ),
+                divider,
+                SettingsTile(
+                  icon: Icons.swap_horiz_rounded,
+                  title: '병동 담당 넘기기',
+                  subtitle: ward.members.length > 1 ? null : '함께 보는 사람이 생긴 뒤에',
+                  enabled: ward.members.length > 1,
+                  trailing: const SettingsChevron(),
+                  onTap: () =>
+                      unawaited(WardLeaveSheet.handOver(context, of: keeper)),
                 ),
               ],
             ],
@@ -151,17 +154,23 @@ class WardSettingsSheet extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            WardPill(me.name, isMe: true),
+            WardPill(
+              me.name,
+              isMe: true,
+              hint: '이름 고치기',
+              onTap: () => unawaited(WardNameSheet.show(context, of: keeper)),
+            ),
             for (final member in ward.others)
               WardPill(
                 member.name,
-                onTap: () =>
-                    unawaited(WardMemberSheet.show(context, member.id)),
+                onTap: () => unawaited(
+                  WardMemberSheet.show(context, member.id, of: keeper),
+                ),
               ),
           ],
         ),
         if (me.isOwner && ward.members.length > 1)
-          const RecordNote('퇴사하거나 부서를 옮긴 사람은 이름을 눌러 내보내요.'),
+          const RecordNote('내보내려면 이름 누르기'),
         const SizedBox(height: 4),
       ],
     );

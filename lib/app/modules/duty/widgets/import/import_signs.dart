@@ -67,7 +67,7 @@ class _ImportSignsState<T extends SeenSign> extends State<ImportSigns<T>> {
             ),
           ),
           Text(
-            '다르면 눌러서 바꿔요',
+            '다르면 눌러서 수정',
             style: TextStyle(
               color: colors.secondaryText,
               fontSize: 14,
@@ -126,7 +126,7 @@ class _ImportSignsState<T extends SeenSign> extends State<ImportSigns<T>> {
                           Text(
                             [
                               '${sign.count}칸',
-                              if (sign.isRemembered) '기억하고 있었어요',
+                              if (sign.isRemembered) '기억해 둔 것',
                             ].join(' · '),
                             style: TextStyle(
                               color: colors.secondaryText,
@@ -161,7 +161,7 @@ class _ImportSignsState<T extends SeenSign> extends State<ImportSigns<T>> {
                     selected: sign.typeId,
                     onSelected: (typeId) =>
                         widget.onAnswer(sign, SignAnswer.of(typeId)),
-                    noneLabel: '근무가 아니에요',
+                    noneLabel: '근무 아님',
                     isNone: sign.answer == const SignAnswer.none(),
                     word: sign.word,
                     isNamed: true,

@@ -27,6 +27,7 @@ internal class WidgetBridge(private val context: Context) : MethodChannel.Method
             "medium" to provider(DuitDutyWeeksWidget::class.java),
             "large" to provider(DuitDutyMonthWidget::class.java),
         ),
+        "d_day" to mapOf("small" to provider(DuitDDayWidget::class.java)),
         "together" to mapOf("small" to provider(DuitTogetherWidget::class.java)),
         "schedule" to mapOf("small" to provider(DuitScheduleWidget::class.java)),
         "new_jobs" to mapOf("small" to provider(DuitNewJobsWidget::class.java)),

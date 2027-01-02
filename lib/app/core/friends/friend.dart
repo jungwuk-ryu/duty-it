@@ -634,9 +634,9 @@ class BlockedPerson {
 }
 
 enum ReportReason {
-  profile('OFFENSIVE_PROFILE', '불쾌한 이름이에요'),
-  harassment('HARASSMENT', '괴롭히는 말을 보내요'),
-  impersonation('IMPERSONATION', '다른 사람인 척해요');
+  profile('OFFENSIVE_PROFILE', '불쾌한 이름'),
+  harassment('HARASSMENT', '괴롭히는 말'),
+  impersonation('IMPERSONATION', '다른 사람 사칭');
 
   const ReportReason(this.code, this.label);
 

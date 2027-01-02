@@ -32,7 +32,7 @@ class SharingSheet extends StatelessWidget {
 
   static const _notes = {
     SharePart.duty: '데이, 이브닝, 나이트와 시각',
-    SharePart.daysOff: '오프와 휴가. 종류는 안 보여요',
+    SharePart.daysOff: '오프와 휴가. 종류는 비공개',
     SharePart.sleep: '나이트 뒤 자는 때',
     SharePart.status: '근무 중, 쉬는 중만',
   };
@@ -60,7 +60,7 @@ class SharingSheet extends StatelessWidget {
           _ when only != null => '${only.name}님에게 보이는 것',
           _ => '${friends.length}명에게 보이는 것',
         },
-        note: '바꾸면 바로 적용돼요. 알림은 가지 않아요',
+        note: '바로 적용 · 알림 없음',
         children: [
           SettingsCard(
             child: Column(
@@ -111,7 +111,7 @@ class SharingSheet extends StatelessWidget {
   static String _howItLooks(Friend friend) {
     final shares = friend.shares;
     final name = '${friend.name}님';
-    if (shares.parts.isEmpty) return '$name은 내 근무를 볼 수 없어요.';
+    if (shares.parts.isEmpty) return '$name에게 근무 비공개';
     final today = AppUtils.calendarDay(
       Get.find<DutySpaceController>().readNow(),
     );
@@ -119,10 +119,10 @@ class SharingSheet extends StatelessWidget {
     final type = Get.find<DutyStore>().roster.value.typeOn(day);
     return [
       shares.hidesRoster
-          ? '$name은 근무표를 볼 수 없어요.'
+          ? '$name에게 근무표 비공개'
           : '$name 화면에서 내일(${day.day}일)은 ${_seenAs(type, shares)} 보여요.',
-      if (shares.shows(SharePart.status)) '지금 근무 중인지, 쉬는 중인지도 알 수 있어요.',
-      if (shares.shows(SharePart.sleep)) '나이트 뒤 자는 시간도 알 수 있어요.',
+      if (shares.shows(SharePart.status)) '지금 근무 중인지도 공개',
+      if (shares.shows(SharePart.sleep)) '나이트 뒤 자는 시간도 공개',
     ].join(' ');
   }
 
@@ -164,7 +164,7 @@ class _PartTile extends StatelessWidget {
     return SettingsToggleTile(
       icon: icon,
       title: title,
-      subtitle: isMixed ? '지금은 $seeing명만 볼 수 있어요' : note,
+      subtitle: isMixed ? '지금은 $seeing명에게만 공개' : note,
       checked: seeing == friends.length && seeing > 0,
       onToggle: () async {
         final result = await Get.find<FriendService>().setSharing(

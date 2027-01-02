@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DecorTray), findsOneWidget);
     expect(inTray(find.text('12월 10일 (목)')), findsOneWidget);
-    expect(inTray(find.text('콩이 · 끌어서 옮겨요')), findsOneWidget);
+    expect(inTray(find.text('콩이 · 끌어서 옮기기')), findsOneWidget);
     await tap(tester, inTray(find.text('완료')));
     expect(find.byType(DecorTray), findsNothing);
     expect(duty.decor.isOn.value, isFalse);
@@ -364,7 +364,7 @@ void main() {
     await pump(tester);
     duty.decor.start(tool: DecorTool.dDay, day: day(10));
     await tester.pumpAndSettle();
-    expect(findText('달력에서 날을 누르거나 위에서 골라요'), findsOneWidget);
+    expect(findText('달력에서 누르거나 위에서 고르기'), findsOneWidget);
     // A trip is offered for the day it begins, not for each of its days.
     expect(inTray(find.textContaining('강릉 여행')), findsOneWidget);
     expect(inTray(find.text('치과 12/20')), findsOneWidget);

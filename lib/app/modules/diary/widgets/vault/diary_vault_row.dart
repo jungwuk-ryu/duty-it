@@ -41,32 +41,32 @@ class DiaryVaultRow extends StatelessWidget {
     final (:title, :text, :label, :spoken, :onTap) = switch (status) {
       DiaryVaultStatus.closed => (
         title: switch (unseen) {
-          _ when isApart => unseen == 0 ? '일지도 이어서 쓰기' : '잠긴 일지 $unseen장이 있어요',
-          0 => '비밀번호를 넣으면 이어져요',
-          1 => '비밀번호를 넣으면 열려요',
-          _ => '비밀번호 하나로 모두 열려요',
+          _ when isApart => unseen == 0 ? '일지도 이어서 쓰기' : '잠긴 일지 $unseen장',
+          0 => '비밀번호를 넣으면 연결',
+          1 => '비밀번호 필요',
+          _ => '비밀번호 하나로 모두',
         },
-        text: isApart ? '비밀번호를 넣으면 여기서도 이어져요' : '정해 둔 비밀번호 그대로예요',
+        text: isApart ? '비밀번호를 넣으면 연결' : '정해 둔 비밀번호 그대로',
         label: unseen == 0 ? '넣기' : '열기',
         spoken: '일지 비밀번호 넣기',
         onTap: () => _begin(context),
       ),
       DiaryVaultStatus.open => (
-        title: isApart ? '일지는 잠가서 보관해요' : '다른 기기에서도 보여요',
+        title: isApart ? '잠가서 보관' : '다른 기기에서도 보기',
         text: vault.isWaiting
-            ? '연결되면 잠가서 보내요'
+            ? '연결되면 잠가서 전송'
             : count == 0
-            ? '일지를 쓰면 잠가서 보관해요'
+            ? '쓰는 대로 잠가서 보관'
             : isApart
-            ? '$count장 · 서버에는 잠긴 글자만 있어요'
-            : '일지 $count장을 잠가서 보관하고 있어요',
+            ? '$count장 · 서버에는 잠긴 글자만'
+            : '일지 $count장 잠가서 보관 중',
         label: '설정',
         spoken: '다른 기기에서 보기 설정',
         onTap: () => unawaited(_set(context)),
       ),
       _ => (
         title: isApart ? '일지도 다른 기기에서 보기' : '다른 기기에서도 보기',
-        text: '비밀번호로 잠가서 듀잇도 못 읽어요',
+        text: '비밀번호로 잠가 듀잇도 못 읽음',
         label: '켜기',
         spoken: '다른 기기에서도 보기 켜기',
         onTap: () => _begin(context),

@@ -137,18 +137,18 @@ class PayRecords extends StatelessWidget {
           if (shown && !isYear)
             _PayLines(pay: pays.single, wage: wage)
           else if (shown)
-            const RecordNote('연장 근무를 뺀 예상 금액이에요. 달마다 자세히 볼 수 있어요'),
+            const RecordNote('연장 근무를 뺀 예상 금액'),
           const RecordDivider(),
           RecordBasis(
             text: !hasWage
-                ? '통상시급을 넣으면 수당을 계산해요'
+                ? '통상시급을 넣으면 수당 계산'
                 : shown
                 ? '통상시급 ${DutyWords.grouped(wage.perHour!)}원'
-                : '수당은 통상시급으로 계산해요',
+                : '통상시급 기준',
             note: !hasWage
-                ? '이 기기에만 저장돼요'
+                ? '이 기기에만 저장'
                 : !shown
-                ? '금액을 보면 기준도 보여요'
+                ? '금액을 켜면 기준 표시'
                 : wage.hourlyWon != null
                 ? '직접 넣은 시급'
                 : '월 ${DutyWords.grouped(wage.monthlyWon!)}원 ÷ '
@@ -208,11 +208,10 @@ class _PayLines extends StatelessWidget {
               ),
             ),
           ),
-        if (lines.isEmpty) const RecordNote('이 달에는 야간과 휴일 근무가 없어요', top: 0),
+        if (lines.isEmpty) const RecordNote('이 달에는 야간 · 휴일 근무 없음', top: 0),
         if (overtime > 0)
           RecordNote(
-            '기록한 초과 근무 ${DutyWords.length(pay.overtimeMinutes)}이 인정되면 '
-            '${DutyWords.grouped(overtime)}원이 더해져요',
+            '초과 근무 ${DutyWords.length(pay.overtimeMinutes)} 인정 시 ${DutyWords.grouped(overtime)}원 추가',
             top: 6,
           ),
       ],

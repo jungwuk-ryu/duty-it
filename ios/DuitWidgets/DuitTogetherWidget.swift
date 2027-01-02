@@ -231,7 +231,7 @@ struct DuitTogetherWidget: Widget {
       DuitTogetherView(entry: $0)
     }
     .configurationDisplayName("같이 쉬는 날")
-    .description("친구와 다음에 언제 같이 쉬는지 봐요.")
+    .description("친구와 다음에 같이 쉬는 날")
     .supportedFamilies([.systemSmall, .accessoryCircular])
     .contentMarginsDisabled()
     .duitKeptOnHomeScreen([.systemSmall])

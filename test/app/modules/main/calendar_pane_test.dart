@@ -46,6 +46,7 @@ void main() {
     DecorTool? tool = DecorTool.item,
     int on = 4,
     bool isRoute = false,
+    bool moves = false,
   }) async {
     final duty = await openDecorated(role: role);
     duty.calendar
@@ -63,6 +64,7 @@ void main() {
       isRoute ? const SizedBox() : const MainView(),
       size: size,
       textScale: textScale,
+      moves: moves,
     );
     if (isRoute) {
       // As in the app, with nothing around it that knows the keyboard.
@@ -261,6 +263,45 @@ void main() {
     expect(duty.decor.decor.tapes[day(8)], isNull);
   });
 
+  for (final size in [const Size(390, 844), _landscape]) {
+    testWidgets('the calendars change places under the settings with a day to '
+        'count to, ${size.width} wide', (tester) async {
+      final duty = await pump(
+        tester,
+        size: size,
+        tool: null,
+        isRoute: true,
+        moves: true,
+      );
+      for (final role in [
+        DutyRole.student,
+        DutyRole.nurse,
+        DutyRole.waiting,
+        DutyRole.nurse,
+      ]) {
+        Get.key.currentState!
+            .push(MaterialPageRoute<void>(builder: (_) => const Scaffold()))
+            .ignore();
+        await tester.pumpAndSettle();
+        duty.store.saveSettings(DutySpaceSettings(role: role));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$role');
+        // Both are there while one fades into the other.
+        Get.key.currentState!.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull, reason: '$role');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$role');
+        expect(
+          find.byType(role == DutyRole.nurse ? DutyCalendarView : CalendarView),
+          findsOneWidget,
+        );
+        expect(find.byType(DDayCard), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('the days counted down to are to be seen among them', (
     tester,
   ) async {
@@ -277,12 +318,7 @@ void main() {
   });
 
   testWidgets('make room for the keyboard', (tester) async {
-    final duty = await pump(
-      tester,
-      tool: DecorTool.tape,
-      on: 22,
-      isRoute: true,
-    );
+    await pump(tester, tool: DecorTool.tape, on: 22, isRoute: true);
     final weeks = tester.getSize(find.byType(DutyMonthGrid).first);
     expect(find.text('속지'), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding(bottom: 400);
@@ -292,7 +328,7 @@ void main() {
     expect(find.text('속지'), findsNothing);
     // The calendar is no lower, and has gone up for what is worked on.
     expect(tester.getSize(find.byType(DutyMonthGrid).first), weeks);
-    final frame = tester.getRect(find.byKey(duty.decor.frameKey));
+    final frame = tester.getRect(find.byKey(const ValueKey('spot')));
     expect(frame.bottom, lessThan(420));
     expect(frame.top, greaterThan(60));
     expect(tester.takeException(), isNull);

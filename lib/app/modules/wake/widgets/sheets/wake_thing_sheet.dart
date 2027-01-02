@@ -33,6 +33,30 @@ class _WakeThingSheetState extends State<WakeThingSheet> with SensesPhone {
   String? _seen;
   bool _isMissing = false;
 
+  /// Nothing was read for a while.
+  bool _isHard = false;
+  Timer? _patience;
+
+  void _wait() {
+    _patience?.cancel();
+    _patience = Timer(
+      const Duration(seconds: 10),
+      () => setState(() => _isHard = true),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _wait();
+  }
+
+  @override
+  void dispose() {
+    _patience?.cancel();
+    super.dispose();
+  }
+
   @override
   WakePhone get phone => _keeper.watch.phone;
 
@@ -46,7 +70,11 @@ class _WakeThingSheetState extends State<WakeThingSheet> with SensesPhone {
   void onValue(Object value) {
     if (_seen != null || value is! String) return;
     HapticFeedback.mediumImpact();
-    setState(() => _seen = value);
+    _patience?.cancel();
+    setState(() {
+      _seen = value;
+      _isHard = false;
+    });
   }
 
   void _save() {
@@ -76,7 +104,10 @@ class _WakeThingSheetState extends State<WakeThingSheet> with SensesPhone {
               padding: const EdgeInsets.only(bottom: 12),
               child: TwoButtons(
                 quiet: '다시 찍기',
-                onQuiet: () => setState(() => _seen = null),
+                onQuiet: () {
+                  setState(() => _seen = null);
+                  _wait();
+                },
                 main: '등록하기',
                 onMain: _save,
               ),
@@ -94,6 +125,11 @@ class _WakeThingSheetState extends State<WakeThingSheet> with SensesPhone {
             view: WakePhone.cameraView,
             isOpen: isSensing,
             isFound: isSeen,
+          ),
+        if (_isHard && !_isMissing)
+          Semantics(
+            liveRegion: true,
+            child: const RecordNote('안 읽히면 평평하고 큰 바코드로'),
           ),
         const SizedBox(height: 12),
       ],

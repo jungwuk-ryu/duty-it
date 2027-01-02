@@ -101,11 +101,8 @@ class _FriendSheetState extends State<FriendSheet> {
             together: together,
             emptyOf: (month) => TimeTogetherCard(
               title: friend.sharesWithMe.hidesRoster
-                  ? '근무를 보여 주지 않는 친구예요'
-                  : '${month.month}월 근무표가 아직 없어요',
-              note: friend.sharesWithMe.hidesRoster
-                  ? null
-                  : '친구가 근무표를 넣으면 여기에 나와요',
+                  ? '근무 비공개'
+                  : '${month.month}월 근무표 없음',
               isFound: false,
             ),
             actionOn: (day) => (
@@ -121,7 +118,7 @@ class _FriendSheetState extends State<FriendSheet> {
                   SettingsToggleTile(
                     icon: Icons.layers_outlined,
                     title: '내 달력에 겹쳐보기',
-                    subtitle: '내 근무 아래에 나란히 보여요',
+                    subtitle: '내 근무 아래에 나란히',
                     checked: _service.beside?.id == friend.id,
                     onToggle: () async => _service.layBeside(
                       _service.beside?.id == friend.id ? null : friend.id,
@@ -137,7 +134,7 @@ class _FriendSheetState extends State<FriendSheet> {
                 SettingsTile(
                   icon: Icons.group_outlined,
                   title: '그룹',
-                  subtitle: groups.isEmpty ? '아직 넣지 않았어요' : groups.join(', '),
+                  subtitle: groups.isEmpty ? '아직 없음' : groups.join(', '),
                   trailing: const SettingsChevron(),
                   onTap: () =>
                       unawaited(GroupPickSheet.show(context, [friend.id])),
@@ -194,10 +191,10 @@ class _Now extends StatelessWidget {
     // Why nothing is known is worth more than that nothing is.
     final (title, note) = now.state == PersonState.unknown
         ? friend.sharesWithMe.hidesRoster
-              ? ('지금 상태를 몰라요', '근무를 보여 주지 않는 친구예요')
+              ? ('지금 상태 모름', '근무 비공개')
               : friend.sharesWithMe.shows(SharePart.duty)
               ? (now.title, now.note)
-              : ('지금 상태를 몰라요', '쉬는 날만 보여 주는 친구예요')
+              : ('지금 상태 모름', '쉬는 날만 공개')
         : (now.title, now.note);
     return Semantics(
       container: true,

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -10,6 +11,9 @@ import 'package:flutter/widgets.dart';
 ///
 /// A card keeps its column while it or another one grows. The columns are
 /// filled anew when a card comes or goes, and for another [key].
+///
+/// On a page that is divided by a fold they stand on both sides of that, where
+/// each is wide enough: [besideFold].
 class CardColumns extends StatelessWidget {
   const CardColumns({
     super.key,
@@ -30,15 +34,29 @@ class CardColumns extends StatelessWidget {
   final double leftShare;
   final List<Widget> children;
 
+  static double _textScaleOf(BuildContext context) =>
+      math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
+
+  /// The columns of a page with a fold in it. Without them everything keeps to
+  /// one side of the fold.
+  static ({double left, double right})? besideFold(BuildContext context) =>
+      switch (DuoLayoutData.of(context).besideFold) {
+        final sides?
+            when math.min(sides.left, sides.right) >=
+                320 * _textScaleOf(context) =>
+          sides,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     explicitChildNodes: true,
     child: _Columns(
       shared: shared,
-      least:
-          least * math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14),
+      least: least * _textScaleOf(context),
       leftShare: leftShare,
+      fold: besideFold(context),
       children: [
         // Read out one card after the other rather than line by line across
         // the two columns.
@@ -63,25 +81,29 @@ class _Columns extends MultiChildRenderObjectWidget {
     required this.shared,
     required this.least,
     required this.leftShare,
+    required this.fold,
     required super.children,
   });
 
   final double shared;
   final double least;
   final double leftShare;
+  final ({double left, double right})? fold;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderCardColumns()
     ..shared = shared
     ..least = least
-    ..leftShare = leftShare;
+    ..leftShare = leftShare
+    ..fold = fold;
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
       (renderObject as _RenderCardColumns)
         ..shared = shared
         ..least = least
-        ..leftShare = leftShare;
+        ..leftShare = leftShare
+        ..fold = fold;
 }
 
 enum _Side { left, right, whole }
@@ -115,6 +137,13 @@ class _RenderCardColumns extends RenderBox
     _startOver();
   }
 
+  ({double left, double right})? _fold;
+  set fold(({double left, double right})? value) {
+    if (_fold == value) return;
+    _fold = value;
+    _startOver();
+  }
+
   void _startOver() {
     _filledFor = null;
     markNeedsLayout();
@@ -132,6 +161,9 @@ class _RenderCardColumns extends RenderBox
 
   double _widthOf(_Side side) {
     final width = constraints.maxWidth;
+    if (_fold case (:final left, :final right)) {
+      return side == _Side.right ? right : left;
+    }
     final left = (width + _shared) * _leftShare;
     return switch (side) {
       _Side.left => left,
@@ -162,6 +194,7 @@ class _RenderCardColumns extends RenderBox
 
   void _fill(List<RenderBox> children) {
     final hasTwo =
+        _fold != null ||
         math.min(_widthOf(_Side.left), _widthOf(_Side.right)) >= _least;
     var left = 0.0;
     var right = 0.0;

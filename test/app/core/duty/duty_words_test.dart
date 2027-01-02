@@ -79,7 +79,7 @@ void main() {
     expect(about('N'), '23:00–07:00 · 8시간');
     expect(about('V'), '연차 1일 사용');
     expect(about('hf'), '연차 0.5일 사용');
-    expect(about('sk'), '연차에서 안 빠져요');
+    expect(about('sk'), '연차 차감 없음');
     expect(about('em'), '당일에 쉬라고 한 날');
     expect(about('O'), '쉬는 날');
     expect(
@@ -98,7 +98,7 @@ void main() {
       DutyWords.about(
         const DutyType(id: 'x', letter: 'X', name: 'X', kind: DutyKind.unknown),
       ),
-      contains('몰라요'),
+      contains('아직 모르는 근무'),
     );
   });
 
@@ -127,7 +127,7 @@ void main() {
       DutyWords.handover(evening.before, evening.after),
       '12월 27일 23:00 이브닝 퇴근 → 다음 날 07:00 출근.',
     );
-    expect(DutyWords.shortfall(evening), '권장 11시간보다 3시간 짧아요.');
+    expect(DutyWords.shortfall(evening), '권장 11시간보다 3시간 짧음');
 
     final nights = gap('2026-12-24', 'N N O D');
     expect(

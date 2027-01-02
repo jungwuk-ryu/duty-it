@@ -204,7 +204,7 @@ SnapshotEvent _snapshot(int turnId, [Map<int, TurnPart> parts = const {}]) =>
       clientMessageId: null,
       createdAt: null,
       status: 'RUNNING',
-      statusText: '생각하고 있어요',
+      statusText: '생각 중',
       parts: parts,
     );
 
@@ -357,7 +357,7 @@ void main() {
     expect(chat.pinned.value, turn);
     await _settle();
     expect(signals.single, isA<AskedSignal>());
-    expect(turn.activity, '생각하고 있어요');
+    expect(turn.activity, '생각 중');
 
     backend.last.add(_snapshot(7));
     backend.last.add(const StatusEvent('채용 공고를 찾고 있어요'));
@@ -643,7 +643,7 @@ void main() {
       chat.send('질문');
       chat.stop();
       final turn = chat.recent.single;
-      expect(turn.activity, '멈추고 있어요');
+      expect(turn.activity, '멈추는 중');
       backend.last.add(_snapshot(12));
       await _settle();
       expect(backend.cancelled, [12]);
@@ -969,7 +969,7 @@ void main() {
       backend.last.add(_snapshot(7));
       await _settle();
       expect(turn.parts, isEmpty);
-      expect(turn.activity, '생각하고 있어요');
+      expect(turn.activity, '생각 중');
       expect(chat.actions, isEmpty);
       expect(turn.shown, {'question'}, reason: 'the answer arrives anew');
       backend.last
@@ -1364,7 +1364,7 @@ void main() {
     chat.send('이번 달 나이트 몇 번이야?');
     await _settle();
     expect(backend.calls, isEmpty);
-    expect(chat.recent.single.activity, '생각하고 있어요');
+    expect(chat.recent.single.activity, '생각 중');
     // It goes even when that failed.
     sent.completeError(StateError('offline'));
     await _settle();

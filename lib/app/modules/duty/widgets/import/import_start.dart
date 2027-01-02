@@ -15,14 +15,12 @@ class ImportStart extends StatelessWidget {
   final DutyImportController controller;
 
   static const _steps = [
-    ('한 달이 다 보이게 캡처해요', '‘이미지로 공유’가 있는 앱이면 그 그림이 제일 잘 읽혀요'),
-    ('캡처를 골라요', '여러 달을 한꺼번에 골라도 돼요'),
-    ('모르는 표시만 알려줘요', '채우기 전에 달력으로 먼저 보여드려요'),
+    ('한 달이 다 보이게 캡처', '‘이미지로 공유’가 있으면 그 그림이 더 정확'),
+    ('캡처 고르기', '여러 달 한꺼번에 가능'),
+    ('모르는 표시만 알려주기', '채우기 전에 달력으로 미리 보기'),
   ];
 
-  static const _promise =
-      '근무만 옮겨 와요. 메모와 스티커는 쓰던 앱에 그대로 남아요. '
-      '캡처는 이 기기 안에서만 읽고 바로 잊어요';
+  static const _promise = '메모와 스티커는 빼고 근무만. 캡처는 이 기기 안에서만 읽어요';
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -31,7 +29,7 @@ class ImportStart extends StatelessWidget {
     return QuestionPage(
       title: '쓰던 달력에서 옮겨오기',
       question: '쓰던 달력에서 옮겨오기',
-      note: '캡처 몇 장이면 지난달까지 한 번에 채워요',
+      note: '지난달까지 한 번에',
       sectionGap: 20,
       sections: [
         if (problem != null)

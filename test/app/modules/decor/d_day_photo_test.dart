@@ -80,7 +80,7 @@ void main() {
   testWidgets('a photo goes beside the day, and off again', (tester) async {
     await open(tester);
     expect(onCard(find.byType(OwnImage)), findsNothing);
-    expect(inTray(findText('사진 넣기')), findsOneWidget);
+    expect(inTray(findText('사진이나 스티커')), findsOneWidget);
 
     await pick(tester, '사진 고르기');
     expect(picker.most, 1);

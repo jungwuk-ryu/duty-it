@@ -321,7 +321,7 @@ internal data class PostingsFace(
             }
             val latest = result.latest.filter { it.isOpen(now) }
             if (latest.isEmpty()) {
-                return notice(conditions, "이 조건에 열린 공고가 없어요", "위젯을 길게 눌러 지역을 바꿔 보세요")
+                return notice(conditions, "이 조건에 열린 공고 없음", "위젯을 길게 눌러 지역을 바꿔 보세요")
             }
             return PostingsFace(
                 Lead.Closing, header = "$region ${kind}공고", shortHeader = "${kind}공고",
@@ -331,10 +331,10 @@ internal data class PostingsFace(
         }
 
         /** Nothing has come from the app yet. */
-        val unopened = notice(null, "앱을 한 번 열면 새 공고가 보여요", "지역과 기관 유형에 맞춰 세어 드려요")
+        val unopened = notice(null, "앱을 한 번 열면 새 공고 표시", "지역과 기관 유형에 맞춘 공고")
 
         fun loading(conditions: JobConditions) =
-            notice(conditions, "새 공고를 불러오고 있어요", "인터넷에 연결되면 바로 보여요")
+            notice(conditions, "새 공고 불러오는 중", "인터넷에 연결되면 바로 표시")
 
         private fun notice(conditions: JobConditions?, title: String, text: String): PostingsFace {
             val kind = conditions?.facilityLabel?.let { "$it " }.orEmpty()

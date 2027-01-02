@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:duty_it/app/core/constants/app_colors.dart';
-import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
@@ -12,11 +9,9 @@ import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/wide_button.dart';
 import 'package:duty_it/app/modules/event/views/event_detail_view.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
-import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/candidacy/candidacy_book.dart';
-import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/event_type_catalog_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/services/home_widget/widget_schedule.dart';
@@ -59,16 +54,7 @@ class _DeadlineSectionState extends State<DeadlineSection> {
             if (item.isEvent || applications?[item.id]?.hasApplied != true)
               (item, closes),
         ];
-        if (ahead.isEmpty) {
-          return switch (DutyStore.current?.settings.value.role) {
-            DutyRole.student || DutyRole.waiting => DutyCardFrame(
-              margin: widget.margin,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              child: _Hint(isSignedIn: schedule.isSignedIn),
-            ),
-            _ => const SizedBox.shrink(),
-          };
-        }
+        if (ahead.isEmpty) return const SizedBox.shrink();
         // One left over is told of as well: a button takes as much room.
         final isWhole = _isWhole || ahead.length <= DeadlineSection.shown + 1;
         return DutyCardFrame(
@@ -106,7 +92,7 @@ class _DeadlineSectionState extends State<DeadlineSection> {
                 RecordLink(
                   icon: Icons.notifications_none_rounded,
                   title: '마감 알림',
-                  note: '며칠 전에 알려드릴지 골라 보세요',
+                  note: '알림 받을 날 고르기',
                   onTap: () => Get.toNamed(Routes.NOTIFICATION_SETTINGS),
                 ),
               ],
@@ -312,21 +298,4 @@ class _Deadline extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Says what will stand here, to somebody who looks for work or courses.
-class _Hint extends StatelessWidget {
-  const _Hint({required this.isSignedIn});
-
-  final bool isSignedIn;
-
-  @override
-  Widget build(BuildContext context) => RecordLink(
-    icon: Icons.bookmark_border_rounded,
-    title: '다가오는 마감',
-    note: isSignedIn ? '행사와 공고를 북마크하면 마감일이 여기 모여요' : '로그인하고 북마크하면 마감일이 여기 모여요',
-    onTap: () => isSignedIn
-        ? MainViewController.showTab(MainViewController.events)
-        : unawaited(Get.toNamed(Routes.LOGIN)),
-  );
 }

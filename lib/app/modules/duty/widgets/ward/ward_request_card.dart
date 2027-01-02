@@ -6,21 +6,21 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/answer_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_words.dart';
-import 'package:duty_it/app/services/friends/friend_service.dart';
+import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 /// Somebody who would like to come into the ward I look after.
 class WardRequestCard extends StatelessWidget {
-  const WardRequestCard(this.ward, this.request, {super.key});
+  const WardRequestCard(this.keeper, this.request, {super.key});
 
-  final Ward ward;
+  final WardKeeper keeper;
   final WardJoinRequest request;
 
   Future<void> _accept() async {
-    final result = await Get.find<FriendService>().ward.accept(request);
+    final name = keeper.ward!.name;
+    final result = await keeper.accept(request);
     AppUtils.showSnackBar(switch (result) {
-      RequestSuccess() => '${request.name}님이 ${ward.name}에 들어왔어요',
+      RequestSuccess() => '${request.name}님이 $name에 들어왔어요',
       final RequestFail fail => WardWords.problem(
         fail,
         '들어오게 하지 못했어요. 잠시 뒤 다시 해 주세요',
@@ -29,7 +29,7 @@ class WardRequestCard extends StatelessWidget {
   }
 
   Future<void> _decline() async {
-    final result = await Get.find<FriendService>().ward.decline(request);
+    final result = await keeper.decline(request);
     AppUtils.showSnackBar(
       result is RequestFail
           ? '거절하지 못했어요. 잠시 뒤 다시 해 주세요'
@@ -40,12 +40,12 @@ class WardRequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnswerCard(
     face: FriendFace(name: request.name),
-    title: '${request.name}님이 ${ward.name}에 들어오고 싶어 해요',
+    title: '${request.name}님이 ${keeper.ward!.name}에 들어오고 싶어 해요',
     lines: [
       // Without a roster nobody is in it, which says nothing of them.
-      if (ward.months.isNotEmpty)
-        request.isInRoster ? '근무표에 있는 이름이에요' : '근무표에 없는 이름이에요',
-      if (!request.isInvited) '초대 없이 병동 이름으로 찾아왔어요',
+      if (keeper.ward!.months.isNotEmpty)
+        request.isInRoster ? '근무표에 있는 이름' : '근무표에 없는 이름',
+      if (!request.isInvited) '초대 없이 찾아온 사람',
     ],
     no: '거절',
     onNo: () => unawaited(_decline()),

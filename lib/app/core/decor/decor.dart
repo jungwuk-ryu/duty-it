@@ -29,7 +29,13 @@ class MonthTitle {
 /// The day somebody counts down to.
 @immutable
 class DDay {
-  const DDay({required this.date, this.name = '', this.image, this.picture});
+  const DDay({
+    required this.date,
+    this.name = '',
+    this.image,
+    this.picture,
+    this.sticker,
+  });
 
   static const maxName = 14;
 
@@ -42,11 +48,24 @@ class DDay {
   /// Null until it is on this phone.
   final OwnPicture? picture;
 
-  DDay copyWith({String? name, String? Function()? image}) => DDay(
+  /// The item beside it, as the account knows that. There is none where there
+  /// is a picture.
+  final String? sticker;
+
+  DDay copyWith({String? name}) => DDay(
     date: date,
     name: name ?? this.name,
-    image: image == null ? this.image : image(),
-    picture: image == null ? picture : null,
+    image: image,
+    picture: picture,
+    sticker: sticker,
+  );
+
+  /// The same day beside a picture or an item, or by itself.
+  DDay beside({String? image, String? sticker}) => DDay(
+    date: date,
+    name: name,
+    image: image,
+    sticker: image == null ? sticker : null,
   );
 
   @override
@@ -55,10 +74,11 @@ class DDay {
       other.date == date &&
       other.name == name &&
       other.image == image &&
-      other.picture == picture;
+      other.picture == picture &&
+      other.sticker == sticker;
 
   @override
-  int get hashCode => Object.hash(date, name, image, picture);
+  int get hashCode => Object.hash(date, name, image, picture, sticker);
 }
 
 /// A tape on the calendar, by the day it starts on.
@@ -136,6 +156,7 @@ class Decor {
             final String image => pictureOf(image),
             _ => null,
           },
+          sticker: dDay['image'] == null ? dDay['sticker'] as String? : null,
         ),
         _ => null,
       },
@@ -205,7 +226,8 @@ class Decor {
       tapes.isEmpty &&
       titles.isEmpty &&
       paper == null &&
-      dDay?.image == null;
+      dDay?.image == null &&
+      dDay?.sticker == null;
 
   // ---------- Tapes ----------
 
@@ -264,6 +286,7 @@ class Decor {
     'date': AppUtils.formatIsoDate(dDay.date),
     'name': dDay.name.isEmpty ? null : dDay.name,
     'image': dDay.image,
+    'sticker': dDay.sticker,
   };
 
   @override

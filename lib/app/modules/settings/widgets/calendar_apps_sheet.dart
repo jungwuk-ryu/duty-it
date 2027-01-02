@@ -224,7 +224,7 @@ class _CalendarAppsSheetState extends State<CalendarAppsSheet> {
             icon: Icons.calendar_month_rounded,
             iconColor: app.color,
             title: app.label,
-            subtitle: isReady ? '적은 일정이 듀잇에도 보여요' : null,
+            subtitle: isReady ? '적은 일정이 듀잇에도 표시' : null,
             trailing: isReady
                 ? Icon(
                     Icons.check_circle_rounded,

@@ -119,7 +119,7 @@ class _NewNurseBoardState extends State<NewNurseBoard> {
         ? jobs
         : jobs.sublist(0, few);
     return _Frame(
-      note: here.isEmpty ? '전국에서 마감이 가까운 순서예요' : '마감이 가까운 순서예요',
+      note: here.isEmpty ? '전국 · 마감이 가까운 순' : '마감이 가까운 순',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

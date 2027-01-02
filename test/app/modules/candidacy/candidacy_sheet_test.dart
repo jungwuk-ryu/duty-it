@@ -95,8 +95,8 @@ void main() {
 
     expect(find.text('가나대학교병원'), findsOneWidget);
     expect(findText('9일 전'), findsOneWidget);
-    expect(findText('공고에서 읽었어요'), findsNWidgets(2));
-    expect(findText('공고에서 아직 못 찾았어요'), findsOneWidget);
+    expect(findText('공고에 적힌 날'), findsNWidgets(2));
+    expect(findText('공고에 아직 없음'), findsOneWidget);
     expect(find.text('1월 14–15일'), findsOneWidget);
     expect(find.textContaining('10일 뒤', findRichText: true), findsOneWidget);
     expect(dayOf('최종 발표'), findsOneWidget);
@@ -133,7 +133,7 @@ void main() {
     // A day the posting has wrong is kept out for good.
     await tester.tap(dayOf('면접'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('아직 몰라요'));
+    await tester.tap(find.text('아직 모름'));
     await tester.pumpAndSettle();
     expect(of(duty).sourceOf(_interview), DaysSource.cleared);
     expect(findText('비워 뒀어요 · 공고에는 1/14–15'), findsOneWidget);
@@ -147,14 +147,14 @@ void main() {
     await tester.pumpAndSettle();
     // Begins at the day before it.
     expect(find.text('2027년 1월'), findsOneWidget);
-    expect(find.text('아직 몰라요'), findsNothing);
+    expect(find.text('아직 모름'), findsNothing);
     await tester.tap(find.text('22').last);
     await tester.pumpAndSettle();
     expect(of(duty).sourceOf(SelectionStep.finalResult), DaysSource.own);
 
     await tester.tap(dayOf('최종 발표'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('아직 몰라요'));
+    await tester.tap(find.text('아직 모름'));
     await tester.pumpAndSettle();
     // The posting may still name one.
     expect(of(duty).sourceOf(SelectionStep.finalResult), DaysSource.open);
@@ -175,11 +175,11 @@ void main() {
         ),
       ],
     );
-    expect(findText('이 기간에 이음종합병원 면접도 있어요'), findsOneWidget);
+    expect(findText('이 기간에 이음종합병원 면접도 있음'), findsOneWidget);
 
     await tester.tap(dayOf('면접'));
     await tester.pumpAndSettle();
-    expect(findText('점은 다른 곳 면접이에요'), findsOneWidget);
+    expect(findText('점은 다른 곳 면접'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('14일.*이음종합병원 면접')), findsOneWidget);
     semantics.dispose();
   });
@@ -196,7 +196,7 @@ void main() {
         await tester.pump();
       },
     );
-    expect(findText('이날은 나이트예요'), findsOneWidget);
+    expect(findText('이날은 나이트'), findsOneWidget);
   });
 
   testWidgets('changes the day they applied, and whether they did', (
@@ -228,7 +228,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '2027-0381');
     await tester.pumpAndSettle();
     expect(duty.book.examNumbers.value, {1: '2027-0381'});
-    expect(findText('이 폰에만 저장하고, 캘린더에 같이 보여요'), findsOneWidget);
+    expect(findText('이 폰에만 저장 · 캘린더에 표시'), findsOneWidget);
   });
 
   testWidgets('turns the alarms off and on, and says what keeps them away', (
@@ -239,19 +239,19 @@ void main() {
     await tester.tap(find.text('발표와 면접 알림'));
     await tester.pumpAndSettle();
     expect(of(duty).alarm, isFalse);
-    expect(findText('꺼져 있어요'), findsOneWidget);
+    expect(findText('꺼짐'), findsOneWidget);
     closeDutySpace();
     await tester.pumpWidget(const SizedBox());
 
     await open(tester, letsAlarmsIn: false);
-    expect(findText('기기 설정에서 알림을 허용해야 와요'), findsOneWidget);
+    expect(findText('기기 설정에서 알림 허용 필요'), findsOneWidget);
   });
 
   testWidgets('without an account the alarms lead to the login', (
     tester,
   ) async {
     await open(tester, uid: null);
-    expect(findText('로그인하면 알려드려요'), findsOneWidget);
+    expect(findText('로그인 필요'), findsOneWidget);
     await tester.tap(find.text('발표와 면접 알림'));
     await tester.pumpAndSettle();
     expect(find.text('로그인 화면'), findsOneWidget);
@@ -304,7 +304,7 @@ void main() {
         checkedAt: dutyTime('2026-12-28 03:00').seoulInstant,
       ),
     );
-    expect(findText('12월 28일에 공고를 다시 확인했어요.'), findsOneWidget);
+    expect(findText('12월 28일 공고 확인'), findsOneWidget);
     expect(find.text('공고 원문 열기'), findsNothing);
   });
 
@@ -317,7 +317,7 @@ void main() {
       hasApplied: false,
     );
     expect(find.text('지원 마감'), findsOneWidget);
-    expect(findText('공고에 적힌 날이에요'), findsNothing);
+    expect(findText('공고에 적힌 날'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

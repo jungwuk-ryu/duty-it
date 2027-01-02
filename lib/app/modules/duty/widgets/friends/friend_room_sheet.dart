@@ -446,7 +446,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
         MyCode.digits(
           digits: room?.code,
           me: _service.profile.value,
-          note: '친구가 듀잇에서 ‘코드 입력’에 넣으면 돼요',
+          note: '친구의 듀잇에서 ‘코드 입력’으로',
           until: room?.expiresAt,
         ),
       ...widget.below,
@@ -491,7 +491,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
           : widget.name == null
           ? '여럿이 한꺼번에'
           : '${widget.name} 모으기',
-      note: '친구가 듀잇에서 찍거나 코드를 입력해요',
+      note: '친구의 듀잇에서 찍거나 입력',
       isBusy: _isBusy,
       canApply: !isSignedIn || canRetry || count > 0,
       applyLabel: !isSignedIn
@@ -500,7 +500,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
           ? '다시 하기'
           : count > 0
           ? '$count명과 친구 되기'
-          : '친구를 기다리고 있어요',
+          : '친구 기다리는 중',
       onApply: !isSignedIn
           ? () => _hasAccount(() => unawaited(_open()))
           : canRetry
@@ -520,7 +520,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
                 ),
                 if (room != null)
                   RecordNote(
-                    '${DutyWords.clockOf(room.expiresAt)}까지 쓸 수 있어요',
+                    '${DutyWords.clockOf(room.expiresAt)}까지 유효',
                     top: 14,
                   ),
                 const SizedBox(height: 20),
@@ -549,7 +549,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
           : host == null
           ? '친구 추가'
           : '$host님이 불렀어요',
-      note: hasLink ? '친구가 되면 서로 근무와 쉬는 날이 보여요' : '친구 화면에 보이는 숫자 네 자리예요',
+      note: hasLink ? '서로 근무와 쉬는 날 공개' : '친구 화면의 숫자 네 자리',
       isBusy: _isBusy,
       canApply: found != null || !isSignedIn && _hasCode,
       applyLabel: [
@@ -600,8 +600,8 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
     final host = room.host?.name ?? '친구';
     return ConditionSheet(
       onBack: widget.onBack,
-      title: '$host님을 기다리고 있어요',
-      note: '$host님이 ‘친구 되기’를 누르면 끝나요',
+      title: '$host님 기다리는 중',
+      note: '$host님이 ‘친구 되기’를 누르면 완료',
       footer: Align(
         alignment: Alignment.center,
         child: Padding(
@@ -641,7 +641,7 @@ class _FriendRoomSheetState extends State<FriendRoomSheet> with SignInRefresh {
     return ConditionSheet(
       onBack: widget.onBack,
       title: isMine ? '10분이 지났어요' : '지금은 이어지지 않아요',
-      note: isMine ? '친구가 한 번 더 들어와야 해요' : '친구에게 다시 불러 달라고 해 주세요',
+      note: isMine ? '친구가 다시 들어와야 해요' : '친구에게 다시 불러 달라고 해 주세요',
       applyLabel: isMine
           ? '새 코드 받기'
           : hasLink
@@ -681,7 +681,7 @@ class _Found extends StatelessWidget {
       child: FriendRow(
         face: FriendFace(name: room.hostName),
         name: room.hostName,
-        note: room.memberCount > 1 ? '${room.memberCount}명이 모여 있어요' : null,
+        note: room.memberCount > 1 ? '${room.memberCount}명 모임' : null,
       ),
     ),
   );

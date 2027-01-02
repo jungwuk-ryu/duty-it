@@ -7,6 +7,7 @@ struct DuitWidgetsBundle: WidgetBundle {
     // The order they are offered in.
     DuitDutyWidget()
     DuitDutyWeekWidget()
+    DuitDDayWidget()
     DuitScheduleWidget()
     DuitNewJobsWidget()
     DuitTogetherWidget()

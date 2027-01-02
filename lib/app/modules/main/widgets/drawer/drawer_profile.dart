@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/settings/widgets/profile_monogram.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/tap_scale.dart';
 import 'package:flutter/material.dart';
@@ -16,24 +17,26 @@ class DrawerProfile extends GetView<MainViewController> {
   Widget build(BuildContext context) => Row(
     spacing: 12,
     children: [
-      Expanded(child: _account(context)),
+      Expanded(child: SidebarPart(child: _account(context))),
       // The menu as a whole tells a screen reader how to close it.
       ExcludeSemantics(
-        child: DuitAppBarActions(
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: controller.closeEndDrawer,
-              child: SizedBox.square(
-                dimension: DuitAppBarActions.buttonExtent,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 24,
-                  color: context.colors.text,
+        child: SidebarPart.glass(
+          child: DuitAppBarActions(
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: controller.closeEndDrawer,
+                child: SizedBox.square(
+                  dimension: DuitAppBarActions.buttonExtent,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 24,
+                    color: context.colors.text,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ],

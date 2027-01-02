@@ -33,13 +33,13 @@ extension WakeMissionWords on WakeMission {
   /// What it says while it rings.
   String promiseWith(WakeThing thing) => switch (this) {
     WakeMission.scan => switch (thing) {
-      WakeThing.badge => '사원증을 찍으면 꺼져요',
-      WakeThing.bath => '욕실에 둔 물건을 찍으면 꺼져요',
-      WakeThing.door => '현관 QR을 찍으면 꺼져요',
+      WakeThing.badge => '사원증을 찍어야 꺼짐',
+      WakeThing.bath => '욕실에 둔 물건을 찍어야 꺼짐',
+      WakeThing.door => '현관 QR을 찍어야 꺼짐',
     },
-    WakeMission.light => '방 불을 켜면 꺼져요',
-    WakeMission.walk => '서른 걸음 걸으면 꺼져요',
-    WakeMission.drip => '방울 수를 맞히면 꺼져요',
-    WakeMission.duty || WakeMission.mix => '오늘 근무를 고르면 꺼져요',
+    WakeMission.light => '방 불을 켜야 꺼짐',
+    WakeMission.walk => '서른 걸음 걸어야 꺼짐',
+    WakeMission.drip => '방울 수를 맞혀야 꺼짐',
+    WakeMission.duty || WakeMission.mix => '오늘 근무를 골라야 꺼짐',
   };
 }

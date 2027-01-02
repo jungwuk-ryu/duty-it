@@ -141,7 +141,7 @@ class _WakeRequestCardState extends State<WakeRequestCard> {
         margin: widget.margin,
         face: FriendFace(name: request.name),
         title: '${request.name}님이 깨워 달라고 해요',
-        lines: const ['알람에 10분 동안 답이 없을 때만 알려 드려요. 이른 새벽일 수 있어요'],
+        lines: const ['알람에 10분 동안 답이 없을 때만 알림. 이른 새벽일 수도 있어요'],
         no: '거절',
         onNo: _leave,
         yes: '깨워 줄게요',
@@ -192,9 +192,7 @@ class _WakeRequestCardState extends State<WakeRequestCard> {
 
   List<Widget> _ways({required bool isUrgent}) => [
     Text(
-      AppUtils.keepWords(
-        isUrgent ? '전화번호를 고르면 바로 걸 수 있어요' : '전화번호를 넣어 두면 그때 바로 걸 수 있어요',
-      ),
+      AppUtils.keepWords(isUrgent ? '전화번호를 골라 두면 바로 전화' : '전화번호를 넣어 두면 바로 전화'),
       style: TextStyle(
         color: context.colors.secondaryText,
         fontSize: 13.5,

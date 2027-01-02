@@ -18,8 +18,10 @@ import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_links.dart';
 import 'package:duty_it/app/services/friends/friend_room_visit.dart';
+import 'package:duty_it/app/services/friends/many_answers.dart';
 import 'package:duty_it/app/services/friends/past_days_off.dart';
 import 'package:duty_it/app/services/friends/ward_keeper.dart';
+import 'package:duty_it/app/services/friends/wards.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -72,7 +74,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   final LocalBox _box;
 
   /// Whether the website has a page at an address, for tests to say.
-  final Future<bool> Function(String url)? _isOnWeb;
+  final Future<bool?> Function(String url)? _isOnWeb;
 
   /// The server has friends, as far as it is known. Nothing of them is on the
   /// screen before.
@@ -146,8 +148,8 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     isThere: _isOnWeb,
   );
 
-  /// The ward I work in, for those who are in it with me.
-  late final ward = WardKeeper(
+  /// The wards I work on, for those who are in them with me.
+  late final wards = Wards(
     api: api.ward,
     box: _box,
     store: _store,
@@ -158,6 +160,9 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     syncDuties: () async => DutySyncService.current?.sync(),
     onFriends: _again,
   );
+
+  /// The one of them that is looked at.
+  WardKeeper get ward => wards.current;
 
   /// The name friends see, once it was asked for.
   final profile = Rxn<MyProfile>();
@@ -198,7 +203,6 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     await _box.initStorage;
     if (isClosed) return;
     _isMissing = _box.read<bool>(_missingKey) ?? false;
-    links.recall();
     _recall();
     await check();
   }
@@ -210,7 +214,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     final owner = _box.read<String>(_ownerKey);
     if (owner != null && owner != uid) _forget();
     if (uid == null || owner != uid) return;
-    ward.recall();
+    wards.recall();
     _besideId.value = _box.read<int>(_besideKey);
     final kept = _box.read<Map<String, dynamic>>(_bookKey);
     if (kept == null) return;
@@ -223,7 +227,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   }
 
   void _forget() {
-    ward.forget();
+    wards.forget();
     book.value = const FriendBook();
     _besideId.value = null;
     isBehind.value = false;
@@ -244,7 +248,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     profile.value = null;
     room.leaveBehind();
     links.forget();
-    ward.forget();
+    wards.forget();
     _past.forget();
     _recall();
     unawaited(check());
@@ -270,7 +274,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   /// is asked again each time the app starts.
   Future<void> check() async {
     isOffered.value = _isOffered() && !_isMissing;
-    ward.check(isOffered: _isOffered());
+    wards.check(isOffered: _isOffered());
     if (_isOffered() && _hasFriends && _uid != null) await refresh();
   }
 
@@ -293,7 +297,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
   /// Asks the server for everything. Calls made meanwhile share the answer.
   Future<void> refresh() => Future.wait([
     _running ??= _refresh().whenComplete(() => _running = null),
-    ward.refresh(),
+    wards.refresh(),
   ]);
 
   Future<void> _refresh() async {
@@ -498,9 +502,12 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     return result;
   }
 
-  /// Asks [member] of my ward to be friends, who may have asked me before:
-  /// then we are.
-  Future<RequestResult<int?>> askColleague(WardMember member) async {
+  /// Asks [member] of a [ward] of mine to be friends, who may have asked me
+  /// before: then we are.
+  Future<RequestResult<int?>> askColleague(
+    WardKeeper ward,
+    WardMember member,
+  ) async {
     await loadProfile();
     // They know me by my name in the roster, not by my nickname.
     if (profile.value case final profile? when !profile.isChosen) {
@@ -519,7 +526,7 @@ class FriendService extends GetxService with WidgetsBindingObserver {
       return RequestSuccess(true);
     }
     final result = await dropRequest(request);
-    await ward.refresh();
+    await wards.refresh();
     return result;
   }
 
@@ -697,15 +704,60 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     () => api.report(reason, requestId: request.id),
   );
 
-  FriendBook _withoutRequest(FriendRequest request) => book.value.copyWith(
+  /// Says yes to all of [requests].
+  Future<ManyAnswers> acceptRequests(List<FriendRequest> requests) =>
+      _answer(requests, api.acceptRequest);
+
+  /// Says no to all of [requests], which nobody is told.
+  Future<ManyAnswers> dropRequests(List<FriendRequest> requests) =>
+      _answer(requests, api.dropRequest);
+
+  Future<ManyAnswers> _answer(
+    List<FriendRequest> requests,
+    Future<RequestResult<Object?>> Function(int id) send,
+  ) async {
+    final uid = _uid;
+    final before = book.value.requests.received;
+    final ids = [for (final request in requests) request.id];
+    _show(_withoutRequests(ids));
+    final answers = await ManyAnswers.send(
+      ids,
+      send,
+      isOver: () => isClosed || uid != _uid,
+    );
+    if (isClosed || uid != _uid) return answers;
+    if (answers.left.isNotEmpty) {
+      final shown = book.value.requests;
+      _show(
+        book.value.copyWith(
+          requests: FriendRequests(
+            received: [
+              for (final request in before)
+                if (answers.left.contains(request.id)) request,
+              for (final request in shown.received)
+                if (!answers.left.contains(request.id)) request,
+            ],
+            sent: shown.sent,
+          ),
+        ),
+      );
+    }
+    await _again();
+    return answers;
+  }
+
+  FriendBook _withoutRequest(FriendRequest request) =>
+      _withoutRequests([request.id]);
+
+  FriendBook _withoutRequests(List<int> ids) => book.value.copyWith(
     requests: FriendRequests(
       received: [
         for (final other in book.value.requests.received)
-          if (other.id != request.id) other,
+          if (!ids.contains(other.id)) other,
       ],
       sent: [
         for (final other in book.value.requests.sent)
-          if (other.id != request.id) other,
+          if (!ids.contains(other.id)) other,
       ],
     ),
   );

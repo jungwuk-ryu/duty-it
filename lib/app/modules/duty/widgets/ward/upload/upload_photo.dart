@@ -15,14 +15,12 @@ class UploadPhoto extends StatelessWidget {
   final WardUploadController controller;
 
   static const _steps = [
-    ('표가 다 보이는 사진을 골라요', '이름과 날짜 줄이 모두 나와야 해요'),
-    ('이름을 확인해요', '사진 속 이름과 나란히 보여드려요'),
-    ('표로 한 번 더 봐요', '모르는 글자와 흐린 칸만 물어봐요'),
+    ('표가 다 보이는 사진 고르기', '이름과 날짜 줄이 모두 나온 것'),
+    ('이름 확인', '사진 속 이름과 나란히'),
+    ('표로 한 번 더 확인', '모르는 글자와 흐린 칸만'),
   ];
 
-  static const _promise =
-      '사진은 이 기기 안에서만 읽고 바로 잊어요. '
-      '병동에는 이름과 근무만 올라가요';
+  static const _promise = '사진은 이 기기 안에서만 읽어요. 병동에는 이름과 근무만 올라가요';
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -30,18 +28,16 @@ class UploadPhoto extends StatelessWidget {
     final draft = controller.draft;
     return QuestionPage(
       title: '병동 근무표 올리기',
-      question: '근무표를 한 장 찍어요',
-      note: '모두의 이름과 근무가 한 번에 들어와요',
+      question: '근무표 한 장 찍기',
       sectionGap: 20,
       sections: [
         if (problem != null)
           ImportProblem(problem, icon: Icons.image_search_rounded),
         if (draft != null)
           ResumeTile(
-            title: '읽어 둔 근무표가 있어요',
+            title: '읽어 둔 근무표',
             note:
-                '${draft.month == null ? '' : '${draft.month!.month}월 · '}'
-                '${draft.table.rows.length}줄 · 이어서 확인해요',
+                '${draft.month == null ? '' : '${draft.month!.month}월 · '}${draft.table.rows.length}줄 · 이어서 확인',
             onTap: controller.resume,
           ),
         ImportScene(month: controller.visit.month, of: SceneOf.ward),
@@ -68,15 +64,15 @@ class UploadReading extends StatelessWidget {
     () => ReadingPage(
       title: '근무표 읽는 중',
       message: switch (controller.found.value) {
-        null => '이름과 날짜 칸을 맞추고 있어요',
-        final table => '${table.rows.length}줄 · ${table.shown}일을 읽고 있어요',
+        null => '이름과 날짜 칸 맞추는 중',
+        final table => '${table.rows.length}줄 · ${table.shown}일 읽는 중',
       },
       picture: PictureInReading(
         image: controller.photo.value,
         // As photos mostly are.
         usualRatio: 4 / 3,
       ),
-      promise: '이 기기 안에서 읽어요. 사진은 어디에도 보내지 않아요',
+      promise: '이 기기 안에서만 읽고, 사진은 어디에도 보내지 않아요',
       onBack: controller.back,
     ),
   );

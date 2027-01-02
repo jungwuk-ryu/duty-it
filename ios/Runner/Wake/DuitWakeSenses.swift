@@ -14,6 +14,7 @@ final class WakeSenses: NSObject {
   private let motion = CMMotionManager()
   private var timer: Timer?
   private var known: String?
+  private var steady = SteadyCode()
   private(set) var session: AVCaptureSession?
 
   /// What this phone has, and may use.
@@ -51,9 +52,16 @@ final class WakeSenses: NSObject {
       return true
     case "code":
       let output = AVCaptureMetadataOutput()
-      guard await openCamera(.back, output: output) != nil else { return false }
+      guard let device = await openCamera(.back, output: output) else { return false }
+      DuitCamera.lookClose(device)
       output.setMetadataObjectsDelegate(self, queue: .main)
       output.metadataObjectTypes = output.availableMetadataObjectTypes.filter(Self.codes.contains)
+      timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        MainActor.assumeIsolated {
+          // Once it is lit, the room says nothing about how dark it would be.
+          if device.lux < Self.dark, device.lightUp() { self?.timer?.invalidate() }
+        }
+      }
       return true
     default:
       return false
@@ -64,6 +72,7 @@ final class WakeSenses: NSObject {
     motion.stopAccelerometerUpdates()
     timer?.invalidate()
     timer = nil
+    steady = SteadyCode()
     if let session {
       self.session = nil
       DuitCamera.stop(session)
@@ -71,6 +80,9 @@ final class WakeSenses: NSObject {
   }
 
   // MARK: Camera
+
+  /// In lux. Below it nothing printed can be made out.
+  private static let dark = 12.0
 
   private static let codes: Set<AVMetadataObject.ObjectType> = [
     .qr, .dataMatrix, .aztec, .pdf417, .code128, .code39, .code39Mod43, .code93, .codabar, .ean13,
@@ -112,16 +124,20 @@ extension WakeSenses: AVCaptureMetadataOutputObjectsDelegate {
     _ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
     from connection: AVCaptureConnection
   ) {
-    let codes = objects.compactMap { object in
+    let seen = objects.compactMap { object in
       (object as? AVMetadataMachineReadableCodeObject).flatMap { code in
-        code.stringValue.map { "\(code.type.rawValue)\n\($0)" }
+        code.stringValue.map {
+          SteadyCode.Seen(
+            text: "\(code.type.rawValue)\n\($0)",
+            center: CGPoint(x: code.bounds.midX, y: code.bounds.midY))
+        }
       }
     }
     MainActor.assumeIsolated {
-      guard session != nil, let code = codes.first else { return }
+      guard session != nil, !seen.isEmpty else { return }
       if let known {
-        tell?("code", codes.contains { Self.matches($0, known) })
-      } else {
+        tell?("code", seen.contains { Self.matches($0.text, known) })
+      } else if let code = steady.take(seen) {
         let salt = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
         tell?("code", Self.token(of: code, salt: salt))
       }
@@ -129,7 +145,38 @@ extension WakeSenses: AVCaptureMetadataOutputObjectsDelegate {
   }
 }
 
+/// Of all the codes in view the one that is held before the camera, and only once it was read the
+/// same a few times in a row: a bent or blurred one may be taken for another.
+struct SteadyCode {
+  struct Seen {
+    let text: String
+
+    /// From nothing to one, both ways.
+    let center: CGPoint
+
+    fileprivate var distance: CGFloat { hypot(center.x - 0.5, center.y - 0.5) }
+  }
+
+  private static let enough = 3
+  private var last: String?
+  private var times = 0
+
+  mutating func take(_ seen: [Seen]) -> String? {
+    guard let text = seen.min(by: { $0.distance < $1.distance })?.text else { return nil }
+    times = text == last ? times + 1 : 1
+    last = text
+    return times >= Self.enough ? text : nil
+  }
+}
+
 extension AVCaptureDevice {
+  /// Just enough to read by, for who has only just woken up.
+  fileprivate func lightUp() -> Bool {
+    guard hasTorch, isTorchAvailable, (try? lockForConfiguration()) != nil else { return false }
+    defer { unlockForConfiguration() }
+    return (try? setTorchModeOn(level: 0.2)) != nil
+  }
+
   /// How bright the room is, from how the camera has to open up for it. Rough, but a lit room is ten
   /// times as bright as a dark one.
   fileprivate var lux: Double {

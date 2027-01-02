@@ -24,10 +24,8 @@ class SettingsProfileCard extends StatelessWidget {
     final colors = context.colors;
     final trimmed = name?.trim();
     final displayName = trimmed == null || trimmed.isEmpty ? null : trimmed;
-    final title = signedIn ? displayName ?? '내 계정' : '로그인이 필요해요';
-    final subtitle = signedIn
-        ? email ?? '계정 정보를 관리해요'
-        : '로그인하면 맞춤 알림을 받을 수 있어요';
+    final title = signedIn ? displayName ?? '내 계정' : '로그인 필요';
+    final subtitle = signedIn ? email ?? '계정 관리' : '맞춤 알림 · 기기 간 저장';
 
     return SettingsCard(
       child: MergeSemantics(

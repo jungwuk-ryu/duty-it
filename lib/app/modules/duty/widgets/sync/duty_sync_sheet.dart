@@ -36,9 +36,9 @@ class DutySyncSheet extends StatelessWidget {
       final diary = DiaryBook.current?.role;
       final vault = DiaryVault.current;
       return ConditionSheet(
-        title: isGuest ? '로그인하면 계정에도 저장해요' : '저장과 동기화',
+        title: isGuest ? '로그인하고 계정에도 저장' : '저장과 동기화',
         note: isGuest
-            ? '폰을 바꿔도, 태블릿에서 열어도 그대로 이어져요'
+            ? '폰을 바꿔도 그대로'
             : DutySyncWords.status(status, sync.unsent.value),
         applyLabel: isGuest ? '로그인하기' : '고르기',
         onApply: switch (status) {
@@ -54,7 +54,7 @@ class DutySyncSheet extends StatelessWidget {
         },
         children: [
           if (status == DutySyncStatus.waiting) ...[
-            const _Line('근무표는 이 기기에 그대로 있어요. 연결되면 바로 보내요.'),
+            const _Line('근무표는 이 기기에 그대로. 연결되면 바로 전송'),
             const SizedBox(height: 12),
           ],
           _Places(
@@ -124,7 +124,7 @@ class _Places extends StatelessWidget {
     final places = [
       _Place(
         icon: Icons.cloud_done_outlined,
-        title: '계정에 저장해요',
+        title: '계정에 저장',
         things: [
           '근무표와 그날의 기록',
           '근무 종류',
@@ -135,7 +135,7 @@ class _Places extends StatelessWidget {
       ),
       _Place(
         icon: Icons.lock_outline_rounded,
-        title: '이 기기에만 둬요',
+        title: '이 기기에만 두기',
         things: [
           '급여 기준과 명세서',
           '폰 캘린더의 일정',

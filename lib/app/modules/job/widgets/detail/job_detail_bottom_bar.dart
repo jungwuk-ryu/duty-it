@@ -84,9 +84,9 @@ class JobDetailBottomBar extends StatelessWidget {
   }
 
   String _label({required bool hasPosting}) => switch (job.sourceType) {
-    _ when !hasPosting && isLoading => '공고를 불러오고 있어요',
+    _ when !hasPosting && isLoading => '불러오는 중',
     _ when !hasPosting && hasFailed => '공고를 불러오지 못했어요',
-    _ when !hasPosting => '공고 링크가 없어요',
+    _ when !hasPosting => '공고 링크 없음',
     _ when job.isClosed => '공고 원문 보기',
     JobSourceType.work24 => takesWork24 ? '고용24에서 지원하기' : '고용24에서 공고 보기',
     JobSourceType.alio => '잡알리오에서 공고 보기',

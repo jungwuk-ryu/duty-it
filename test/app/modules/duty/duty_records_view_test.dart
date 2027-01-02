@@ -64,8 +64,8 @@ void main() {
       await open(tester);
       expect(tester.takeException(), isNull);
       expect(find.text('근무 22일 · 쉬는 날 9일'), findsOneWidget);
-      expect(findText('나이트 5번, 쉬는 날 9일이에요'), findsOneWidget);
-      expect(find.text('지난달까지 채우면 견줄 수 있어요'), findsOneWidget);
+      expect(findText('나이트 5번, 쉬는 날 9일'), findsOneWidget);
+      expect(find.text('지난달 채우고 비교하기'), findsOneWidget);
       expect(spoken('^나이트 5번\$'), findsOneWidget);
       // Twenty-two shifts of eight hours.
       expect(find.text('176시간'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
       expect(findText('나이트 11–13, 24–25일'), findsOneWidget);
       await tapDown(tester, spoken('^나이트 5번\$'));
       expect(duty.space.pickedCount.value, isNull);
-      expect(find.text('줄을 누르면 날짜가 보여요'), findsOneWidget);
+      expect(find.text('줄을 눌러 날짜 보기'), findsOneWidget);
     });
 
     testWidgets('keeps money covered until it is tapped', (tester) async {
@@ -161,7 +161,7 @@ void main() {
     ) async {
       final duty = await open(tester);
       // Eight weekend days and Christmas.
-      expect(findText('기준 9일과 같아요'), findsOneWidget);
+      expect(findText('기준 9일과 같음'), findsOneWidget);
       expect(findText('오프 기준은 토·일·공휴일 수만큼'), findsOneWidget);
       await tapDown(tester, find.text('바꾸기'));
       expect(find.byType(OffQuotaSheet), findsOneWidget);
@@ -185,7 +185,7 @@ void main() {
       expect(findText('12월 기준 11일, 받은 오프 9일'), findsOneWidget);
       await tester.tapAt(const Offset(195, 30));
       await tester.pumpAndSettle();
-      expect(findText('기준 11일보다 2일 적어요'), findsOneWidget);
+      expect(findText('기준 11일보다 2일 적음'), findsOneWidget);
     });
 
     testWidgets('warns of the rest that is too short', (tester) async {
@@ -203,9 +203,9 @@ void main() {
 
     testWidgets('says when all of it was rested', (tester) async {
       await open(tester, ids: List.filled(31, 'D').join(' '));
-      expect(findText('이번 달은 회복 시간이 모두 지켜졌어요'), findsOneWidget);
-      expect(findText('이 달에는 쉬는 날이 없어요'), findsOneWidget);
-      expect(findText('기준 9일보다 9일 적어요'), findsOneWidget);
+      expect(findText('이번 달 회복 시간 모두 지켜짐'), findsOneWidget);
+      expect(findText('이 달에는 쉬는 날 없음'), findsOneWidget);
+      expect(findText('기준 9일보다 9일 적음'), findsOneWidget);
       expect(find.textContaining('중 회복일'), findsNothing);
     });
 
@@ -213,7 +213,7 @@ void main() {
       tester,
     ) async {
       final duty = await open(tester, ids: 'D D');
-      expect(find.text('12월은 아직 2일만 채웠어요'), findsOneWidget);
+      expect(find.text('12월은 아직 2일만 채움'), findsOneWidget);
       expect(find.text('회복 가드'), findsNothing);
       expect(find.text('캡처로 옮겨오기'), findsOneWidget);
       await tapDown(tester, find.text('칠해서 채우기'));
@@ -221,7 +221,7 @@ void main() {
       expect(duty.space.isPainting.value, isTrue);
       duty.calendar.showMonth(DateTime(2026, 11));
       await tester.pumpAndSettle();
-      expect(find.text('11월 근무표가 아직 없어요'), findsOneWidget);
+      expect(find.text('11월 근무표 없음'), findsOneWidget);
     });
   });
 
@@ -280,7 +280,7 @@ void main() {
         before: (duty) => duty.space.isYearly.value = true,
       );
       expect(tester.takeException(), isNull);
-      expect(findText('아직 채운 달이 없어요'), findsOneWidget);
+      expect(findText('아직 채운 달 없음'), findsOneWidget);
       expect(find.text(YearFocus.nights.label), findsNothing);
       await tapDown(tester, find.text('칠해서 채우기'));
       expect(duty.tabs.opened, [MainViewController.dutyCalendar]);

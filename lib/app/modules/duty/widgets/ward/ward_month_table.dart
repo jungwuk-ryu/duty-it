@@ -48,8 +48,11 @@ class WardMonthTable extends StatelessWidget {
       today: today,
       firstDay: isThisMonth ? math.max(1, today.day - _before) : 1,
       name: (row) => _name(people[row], isThisMonth ? today : month),
-      cell: (row, day, size) =>
-          StripDuty.cell(people[row].roster.typeOn(day), size),
+      cell: (row, day, size) => StripDuty.cell(
+        people[row].roster.typeOn(day),
+        size,
+        isElsewhere: people[row].elsewhere.contains(day),
+      ),
       onCell: (row, _) => _tapOn(people[row])?.call(),
     );
   }
@@ -64,8 +67,9 @@ class WardMonthTable extends StatelessWidget {
       isStrong: isMe,
       label: [
         name,
-        if (!person.hasJoined) '아직 안 들어왔어요',
+        if (!person.hasJoined) '아직 안 들어옴',
         '${DutyWords.date(day)} ${person.roster.typeOn(day)?.name ?? '모름'}',
+        if (person.elsewhere.contains(day)) '다른 병동',
       ].join(', '),
       hint: onTap == null ? null : '한 달 근무 보기',
       onTap: onTap,
