@@ -280,17 +280,6 @@ class _AddFriendSheetState extends State<AddFriendSheet> with SignInRefresh {
         (LineIcons.people, '여럿이 한꺼번에', () => _go(AddFriendWay.gather)),
       ]),
       _Colleagues(_service),
-      const SizedBox(height: 14),
-      Text(
-        AppUtils.keepWords('친구에게는 근무와 쉬는 날만 보여요'),
-        semanticsLabel: '친구에게는 근무와 쉬는 날만 보여요',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: context.colors.muted,
-          fontSize: 13,
-          height: 1.5,
-        ),
-      ),
       const SizedBox(height: 8),
     ];
   }
