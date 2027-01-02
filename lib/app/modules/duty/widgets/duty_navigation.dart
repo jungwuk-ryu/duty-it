@@ -6,7 +6,6 @@ import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
-import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/line_icon.dart';
@@ -91,32 +90,35 @@ class DutyAddButton extends StatelessWidget {
   );
 }
 
-/// Room beside the tab bar for a button that is only there at times. The bar
-/// gives way as it opens.
+/// Room beside the tab bar for a button that is only there at times. The
+/// button grows and shrinks with it, so that neither is ever empty.
 class BarSlot extends StatelessWidget {
   const BarSlot({
     super.key,
     required this.isOpen,
     required this.child,
     this.axis = Axis.horizontal,
-    this.isLeading = false,
   });
 
   final bool isOpen;
   final Axis axis;
-
-  /// Before the bar rather than after it.
-  final bool isLeading;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => AppAnimatedSize(
-    duration: DuoMotion.duration,
-    alignment: switch (axis) {
-      Axis.horizontal =>
-        isLeading ? Alignment.centerRight : Alignment.centerLeft,
-      Axis.vertical => isLeading ? Alignment.bottomCenter : Alignment.topCenter,
-    },
-    child: isOpen ? child : const SizedBox.shrink(),
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: isOpen ? 1 : 0),
+    duration: DuoMotion.durationOf(context),
+    curve: Curves.easeOutCubic,
+    child: IgnorePointer(
+      ignoring: !isOpen,
+      child: ExcludeSemantics(excluding: !isOpen, child: child),
+    ),
+    builder: (context, room, child) => room == 0
+        ? const SizedBox.shrink()
+        : Align(
+            widthFactor: axis == Axis.horizontal ? room : 1,
+            heightFactor: axis == Axis.vertical ? room : 1,
+            child: Transform.scale(scale: room, child: child),
+          ),
   );
 }

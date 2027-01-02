@@ -363,7 +363,8 @@ class _MainTabBarState extends State<MainTabBar>
   );
 }
 
-/// Comes up to its place, a little smaller at first.
+/// Comes up to its place, a little smaller at first. It is there in full from
+/// the start: a page that takes long to draw would hold an empty bar.
 class _Rising extends AnimatedWidget {
   const _Rising({required Animation<double> arrival, required this.child})
     : super(listenable: arrival);
@@ -373,12 +374,9 @@ class _Rising extends AnimatedWidget {
   @override
   Widget build(BuildContext context) {
     final way = (listenable as Animation<double>).value;
-    return Opacity(
-      opacity: way.clamp(0, 1),
-      child: Transform.translate(
-        offset: Offset(0, 8 * (1 - way)),
-        child: Transform.scale(scale: .9 + .1 * way, child: child),
-      ),
+    return Transform.translate(
+      offset: Offset(0, 8 * (1 - way)),
+      child: Transform.scale(scale: .9 + .1 * way, child: child),
     );
   }
 }

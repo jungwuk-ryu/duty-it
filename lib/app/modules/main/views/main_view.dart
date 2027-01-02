@@ -217,7 +217,6 @@ class MainView extends GetView<MainViewController> {
           children: [
             BarSlot(
               isOpen: inDuty,
-              isLeading: true,
               child: Padding(
                 padding: const EdgeInsets.only(right: MainTabBar.gap),
                 child: _backButton(),

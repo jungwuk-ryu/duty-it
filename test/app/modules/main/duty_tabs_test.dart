@@ -160,6 +160,24 @@ void main() {
     );
   });
 
+  testWidgets('the buttons beside the tabs leave as the next one comes', (
+    tester,
+  ) async {
+    await open(role: DutyRole.nurse);
+    await pumpDutyPage(tester, const MainView(), moves: true);
+    final back = find.bySemanticsLabel('행사와 채용으로 돌아가기');
+    final button = find.byType(DutyAddButton);
+    final full = tester.getRect(button).width;
+    await tester.tap(back);
+    await tester.pump();
+    // The page is new, and the buttons are still all there.
+    expect(tester.getRect(button).width, full);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.getRect(button).width, inExclusiveRange(0, full));
+    await tester.pump(const Duration(seconds: 1));
+    expect(button, findsNothing);
+  });
+
   group('friends', () {
     late FriendLine line;
 
