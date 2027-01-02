@@ -58,7 +58,7 @@ void main() {
     expect(some.steps.last.kind, DDayStepKind.unknown);
     final none = nurse('2027-01-20', now: '2027-01-10 09:00');
     expect(none.headline, '까지 10일');
-    expect(none.note, '근무표를 넣으면 근무도 세어요');
+    expect(none.note, '근무표를 넣으면 근무도 계산');
   });
 
   test('tells standby apart from shifts', () {

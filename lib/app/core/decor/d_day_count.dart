@@ -136,7 +136,7 @@ class DDayCount {
           : '${date.month}월 ${date.day}일';
     }
     if (_count(DDayStepKind.unknown) > 0) {
-      return work > 0 ? '정해진 근무 $work번' : '근무표를 넣으면 근무도 세어요';
+      return work > 0 ? '정해진 근무 $work번' : '근무표를 넣으면 근무도 계산';
     }
     final standby = _count(DDayStepKind.standby);
     return [

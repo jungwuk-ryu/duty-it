@@ -49,12 +49,10 @@ class _DDayTrayState extends State<DDayTray> {
             child: DDayCard.beside(onDay: decor.choose),
           ),
         if (picks.isEmpty)
-          const TrayLine(
-            children: [Expanded(child: TrayNote('앞으로 있는 일정이 여기에 나와요'))],
-          )
+          const TrayLine(children: [Expanded(child: TrayNote('앞으로 있는 일정 없음'))])
         else
           TrayChoices(
-            label: '어느 날까지 셀까요',
+            label: '셀 날',
             children: [
               for (final day in picks)
                 ChoiceTag(
@@ -70,7 +68,7 @@ class _DDayTrayState extends State<DDayTray> {
           ),
         TrayLine(
           children: dDay == null
-              ? const [Expanded(child: TrayNote('달력에서 날을 누르거나 위에서 골라요'))]
+              ? const [Expanded(child: TrayNote('달력에서 누르거나 위에서 고르기'))]
               : [
                   Expanded(
                     child: TrayField(

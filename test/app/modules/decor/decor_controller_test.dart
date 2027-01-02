@@ -151,8 +151,8 @@ void main() {
     expect(decor.headline().note, '더 붙일 추천이 없어요');
     // What came of it is said until something else is done.
     decor.choose(day(4));
-    expect(decor.headline().note, '달력에서 날을 눌러 골라요');
-    expect(decor.headline(picksUp: true).note, '끌어서 날짜에 붙여요');
+    expect(decor.headline().note, '달력에서 날짜 누르기');
+    expect(decor.headline(picksUp: true).note, '끌어서 날짜에 붙이기');
     decor
       ..undo()
       ..undo();
@@ -226,7 +226,7 @@ void main() {
     test('is called what there is on it', () async {
       final duty = await openDecorated(isBare: true);
       final decor = duty.decor..start(tool: DecorTool.dDay, day: day(10));
-      expect(decor.headline(), (title: '디데이', note: '셀 날을 달력에서 눌러요'));
+      expect(decor.headline(), (title: '디데이', note: '달력에서 셀 날 누르기'));
       decor.choose(day(25));
       expect(decor.dDay?.name, '성탄절');
       expect(decor.headline().title, '12월 25일 (금)');

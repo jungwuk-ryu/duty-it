@@ -79,7 +79,7 @@ class PhotoLine extends StatelessWidget {
             Expanded(
               child: TrayNote(
                 isAdding
-                    ? '사진을 넣고 있어요'
+                    ? '사진 넣는 중'
                     : !hasPhoto
                     ? invitation
                     : photo.isUnsure.value

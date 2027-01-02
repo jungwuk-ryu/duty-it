@@ -523,7 +523,7 @@ class _EmptyCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         alignment: Alignment.center,
         child: Text(
-          '달력에서 셀 날을 눌러요',
+          '달력에서 셀 날 누르기',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: context.colors.secondaryText,

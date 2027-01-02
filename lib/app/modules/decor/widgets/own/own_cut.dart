@@ -24,10 +24,10 @@ class OwnCut extends StatelessWidget {
   final OwnItemController controller;
 
   String get _hint => controller.isLooking.value
-      ? '사진에서 물건을 찾고 있어요'
+      ? '사진에서 물건 찾는 중'
       : controller.choice.value?.isEmpty ?? true
-      ? '사진에서 톡 눌러 골라요'
-      : '더 누르거나 손가락으로 두르면 이어서 더해져요';
+      ? '사진에서 톡 눌러 고르기'
+      : '더 누르거나 손가락으로 두르면 추가';
 
   @override
   Widget build(BuildContext context) => Obx(() {
