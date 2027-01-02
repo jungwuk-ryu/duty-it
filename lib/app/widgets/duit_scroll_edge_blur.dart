@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 /// Softens content scrolled under top chrome: the blur and tint are strongest
 /// at the screen edge and fade out toward the content.
 class DuitScrollEdgeBlur extends StatelessWidget {
-  const DuitScrollEdgeBlur({super.key, this.fadeExtent});
+  const DuitScrollEdgeBlur({super.key, this.fadeExtent, this.strength = 1});
 
   /// With a value, the blur and tint keep their full strength down to this
   /// distance from the bottom and fade out over it, for chrome whose own
@@ -15,90 +15,100 @@ class DuitScrollEdgeBlur extends StatelessWidget {
   /// over the whole height.
   final double? fadeExtent;
 
-  // Fewer bands leave a visible step where the faintest blur meets sharp text.
-  static const _bands = 10;
-  static const _maxSigma = 14.0;
-  static const _tint = .72;
+  /// How far it has come in. An [Opacity] around it would leave it nothing to
+  /// blur.
+  final double strength;
 
   @override
   Widget build(BuildContext context) {
     final tint = Theme.of(context).scaffoldBackgroundColor;
     final fade = fadeExtent;
     if (DuitGlass.prefersOpaque(context)) {
-      final fill = ColoredBox(color: tint);
+      final fill = ColoredBox(color: tint.withValues(alpha: strength));
       if (fade == null) return fill;
       return Padding(
         padding: EdgeInsets.only(bottom: fade),
         child: fill,
       );
     }
+    // Softer where it fades all the way: half blurred, a page reads on.
+    final sigma = fade == null ? 7.0 : 12.0;
     return IgnorePointer(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final height = constraints.maxHeight;
-          // The part kept at full strength, above the part that fades.
-          final held = fade == null ? 0.0 : math.max(0.0, height - fade);
-          final band = (height - held) / _bands;
-          final fadeStart = held / height;
-          final tints = held > 0
-              // The tint stays up while the blur falls away, so content
-              // leaving the blur is not left as a dark smear.
-              ? [_tint, _tint, _tint * .75, 0.0]
-              : [_tint, _tint / 2, 0.0];
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              if (held > 0) _blur(top: 0, height: held, sigma: _maxSigma),
-              // Each band blurs a little less than the one above it. They are
-              // not grouped: a shared backdrop applies only one blur strength.
-              for (var i = 0; i < _bands; i++)
-                if (_sigma(i) > .1)
-                  _blur(top: held + i * band, height: band, sigma: _sigma(i)),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      for (final alpha in tints) tint.withValues(alpha: alpha),
-                    ],
-                    stops: held > 0
-                        ? [0, fadeStart, (fadeStart + 1) / 2, 1]
-                        : const [0, .45, 1],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  static Widget _blur({
-    required double top,
-    required double height,
-    required double sigma,
-  }) {
-    return Positioned(
-      top: top,
-      left: 0,
-      right: 0,
-      // Overlap the next band so pixel rounding leaves no unblurred seam
-      // between them.
-      height: height + 1,
       child: ClipRect(
+        // Everything behind is read and blurred once, and then thinned out
+        // toward the content. Each blur of its own strength would be read
+        // and drawn anew in every frame of a scroll.
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: const SizedBox.expand(),
+          child: CustomPaint(
+            painter: _EdgePainter(tint: tint, fade: fade, strength: strength),
+            child: const SizedBox.expand(),
+          ),
         ),
       ),
     );
   }
+}
 
-  /// Eases in so the blur builds gradually from the content edge.
-  static double _sigma(int band) {
-    final fromBottom = 1 - (band + .5) / _bands;
-    return _maxSigma * fromBottom * fromBottom;
+/// Thins out the blur it is painted on, and lays the tint over it.
+class _EdgePainter extends CustomPainter {
+  const _EdgePainter({
+    required this.tint,
+    required this.fade,
+    required this.strength,
+  });
+
+  final Color tint;
+  final double? fade;
+  final double strength;
+
+  static const _tint = .72;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final area = Offset.zero & size;
+    final held = switch (fade) {
+      final fade? when size.height > 0 =>
+        math.max(0.0, size.height - fade) / size.height,
+      _ => 0.0,
+    };
+    Shader down(List<(double, double)> stops) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        for (final (_, alpha) in stops)
+          tint.withValues(alpha: alpha * strength),
+      ],
+      stops: [for (final (at, _) in stops) at],
+    ).createShader(area);
+    double within(double part) => held + (1 - held) * part;
+    canvas
+      ..drawRect(
+        area,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = down(
+            held > 0
+                ? [(0, 1), (within(.35), 1), (within(.7), .6), (1, 0)]
+                : [(0, 1), (.3, .95), (.55, .45), (.8, .1), (1, 0)],
+          ),
+      )
+      ..drawRect(
+        area,
+        Paint()
+          ..shader = down(
+            held > 0
+                // The tint stays up while the blur falls away, so content
+                // leaving the blur is not left as a dark smear.
+                ? [(0, _tint), (held, _tint), (within(.5), _tint * .75), (1, 0)]
+                : [(0, _tint), (.45, _tint / 2), (1, 0)],
+          ),
+      );
   }
+
+  @override
+  bool shouldRepaint(_EdgePainter oldDelegate) =>
+      tint != oldDelegate.tint ||
+      fade != oldDelegate.fade ||
+      strength != oldDelegate.strength;
 }

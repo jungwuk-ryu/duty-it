@@ -581,10 +581,9 @@ class _AssistantViewState extends State<AssistantView> {
               child: IgnorePointer(
                 child: ValueListenableBuilder<double>(
                   valueListenable: _underHeader,
-                  builder: (context, value, child) => value <= 0
+                  builder: (context, value, _) => value <= 0
                       ? const SizedBox.shrink()
-                      : Opacity(opacity: value, child: child),
-                  child: const DuitScrollEdgeBlur(fadeExtent: 24),
+                      : DuitScrollEdgeBlur(fadeExtent: 24, strength: value),
                 ),
               ),
             ),
