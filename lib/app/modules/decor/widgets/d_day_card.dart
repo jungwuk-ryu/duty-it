@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/decor/widgets/beside_d_day.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/decor/widgets/d_day_sheet.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
@@ -18,10 +19,12 @@ import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// How far it is to the day somebody counts down to, under their calendar. A
-/// bar for each day at work until then says it at a glance.
+/// bar for each day at work until then says it at a glance. Held, it opens what
+/// can be changed about it.
 class DDayCard extends StatefulWidget {
   const DDayCard({
     super.key,
@@ -90,6 +93,12 @@ class _DDayCardState extends State<DDayCard> {
           );
   }
 
+  void _open() {
+    HapticFeedback.mediumImpact();
+    // A sheet is not written on the paper of the calendar.
+    DDaySheet.show(Navigator.of(context).context).ignore();
+  }
+
   @override
   Widget build(BuildContext context) {
     final decor = DecorController.current;
@@ -137,6 +146,12 @@ class _DDayCardState extends State<DDayCard> {
         onTap: onDay == null
             ? null
             : () => isOn ? decor.take(DecorTool.dDay) : onDay(dDay.date),
+        // The tray has all of it already.
+        onHold: onDay == null
+            ? null
+            : isOn
+            ? () => decor.take(DecorTool.dDay)
+            : _open,
       );
     });
   }
@@ -155,6 +170,7 @@ class _Card extends StatelessWidget {
     required this.beside,
     required this.duty,
     required this.onTap,
+    required this.onHold,
   });
 
   final bool isBeside;
@@ -166,6 +182,7 @@ class _Card extends StatelessWidget {
   /// What the roster has on the day itself.
   final DutyType? duty;
   final VoidCallback? onTap;
+  final VoidCallback? onHold;
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +197,7 @@ class _Card extends StatelessWidget {
         side: BorderSide(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: child),
+      child: InkWell(onTap: onTap, onLongPress: onHold, child: child),
     );
     return Semantics(
       button: onTap != null,
@@ -193,6 +210,8 @@ class _Card extends StatelessWidget {
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
+      onLongPress: onHold,
+      onLongPressHint: onHold == null ? null : '디데이 고치기',
       child: !isBeside
           ? Padding(
               padding: _margin,
