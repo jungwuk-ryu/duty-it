@@ -55,6 +55,11 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   /// Whether the day that is counted down to stands on the calendar.
   bool get countsOnCalendar;
 
+  /// Whether duties are painted on the calendar.
+  bool get isPainted => false;
+
+  bool get _isWorkedOn => isPainted || (decorating?.isOn.value ?? false);
+
   /// Between the bar on top, which blurs what is right under it, and the name
   /// of the month.
   static const air = 26.0;
@@ -75,10 +80,8 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   /// Goes right above the calendar. While the month is worked on and keeps
   /// clear of the blur, this has what is above it stay under the bar with all
   /// it has. [gap] is what is between the two at any time.
-  Widget roomAbove({required double gap, bool isPainted = false}) {
-    _roomHeight = isPainted || (decorating?.isOn.value ?? false)
-        ? math.max(0, _airNow - gap)
-        : 0;
+  Widget roomAbove({required double gap}) {
+    _roomHeight = _isWorkedOn ? math.max(0, _airNow - gap) : 0;
     final room = SizedBox(width: double.infinity, height: _roomHeight);
     return KeyedSubtree(
       key: _roomKey,
@@ -111,6 +114,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
           Get.find<CalendarViewController>().selectedDayChanges,
         ])
           change.listen((_) => _follow()),
+        decor.isOn.listen((on) => on ? keepPlace() : giveBackPlace()),
       ]);
       WidgetsBinding.instance.addObserver(_room);
     }
@@ -154,6 +158,30 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
       _settled = Timer(motion + const Duration(milliseconds: 40), _see);
     }
   }
+
+  /// Where the page was before the tools came and moved it.
+  double? _before;
+
+  void keepPlace() {
+    if (calendarsPage.hasClients) _before ??= calendarsPage.offset;
+  }
+
+  /// Once the tools are gone. Whoever began further down than the calendar has
+  /// that in sight.
+  void giveBackPlace() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    // From the brush to the stickers, or back.
+    if (!mounted || _isWorkedOn) return;
+    final before = _before;
+    _before = null;
+    if (before == null || !calendarsPage.hasClients) return;
+    final calendar = placeOf(calendarKey);
+    scrollTo(
+      calendar == null
+          ? before
+          : math.min(before, math.max(0, calendar.atTop - _titleAir)),
+      calendarsPage,
+    );
+  });
 
   /// Once things have their places, and once more after they stopped moving.
   void _see() {

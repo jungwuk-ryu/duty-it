@@ -298,9 +298,10 @@ void main() {
         tester,
       ) async {
         final duty = await open(tester, size: Size(393, height));
+        final title = find.byType(MonthTitleTape);
+        final before = tester.getRect(title);
         duty.decor.start();
         await tester.pumpAndSettle();
-        final title = find.byType(MonthTitleTape);
         final bar = DuitTopAppBarSliver.extentOf(tester.element(title));
         // Where the blur under it has all but ended.
         expect(tester.getRect(title).top, greaterThan(bar + 24));
@@ -309,6 +310,10 @@ void main() {
           tester.getRect(find.byType(SkyFrame)).bottom,
           lessThanOrEqualTo(bar + .5),
         );
+        // And the page comes back to where it was.
+        duty.decor.stop();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(title), before);
       });
     }
 

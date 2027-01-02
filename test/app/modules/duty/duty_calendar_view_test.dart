@@ -313,6 +313,41 @@ void main() {
       greaterThan(bar + 32),
     );
     expect(find.byType(NextDutyChip), findsOneWidget);
+    // And the page comes back to where it was.
+    duty.space.stopPainting();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      tester.getRect(find.byType(NextDutyCard)).top,
+      greaterThanOrEqualTo(bar),
+    );
+    expect(find.byType(NextDutyChip), findsNothing);
+  });
+
+  testWidgets('the month stays in sight for whoever began below it', (
+    tester,
+  ) async {
+    final duty = await _open();
+    await pumpDutyPage(
+      tester,
+      const DutyCalendarView(),
+      size: const Size(390, 600),
+    );
+    final page = Scrollable.of(tester.element(find.byType(NextDutyCard)))
+        .position;
+    page.jumpTo(page.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final months = find.byType(DutyMonths, skipOffstage: false);
+    final bar = DuitTopAppBarSliver.extentOf(
+      tester.element(find.byType(DutyCalendarView)),
+    );
+    expect(tester.getRect(months).top, lessThan(bar));
+    duty.space.startPainting();
+    await tester.pumpAndSettle();
+    duty.space.stopPainting();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(months).top, greaterThan(bar));
   });
 
   testWidgets('a finger paints the days it passes over', (tester) async {

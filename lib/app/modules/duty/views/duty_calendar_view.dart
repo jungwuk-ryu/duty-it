@@ -95,7 +95,8 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     _scroll.addListener(_noticeCard);
     _listening = [
       _space.isPainting.listen((on) {
-        if (!on) return;
+        if (!on) return giveBackPlace();
+        keepPlace();
         _closeSheets();
         _reachMonth();
       }),
@@ -115,7 +116,10 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       if (!mounted) return;
       _openRequested();
       // The brush may have been taken up on another tab.
-      if (_space.isPainting.value) _reachMonth();
+      if (isPainted) {
+        keepPlace();
+        _reachMonth();
+      }
     });
   }
 
@@ -259,6 +263,9 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
   @override
   bool get countsOnCalendar => !_isWide;
 
+  @override
+  bool get isPainted => _space.isPainting.value;
+
   /// How the alarms of this phone stand, null where it has none of ours.
   DutyAlarms? get _alarms {
     final keeper = WakeKeeper.current;
@@ -333,9 +340,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
           alarms: isSample ? null : _alarms,
         );
         final isWorkedOn =
-            isGuided ||
-            _space.isPainting.value ||
-            (decorating?.isOn.value ?? false);
+            isGuided || isPainted || (decorating?.isOn.value ?? false);
         final chip = _space.isCardAway.value
             ? NextDutyChip(now: now, state: state, onTap: _scrollToTop)
             : DutySyncChip.of(context);
@@ -467,10 +472,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                                 ),
                                 child: card,
                               ),
-                              roomAbove(
-                                gap: _cardBottom,
-                                isPainted: _space.isPainting.value,
-                              ),
+                              roomAbove(gap: _cardBottom),
                               offer,
                               calendar,
                               if (!isWorkedOn) ...cards,

@@ -118,6 +118,8 @@ void main() {
         settles: false,
       );
       await tester.pump(const Duration(seconds: 1));
+      final card = tester.getRect(find.byType(NextDutyCard));
+      final tape = tester.getRect(find.byType(MonthTitleTape));
       duty.decor.start(day: day(2));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -130,10 +132,33 @@ void main() {
         tester.getRect(find.byType(NextDutyCard)).bottom,
         lessThanOrEqualTo(bar + .5),
       );
+      // And the page comes back to where it was.
       duty.decor.stop();
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.getRect(find.byType(NextDutyCard)).top, card.top);
+      expect(tester.getRect(title), tape);
     });
   }
+
+  testWidgets('comes back from the brush to where the stickers began', (
+    tester,
+  ) async {
+    final duty = await openDecorated();
+    await pump(tester, size: const Size(393, 956));
+    final card = find.byType(NextDutyCard);
+    final before = tester.getRect(card);
+    duty.decor.start(day: day(2));
+    await tester.pumpAndSettle();
+    duty.space.startPainting();
+    await tester.pumpAndSettle();
+    expect(duty.decor.isOn.value, isFalse);
+    expect(tester.getRect(card).top, lessThan(before.top));
+    duty.space.stopPainting();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(card), before);
+  });
 
   testWidgets('needs no clean view while there is nothing on it', (
     tester,
