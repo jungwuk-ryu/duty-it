@@ -393,6 +393,13 @@ class WardKeeper {
     ),
   );
 
+  /// Leaves looking after the ward to [successor], and stays in it.
+  Future<RequestResult<MyWard>> handOver(WardMember successor) async {
+    // Whoever is on the way out goes while I may still put them out.
+    await _undo.close();
+    return _change(() => _api.handOver(successor.id));
+  }
+
   /// Looks for me in the rosters as [name]. What they have for it fills my
   /// calendar.
   Future<RequestResult<MyWard>> saveMyName(

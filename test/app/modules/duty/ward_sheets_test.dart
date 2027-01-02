@@ -358,6 +358,86 @@ void main() {
     });
   });
 
+  group('handing it over', () {
+    testWidgets('leaves me in the ward', (tester) async {
+      final space = await WardSpace.open(isMine: true);
+      await _open(tester, space, WardSettingsSheet.show);
+      await _tap(tester, find.text('병동 담당 넘기기'));
+      expect(find.text('72병동 담당을 넘길까요?'), findsOneWidget);
+      expect(findText('나는 병동에 그대로'), findsOneWidget);
+      expect(_canApply(tester, '맡을 사람을 골라 주세요'), isFalse);
+      await _tap(tester, _inSheet(find.widgetWithText(FriendRow, '강예린')));
+      await _tap(tester, find.text('강예린님에게 넘기기'));
+      expect(findText('강예린님이 72병동 담당이 됐어요'), findsOneWidget);
+      expect(space.ward.owner.name, '강예린');
+      expect(space.ward.memberOf(space.me.id), isNotNull);
+      // What only whoever looks after it may do is gone from the settings.
+      expect(findText('가나대학교병원 · 담당 강예린님'), findsOneWidget);
+      expect(find.text('들어올 때 내가 확인하기'), findsNothing);
+      expect(find.text('병동 담당 넘기기'), findsNothing);
+      await closeFriends(tester);
+    });
+
+    testWidgets('starts from somebody as well', (tester) async {
+      final space = await WardSpace.open(isMine: true);
+      await _open(
+        tester,
+        space,
+        (context) => WardMemberSheet.show(context, space.numberOf('윤채원')),
+      );
+      await _tap(tester, find.text('병동 담당 넘기기'));
+      await _tap(tester, find.text('윤채원님에게 넘기기'));
+      expect(space.ward.owner.name, '윤채원');
+      expect(find.text('병동 담당'), findsOneWidget);
+      expect(find.text('병동에서 내보내기'), findsNothing);
+      await closeFriends(tester);
+    });
+
+    testWidgets('waits for somebody to be there', (tester) async {
+      final space = await WardSpace.open(isMine: true, inside: 1);
+      await _open(tester, space, WardSettingsSheet.show);
+      expect(findText('함께 보는 사람이 생긴 뒤에'), findsOneWidget);
+      await tester.tap(find.text('병동 담당 넘기기'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(WardLeaveSheet), findsNothing);
+      await closeFriends(tester);
+    });
+
+    testWidgets('stays as it was when it does not work', (tester) async {
+      final space = await WardSpace.open(isMine: true);
+      await _open(
+        tester,
+        space,
+        (context) =>
+            WardLeaveSheet.handOver(context, to: space.numberOf('강예린')),
+      );
+      space.line.trouble = 0;
+      await _tap(tester, find.text('강예린님에게 넘기기'));
+      expect(findText('넘기지 못했어요. 잠시 뒤 다시 해 주세요'), findsOneWidget);
+      expect(space.keeper.ward!.me.isOwner, isTrue);
+      await closeFriends(tester);
+    });
+
+    testWidgets('finds somebody among many', (tester) async {
+      final space = await WardSpace.open(
+        isMine: true,
+        before: (space) {
+          for (var i = 0; i < 40; i++) {
+            space.wards.enter(space.ward, space.server.add('간호사$i'));
+          }
+        },
+      );
+      await _open(tester, space, WardLeaveSheet.handOver);
+      await tester.enterText(find.byType(TextField), 'ㅎㅅㅎ');
+      await tester.pumpAndSettle();
+      expect(_inSheet(find.byType(FriendRow)), findsOneWidget);
+      await _tap(tester, _inSheet(find.widgetWithText(FriendRow, '한소희')));
+      await _tap(tester, find.text('한소희님에게 넘기기'));
+      expect(space.ward.owner.name, '한소희');
+      await closeFriends(tester);
+    });
+  });
+
   group('inviting', () {
     testWidgets('goes by the code while the website has no page', (
       tester,
@@ -732,6 +812,7 @@ void main() {
         WardInviteSheet.show,
         WardNameSheet.show,
         WardLeaveSheet.show,
+        WardLeaveSheet.handOver,
         WardCreateSheet.show,
         WardJoinSheet.show,
         (context) => WardMemberSheet.show(context, space.numberOf('윤채원')),

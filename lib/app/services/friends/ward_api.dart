@@ -59,6 +59,14 @@ class WardApi {
     read: _mine,
   );
 
+  /// Has [memberId] look after the ward from now on. I stay in it.
+  Future<RequestResult<MyWard>> handOver(int memberId) => _client.ask(
+    'PUT',
+    '/v1/ward/owner',
+    body: {'memberId': memberId},
+    read: _mine,
+  );
+
   Future<RequestResult<bool>> removeMember(int memberId) =>
       _client.drop('/v1/ward/members/$memberId');
 

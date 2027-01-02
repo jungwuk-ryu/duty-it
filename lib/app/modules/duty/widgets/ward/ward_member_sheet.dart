@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/person_months.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/time_together_card.dart';
+import 'package:duty_it/app/modules/duty/widgets/ward/ward_leave_sheet.dart';
 import 'package:duty_it/app/modules/settings/widgets/settings_tiles.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
@@ -93,6 +94,12 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
         roster: _store.roster.value,
         rosters: {member.id: _keeper.rosterOf(member.id)},
       );
+      final divider = Divider(
+        height: 1,
+        thickness: 1,
+        indent: SettingsTile.textInset,
+        color: context.colors.border,
+      );
       return ConditionSheet(
         leading: FriendFace(name: member.name, size: 48),
         title: member.name,
@@ -117,12 +124,7 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
               children: [
                 _friendship(member),
                 if (ward.me.isOwner && !ward.isOpenToUploads) ...[
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: SettingsTile.textInset,
-                    color: context.colors.border,
-                  ),
+                  divider,
                   SettingsToggleTile(
                     icon: Icons.photo_camera_outlined,
                     title: '근무표 올리기 맡기기',
@@ -137,6 +139,17 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
                         AppUtils.showSnackBar('바꾸지 못했어요. 잠시 뒤 다시 해 주세요');
                       }
                     },
+                  ),
+                ],
+                if (ward.me.isOwner) ...[
+                  divider,
+                  SettingsTile(
+                    icon: Icons.swap_horiz_rounded,
+                    title: '병동 담당 넘기기',
+                    trailing: const SettingsChevron(),
+                    onTap: () => unawaited(
+                      WardLeaveSheet.handOver(context, to: member.id),
+                    ),
                   ),
                 ],
               ],

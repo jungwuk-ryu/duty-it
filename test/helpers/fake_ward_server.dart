@@ -355,6 +355,13 @@ class FakeWardServer {
         owns();
         other(member).isUploader = body['uploader'] as bool;
         return (200, _mine(me));
+      case ('PUT', ['ward', 'owner']):
+        final next = other('${body['memberId']}');
+        if (ward.owner == next && next != mine) return (200, _mine(me));
+        owns();
+        if (next == mine) throw FakeRefusal.wrong;
+        ward.owner = next;
+        return (200, _mine(me));
       case ('DELETE', ['ward', 'members', final member]):
         owns();
         if (id(member) == mine.id) throw FakeRefusal.wrong;
