@@ -113,17 +113,23 @@ class StripDuty extends StatelessWidget {
     this.height = 28,
     this.gap = 1.5,
     double? radius,
+    this.isElsewhere = false,
   }) : radius = radius ?? height * .32;
 
   /// Fills a cell of a table.
-  StripDuty.cell(DutyType? type, Size size, {Key? key})
-    : this(
-        type,
-        key: key,
-        height: size.height - 4,
-        gap: size.width < 24 ? .5 : 1,
-        radius: math.min(size.height - 4, size.width) * .32,
-      );
+  StripDuty.cell(
+    DutyType? type,
+    Size size, {
+    Key? key,
+    bool isElsewhere = false,
+  }) : this(
+         type,
+         key: key,
+         height: size.height - 4,
+         gap: size.width < 24 ? .5 : 1,
+         radius: math.min(size.height - 4, size.width) * .32,
+         isElsewhere: isElsewhere,
+       );
 
   final DutyType? type;
   final double height;
@@ -131,6 +137,10 @@ class StripDuty extends StatelessWidget {
   /// On either side.
   final double gap;
   final double radius;
+
+  /// It is done at another place than what stands around it: only its outline
+  /// shows.
+  final bool isElsewhere;
 
   @override
   Widget build(BuildContext context) {
@@ -144,6 +154,24 @@ class StripDuty extends StatelessWidget {
                 '–',
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(color: context.colors.muted, fontSize: 13),
+              ),
+            )
+          : isElsewhere
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              decoration: BoxDecoration(
+                border: Border.all(color: context.colors.border),
+                borderRadius: BorderRadius.circular(radius),
+              ),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DutyLetterText(
+                    type,
+                    size: height * .48,
+                    color: context.colors.muted,
+                  ),
+                ),
               ),
             )
           : DutyFill(

@@ -23,6 +23,7 @@ abstract final class WardWords {
     final isOver = day.isOverAt(now);
     if (mine == null) return isOver ? '이날 내 근무 없음' : '이날 내 근무 아직 없음';
     if (mine.isOff) return '나는 쉬는 날';
+    if (day.isMineElsewhere) return '나는 다른 병동에서 ${mine.name}';
     return switch (day.withMe) {
       []
           when isWhole &&

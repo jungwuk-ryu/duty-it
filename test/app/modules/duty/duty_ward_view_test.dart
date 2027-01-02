@@ -27,7 +27,7 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 List<String> _shifts(WidgetTester tester) {
   final board = find.byType(WardBoard);
   final names = <String, double>{};
-  for (final name in ['데이', '이브닝', '나이트', '쉬는 사람', '교육']) {
+  for (final name in ['데이', '이브닝', '나이트', '쉬는 사람', '교육', '다른 병동']) {
     final title = find.descendant(of: board, matching: find.text(name));
     if (title.evaluate().isNotEmpty) names[name] = tester.getTopLeft(title).dy;
   }
@@ -530,10 +530,12 @@ void main() {
     Future<(WardSpace, FakeWard)> open({
       String name = '중환자실',
       String hospital = '가나대학교병원',
+      String? ids,
       void Function(WardSpace space, FakeWard icu)? before,
     }) async {
       late FakeWard icu;
       final space = await WardSpace.open(
+        ids: ids,
         before: (space) {
           icu = space.wards.open(space.me, name: name, hospital: hospital);
           space.wards.enter(icu, space.people['윤채원']!);
@@ -591,6 +593,25 @@ void main() {
       expect(findText('배나은님이 중환자실에 들어왔어요'), findsOneWidget);
       expect(icu.members, hasLength(3));
       expect(find.text('중환자실 3'), findsOneWidget);
+      await closeFriends(tester);
+    });
+
+    testWidgets('say who of them is at work on the other', (tester) async {
+      final (space, _) = await open(
+        ids: 'D D E E O O N D',
+        before: (space, icu) => space.wards.upload(icu, space.me, '2026-12', {
+          // On the 8th, where the other ward has an evening and a night.
+          WardSpace.myName: '- - - - - - - D',
+          '윤채원': '- - - - - - - E',
+        }),
+      );
+      await pumpWard(tester, space);
+      final others = _shifts(tester).last;
+      expect(others, '다른 병동: 나, 윤채원');
+      expect(findText('나는 다른 병동에서 데이'), findsOneWidget);
+      expect(findText('색 없는 근무는 다른 병동에서'), findsOneWidget);
+      await _tap(tester, find.text('중환자실 2'));
+      expect(_shifts(tester), ['데이: 나', '이브닝: 윤채원']);
       await closeFriends(tester);
     });
 
