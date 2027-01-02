@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_face.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/views/bookmark_view.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
@@ -18,6 +19,7 @@ import 'package:duty_it/app/modules/job/views/job_view.dart';
 import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/routes/app_pages.dart';
 import 'package:duty_it/app/services/app_link_service.dart';
+import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/auth/auth_service.dart';
 import 'package:duty_it/app/services/auth/session_end.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
@@ -134,6 +136,10 @@ class MainViewController extends GetxController {
     SiriBridgeService.ensureRegistered().markNavigationReady();
     HomeWidgetService.ensureRegistered().markNavigationReady();
     AppLinkService.ensureRegistered().markNavigationReady();
+    // It comes up beside the tabs as soon as a nurse leaves the calendar.
+    if (Get.context case final context? when AssistantService.current != null) {
+      unawaited(AssistantFace.prepare(context));
+    }
 
     // Where the app started over after a sign-in had ended.
     if (Get.arguments case final SessionEnd end) {
