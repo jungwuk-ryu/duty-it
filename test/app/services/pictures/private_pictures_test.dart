@@ -50,7 +50,7 @@ void main() {
     open();
     expect(pictures.find(hash), isNull);
     expect(pictures.revision.value, 0);
-    expect((await come(hash))?.day.width, 24);
+    expect((await come(hash))?.image.width, 24);
     expect(pictures.revision.value, 1);
     // Nobody had to be asked for it.
     expect(line.asked, isEmpty);
@@ -78,21 +78,10 @@ void main() {
     },
   );
 
-  test('has it darker by night, and warmer towards the ground', () async {
-    final hash = await pictures.keep(ownPicture(0xFFFFFF));
-    final data = await pictures.find(hash)!.night.toByteData();
-    final bytes = data!.buffer.asUint8List();
-    ({int r, int b}) at(int x, int y) =>
-        (r: bytes[(y * 24 + x) * 4], b: bytes[(y * 24 + x) * 4 + 2]);
-    expect(at(0, 0).b, greaterThan(at(0, 0).r));
-    expect(at(23, 29).r, greaterThan(at(23, 29).b));
-    expect(at(0, 0).r, lessThan(200));
-  });
-
   test('gets one that was made on another phone from the account', () async {
     final hash = hashOf(_green);
     line.stored[('A', hash)] = _green;
-    expect((await come(hash))?.day.width, 24);
+    expect((await come(hash))?.image.width, 24);
     expect(files.files.keys, [hash]);
     expect(line.asked, [hash]);
   });

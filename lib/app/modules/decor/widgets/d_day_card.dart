@@ -90,7 +90,7 @@ class _DDayCardState extends State<DDayCard> {
         dDay: dDay,
         count: decor.countOf(dDay, months: _months),
         photo: decor.isShown || isBeside && !decor.isClean.value
-            ? dDay.picture?.day
+            ? dDay.picture?.image
             : null,
         duty: decor.isNurse
             ? Get.find<DutyStore>().roster.value.typeOn(dDay.date)

@@ -60,9 +60,9 @@ class DecorShape {
   final double footWidth;
 }
 
-/// A picture of somebody's own, in the light of the day and of the night, and
-/// how it would stand on a day.
-typedef OwnPicture = ({ui.Image day, ui.Image night, DecorShape shape});
+/// A picture of somebody's own, and how it would stand on a day. By night it
+/// keeps its colours: whoever made it of a photo knows what they are.
+typedef OwnPicture = ({ui.Image image, DecorShape shape});
 
 /// Something small to stand on a day of the calendar.
 @immutable

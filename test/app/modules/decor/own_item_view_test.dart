@@ -248,7 +248,10 @@ void main() {
 
     await change(find.bySemanticsLabel('흰색'));
     expect(own.finish.value.edge, StickerEdge.white);
-    expect(own.ready!.picture.day.width, greaterThan(plain.picture.day.width));
+    expect(
+      own.ready!.picture.image.width,
+      greaterThan(plain.picture.image.width),
+    );
     await change(find.text('홀로그램'));
     expect(
       own.finish.value,

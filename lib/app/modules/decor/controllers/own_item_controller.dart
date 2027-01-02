@@ -542,7 +542,7 @@ class OwnItemController extends GetxController with PictureAsking {
 
   /// The item that was kept, as large as it can be shown.
   ui.Image? _portrait;
-  ui.Image get shownLarge => _portrait ?? ready!.picture.day;
+  ui.Image get shownLarge => _portrait ?? ready!.picture.image;
 
   Future<void> _drawPortrait() async {
     final (pixels, mask) = (_pixels, this.mask);

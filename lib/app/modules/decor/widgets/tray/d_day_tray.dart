@@ -95,7 +95,7 @@ class _DDayTrayState extends State<DDayTray> {
             photo: _photo,
             hasPhoto: dDay.image != null,
             picture: switch (dDay.picture) {
-              final picture? => OwnImage(picture.day, fit: BoxFit.cover),
+              final picture? => OwnImage(picture.image, fit: BoxFit.cover),
               null => null,
             },
             invitation: '사진 넣기',
