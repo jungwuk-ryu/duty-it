@@ -19,7 +19,10 @@ import 'package:get/get.dart';
 /// hospital by spring. Once answered or sent away it does not come back, for
 /// students not before the next spring.
 class DutyInvitation extends StatelessWidget {
-  const DutyInvitation({super.key});
+  const DutyInvitation({super.key, this.below = 0});
+
+  /// More room to what follows it, while it is there.
+  final double below;
 
   /// From when the exam's results are out until most of them have begun.
   static bool _isSpring(DateTime day) => switch (day.month) {
@@ -35,36 +38,44 @@ class DutyInvitation extends StatelessWidget {
     final today = OwnDays.today();
     return Obx(() {
       final askedIn = store.askedStudentIn.value;
+      Widget spaced(Widget line) => Padding(
+        padding: EdgeInsets.only(bottom: below),
+        child: line,
+      );
       return AppAnimatedSize(
         child: switch (store.settings.value.role) {
           _ when CalendarGuide.isOn => const SizedBox(width: double.infinity),
-          null when !store.hidesInvitation.value => CalendarLine(
-            sign: const _Letters(),
-            question: '병원에서 일하세요?',
-            answer: '캘린더에 근무표 넣기',
-            onTap: startRoster,
-            closing: '다시 보지 않기',
-            onClose: store.hideInvitation,
+          null when !store.hidesInvitation.value => spaced(
+            CalendarLine(
+              sign: const _Letters(),
+              question: '병원에서 일하세요?',
+              answer: '캘린더에 근무표 넣기',
+              onTap: startRoster,
+              closing: '다시 보지 않기',
+              onClose: store.hideInvitation,
+            ),
           ),
           DutyRole.student when _isSpring(today) && askedIn != today.year =>
-            CalendarLine(
-              sign: const ItemPicture(
-                DecorItem.stethoscope,
-                pose: ItemPose.day,
-                unit: 18,
+            spaced(
+              CalendarLine(
+                sign: const ItemPicture(
+                  DecorItem.stethoscope,
+                  pose: ItemPose.day,
+                  unit: 18,
+                ),
+                question: '병원에 합격했나요?',
+                answer: '화면 바꾸기',
+                onTap: () async {
+                  await DutyRoleSheet.show(context);
+                  // Whatever they said to it.
+                  store.noteAskedStudent(today.year);
+                },
+                closing: '올해는 그만 보기',
+                onClose: () => store.noteAskedStudent(today.year),
               ),
-              question: '병원에 합격했나요?',
-              answer: '화면 바꾸기',
-              onTap: () async {
-                await DutyRoleSheet.show(context);
-                // Whatever they said to it.
-                store.noteAskedStudent(today.year);
-              },
-              closing: '올해는 그만 보기',
-              onClose: () => store.noteAskedStudent(today.year),
             ),
           // One thing at a time.
-          _ => const PhoneCalendarLine(),
+          _ => PhoneCalendarLine(below: below),
         },
       );
     });

@@ -236,7 +236,7 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
                 NextDateCard(onDay: _openDay)
               else
                 const SizedBox(height: 4),
-              const DutyInvitation(),
+              const DutyInvitation(below: 8),
               _calendarOf(width, isBeside: false),
               const SizedBox(height: 4),
               _AtRest(child: _space == null ? _day : _notice),
