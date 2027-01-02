@@ -15,6 +15,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_words.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
+import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -54,8 +55,15 @@ class _MeetupSheetState extends State<MeetupSheet> {
   final _service = Get.find<FriendService>();
   final _store = Get.find<DutyStore>();
   final _now = Get.find<DutySpaceController>().readNow();
+  final _search = TextEditingController();
   late final Set<int> _picked;
   bool _isBusy = false;
+
+  /// So many can be looked over without searching.
+  static const _few = 12;
+
+  /// So many are picked as fast one by one.
+  static const _fewTaps = 3;
 
   Meetup? get _meetup => _service.book.value.meetups.on(widget.day);
 
@@ -76,14 +84,33 @@ class _MeetupSheetState extends State<MeetupSheet> {
         for (final id in widget.chosen)
           if (together.on(widget.day, [id]).time != null) id,
     };
+    _search.addListener(() => setState(() {}));
   }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _sayFull() =>
+      AppUtils.showSnackBar('한 번에 ${MeetupSheet.maxGuests}명까지 물어볼 수 있어요');
 
   void _toggle(int id) {
     if (!_picked.contains(id) && _picked.length >= MeetupSheet.maxGuests) {
-      AppUtils.showSnackBar('한 번에 ${MeetupSheet.maxGuests}명까지 물어볼 수 있어요');
-      return;
+      return _sayFull();
     }
     setState(() => _picked.contains(id) ? _picked.remove(id) : _picked.add(id));
+  }
+
+  /// Picks all of [ids], or lets go of them where all are picked.
+  void _toggleAll(List<int> ids) {
+    if (_picked.containsAll(ids)) {
+      return setState(() => _picked.removeAll(ids));
+    }
+    final next = {..._picked, ...ids};
+    if (next.length > MeetupSheet.maxGuests) _sayFull();
+    setState(() => _picked.addAll(next.take(MeetupSheet.maxGuests)));
   }
 
   Future<void> _save({required bool isSettled}) async {
@@ -155,9 +182,12 @@ class _MeetupSheetState extends State<MeetupSheet> {
       for (final guest in meetup?.guests ?? const <MeetupGuest>[])
         guest.friendId: guest,
     };
-    final others = book.friends.where(
-      (friend) => !asked.containsKey(friend.id),
-    );
+    final isMany = book.friends.length > _few;
+    final query = _search.text.trim();
+    final others = [
+      for (final friend in book.friends)
+        if (!asked.containsKey(friend.id) && book.finds(query, friend)) friend,
+    ];
     final meeting = together.meetingOn(day, others);
     final unsure = [
       if (myTime.time != null)
@@ -180,6 +210,33 @@ class _MeetupSheetState extends State<MeetupSheet> {
       isChecked: _picked.contains(friend.id),
       onTap: () => _toggle(friend.id),
     );
+    // Built as they are scrolled to: it may be about a hundred.
+    List<Widget Function()> part(
+      String title,
+      List<(Friend, String)> friends,
+    ) => [
+      if (friends.isNotEmpty)
+        () {
+          final ids = [for (final (friend, _) in friends) friend.id];
+          return RowsHeading(
+            title,
+            count: friends.length,
+            isAllPicked: _picked.containsAll(ids),
+            onPickAll: ids.length <= _fewTaps ? null : () => _toggleAll(ids),
+          );
+        },
+      for (final (friend, note) in friends) () => row(friend, note),
+    ];
+    final lines = [
+      ...part('종일 같이 쉼', [
+        for (final friend in meeting.whole) (friend, '하루 종일'),
+      ]),
+      ...part('몇 시간 가능', [
+        for (final (:friend, :time) in meeting.part)
+          (friend, FriendWords.free(time)),
+      ]),
+      ...part('이날 근무 모름', [for (final friend in unsure) (friend, '직접 물어보기')]),
+    ];
 
     return ConditionSheet(
       title: isSettled
@@ -205,6 +262,8 @@ class _MeetupSheetState extends State<MeetupSheet> {
           : isSettled
           ? '친구 추가 · 제외'
           : '약속으로 정하기',
+      rowCount: lines.length,
+      rowBuilder: (_, index) => lines[index](),
       onApply: meetup != null && !hasChanged && isSettled
           ? null
           : () => unawaited(
@@ -260,20 +319,18 @@ class _MeetupSheetState extends State<MeetupSheet> {
               onTap: () => _toggle(guest.friendId),
             ),
         ],
-        if (meeting.whole.isNotEmpty) ...[
-          RowsHeading('종일 같이 쉼', count: meeting.whole.length),
-          for (final friend in meeting.whole) row(friend, '하루 종일'),
-        ],
-        if (meeting.part.isNotEmpty) ...[
-          RowsHeading('몇 시간 가능', count: meeting.part.length),
-          for (final (:friend, :time) in meeting.part)
-            row(friend, FriendWords.free(time)),
-        ],
-        if (unsure.isNotEmpty) ...[
-          RowsHeading('이날 근무 모름', count: unsure.length),
-          for (final friend in unsure) row(friend, '직접 물어보기'),
-        ],
-        if (asked.isEmpty && !meeting.hasAnybody && unsure.isEmpty)
+        if (isMany)
+          Padding(
+            padding: EdgeInsets.only(top: asked.isEmpty ? 0 : 14),
+            child: HomeSearchBar(
+              controller: _search,
+              hintText: '이름, 초성, 그룹으로 찾기',
+              filled: true,
+            ),
+          ),
+        if (query.isNotEmpty && lines.isEmpty)
+          RecordNote('이날 볼 수 있는 ‘$query’ 친구 없음', top: 14)
+        else if (asked.isEmpty && lines.isEmpty)
           RecordNote(
             !myTime.isKnown ? '내 근무표를 넣으면 만날 수 있는 친구 표시' : '이날 같이 비는 친구 없음',
             top: 6,

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/hangul_search.dart';
 import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
@@ -117,7 +116,7 @@ class _GroupSheetState extends State<GroupSheet> {
       for (final isFirst in [true, false])
         for (final friend in book.friends)
           if (_first.contains(friend.id) == isFirst &&
-              HangulSearch.finds(query, friend.name))
+              book.finds(query, friend))
             friend,
     ];
     final group = widget.group;
@@ -174,7 +173,7 @@ class _GroupSheetState extends State<GroupSheet> {
           const SizedBox(height: 14),
           HomeSearchBar(
             controller: _search,
-            hintText: '이름이나 초성으로 찾기',
+            hintText: '이름, 초성, 그룹으로 찾기',
             filled: true,
           ),
         ],
