@@ -437,6 +437,23 @@ void main() {
     });
 
     testWidgets('the offer shows the person\'s own weeks, then how to', (
+    testWidgets('the size that was chosen stays while it is out of sight', (
+      tester,
+    ) async {
+      await open(tester);
+      await pumpDutyPage(tester, const HomeWidgetSettingsView());
+      await tester.tap(find.text('한 달'));
+      await tester.pumpAndSettle();
+      expect(shown(tester), HomeWidgetSize.large);
+      final list = find.byType(Scrollable).first;
+      await tester.fling(list, const Offset(0, -4000), 6000);
+      await tester.pumpAndSettle();
+      expect(find.byType(DutyWidgetPreview), findsNothing);
+      await tester.fling(list, const Offset(0, 4000), 6000);
+      await tester.pumpAndSettle();
+      expect(shown(tester), HomeWidgetSize.large);
+    });
+
       tester,
     ) async {
       await open(tester);

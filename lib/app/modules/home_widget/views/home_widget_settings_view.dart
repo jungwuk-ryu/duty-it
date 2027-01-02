@@ -156,35 +156,43 @@ class _DutyWidgetCard extends StatefulWidget {
   State<_DutyWidgetCard> createState() => _DutyWidgetCardState();
 }
 
-class _DutyWidgetCardState extends State<_DutyWidgetCard> {
+class _DutyWidgetCardState extends State<_DutyWidgetCard>
+    with AutomaticKeepAliveClientMixin {
   HomeWidgetSize _size = HomeWidgetSize.small;
 
+  /// The size somebody chose stays while the card is out of sight.
   @override
-  Widget build(BuildContext context) => _WidgetCard(
-    offer: HomeWidgetOffer(HomeWidgetKind.duty, size: _size),
-    choice: AppSegmentedControl(
-      segments: [
-        const AppSegment(value: HomeWidgetSize.small, label: '다음 근무'),
-        const AppSegment(value: HomeWidgetSize.medium, label: '2주'),
-        const AppSegment(value: HomeWidgetSize.large, label: '한 달'),
-        if (defaultTargetPlatform == TargetPlatform.iOS)
-          const AppSegment(value: HomeWidgetSize.lock, label: '잠금 화면'),
-      ],
-      selected: _size,
-      onSelected: (size) => setState(() => _size = size),
-    ),
-    below: _size == HomeWidgetSize.small || _size == HomeWidgetSize.lock
-        ? null
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _UnderDutiesRow(widget.service.underDuties),
-              _PaperSwitch(widget.service),
-            ],
-          ),
-    description: '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
-    service: widget.service,
-  );
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return _WidgetCard(
+      offer: HomeWidgetOffer(HomeWidgetKind.duty, size: _size),
+      choice: AppSegmentedControl(
+        segments: [
+          const AppSegment(value: HomeWidgetSize.small, label: '다음 근무'),
+          const AppSegment(value: HomeWidgetSize.medium, label: '2주'),
+          const AppSegment(value: HomeWidgetSize.large, label: '한 달'),
+          if (defaultTargetPlatform == TargetPlatform.iOS)
+            const AppSegment(value: HomeWidgetSize.lock, label: '잠금 화면'),
+        ],
+        selected: _size,
+        onSelected: (size) => setState(() => _size = size),
+      ),
+      below: _size == HomeWidgetSize.small || _size == HomeWidgetSize.lock
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _UnderDutiesRow(widget.service.underDuties),
+                _PaperSwitch(widget.service),
+              ],
+            ),
+      description: '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
+      service: widget.service,
+    );
+  }
 }
 
 /// Whether they lie on the paper of the calendar, where it has one.
