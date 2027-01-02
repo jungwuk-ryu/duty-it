@@ -40,6 +40,7 @@ class MainActivity : FlutterActivity() {
         CalendarBridge(applicationContext).attach(messenger)
         SafeBridge(applicationContext).attach(messenger)
         FileBridge(applicationContext).attach(messenger)
+        TiltBridge(this).attach(messenger)
         pictures.attach(messenger)
         lock.attach(messenger)
         contacts.attach(messenger)

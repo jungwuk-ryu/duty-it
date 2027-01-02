@@ -1,3 +1,4 @@
+import CoreMotion
 import Flutter
 import XCTest
 
@@ -8,6 +9,22 @@ final class RunnerTests: XCTestCase {
     await MainActor.run {
       // The host app initialized Firebase already, as an App Intent can.
       XCTAssertTrue(AppDelegate.prepareFirebase())
+    }
+  }
+
+  func testPullsDownTheScreenHoweverThePhoneStands() {
+    // What the sensor tells while the foot of the screen is the lower one.
+    let upright: [(UIInterfaceOrientation, Double, Double)] = [
+      (.portrait, 0, -1), (.portraitUpsideDown, 0, 1),
+      // The home button is to the right, and the left side of the phone is down.
+      (.landscapeRight, -1, 0), (.landscapeLeft, 1, 0),
+    ]
+    for (turned, x, y) in upright {
+      let pull = DuitTilt.onScreen(CMAcceleration(x: x, y: y, z: 0), turned: turned)
+      XCTAssertEqual(pull, CGVector(dx: 0, dy: 1), "\(turned.rawValue)")
+      // A quarter turn clockwise has the right of the screen down.
+      let right = DuitTilt.onScreen(CMAcceleration(x: -y, y: x, z: 0), turned: turned)
+      XCTAssertEqual(right, CGVector(dx: 1, dy: 0), "\(turned.rawValue)")
     }
   }
 
