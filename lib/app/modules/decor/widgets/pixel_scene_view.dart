@@ -150,11 +150,15 @@ class _SceneState extends State<_Scene> {
     if (_isOnScreen) _show((_frame + 1) % widget.scene.frames);
   }
 
+  /// What is left of it under the top bar alone is blurred: no frame is worth
+  /// drawing the screen for there.
   bool get _isOnScreen {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return false;
     final top = box.localToGlobal(Offset.zero).dy;
-    return top < MediaQuery.sizeOf(context).height && top + box.size.height > 0;
+    final bar = MediaQuery.viewPaddingOf(context).top + kToolbarHeight;
+    return top < MediaQuery.sizeOf(context).height &&
+        top + box.size.height > bar;
   }
 
   /// The frame that looks best on its own.

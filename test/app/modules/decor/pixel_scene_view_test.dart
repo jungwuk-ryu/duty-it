@@ -107,6 +107,33 @@ void main() {
     expect(await moving(tester), 1);
   });
 
+  testWidgets('what only the top bar still covers rests', (tester) async {
+    Widget page(double scrolled) => MaterialApp(
+      home: Stack(
+        children: [
+          Positioned(
+            top: -scrolled,
+            left: 0,
+            right: 0,
+            height: 300,
+            child: const PixelSceneView(
+              scene: PixelScene.snow,
+              isNight: false,
+              moves: true,
+            ),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(page(0));
+    await untilRead(tester);
+    expect(await moving(tester), 1);
+    await tester.pumpWidget(page(200));
+    expect(await moving(tester), 1);
+    await tester.pumpWidget(page(260));
+    expect(await moving(tester), 0);
+  });
+
   testWidgets('nothing moves under a sheet', (tester) async {
     await tester.pumpWidget(page(1));
     await untilRead(tester);
