@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
+import 'package:duty_it/app/modules/duty/widgets/friends/face_stack.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/friend_face.dart';
 import 'package:duty_it/app/modules/duty/widgets/stacks_for_text.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_invite_sheet.dart';
@@ -41,7 +42,17 @@ class WardHead extends StatelessWidget {
     final people = Row(
       mainAxisSize: isWide ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        _Faces(ward),
+        FaceStack(
+          faces: [
+            for (final person in [
+              ...ward.others,
+              ?ward.member(ward.me.id),
+            ].take(FaceStack.most))
+              person.id == ward.me.id
+                  ? const FriendFace.me(size: FaceStack.size)
+                  : FriendFace(name: person.name, size: FaceStack.size),
+          ],
+        ),
         const SizedBox(width: 12),
         Flexible(
           fit: isWide ? FlexFit.loose : FlexFit.tight,
@@ -146,49 +157,6 @@ class WardHead extends StatelessWidget {
               ],
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// The first few who came in, each just over the edge of the one before.
-class _Faces extends StatelessWidget {
-  const _Faces(this.ward);
-
-  final Ward ward;
-
-  static const _most = 4;
-  static const _size = 32.0;
-  static const _step = 26.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final people = [
-      ...ward.others,
-      ?ward.member(ward.me.id),
-    ].take(_most).toList();
-    return ExcludeSemantics(
-      child: SizedBox(
-        width: _size + 4 + _step * (people.length - 1),
-        height: _size + 4,
-        child: Stack(
-          children: [
-            for (final (index, person) in people.indexed)
-              PositionedDirectional(
-                start: _step * index,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: context.colors.subtleSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: person.id == ward.me.id
-                      ? const FriendFace.me(size: _size)
-                      : FriendFace(name: person.name, size: _size),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
