@@ -207,6 +207,15 @@ class DutyRecords {
   }
 
   static const boxName = 'dutySpace';
+
+  /// The key of a collection's one record, where it has no more.
+  static const onlyKey = 'main';
+
+  /// That record as [box] keeps it, for whoever cannot wait for all of them.
+  static Map<String, dynamic>? peek(LocalBox box, DutyCollection collection) =>
+      DutyRecord._fromSaved(box.read<Object>('${collection.code}/$onlyKey'))
+          ?.value;
+
   static const _cursorKey = 'cursor';
   static const _knownKey = 'collections';
   static const _ownerKey = 'owner';

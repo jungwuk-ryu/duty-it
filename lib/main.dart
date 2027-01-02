@@ -302,7 +302,7 @@ Future<Widget> _start() async {
   }
   SplashBinding.putServices();
   final first = FirstStart.current!;
-  await first.look(SplashViewController.storageBoxNames);
+  await first.look();
 
   return GetMaterialApp(
     useInheritedMediaQuery: true,
@@ -311,8 +311,8 @@ Future<Widget> _start() async {
     themeMode: themeMode.mode,
     debugShowCheckedModeBanner: false,
     title: "듀잇 - Du it!",
-    // Everything is read by now. Only a phone new to the app goes by the splash
-    // once more, for what it is asked first.
+    // Everything is read by now. Only who has yet to say what to see first
+    // goes by the splash once more.
     initialRoute: first.isAsking.value ? Routes.SPLASH : Routes.MAIN,
     getPages: AppPages.routes,
     builder: (context, child) {

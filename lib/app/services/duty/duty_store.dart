@@ -159,9 +159,8 @@ class DutyStore extends GetxService {
     revision.value++;
   }
 
-  static const _main = 'main';
   Map<String, dynamic>? _only(DutyCollection collection) =>
-      records.find(collection, _main)?.value;
+      records.find(collection, DutyRecords.onlyKey)?.value;
 
   static String _key(DateTime day) => AppUtils.formatIsoDate(day);
 
@@ -308,7 +307,7 @@ class DutyStore extends GetxService {
   void saveSettings(DutySpaceSettings next) {
     if (records.edit(
       DutyCollection.settings,
-      _main,
+      DutyRecords.onlyKey,
       next.toValue(),
       initial: const DutySpaceSettings().toValue(),
     )) {
@@ -347,13 +346,13 @@ class DutyStore extends GetxService {
       // The account may have the rest of it from another phone.
       records.create(
         DutyCollection.alarms,
-        _main,
+        DutyRecords.onlyKey,
         value,
         chosen: {...value.keys},
       );
     } else if (!records.edit(
       DutyCollection.alarms,
-      _main,
+      DutyRecords.onlyKey,
       value,
       initial: const {},
     )) {

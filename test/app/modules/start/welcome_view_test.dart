@@ -77,12 +77,9 @@ void main() {
       MainTabs({MainViewController.dutyCalendar: const DutyCalendarView()}),
     );
     final first = Get.put(
-      FirstStart(
-        isSignedIn: () => false,
-        boxOf: (_) => LocalBox.open(MemoryStorage()),
-      ),
+      FirstStart(boxOf: (_) => LocalBox.open(MemoryStorage())),
     );
-    await first.look(const []);
+    await first.look();
     expect(first.isAsking.value, isTrue);
     first.follow(duty.store);
     await pumpDutyPage(
