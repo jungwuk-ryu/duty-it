@@ -36,7 +36,7 @@ class EventSubscriptionIntroDialog extends StatelessWidget {
                             header: true,
                             namesRoute: true,
                             child: Text(
-                              '새 행사 소식,\n이렇게 받아보세요',
+                              '새 행사 소식 알림',
                               style: TextStyle(
                                 color: colors.text,
                                 fontSize: 20,
@@ -50,7 +50,7 @@ class EventSubscriptionIntroDialog extends StatelessWidget {
                         _preview(context),
                         const SizedBox(height: 12),
                         Text(
-                          '키워드 · 행사 유형 · 주최를 골라 받아보세요.',
+                          '키워드 · 행사 유형 · 주최로 고르기',
                           style: TextStyle(
                             color: colors.secondaryText,
                             fontSize: 14,

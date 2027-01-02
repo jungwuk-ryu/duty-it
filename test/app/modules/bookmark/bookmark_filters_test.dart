@@ -356,7 +356,7 @@ void main() {
     await tester.tap(find.text('마감 제외'));
     await tester.pumpAndSettle();
     expect(find.text('간호 리더십 세미나'), findsNothing);
-    expect(findText('조건에 맞는 북마크가 없어요'), findsOneWidget);
+    expect(findText('조건에 맞는 북마크 없음'), findsOneWidget);
     await tester.tap(find.text('조건 모두 지우기'));
     await tester.pumpAndSettle();
     expect(events.filter, const SearchFilter());
@@ -364,7 +364,7 @@ void main() {
 
     jobs.updateFilter(const JobFilter(workRegions: {WorkRegion.jeju}));
     await show(tester, BookmarkContentTab.job);
-    expect(findTextContaining('북마크한 채용공고를 모두'), findsOneWidget);
+    expect(findText('조건에 맞는 북마크 없음'), findsOneWidget);
     await tester.tap(find.text('조건 모두 지우기'));
     await tester.pumpAndSettle();
     expect(jobs.filter, const JobFilter());

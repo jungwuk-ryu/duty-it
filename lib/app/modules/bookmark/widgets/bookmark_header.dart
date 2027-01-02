@@ -60,10 +60,10 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
                   child: HomeSearchBar(
                     controller: controller.searchTextEditingController,
                     hintText: switch (controller.selectedTab) {
-                      BookmarkContentTab.job => '원하는 채용공고를 찾아보세요!',
-                      BookmarkContentTab.company => '북마크한 병원을 찾아보세요',
+                      BookmarkContentTab.job => '채용공고 검색',
+                      BookmarkContentTab.company => '북마크한 병원 검색',
                       BookmarkContentTab.event => '찾으시는 행사가 있나요?',
-                      BookmarkContentTab.volunteer => '북마크한 봉사를 찾아보세요',
+                      BookmarkContentTab.volunteer => '북마크한 봉사 검색',
                     },
                   ),
                 ),
