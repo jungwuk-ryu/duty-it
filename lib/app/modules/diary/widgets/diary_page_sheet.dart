@@ -233,7 +233,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
                   hasPhoto: page.photo != null,
                   picture: _picture(page.photo),
                   invitation: '사진 넣기',
-                  note: '붙인 사진',
+                  note: page.photo == null ? null : '붙인 사진',
                   onPick: () => _photo.pickFor(_at),
                   onTakeOff: () => _photo.takeOff(_at),
                   margin: _margin,

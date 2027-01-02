@@ -574,7 +574,8 @@ class DecorController extends GetxController {
   static const _mostPicks = 8;
 
   /// The next days on which something begins, until the end of the next month.
-  List<DateTime> get picks {
+  List<DateTime> picksFrom([MonthsInUse? months]) {
+    final plansFrom = (months ?? _months).plansFrom;
     final today = this.today;
     final last = DateTime.utc(today.year, today.month + 2, 0);
     final days = <DateTime>[];
@@ -583,7 +584,7 @@ class DecorController extends GetxController {
       !day.isAfter(last) && days.length < _mostPicks;
       day = DutyRoster.dayAfter(day)
     ) {
-      if (_months.plansFrom(day).isNotEmpty) days.add(day);
+      if (plansFrom(day).isNotEmpty) days.add(day);
     }
     if (dDay case final dDay? when !days.contains(dDay.date)) {
       days
@@ -593,7 +594,7 @@ class DecorController extends GetxController {
     return days;
   }
 
-  /// Counts down to [day] from now on. The picture stays.
+  /// Counts down to [day] from now on. What is beside it stays.
   void countTo(DateTime day, {MonthsInUse? months}) {
     if (day.isBefore(today)) {
       news.value = '지난 날은 셀 수 없어요';
@@ -606,6 +607,7 @@ class DecorController extends GetxController {
         date: day,
         name: nameFor(day, months: months),
         image: before?.image,
+        sticker: before?.sticker,
       ),
     );
   }
@@ -623,11 +625,26 @@ class DecorController extends GetxController {
     }
   }
 
-  void dropDDayPicture() {
+  /// What stands beside it in place of a photo.
+  DecorItem? get dDayItem => decor.itemById(dDay?.sticker);
+
+  /// Has [item] stand beside it, in place of a photo. Takes it away if it is
+  /// there already.
+  void putBesideDDay(DecorItem item) {
     if (dDay case final dDay?) {
       _moveOn();
       HapticFeedback.selectionClick();
-      book.setDDay(dDay.copyWith(image: () => null));
+      book.setDDay(
+        dDay.beside(sticker: dDay.sticker == item.id ? null : item.id),
+      );
+    }
+  }
+
+  void clearBesideDDay() {
+    if (dDay case final dDay?) {
+      _moveOn();
+      HapticFeedback.selectionClick();
+      book.setDDay(dDay.beside());
     }
   }
 

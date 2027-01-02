@@ -249,11 +249,32 @@ void main() {
       );
       final decor = duty.decor..start(tool: DecorTool.dDay, day: day(10));
       // A month is read once something is asked about it.
-      expect(decor.picks, isEmpty);
+      expect(decor.picksFrom(), isEmpty);
       await pumpEventQueue();
-      expect(decor.picks, [day(17)]);
+      expect(decor.picksFrom(), [day(17)]);
       decor.pickDDay(day(17));
       expect(decor.dDay?.name, '동계 간호 학술대회');
+    });
+
+    test('has one thing beside it, on whatever day it is', () async {
+      final duty = await openDecorated();
+      final decor = duty.decor..putBesideDDay(DecorItem.bag);
+      expect(decor.dDayItem, DecorItem.bag);
+      decor.pickDDay(day(30));
+      expect(decor.dDayItem, DecorItem.bag);
+      decor.putBesideDDay(DecorItem.kong);
+      expect(decor.dDayItem, DecorItem.kong);
+      // Once more takes it away.
+      decor.putBesideDDay(DecorItem.kong);
+      expect(decor.dDayItem, isNull);
+      decor
+        ..putBesideDDay(DecorItem.kong)
+        ..clearBesideDDay();
+      expect(decor.dDayItem, isNull);
+      decor
+        ..stopCounting()
+        ..putBesideDDay(DecorItem.kong);
+      expect(decor.dDay, isNull);
     });
 
     test('is none that has gone by', () async {

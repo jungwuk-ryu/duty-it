@@ -26,6 +26,9 @@ abstract class SmallPhotoController extends GetxController with PictureAsking {
   /// Whether one that was picked is still being looked at.
   final isAdding = false.obs;
 
+  /// The one that is, once it came from the phone's photos.
+  final picked = Rxn<Uint8List>();
+
   /// Whether the last one was left out because it shows a screen or papers.
   final isRefused = false.obs;
 
@@ -50,12 +53,12 @@ abstract class SmallPhotoController extends GetxController with PictureAsking {
 
   Future<void> pick() async {
     if (isAdding.value) return;
-    final picked = await askForPictures(most: 1);
-    if (picked.isEmpty) return;
+    final pictures = await askForPictures(most: 1);
+    if (pictures.isEmpty) return;
     forget();
     isAdding.value = true;
     try {
-      await _add(await picked.first());
+      await _add(picked.value = await pictures.first());
     } catch (error, stack) {
       // One that cannot be opened is no picture, or of a kind the phone does
       // not know.
@@ -63,6 +66,7 @@ abstract class SmallPhotoController extends GetxController with PictureAsking {
       problem.value = '사진을 열지 못했어요. JPG나 PNG 사진으로 골라주세요';
     } finally {
       isAdding.value = false;
+      picked.value = null;
       forgetPictures();
     }
   }

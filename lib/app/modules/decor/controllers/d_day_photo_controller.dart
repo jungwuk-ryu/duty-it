@@ -23,6 +23,6 @@ class DDayPhotoController extends SmallPhotoController {
 
   void takeOff() {
     forget();
-    _decor.dropDDayPicture();
+    _decor.clearBesideDDay();
   }
 }

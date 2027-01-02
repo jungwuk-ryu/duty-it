@@ -99,9 +99,9 @@ enum DutyCollection {
   myItems('myItems', ['name', 'look', 'image', 'madeAt']),
   dDays(
     'dDays',
-    ['date', 'name', 'image'],
+    ['date', 'name', 'image', 'sticker'],
     setTogether: [
-      ['date', 'name', 'image'],
+      ['date', 'name', 'image', 'sticker'],
     ],
   );
 
