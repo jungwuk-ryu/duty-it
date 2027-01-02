@@ -10,6 +10,7 @@ import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/core/utils/server_value.dart';
 import 'package:duty_it/app/core/utils/undo_window.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
+import 'package:duty_it/app/services/friends/many_answers.dart';
 import 'package:duty_it/app/services/friends/ward_api.dart';
 import 'package:get/get.dart';
 
@@ -409,10 +410,12 @@ class WardKeeper {
   /// Fetches what a roster just put into my calendar, and into the others'.
   Future<void> _filled() => Future.wait([_again(), _syncDuties()]);
 
-  Ward _without(WardJoinRequest request) => ward!.copyWith(
+  Ward _without(WardJoinRequest request) => _withoutAll([request.id]);
+
+  Ward _withoutAll(List<int> ids) => ward!.copyWith(
     requests: [
       for (final other in ward!.requests)
-        if (other.id != request.id) other,
+        if (!ids.contains(other.id)) other,
     ],
   );
 
@@ -433,6 +436,33 @@ class WardKeeper {
     final result = await _api.declineRequest(request.id);
     if (account == _accounts && result is RequestFail) unawaited(_again());
     return result;
+  }
+
+  /// Lets all of [requests] in.
+  Future<ManyAnswers> acceptAll(List<WardJoinRequest> requests) =>
+      _answer(requests, _api.acceptRequest);
+
+  /// Turns all of [requests] down without a word to them.
+  Future<ManyAnswers> declineAll(List<WardJoinRequest> requests) =>
+      _answer(requests, _api.declineRequest);
+
+  Future<ManyAnswers> _answer(
+    List<WardJoinRequest> requests,
+    Future<RequestResult<Object?>> Function(int id) send,
+  ) async {
+    final account = _accounts;
+    final before = mine.value;
+    final ids = [for (final request in requests) request.id];
+    _show(MyWard(ward: _withoutAll(ids)));
+    final answers = await ManyAnswers.send(
+      ids,
+      send,
+      isOver: () => account != _accounts,
+    );
+    if (account != _accounts) return answers;
+    if (answers.left.isNotEmpty && before != null) _show(before);
+    await _again();
+    return answers;
   }
 
   /// Puts [member] out of the ward, once it cannot be taken back any more.

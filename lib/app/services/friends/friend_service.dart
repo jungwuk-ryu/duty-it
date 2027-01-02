@@ -18,6 +18,7 @@ import 'package:duty_it/app/services/friends/friend_api.dart';
 import 'package:duty_it/app/services/friends/friend_book.dart';
 import 'package:duty_it/app/services/friends/friend_links.dart';
 import 'package:duty_it/app/services/friends/friend_room_visit.dart';
+import 'package:duty_it/app/services/friends/many_answers.dart';
 import 'package:duty_it/app/services/friends/past_days_off.dart';
 import 'package:duty_it/app/services/friends/ward_keeper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -696,15 +697,60 @@ class FriendService extends GetxService with WidgetsBindingObserver {
     () => api.report(reason, requestId: request.id),
   );
 
-  FriendBook _withoutRequest(FriendRequest request) => book.value.copyWith(
+  /// Says yes to all of [requests].
+  Future<ManyAnswers> acceptRequests(List<FriendRequest> requests) =>
+      _answer(requests, api.acceptRequest);
+
+  /// Says no to all of [requests], which nobody is told.
+  Future<ManyAnswers> dropRequests(List<FriendRequest> requests) =>
+      _answer(requests, api.dropRequest);
+
+  Future<ManyAnswers> _answer(
+    List<FriendRequest> requests,
+    Future<RequestResult<Object?>> Function(int id) send,
+  ) async {
+    final uid = _uid;
+    final before = book.value.requests.received;
+    final ids = [for (final request in requests) request.id];
+    _show(_withoutRequests(ids));
+    final answers = await ManyAnswers.send(
+      ids,
+      send,
+      isOver: () => isClosed || uid != _uid,
+    );
+    if (isClosed || uid != _uid) return answers;
+    if (answers.left.isNotEmpty) {
+      final shown = book.value.requests;
+      _show(
+        book.value.copyWith(
+          requests: FriendRequests(
+            received: [
+              for (final request in before)
+                if (answers.left.contains(request.id)) request,
+              for (final request in shown.received)
+                if (!answers.left.contains(request.id)) request,
+            ],
+            sent: shown.sent,
+          ),
+        ),
+      );
+    }
+    await _again();
+    return answers;
+  }
+
+  FriendBook _withoutRequest(FriendRequest request) =>
+      _withoutRequests([request.id]);
+
+  FriendBook _withoutRequests(List<int> ids) => book.value.copyWith(
     requests: FriendRequests(
       received: [
         for (final other in book.value.requests.received)
-          if (other.id != request.id) other,
+          if (!ids.contains(other.id)) other,
       ],
       sent: [
         for (final other in book.value.requests.sent)
-          if (other.id != request.id) other,
+          if (!ids.contains(other.id)) other,
       ],
     ),
   );
