@@ -138,6 +138,14 @@ class DutyGridMetrics {
   /// A week of a wide window should not be lower, with letters as usual.
   static const leastWideWeek = 60.0;
 
+  /// In the lowest windows a decorated month gives up all between its weeks,
+  /// so that as much of it as possible is on the screen. Any lower, a date
+  /// would stand on the duty above it.
+  static const _tightWideWeek = 52.0;
+
+  static double leastWideWeekOf(BuildContext context, {bool isTight = false}) =>
+      (isTight ? _tightWideWeek : leastWideWeek) * scaleOf(context);
+
   /// How much larger than usual the text of the days is.
   static double scaleOf(BuildContext context) =>
       (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, maxScale);

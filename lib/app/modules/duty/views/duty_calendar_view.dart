@@ -501,7 +501,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: math.max(
-              least,
+              least(constraints.crossAxisExtent),
               window - constraints.precedingScrollExtent - foot,
             ),
           ),
