@@ -84,6 +84,20 @@ void main() {
     expect(find.byType(AssistantCoach), findsNothing);
   });
 
+  testWidgets('draws nothing more once it has been seen', (tester) async {
+    register().introduced.value = false;
+    await tester.pumpWidget(bar());
+    await settle(tester);
+    expect(find.byType(AssistantCoach), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(AssistantCoach), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('the button shows once the server says the assistant is here, '
       'and opens the chat from the tab', (tester) async {
     register();

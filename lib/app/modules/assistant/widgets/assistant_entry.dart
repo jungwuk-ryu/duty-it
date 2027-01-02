@@ -175,10 +175,10 @@ class _AssistantEntryButtonState extends State<AssistantEntryButton>
                   FadeTransition(
                     opacity: _opacity,
                     child: TickerMode(
-                      enabled: _moving || widget.calling,
+                      enabled: _moving,
                       child: AssistantFace(
                         size: extent * .74,
-                        halo: widget.calling,
+                        halo: widget.calling && _moving,
                       ),
                     ),
                   ),
@@ -232,7 +232,9 @@ class AssistantCoachSlot extends StatelessWidget {
   }
 }
 
-/// A dark bubble pointing down at the assistant's button, bobbing gently.
+/// A dark bubble pointing down at the assistant's button. It bobs a few times
+/// and then rests: it may be there for days, and every frame of it has the
+/// whole screen drawn anew.
 class AssistantCoach extends StatefulWidget {
   const AssistantCoach({
     super.key,
@@ -255,17 +257,21 @@ class _AssistantCoachState extends State<AssistantCoach>
   );
   Timer? _start;
 
+  static const _bobs = 3;
+  bool _bobbed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _start?.cancel();
     if (AssistantMotion.reduced(context)) {
+      _start?.cancel();
       _bob.stop();
       return;
     }
-    if (_bob.isAnimating) return;
+    if (_bob.isAnimating || _bobbed) return;
+    _bobbed = true;
     _start = Timer(const Duration(milliseconds: 2200), () {
-      if (mounted) _bob.repeat(reverse: true);
+      if (mounted) _bob.repeat(reverse: true, count: _bobs * 2);
     });
   }
 
