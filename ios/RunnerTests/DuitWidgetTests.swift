@@ -539,6 +539,58 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(shown.ground, [0xFBFAF4])
   }
 
+  // MARK: The D-day
+
+  func testDDay() throws {
+    let dDay = try XCTUnwrap(fixture["dDay"] as? [String: Any])
+    let file = try XCTUnwrap(DuitDDayFile(json: dDay["file"]))
+    for item in try XCTUnwrap(dDay["shown"] as? [[String: Any]]) {
+      let now = try XCTUnwrap(item["now"] as? String)
+      let face = file.face(at: at(now), hidesNames: item["hidesNames"] as? Bool ?? false)
+      XCTAssertEqual(face.figure, item["figure"] as? String, now)
+      guard face.hasDay else {
+        XCTAssertEqual(face.name, "디데이를 정해 주세요")
+        XCTAssertEqual(face.line, "캘린더에서 날짜 고르기")
+        continue
+      }
+      XCTAssertEqual(face.name, item["name"] as? String, now)
+      XCTAssertEqual(face.line, item["line"] as? String, now)
+      XCTAssertEqual(face.marks, item["marks"] as? String, now)
+    }
+  }
+
+  func testDDayFileFromElsewhere() throws {
+    func file(_ more: [String: Any], version: Int = 1) -> DuitDDayFile? {
+      DuitDDayFile(
+        json: ["version": version, "title": "디데이를 정해 주세요", "text": "고르기"].merging(more) { $1 })
+    }
+    XCTAssertNil(DuitDDayFile(json: nil))
+    XCTAssertNil(file([:], version: 2))
+    let now = at("2026-12-28T09:00")
+    XCTAssertFalse(try XCTUnwrap(file([:])).face(at: now, hidesNames: false).hasDay)
+
+    // Without duties it is the date that stands there.
+    let day: [String: Any] = ["date": "2027-01-02", "name": "제주 여행"]
+    XCTAssertEqual(try XCTUnwrap(file(day)).face(at: now, hidesNames: false).line, "1월 2일 (토)")
+
+    // A photo goes with the name, a sticker stays.
+    for (isPhoto, hidden) in [(true, nil), (false, Data([1, 2, 3]))] as [(Bool, Data?)] {
+      let picture: [String: Any] = ["picture": Data([1, 2, 3]).base64EncodedString(), "isPhoto": isPhoto]
+      let file = try XCTUnwrap(file(day.merging(picture) { $1 }))
+      XCTAssertEqual(file.face(at: now, hidesNames: false).picture, Data([1, 2, 3]))
+      XCTAssertEqual(file.face(at: now, hidesNames: true).picture, hidden)
+    }
+
+    // What was worked out long ago is not said any more.
+    let old = day.merging([
+      "date": "2027-06-01", "until": "2027-02-28",
+      "moments": [["at": "2026-12-28T00:00", "line": "근무 4번"]],
+    ]) { $1 }
+    let far = try XCTUnwrap(file(old))
+    XCTAssertEqual(far.face(at: at("2027-02-27T09:00"), hidesNames: false).line, "근무 4번")
+    XCTAssertEqual(far.face(at: at("2027-02-28T09:00"), hidesNames: false).line, "6월 1일 (화)")
+  }
+
   // MARK: The days off with friends
 
   func testDaysOffWithFriends() throws {
@@ -929,5 +981,6 @@ final class DuitWidgetTests: XCTestCase {
     XCTAssertEqual(DuitWidgetKind.newJobs, "DuitNewJobsWidget")
     XCTAssertEqual(DuitWidgetKind.duty, "DuitDutyWidget")
     XCTAssertEqual(DuitWidgetKind.together, "DuitTogetherWidget")
+    XCTAssertEqual(DuitWidgetKind.dDay, "DuitDDayWidget")
   }
 }

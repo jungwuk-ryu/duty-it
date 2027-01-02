@@ -177,6 +177,9 @@ class DecorBook extends GetxService {
   static DutyRecordKey _itemKey(String id) =>
       (collection: DutyCollection.myItems, key: id);
 
+  /// The file of a picture that is in use. Null while this phone has none.
+  Future<Uint8List?> fileOf(String image) async => _pictures?.fileOf(image);
+
   /// Throws [item] away, and off the days it stands on or beside.
   void deleteItem(OwnItem item) => _change({
     if (decor.value.dDay case final dDay? when dDay.sticker == item.id)

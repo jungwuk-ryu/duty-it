@@ -10,6 +10,7 @@ enum DuitWidgetKind {
   /// A button, not a widget; the same goes for its name.
   static let assistant = "DuitAssistantControl"
   static let together = "DuitTogetherWidget"
+  static let dDay = "DuitDDayWidget"
 }
 
 /// When someone last saw the job list, and under what conditions; no
@@ -108,6 +109,8 @@ struct DuitWidgetStore: Sendable {
     case paper
     /// Written by the app: the days to come that friends have off as well.
     case together
+    /// Written by the app: the D-day, and what there is to do until then.
+    case dDay = "d_day"
     /// Written by the app: when the job list was last seen.
     case seen
     /// Written by the widgets: this week's events.

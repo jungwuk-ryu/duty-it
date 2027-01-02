@@ -195,7 +195,7 @@ void main() {
     );
     expect(
       SettingsViewController().homeWidgetNames,
-      '내 근무, 같이 쉬는 날, 내 일정, 새 공고',
+      '내 근무, 디데이, 같이 쉬는 날, 내 일정, 새 공고',
     );
     await pumpDutyPage(
       tester,

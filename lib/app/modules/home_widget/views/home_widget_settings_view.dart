@@ -41,6 +41,17 @@ class HomeWidgetSettingsView extends StatelessWidget {
           PinnedDutyCard(service),
           const SizedBox(height: 20),
         ],
+        if (service.hasDDay) ...[
+          _WidgetCard(
+            offer: const HomeWidgetOffer(HomeWidgetKind.dDay),
+            description: [
+              '캘린더에서 정한 디데이',
+              if (defaultTargetPlatform == TargetPlatform.iOS) '잠금 화면 지원',
+            ].join(' · '),
+            service: service,
+          ),
+          const SizedBox(height: 20),
+        ],
         if (service.hasFriends) ...[
           _WidgetCard(
             offer: const HomeWidgetOffer(HomeWidgetKind.together),
@@ -77,6 +88,7 @@ class HomeWidgetSettingsView extends StatelessWidget {
                 title: '이름 가리기',
                 subtitle:
                     '병원과 행사${service.hasDuties ? ', 일정' : ''}'
+                    '${service.hasDDay ? ', 디데이' : ''}'
                     '${service.hasFriends ? ', 친구' : ''} 이름 빼고 날짜만',
                 checked: service.hidesNames.value,
                 onToggle: () =>

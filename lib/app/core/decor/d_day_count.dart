@@ -126,6 +126,19 @@ class DDayCount {
     return standby > 0 ? '까지 대기 $standby번' : '까지 계속 쉬어요';
   }
 
+  /// What there is to do until then, by itself: '근무 7번'. Empty while nobody
+  /// knows, and on the day itself.
+  String get duties {
+    if (days == 0 || !hasRoster) return '';
+    final work = _count(DDayStepKind.work);
+    if (_count(DDayStepKind.unknown) > 0) {
+      return work > 0 ? '정해진 근무 $work번' : '';
+    }
+    if (work > 0) return '근무 $work번';
+    final standby = _count(DDayStepKind.standby);
+    return standby > 0 ? '대기 $standby번' : '남은 근무 없음';
+  }
+
   /// What else there is to know, beside it.
   String get note {
     if (days == 0) return '오늘이에요';

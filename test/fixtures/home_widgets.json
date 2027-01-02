@@ -354,6 +354,44 @@
       {"now": "2027-01-05T15:00", "title": "아직 같이 쉬는 날 없음", "text": "근무표가 나오면 표시", "number": "", "short": ""}
     ]
   },
+  "dDay": {
+    "about": "The D-day of a nurse: the roster, one duty a day from first on, the file the app makes of it, and what the widgets show of it at a moment. A mark stands for each day until then: a shift by the letter of its kind, in capitals until it is over, s for standby, o for a day off and - for one nobody knows of. Once the day has gone by there is no figure, and the title and the text of the file stand there.",
+    "now": "2026-12-28T09:00",
+    "date": "2027-01-02",
+    "name": "제주 여행",
+    "first": "2026-12-27",
+    "roster": "N D E N O D O",
+    "file": {
+      "version": 1,
+      "date": "2027-01-02",
+      "name": "제주 여행",
+      "moments": [
+        {"at": "2026-12-28T00:00", "line": "근무 4번", "marks": "DENoD"},
+        {"at": "2026-12-28T15:00", "line": "근무 3번", "marks": "dENoD"},
+        {"at": "2026-12-29T00:00", "line": "근무 3번", "marks": "ENoD"},
+        {"at": "2026-12-29T23:00", "line": "근무 2번", "marks": "eNoD"},
+        {"at": "2026-12-30T00:00", "line": "근무 2번", "marks": "NoD"},
+        {"at": "2026-12-31T00:00", "line": "근무 1번", "marks": "oD"},
+        {"at": "2027-01-01T00:00", "line": "근무 1번", "marks": "D"},
+        {"at": "2027-01-01T15:00", "line": "남은 근무 없음", "marks": "d"}
+      ],
+      "until": "2027-02-28",
+      "title": "디데이를 정해 주세요",
+      "text": "캘린더에서 날짜 고르기"
+    },
+    "shown": [
+      {"now": "2026-12-28T09:00", "figure": "D-5", "name": "제주 여행", "line": "근무 4번", "marks": "DENoD"},
+      {"now": "2026-12-28T09:00", "hidesNames": true, "figure": "D-5", "name": "디데이", "line": "근무 4번", "marks": "DENoD"},
+      {"now": "2026-12-28T14:59", "figure": "D-5", "name": "제주 여행", "line": "근무 4번", "marks": "DENoD"},
+      {"now": "2026-12-28T15:00", "figure": "D-5", "name": "제주 여행", "line": "근무 3번", "marks": "dENoD"},
+      {"now": "2026-12-29T23:00", "figure": "D-4", "name": "제주 여행", "line": "근무 2번", "marks": "eNoD"},
+      {"now": "2026-12-31T00:00", "figure": "D-2", "name": "제주 여행", "line": "근무 1번", "marks": "oD"},
+      {"now": "2027-01-01T15:00", "figure": "D-1", "name": "제주 여행", "line": "남은 근무 없음", "marks": "d"},
+      {"now": "2027-01-02T00:00", "figure": "D-DAY", "name": "제주 여행", "line": "1월 2일 (토)", "marks": ""},
+      {"now": "2027-01-02T23:59", "figure": "D-DAY", "name": "제주 여행", "line": "1월 2일 (토)", "marks": ""},
+      {"now": "2027-01-03T00:00", "figure": ""}
+    ]
+  },
   "underDuties": {
     "about": "What stands under the duties where the widgets show weeks: the entries, the file the app makes of them, and how a week sets them into its lines. There an entry has its best name and its columns, < where it comes from the week before and > where it goes on, and left is how many find no room on each day. Only the columns from first to last belong to the month that is shown. spoken is what a day adds for a screen reader. Of a friend it is their roster beside mine, both from first on; runs are what stands together in a week, also where only some of its days are faded.",
     "from": "2026-11-29",

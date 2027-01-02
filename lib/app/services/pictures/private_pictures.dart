@@ -204,6 +204,9 @@ class PrivatePictures extends GetxService {
     return hash;
   }
 
+  /// The picture of [hash] as it is kept. Null while this phone has none.
+  Future<Uint8List?> fileOf(String hash) => _files.read(hash);
+
   /// Leaves only the pictures of [hashes] on this phone.
   Future<void> keepOnly(Set<String> hashes) async {
     try {

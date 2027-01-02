@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/enums/facility_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
@@ -12,6 +13,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/core/utils/event_time.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
@@ -28,6 +30,7 @@ import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_offers.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/under_duties_keeper.dart';
+import 'package:duty_it/app/services/home_widget/widget_d_day.dart';
 import 'package:duty_it/app/services/home_widget/widget_duty.dart';
 import 'package:duty_it/app/services/home_widget/widget_handover.dart';
 import 'package:duty_it/app/services/home_widget/widget_link.dart';
@@ -42,6 +45,7 @@ import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/services/push_navigation_service.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
@@ -116,6 +120,10 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   late final _together = WidgetHandover(
     make: () => together?.toJson(),
     save: platform.saveTogether,
+  );
+  late final _dDay = WidgetHandover(
+    make: () async => (await dDayNow())?.toJson(),
+    save: platform.saveDDay,
   );
   late final _paper = WidgetHandover(
     make: () => _readable == null || _takesPaper.value == null
@@ -221,6 +229,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     _offerTimer?.cancel();
     _duties.stop();
     _together.stop();
+    _dDay.stop();
     _paper.stop();
     underDuties.stop();
     _navigationReady = false;
@@ -231,7 +240,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       // A duty just put in is on the home screen before its owner is.
-      for (final file in [_duties, _together, _paper]) {
+      for (final file in [_duties, _together, _dDay, _paper]) {
         if (file.isWaiting) unawaited(file.refresh());
       }
       // The months looked at meanwhile may have told of more.
@@ -244,6 +253,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     if (isSupported) {
       unawaited(_duties.refresh());
       unawaited(_together.refresh());
+      unawaited(_dDay.refresh());
       unawaited(_paper.refresh());
       unawaited(underDuties.look());
       // The system's settings may let it be seen only now.
@@ -299,11 +309,13 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     if (store == null) {
       _duties.stop();
       _together.stop();
+      _dDay.stop();
       _paper.stop();
       return;
     }
     _duties.follow([store.roster, store.timing]);
     _together.follow([store.roster, ?FriendService.current?.book]);
+    _dDay.follow([?DecorBook.current?.decor, store.roster]);
     _paper.follow([?DecorBook.current?.decor, showsPaper, _takesPaper]);
   }
 
@@ -336,6 +348,59 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     ),
     _ => null,
   };
+
+  /// Whether there can be a day to count down to.
+  bool get hasDDay =>
+      Get.isRegistered<DecorController>() &&
+      Get.find<DecorController>().isOffered;
+
+  /// The day that is counted down to, without what stands beside it.
+  WidgetDDay? get dDay => switch ((_readable, DecorBook.current)) {
+    (final store?, final book?) => WidgetDDay.of(
+      book.decor.value.dDay,
+      now: readNow(),
+      roster: store.isNurse ? store.roster.value : null,
+    ),
+    _ => null,
+  };
+
+  /// The same with its picture, which takes a moment to read.
+  @visibleForTesting
+  Future<WidgetDDay?> dDayNow() async {
+    final now = dDay;
+    final shown = now?.dDay;
+    if (now == null || shown == null) return now;
+    final picture = await _besideDDay(shown);
+    return WidgetDDay(dDay: shown, moments: now.moments, picture: picture);
+  }
+
+  Future<WidgetDDayPicture?> _besideDDay(DDay dDay) async {
+    final book = DecorBook.current;
+    try {
+      if (dDay.image case final image?) {
+        final file = await book?.fileOf(image);
+        return file == null ? null : (file: file, isPhoto: true);
+      }
+      final file = switch (book?.decor.value.itemById(dDay.sticker)) {
+        final OwnItem item => await book?.fileOf(item.image),
+        final PackItem item => Uint8List.sublistView(
+          await rootBundle.load(
+            item.picture(
+              Get.isRegistered<DecorController>()
+                  ? Get.find<DecorController>().poseOn(dDay.date)
+                  : ItemPose.day,
+              isNight: false,
+            ),
+          ),
+        ),
+        null => null,
+      };
+      return file == null ? null : (file: file, isPhoto: false);
+    } catch (_) {
+      // The day counts without it as well.
+      return null;
+    }
+  }
 
   /// The calendar as it is decorated, if it lies on a paper that widgets here
   /// can lie on as well.
@@ -476,6 +541,7 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
     await Future.wait([
       _duties.again(),
       _together.again(),
+      _dDay.again(),
       _paper.again(),
       underDuties.again(),
     ]);
@@ -619,12 +685,26 @@ class HomeWidgetService extends GetxService with WidgetsBindingObserver {
         _openRoster(day: day, adds: adds);
       case WidgetTogetherLink():
         unawaited(seeTogether(scope: FriendScope.everyone));
+      case WidgetDDayLink():
+        _openDDay();
       case WidgetBookmarksLink():
         MainViewController.showTab(2);
         if (!Get.isRegistered<BookmarkViewController>()) return;
         Get.find<BookmarkViewController>().selectedTab = BookmarkContentTab.job;
       case WidgetWakeLink():
         AppLinkService.ensureRegistered().open(const WakeAlarmsLink());
+    }
+  }
+
+  static void _openDDay() {
+    if (!Get.isRegistered<DecorController>()) return;
+    final decor = Get.find<DecorController>();
+    if (decor.dDay case final dDay?) {
+      _openRoster(day: dDay.date, adds: false);
+    } else {
+      MainViewController.showTab(MainViewController.calendar);
+      // Until somebody says what they do, there is nothing to decorate.
+      if (decor.isOffered) decor.start(tool: DecorTool.dDay);
     }
   }
 

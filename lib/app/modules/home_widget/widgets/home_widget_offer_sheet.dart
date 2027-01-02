@@ -1,11 +1,15 @@
 import 'dart:io';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/core/duty/duty_roster.dart';
 import 'package:duty_it/app/core/duty/duty_timing.dart';
 import 'package:duty_it/app/core/extensions/job_posting_x.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/utils/ios_version.dart';
+import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/beside_d_day.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/d_day_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_lock_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/duty_widget_preview.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/guide/home_scene.dart';
@@ -18,6 +22,7 @@ import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/services/home_widget/widget_d_day.dart';
 import 'package:duty_it/app/services/home_widget/widget_text.dart';
 import 'package:duty_it/app/services/home_widget/widget_together.dart';
 import 'package:duty_it/app/services/home_widget/widget_under_duties.dart';
@@ -95,6 +100,7 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
   List<Widget> _introduction() {
     final (title, message) = switch (_offer.kind) {
       HomeWidgetKind.duty => ('이 근무표, 홈 화면에서도 볼까요?', '다음 근무와 쉬는 날을 홈 화면에서'),
+      HomeWidgetKind.dDay => ('이 디데이, 홈 화면에서도 볼까요?', '그날까지 남은 날 표시'),
       HomeWidgetKind.together => (
         '같이 쉬는 날, 홈 화면에서도 볼까요?',
         '친구와 같이 쉬는 날을 홈 화면에서',
@@ -159,13 +165,13 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
                 size: _offer.size ?? _usualSize,
                 isAndroid: HomeWidgetGuide.isAndroid,
                 hasEditMenu: HomeWidgetGuide.hasEditMenu(),
+                hasEditBrush: HomeWidgetGuide.hasEditBrush(),
                 name: HomeWidgetGuide.nameOf(_offer.kind, _offer.size),
                 child: _picture,
               ),
       ),
     ),
     const SizedBox(height: 8),
-                hasEditBrush: HomeWidgetGuide.hasEditBrush(),
     AppNormalButton(text: '확인', onTap: () => Navigator.of(context).pop()),
     const SizedBox(height: 8),
   ];
@@ -228,6 +234,17 @@ class OfferedWidget extends StatelessWidget {
 
   final HomeWidgetOffer offer;
 
+  /// What stands beside it in the calendar.
+  static BesideDDay? _besideDDay(DDay? dDay) {
+    if (dDay == null || !Get.isRegistered<DecorController>()) return null;
+    if (dDay.picture case final picture?) return PhotoBeside(picture.image);
+    final decor = Get.find<DecorController>();
+    return switch (decor.dDayItem) {
+      final item? => ItemBeside(item, decor.poseOn(dDay.date)),
+      null => null,
+    };
+  }
+
   /// Postings the job list has loaded that the widget would list too: open
   /// ones, from the offered kinds of employers.
   List<JobPosting> _loadedJobs() => [
@@ -259,6 +276,12 @@ class OfferedWidget extends StatelessWidget {
         size: offer.size ?? HomeWidgetSize.small,
         under: service?.underDuties.shown.value ?? const NothingUnderDuties(),
         decor: service?.paperShown,
+        hidesNames: hidesNames,
+        now: now,
+      ),
+      HomeWidgetKind.dDay => DDayWidgetPreview(
+        dDay: service?.dDay ?? WidgetDDay.none,
+        beside: _besideDDay(service?.dDay?.dDay),
         hidesNames: hidesNames,
         now: now,
       ),
@@ -329,6 +352,10 @@ abstract final class HomeWidgetGuide {
   static bool hasEditMenu([String? systemVersion]) =>
       iosVersionOf(systemVersion ?? Platform.operatingSystemVersion) >= 18;
 
+  /// Whether a brush stands there in place of the word: iOS 27 draws one.
+  static bool hasEditBrush([String? systemVersion]) =>
+      iosVersionOf(systemVersion ?? Platform.operatingSystemVersion) >= 27;
+
   /// What a widget goes by where it is chosen from.
   static String nameOf(HomeWidgetKind kind, HomeWidgetSize? size) =>
       isAndroid && size != null ? androidNames[size]! : kind.displayName;
@@ -346,7 +373,3 @@ abstract final class HomeWidgetGuide {
     HomeWidgetSize.large: '한 달 근무표',
   };
 }
-  /// Whether a brush stands there in place of the word: iOS 27 draws one.
-  static bool hasEditBrush([String? systemVersion]) =>
-      iosVersionOf(systemVersion ?? Platform.operatingSystemVersion) >= 27;
-
