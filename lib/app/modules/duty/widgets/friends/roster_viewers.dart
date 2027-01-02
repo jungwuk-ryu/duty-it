@@ -35,6 +35,10 @@ class _RosterViewersState extends State<RosterViewers> {
   /// So many have a row each.
   static const _few = 6;
 
+  /// So many groups, too.
+  static const _groups = 4;
+  bool _showsAll = false;
+
   @override
   void initState() {
     super.initState();
@@ -67,6 +71,15 @@ class _RosterViewersState extends State<RosterViewers> {
       ),
     );
 
+    final groups = [
+      for (final group in book.groups)
+        if (FriendScope.group(group.id).friendsIn(book) case final members
+            when members.isNotEmpty)
+          (group, members),
+    ];
+    // One more fits in the place of the row that would show it.
+    final hasMore = !_showsAll && groups.length > _groups + 1;
+
     final rows = <Widget>[
       if (friends.length <= _few)
         for (final friend in friends)
@@ -84,10 +97,16 @@ class _RosterViewersState extends State<RosterViewers> {
         )
       else ...[
         several('모든 친구', friends),
-        for (final group in book.groups)
-          if (FriendScope.group(group.id).friendsIn(book) case final members
-              when members.isNotEmpty)
-            several(group.name, members, title: '‘${group.name}’ 그룹'),
+        for (final (group, members) in groups.take(
+          hasMore ? _groups : groups.length,
+        ))
+          several(group.name, members, title: '‘${group.name}’ 그룹'),
+        if (hasMore)
+          _row(
+            face: const FriendFace.icon(Icons.more_horiz_rounded, size: 36),
+            name: '그룹 ${groups.length - _groups}개 더 보기',
+            onTap: () => setState(() => _showsAll = true),
+          ),
       ],
       if (friends.length > _few)
         _row(
@@ -135,14 +154,14 @@ class _RosterViewersState extends State<RosterViewers> {
   Widget _row({
     required FriendFace face,
     required String name,
-    required String note,
+    String? note,
     required VoidCallback onTap,
   }) => FriendRow(
     face: face,
     name: name,
     note: note,
-    trailing: const SettingsChevron(),
-    hint: '보이는 것 바꾸기',
+    trailing: note == null ? null : const SettingsChevron(),
+    hint: note == null ? null : '보이는 것 바꾸기',
     onTap: onTap,
   );
 }
