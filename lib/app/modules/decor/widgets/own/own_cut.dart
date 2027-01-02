@@ -5,12 +5,13 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/controllers/own_item_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/own/glints.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
-import 'package:duty_it/app/modules/duty/widgets/import/import_reading.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/two_buttons.dart';
 import 'package:duty_it/app/widgets/app_segmented_control.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/eager_pan_recognizer.dart';
 import 'package:duty_it/app/widgets/question_page.dart';
 import 'package:flutter/material.dart';
@@ -199,12 +200,7 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
     final photo = _controller.photo.value;
     // The buttons and the choices under it are to be in sight as well.
     final height = math.max(240.0, MediaQuery.sizeOf(context).height * .46);
-    if (photo == null || _controller.isLooking.value) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: height),
-        child: PictureInReading(image: photo, usualRatio: 1),
-      );
-    }
+    final isLooking = photo == null || _controller.isLooking.value;
     final stencil = _controller.stencil.value;
     final news = _controller.news.value;
     final choice = _controller.choice.value;
@@ -214,9 +210,10 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
       constraints: BoxConstraints(maxHeight: height),
       child: Center(
         child: AspectRatio(
-          aspectRatio: photo.width / photo.height,
+          aspectRatio: photo == null ? 1 : photo.width / photo.height,
           child: DecoratedBox(
             decoration: BoxDecoration(
+              color: context.colors.mutedSurface,
               borderRadius: BorderRadius.circular(20),
               boxShadow: const [
                 BoxShadow(
@@ -232,16 +229,41 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
                 builder: (context, constraints) => Stack(
                   fit: StackFit.expand,
                   children: [
-                    Semantics(
-                      image: true,
-                      label: summary.isEmpty ? '고른 사진' : '고른 사진, $summary 고름',
-                      // Nobody can point at what they cannot see.
-                      onTapHint: hasNames ? null : '사진 전체 고르기',
-                      onTap: hasNames ? null : _controller.takeAll,
-                      child: _asking(
-                        _Chosen(photo: photo, stencil: stencil, line: _line),
-                        constraints.biggest,
-                        photo,
+                    if (photo != null)
+                      Semantics(
+                        image: true,
+                        label: summary.isEmpty ? '고른 사진' : '고른 사진, $summary 고름',
+                        // Nobody can point at what they cannot see.
+                        onTapHint: hasNames || isLooking ? null : '사진 전체 고르기',
+                        onTap: hasNames || isLooking
+                            ? null
+                            : _controller.takeAll,
+                        child: IgnorePointer(
+                          ignoring: isLooking,
+                          child: _asking(
+                            _Chosen(
+                              photo: photo,
+                              stencil: stencil,
+                              line: _line,
+                            ),
+                            constraints.biggest,
+                            photo,
+                          ),
+                        ),
+                      ),
+                    IgnorePointer(
+                      child: AnimatedSwitcher(
+                        duration:
+                            DuoMotion.durationOf(context) +
+                            const Duration(milliseconds: 1),
+                        child: isLooking
+                            ? const ColoredBox(
+                                // Lights are to be seen on a white photo as
+                                // well.
+                                color: Color(0x40080A12),
+                                child: Glints(),
+                              )
+                            : const SizedBox.expand(),
                       ),
                     ),
                     IgnorePointer(
