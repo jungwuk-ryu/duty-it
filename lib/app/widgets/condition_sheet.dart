@@ -5,6 +5,7 @@ import 'package:duty_it/app/widgets/app_normal_button.dart';
 import 'package:duty_it/app/widgets/duit_modal.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
+import 'package:duty_it/app/widgets/turning_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,7 +15,9 @@ class ConditionSheet extends StatelessWidget {
   const ConditionSheet({
     super.key,
     required this.title,
-    required this.children,
+    this.children = const [],
+    this.body,
+    this.page,
     this.note,
     this.leading,
     this.trailing,
@@ -27,7 +30,8 @@ class ConditionSheet extends StatelessWidget {
     this.isBusy = false,
     this.footer,
     this.reachesEdges = false,
-  }) : assert(rowBuilder == null || !reachesEdges);
+  }) : assert(rowBuilder == null || !reachesEdges),
+       assert(body == null || rowBuilder == null);
 
   /// The sheets of the duty space float: they stand off the edges of a phone,
   /// with a larger title and a button that closes them.
@@ -51,6 +55,14 @@ class ConditionSheet extends StatelessWidget {
 
   final String title;
   final List<Widget> children;
+
+  /// In place of the [children]: scrolls by itself, while the title stays in
+  /// sight above it. See [bodyPadding].
+  final Widget? body;
+
+  /// Where a sheet has one page after another, which one this is. The title
+  /// turns with them.
+  final int? page;
 
   /// A line under the title on what the choices bring.
   final String? note;
@@ -151,6 +163,10 @@ class ConditionSheet extends StatelessWidget {
 
   static const _sides = EdgeInsets.symmetric(horizontal: 20);
 
+  /// Around what scrolls in the [body] of a sheet without a button.
+  static EdgeInsets bodyPadding(BuildContext context) =>
+      EdgeInsets.fromLTRB(20, 0, 20, 12 + MediaQuery.paddingOf(context).bottom);
+
   Widget _body(BuildContext context, {required bool hasClose}) {
     final colors = context.colors;
     final floats = SheetScope.floatsIn(context);
@@ -159,9 +175,8 @@ class ConditionSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: (reachesEdges ? _sides : EdgeInsets.zero).add(
-            EdgeInsets.only(right: hasClose ? _RoundButton.room : 0),
-          ),
+          padding: (reachesEdges || body != null ? _sides : EdgeInsets.zero)
+              .add(EdgeInsets.only(right: hasClose ? _RoundButton.room : 0)),
           child: Row(
             crossAxisAlignment: leading == null
                 ? CrossAxisAlignment.start
@@ -186,8 +201,8 @@ class ConditionSheet extends StatelessWidget {
                 const SizedBox(width: 12),
               ],
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: _TurningTitle(
+                  page: page,
                   children: [
                     Semantics(
                       header: true,
@@ -238,6 +253,9 @@ class ConditionSheet extends StatelessWidget {
         ...children,
       ],
     );
+    if (body case final body?) {
+      return _PinnedHead(page: page, head: head, body: body);
+    }
     final rowBuilder = this.rowBuilder;
     if (rowBuilder == null) {
       return SingleChildScrollView(
@@ -264,6 +282,140 @@ class ConditionSheet extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A title that stays where it is, with a line under it once something has gone
+/// behind it.
+class _PinnedHead extends StatefulWidget {
+  const _PinnedHead({
+    required this.page,
+    required this.head,
+    required this.body,
+  });
+
+  final int? page;
+
+  final Widget head;
+  final Widget body;
+
+  @override
+  State<_PinnedHead> createState() => _PinnedHeadState();
+}
+
+class _PinnedHeadState extends State<_PinnedHead> {
+  bool _isScrolled = false;
+
+  @override
+  void didUpdateWidget(_PinnedHead oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another page starts at its top.
+    if (widget.page != oldWidget.page) _isScrolled = false;
+  }
+
+  bool _onScroll(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return false;
+    final isScrolled = metrics.pixels > 0;
+    if (isScrolled != _isScrolled) {
+      // A page that comes in tells how it is laid out while it is.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _isScrolled = isScrolled);
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: _isScrolled
+                  ? context.colors.border
+                  : context.colors.border.withValues(alpha: 0),
+            ),
+          ),
+        ),
+        child: widget.head,
+      ),
+      Flexible(
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (note) => _onScroll(note.metrics),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (note) => _onScroll(note.metrics),
+            child: widget.body,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// The title and what is under it. Those of another page push them aside.
+class _TurningTitle extends StatefulWidget {
+  const _TurningTitle({required this.page, required this.children});
+
+  final int? page;
+  final List<Widget> children;
+
+  @override
+  State<_TurningTitle> createState() => _TurningTitleState();
+}
+
+class _TurningTitleState extends State<_TurningTitle> {
+  bool _goesOn = true;
+
+  @override
+  void didUpdateWidget(_TurningTitle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.page, widget.page) case (final before?, final page?)
+        when page != before) {
+      _goesOn = page > before;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widget.children,
+    );
+    final page = widget.page;
+    if (page == null) return title;
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : TurningPages.duration,
+        switchInCurve: TurningPages.curve,
+        switchOutCurve: TurningPages.curve.flipped,
+        layoutBuilder: (current, before) => Stack(
+          alignment: AlignmentDirectional.topStart,
+          children: [
+            for (final each in before) Positioned.fill(child: each),
+            ?current,
+          ],
+        ),
+        transitionBuilder: (child, animation) => SlideTransition(
+          position: Tween(
+            begin: Offset((child.key == ValueKey(page)) == _goesOn ? 1 : -1, 0),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+        child: SizedBox(
+          key: ValueKey(page),
+          width: double.infinity,
+          child: title,
+        ),
+      ),
     );
   }
 }

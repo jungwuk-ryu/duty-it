@@ -32,8 +32,10 @@ import 'package:duty_it/app/services/wake/wake_keeper.dart';
 import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
 import 'package:duty_it/app/widgets/size_reporter.dart';
+import 'package:duty_it/app/widgets/turning_pages.dart';
 import 'package:duty_it/gen/fonts.gen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// One day of the roster in full: its duty and the rest before it, what else is
@@ -65,8 +67,6 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
   final _store = Get.find<DutyStore>();
   final _calendar = Get.find<CalendarViewController>();
   late DateTime _day = widget.day;
-  late CustomCalendarController _entries = _space.openMonth(_day);
-  bool _picking = false;
 
   /// How high the sheet is, and how high it stays while one steps through the
   /// days: the arrows must not move away from under the finger.
@@ -87,7 +87,6 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
   @override
   void dispose() {
     _turns.dispose();
-    _space.closeMonth(_entries);
     super.dispose();
   }
 
@@ -96,27 +95,19 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
   void _turnTo(DateTime day) {
     if (day == _day) return;
     setState(() {
-      if (!_entries.isInMonth(day)) {
-        final before = _entries;
-        _entries = _space.openMonth(day);
-        _space.closeMonth(before);
-      }
       _day = day;
-      _picking = false;
       _heldHeight = _height;
     });
     _space.openedDay.value = day;
     _calendar.showDay(day);
   }
 
-  void _pick(bool picking) => setState(() {
-    _picking = picking;
-    _heldHeight = 0;
-  });
+  /// Days from the epoch: they count up from page to page.
+  static int _pageOf(DateTime day) => day.difference(DateTime.utc(1970)).inDays;
 
-  void _swipe(DragEndDetails details) {
-    final speed = details.primaryVelocity ?? 0;
-    if (speed.abs() > 240) _go(speed > 0 ? -1 : 1);
+  void _swipe(int page) {
+    HapticFeedback.selectionClick();
+    _go(page - _pageOf(_day));
   }
 
   static String _relative(DateTime day, DateTime today) =>
@@ -130,16 +121,12 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-    final now = _space.readNow();
-    final today = AppUtils.calendarDay(now);
-    final roster = _store.roster.value;
-    final record = roster.dayOf(_day);
-    final type = roster.typeOn(_day);
-    final shift = roster.shiftOn(_day);
+    final today = AppUtils.calendarDay(_space.readNow());
+    final shift = _store.roster.value.shiftOn(_day);
     final holiday = KoreanHolidays.nameOf(_day);
-    final entries = CalendarAgenda.entrySections(_entries, _day);
-    final started = shift != null && !now.isBefore(shift.start);
+    final page = _pageOf(_day);
     final sheet = ConditionSheet(
+      page: page,
       title: DutyWords.dateWithWeekday(_day),
       note: [
         _relative(_day, today),
@@ -160,68 +147,121 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
           ),
         ],
       ),
-      children: [
-        _DutyLine(
-          type: type,
-          onChange: type == null ? null : () => _pick(!_picking),
-          isPicking: _picking,
+      body: TurningPages(
+        page: page,
+        onTurn: _swipe,
+        builder: (context, each) => _DayPage(
+          key: ValueKey(each),
+          day: DutyRoster.dayAfter(_day, each - page),
+          onFold: () => setState(() => _heldHeight = 0),
         ),
-        AppAnimatedSize(
-          child: type != null && !_picking
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: DutyBrushWrap(
-                    types: roster.usable,
-                    selected: type?.id,
-                    canErase: type != null,
-                    onSelected: (id) {
-                      _store.setDuties({_day: id});
-                      _pick(false);
-                    },
-                  ),
-                ),
-        ),
-        ..._rest(roster, shift),
-        ..._alarms(now),
-        if (type != null && type.kind == DutyKind.call)
-          CallOutSection(
-            key: ValueKey(_day),
-            day: _day,
-            type: type,
-            callOuts: record.callOuts,
-            canAdd: !_day.isAfter(today),
-            onChanged: (spans) => _store.setCallOuts(_day, spans),
-          ),
-        if (started) ..._written(record, shift),
-        if (_day.isAfter(today) || record.wishedOff)
-          _WishRow(
-            type: type,
-            wished: record.wishedOff,
-            onTap: () => _store.setWishedOff(_day, !record.wishedOff),
-          ),
-        if (entries.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Divider(height: 1, color: context.colors.border),
-          const SizedBox(height: 18),
-          ...entries,
-        ] else
-          const SizedBox(height: 8),
-        AddPlanButton(day: _day),
-        DayCountRow(key: ValueKey(('count', _day)), day: _day),
-        FriendsOnDay(day: _day, now: now, roster: roster),
-        DiaryDaySection(day: _day, now: now),
-        DayDecorSection(key: ValueKey(('decor', _day)), day: _day),
-      ],
+      ),
     );
-    return GestureDetector(
-      onHorizontalDragEnd: _swipe,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: _heldHeight),
-        child: SizeReporter(
-          onHeight: (height) => _height = height,
-          child: sheet,
-        ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: _heldHeight),
+      child: SizeReporter(onHeight: (height) => _height = height, child: sheet),
+    );
+  });
+}
+
+/// All there is to one day.
+class _DayPage extends StatefulWidget {
+  const _DayPage({super.key, required this.day, required this.onFold});
+
+  final DateTime day;
+
+  /// Something large opens or goes: the sheet need not stay as high as it was.
+  final VoidCallback onFold;
+
+  @override
+  State<_DayPage> createState() => _DayPageState();
+}
+
+class _DayPageState extends State<_DayPage> {
+  final _space = Get.find<DutySpaceController>();
+  final _store = Get.find<DutyStore>();
+  late final _day = widget.day;
+  late final CustomCalendarController _entries = _space.openMonth(_day);
+  bool _picking = false;
+
+  @override
+  void dispose() {
+    _space.closeMonth(_entries);
+    super.dispose();
+  }
+
+  void _pick(bool picking) {
+    setState(() => _picking = picking);
+    widget.onFold();
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final now = _space.readNow();
+    final today = AppUtils.calendarDay(now);
+    final roster = _store.roster.value;
+    final record = roster.dayOf(_day);
+    final type = roster.typeOn(_day);
+    final shift = roster.shiftOn(_day);
+    final entries = CalendarAgenda.entrySections(_entries, _day);
+    final started = shift != null && !now.isBefore(shift.start);
+    return SingleChildScrollView(
+      primary: false,
+      padding: ConditionSheet.bodyPadding(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _DutyLine(
+            type: type,
+            onChange: type == null ? null : () => _pick(!_picking),
+            isPicking: _picking,
+          ),
+          AppAnimatedSize(
+            child: type != null && !_picking
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: DutyBrushWrap(
+                      types: roster.usable,
+                      selected: type?.id,
+                      canErase: type != null,
+                      onSelected: (id) {
+                        _store.setDuties({_day: id});
+                        _pick(false);
+                      },
+                    ),
+                  ),
+          ),
+          ..._rest(roster, shift),
+          ..._alarms(now),
+          if (type != null && type.kind == DutyKind.call)
+            CallOutSection(
+              day: _day,
+              type: type,
+              callOuts: record.callOuts,
+              canAdd: !_day.isAfter(today),
+              onChanged: (spans) => _store.setCallOuts(_day, spans),
+            ),
+          if (started) ..._written(record, shift),
+          if (_day.isAfter(today) || record.wishedOff)
+            _WishRow(
+              type: type,
+              wished: record.wishedOff,
+              onTap: () => _store.setWishedOff(_day, !record.wishedOff),
+            ),
+          if (entries.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Divider(height: 1, color: context.colors.border),
+            const SizedBox(height: 18),
+            ...entries,
+          ] else
+            const SizedBox(height: 8),
+          AddPlanButton(day: _day),
+          DayCountRow(day: _day),
+          FriendsOnDay(day: _day, now: now, roster: roster),
+          DiaryDaySection(day: _day, now: now),
+          DayDecorSection(day: _day),
+        ],
       ),
     );
   });

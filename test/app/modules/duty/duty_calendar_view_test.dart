@@ -86,6 +86,57 @@ void main() {
     expect(duty.space.openedDay.value, isNull);
   });
 
+  testWidgets('tells the day however far its sheet is scrolled', (
+    tester,
+  ) async {
+    final duty = await DutySpaceFixture.open(ids: _december);
+    await pumpDutyPage(
+      tester,
+      const DutyCalendarView(),
+      size: const Size(390, 560),
+      moves: true,
+    );
+    await tester.tap(cell('12월 30일'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(DutyDaySheet);
+    final page = find.descendant(
+      of: sheet,
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.drag(page.first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('12월 30일 (수)').hitTestable(), findsOneWidget);
+
+    // The next day comes in after this one, from its top.
+    await tester.fling(page.first, const Offset(-150, 0), 900);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('12월 30일 (수)'), findsOneWidget);
+    expect(find.text('12월 31일 (목)'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('12월 30일 (수)'), findsNothing);
+    expect(duty.space.openedDay.value, dutyDate('2026-12-31'));
+    expect(
+      tester.getTopLeft(page.first).dx,
+      moreOrLessEquals(tester.getTopLeft(sheet).dx),
+    );
+    expect(
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(of: page.first, matching: find.byType(Scrollable))
+                .first,
+          )
+          .position
+          .pixels,
+      0,
+    );
+    // A short pull leaves it there.
+    await tester.drag(page.first, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(duty.space.openedDay.value, dutyDate('2026-12-31'));
+  });
+
   testWidgets('a day’s duty is chosen and changed in its sheet', (
     tester,
   ) async {
