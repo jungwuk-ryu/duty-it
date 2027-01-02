@@ -262,14 +262,14 @@ void main() {
       final morning = hard('E D')!;
       expect(morning.reason, HardMorningReason.shortRest);
       expect(morning.words, '앞 근무가 끝나고 8시간 뒤 출근');
-      expect(morning.sentence, '퇴근하고 8시간 만의 출근이라 단단히 깨워요');
+      expect(morning.sentence, '퇴근 8시간 만의 출근, 단단히 깨우는 날');
       expect(hard('D D'), isNull);
     });
 
     test('comes after nights, until they are slept off', () {
       final morning = hard('N N O D')!;
       expect(morning.words, '나이트 뒤 첫 데이');
-      expect(morning.sentence, '나이트 뒤 첫 데이라 단단히 깨워요');
+      expect(morning.sentence, '나이트 뒤 첫 데이, 단단히 깨우는 날');
       expect(hard('N O O O O D')!.reason, HardMorningReason.afterNights);
       expect(hard('N O O O O O T')!.words, '5일 쉬고 첫 교육');
       expect(hard('N O D D'), isNull);
@@ -279,7 +279,7 @@ void main() {
       final morning = hard('D O O T')!;
       expect(morning.reason, HardMorningReason.afterDaysOff);
       expect(morning.words, '2일 쉬고 첫 교육');
-      expect(morning.sentence, '2일 쉬고 첫 교육이라 단단히 깨워요');
+      expect(morning.sentence, '2일 쉬고 첫 교육, 단단히 깨우는 날');
       expect(hard('D O D'), isNull);
       // Nobody knows what was before the first duty written down.
       expect(hard('O O D'), isNull);

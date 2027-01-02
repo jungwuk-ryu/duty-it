@@ -121,7 +121,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
       final ahead = ringer == null ? _ownAhead(now) : _ahead(now);
       return ConditionSheet(
         title: '알람 점검',
-        note: ringer == null ? '폰이 알려 준 그대로 보여요' : '${ringer.name}에서 확인한 그대로예요',
+        note: ringer == null ? null : '${ringer.name}에서 확인한 결과',
         children: [
           if (check != null) ...[
             const SizedBox(height: 4),
@@ -129,12 +129,9 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
               check: check,
               note: ringer != null
                   ? _lookedOver(ringer, now)
-                  : !check.isDone
-                  ? '고치면 바로 다시 살펴봐요'
-                  : next == null
+                  : !check.isDone || next == null
                   ? null
-                  : '다음 알람은 ${DutyWords.near(next.ringsAt, now)} '
-                        '${DutyWords.clockOf(next.ringsAt)}이에요',
+                  : '다음 알람 ${DutyWords.near(next.ringsAt, now)} ${DutyWords.clockOf(next.ringsAt)}',
             ),
             const SizedBox(height: 16),
             for (final point in check.open)
@@ -157,7 +154,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
             if (check.others > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: RecordNote('나머지 ${check.others}가지는 폰에서 보여요', top: 0),
+                child: RecordNote('나머지 ${check.others}가지는 폰에서 확인', top: 0),
               ),
             if (_triedAt != null)
               _Countdown(seconds: _secondsLeft)
@@ -186,7 +183,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
           ],
           const SizedBox(height: 24),
           FilterSection(
-            title: '이럴 때도 울리나요',
+            title: '이럴 때 울리는지',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -285,7 +282,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
       1 => '어제',
       _ => DutyWords.date(at),
     };
-    return '$day ${DutyWords.clockOf(at)}에 확인했어요';
+    return '$day ${DutyWords.clockOf(at)} 확인';
   }
 
   /// What else there is for those who would rather be sure.
@@ -305,7 +302,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
         SettingsToggleTile(
           icon: Icons.bedtime_outlined,
           title: '자기 전 한 번 살피기',
-          subtitle: '이상이 있을 때만 알려요',
+          subtitle: '이상이 있을 때만 알림',
           checked: settings.checksEvening,
           onToggle: () async => _store.saveWake(
             settings.copyWith(checksEvening: !settings.checksEvening),
@@ -317,7 +314,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
           title: '태블릿이 대신 울리기',
           subtitle: hasTablet || WakeReporter.current?.hasTablet.value == null
               ? '폰이 꺼졌거나 10분 동안 답이 없을 때만'
-              : '지금은 로그인한 태블릿이 없어요',
+              : '로그인한 태블릿 없음',
           checked: settings.ringsOnTablet,
           onToggle: () => _letTabletRing(isOn: !settings.ringsOnTablet),
         ),
@@ -364,13 +361,13 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
   /// What keeps this tablet from ringing in place of the phone.
   Widget? _tabletCare(WakePhoneState tablet) {
     if (!tablet.canRing) {
-      return const RecordNote('iPadOS 26부터 알람처럼 울려요. 지금은 알림만 떠요', top: 0);
+      return const RecordNote('지금은 알림만. iPadOS 26부터 알람처럼 울림', top: 0);
     }
     final fix = WakeTrouble.of(tablet, isIPhone: WakeKeeper.isIPhone)?.fix;
     if (fix == null) return null;
     return WakeCare(
       title: '이 태블릿은 아직 울릴 수 없어요',
-      note: '허용해 두면 폰이 답이 없을 때 울려요',
+      note: '폰에 답이 없을 때 울림',
       action: fix.label,
       onAction: () {
         HapticFeedback.selectionClick();
@@ -389,7 +386,7 @@ class _WakeCheckSheetState extends State<WakeCheckSheet> with RingerLook {
     return SettingsTile(
       icon: Icons.alarm_add_rounded,
       title: '폰 시계에도 하나 더',
-      subtitle: isSet ? '$clock에 넣었어요' : '처음 한 달은 같이 켜 두세요',
+      subtitle: isSet ? '$clock에 추가함' : '처음 한 달은 같이 켜 두기',
       trailing: isSet
           ? Icon(Icons.check_rounded, color: DutyColors.of(context).ok)
           : RecordButton(
@@ -569,11 +566,11 @@ class _Countdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     const hint = '지금 화면을 잠가 보세요';
-    final title = seconds > 0 ? '$seconds초 뒤에 울려요' : '지금 울려요';
+    final title = seconds > 0 ? '$seconds초 뒤 울림' : '지금 울려요';
     return Semantics(
       // Said once, not with every second.
       liveRegion: true,
-      label: '곧 울려요. $hint',
+      label: '곧 울림. $hint',
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),

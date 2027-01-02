@@ -10,15 +10,15 @@ abstract final class HelpWords {
   static String stateOf(WakeHelperState state) => switch (state) {
     WakeHelperState.waiting => '부탁을 보냈어요. 받으면 켜져요',
     WakeHelperState.accepted => '깨워 주기로 했어요',
-    WakeHelperState.unreachable => '지금은 듀잇 알림을 못 받아요',
+    WakeHelperState.unreachable => '듀잇 알림이 꺼진 상태',
   };
 
   /// The same where nobody else is named.
   static String of(WakeHelper? helper) => switch (helper?.state) {
-    null => '10분 동안 답이 없으면 전화를 부탁해요',
-    WakeHelperState.waiting => '${helper!.name}님이 부탁을 받으면 켜져요',
-    WakeHelperState.accepted => '${helper!.name}님이 깨워 주기로 했어요',
-    WakeHelperState.unreachable => '${helper!.name}님이 지금은 알림을 못 받아요',
+    null => '10분 동안 답이 없으면 전화 부탁',
+    WakeHelperState.waiting => '${helper!.name}님 수락 대기 중',
+    WakeHelperState.accepted => '${helper!.name}님이 깨워 주기로 함',
+    WakeHelperState.unreachable => '${helper!.name}님 알림이 꺼진 상태',
   };
 
   /// Why somebody could not be asked.

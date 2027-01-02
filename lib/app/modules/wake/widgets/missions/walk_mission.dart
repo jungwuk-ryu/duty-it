@@ -39,7 +39,7 @@ class _WalkMissionState extends State<WalkMission> with SensesPhone {
 
   @override
   void onMissing() =>
-      widget.session.askInstead(because: '걸음을 셀 수 없어서 근무로 물어봐요');
+      widget.session.askInstead(because: '걸음을 셀 수 없어 근무 고르기로 대신');
 
   @override
   void onValue(Object value) {
@@ -55,7 +55,7 @@ class _WalkMissionState extends State<WalkMission> with SensesPhone {
   @override
   Widget build(BuildContext context) => WakeCard(
     title: '서른 걸음만 걸어요',
-    note: widget.session.isWon ? WakeCard.done : '폰을 손에 들고 방을 한 바퀴 돌아요',
+    note: widget.session.isWon ? WakeCard.done : '폰을 손에 들고',
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),

@@ -94,12 +94,12 @@ void main() {
     expect(check.headline, '울릴 준비가 다 됐어요');
     expect(open(check), isEmpty);
     expect(settled(check), [
-      '권한 / 모두 허용돼 있어요',
-      '폰에 넣어 둔 알람 / 근무표와 같아요',
+      '권한 / 모두 허용됨',
+      '폰에 넣어 둔 알람 / 근무표와 같음',
       '알람 소리 크기 / 15칸 가운데 12칸',
-      '방해금지 / 켜도 알람은 울려요',
+      '방해금지 / 켜도 알람은 울림',
       '배터리 / 62%',
-      '지난 알람 / 12/29 05:20 제시각에 울렸어요',
+      '지난 알람 / 12/29 05:20 제시각에 울림',
     ]);
   });
 
@@ -109,27 +109,27 @@ void main() {
     );
     expect(check.headline, '3가지만 더 하면 돼요');
     expect(open(check), [
-      '정확한 시각에 울리기 / 꺼져 있어서 늦게 울릴 수 있어요 / 설정 열기',
-      '잠금 화면 위에 띄우기 / 꺼져 있어서 작은 알림으로만 떠요 / 설정 열기',
-      '절전에서 빼기 / 며칠 안 열면 폰이 듀잇을 재울 수 있어요 / 빼기',
+      '정확한 시각에 울리기 / 꺼져 있어 늦게 울릴 수 있음 / 설정 열기',
+      '잠금 화면 위에 띄우기 / 꺼져 있어 작은 알림으로만 뜸 / 설정 열기',
+      '절전에서 빼기 / 며칠 안 열면 폰이 듀잇을 멈출 수 있음 / 빼기',
     ]);
     // What cannot be shown at all cannot be shown over the lock screen.
     expect(open(_check(_android(notifies: false, isOverLock: false))), [
-      '알림 보내기 / 꺼져 있어서 알람 화면이 안 떠요 / 설정 열기',
+      '알림 보내기 / 꺼져 있어 알람 화면이 안 뜸 / 설정 열기',
     ]);
   });
 
   test('has an iPhone ask, or says where it was refused', () {
     expect(open(_check(_iPhone(isAllowed: false), records: [_heard(0)])), [
-      '알람 권한 / 꺼져 있어서 울리지 않아요 / 설정 열기',
+      '알람 권한 / 꺼져 있어 안 울림 / 설정 열기',
     ]);
     expect(open(_check(_iPhone(isAllowed: null), records: [_heard(0)])), [
-      '알람 권한 / 아직 허용하지 않았어요 / 켜기',
+      '알람 권한 / 허용 전 / 켜기',
     ]);
     // Before anybody turned it on there is one thing to do, not two.
     expect(
       open(_check(_iPhone(isAllowed: null), isOn: false, records: [_heard(0)])),
-      ['이 폰에서 울리기 / 아직 켜지 않았어요 / 켜기'],
+      ['이 폰에서 울리기 / 아직 꺼져 있음 / 켜기'],
     );
   });
 
@@ -146,14 +146,14 @@ void main() {
       isEmpty,
     );
     expect(open(_check(_android(set: [_rings.last]))), [
-      '폰에 넣어 둔 알람 / 1개가 빠져 있어요 / 다시 넣기',
+      '폰에 넣어 둔 알람 / 1개 빠짐 / 다시 넣기',
     ]);
     // One that rang an hour ago is not missing.
     final past = _now.subtract(const Duration(hours: 1));
     expect(open(_check(_android(), rings: [past, ..._rings])), isEmpty);
     expect(
       settled(_check(_android(set: []), rings: [])),
-      contains('폰에 넣어 둔 알람 / 앞으로 울릴 알람이 없어요'),
+      contains('폰에 넣어 둔 알람 / 앞으로 울릴 알람 없음'),
     );
   });
 
@@ -162,8 +162,8 @@ void main() {
       for (final it in _check(_android(volume: volume)).points)
         if (it.kind == WakePointKind.volume) _said(it),
     ];
-    expect(sound(0), ['알람 소리 크기 / 소리가 꺼져 있어요 / 소리 키우기']);
-    expect(sound(4), ['알람 소리 크기 / 15칸 가운데 4칸이라 작아요 / 소리 키우기']);
+    expect(sound(0), ['알람 소리 크기 / 소리 꺼짐 / 소리 키우기']);
+    expect(sound(4), ['알람 소리 크기 / 15칸 중 4칸, 작은 편 / 소리 키우기']);
     expect(sound(5), ['알람 소리 크기 / 15칸 가운데 5칸']);
 
     String heard(List<WakeRecord> records) => _said(
@@ -172,14 +172,14 @@ void main() {
         records: records,
       ).points.singleWhere((it) => it.kind == WakePointKind.volume),
     );
-    const never = '벨소리 크기 / 앱이 볼 수 없어서 들어 봐야 해요 / 울려 보기';
+    const never = '벨소리 크기 / 직접 들어 봐야 확인 가능 / 울려 보기';
     expect(heard([]), never);
-    expect(heard([_heard(0)]), '벨소리 크기 / 방금 귀로 확인했어요');
+    expect(heard([_heard(0)]), '벨소리 크기 / 방금 직접 확인함');
     // The day is Korea's: one in the morning there is the day before in
     // Greenwich.
-    expect(heard([_heard(20 * 60)]), '벨소리 크기 / 오늘 귀로 확인했어요');
-    expect(heard([_heard(22 * 60)]), '벨소리 크기 / 어제 귀로 확인했어요');
-    expect(heard([_heard(5 * 24 * 60)]), '벨소리 크기 / 5일 전에 귀로 확인했어요');
+    expect(heard([_heard(20 * 60)]), '벨소리 크기 / 오늘 직접 확인함');
+    expect(heard([_heard(22 * 60)]), '벨소리 크기 / 어제 직접 확인함');
+    expect(heard([_heard(5 * 24 * 60)]), '벨소리 크기 / 5일 전에 직접 확인함');
     expect(heard([_heard(31 * 24 * 60)]), never);
     // One that rang without anybody turning it off was heard by nobody.
     expect(heard([_record()]), never);
@@ -194,7 +194,7 @@ void main() {
       contains('배터리 / 12% · 충전 중'),
     );
     expect(open(_check(_android(blocksAlarms: true))), [
-      '방해금지 / 알람까지 막고 있어요 / 설정 열기',
+      '방해금지 / 알람까지 막는 중 / 설정 열기',
     ]);
   });
 
@@ -204,7 +204,7 @@ void main() {
       records: records,
     ).points.singleWhere((it) => it.kind == WakePointKind.last);
     final late = last(_android(), [_record(late: 7)]);
-    expect(late.note, '12/29 05:20 7분 늦게 울렸어요');
+    expect(late.note, '12/29 05:20 7분 늦게 울림');
     expect(late.isOdd, isTrue);
     final never = last(_android(), [_record(late: null)]);
     expect(never.note, '12/29 05:20 울리지 못했어요');
@@ -213,7 +213,7 @@ void main() {
     // One tried out is none of the roster.
     expect(
       last(_android(), [_record(), _heard(1)]).note,
-      '12/29 05:20 제시각에 울렸어요',
+      '12/29 05:20 제시각에 울림',
     );
     // An iPhone does not tell when it rang.
     final off = DateTime.utc(2026, 12, 28, 20, 21);
@@ -221,7 +221,7 @@ void main() {
       last(_iPhone(), [_record(offAt: off)]).note,
       '12/29 05:20 · 05:21에 껐어요',
     );
-    expect(last(_iPhone(), [_record()]).note, '12/29 05:20 울렸어요');
+    expect(last(_iPhone(), [_record()]).note, '12/29 05:20 울림');
     expect(
       _check(_android()).points.map((it) => it.kind),
       isNot(contains(WakePointKind.last)),
@@ -278,16 +278,16 @@ void main() {
       expect(fine.isDone, isTrue);
       // When it was heard, and what became of the last one, it keeps.
       expect(settled(fine), [
-        '알람 권한 / 허용돼 있어요',
-        '폰에 넣어 둔 알람 / 근무표와 같아요',
-        '벨소리 크기 / 귀로 확인했어요',
+        '알람 권한 / 허용됨',
+        '폰에 넣어 둔 알람 / 근무표와 같음',
+        '벨소리 크기 / 직접 확인함',
         '배터리 / 62%',
       ]);
       for (final isAllowed in [false, null]) {
         final silent = _check(_iPhone(isAllowed: isAllowed));
         expect(open(told(silent, isIPhone: true)), [
-          '알람 권한 / 허용해야 울려요',
-          '벨소리 크기 / 한 번 울려서 들어 봐야 해요',
+          '알람 권한 / 허용해야 울림',
+          '벨소리 크기 / 한 번 울려서 들어 보기',
         ]);
       }
     });
@@ -295,10 +295,10 @@ void main() {
     test('does not take a list for right that was handed in before', () {
       final check = _check(_android());
       expect(open(told(check, isIPhone: false, isUpToDate: false)), [
-        '폰에 넣어 둔 알람 / 바뀐 알람이 아직 안 들어갔어요',
+        '폰에 넣어 둔 알람 / 바뀐 알람 적용 전',
       ]);
       final missing = _check(_android(set: [_rings.last]));
-      expect(open(told(missing, isIPhone: false)), ['폰에 넣어 둔 알람 / 빠진 알람이 있어요']);
+      expect(open(told(missing, isIPhone: false)), ['폰에 넣어 둔 알람 / 빠진 알람 있음']);
     });
 
     test('counts what only a newer app has words for', () {

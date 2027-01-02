@@ -129,7 +129,7 @@ class _WakeThingSheetState extends State<WakeThingSheet> with SensesPhone {
         if (_isHard && !_isMissing)
           Semantics(
             liveRegion: true,
-            child: const RecordNote('안 읽히면 다른 물건으로. 평평하고 큰 바코드가 잘 읽혀요'),
+            child: const RecordNote('안 읽히면 평평하고 큰 바코드로'),
           ),
         const SizedBox(height: 12),
       ],

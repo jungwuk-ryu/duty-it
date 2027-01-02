@@ -75,7 +75,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
           : WakeMission.on(isIPhone: ringer.isIPhone);
       return ConditionSheet(
         title: '일어나게 만들기',
-        note: '끄려면 몸이나 머리를 한 번 써야 해요',
+        note: '미션을 마쳐야 꺼지는 알람',
         applyLabel: '지금 해 보기',
         onApply: isUsed && ringer == null ? () => _rehearse(now) : null,
         children: [
@@ -93,8 +93,8 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
           if (mornings.isEmpty)
             RecordNote(
               _store.timing.value.knowsCommute
-                  ? '앞으로 일어날 근무가 없어요'
-                  : '집에서 병원까지 걸리는 시간을 넣으면 보여요',
+                  ? '앞으로 들어온 근무 없음'
+                  : '출근 시간을 넣으면 표시',
             )
           else ...[
             for (final alarm in mornings.take(_isLong ? mornings.length : _few))
@@ -151,7 +151,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
               RecordLink(
                 icon: Icons.photo_camera_outlined,
                 title: '카메라 허용하기',
-                note: '허용할 때까지는 오늘 근무로 물어봐요',
+                note: '허용 전에는 근무 고르기로 대신',
                 needsCare: true,
                 onTap: () => unawaited(_pick(mission)),
               ),
@@ -166,7 +166,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
                     SettingsToggleTile(
                       icon: Icons.replay_5_rounded,
                       title: '5분 뒤 한 번 더 묻기',
-                      subtitle: '답이 없으면 다시 울려요',
+                      subtitle: '답이 없으면 다시 울림',
                       checked: settings.asksAgain,
                       onToggle: () async => _store.saveWake(
                         settings.copyWith(asksAgain: !settings.asksAgain),
@@ -183,7 +183,7 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
                     SettingsToggleTile(
                       icon: Icons.vibration_rounded,
                       title: '진동부터 3분',
-                      subtitle: '소리는 3분 뒤에 나요',
+                      subtitle: '소리는 3분 뒤부터',
                       checked: settings.vibratesFirst,
                       onToggle: () async => _store.saveWake(
                         settings.copyWith(
@@ -222,11 +222,11 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
     return FilterSection(
       title: '찍을 물건',
       note: switch (thing) {
-        WakeThing.door => '뽑아서 현관에 붙여 두면 가방을 들고 끄게 돼요',
+        WakeThing.door => '현관에 붙여 두는 QR',
         // The rest is to know where it is registered.
         _ when ringer != null => null,
-        WakeThing.badge => '바코드만 읽어서 이 폰에만 둬요. 사진은 남기지 않아요',
-        WakeThing.bath => '샴푸처럼 늘 욕실에 있는 물건이면 돼요. 사진은 남기지 않아요',
+        WakeThing.badge => '바코드만 이 폰에 저장. 사진은 남기지 않음',
+        WakeThing.bath => '샴푸처럼 늘 욕실에 있는 물건. 사진은 남기지 않음',
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -246,7 +246,6 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
               builder: (context) => RecordLink(
                 icon: Icons.qr_code_2_rounded,
                 title: '현관 QR 저장하기',
-                note: '그림으로 드려요',
                 onTap: () => unawaited(DoorPicture.share(context)),
               ),
             ),
@@ -254,12 +253,12 @@ class _WakeMissionSheetState extends State<WakeMissionSheet> with RingerLook {
             RecordLink(
               icon: Icons.center_focus_strong_rounded,
               title: isKnown ? '$label 다시 등록하기' : '$label 등록하기',
-              note: isKnown ? '등록해 뒀어요' : '등록할 때까지는 오늘 근무로 물어봐요',
+              note: isKnown ? '등록됨' : '등록 전에는 근무 고르기로 대신',
               needsCare: !isKnown,
               onTap: () => unawaited(WakeThingSheet.show(context, thing)),
             )
           else
-            RecordNote('등록은 ${ringer.name}에서 해요. 그 전에는 오늘 근무로 물어봐요', top: 4),
+            RecordNote('등록은 ${ringer.name}에서. 그 전에는 근무 고르기로 대신', top: 4),
         ],
       ),
     );

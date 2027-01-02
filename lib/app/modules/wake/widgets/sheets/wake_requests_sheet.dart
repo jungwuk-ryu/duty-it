@@ -76,13 +76,13 @@ class _WakeRequestsSheetState extends State<WakeRequestsSheet>
               isBehind: _help.isBehind.value,
             )
           else if (_help.isBehind.value)
-            const RecordNote('인터넷이 안 돼서 전에 받은 내용이에요', top: 0),
+            const RecordNote('인터넷 연결 안 됨 · 전에 받은 내용', top: 0),
           if (alertBarrier != null && hasPromised)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: WakeCare(
                 title: '알림이 꺼져 있어요',
-                note: '답이 없을 때 알려 드릴 수 없어요',
+                note: '켜야 부탁을 받을 수 있어요',
                 action: '켜기',
                 onAction: () => unawaited(mendAlertBarrier()),
               ),
@@ -99,8 +99,7 @@ class _WakeRequestsSheetState extends State<WakeRequestsSheet>
                 if (_help.requests.value.isEmpty) Navigator.of(context).pop();
               },
             ),
-          if (hasPromised)
-            const RecordNote('전화번호는 이 폰에만 저장하고, 서버로 보내지 않아요.', top: 14),
+          if (hasPromised) const RecordNote('전화번호는 이 폰에만 저장', top: 14),
         ],
       );
     }),
@@ -111,8 +110,8 @@ class _WakeRequestsSheetState extends State<WakeRequestsSheet>
     if (isKnown) {
       return const EmptyStateMessage(
         icon: Icons.call_outlined,
-        title: '깨워 달라는 부탁이 없어요',
-        message: '친구나 같은 병동 사람이 부탁하면 여기에서 답할 수 있어요.',
+        title: '깨워 달라는 부탁 없음',
+        message: '친구나 같은 병동 사람의 부탁이 오는 곳',
         padding: padding,
       );
     }

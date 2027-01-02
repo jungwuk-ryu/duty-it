@@ -99,7 +99,7 @@ void main() {
     expect(phone.times.last, '12/12 05:20 +5 +10');
     expect(alarm['task'], '근무 고르기');
     final page = pageOf('2026-12-12:WAKE');
-    expect(page['why'], '나이트 뒤 첫 데이라 단단히 깨워요');
+    expect(page['why'], '나이트 뒤 첫 데이, 단단히 깨우는 날');
     expect(page['mission'], 'DUTY');
     expect(
       [for (final it in page['duties'] as List) (it as Map)['id']],

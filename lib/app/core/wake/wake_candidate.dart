@@ -3,7 +3,6 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/friends/friend.dart';
 import 'package:duty_it/app/core/friends/shared_roster.dart';
 import 'package:duty_it/app/core/friends/ward.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/core/wake/wake_people.dart';
 import 'package:duty_it/app/core/wake/wake_plan.dart';
 import 'package:flutter/foundation.dart';
@@ -123,22 +122,20 @@ class WakeCandidate {
         theirs.hasTimes &&
         mine.hasTimes &&
         (theirs.startMinute! - mine.startMinute!).abs() <= _close) {
-      final being = KoreanParticle.being(mine.name);
-      return (WakeFit.sameDuty, '$date 같은 ${mine.name}$being 비슷한 시간에 일어나요');
+      return (WakeFit.sameDuty, '$date 같은 ${mine.name}, 비슷한 기상 시각');
     }
     final before = DutyRoster.dayAfter(alarm.day, -1);
     if (on(before)?.type case final night?
         when night.isNight && night.hasTimes) {
       final shift = DutyShift.timed(before, night);
       if (shift.isOnAt(alarm.ringsAt)) {
-        final being = KoreanParticle.being(night.name);
         final until = DutyWords.clockOf(shift.end);
-        return (WakeFit.atWork, '$date $until까지 ${night.name}$being 깨 있어요');
+        return (WakeFit.atWork, '$date $until까지 ${night.name} 근무');
       }
     }
     // Which half of the day a leave takes is not known.
     if (today != null && today.type.isOff && !today.isPartial) {
-      return (WakeFit.dayOff, '$date 쉬는 날이에요');
+      return (WakeFit.dayOff, '$date 쉬는 날');
     }
     return (WakeFit.unknown, null);
   }

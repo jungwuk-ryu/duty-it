@@ -149,9 +149,9 @@ void main() {
     await getUp(tester, call());
 
     expect(line.asked, ['GET /v1/wake/mates?dutyDate=$_day']);
-    says('김서연', '05:12에 일어났어요');
+    says('김서연', '05:12 기상');
     says('박지우', '아직 답이 없어요');
-    says('최유나', '아직 알람 전이에요');
+    says('최유나', '알람 전');
     expect(find.text('이다라'), findsNothing);
     // Only a phone that nobody answers can be made to ring again.
     expect(find.descendant(of: rowOf('박지우'), matching: wakes), findsOneWidget);
@@ -175,11 +175,11 @@ void main() {
     line.holdsBack = null;
     await settle(tester);
     expect(waking.told, ['NUDGE ${jiwoo.id}']);
-    says('박지우', '한 번 더 깨웠어요');
+    says('박지우', '한 번 더 깨움');
     expect(wakes, findsNothing);
 
     await tester.pump(const Duration(seconds: 59));
-    says('박지우', '한 번 더 깨웠어요');
+    says('박지우', '한 번 더 깨움');
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     says('박지우', '아직 답이 없어요');
@@ -194,10 +194,10 @@ void main() {
     await settle(tester);
     isUp(jiwoo, '05:23');
     await tester.pump(const Duration(seconds: 29));
-    says('박지우', '한 번 더 깨웠어요');
+    says('박지우', '한 번 더 깨움');
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    says('박지우', '05:23에 일어났어요');
+    says('박지우', '05:23 기상');
     expect(looks(), hasLength(2));
   });
 
@@ -234,7 +234,7 @@ void main() {
     line.trouble = null;
     await tester.tap(wakes);
     await settle(tester);
-    says('박지우', '한 번 더 깨웠어요');
+    says('박지우', '한 번 더 깨움');
     expect(waking.told, ['NUDGE ${jiwoo.id}']);
   });
 
@@ -244,7 +244,7 @@ void main() {
     isUp(jiwoo, '05:21');
     await tester.tap(wakes);
     await settle(tester);
-    says('박지우', '05:21에 일어났어요');
+    says('박지우', '05:21 기상');
     expect(waking.told, isEmpty);
   });
 
@@ -314,7 +314,7 @@ void main() {
     await tester.pump();
     await tester.tap(wakes);
     await settle(tester);
-    says('황보라미애', '한 번 더 깨웠어요');
+    says('황보라미애', '한 번 더 깨움');
   });
 
   testWidgets('a rehearsal asks after nobody', (tester) async {

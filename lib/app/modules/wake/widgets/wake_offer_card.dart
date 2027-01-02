@@ -26,7 +26,7 @@ class WakeOfferCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DutyCard(
     title: '출근 알람도 맞춰 둘까요?',
-    note: '근무마다 일어날 시각이 달라도 근무표대로 울려요',
+    note: '근무표대로 울리는 알람',
     child: TwoButtons(
       quiet: '나중에',
       onQuiet: () {

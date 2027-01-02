@@ -119,10 +119,10 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       return ConditionSheet(
         title: hasAlarms ? '근무별 알람' : '근무별 기상 시각',
         note: ringer == null
-            ? '출근 시각에서 거꾸로 계산해요'
+            ? '출근 시각에서 거꾸로 계산'
             : settings.ringsOnTablet
-            ? '여기서 바꾸면 ${ringer.name}에서 울리는 알람이 바뀌어요'
-            : '여기서 바꾸면 알람도 바뀌고, 소리는 ${ringer.name}에서만 나요',
+            ? '${ringer.name}에서 울리는 알람'
+            : '소리는 ${ringer.name}에서만',
         children: [
           if (!timing.knowsCommute)
             _WayQuestion(
@@ -152,7 +152,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
             const SizedBox(height: 26),
             FilterSection(
               title: '예비 알람',
-              note: '알람을 끄면 남은 예비 알람도 꺼져요',
+              note: '알람을 끄면 남은 예비 알람도 꺼짐',
               child: SettingsCard(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
@@ -168,7 +168,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
             const SizedBox(height: 26),
             FilterSection(
               title: '모든 근무에 같이',
-              note: rings ? '근무표가 바뀌면 알람도 같이 옮겨져요' : null,
+              note: rings ? '근무표가 바뀌면 알람도 자동으로 변경' : null,
               child: SettingsCard(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
@@ -232,13 +232,13 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
     final once = _OnceSwitch(
       isOn: rings,
       words: switch ((rings, isTaken)) {
-        (true, true) => '끄면 이번만 안 울려요',
-        (true, false) => '폰에서 듀잇을 열면 이 시각에 울려요',
-        (false, false) => '폰에서 듀잇을 열면 꺼져요',
-        _ when isPlanned => '이번만 꺼 뒀어요. 다음부턴 다시 울려요',
+        (true, true) => '끄면 이번만 안 울림',
+        (true, false) => '폰에서 듀잇을 열어야 적용',
+        (false, false) => '폰에서 듀잇을 열어야 꺼짐',
+        _ when isPlanned => '이번만 끔',
         _ when alarm.kind == WakeKind.wake =>
-          '${_nameOf(alarm.shift.type.kind)} 알람을 꺼 뒀어요',
-        _ => '${alarm.label}을 꺼 뒀어요',
+          '${_nameOf(alarm.shift.type.kind)} 알람 꺼짐',
+        _ => '${alarm.label} 꺼짐',
       },
       onTap: () => _toggle(alarm, isPlanned: isPlanned),
     );
@@ -258,8 +258,8 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       foot: (context, sky) => switch (standing) {
         WakeStanding.timesOnly when isTimeOnly => _Line(
           _keeper.phone.value?.isTablet ?? false
-              ? '알람은 폰에서만 울려요'
-              : '알람은 iOS 26부터 울려요. 지금은 시각만 알려 드려요',
+              ? '알람은 폰에서만'
+              : '알람은 iOS 26부터. 지금은 시각만 표시',
         ),
         WakeStanding.timesOnly when isSilent => WakeCare(
           title: WakeTrouble.silent.title,
@@ -283,7 +283,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
         WakeStanding.off || null => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
-          children: [const _Line('지금은 울리지 않아요. 켜면 근무마다 울려요'), _turnOnButton],
+          children: [const _Line('꺼짐. 켜면 근무마다 울려요'), _turnOnButton],
         ),
         WakeStanding.refused => WakeCare(
           title: trouble!.title,
@@ -382,7 +382,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
               ? check.headline
               : ringer.isUpToDate
               ? '${ringer.name} · ${check.headline}'
-              : '폰에서 듀잇을 열면 바뀐 알람이 들어가요',
+              : '폰에서 듀잇을 열어야 적용',
           needsCare: !check.isDone,
           onTap: () => unawaited(WakeCheckSheet.show(context)),
         ),
@@ -411,7 +411,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
     final others = [for (final type in types.skip(1)) type.name];
     return FilterSection(
       title: '근무마다',
-      note: others.isEmpty ? null : '${others.join(', ')}도 이 설정을 같이 써요',
+      note: others.isEmpty ? null : '${others.join(', ')}도 같은 설정',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
@@ -452,7 +452,7 @@ class _WayQuestion extends StatelessWidget {
   Widget build(BuildContext context) => DutyCard(
     margin: EdgeInsets.zero,
     title: '집에서 병원까지 얼마나 걸려요?',
-    note: '알려 주면 근무마다 일어날 시각을 계산해요',
+    note: '근무마다 일어날 시각 계산용',
     child: Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -488,7 +488,7 @@ class _Nothing extends StatelessWidget {
         Icon(Icons.alarm_off_rounded, size: 24, color: context.colors.icon),
         Expanded(
           child: Text(
-            hasWork ? '앞으로 울릴 알람이 없어요' : '앞으로 들어온 근무가 없어요',
+            hasWork ? '앞으로 울릴 알람 없음' : '앞으로 들어온 근무 없음',
             style: TextStyle(
               color: context.colors.text,
               fontSize: 16,
@@ -739,8 +739,8 @@ class _KindRows extends StatelessWidget {
   /// How far it was moved from what is counted back.
   static String? _moved(int minutes) => switch (minutes) {
     0 => null,
-    < 0 => '${DutyWords.length(-minutes)} 일찍 맞췄어요',
-    _ => '${DutyWords.length(minutes)} 늦게 맞췄어요',
+    < 0 => '${DutyWords.length(-minutes)} 일찍',
+    _ => '${DutyWords.length(minutes)} 늦게',
   };
 
   Widget? get _morning {
@@ -810,8 +810,7 @@ class _KindRows extends StatelessWidget {
     return StepperRow(
       title: hasSwitch ? '깨우는 시각' : '나이트 뒤 기상',
       note:
-          '${DutyWords.clockOf(shift.end)} 퇴근 · '
-          '${DutyWords.length(sleep.to.difference(sleep.from).inMinutes)} 자요',
+          '${DutyWords.clockOf(shift.end)} 퇴근 · 수면 ${DutyWords.length(sleep.to.difference(sleep.from).inMinutes)}',
       value: timing.afterNightMinutes,
       words: (minutes) =>
           DutyWords.clockOf(shift.end.add(Duration(minutes: minutes!))),
