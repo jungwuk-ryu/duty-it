@@ -457,30 +457,20 @@ void main() {
     testWidgets('wear the color they are given', (tester) async {
       final duty = await DutySpaceFixture.open(ids: 'D D');
       final type = ownOne(duty);
-      await open(
-        tester,
-        (context) => DutyTypeSheet.edit(context, type),
-        size: const Size(390, 1600),
-      );
-      await tester.tap(spoken('^분홍'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('저장하기'));
-      await tester.pumpAndSettle();
-      expect(duty.store.roster.value.types[type.id]!.color, 'pink');
+      await open(tester, DutyTypesSheet.show, size: const Size(390, 1600));
+      Future<void> pick(String color) async {
+        await tester.tap(find.text('미드'));
+        await tester.pumpAndSettle();
+        await tester.tap(spoken('^$color'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('저장하기'));
+        await tester.pumpAndSettle();
+      }
 
-      // And go back to the one of their kind.
-      await open(
-        tester,
-        (context) => DutyTypeSheet.edit(
-          context,
-          duty.store.roster.value.types[type.id]!,
-        ),
-        size: const Size(390, 1600),
-      );
-      await tester.tap(spoken('^기본색'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('저장하기'));
-      await tester.pumpAndSettle();
+      await pick('분홍');
+      expect(duty.store.roster.value.types[type.id]!.color, 'pink');
+      // And back to the one of their kind.
+      await pick('기본색');
       expect(duty.store.roster.value.types[type.id]!.color, isNull);
     });
 
