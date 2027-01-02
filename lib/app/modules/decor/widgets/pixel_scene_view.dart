@@ -69,6 +69,7 @@ class _Scene extends StatefulWidget {
 class _SceneState extends State<_Scene> {
   /// The whole picture as it is now, one pixel for each of its dots.
   final _picture = ValueNotifier<ui.Image?>(null);
+  bool _hasPicture = false;
 
   /// There while it moves.
   WhileShown? _moving;
@@ -203,6 +204,9 @@ class _SceneState extends State<_Scene> {
     final last = _picture.value;
     _picture.value = next;
     last?.dispose();
+    // Every other picture is only painted: building anything anew here has
+    // the whole page laid out again, several times a second.
+    if (!_hasPicture) setState(() => _hasPicture = true);
   }
 
   @override
@@ -214,36 +218,33 @@ class _SceneState extends State<_Scene> {
         pixelRatio: MediaQuery.devicePixelRatioOf(context),
       ),
       size: Size.infinite,
-      child: ValueListenableBuilder(
-        valueListenable: _picture,
-        // The ground stands there already while its frames are read.
-        builder: (context, picture, still) =>
-            picture == null ? still! : const SizedBox.expand(),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final place = _ScenePlace(
-              constraints.biggest,
-              MediaQuery.devicePixelRatioOf(context),
-            );
-            return Stack(
-              children: [
-                Positioned(
-                  left: place.left,
-                  bottom: 0,
-                  width: PixelScene.width * place.dot,
-                  height: PixelScene.groundHeight * place.dot,
-                  child: Image.asset(
-                    widget.scene.stillGround(isNight: widget.isNight),
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.none,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+      // The ground stands there already while its frames are read.
+      child: _hasPicture
+          ? const SizedBox.expand()
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final place = _ScenePlace(
+                  constraints.biggest,
+                  MediaQuery.devicePixelRatioOf(context),
+                );
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: place.left,
+                      bottom: 0,
+                      width: PixelScene.width * place.dot,
+                      height: PixelScene.groundHeight * place.dot,
+                      child: Image.asset(
+                        widget.scene.stillGround(isNight: widget.isNight),
+                        fit: BoxFit.fill,
+                        filterQuality: FilterQuality.none,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
     ),
   );
 }
