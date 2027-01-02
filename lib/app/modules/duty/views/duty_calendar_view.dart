@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/calendar/widgets/calendar_beside.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_door.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
@@ -275,12 +276,12 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
           DutyHint.noAlarm:
         unawaited(WakeSheet.show(context, alarm: state.alarm));
       case DutyHint.diary:
-        if (DiaryBook.current?.lastDuty(now) case final duty?) {
+        if (DiaryBook.current case final book?) {
           unawaited(
-            DiaryPageSheet.show(context, (
-              role: DiaryRole.nurse,
-              day: duty.day,
-            )),
+            DiaryPageSheet.show(
+              context,
+              book.atHand(DiaryRole.nurse, now: now),
+            ),
           );
         }
       case DutyHint.logLeaving when shift != null:
@@ -576,6 +577,7 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
       else if (WakeOfferCard.isDue(roster, now))
         const WakeOfferCard(),
       if (empty != null) EmptyMonthCard(month: empty, now: now),
+      DiaryDoor(now: now),
       DaysOffTogether(now: now, roster: roster, asksForMine: empty == null),
       if (roster.hasMonth(next))
         MonthAheadCard(

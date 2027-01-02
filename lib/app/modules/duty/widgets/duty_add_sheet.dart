@@ -9,6 +9,7 @@ import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controlle
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/add_friend_sheet.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/bring_in_duties.dart';
@@ -17,6 +18,7 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/plans/widgets/plan_sheet.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
+import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/services/plans/plan_book.dart';
 import 'package:duty_it/app/widgets/condition_sheet.dart';
@@ -97,8 +99,8 @@ class DutyAddSheet extends StatelessWidget {
 
     return Obx(() {
       final diary = DiaryBook.current;
-      final lastDuty = diary?.role == DiaryRole.nurse
-          ? diary?.lastDuty(now)
+      final written = diary?.role == DiaryRole.nurse
+          ? diary?.atHand(DiaryRole.nurse, now: now)
           : null;
       final decor = DecorController.current;
       return ConditionSheet(
@@ -150,17 +152,16 @@ class DutyAddSheet extends StatelessWidget {
                   '스티커, 테이프, 손글씨로',
                   () => _decorate(decor),
                 ),
-              if (lastDuty != null)
+              if (written case final at?)
                 way(
                   const Icon(Icons.edit_outlined),
                   '근무 일지 쓰기',
-                  '한 줄이면 충분해요',
-                  () => unawaited(
-                    DiaryPageSheet.show(page, (
-                      role: DiaryRole.nurse,
-                      day: lastDuty.day,
-                    )),
+                  DiaryWords.title(
+                    at,
+                    roster: Get.find<DutyStore>().roster.value,
+                    now: now,
                   ),
+                  () => unawaited(DiaryPageSheet.show(page, at)),
                 ),
             ],
           ),

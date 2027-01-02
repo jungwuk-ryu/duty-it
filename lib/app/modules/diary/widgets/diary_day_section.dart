@@ -7,6 +7,7 @@ import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_words.dart';
 import 'package:duty_it/app/modules/diary/widgets/mood_face.dart';
+import 'package:duty_it/app/modules/diary/widgets/page_photo.dart';
 import 'package:duty_it/app/modules/diary/widgets/while_in_sight.dart';
 import 'package:duty_it/app/services/diary/diary_book.dart';
 import 'package:duty_it/app/services/diary/diary_lock.dart';
@@ -14,7 +15,7 @@ import 'package:duty_it/app/widgets/marked_line.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// On the sheet of a day: its page of the diary, as soon as the duty is over.
+/// On the sheet of a day: its page of the diary, for each day so far.
 class DiaryDaySection extends StatelessWidget {
   const DiaryDaySection({super.key, required this.day, required this.now});
 
@@ -56,16 +57,21 @@ class DiaryDaySection extends StatelessWidget {
             ),
             WhileInSight(
               child: MarkedLine(
-                mark: isLocked
-                    ? const MoodMark(null, size: 32, icon: Icons.lock_rounded)
-                    : MoodMark(page?.mood, size: 32),
+                mark: switch (page) {
+                  _ when isLocked => const MoodMark(
+                    null,
+                    size: 32,
+                    icon: Icons.lock_rounded,
+                  ),
+                  DiaryPage(photo: final photo?, mood: null) => PagePhoto.tile(
+                    photo,
+                  ),
+                  _ => MoodMark(page?.mood, size: 32),
+                },
                 text: switch (page) {
-                  _ when isLocked => '이날 쓴 장이 잠겨 있어요',
+                  _ when isLocked => '잠긴 일지',
                   final page? => DiaryWords.gist(page),
-                  null => switch (role) {
-                    DiaryRole.nurse => '이 근무, 한 줄 남겨 볼까요',
-                    DiaryRole.student => '실습한 날이면 한 장 남겨요',
-                  },
+                  null => '아직 쓴 글 없음',
                 },
                 button: TrayAction(
                   label: action,

@@ -155,9 +155,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(findText('이날 쓴 장이 잠겨 있어요'), findsOneWidget);
+    expect(findText('잠긴 일지'), findsOneWidget);
     expect(find.textContaining('나이트 끝'), findsNothing);
-    await tap(tester, find.text('열기'));
+    await tap(
+      tester,
+      find.descendant(of: find.byType(DutyDaySheet), matching: find.text('열기')),
+    );
     expect(find.byType(DiaryPaper), findsOneWidget);
     await tap(tester, find.text('다 썼어요'));
     expect(findText('사흘 나이트 끝'), findsOneWidget);
@@ -165,7 +168,7 @@ void main() {
     // One that is still to be written has nothing to hide.
     duty.diaryLock.isOpen.value = false;
     await tap(tester, find.byTooltip('전날'));
-    expect(findText('이 근무, 한 줄 남겨 볼까요'), findsOneWidget);
+    expect(findText('아직 쓴 글 없음'), findsOneWidget);
   });
 
   testWidgets('a student’s day keeps it to itself', (tester) async {
@@ -177,7 +180,7 @@ void main() {
     );
     duty.calendar.selectDay(dutyDate('2026-12-02'));
     await tester.pumpAndSettle();
-    expect(findText('잠겨 있어요'), findsOneWidget);
+    expect(findText('잠긴 일지'), findsOneWidget);
     expect(find.textContaining('인계'), findsNothing);
     await tap(tester, find.text('열기'));
     expect(findText('인계 듣기'), findsWidgets);

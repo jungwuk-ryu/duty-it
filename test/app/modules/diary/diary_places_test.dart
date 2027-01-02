@@ -4,9 +4,11 @@ import 'package:duty_it/app/core/diary/diary_page.dart';
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/views/calendar_view.dart';
+import 'package:duty_it/app/modules/diary/widgets/diary_door.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_page_sheet.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_paper.dart';
 import 'package:duty_it/app/modules/diary/widgets/diary_shelf.dart';
+import 'package:duty_it/app/modules/diary/widgets/page_photo.dart';
 import 'package:duty_it/app/modules/diary/widgets/small_page.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/views/duty_records_view.dart';
@@ -97,8 +99,8 @@ void main() {
       expect(onShelf(findText('기분만 남긴 날')), findsOneWidget);
 
       // The page after the last duty is there, and so is what comes next.
-      expect(findText('12월 9일 (수) 나이트'), findsOneWidget);
-      expect(findText('다음 장은 12일 데이가 끝나면'), findsOneWidget);
+      expect(findText('12월 9일 수 · 나이트'), findsOneWidget);
+      expect(findText('다음 일지 · 12월 12일 데이'), findsOneWidget);
       await tap(tester, find.text('펼쳐 보기'));
       expect(find.byType(DiaryPageSheet), findsOneWidget);
       expect(
@@ -113,7 +115,7 @@ void main() {
         onShelf(find.textContaining('아직 쓴 날이 없어요', findRichText: true)),
         findsOneWidget,
       );
-      expect(findText('아직 안 썼어요 · 한 줄만 남겨도 돼요'), findsOneWidget);
+      expect(findText('아직 쓴 글 없음'), findsOneWidget);
       await tap(tester, find.text('쓰기'));
       await tap(tester, find.text('뿌듯해'));
       await tap(tester, find.text('다 썼어요'));
@@ -144,14 +146,21 @@ void main() {
       expect(find.byType(DiaryShelf), findsNothing);
     });
 
-    testWidgets('are none before the first duty is over', (tester) async {
+    testWidgets('have that of today before the first duty is over', (
+      tester,
+    ) async {
       await open(
         tester,
         const DutyRecordsView(),
         size: page,
         now: '2026-12-02 09:00',
       );
-      expect(find.byType(DiaryShelf), findsNothing);
+      expect(find.byType(DiaryShelf), findsOneWidget);
+      await tap(tester, find.text('쓰기'));
+      expect(
+        tester.widget<DiaryPaper>(find.byType(DiaryPaper)).page.day,
+        dutyDate('2026-12-02'),
+      );
     });
   });
 
@@ -174,7 +183,7 @@ void main() {
         findsOneWidget,
       );
       expect(onShelf(find.text('12월 수')), findsOneWidget);
-      expect(findText('오늘도 한 장'), findsOneWidget);
+      expect(findText('오늘 일지'), findsOneWidget);
     });
 
     testWidgets('is the page of the day that is chosen', (tester) async {
@@ -199,7 +208,7 @@ void main() {
       // Of tomorrow there is nothing to tell yet.
       duty.calendar.selectDay(dutyDate('2026-12-11'));
       await tester.pumpAndSettle();
-      expect(findText('오늘도 한 장'), findsOneWidget);
+      expect(findText('오늘 일지'), findsOneWidget);
       await tap(tester, find.text('쓰기'));
       expect(
         tester.widget<DiaryPaper>(find.byType(DiaryPaper)).page.day,
@@ -216,7 +225,7 @@ void main() {
     });
   });
 
-  testWidgets('a day has its page as soon as the duty is over', (tester) async {
+  testWidgets('each day so far has its page', (tester) async {
     await open(
       tester,
       const DutyCalendarView(),
@@ -232,16 +241,17 @@ void main() {
     );
     show('2026-12-08');
     await tester.pumpAndSettle();
-    expect(find.text('근무 일지'), findsOneWidget);
+    Finder onSheet(Finder finder) =>
+        find.descendant(of: find.byType(DutyDaySheet), matching: finder);
+    expect(onSheet(find.text('근무 일지')), findsOneWidget);
     expect(findText('둘째 밤'), findsOneWidget);
     await tap(tester, find.byTooltip('다음 날'));
-    expect(findText('이 근무, 한 줄 남겨 볼까요'), findsOneWidget);
-    // Neither a day off nor a duty to come has one.
+    expect(findText('아직 쓴 글 없음'), findsOneWidget);
+    // A day off as well, but none to come.
     await tap(tester, find.byTooltip('다음 날'));
-    expect(find.text('근무 일지'), findsNothing);
+    expect(onSheet(find.text('근무 일지')), findsOneWidget);
     await tap(tester, find.byTooltip('다음 날'));
-    await tap(tester, find.byTooltip('다음 날'));
-    expect(find.text('근무 일지'), findsNothing);
+    expect(onSheet(find.text('근무 일지')), findsNothing);
   });
 
   testWidgets('the card asks for a line after a duty', (tester) async {
@@ -275,7 +285,7 @@ void main() {
     );
   });
 
-  testWidgets('without any duty yet there is none', (tester) async {
+  testWidgets('without any duty yet it is that of today', (tester) async {
     await open(tester, const DutyCalendarView(), ids: '');
     unawaited(
       DutyAddSheet.show(
@@ -285,7 +295,53 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(findText('손가락으로 칠하기'), findsOneWidget);
-    expect(findText('근무 일지 쓰기'), findsNothing);
+    await tap(tester, findText('근무 일지 쓰기'));
+    expect(
+      tester.widget<DiaryPaper>(find.byType(DiaryPaper)).page.day,
+      dutyDate('2026-12-10'),
+    );
+  });
+
+  testWidgets('a nurse’s calendar leads to the page at hand', (tester) async {
+    await open(tester, const DutyCalendarView(), size: const Size(390, 3000));
+    Finder onDoor(Finder finder) =>
+        find.descendant(of: find.byType(DiaryDoor), matching: finder);
+    expect(onDoor(findText('12월 9일 수 · 나이트')), findsOneWidget);
+    await tap(tester, onDoor(find.text('쓰기')));
+    await tap(tester, find.text('뿌듯해'));
+    await tap(tester, find.text('다 썼어요'));
+    expect(onDoor(findText('12월 9일 수 · 나이트 · 기분만 남긴 날')), findsOneWidget);
+    expect(onDoor(find.text('펼쳐 보기')), findsOneWidget);
+  });
+
+  testWidgets('a page with only a photo shows that', (tester) async {
+    await open(
+      tester,
+      const CalendarView(),
+      role: DutyRole.student,
+      pages: {
+        student('2026-12-09'): {'text': '인계 듣기'},
+      },
+    );
+    final hash = (await tester.runAsync(
+      () => duty.diary.photos.keep(ownPicture(0x336699)),
+    ))!;
+    duty.diary
+      ..edit(student('2026-12-10'), {'photo': hash})
+      ..edit(student('2026-12-09'), {'photo': hash});
+    await tester.pumpAndSettle();
+    final pages = find.byType(SmallPage);
+    Rect photoOn(int index) => tester.getRect(
+      find.descendant(of: pages.at(index), matching: find.byType(PagePhoto)),
+    );
+    final whole = tester.getSize(pages.first);
+    expect(photoOn(0).height, whole.height - SmallPage.over);
+    expect(onShelf(findText('사진만 남긴 날')), findsNothing);
+    // Under what was written it takes the foot.
+    expect(photoOn(1).height, lessThan(whole.height / 2));
+    expect(onShelf(findText('인계 듣기')), findsOneWidget);
+    // The line under them shows it, too.
+    expect(find.byType(PagePhoto), findsNWidgets(3));
   });
 
   testWidgets('has room for large text', (tester) async {
