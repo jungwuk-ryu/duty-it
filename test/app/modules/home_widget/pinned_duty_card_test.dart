@@ -276,7 +276,9 @@ void main() {
     expect(find.byType(PinnedDutyCard), findsNothing);
 
     unawaited(service.setPinsDuty(true));
-    await settle(tester, until: () => pins() == true);
+    // The switch follows the file, and the page looks at it only once.
+    await settle(tester, until: () => service.pinsDuty.value);
+    expect(pins(), isTrue);
     await tester.pumpWidget(const SizedBox());
     await pumpDutyPage(
       tester,

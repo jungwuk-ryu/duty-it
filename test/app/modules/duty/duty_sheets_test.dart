@@ -647,6 +647,27 @@ void main() {
       expect(duty.store.settings.value.opensFirst, isFalse);
       expect(duty.store.settings.value.role, DutyRole.nurse);
     });
+
+    testWidgets('speak of no roster to those who have none', (tester) async {
+      final duty = await DutySpaceFixture.open(ids: '');
+      await pumpDutyPage(
+        tester,
+        const SingleChildScrollView(child: DutySettingsGroup()),
+      );
+      for (final (role, title) in [
+        (DutyRole.student, '캘린더'),
+        (DutyRole.waiting, '캘린더'),
+        (DutyRole.nurse, '근무표'),
+      ]) {
+        duty.store.saveSettings(DutySpaceSettings(role: role));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget, reason: role.name);
+        expect(
+          find.textContaining('근무표'),
+          role == DutyRole.nurse ? findsWidgets : findsNothing,
+        );
+      }
+    });
   });
 
   testWidgets('the records are shared as a file with a name', (tester) async {

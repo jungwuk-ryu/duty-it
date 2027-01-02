@@ -229,6 +229,7 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
               else
                 const SizedBox(height: 4),
               const DutyInvitation(below: 8),
+              if (decorating != null) Obx(() => roomAbove(gap: 16)),
               _calendarOf(width, isBeside: false),
               const SizedBox(height: 4),
               _AtRest(child: _space == null ? _day : _notice),

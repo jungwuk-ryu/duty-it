@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:duty_it/app/modules/calendar/controllers/calendar_view_controller.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/widgets/app_animated_size.dart';
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/widgets.dart';
@@ -54,12 +55,51 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
   /// Whether the day that is counted down to stands on the calendar.
   bool get countsOnCalendar;
 
+  /// Whether duties are painted on the calendar.
+  bool get isPainted => false;
+
+  bool get _isWorkedOn => isPainted || (decorating?.isOn.value ?? false);
+
   /// Between the bar on top, which blurs what is right under it, and the name
   /// of the month.
   static const air = 26.0;
 
   /// Enough for the title above it to be clear of that blur as well.
   static const _titleAir = 40.0;
+
+  double get _airNow {
+    final decor = decorating;
+    return decor != null &&
+            decor.isOn.value &&
+            (decor.writesTitle.value ||
+                decor.decor.titleOf(decor.month) != null)
+        ? _titleAir
+        : air;
+  }
+
+  /// Goes right above the calendar. While the month is worked on and keeps
+  /// clear of the blur, this has what is above it stay under the bar with all
+  /// it has. [gap] is what is between the two at any time.
+  Widget roomAbove({required double gap}) {
+    _roomHeight = _isWorkedOn ? math.max(0, _airNow - gap) : 0;
+    final room = SizedBox(width: double.infinity, height: _roomHeight);
+    return KeyedSubtree(
+      key: _roomKey,
+      child: DuoMotion.durationOf(context) == Duration.zero
+          ? room
+          : AppAnimatedSize(child: room),
+    );
+  }
+
+  final _roomKey = GlobalKey();
+  double _roomHeight = 0;
+
+  /// What the room above the calendar is still to grow by.
+  double get _roomToCome =>
+      switch (_roomKey.currentContext?.findRenderObject()) {
+        final RenderBox box when box.hasSize => _roomHeight - box.size.height,
+        _ => 0,
+      };
 
   @override
   void initState() {
@@ -74,6 +114,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
           Get.find<CalendarViewController>().selectedDayChanges,
         ])
           change.listen((_) => _follow()),
+        decor.isOn.listen((on) => on ? keepPlace() : giveBackPlace()),
       ]);
       WidgetsBinding.instance.addObserver(_room);
     }
@@ -118,6 +159,30 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Where the page was before the tools came and moved it.
+  double? _before;
+
+  void keepPlace() {
+    if (calendarsPage.hasClients) _before ??= calendarsPage.offset;
+  }
+
+  /// Once the tools are gone. Whoever began further down than the calendar has
+  /// that in sight.
+  void giveBackPlace() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    // From the brush to the stickers, or back.
+    if (!mounted || _isWorkedOn) return;
+    final before = _before;
+    _before = null;
+    if (before == null || !calendarsPage.hasClients) return;
+    final calendar = placeOf(calendarKey);
+    scrollTo(
+      calendar == null
+          ? before
+          : math.min(before, math.max(0, calendar.atTop - _titleAir)),
+      calendarsPage,
+    );
+  });
+
   /// Once things have their places, and once more after they stopped moving.
   void _see() {
     final decor = decorating!;
@@ -129,9 +194,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     }
     final calendar = placeOf(calendarKey);
     if (calendar == null) return;
-    final hasTitle =
-        decor.writesTitle.value || decor.decor.titleOf(decor.month) != null;
-    var target = calendar.atTop - (hasTitle ? _titleAir : air);
+    var target = calendar.atTop - _airNow;
     switch (decor.tool.value) {
       case DecorTool.paper:
         // The ground of a scene is at the calendar's foot.
@@ -156,13 +219,15 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     scrollTo(math.max(0, target), calendarsPage);
   }
 
+  /// Of something on the calendar.
   PlaceOnPage? placeOf(GlobalKey key) {
     final box = key.currentContext?.findRenderObject();
     final page = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || page is! RenderBox) return null;
     final at =
         box.localToGlobal(Offset.zero, ancestor: page).dy +
-        calendarsPage.offset;
+        calendarsPage.offset +
+        _roomToCome;
     final foot = page.size.height - MediaQuery.paddingOf(context).bottom;
     return (
       atTop: at - DuitTopAppBarSliver.extentOf(context),

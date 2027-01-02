@@ -18,6 +18,7 @@ import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
+import 'package:duty_it/app/modules/duty/widgets/sky_card.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
@@ -292,17 +293,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('its title is clear of the bar on top', (tester) async {
-      final duty = await open(tester);
-      duty.decor.start();
-      await tester.pumpAndSettle();
-      final title = find.byType(MonthTitleTape);
-      expect(
-        tester.getRect(title).top,
+    for (final height in [844.0, 956.0]) {
+      testWidgets('its title is clear of the bar on top of $height', (
+        tester,
+      ) async {
+        final duty = await open(tester, size: Size(393, height));
+        final title = find.byType(MonthTitleTape);
+        final before = tester.getRect(title);
+        duty.decor.start();
+        await tester.pumpAndSettle();
+        final bar = DuitTopAppBarSliver.extentOf(tester.element(title));
         // Where the blur under it has all but ended.
-        greaterThan(DuitTopAppBarSliver.extentOf(tester.element(title)) + 24),
-      );
-    });
+        expect(tester.getRect(title).top, greaterThan(bar + 24));
+        // And nothing of the card is left between the two.
+        expect(
+          tester.getRect(find.byType(SkyFrame)).bottom,
+          lessThanOrEqualTo(bar + .5),
+        );
+        // And the page comes back to where it was.
+        duty.decor.stop();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(title), before);
+      });
+    }
 
     testWidgets('a tap goes to another day, and an item can be carried', (
       tester,

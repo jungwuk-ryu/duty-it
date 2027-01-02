@@ -201,8 +201,14 @@ void main() {
     permanent: true,
   );
 
-  Future<void> settle() async {
-    for (var turn = 0; turn < 5; turn++) {
+  /// What is written to files takes longer on a busy machine, so what comes of
+  /// it is waited for with [until].
+  Future<void> settle({bool Function()? until}) async {
+    for (
+      var turn = 0;
+      turn < 5 || turn < 500 && !(until?.call() ?? true);
+      turn++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
   }
@@ -455,9 +461,13 @@ void main() {
 
     HomeWidgetService phone() =>
         start(platform: TargetPlatform.android, directory: directory);
-    Object? pins() =>
-        (jsonDecode(File('${directory.path}/settings.json').readAsStringSync())
-            as Map)['pinsDuty'];
+    // Null until it is written.
+    Object? pins() {
+      final file = File('${directory.path}/settings.json');
+      if (!file.existsSync()) return null;
+      return (jsonDecode(file.readAsStringSync()) as Map)['pinsDuty'];
+    }
+
     int redraws() => sent
         .where(
           (call) =>
@@ -467,7 +477,7 @@ void main() {
 
     test('is there from when it is turned on, over a restart', () async {
       final service = phone()..markNavigationReady();
-      await settle();
+      await settle(until: () => redraws() > 0);
       expect(pins(), isFalse);
 
       expect(await service.setPinsDuty(true), isTrue);
@@ -477,8 +487,9 @@ void main() {
       expect((service.pinsDuty.value, pins()), (true, true));
 
       await Get.delete<HomeWidgetService>(force: true);
+      sent.clear();
       final again = phone()..markNavigationReady();
-      await settle();
+      await settle(until: () => redraws() > 0);
       expect((again.pinsDuty.value, pins()), (true, true));
       expect(again.hidesNames.value, isTrue);
 
@@ -488,7 +499,7 @@ void main() {
 
     test('is shown again when the app comes back from the settings', () async {
       final service = phone()..markNavigationReady();
-      await settle();
+      await settle(until: () => redraws() > 0);
       sent.clear();
       service.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await settle();
@@ -497,7 +508,7 @@ void main() {
       await service.setPinsDuty(true);
       sent.clear();
       service.didChangeAppLifecycleState(AppLifecycleState.resumed);
-      await settle();
+      await settle(until: () => redraws() > 0);
       expect(redraws(), 1);
     });
 
