@@ -399,6 +399,21 @@ void main() {
       expect(session.isWon, isTrue);
       await tester.pump(const Duration(milliseconds: 1200));
     });
+
+    wakeTest('makes way for the duty of the day where it is not read', (
+      tester,
+    ) async {
+      await ring(tester, call(mission: WakeMission.scan));
+      await show(tester);
+      await tap(tester, '사원증 찍기');
+      await tester.pump(const Duration(seconds: 14));
+      expect(findText('안 읽히면 근무 고르기로 끄기'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      await tap(tester, '안 읽히면 근무 고르기로 끄기');
+      expect(session.mission, WakeMission.duty);
+      expect(session.step, WakeStep.mission);
+      expect(findText('오늘 근무를 맞히면 꺼져요'), findsOneWidget);
+    });
   });
 
   wakeTest('the drops of a drip are worked out', (tester) async {

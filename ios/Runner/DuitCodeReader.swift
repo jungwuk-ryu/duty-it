@@ -31,7 +31,7 @@ final class DuitCodeReader: NSObject {
   private func start() async -> String {
     stop()
     let output = AVCaptureMetadataOutput()
-    guard let (session, _) = await DuitCamera.session(.back, output: output) else {
+    guard let (session, device) = await DuitCamera.session(.back, output: output) else {
       return DuitCamera.isRefused ? "refused" : "missing"
     }
     // Two may have been asked for while the person was asked for leave.
@@ -44,6 +44,7 @@ final class DuitCodeReader: NSObject {
       DuitCamera.stop(session)
       return "stopped"
     }
+    DuitCamera.lookClose(device)
     return "reading"
   }
 
