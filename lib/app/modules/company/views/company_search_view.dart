@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/company/widgets/company_tile.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/duit_detail_scaffold.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/pinned_search_bar.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:flutter/material.dart';
@@ -79,16 +80,7 @@ class CompanySearchView extends GetView<CompanySearchController> {
                             firstPageProgressIndicatorBuilder: (_) =>
                                 const _Loading(),
                             newPageProgressIndicatorBuilder: (_) =>
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: Center(
-                                    child: SizedBox.square(
-                                      dimension: 20,
-                                      child:
-                                          CircularProgressIndicator.adaptive(),
-                                    ),
-                                  ),
-                                ),
+                                const NextPageSpinner(),
                             noItemsFoundIndicatorBuilder: (_) =>
                                 controller.isBrowsing
                                 ? const EmptyStateMessage(

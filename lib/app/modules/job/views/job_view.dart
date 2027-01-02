@@ -17,6 +17,7 @@ import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -97,15 +98,7 @@ class JobView extends GetView<JobViewController> {
                 ),
                 firstPageProgressIndicatorBuilder: (_) =>
                     const JobPostingTilesLoading(),
-                newPageProgressIndicatorBuilder: (_) => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator.adaptive(),
-                    ),
-                  ),
-                ),
+                newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
                 noItemsFoundIndicatorBuilder: (_) => _Nothing(controller),
                 noMoreItemsIndicatorBuilder: (_) =>
                     Obx(() => JobListEndNote(filter: controller.filter)),

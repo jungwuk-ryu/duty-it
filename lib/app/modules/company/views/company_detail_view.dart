@@ -18,6 +18,7 @@ import 'package:duty_it/app/widgets/expandable_text.dart';
 import 'package:duty_it/app/widgets/fact_chip.dart';
 import 'package:duty_it/app/widgets/job_posting_tile.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/sign_in_refresh.dart';
 import 'package:duty_it/app/widgets/skeleton_box.dart';
 import 'package:duty_it/app/widgets/toggle_action_button.dart';
@@ -178,15 +179,7 @@ class _CompanyDetailViewState extends State<CompanyDetailView>
                 ),
                 firstPageProgressIndicatorBuilder: (_) =>
                     const JobPostingTilesLoading(count: 2),
-                newPageProgressIndicatorBuilder: (_) => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator.adaptive(),
-                    ),
-                  ),
-                ),
+                newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
                 noItemsFoundIndicatorBuilder: (_) => Obx(() {
                   final alert = controller.service.hasAlert(company.id);
                   return EmptyStateMessage(

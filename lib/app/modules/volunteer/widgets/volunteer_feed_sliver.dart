@@ -15,6 +15,7 @@ import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,15 +76,7 @@ class VolunteerFeedSliver extends StatelessWidget {
             : const VolunteerProgramTilesLoading(),
         newPageProgressIndicatorBuilder: (_) => isPullToRefreshing
             ? const SizedBox.shrink()
-            : const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator.adaptive(),
-                  ),
-                ),
-              ),
+            : const NextPageSpinner(),
         noItemsFoundIndicatorBuilder: (_) => _Nothing(controller),
         noMoreItemsIndicatorBuilder: (_) => _EndNote(controller),
         firstPageErrorIndicatorBuilder: (_) => EmptyStateMessage(

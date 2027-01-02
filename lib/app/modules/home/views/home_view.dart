@@ -1,6 +1,7 @@
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/adaptive_paged_sliver.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:duty_it/app/modules/home/controllers/home_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/event_card.dart';
@@ -162,14 +163,7 @@ class HomeView extends GetView<HomeViewController> {
                         newPageProgressIndicatorBuilder: (_) =>
                             isPullToRefreshing
                             ? const SizedBox.shrink()
-                            : Align(
-                                alignment: Alignment.center,
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator.adaptive(),
-                                ),
-                              ),
+                            : const NextPageSpinner(),
                         noItemsFoundIndicatorBuilder: (_) =>
                             _Nothing(controller),
                         firstPageErrorIndicatorBuilder: (_) => Center(

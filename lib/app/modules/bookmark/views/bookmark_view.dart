@@ -21,6 +21,7 @@ import 'package:duty_it/app/widgets/empty_state_message.dart';
 import 'package:duty_it/app/widgets/list_headings.dart';
 import 'package:duty_it/app/widgets/list_page_intro.dart';
 import 'package:duty_it/app/widgets/listing_tile.dart';
+import 'package:duty_it/app/widgets/next_page_spinner.dart';
 import 'package:duty_it/app/widgets/volunteer_program_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,8 +99,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
           itemBuilder: (_, item, _) => BookmarkEventCard(eventRx: item),
           firstPageProgressIndicatorBuilder: (_) =>
               const Center(child: CircularProgressIndicator.adaptive()),
-          newPageProgressIndicatorBuilder: (_) =>
-              const _NewPageProgressIndicator(),
+          newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
           noItemsFoundIndicatorBuilder: (_) =>
               _NoBookmarkItems(tab: controller.selectedTab),
           firstPageErrorIndicatorBuilder: (_) => _LoadError(
@@ -121,8 +121,7 @@ class BookmarkView extends GetView<BookmarkViewController> {
         itemBuilder: (_, item, _) => BookmarkJobCard(jobRx: item),
         firstPageProgressIndicatorBuilder: (_) =>
             const Center(child: CircularProgressIndicator.adaptive()),
-        newPageProgressIndicatorBuilder: (_) =>
-            const _NewPageProgressIndicator(),
+        newPageProgressIndicatorBuilder: (_) => const NextPageSpinner(),
         noItemsFoundIndicatorBuilder: (_) =>
             _NoBookmarkItems(tab: controller.selectedTab),
         firstPageErrorIndicatorBuilder: (_) => _LoadError(
@@ -131,22 +130,6 @@ class BookmarkView extends GetView<BookmarkViewController> {
         ),
         newPageErrorIndicatorBuilder: (_) =>
             _RetryButton(onTap: controller.fetchNextJobPage),
-      ),
-    );
-  }
-}
-
-class _NewPageProgressIndicator extends StatelessWidget {
-  const _NewPageProgressIndicator();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Align(
-      alignment: Alignment.center,
-      child: SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator.adaptive(),
       ),
     );
   }
