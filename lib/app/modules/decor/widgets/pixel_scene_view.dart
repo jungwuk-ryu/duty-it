@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/core/utils/report_error.dart';
 import 'package:duty_it/app/core/utils/while_shown.dart';
+import 'package:duty_it/app/modules/decor/widgets/ground_sight.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -147,18 +148,7 @@ class _SceneState extends State<_Scene> {
   }
 
   void _step() {
-    if (_isOnScreen) _show((_frame + 1) % widget.scene.frames);
-  }
-
-  /// What is left of it under the top bar alone is blurred: no frame is worth
-  /// drawing the screen for there.
-  bool get _isOnScreen {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
-    final top = box.localToGlobal(Offset.zero).dy;
-    final bar = MediaQuery.viewPaddingOf(context).top + kToolbarHeight;
-    return top < MediaQuery.sizeOf(context).height &&
-        top + box.size.height > bar;
+    if (isGroundInSight(context)) _show((_frame + 1) % widget.scene.frames);
   }
 
   /// The frame that looks best on its own.
