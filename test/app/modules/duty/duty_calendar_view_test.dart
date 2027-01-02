@@ -298,13 +298,19 @@ void main() {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    // Not halfway under it, where the blur takes the top of what it says.
+    // Not with the card halfway under it, where the blur takes the top of what
+    // it says, nor with the blur on the month itself.
     expect(duty.space.isCardAway.value, isTrue);
+    final bar = DuitTopAppBarSliver.extentOf(
+      tester.element(find.byType(NextDutyCard)),
+    );
     expect(
-      tester.getBottomLeft(find.byType(NextDutyCard)).dy,
-      lessThanOrEqualTo(
-        DuitTopAppBarSliver.extentOf(tester.element(find.byType(NextDutyCard))),
-      ),
+      tester.getRect(find.byType(NextDutyCard)).bottom,
+      lessThanOrEqualTo(bar + 12),
+    );
+    expect(
+      tester.getRect(find.byIcon(Icons.brush_rounded).last).top,
+      greaterThan(bar + 32),
     );
     expect(find.byType(NextDutyChip), findsOneWidget);
   });

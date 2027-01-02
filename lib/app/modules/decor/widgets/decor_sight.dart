@@ -56,7 +56,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
 
   /// Between the bar on top, which blurs what is right under it, and the name
   /// of the month.
-  static const air = 16.0;
+  static const air = 26.0;
 
   /// Enough for the title above it to be clear of that blur as well.
   static const _titleAir = 40.0;
