@@ -40,13 +40,6 @@ class DrawerCategorySection extends StatelessWidget {
       ],
       SettingsGroup(
         children: [
-          if (isNurse)
-            const SettingsTile(
-              icon: Icons.local_hospital_outlined,
-              title: '병원 찾기',
-              trailing: SettingsChevron(),
-              onTap: _openHospitals,
-            ),
           SettingsTile(
             icon: Icons.settings_outlined,
             title: '앱 설정',
@@ -56,6 +49,13 @@ class DrawerCategorySection extends StatelessWidget {
               _close();
             },
           ),
+          if (isNurse)
+            const SettingsTile(
+              icon: Icons.local_hospital_outlined,
+              title: '병원 찾기',
+              trailing: SettingsChevron(),
+              onTap: _openHospitals,
+            ),
           SettingsTile(
             icon: Icons.campaign_outlined,
             title: '행사 제보하기',
