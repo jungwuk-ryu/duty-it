@@ -1,4 +1,5 @@
 import 'package:duty_it/app/core/duty/duty_space_settings.dart';
+import 'package:duty_it/app/modules/assistant/widgets/assistant_entry.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_add_sheet.dart';
@@ -12,6 +13,7 @@ import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
 import 'package:duty_it/app/widgets/duit_glass.dart';
+import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -501,6 +503,68 @@ void main() {
       expect(bar(tester).selectedIndex, 4);
       closeDutySpace();
     });
+
+    // The screens of a folding phone, and its bar beside the page.
+    for (final screen in const [Size(466, 678), Size(951, 669)]) {
+      testWidgets('of $screen lets the places take turns', (tester) async {
+        final (_, main) = await open(role: DutyRole.nurse);
+        const foot = FakeViewPadding(bottom: 34);
+        tester.view
+          ..padding = foot
+          ..viewPadding = foot;
+        await pumpDutyPage(
+          tester,
+          const MainView(),
+          duo: DuoLayoutData(
+            isDuo: true,
+            verticalBarEdge: 'right',
+            // The clock and the camera.
+            obstructions: [Rect.fromLTWH(screen.width - 72, 0, 72, 177)],
+          ),
+          size: screen,
+        );
+        void expectAllInReach() {
+          for (final part in [
+            MainTabBar,
+            DutyRoundButton,
+            AssistantEntryButton,
+          ]) {
+            for (final element in find.byType(part).evaluate()) {
+              final box = element.renderObject! as RenderBox;
+              final rect = box.localToGlobal(Offset.zero) & box.size;
+              expect(rect.top, greaterThanOrEqualTo(0), reason: '$part');
+              expect(
+                rect.bottom,
+                lessThanOrEqualTo(screen.height - 34),
+                reason: '$part',
+              );
+            }
+          }
+        }
+
+        expect(bar(tester).tabs.map((tab) => tab.label), ['캘린더', '기록']);
+        expect(find.byType(DutyAddButton), findsOneWidget);
+        expectAllInReach();
+        await tester.tap(find.text('기록'));
+        await tester.pumpAndSettle();
+        expect(main.pageIndex.value, MainViewController.dutyRecords);
+
+        await tester.tap(find.bySemanticsLabel('행사와 채용으로 돌아가기'));
+        await tester.pumpAndSettle();
+        expect(bar(tester).tabs.map((tab) => tab.label), [
+          '행사',
+          '채용',
+          '북마크',
+          '캘린더',
+        ]);
+        expect(find.byType(DutyAddButton), findsNothing);
+        expectAllInReach();
+        await tester.tap(find.text('캘린더'));
+        await tester.pumpAndSettle();
+        expect(main.pageIndex.value, MainViewController.dutyCalendar);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('has the four places for everybody else', (tester) async {
       final (duty, _) = await open(role: DutyRole.student);
