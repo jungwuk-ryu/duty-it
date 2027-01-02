@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/sheet_room.dart';
@@ -37,6 +39,21 @@ class CalendarBeside extends StatelessWidget {
   /// How wide the calendar is and how far the column is from it, where that is
   /// not a [SheetColumn].
   final ({double calendar, double gap})? split;
+
+  /// The two on both sides of a fold, null where there is none or it leaves
+  /// too little beside it.
+  static ({double calendar, double gap})? aroundFold(BuildContext context) {
+    final layout = DuoLayoutData.of(context);
+    final sides = layout.besideFold;
+    if (sides == null) return null;
+    final scale = math.max(
+      1.0,
+      MediaQuery.textScalerOf(context).scale(14) / 14,
+    );
+    return sides.left >= 292 * scale && sides.right - 12 >= 264 * scale
+        ? (calendar: sides.left, gap: layout.verticalFold!.width + 12)
+        : null;
+  }
 
   /// Between the bar on top and the calendar.
   static const _top = 6.0;

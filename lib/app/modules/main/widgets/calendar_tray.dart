@@ -36,6 +36,16 @@ class CalendarTraySwitcher extends StatelessWidget {
               AdaptiveLayout.hasColumn(context)
         ? null
         : const DecorTray();
+    // What is at a side already keeps clear of what the system has there.
+    Widget within(Widget child) => Padding(
+      padding: margin,
+      child: MediaQuery.removePadding(
+        context: context,
+        removeLeft: margin.left > 0,
+        removeRight: margin.right > 0,
+        child: child,
+      ),
+    );
     return AnimatedSwitcher(
       duration: DuoMotion.durationOf(context),
       switchInCurve: Curves.easeOutCubic,
@@ -66,15 +76,9 @@ class CalendarTraySwitcher extends StatelessWidget {
                   ? child
                   : Column(
                       mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(padding: margin, child: _GuideSlot(guide)),
-                        child,
-                      ],
+                      children: [within(_GuideSlot(guide)), child],
                     )
-            : Padding(
-                padding: margin,
-                child: _Tray(child: tray),
-              ),
+            : within(_Tray(child: tray)),
       ),
     );
   });

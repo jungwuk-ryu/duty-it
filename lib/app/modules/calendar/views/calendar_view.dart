@@ -146,20 +146,12 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
   /// beside each other, null where there is not. A whole column needs no more
   /// than that.
   ({double calendar, double gap})? _splitOf(double width) {
-    final layout = DuoLayoutData.of(context);
-    final scale = math.max(
-      1.0,
-      MediaQuery.textScalerOf(context).scale(14) / 14,
-    );
-    final fold = layout.verticalFold;
-    if (fold == null && width < 840 * scale) return null;
-    final gap = fold == null ? 12.0 : fold.width + 12;
-    final calendar = fold == null
-        ? (width - gap) * .56
-        : fold.left - layout.contentBounds.left;
-    return calendar >= 292 * scale && width - calendar - gap >= 264 * scale
-        ? (calendar: calendar, gap: gap)
-        : null;
+    if (DuoLayoutData.of(context).verticalFold != null) {
+      return CalendarBeside.aroundFold(context);
+    }
+    if (!AdaptiveLayout.isWide(context, width)) return null;
+    const gap = 12.0;
+    return (calendar: (width - gap) * .56, gap: gap);
   }
 
   /// What the window leaves for the weeks of a month. It does not depend on

@@ -136,6 +136,15 @@ class DuoLayoutData {
     return null;
   }
 
+  /// How wide the page is on each side of a fold that divides it.
+  ({double left, double right})? get besideFold => switch (verticalFold) {
+    final fold? => (
+      left: fold.left - contentBounds.left,
+      right: contentBounds.right - fold.right,
+    ),
+    null => null,
+  };
+
   static DuoLayoutData of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DuoLayoutScope>()?.data ??
       const DuoLayoutData();

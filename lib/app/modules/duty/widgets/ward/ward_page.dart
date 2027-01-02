@@ -4,6 +4,7 @@ import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/comes_into_sight.dart';
+import 'package:duty_it/app/modules/duty/widgets/card_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_board.dart';
 import 'package:duty_it/app/modules/duty/widgets/ward/ward_differences.dart';
@@ -73,7 +74,11 @@ class WardPage extends StatelessWidget {
           // A whole month of everybody in one sight comes first.
           ...AdaptiveLayout.isWideWindow(context)
               ? [_month(keeper), _day()]
-              : [_day(), _month(keeper)],
+              : CardColumns.besideFold(context) == null
+              ? [_day(), _month(keeper)]
+              : [
+                  CardColumns(children: [_day(), _month(keeper)]),
+                ],
       ],
     );
   });

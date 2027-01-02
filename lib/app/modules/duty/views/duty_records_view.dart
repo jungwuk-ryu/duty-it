@@ -91,6 +91,7 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
           SliverToBoxAdapter(
             child: AdaptiveContent(
               maxWidth: 1280,
+              avoidFold: CardColumns.besideFold(context) == null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

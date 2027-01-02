@@ -48,6 +48,9 @@ class MainView extends GetView<MainViewController> {
         ? layout.sideBarWidth(media)
         : _railWidth;
     final controlsTop = layout.sideControlsTop(media);
+    final fold = layout
+        .withContentBounds(Offset.zero & media.size)
+        .verticalFold;
     final main = DuitSidebar(
       key: controller.sidebarKey,
       menu: const EndDrawer(),
@@ -148,7 +151,8 @@ class MainView extends GetView<MainViewController> {
             // As high as what it keeps the lists clear of without it.
             ? CalendarTraySwitcher(
                 margin: EdgeInsets.only(
-                  left: edge == 'left' ? sideWidth : 0,
+                  // Across the fold from the calendar.
+                  left: fold?.right ?? (edge == 'left' ? sideWidth : 0),
                   right:
                       (edge == 'right' ? sideWidth : 0) +
                       (AdaptiveLayout.hasColumn(context)

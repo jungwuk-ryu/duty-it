@@ -37,7 +37,8 @@ class ConditionSheet extends StatelessWidget {
   /// with a larger title and a button that closes them.
   ///
   /// A sheet that [keepsPageInUse] lets the calendar beside it be touched,
-  /// where the window has room for both.
+  /// where the window has room for both. On a phone that is half folded it
+  /// stands on the other side of the fold.
   static Future<T?> show<T>(
     BuildContext context,
     WidgetBuilder builder, {
@@ -49,6 +50,7 @@ class ConditionSheet extends StatelessWidget {
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
     builder: builder,
+    anchorPoint: keepsPageInUse ? const Offset(double.maxFinite, 0) : null,
     keepsPageInUse: keepsPageInUse,
     floats: floats,
   );

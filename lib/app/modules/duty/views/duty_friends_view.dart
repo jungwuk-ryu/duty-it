@@ -127,6 +127,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
               child: AdaptiveContent(
                 // Rosters fill whatever room there is.
                 maxWidth: hasPeople ? 1280 : 640,
+                avoidFold:
+                    !hasPeople || CardColumns.besideFold(context) == null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -221,7 +223,15 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
         ),
       if (isWaited) const SizedBox(height: 10),
       if (book.friends.isNotEmpty || book.groups.isNotEmpty || ward != null)
-        _Scopes(book: book, wards: wards, scope: scope, onPick: look.open),
+        AdaptiveContent(
+          maxWidth: double.infinity,
+          child: _Scopes(
+            book: book,
+            wards: wards,
+            scope: scope,
+            onPick: look.open,
+          ),
+        ),
       if (ward != null && scope.isWard)
         // What belongs to one ward does not stay for the next.
         WardPage(key: ValueKey(ward.me.id), ward: ward, now: now, look: look)
