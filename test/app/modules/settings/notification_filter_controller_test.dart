@@ -233,7 +233,7 @@ void main() {
         expect(bounds.bottom, lessThanOrEqualTo(size.height - keyboard));
         expect(bounds.right, lessThanOrEqualTo(hinge ? 480 : size.width));
         await tester.scrollUntilVisible(
-          find.text('찾으시는 주최기관을 검색해 보세요.'),
+          find.text('주최기관 검색'),
           120,
           scrollable: find
               .descendant(
@@ -243,7 +243,7 @@ void main() {
               .first,
         );
         await tester.pumpAndSettle();
-        expect(find.text('찾으시는 주최기관을 검색해 보세요.').hitTestable(), findsOneWidget);
+        expect(find.text('주최기관 검색').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
         await finish(tester);
       },
@@ -298,7 +298,7 @@ void main() {
         tester.widget<AppNormalButton>(find.byType(AppNormalButton)).enabled,
         isTrue,
       );
-      expect(find.text('선택한 조건 중 하나라도 맞는 새 행사를 알려드려요.'), findsOneWidget);
+      expect(find.text('하나라도 맞는 새 행사 알림'), findsOneWidget);
       await finish(tester);
     },
   );
@@ -866,7 +866,7 @@ void main() {
       expect(find.text('모집 중인 봉사가 많은 기관'), findsOneWidget);
       expect(find.text('서울 중구 · 모집 중 12개'), findsOneWidget);
 
-      final search = find.widgetWithText(TextField, '기관 이름으로 찾아 보세요.');
+      final search = find.widgetWithText(TextField, '기관 이름 검색');
       await tester.enterText(search, '호스피스');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
@@ -908,10 +908,10 @@ void main() {
       addTearDown(tester.view.reset);
       await mount(tester, mode: NotificationFilterMode.volunteer);
       await tester.pumpAndSettle();
-      expect(find.text('기관 이름을 입력하면 바로 찾아 고를 수 있어요.'), findsOneWidget);
+      expect(find.text('기관 이름을 입력해 고르기'), findsOneWidget);
 
       api.organizationsFail = true;
-      final search = find.widgetWithText(TextField, '기관 이름으로 찾아 보세요.');
+      final search = find.widgetWithText(TextField, '기관 이름 검색');
       await tester.enterText(search, '없는기관');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
@@ -923,7 +923,7 @@ void main() {
       api.organizationsFail = false;
       await tester.tap(find.text('다시 시도'));
       await tester.pumpAndSettle();
-      expect(find.text('찾는 기관이 없어요. 기관 이름의 일부만 입력해 보세요.'), findsOneWidget);
+      expect(find.text('찾는 기관이 없어요. 이름의 일부만 입력해 보세요.'), findsOneWidget);
       await finish(tester);
     });
 
@@ -975,7 +975,7 @@ void main() {
   ) async {
     await mount(tester);
     await tester.pumpAndSettle();
-    final field = find.text('찾으시는 주최기관을 검색해 보세요.');
+    final field = find.text('주최기관 검색');
     await tester.ensureVisible(field);
     await tester.tap(field);
     await tester.pumpAndSettle();

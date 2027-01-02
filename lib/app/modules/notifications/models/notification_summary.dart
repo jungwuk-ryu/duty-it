@@ -398,7 +398,7 @@ class NotificationSummary {
       }
       return [if (where != null) _fact(where), _deadline(job)];
     }
-    return [_fact('앱을 업데이트하면 자세히 볼 수 있어요')];
+    return [_fact('앱을 업데이트하면 자세히 보기')];
   }
 
   /// Whether a date says more than the change to it does.

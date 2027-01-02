@@ -88,7 +88,7 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                           if (controller.isVolunteerMode) ...[
                             const _SectionHeader(title: '참여 대상'),
                             const SizedBox(height: 4),
-                            const _SectionNote('참여할 수 있는 봉사만 알려드려요.'),
+                            const _SectionNote('참여할 수 있는 봉사만'),
                             const SizedBox(height: 10),
                             _EligibilityChips(controller: controller),
                             const SizedBox(height: 28),
@@ -121,16 +121,14 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                                         NotificationSubscriptionType.eventHost,
                                   )
                                   .toList(),
-                              emptyText: '선택한 주최가 없어요.',
+                              emptyText: '선택한 주최 없음',
                               onRemove: controller.removeDraft,
                             ),
                           ] else if (controller.isVolunteerMode) ...[
                             const SizedBox(height: 28),
                             const _SectionHeader(title: '지역'),
                             const SizedBox(height: 4),
-                            const _SectionNote(
-                              '간호 역량을 쓰거나 병원·보건 현장에서 하는 봉사가 올라오면 알려드려요.',
-                            ),
+                            const _SectionNote('간호 역량을 쓰거나 병원·보건 현장에서 하는 봉사'),
                             const SizedBox(height: 10),
                             _RegionChips(controller: controller),
                             if (controller.districtDrafts.isNotEmpty) ...[
@@ -145,7 +143,7 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                             const SizedBox(height: 10),
                             _TargetSearchField(
                               controller: controller.targetSearchController,
-                              hintText: '기관 이름으로 찾아 보세요.',
+                              hintText: '기관 이름 검색',
                               readOnly: controller.isSaving.value,
                             ),
                             const SizedBox(height: 14),
@@ -156,7 +154,7 @@ class NotificationFilterView extends GetView<NotificationFilterController> {
                             const SizedBox(height: 10),
                             _TargetSearchField(
                               controller: controller.targetSearchController,
-                              hintText: '이름으로 찾거나 북마크한 곳에서 골라 보세요.',
+                              hintText: '이름 검색 · 북마크에서 고르기',
                               readOnly: controller.isSaving.value,
                             ),
                             const SizedBox(height: 14),
@@ -343,7 +341,7 @@ class _HostSelectionField extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '찾으시는 주최기관을 검색해 보세요.',
+              '주최기관 검색',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -368,7 +366,7 @@ class _SelectedDraftsWrap extends StatelessWidget {
 
   const _SelectedDraftsWrap({
     required this.drafts,
-    this.emptyText = '추가된 키워드가 없어요.',
+    this.emptyText = '추가된 키워드 없음',
     required this.onRemove,
   });
 
@@ -511,10 +509,10 @@ class _OrganizationList extends StatelessWidget {
           onRetry: controller.retryOrganizationSearch,
         );
       } else {
-        status = const _EmptyText('찾는 기관이 없어요. 기관 이름의 일부만 입력해 보세요.');
+        status = const _EmptyText('찾는 기관이 없어요. 이름의 일부만 입력해 보세요.');
       }
       if (picked.isEmpty && offered.isEmpty && status == null) {
-        return const _EmptyText('기관 이름을 입력하면 바로 찾아 고를 수 있어요.');
+        return const _EmptyText('기관 이름을 입력해 고르기');
       }
 
       return Column(
@@ -607,7 +605,7 @@ class _CompanyList extends StatelessWidget {
         return _EmptyText(
           searching
               ? '찾는 병원·시설이 없어요. 이름의 일부만 입력해 보세요.'
-              : '북마크한 병원·시설이 없어요.\n이름을 입력하면 바로 찾아 고를 수 있어요.',
+              : '북마크한 병원·시설 없음\n이름을 입력해 고르기',
         );
       }
 

@@ -84,10 +84,9 @@ class NotificationsViewController extends GetxController {
   String? get conditionMessage {
     if (!_knowsSubscriptions.value) return null;
     return switch (selectedTab.value) {
-      NotificationTab.event when !hasEventCondition => '행사공고 맞춤 알림 조건이 없어요',
-      NotificationTab.volunteer when !hasVolunteerCondition =>
-        '봉사 맞춤 알림 조건이 없어요',
-      NotificationTab.job when !hasJobCondition => '채용공고 맞춤 알림 조건이 없어요',
+      NotificationTab.event when !hasEventCondition => '행사공고 맞춤 알림 조건 없음',
+      NotificationTab.volunteer when !hasVolunteerCondition => '봉사 맞춤 알림 조건 없음',
+      NotificationTab.job when !hasJobCondition => '채용공고 맞춤 알림 조건 없음',
       _ => null,
     };
   }

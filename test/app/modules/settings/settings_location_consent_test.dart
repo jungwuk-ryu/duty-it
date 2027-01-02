@@ -98,7 +98,7 @@ void main() {
   testWidgets('agreeing in settings asks with the terms first', (tester) async {
     await open(tester);
     expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
-    expect(findText('내 주변 공고를 보려면 동의가 필요해요'), findsOneWidget);
+    expect(findText('내 주변 공고를 보려면 동의 필요'), findsOneWidget);
 
     await tester.tap(find.text('위치 정보 이용'));
     await settle(tester);
@@ -118,7 +118,7 @@ void main() {
       consent.value,
       startsWith('v${NearbyLocationService.termsVersion} '),
     );
-    expect(findText('내 주변 공고의 거리 계산에 써요'), findsOneWidget);
+    expect(findText('내 주변 공고의 거리 계산용'), findsOneWidget);
     await waitOutSnackbar(tester);
   });
 
@@ -127,7 +127,7 @@ void main() {
   ) async {
     Get.find<NearbyLocationService>().giveConsent();
     await open(tester);
-    expect(findText('내 주변 공고의 거리 계산에 써요'), findsOneWidget);
+    expect(findText('내 주변 공고의 거리 계산용'), findsOneWidget);
 
     await tester.tap(find.text('위치 정보 이용'));
     await settle(tester);
@@ -140,7 +140,7 @@ void main() {
     await tester.tap(find.text('철회'));
     await settle(tester);
     expect(consent.value, isEmpty);
-    expect(findText('내 주변 공고를 보려면 동의가 필요해요'), findsOneWidget);
+    expect(findText('내 주변 공고를 보려면 동의 필요'), findsOneWidget);
     await waitOutSnackbar(tester);
   });
 }

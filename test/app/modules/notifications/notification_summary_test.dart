@@ -579,7 +579,7 @@ void main() {
 
     final bare = _summary(_alarm('EVENT_REMINDER'));
     expect(bare.title, '새 알림이 있어요');
-    expect(_texts(bare), ['앱을 업데이트하면 자세히 볼 수 있어요']);
+    expect(_texts(bare), ['앱을 업데이트하면 자세히 보기']);
   });
 
   test('alarms are grouped by the day they came, timed to fit', () {

@@ -217,7 +217,7 @@ void main() {
       expect(
         tester.getSemantics(find.text('휴대폰 캘린더 일정 보기')),
         matchesSemantics(
-          label: '휴대폰 캘린더 일정 보기\n듀잇 캘린더에 함께 표시돼요',
+          label: '휴대폰 캘린더 일정 보기\n듀잇 캘린더에 함께 표시',
           hasToggledState: true,
           isToggled: false,
           hasEnabledState: true,
@@ -264,7 +264,7 @@ void main() {
 
     // A fresh install follows the system, which is light under test.
     expect(themeMode.mode, ThemeMode.system);
-    expect(findText('기기 설정에 맞춰 바뀌어요'), findsOneWidget);
+    expect(findText('기기 설정에 맞춤'), findsOneWidget);
     expect(brightness(), Brightness.light);
 
     // Each choice reads as one of a group of radio buttons.
@@ -285,7 +285,7 @@ void main() {
     await tester.tap(find.text('다크'));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
-    expect(findText('항상 어두운 화면으로 보여요'), findsOneWidget);
+    expect(findText('항상 어둡게'), findsOneWidget);
     expect(
       tester.getSemantics(find.text('다크')),
       matchesSemantics(
@@ -323,8 +323,8 @@ void main() {
     await tester.tap(find.text('앱 설정'));
     await tester.pumpAndSettle();
 
-    expect(find.text('로그인하면 맞춤 알림을 받을 수 있어요'), findsOneWidget);
-    await tester.tap(find.text('로그인이 필요해요'));
+    expect(find.text('맞춤 알림 · 기기 간 저장'), findsOneWidget);
+    await tester.tap(find.text('로그인 필요'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.LOGIN);
     await tester.pumpWidget(const SizedBox());
@@ -338,7 +338,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('알림 설정'), findsNothing);
 
-    await tester.tap(find.text('로그인이 필요해요'));
+    await tester.tap(find.text('로그인 필요'));
     await tester.pumpAndSettle();
     auth
       ..signedIn = true
@@ -346,7 +346,7 @@ void main() {
     Get.key.currentState!.pop();
     await tester.pumpAndSettle();
 
-    expect(find.text('로그인이 필요해요'), findsNothing);
+    expect(find.text('로그인 필요'), findsNothing);
     expect(find.text('알림 설정'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
@@ -361,7 +361,7 @@ void main() {
 
     // The profile has not loaded in this fixture, so the card names the
     // account generically rather than showing the API's "?" placeholder.
-    expect(find.text('로그인이 필요해요'), findsNothing);
+    expect(find.text('로그인 필요'), findsNothing);
     await tester.tap(find.text('내 계정'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.ACCOUNT);

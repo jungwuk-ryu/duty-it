@@ -44,9 +44,9 @@ class _DeadlineAlarmSheetState extends State<DeadlineAlarmSheet> {
     final days = settings.daysBefore;
     return ConditionSheet(
       title: '마감 알림',
-      note: '북마크한 행사·채용공고·봉사에 똑같이 적용돼요',
+      note: '북마크한 행사 · 채용공고 · 봉사에 적용',
       children: [
-        const _Heading('언제 알려줄까요'),
+        const _Heading('알림 받을 때'),
         Wrap(
           spacing: 8,
           children: [
@@ -82,8 +82,7 @@ class _DeadlineAlarmSheetState extends State<DeadlineAlarmSheet> {
         ),
         if (days.contains(0) && settings.hour > 9)
           _Note(
-            '${DeadlineAlarmSettings.hourName(settings.hour)} 전에 마감하는 공고는 '
-            '당일 알림이 오지 않아요',
+            '${DeadlineAlarmSettings.hourName(settings.hour)} 전 마감 공고는 당일 알림 없음',
           ),
         const _Heading('이럴 때도'),
         SettingsCard(
@@ -92,7 +91,7 @@ class _DeadlineAlarmSheetState extends State<DeadlineAlarmSheet> {
               SettingsToggleTile(
                 icon: Icons.flag_outlined,
                 title: '접수가 시작될 때',
-                subtitle: '열리는 날 아침 9시에 알려요',
+                subtitle: '열리는 날 아침 9시',
                 checked: settings.applicationStart,
                 onToggle: () => _controller.changeDeadlines(
                   settings.copyWith(
@@ -118,14 +117,14 @@ class _DeadlineAlarmSheetState extends State<DeadlineAlarmSheet> {
             ],
           ),
         ),
-        if (settings.postingChanged) const _Note('밤에 바뀐 소식은 아침에 모아서 보내요'),
+        if (settings.postingChanged) const _Note('밤에 바뀐 소식은 아침에 모아서'),
         const _Heading('다음에 올 알림'),
         if (!_controller.pushNoti)
           SettingsCard(
             child: SettingsToggleTile(
               icon: Icons.notifications_off_outlined,
               title: '푸시 알림이 꺼져 있어요',
-              subtitle: '켜야 알림이 와요',
+              subtitle: '켜야 알림 수신',
               checked: false,
               onToggle: () async {
                 await _controller.togglePushNoti();
@@ -136,7 +135,7 @@ class _DeadlineAlarmSheetState extends State<DeadlineAlarmSheet> {
         else
           switch (_controller.upcoming.value) {
             null => const SizedBox(height: 48),
-            [] => const _Note('지금 고른 때에는 올 알림이 없어요'),
+            [] => const _Note('지금 고른 때에는 올 알림 없음'),
             final alarms => Column(
               children: [for (final alarm in alarms) _UpcomingRow(alarm)],
             ),

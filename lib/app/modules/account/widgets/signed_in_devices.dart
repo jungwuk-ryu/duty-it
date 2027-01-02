@@ -98,8 +98,8 @@ class _SignedInDevicesState extends State<SignedInDevices> {
   static String _opened(DateTime openedAt, DateTime now) {
     final minutes = now.difference(openedAt).inMinutes;
     // The server notes an opening once in five minutes.
-    if (minutes < 5) return '방금 열었어요';
-    if (minutes < 60) return '$minutes분 전에 열었어요';
+    if (minutes < 5) return '방금 사용';
+    if (minutes < 60) return '$minutes분 전 사용';
     final today = AppUtils.calendarDay(now);
     final day = switch (today
         .difference(AppUtils.calendarDay(openedAt))
@@ -108,7 +108,7 @@ class _SignedInDevicesState extends State<SignedInDevices> {
       1 => '어제',
       _ => _date(openedAt, today),
     };
-    return '$day ${DutyWords.clockOf(openedAt)}에 열었어요';
+    return '$day ${DutyWords.clockOf(openedAt)} 사용';
   }
 
   static String _date(DateTime at, DateTime today) => at.year == today.year
@@ -121,10 +121,10 @@ class _SignedInDevicesState extends State<SignedInDevices> {
     final now = widget.clock().toUtc().seoulWallTime;
     final isOfDiary = widget.onLockDiary != null;
     String use(SignedInDevice device) => switch (device) {
-      SignedInDevice(isCurrent: true) when isOfDiary => '이 기기 · 일지가 열려 있어요',
-      SignedInDevice(isCurrent: true) => '이 기기 · 지금 쓰고 있어요',
+      SignedInDevice(isCurrent: true) when isOfDiary => '이 기기 · 일지 열림',
+      SignedInDevice(isCurrent: true) => '이 기기 · 지금 사용 중',
       SignedInDevice(:final hasDiaryOpen) when isOfDiary =>
-        hasDiaryOpen ? '일지가 열려 있어요' : '비밀번호를 넣으면 열려요',
+        hasDiaryOpen ? '일지 열림' : '비밀번호 필요',
       SignedInDevice(:final openedAt) => _opened(openedAt, now),
     };
     String describe(SignedInDevice device) => [
@@ -158,7 +158,7 @@ class _SignedInDevicesState extends State<SignedInDevices> {
             SettingsTile(
               icon: Icons.devices_rounded,
               title: '이 기기',
-              subtitle: isOfDiary ? '일지가 열려 있어요' : '지금 쓰고 있어요',
+              subtitle: isOfDiary ? '일지 열림' : '지금 사용 중',
             ),
           if (_failed)
             SettingsTile(
