@@ -129,7 +129,9 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     }
     final calendar = placeOf(calendarKey);
     if (calendar == null) return;
-    var target = calendar.atTop - air;
+    final hasTitle =
+        decor.writesTitle.value || decor.decor.titleOf(decor.month) != null;
+    var target = calendar.atTop - (hasTitle ? _titleAir : air);
     switch (decor.tool.value) {
       case DecorTool.paper:
         // The ground of a scene is at the calendar's foot.
@@ -137,7 +139,7 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
           target = math.max(target, calendar.atFoot + 18);
         }
       case DecorTool.text when decor.writesTitle.value:
-        target = calendar.atTop - _titleAir;
+        break;
       case DecorTool.dDay:
         if (!countsOnCalendar) continue day;
         if (placeOf(countKey) case final count?) {

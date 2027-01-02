@@ -21,6 +21,7 @@ import 'package:duty_it/app/modules/duty/widgets/duty_day_sheet.dart';
 import 'package:duty_it/app/modules/home/widgets/home_app_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/views/main_view.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -289,6 +290,18 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('its title is clear of the bar on top', (tester) async {
+      final duty = await open(tester);
+      duty.decor.start();
+      await tester.pumpAndSettle();
+      final title = find.byType(MonthTitleTape);
+      expect(
+        tester.getRect(title).top,
+        // Where the blur under it has all but ended.
+        greaterThan(DuitTopAppBarSliver.extentOf(tester.element(title)) + 24),
+      );
     });
 
     testWidgets('a tap goes to another day, and an item can be carried', (
