@@ -88,14 +88,15 @@ void main() {
     await open(tester);
     Color? fill(String label, {int at = 0}) =>
         markOf(tester, label, at: at).color;
+    // The light from above is at the top, its color at the foot.
     expect(fill('세미나'), colors.hueFill(CalendarHue.green));
     expect(fill('이음'), colors.hueFill(CalendarHue.blue));
     expect(fill('실습'), colors.hueFill(CalendarHue.gray));
-    // What closes is filled, what opens is only drawn around.
-    expect(fill('공모전', at: 1), colors.hueFill(CalendarHue.red));
-    final opens = markOf(tester, '공모전');
-    expect(opens.color!.a, 0);
-    expect(opens.border, isNotNull);
+    // What opens is paler than what closes.
+    final closes = fill('공모전', at: 1)!;
+    expect(closes, colors.hueFill(CalendarHue.red));
+    expect(fill('공모전')!.withValues(alpha: closes.a), closes);
+    expect(fill('공모전')!.a, lessThan(closes.a * .6));
   });
 
   testWidgets('the day tells of the same things in the same colors', (

@@ -165,6 +165,7 @@ class CustomCalendarWeekCell extends StatelessWidget {
                 ? _dotsOf(weekStart.add(Duration(days: segment.first)))
                 : _Mark(
                     segment,
+                    height: metrics.chipHeight,
                     isPast: segment.chip?.lastDay.isBefore(today) ?? false,
                     isOnScene: isOnScene,
                   ),
@@ -204,12 +205,19 @@ class _Dots extends StatelessWidget {
 }
 
 /// A mark over one or more days, or the count of those a day has no room
-/// for. What begins is only outlined, for what ends or takes place to stand
-/// out from it, and what is over has lost its color.
+/// for, in a soft band as the duties of a roster have. What begins is paler,
+/// for what ends or takes place to stand out from it, and what is over has
+/// lost its color.
 class _Mark extends StatelessWidget {
-  const _Mark(this.segment, {required this.isPast, required this.isOnScene});
+  const _Mark(
+    this.segment, {
+    required this.height,
+    required this.isPast,
+    required this.isOnScene,
+  });
 
   final CalendarSegment segment;
+  final double height;
   final bool isPast;
   final bool isOnScene;
 
@@ -237,18 +245,14 @@ class _Mark extends StatelessWidget {
     final hue = chip.type.hue;
     final isOpening = chip.type.tone == CalendarTone.opening;
     final ink = colors.hueText(hue);
-    // On a picture everything needs a ground of its own.
-    final ground = colors.surface.withValues(alpha: isOnScene ? .55 : 0);
-    final (fill, line, color) = switch ((isPast, isOpening)) {
-      (true, _) => (ground, colors.muted.withValues(alpha: .42), colors.muted),
-      (_, true) => (ground, ink.withValues(alpha: .45), ink),
-      _ => (
-        colors.hueFill(hue),
-        isOnScene ? colors.text.withValues(alpha: .16) : null,
-        ink,
-      ),
-    };
-    const radius = Radius.circular(7);
+    final (band, color) = isPast
+        ? (colors.hueBand(CalendarHue.gray, opacity: .6), colors.muted)
+        : (colors.hueBand(hue, opacity: isOpening ? .5 : 1), ink);
+    final radius = Radius.circular(height / 2);
+    final shape = BorderRadius.horizontal(
+      left: segment.startsHere ? radius : Radius.zero,
+      right: segment.endsHere ? radius : Radius.zero,
+    );
     return Padding(
       padding: EdgeInsets.only(
         left: segment.startsHere ? 2 : 0,
@@ -256,16 +260,16 @@ class _Mark extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: fill,
-          border: line == null ? null : Border.all(color: line),
-          borderRadius: BorderRadius.horizontal(
-            left: segment.startsHere ? radius : Radius.zero,
-            right: segment.endsHere ? radius : Radius.zero,
-          ),
+          // On a picture everything needs a ground of its own.
+          color: isOnScene ? colors.surface.withValues(alpha: .8) : null,
+          borderRadius: shape,
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Center(child: _name(chip, _style.copyWith(color: color))),
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: band, borderRadius: shape),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Center(child: _name(chip, _style.copyWith(color: color))),
+          ),
         ),
       ),
     );

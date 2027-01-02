@@ -31,8 +31,8 @@ import 'package:get/get.dart';
 class CalendarEntryCard extends StatefulWidget {
   const CalendarEntryCard(this.entry, {super.key, this.kind, this.hue});
 
-  static const radius = 14.0;
-  static const minHeight = 64.0;
+  static const radius = 20.0;
+  static const minHeight = 68.0;
 
   final CalendarEntry entry;
 
@@ -40,7 +40,7 @@ class CalendarEntryCard extends StatefulWidget {
   /// only runs on through the day, say.
   final String? kind;
 
-  /// The color of the bar beside it, when not that of what it asks for.
+  /// The color of its sign, when not that of what it asks for.
   final CalendarHue? hue;
 
   /// What the card lies on the page with. On a picture it has to hide more of
@@ -164,81 +164,99 @@ class _CalendarEntryCardState extends State<CalendarEntryCard> {
           constraints: const BoxConstraints(
             minHeight: CalendarEntryCard.minHeight,
           ),
-          child: Stack(
-            children: [
-              Positioned(
-                left: 10,
-                top: 12,
-                bottom: 12,
-                width: 3,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.hueInk(widget.hue ?? entry.type.tone.hue),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(22, 12, hasBookmark ? 4 : 10, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _besideDuties(
-                        (clash) => Semantics(
-                          button: true,
-                          label: [
-                            widget.kind ?? entry.type.label,
-                            entry.title,
-                            if (detail.isNotEmpty) detail,
-                            ?clash,
-                          ].join(', '),
-                          onTap: _open,
-                          excludeSemantics: true,
-                          child: _Text(
-                            title: entry.title,
-                            detail: detail,
-                            clash: clash,
-                          ),
-                        ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, 12, hasBookmark ? 4 : 10, 12),
+            child: Row(
+              children: [
+                _Sign(entry.type, hue: widget.hue ?? entry.type.tone.hue),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _besideDuties(
+                    (clash) => Semantics(
+                      button: true,
+                      label: [
+                        widget.kind ?? entry.type.label,
+                        entry.title,
+                        if (detail.isNotEmpty) detail,
+                        ?clash,
+                      ].join(', '),
+                      onTap: _open,
+                      excludeSemantics: true,
+                      child: _Text(
+                        title: entry.title,
+                        detail: detail,
+                        clash: clash,
                       ),
                     ),
-                    if (hasBookmark)
-                      Obx(() {
-                        final bookmarked =
-                            _event?.value.isBookmarked ??
-                            _job!.value.isBookmarked;
-                        return IconButton(
-                          tooltip: bookmarked ? '북마크 해제' : '북마크 저장',
-                          onPressed: _toggleBookmark,
-                          icon: Icon(
-                            bookmarked
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            size: 21,
-                            color: bookmarked ? colors.accent : colors.muted,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 44,
-                            minHeight: 44,
-                          ),
-                        );
-                      })
-                    else
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.chevron_right_rounded,
-                          size: 22,
-                          color: colors.secondaryText.withValues(alpha: .7),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                if (hasBookmark)
+                  Obx(() {
+                    final bookmarked =
+                        _event?.value.isBookmarked ?? _job!.value.isBookmarked;
+                    return IconButton(
+                      tooltip: bookmarked ? '북마크 해제' : '북마크 저장',
+                      onPressed: _toggleBookmark,
+                      icon: Icon(
+                        bookmarked
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        size: 21,
+                        color: bookmarked ? colors.accent : colors.muted,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                    );
+                  })
+                else
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: colors.secondaryText.withValues(alpha: .7),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// What kind of date it is, in a soft tile like those of the duties.
+class _Sign extends StatelessWidget {
+  const _Sign(this.type, {required this.hue});
+
+  final CalendarEntryType type;
+  final CalendarHue hue;
+
+  static IconData _iconOf(CalendarEntryType type) => switch (type) {
+    CalendarEntryType.firstDay => Icons.celebration_rounded,
+    CalendarEntryType.application => Icons.assignment_ind_rounded,
+    CalendarEntryType.recruitmentEnd => Icons.hourglass_bottom_rounded,
+    CalendarEntryType.eventDays => Icons.local_activity_rounded,
+    CalendarEntryType.recruitmentStart => Icons.campaign_rounded,
+    CalendarEntryType.device => Icons.event_rounded,
+    CalendarEntryType.jobDeadline => Icons.work_rounded,
+    CalendarEntryType.jobPosted => Icons.auto_awesome_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        gradient: colors.hueBand(hue),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Icon(_iconOf(type), size: 21, color: colors.hueText(hue)),
     );
   }
 }
