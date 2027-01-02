@@ -16,6 +16,7 @@ import 'package:duty_it/app/modules/start/controllers/calendar_guide.dart';
 import 'package:duty_it/app/services/assistant_service.dart';
 import 'package:duty_it/app/widgets/adaptive_layout.dart';
 import 'package:duty_it/app/widgets/bottom_bar_safe_area.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:duty_it/app/widgets/duo_layout.dart';
 import 'package:duty_it/app/widgets/line_icon.dart';
@@ -209,33 +210,35 @@ class MainView extends GetView<MainViewController> {
   /// to its own, between the way back and what can be added.
   Widget _bottomBar() => Padding(
     padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-    child: Obx(() {
-      final inDuty = controller.isInDutySpace;
-      return Row(
-        children: [
-          BarSlot(
-            isOpen: inDuty,
-            isLeading: true,
-            child: Padding(
-              padding: const EdgeInsets.only(right: MainTabBar.gap),
-              child: _backButton(),
+    child: DuitGlassGroup(
+      child: Obx(() {
+        final inDuty = controller.isInDutySpace;
+        return Row(
+          children: [
+            BarSlot(
+              isOpen: inDuty,
+              isLeading: true,
+              child: Padding(
+                padding: const EdgeInsets.only(right: MainTabBar.gap),
+                child: _backButton(),
+              ),
             ),
-          ),
-          Expanded(child: inDuty ? _dutyTabs() : _tabs(Axis.horizontal)),
-          BarSlot(
-            isOpen: inDuty,
-            child: Padding(
-              padding: const EdgeInsets.only(left: MainTabBar.gap),
-              child: DutyAddButton(visit: _assistantVisit),
+            Expanded(child: inDuty ? _dutyTabs() : _tabs(Axis.horizontal)),
+            BarSlot(
+              isOpen: inDuty,
+              child: Padding(
+                padding: const EdgeInsets.only(left: MainTabBar.gap),
+                child: DutyAddButton(visit: _assistantVisit),
+              ),
             ),
-          ),
-          BarSlot(
-            isOpen: !inDuty,
-            child: AssistantEntrySlot(visit: _assistantVisit),
-          ),
-        ],
-      );
-    }),
+            BarSlot(
+              isOpen: !inDuty,
+              child: AssistantEntrySlot(visit: _assistantVisit),
+            ),
+          ],
+        );
+      }),
+    ),
   );
 
   Widget _backButton() => DutyRoundButton(

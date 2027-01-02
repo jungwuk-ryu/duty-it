@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/main/views/main_view.dart';
 import 'package:duty_it/app/modules/main/widgets/main_tab_bar.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_platform.dart';
 import 'package:duty_it/app/services/home_widget/home_widget_service.dart';
+import 'package:duty_it/app/widgets/duit_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -136,6 +137,27 @@ void main() {
     expect(find.byKey(const ValueKey('/home')), findsOneWidget);
     expect(find.text('채용'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the pieces of the bar share one copy of the page', (
+    tester,
+  ) async {
+    await open(role: DutyRole.nurse);
+    await pumpDutyPage(tester, const MainView(), moves: true);
+    expect(
+      find.descendant(
+        of: find.byType(DuitGlassGroup),
+        matching: find.byType(DuitGlass),
+      ),
+      findsNWidgets(3),
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(MainTabBar),
+        matching: find.byType(DuitGlassGroup),
+      ),
+      findsOneWidget,
+    );
   });
 
   group('friends', () {
