@@ -24,6 +24,7 @@ import 'package:get/get.dart';
 
 import '../../../helpers/duty_rosters.dart';
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/shown_text.dart';
 
 class _Widgets extends HomeWidgetService {
   _Widgets()
@@ -436,7 +437,6 @@ void main() {
       expect(find.byType(DutyWidgetPreview), findsOneWidget);
     });
 
-    testWidgets('the offer shows the person\'s own weeks, then how to', (
     testWidgets('the size that was chosen stays while it is out of sight', (
       tester,
     ) async {
@@ -454,6 +454,7 @@ void main() {
       expect(shown(tester), HomeWidgetSize.large);
     });
 
+    testWidgets('the offer shows the person\'s own weeks, then how to', (
       tester,
     ) async {
       await open(tester);
@@ -470,7 +471,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('‘내 근무’ 위젯 추가하기'), findsOneWidget);
       // Tests run as on Android, where each size has a name of its own.
-      expect(find.text('‘듀잇’에서 ‘2주 근무표’ 위젯을 끌어다 놓아요.'), findsOneWidget);
+      expect(findText('‘듀잇’에서 ‘2주 근무표’ 끌어다 놓기'), findsOneWidget);
     });
 
     for (final (size, isDark, scale) in [
@@ -512,11 +513,11 @@ void main() {
         ).last;
     expect(
       last(TargetPlatform.iOS, HomeWidgetSize.small),
-      '‘듀잇’을 찾아 ‘내 근무’에서 작은 크기를 골라요.',
+      '‘듀잇’의 ‘내 근무’에서 작은 크기 고르기',
     );
     expect(
       last(TargetPlatform.android, HomeWidgetSize.large),
-      '‘듀잇’에서 ‘한 달 근무표’ 위젯을 끌어다 놓아요.',
+      '‘듀잇’에서 ‘한 달 근무표’ 끌어다 놓기',
     );
   });
 }

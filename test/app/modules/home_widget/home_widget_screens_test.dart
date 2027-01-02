@@ -3,6 +3,7 @@ import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/job_posting.dart';
 import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/modules/home_widget/views/home_widget_settings_view.dart';
+import 'package:duty_it/app/modules/home_widget/widgets/guide/home_scene.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_banner.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_offer_sheet.dart';
 import 'package:duty_it/app/modules/home_widget/widgets/home_widget_preview.dart';
@@ -124,6 +125,33 @@ void main() {
     expect(find.text('‘내 일정’ 위젯 추가하기'), findsNothing);
   });
 
+  testWidgets('plays the steps once, and each again when asked', (
+    tester,
+  ) async {
+    await pump(tester, const SizedBox());
+    HomeWidgetOfferSheet.show(schedule, showsGuide: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    double at() => tester.widget<HomeScene>(find.byType(HomeScene)).at;
+    expect(at(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(at(), 3);
+    // The widget that was put there is the person's own.
+    expect(find.text('무지개병원 병동 간호사 모집'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^2단계')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(at(), inExclusiveRange(1, 2));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('다시 보기'));
+    await tester.tap(find.text('다시 보기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(at(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a widget is not offered over a dialog, a sheet or typing', (
     tester,
   ) async {
@@ -157,13 +185,13 @@ void main() {
         );
     expect(
       steps(TargetPlatform.iOS, 'Version 17.5 (Build 21F79)')[1],
-      '왼쪽 위 + 버튼을 눌러요.',
+      '왼쪽 위 + 누르기',
     );
     expect(
       steps(TargetPlatform.iOS, 'Version 27.2 (Build 1)')[1],
-      '왼쪽 위 ‘편집’에서 ‘위젯 추가’를 눌러요.',
+      '왼쪽 위 ‘편집’에서 ‘위젯 추가’',
     );
-    expect(steps(TargetPlatform.android, '')[1], '‘위젯’을 눌러요.');
+    expect(steps(TargetPlatform.android, '')[1], '‘위젯’ 누르기');
   });
 
   testWidgets('the banner opens the offer or goes for good', (tester) async {
