@@ -38,7 +38,7 @@ import 'package:get/get.dart';
 
 /// The calendar of somebody without a roster: events, recruitments and jobs by
 /// the month, and what the chosen day has right under it, on one page. The
-/// paper it is decorated with lies under all of that.
+/// paper it is decorated with goes as far as the month does.
 class CalendarView extends StatefulWidget {
   const CalendarView({super.key});
 
@@ -194,6 +194,9 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
               const DutyInvitation(),
               const SizedBox(height: 4),
               _calendarOf(width, isBeside: false),
+              const SizedBox(height: 4),
+              _AtRest(child: _day),
+              if (decorating != null) DDayCard(onDay: _show),
               _AtRest(child: Column(children: _rest)),
             ],
           ),
@@ -241,7 +244,6 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
     padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
   );
 
-  /// The month, and on a phone the day as well.
   Widget _calendarOf(double width, {required bool isBeside}) => CalendarPaper(
     key: calendarKey,
     child: Column(
@@ -276,19 +278,7 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
           // month is decorated with.
           isWatched: isBeside,
         ),
-        PaperInset(
-          child: _AtRest(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const CalendarFilterBar(),
-                if (!isBeside) ...[const SizedBox(height: 4), _day],
-              ],
-            ),
-          ),
-        ),
-        if (!isBeside && decorating != null)
-          PaperInset(child: DDayCard(onDay: _show)),
+        const PaperInset(child: _AtRest(child: CalendarFilterBar())),
         const PaperInset(child: _CleanView()),
       ],
     ),

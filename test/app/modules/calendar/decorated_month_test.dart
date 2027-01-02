@@ -194,23 +194,27 @@ void main() {
   });
 
   group('a paper', () {
-    testWidgets('lies under the month and under what its day has', (
+    testWidgets('lies under the month, and not under what its day has', (
       tester,
     ) async {
       await open(tester, paper: PlainPaper.night);
       final month = paletteAt(tester, header(10));
       final agenda = paletteAt(tester, find.text('일정 없음'));
       expect(month.text, isNot(AppPalette.light.text));
-      expect(agenda.text, month.text);
+      expect(agenda.text, AppPalette.light.text);
       final paper = tester.getRect(find.byType(PaperFill));
       expect(paper.width, 390 - 2 * CalendarPaper.side);
       expect(
         paper.bottom,
-        greaterThan(tester.getRect(find.byType(CalendarAgenda)).bottom),
+        greaterThan(tester.getRect(find.byType(CalendarFilterBar)).bottom),
+      );
+      expect(
+        paper.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(CalendarAgenda)).top),
       );
     });
 
-    testWidgets('of a scene has its ground whole under everything', (
+    testWidgets('of a scene has its ground whole under the month', (
       tester,
     ) async {
       final duty = await open(tester, isBare: true);
@@ -218,8 +222,8 @@ void main() {
       duty.decorBook.setPaper(PixelScene.snow);
       await tester.pumpAndSettle();
       final scene = tester.getRect(find.byType(PixelSceneView));
-      final agenda = tester.getRect(find.byType(CalendarAgenda));
-      expect(scene.bottom - agenda.bottom, greaterThan(90));
+      final filters = tester.getRect(find.byType(CalendarFilterBar));
+      expect(scene.bottom - filters.bottom, greaterThan(90));
       // The weeks are no lower for it.
       expect(tester.getSize(week(20)).height, before);
       expect(
@@ -334,7 +338,7 @@ void main() {
       final tools = tester.getRect(find.byType(DecorTray));
       final paper = tester.getRect(find.byType(PixelSceneView));
       // All of it: its foot is on the page.
-      expect(paper.bottom, inInclusiveRange(tools.top - 40, tools.top));
+      expect(paper.bottom, lessThanOrEqualTo(tools.top));
       expect(
         paper.bottom - tester.getRect(week(27)).bottom,
         greaterThanOrEqualTo(120),
