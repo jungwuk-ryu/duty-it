@@ -226,7 +226,7 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
           together: together,
         ),
       if (isWaited) const SizedBox(height: 10),
-      if (book.friends.length > 1 || book.groups.isNotEmpty || ward != null)
+      if (book.friends.isNotEmpty || book.groups.isNotEmpty || ward != null)
         _Scopes(
           book: book,
           ward: ward,
@@ -399,6 +399,8 @@ class _Scopes extends StatelessWidget {
         await WardCreateSheet.show(context);
       case NewGroup.code:
         await WardJoinSheet.show(context);
+      case NewGroup.friends when book.friends.isEmpty:
+        await AddFriendSheet.show(context, way: AddFriendWay.gather);
       case NewGroup.friends:
         final id = await GroupSheet.show(context);
         if (id != null) onPick(FriendScope.group(id));

@@ -545,7 +545,7 @@ void main() {
       await pumpWard(tester, space, opensWard: false);
       await _tap(tester, find.text('그룹'));
       expect(find.text('새 그룹'), findsOneWidget);
-      await _tap(tester, find.text('초대 코드로 들어가기'));
+      await _tap(tester, find.text('병동 초대 코드 넣기'));
       expect(find.text('병동에서 받은 여섯 글자를 넣어요'), findsOneWidget);
       await closeFriends(tester);
     });

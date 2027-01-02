@@ -125,7 +125,7 @@ class _GroupSheetState extends State<GroupSheet> {
     final count = _picked.length;
     return ConditionSheet(
       title: group == null ? '친구 그룹 만들기' : '그룹 고치기',
-      note: '이름은 나만 봐요. 한 친구를 여러 그룹에 넣을 수 있어요',
+      note: '그룹은 나만 봐요',
       isBusy: _isBusy,
       canApply: isNamed && count > 0,
       applyLabel: !isNamed
@@ -167,7 +167,7 @@ class _GroupSheetState extends State<GroupSheet> {
             label: '그룹 이름',
             controller: _name,
             maxLength: FriendGroup.maxNameLength,
-            hint: '예: 스터디, 여행',
+            hint: '예: 동기, 전 병원',
           ),
         ),
         if (isMany) ...[
