@@ -2043,7 +2043,7 @@ class _WidgetCountdownState extends State<WidgetCountdown> {
     String two(int value) => value.toString().padLeft(2, '0');
     final spoken = ended
         ? (widget.endedText ?? '끝났어요')
-        : '${days > 0 ? '$days일 ' : ''}$hours시간 $minutes분 남았어요';
+        : '${days > 0 ? '$days일 ' : ''}$hours시간 $minutes분 남음';
     final unit = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w600,

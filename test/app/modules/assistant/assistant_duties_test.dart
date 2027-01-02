@@ -166,13 +166,13 @@ void main() {
     tester,
   ) async {
     await open(tester, _Server(null));
-    expect(findTextContaining('근무표를 세고'), findsNothing);
-    expect(findText('채용과 행사, 공부를 물어봐요'), findsOneWidget);
+    expect(findTextContaining('근무표 세기'), findsNothing);
+    expect(findText('채용 · 행사 · 공부'), findsOneWidget);
 
     duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
     await moments(tester);
-    expect(findTextContaining('근무표를 세고'), findsOneWidget);
-    expect(findText('근무표와 행사, 공부를 물어봐요'), findsOneWidget);
+    expect(findTextContaining('근무표 세기'), findsOneWidget);
+    expect(findText('근무표 · 행사 · 공부'), findsOneWidget);
     expect(find.text(ChatComposer.dutyHints.first), findsOneWidget);
     await close(tester);
   });
@@ -183,8 +183,8 @@ void main() {
     await open(tester, _Server(null, dutyAccess: null));
     duty.store.saveSettings(const DutySpaceSettings(role: DutyRole.nurse));
     await moments(tester);
-    expect(findTextContaining('근무표를 세고'), findsNothing);
-    expect(findText('채용과 행사, 공부를 물어봐요'), findsOneWidget);
+    expect(findTextContaining('근무표 세기'), findsNothing);
+    expect(findText('채용 · 행사 · 공부'), findsOneWidget);
     await close(tester);
   });
 

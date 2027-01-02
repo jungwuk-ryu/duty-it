@@ -144,7 +144,7 @@ void main() {
     expect(findText('무엇을 도와드릴까요?'), findsOneWidget);
     expect(findText('신규 간호사 공고'), findsOneWidget);
     expect(findText('수액 계산기'), findsOneWidget);
-    expect(findText('오늘 20번 물어볼 수 있어요'), findsOneWidget);
+    expect(findText('오늘 질문 20번'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(ChatHeader), matching: find.text('콩이')),
       findsOneWidget,
@@ -169,16 +169,16 @@ void main() {
       );
     }
 
-    await shows(1, '채용과 행사, 공부를 물어봐요');
-    await shows(24, '채용과 행사, 공부를 물어봐요');
-    await shows(25, '오늘 5번 남았어요');
-    await shows(29, '오늘 1번 남았어요');
-    await shows(30, '오늘 질문을 모두 썼어요');
+    await shows(1, '채용 · 행사 · 공부');
+    await shows(24, '채용 · 행사 · 공부');
+    await shows(25, '오늘 5번 남음');
+    await shows(29, '오늘 1번 남음');
+    await shows(30, '오늘 질문 모두 사용');
   });
 
   testWidgets('below the field stands what to keep in mind', (tester) async {
     await open(tester);
-    final note = findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요');
+    final note = findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침 우선');
     expect(
       tester.getRect(note).top,
       greaterThanOrEqualTo(tester.getRect(find.byType(ChatComposer)).bottom),
@@ -206,7 +206,7 @@ void main() {
       },
     );
     double coverBehindNote() {
-      final note = tester.getRect(findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침이 먼저예요'));
+      final note = tester.getRect(findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침 우선'));
       final box = tester.getRect(fade);
       final gradient =
           (tester.widget<DecoratedBox>(fade).decoration as BoxDecoration)
@@ -274,7 +274,7 @@ void main() {
       );
       await open(tester);
 
-      expect(findText('오늘 질문을 모두 썼어요'), findsOneWidget);
+      expect(findText('오늘 질문 모두 사용'), findsOneWidget);
       expect(findText('자정에 다시 물어볼 수 있어요'), findsWidgets);
       // It still sends: the server knows best when the day turns.
       await tester.enterText(find.byType(TextField), '공고 알려줘');
@@ -390,7 +390,7 @@ void main() {
     final time = tester.getRect(find.byType(TimeDivider));
     expect(time.top, greaterThanOrEqualTo(header.bottom + 24));
     // Its time marks the start; nothing else sits under the header.
-    expect(findText('여기서부터 대화가 이어져요'), findsNothing);
+    expect(findText('여기서부터 이어지는 대화'), findsNothing);
   });
 
   testWidgets('the way down shows once a row of the answer is out of sight', (
@@ -576,7 +576,7 @@ void main() {
 
     expect(findText('질문 2'), findsOneWidget);
     expect(findText('무엇을 도와드릴까요?'), findsNothing);
-    expect(findText('여기서부터 대화가 이어져요'), findsOneWidget);
+    expect(findText('여기서부터 이어지는 대화'), findsOneWidget);
   });
 
   testWidgets('a history that did not load can load again, and asking still '

@@ -213,7 +213,7 @@ void main() {
     server.reads.add(_page([]));
     await open(tester);
 
-    expect(findText('아직 기억한 게 없어요'), findsOneWidget);
+    expect(findText('아직 기억한 것 없음'), findsOneWidget);
     expect(findText('기억 모두 지우기'), findsNothing);
   });
 
@@ -234,7 +234,7 @@ void main() {
           ),
         )
         .width;
-    expect(cardOf('아직 기억한 게 없어요'), cardOf('기억 사용'));
+    expect(cardOf('아직 기억한 것 없음'), cardOf('기억 사용'));
   });
 
   testWidgets('memories that did not load can load again', (tester) async {
@@ -270,7 +270,7 @@ void main() {
       findTextContaining('서울 송파구에 살아요', findRichText: true),
       findsOneWidget,
     );
-    expect(findText('아직 기억한 게 없어요'), findsNothing);
+    expect(findText('아직 기억한 것 없음'), findsNothing);
     await wait(tester, 30);
     expect(server.removed, isEmpty);
   });
@@ -324,7 +324,7 @@ void main() {
     await wait(tester);
 
     expect(server.cleared, 1);
-    expect(findText('아직 기억한 게 없어요'), findsOneWidget);
+    expect(findText('아직 기억한 것 없음'), findsOneWidget);
   });
 
   testWidgets('the button that takes them all away grows with larger text', (
@@ -382,14 +382,14 @@ void main() {
         ..dutyAccess = true
         ..reads.add(_page([]));
       await open(tester);
-      expect(findTextContaining('친구 근무와 일지, 급여는 보내지 않아요'), findsOneWidget);
+      expect(findTextContaining('친구 근무 · 일지 · 급여는 제외'), findsOneWidget);
 
       server.accessResult = RequestFail(null);
       await tester.tap(title);
       await wait(tester, 3);
       expect(server.accesses, [false]);
       expect(findTextContaining('바꾸지 못했어요'), findsOneWidget);
-      expect(findTextContaining('친구 근무와 일지, 급여는 보내지 않아요'), findsOneWidget);
+      expect(findTextContaining('친구 근무 · 일지 · 급여는 제외'), findsOneWidget);
 
       server.accessResult = RequestSuccess(true);
       await tester.tap(title);
@@ -494,7 +494,7 @@ void main() {
     await wait(tester, 4);
 
     expect(server.toggles, [false]);
-    expect(findTextContaining('지금은 기억을 답에 쓰지 않아요'), findsOneWidget);
+    expect(findTextContaining('기억 꺼짐. 다시 켜면 아래 기억'), findsOneWidget);
   });
 
   testWidgets('with memories off and none kept, the note says so', (
@@ -507,7 +507,7 @@ void main() {
     );
     await open(tester);
 
-    expect(findTextContaining('지금은 새로 기억하지 않아요'), findsOneWidget);
+    expect(findTextContaining('기억 꺼짐. 다시 켜면 대화에서'), findsOneWidget);
     expect(findTextContaining('아래 기억을'), findsNothing);
   });
 }

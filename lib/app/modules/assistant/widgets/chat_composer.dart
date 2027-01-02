@@ -190,7 +190,7 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   String get _placeholder {
-    if (widget.working) return '답을 쓰는 중이에요';
+    if (widget.working) return '답 쓰는 중';
     if (widget.hints.isEmpty) return widget.placeholder;
     return widget.hints[_hint % widget.hints.length];
   }

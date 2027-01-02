@@ -159,7 +159,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(inCard(findText('오늘 질문을 모두 썼어요')), findsOneWidget);
+    expect(inCard(findText('오늘 질문 모두 사용')), findsOneWidget);
     expect(inCard(find.text('30 / 30 · 자정에 다시 채워져요')), findsOneWidget);
     expect(
       inCard(
@@ -249,7 +249,7 @@ void main() {
     expect(findText('결제는 됐어요'), findsOneWidget);
     Navigator.of(tester.element(find.byType(PlusSheet))).pop();
     await rest(tester);
-    expect(inCard(findText('오늘 질문을 모두 썼어요')), findsOneWidget);
+    expect(inCard(findText('오늘 질문 모두 사용')), findsOneWidget);
     expect(findTextContaining('플러스'), findsNothing);
     expect(find.text('북마크 보기'), findsOneWidget);
     await close(tester);
@@ -271,7 +271,7 @@ void main() {
     // Many were asked on another phone since this one last heard, and it
     // does not hear of them now.
     await open(tester, known: 12, isSilent: true);
-    expect(inCard(findText('오늘 질문을 모두 썼어요')), findsOneWidget);
+    expect(inCard(findText('오늘 질문 모두 사용')), findsOneWidget);
     await close(tester);
   });
 
@@ -281,7 +281,7 @@ void main() {
     unawaited(assistant().refreshStatus(force: true));
     await rest(tester);
     expect(inCard(findText('다시 물어볼 수 있어요')), findsOneWidget);
-    expect(inCard(find.text('0 / 30 · 오늘 30번 남았어요')), findsOneWidget);
+    expect(inCard(find.text('0 / 30 · 오늘 30번 남음')), findsOneWidget);
     expect(findTextContaining('플러스'), findsNothing);
     await tester.tap(find.text('다시 물어보기'));
     await rest(tester);
