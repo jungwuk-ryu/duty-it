@@ -61,7 +61,7 @@ abstract final class VolunteerConditionWords {
       switch (eligibility) {
         VolunteerEligibility.nursingStudent => '면허가 없어도 할 수 있는 봉사',
         VolunteerEligibility.nurse => '학생만 받는 봉사 제외',
-        VolunteerEligibility.all => '모두',
+        VolunteerEligibility.all => '면허가 필요한 봉사도 포함',
       };
 
   /// What follows [who].

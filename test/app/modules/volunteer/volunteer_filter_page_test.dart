@@ -99,6 +99,8 @@ void main() {
     expect(findText('봉사 보기'), findsOneWidget);
     expect(canReset(tester), isFalse);
     expect(server.calls, isEmpty);
+    // Under the choice of everybody, what that adds to the others.
+    expect(findText('면허가 필요한 봉사도 포함'), findsOneWidget);
   });
 
   testWidgets('what is picked makes a sentence and a number', (tester) async {
