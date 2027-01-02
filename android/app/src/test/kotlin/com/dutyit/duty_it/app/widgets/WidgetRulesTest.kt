@@ -203,11 +203,11 @@ class WidgetRulesTest {
 
         // The last date passes while the app stays closed.
         assertEquals(
-            ScheduleFace.Lead.Notice("지난 일정만 남았어요", "다가오는 행사에서 많이 본 것을 골라 봤어요"),
+            ScheduleFace.Lead.Notice("다가오는 일정 없음", "다가오는 행사에서 많이 본 것"),
             face(schedule(closesThursday), "2026-12-18T10:00", week(now)).lead,
         )
         assertEquals(
-            ScheduleFace.Lead.Notice("북마크한 일정이 여기에 보여요", "행사와 공고의 날짜를 세어 드려요"),
+            ScheduleFace.Lead.Notice("북마크한 일정 없음", "행사와 공고의 날짜"),
             face(schedule()).lead,
         )
     }
@@ -287,7 +287,7 @@ class WidgetRulesTest {
         assertEquals(listOf("채용 마감", "채용 마감 · 12.19 토"), shown.rows.map { it.caption })
         assertEquals("dutyit://jobs?region=SEOUL&facility=HOSPITAL&sort=closing", shown.link)
         assertEquals(
-            PostingsFace.Lead.Notice("이 조건에 열린 공고가 없어요", "위젯을 길게 눌러 지역을 바꿔 보세요"),
+            PostingsFace.Lead.Notice("이 조건에 열린 공고 없음", "위젯을 길게 눌러 지역을 바꿔 보세요"),
             face(result(emptyList())).lead,
         )
     }

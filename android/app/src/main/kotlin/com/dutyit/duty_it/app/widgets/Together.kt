@@ -54,7 +54,7 @@ internal data class TogetherFace(
 ) {
     companion object {
         /** Nothing has come from the app yet. */
-        val unopened = TogetherFace("앱을 한 번 열면 보여요", "같이 쉬는 날을 찾아 드려요")
+        val unopened = TogetherFace("앱을 한 번 열면 표시", "같이 쉬는 날")
     }
 }
 

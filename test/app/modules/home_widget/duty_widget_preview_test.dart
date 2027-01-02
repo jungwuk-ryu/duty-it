@@ -120,7 +120,7 @@ void main() {
       expect(find.text('내 근무'), findsOneWidget);
       expect(find.text('근무표를 넣어 주세요'), findsOneWidget);
       await pump(tester, HomeWidgetSize.large, ids: '');
-      expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+      expect(find.text('12월 근무표 없음'), findsOneWidget);
       expect(find.text('근무표 넣기'), findsOneWidget);
     });
 
@@ -288,7 +288,7 @@ void main() {
         expect(find.text('근무표를 넣어 주세요'), findsOneWidget);
         expect(paper(tester)!.look.scene, PixelScene.sea);
         await pump(tester, HomeWidgetSize.large, ids: '', decor: decor);
-        expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+        expect(find.text('12월 근무표 없음'), findsOneWidget);
         expect(paper(tester)!.look.scene, PixelScene.sea);
         expect(tester.takeException(), isNull);
       });
@@ -296,7 +296,7 @@ void main() {
 
     testWidgets('has nothing under a month without a roster', (tester) async {
       await pump(tester, HomeWidgetSize.large, ids: '', under: entries);
-      expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+      expect(find.text('12월 근무표 없음'), findsOneWidget);
       expect(find.byType(DutyNameBand), findsNothing);
     });
 

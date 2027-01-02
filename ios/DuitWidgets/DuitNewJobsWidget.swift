@@ -47,7 +47,7 @@ struct DuitRegionQuery: EntityQuery {
 
 struct DuitNewJobsIntent: WidgetConfigurationIntent {
   static let title: LocalizedStringResource = "새 공고"
-  static let description = IntentDescription("어떤 공고를 셀지 골라요.")
+  static let description = IntentDescription("공고 조건 선택")
   static let isDiscoverable = false
 
   @Parameter(title: "지역")
@@ -134,10 +134,10 @@ struct DuitNewJobsProvider: AppIntentTimelineProvider {
     let now = Date()
     switch store.content(.settings) {
     case .sealed:
-      return notice("잠금을 풀면 새 공고가 보여요", "", nil, at: now, retryAfter: 15 * 60)
+      return notice("잠금을 풀면 새 공고 표시", "", nil, at: now, retryAfter: 15 * 60)
     case .missing:
       return notice(
-        "앱을 한 번 열면 새 공고가 보여요", "지역과 기관 유형에 맞춰 세어 드려요", nil, at: now,
+        "앱을 한 번 열면 새 공고 표시", "지역과 기관 유형에 맞춘 공고", nil, at: now,
         retryAfter: 12 * 3600)
     case .found: break
     }
@@ -295,7 +295,7 @@ struct DuitNewJobsWidget: Widget {
       DuitNewJobsView(entry: $0)
     }
     .configurationDisplayName("새 공고")
-    .description("채용 목록을 마지막으로 본 뒤 올라온 공고를 세어요.")
+    .description("마지막으로 본 뒤 올라온 공고 수")
     .supportedFamilies([.systemSmall, .systemMedium])
     .contentMarginsDisabled()
     .duitKeptOnHomeScreen([.systemSmall, .systemMedium])

@@ -166,7 +166,7 @@ void main() {
       {
         'from': '2026-12-28T00:00',
         'title': '근무표를 넣어 주세요',
-        'detail': '다음 근무가 여기 보여요',
+        'detail': '다음 근무',
         'isEmpty': true,
       },
     ]);

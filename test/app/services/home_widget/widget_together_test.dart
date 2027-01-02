@@ -117,7 +117,7 @@ void main() {
     expect(together('', {'김서연': 'O'}).title, '근무표를 넣어 주세요');
     // Mine ends today.
     expect(together('O', {'김서연': 'D'}).title, '근무표를 넣어 주세요');
-    expect(together('D D', {'김서연': 'O O'}).title, '아직 같이 쉬는 날이 없어요');
+    expect(together('D D', {'김서연': 'O O'}).title, '아직 같이 쉬는 날 없음');
     expect(WidgetTogether.nobody.toJson().containsKey('colors'), isFalse);
     expect(together('D D', {'김서연': 'O O'}).toJson()['colors'], hasLength(4));
   });

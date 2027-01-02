@@ -78,7 +78,7 @@ internal data class DutyCard(
     companion object {
         /** Nothing has come from the app yet. */
         val unopened = DutyCard(
-            from = 0, title = "앱을 한 번 열면 보여요", detail = "근무표를 이어서 보여드려요",
+            from = 0, title = "앱을 한 번 열면 표시", detail = "내 근무",
             label = "", to = null, isEmpty = false,
         )
 
@@ -123,7 +123,7 @@ internal data class NextDuty(
 
     /** What there is time left until. */
     private enum class Goal(val label: String, val soon: String) {
-        END("퇴근까지", "끝나요"), LEAVE("출발까지", "나설 시간이에요"), START("시작까지", "시작해요")
+        END("퇴근까지", "퇴근"), LEAVE("출발까지", "출발"), START("시작까지", "시작")
     }
 
     companion object {
@@ -271,7 +271,7 @@ internal class DutyFile(
             shift != null -> NextDuty.of(shift, card, now, isTimely)
             // What the app says last is a sentence that stays right.
             card.isEmpty || card == cards.last() -> NextDuty.of(card)
-            else -> NextDuty(title = "다음 근무 미정", text = "근무표가 나왔으면 눌러서 넣어요", link = ADD_LINK)
+            else -> NextDuty(title = "다음 근무 미정", text = "근무표가 나왔으면 눌러서 넣기", link = ADD_LINK)
         }
     }
 

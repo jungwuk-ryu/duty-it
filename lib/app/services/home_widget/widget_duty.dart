@@ -202,7 +202,7 @@ abstract final class WidgetDuty {
     WidgetDutyCard? last;
     for (final time in times) {
       final card = isCut && time == end
-          ? _notice('듀잇을 한 번 열어 주세요', '근무를 이어서 보여드려요')
+          ? _notice('듀잇을 한 번 열어 주세요', '앱을 열면 근무 표시')
           : cardAt(time, roster, timing: timing);
       if (card == last) continue;
       last = card;
@@ -247,8 +247,8 @@ abstract final class WidgetDuty {
     final state = DutyNow.at(now, roster, timing: timing);
     if (state.countdownTo == null && state.type == null) {
       return roster.firstDay == null
-          ? _notice('근무표를 넣어 주세요', '다음 근무가 여기 보여요', isEmpty: true)
-          : _notice('다음 근무표를 기다려요', '나왔으면 눌러서 넣어요', isEmpty: true);
+          ? _notice('근무표를 넣어 주세요', '다음 근무', isEmpty: true)
+          : _notice('다음 근무표 대기 중', '나왔으면 눌러서 넣기', isEmpty: true);
     }
     return (
       title: state.title,
@@ -347,7 +347,7 @@ abstract final class WidgetDuty {
     if (shift == null) {
       return (
         title: card.isEmpty ? card.title : '다음 근무 미정',
-        text: card.isEmpty ? card.detail : '근무표가 나왔으면 눌러서 넣어요',
+        text: card.isEmpty ? card.detail : '근무표가 나왔으면 눌러서 넣기',
         label: '',
         to: null,
         type: null,
@@ -360,9 +360,9 @@ abstract final class WidgetDuty {
       _ => null,
     };
     final (to, label, soon) = switch (leaving) {
-      _ when isOn => (shift.end, '퇴근까지', '끝나요'),
-      final leaving? => (leaving, '출발까지', '나설 시간이에요'),
-      null => (shift.start, '시작까지', '시작해요'),
+      _ when isOn => (shift.end, '퇴근까지', '퇴근'),
+      final leaving? => (leaving, '출발까지', '출발'),
+      null => (shift.start, '시작까지', '시작'),
     };
     final left = to.difference(now);
     final isFar = !isOn && left > const Duration(days: 1);

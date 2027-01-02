@@ -196,14 +196,14 @@ void main() {
 
   testWidgets('the banner opens the offer or goes for good', (tester) async {
     await pump(tester, const HomeWidgetBanner());
-    expect(find.text('북마크한 일정을 홈 화면에서 보세요'), findsNothing);
+    expect(find.text('북마크한 일정을 홈 화면에서'), findsNothing);
     widgets.showsBanner.value = true;
     await tester.pump();
-    expect(find.text('북마크한 일정을 홈 화면에서 보세요'), findsOneWidget);
+    expect(find.text('북마크한 일정을 홈 화면에서'), findsOneWidget);
     await tester.tap(find.byTooltip('닫기'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(widgets.dismissed, 1);
-    expect(find.text('북마크한 일정을 홈 화면에서 보세요'), findsNothing);
+    expect(find.text('북마크한 일정을 홈 화면에서'), findsNothing);
   });
 
   testWidgets('the preview follows the phone, not the app\'s theme', (
@@ -229,6 +229,8 @@ void main() {
     await pump(tester, const HomeWidgetSettingsView());
     expect(find.text('무지개병원 병동 간호사 모집'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('이름 가리기'), 200);
+    await tester.ensureVisible(find.text('이름 가리기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('이름 가리기'));
     await tester.pumpAndSettle();
     expect(widgets.hidesNames.value, isTrue);

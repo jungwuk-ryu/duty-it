@@ -394,7 +394,7 @@ private struct DuitDutyMonthView: View {
 
   private func empty(_ month: DuitDutyMonth) -> some View {
     VStack(spacing: 10) {
-      Text("\(month.title) 근무표가 아직 없어요").font(.system(size: 15, weight: .bold))
+      Text("\(month.title) 근무표 없음").font(.system(size: 15, weight: .bold))
         .foregroundStyle(ink.text)
       Link(destination: DuitDutyFile.link(to: month.first, adds: true).from(Self.source)) {
         Text("근무표 넣기").font(.system(size: 14, weight: .bold))
@@ -599,7 +599,7 @@ struct DuitDutyWidget: Widget {
       DuitDutyView(entry: $0)
     }
     .configurationDisplayName("내 근무")
-    .description("다음 근무까지 남은 시간과 근무표를 앱을 열지 않고 봐요.")
+    .description("다음 근무까지 남은 시간과 근무표")
     .supportedFamilies(families)
     .contentMarginsDisabled()
   }

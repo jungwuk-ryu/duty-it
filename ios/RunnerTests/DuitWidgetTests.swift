@@ -708,16 +708,16 @@ final class DuitWidgetTests: XCTestCase {
 
     let past = face(file([], past: true))
     XCTAssertEqual(
-      past.lead, .notice(title: "지난 일정만 남았어요", text: "이번 주 행사에서 많이 본 것을 골라 봤어요"))
+      past.lead, .notice(title: "다가오는 일정 없음", text: "이번 주 행사에서 많이 본 것"))
     // The last date passes while the app stays closed.
     XCTAssertEqual(face(file([closesThursday]), "2026-12-18T10:00").lead, {
-      .notice(title: "지난 일정만 남았어요", text: "다가오는 행사에서 많이 본 것을 골라 봤어요")
+      .notice(title: "다가오는 일정 없음", text: "다가오는 행사에서 많이 본 것")
     }())
 
     let offline = DuitScheduleFace.of(
       file([]), events: nil, hidesNames: false, now: at(now))
     XCTAssertEqual(
-      offline.lead, .notice(title: "북마크한 일정이 여기에 보여요", text: "행사와 공고의 날짜를 세어 드려요"))
+      offline.lead, .notice(title: "북마크한 일정 없음", text: "행사와 공고의 날짜"))
   }
 
   // MARK: New postings
@@ -791,7 +791,7 @@ final class DuitWidgetTests: XCTestCase {
 
     XCTAssertEqual(
       face(result([])).lead,
-      .notice(title: "이 조건에 열린 공고가 없어요", text: "위젯을 길게 눌러 지역을 바꿔 보세요"))
+      .notice(title: "이 조건에 열린 공고 없음", text: "위젯을 길게 눌러 지역을 바꿔 보세요"))
   }
 
   func testHiddenNamesLeaveThePlaceAndKind() {

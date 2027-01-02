@@ -125,10 +125,10 @@ struct DuitDutyCard: Hashable, Sendable {
   }
 
   /// Nothing has come from the app yet.
-  static let unopened = DuitDutyCard(title: "앱을 한 번 열면 보여요", detail: "근무표를 이어서 보여드려요")
+  static let unopened = DuitDutyCard(title: "앱을 한 번 열면 표시", detail: "내 근무")
 
   /// The phone has not been unlocked since it started.
-  static let sealed = DuitDutyCard(title: "잠금을 풀면 보여요", detail: "내 근무")
+  static let sealed = DuitDutyCard(title: "잠금을 풀면 표시", detail: "내 근무")
 }
 
 /// One day in a grid.

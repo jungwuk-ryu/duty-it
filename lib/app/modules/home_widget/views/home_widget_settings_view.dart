@@ -45,9 +45,8 @@ class HomeWidgetSettingsView extends StatelessWidget {
           _WidgetCard(
             offer: const HomeWidgetOffer(HomeWidgetKind.together),
             description: [
-              '친구와 다음에 언제 같이 쉬는지 보여요.',
-              if (defaultTargetPlatform == TargetPlatform.iOS)
-                '잠금 화면에도 놓을 수 있어요.',
+              '친구와 다음에 같이 쉬는 날',
+              if (defaultTargetPlatform == TargetPlatform.iOS) '잠금 화면 지원',
             ].join(' '),
             service: service,
           ),
@@ -55,7 +54,7 @@ class HomeWidgetSettingsView extends StatelessWidget {
         ],
         _WidgetCard(
           offer: const HomeWidgetOffer(HomeWidgetKind.schedule),
-          description: '북마크한 행사와 공고가 며칠 남았는지 보여요.',
+          description: '북마크한 행사와 공고의 남은 날',
           service: service,
         ),
         const SizedBox(height: 20),
@@ -65,7 +64,7 @@ class HomeWidgetSettingsView extends StatelessWidget {
             regions: regions ?? const {},
             facilities: const {HomeWidgetService.defaultFacility},
           ),
-          description: '채용 목록을 마지막으로 본 뒤 올라온 공고를 세어요.',
+          description: '마지막으로 본 뒤 올라온 공고 수',
           service: service,
         ),
         const SizedBox(height: 32),
@@ -78,7 +77,7 @@ class HomeWidgetSettingsView extends StatelessWidget {
                 title: '이름 가리기',
                 subtitle:
                     '병원과 행사${service.hasDuties ? ', 일정' : ''}'
-                    '${service.hasFriends ? ', 친구' : ''} 이름을 빼고 날짜만 보여요',
+                    '${service.hasFriends ? ', 친구' : ''} 이름 빼고 날짜만',
                 checked: service.hidesNames.value,
                 onToggle: () =>
                     service.setHidesNames(!service.hidesNames.value),
@@ -189,7 +188,7 @@ class _DutyWidgetCardState extends State<_DutyWidgetCard>
                 _PaperSwitch(widget.service),
               ],
             ),
-      description: '병가처럼 이유가 드러나는 휴가는 ‘휴’로만 보여요.',
+      description: '병가처럼 이유가 드러나는 휴가는 ‘휴’로 표시',
       service: widget.service,
     );
   }

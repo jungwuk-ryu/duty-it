@@ -86,14 +86,14 @@ class _PinnedDutyCardState extends State<PinnedDutyCard> {
               SettingsToggleTile(
                 icon: Icons.push_pin_outlined,
                 title: '알림창에 근무 고정하기',
-                subtitle: '다음 근무가 하루 내내 알림창에 보여요',
+                subtitle: '다음 근무를 하루 내내 표시',
                 checked: isOn,
                 onToggle: _toggle,
               ),
               if (isOn && _isBlocked)
                 WarningCard(
                   title: '듀잇 알림이 꺼져 있어요',
-                  note: '켜면 알림창에 바로 보여요',
+                  note: '켜야 알림창에 표시',
                   action: '설정 열기',
                   onAction: _service.platform.openNoticeSettings,
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),

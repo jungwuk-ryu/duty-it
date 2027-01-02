@@ -272,7 +272,7 @@ struct DuitDutyWeekWidget: Widget {
       DuitDutyWeekView(entry: $0)
     }
     .configurationDisplayName("이번 주")
-    .description("오늘부터 7일의 근무와 쉬는 날까지 며칠 남았는지 봐요.")
+    .description("오늘부터 7일의 근무와 다음 쉬는 날")
     .supportedFamilies([.accessoryRectangular, .accessoryCircular])
     .contentMarginsDisabled()
   }

@@ -299,7 +299,7 @@ internal class DutyViews(
                 sheet, isMonth = true, isOpen = month.isEmpty,
             )
             setViewVisibility(R.id.empty, visible(month.isEmpty))
-            setTextViewText(R.id.empty_title, "${month.title} 근무표가 아직 없어요")
+            setTextViewText(R.id.empty_title, "${month.title} 근무표 없음")
             opens(R.id.add, DutyFile.link(month.first, adds = true), LARGE)
             opens(android.R.id.background, DutyFile.LINK, LARGE)
         }

@@ -94,21 +94,15 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
 
   List<Widget> _introduction() {
     final (title, message) = switch (_offer.kind) {
-      HomeWidgetKind.duty => (
-        '이 근무표, 홈 화면에서도 볼까요?',
-        '앱을 열지 않아도 다음 근무와 쉬는 날이 보여요.',
-      ),
+      HomeWidgetKind.duty => ('이 근무표, 홈 화면에서도 볼까요?', '다음 근무와 쉬는 날을 홈 화면에서'),
       HomeWidgetKind.together => (
         '같이 쉬는 날, 홈 화면에서도 볼까요?',
-        '앱을 열지 않아도 친구와 다음에 언제 같이 쉬는지 보여요.',
+        '친구와 같이 쉬는 날을 홈 화면에서',
       ),
-      HomeWidgetKind.schedule => (
-        '이 마감, 홈 화면에서도 볼까요?',
-        '앱을 열지 않아도 며칠 남았는지 보여요.',
-      ),
+      HomeWidgetKind.schedule => ('이 마감, 홈 화면에서도 볼까요?', '마감까지 남은 날 표시'),
       HomeWidgetKind.newJobs => (
         '새 공고, 홈 화면에서도 볼까요?',
-        '${WidgetText.conditions(_offer.regions, _offer.facilities)}의 새 공고가 몇 건인지 세어 드려요.',
+        '${WidgetText.conditions(_offer.regions, _offer.facilities)}의 새 공고 수',
       ),
     };
     return [
@@ -127,7 +121,7 @@ class _HomeWidgetOfferSheetState extends State<HomeWidgetOfferSheet> {
           foregroundColor: context.colors.muted,
         ),
         child: const Text(
-          '나중에 할게요',
+          '나중에',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),

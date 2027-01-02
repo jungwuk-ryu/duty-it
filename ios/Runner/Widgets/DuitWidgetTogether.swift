@@ -59,10 +59,10 @@ struct DuitTogetherFace: Hashable, Sendable {
   var date = ""
 
   /// Nothing has come from the app yet.
-  static let unopened = DuitTogetherFace(title: "앱을 한 번 열면 보여요", text: "같이 쉬는 날을 찾아 드려요")
+  static let unopened = DuitTogetherFace(title: "앱을 한 번 열면 표시", text: "같이 쉬는 날")
 
   /// The phone has not been unlocked since it started.
-  static let sealed = DuitTogetherFace(title: "잠금을 풀면 보여요", text: "")
+  static let sealed = DuitTogetherFace(title: "잠금을 풀면 표시", text: "")
 }
 
 /// The days off with friends as the app leaves them: the Dart
