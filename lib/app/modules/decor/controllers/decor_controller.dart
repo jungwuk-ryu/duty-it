@@ -221,11 +221,6 @@ class DecorController extends GetxController {
     return items.length > 1 ? '끌어서 순서 바꾸기' : '계정에 보관';
   }
 
-  /// On what the page keeps in sight: the frame around what is worked on, and
-  /// the days that are counted.
-  final frameKey = GlobalKey(debugLabel: 'decorated day');
-  final countKey = GlobalKey(debugLabel: 'days to the D-day');
-
   void take(DecorTool next) {
     _moveOn();
     _isSorting.value = false;

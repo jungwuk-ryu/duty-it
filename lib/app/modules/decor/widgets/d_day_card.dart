@@ -9,6 +9,7 @@ import 'package:duty_it/app/core/utils/app_utils.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/months_in_use.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/duty_colors.dart';
@@ -70,9 +71,11 @@ class _DDayCardState extends State<DDayCard> {
         return const SizedBox.shrink();
       }
       final dDay = decor.dDay;
-      // Pages turn over each other, and only one can have it. In a wide
+      // Months turn over each other, and only one can have it. In a wide
       // window there may be another in the tray.
-      final key = widget.month == null && !isBeside ? decor.countKey : null;
+      final key = widget.month == null && !isBeside
+          ? DecorSight.around(context)?.countKey
+          : null;
       if (dDay == null) {
         return isOn && decor.tool.value == DecorTool.dDay
             ? _EmptyCard(key: key, isBeside: isBeside)

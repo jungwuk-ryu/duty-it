@@ -6,6 +6,7 @@ import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/decor_grid.dart';
 import 'package:duty_it/app/modules/decor/models/decor_pick.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
 import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/own/reveal/sticker_landing.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
@@ -162,7 +163,9 @@ class _DecorLayerState extends State<DecorLayer> {
             Positioned.fromRect(
               key: const ValueKey('spot'),
               rect: frame,
-              child: IgnorePointer(child: SizedBox(key: _decor.frameKey)),
+              child: IgnorePointer(
+                child: SizedBox(key: DecorSight.around(context)?.frameKey),
+              ),
             ),
           if (frame != null)
             AnimatedPositioned.fromRect(

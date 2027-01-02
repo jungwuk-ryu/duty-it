@@ -319,7 +319,7 @@ void main() {
       await tester.pumpAndSettle();
       final tools = tester.getRect(find.byType(DecorTray));
       final bar = tester.getRect(find.byType(HomeAppBar));
-      Rect frame() => tester.getRect(find.byKey(duty.decor.frameKey));
+      Rect frame() => tester.getRect(find.byKey(const ValueKey('spot')));
       expect(frame().bottom, lessThanOrEqualTo(tools.top));
       expect(frame().top, greaterThanOrEqualTo(bar.bottom));
       duty.decor.choose(day(1));
