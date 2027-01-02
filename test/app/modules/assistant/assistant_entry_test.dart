@@ -124,6 +124,35 @@ void main() {
     expect(opened, [const AssistantVisit(screen: 'JOBS')]);
   });
 
+  testWidgets('pops up only where there was no button before', (tester) async {
+    double ink() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(AssistantEntryButton),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+
+    final service = register();
+    await tester.pumpWidget(bar());
+    service.available.value = false;
+    await tester.pump();
+    expect(find.byType(AssistantEntryButton), findsNothing);
+    service.available.value = true;
+    await tester.pump();
+    expect(ink(), lessThan(1));
+    await settle(tester);
+    expect(ink(), 1);
+
+    // Back from a place with tabs of its own, it is there at once.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(bar());
+    expect(ink(), 1);
+    await settle(tester);
+  });
+
   testWidgets('its glass is not gray while it arrives', (tester) async {
     register();
     await tester.pumpWidget(bar());
