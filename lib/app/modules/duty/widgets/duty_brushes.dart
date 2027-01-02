@@ -12,6 +12,7 @@ class DutyBrush extends StatelessWidget {
     required this.type,
     required this.isSelected,
     required this.onTap,
+    this.onHold,
     this.isNamed = false,
   });
 
@@ -19,6 +20,9 @@ class DutyBrush extends StatelessWidget {
   final DutyType? type;
   final bool isSelected;
   final VoidCallback onTap;
+
+  /// Where the duty itself can be changed.
+  final VoidCallback? onHold;
 
   /// Has its name beside the letter, for those who do not know the letters
   /// yet.
@@ -45,9 +49,12 @@ class DutyBrush extends StatelessWidget {
         label: type?.name ?? '지우개',
         excludeSemantics: true,
         onTap: onTap,
+        onLongPress: onHold,
+        onLongPressHint: onHold == null ? null : '고치기',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
+          onLongPress: onHold,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             height: height,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_brushes.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_type_sheet.dart';
@@ -13,6 +14,11 @@ import 'package:get/get.dart';
 /// roster is painted.
 class PaintTray extends StatelessWidget {
   const PaintTray({super.key});
+
+  Future<void> _change(BuildContext context, DutyType type) async {
+    await DutyTypeSheet.edit(context, type);
+    Get.find<DutySpaceController>().recheckBrush(type.id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +73,7 @@ class PaintTray extends StatelessWidget {
                               type: type,
                               isSelected: type.id == brush,
                               onTap: () => space.brush.value = type.id,
+                              onHold: () => unawaited(_change(context, type)),
                             ),
                           _AddType(space: space),
                         ],

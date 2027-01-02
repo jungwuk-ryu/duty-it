@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
 import 'package:duty_it/app/core/duty/duty_type_draft.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
+import 'package:duty_it/app/core/utils/korean_particle.dart';
+import 'package:duty_it/app/modules/account/widgets/account_dialog.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_color_picker.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/labeled_field.dart';
@@ -33,6 +37,31 @@ class DutyTypeSheet extends StatefulWidget {
 
   static Future<void> edit(BuildContext context, DutyType type) =>
       ConditionSheet.show<String>(context, (_) => DutyTypeSheet(type: type));
+
+  /// Asks first, since the days that have it lose it. Returns whether it is
+  /// gone.
+  static Future<bool> delete(BuildContext context, DutyType type) async {
+    final store = Get.find<DutyStore>();
+    final days = store.roster.value.countOf(type.id);
+    final isGone = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .32),
+      builder: (dialog) => AccountDialog(
+        title: '‘${type.name}’${KoreanParticle.object(type.name)} 지울까요?',
+        content: days == 0
+            ? '지우면 되돌릴 수 없어요.'
+            : '이 근무로 채운 $days일이 빈칸이 되고 되돌릴 수 없어요. '
+                  '지난 근무를 남기려면 ‘더는 안 쓰기’를 골라 주세요.',
+        actionText: days == 0 ? '지우기' : '$days일과 함께 지우기',
+        action: () async {
+          store.deleteType(type.id);
+          Navigator.of(dialog).pop(true);
+          return true;
+        },
+      ),
+    );
+    return isGone ?? false;
+  }
 
   @override
   State<DutyTypeSheet> createState() => _DutyTypeSheetState();
@@ -96,9 +125,9 @@ class _DutyTypeSheetState extends State<DutyTypeSheet> {
     Navigator.of(context).pop();
   }
 
-  void _delete(DutyType type) {
-    _store.deleteType(type.id);
-    Navigator.of(context).pop();
+  Future<void> _delete(DutyType type) async {
+    final isGone = await DutyTypeSheet.delete(context, type);
+    if (isGone && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -179,11 +208,11 @@ class _DutyTypeSheetState extends State<DutyTypeSheet> {
         ],
         if (type != null && !type.isBasic && !unexplained) ...[
           const SizedBox(height: 14),
-          _ShelfButton(
+          _ShelfButtons(
             type: type,
-            isUsed: type.isBuiltIn || _store.roster.value.countOf(type.id) > 0,
+            isUsed: _store.roster.value.countOf(type.id) > 0,
             onArchive: () => _archive(type),
-            onDelete: () => _delete(type),
+            onDelete: () => unawaited(_delete(type)),
           ),
         ],
       ],
@@ -442,9 +471,9 @@ class _Problem extends StatelessWidget {
   }
 }
 
-/// Puts a duty the ward no longer has away, or throws out one no day ever had.
-class _ShelfButton extends StatelessWidget {
-  const _ShelfButton({
+/// Puts a duty the ward no longer has away, or throws out one somebody made.
+class _ShelfButtons extends StatelessWidget {
+  const _ShelfButtons({
     required this.type,
     required this.isUsed,
     required this.onArchive,
@@ -456,40 +485,60 @@ class _ShelfButton extends StatelessWidget {
   final VoidCallback onArchive;
   final VoidCallback onDelete;
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      TextButton.icon(
-        onPressed: isUsed ? onArchive : onDelete,
-        icon: Icon(
-          !isUsed
-              ? Icons.delete_outline_rounded
-              : type.archived
-              ? Icons.unarchive_outlined
-              : Icons.archive_outlined,
-          size: 20,
-        ),
-        label: Text(
-          !isUsed
-              ? '지우기'
-              : type.archived
-              ? '다시 쓰기'
-              : '더는 안 쓰기',
-        ),
-        style: TextButton.styleFrom(
-          foregroundColor: context.colors.secondaryText,
-          padding: const EdgeInsets.only(right: 12),
-          minimumSize: const Size(0, 44),
-          textStyle: const TextStyle(
-            // A button's own style replaces the theme's font.
-            fontFamily: FontFamily.pretendard,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+  Widget _button(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    Color? color,
+  }) => TextButton.icon(
+    onPressed: onPressed,
+    icon: Icon(icon, size: 20),
+    label: Text(label),
+    style: TextButton.styleFrom(
+      foregroundColor: color ?? context.colors.secondaryText,
+      padding: const EdgeInsets.only(right: 12),
+      minimumSize: const Size(0, 44),
+      textStyle: const TextStyle(
+        // A button's own style replaces the theme's font.
+        fontFamily: FontFamily.pretendard,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
       ),
-      if (isUsed && !type.archived) const _Note('칠할 때만 제외. 이미 채운 날은 그대로'),
-    ],
+    ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final canArchive = type.isBuiltIn || isUsed || type.archived;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 14,
+          children: [
+            if (canArchive)
+              _button(
+                context,
+                icon: type.archived
+                    ? Icons.unarchive_outlined
+                    : Icons.archive_outlined,
+                label: type.archived ? '다시 쓰기' : '더는 안 쓰기',
+                onPressed: onArchive,
+              ),
+            if (!type.isBuiltIn)
+              _button(
+                context,
+                icon: Icons.delete_outline_rounded,
+                label: '지우기',
+                onPressed: onDelete,
+                color: context.colors.accent,
+              ),
+          ],
+        ),
+        if (canArchive && !type.archived)
+          const _Note('더는 안 쓰면 칠할 때만 제외. 이미 채운 날은 그대로'),
+      ],
+    );
+  }
 }

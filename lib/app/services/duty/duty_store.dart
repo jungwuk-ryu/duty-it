@@ -294,11 +294,13 @@ class DutyStore extends GetxService {
     _changed();
   }
 
-  /// Takes a duty off the list for good. Only for one no day ever had: days
-  /// would be left with a letter nobody knows.
+  /// Takes a duty off the list for good, and off the days that have it: they
+  /// would be left with a letter nobody knows. What everyone starts with
+  /// stays.
   void deleteType(String id) {
-    if (roster.value.countOf(id) > 0 || DutyType.builtInById.containsKey(id)) {
-      return;
+    if (DutyType.builtInById.containsKey(id)) return;
+    for (final MapEntry(key: day, :value) in roster.value.days.entries) {
+      if (value.typeId == id) _editDay(day, const {'typeId': null});
     }
     records.delete(DutyCollection.types, id);
     _changed();

@@ -141,16 +141,30 @@ class DutySpaceController extends GetxController {
   bool get canUndo => _strokes.isNotEmpty;
 
   void startPainting({String? brush}) {
-    final usable = _store.roster.value.usable;
     if (brush != null) this.brush.value = brush;
-    // The duty it last held may be gone from the list.
-    final held = this.brush.value;
-    if (held != null && !usable.any((type) => type.id == held)) {
-      this.brush.value = usable.first.id;
-    }
+    _holdUsable();
     if (isPainting.value) return;
     _strokes.clear();
     isPainting.value = true;
+  }
+
+  /// The duty the brush last held may be gone from the list.
+  void _holdUsable() {
+    final usable = _store.roster.value.usable;
+    final held = brush.value;
+    if (held != null && !usable.any((type) => type.id == held)) {
+      brush.value = usable.first.id;
+    }
+  }
+
+  /// The duty [id] was changed in the middle of painting, or thrown out. One
+  /// that is gone does not come back with a stroke that is taken back.
+  void recheckBrush(String id) {
+    _holdUsable();
+    if (_store.roster.value.types.containsKey(id)) return;
+    for (final stroke in _strokes) {
+      stroke.updateAll((_, had) => had == id ? null : had);
+    }
   }
 
   void stopPainting() {

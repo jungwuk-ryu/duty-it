@@ -109,7 +109,9 @@ class _TypeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return MergeSemantics(
+    // What everyone starts with can only be put away.
+    final isOwn = !type.isBuiltIn && type.kind != DutyKind.unknown;
+    final row = MergeSemantics(
       child: Semantics(
         button: true,
         child: SettingsInkWell(
@@ -145,12 +147,27 @@ class _TypeRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SettingsChevron(),
+                if (!isOwn) const SettingsChevron(),
               ],
             ),
           ),
         ),
       ),
+    );
+    if (!isOwn) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        IconButton(
+          tooltip: '${type.name} 지우기',
+          onPressed: () => unawaited(DutyTypeSheet.delete(context, type)),
+          icon: const Icon(Icons.delete_outline_rounded, size: 22),
+          color: colors.secondaryText,
+          // Its sign stands where the others have theirs.
+          padding: EdgeInsets.zero,
+          alignment: AlignmentDirectional.centerEnd,
+        ),
+      ],
     );
   }
 }
