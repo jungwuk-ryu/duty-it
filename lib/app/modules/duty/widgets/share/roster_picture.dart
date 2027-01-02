@@ -7,7 +7,6 @@ import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/modules/decor/models/month_decor.dart';
 import 'package:duty_it/app/modules/decor/models/paper_look.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
-import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/duty/widgets/decorated_month.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
@@ -72,9 +71,14 @@ class RosterPicture extends StatelessWidget {
             _side,
             24,
             _side,
-            look?.scene == null
-                ? 24
-                : 16 + PixelSceneView.clearHeight(context, PictureSheet.width),
+            look?.hasGround ?? false
+                ? 16 +
+                      CalendarPaper.groundHeight(
+                        context,
+                        look,
+                        PictureSheet.width,
+                      )
+                : 24,
           ),
           child: _page(context, isNight: look?.inks.isNight),
         ),

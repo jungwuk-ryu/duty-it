@@ -2,6 +2,7 @@ import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/decor/decor.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
 import 'package:duty_it/app/modules/decor/models/paper_look.dart';
+import 'package:duty_it/app/modules/decor/widgets/bag/sticker_bag_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/paper_ground.dart';
 import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
@@ -43,6 +44,17 @@ class CalendarPaper extends StatelessWidget {
   /// How far the title reaches onto the paper.
   static const _overlap = 7.0;
 
+  /// How high the foot of a paper [width] wide is that shows its ground alone.
+  static double groundHeight(
+    BuildContext context,
+    PaperLook? look,
+    double width,
+  ) => switch (look) {
+    PaperLook(scene: _?) => PixelSceneView.clearHeight(context, width),
+    PaperLook(goods: _?) => StickerBagView.clearHeight(width),
+    _ => 0,
+  };
+
   /// What the month's title and its paper take above and below a calendar on a
   /// page that is so wide. Read it where changes are listened to.
   static double Function(double width) roomAround(BuildContext context) {
@@ -58,11 +70,7 @@ class CalendarPaper extends StatelessWidget {
     final title = hasTitle ? MonthTitleTape.heightOf(context) : 0.0;
     if (look == null) return (_) => hasTitle ? title + 2 : 0;
     final paper = (hasTitle ? title - _overlap : 0) - _lift + _top + _bottom;
-    return (width) =>
-        paper +
-        (look.scene == null
-            ? 0
-            : PixelSceneView.clearHeight(context, width - 2 * side));
+    return (width) => paper + groundHeight(context, look, width - 2 * side);
   }
 
   @override
@@ -101,11 +109,12 @@ class CalendarPaper extends StatelessWidget {
                       ? const SizedBox.expand()
                       : PaperCard(
                           // The scenes change into each other by themselves.
-                          key: ValueKey(look.paper),
+                          key: ValueKey(look.paper ?? (look.scene == null)),
                           look: look,
                           child: PaperFill(
                             look,
                             moves: decor.book.scenesMove.value,
+                            isNew: decor.isOn.value,
                           ),
                         ),
                 ),
@@ -119,12 +128,11 @@ class CalendarPaper extends StatelessWidget {
                           top: top + _top,
                           bottom:
                               _bottom +
-                              (look.scene == null
-                                  ? 0
-                                  : PixelSceneView.clearHeight(
-                                      context,
-                                      constraints.maxWidth - 2 * side,
-                                    )),
+                              groundHeight(
+                                context,
+                                look,
+                                constraints.maxWidth - 2 * side,
+                              ),
                         )
                       : title != null
                       ? EdgeInsets.only(top: titleHeight + 2)
@@ -150,7 +158,7 @@ class CalendarPaper extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (look?.scene != null)
+              if (look?.hasGround ?? false)
                 Positioned(
                   key: const ValueKey('motion'),
                   right: side + 5,
@@ -252,21 +260,35 @@ class PaperCard extends StatelessWidget {
 
 /// What a paper has on it, edge to edge.
 class PaperFill extends StatelessWidget {
-  const PaperFill(this.look, {super.key, required this.moves});
+  const PaperFill(
+    this.look, {
+    super.key,
+    required this.moves,
+    this.isNew = false,
+  });
 
   final PaperLook look;
 
   /// Whether what lives in a scene does.
   final bool moves;
 
+  /// Whether somebody lays the calendar on it right now.
+  final bool isNew;
+
   @override
-  Widget build(BuildContext context) => switch (look.scene) {
-    final scene? => PixelSceneView(
+  Widget build(BuildContext context) => switch (look) {
+    PaperLook(:final scene?) => PixelSceneView(
       scene: scene,
       isNight: look.inks.isNight,
       moves: moves,
     ),
-    null => CustomPaint(
+    PaperLook(:final goods?) => StickerBagView(
+      goods: goods,
+      isNight: look.inks.isNight,
+      moves: moves,
+      pours: isNew,
+    ),
+    _ => CustomPaint(
       painter: PaperPainter(look.paper!, isNight: look.inks.isNight),
       child: const SizedBox.expand(),
     ),

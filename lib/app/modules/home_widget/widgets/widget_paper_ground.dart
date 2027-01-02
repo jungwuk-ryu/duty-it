@@ -16,8 +16,20 @@ class WidgetPaperGround extends StatelessWidget {
   Widget build(BuildContext context) {
     final isNight = look.inks.isNight;
     final scene = look.scene;
+    if (look.paper case final paper?) {
+      return CustomPaint(painter: PaperPainter(paper, isNight: isNight));
+    }
     if (scene == null) {
-      return CustomPaint(painter: PaperPainter(look.paper!, isNight: isNight));
+      final (:ground, :pattern) = StickerBag.groundAt(isNight: isNight);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [ground, pattern],
+          ),
+        ),
+      );
     }
     final SceneSky(:top, :low, :horizon) = scene.skyAt(isNight: isNight);
     return DecoratedBox(

@@ -58,9 +58,9 @@ class _Scenes extends StatelessWidget {
     final light = AppSegmentedControl<bool?>(
       isCompact: true,
       segments: const [
-        AppSegment(value: null, label: '자동', semanticLabel: '풍경의 시간, 자동'),
-        AppSegment(value: false, label: '낮', semanticLabel: '풍경의 시간, 낮'),
-        AppSegment(value: true, label: '밤', semanticLabel: '풍경의 시간, 밤'),
+        AppSegment(value: null, label: '자동', semanticLabel: '배경의 시간, 자동'),
+        AppSegment(value: false, label: '낮', semanticLabel: '배경의 시간, 낮'),
+        AppSegment(value: true, label: '밤', semanticLabel: '배경의 시간, 밤'),
       ],
       selected: decor.decor.isAlwaysNight,
       onSelected: decor.book.setAlwaysNight,
@@ -74,6 +74,7 @@ class _Scenes extends StatelessWidget {
       spacing: 6,
       children: [
         SceneChoices(decor, isNight: isNight),
+        if (decor.decor.paper is StickerBag) BagGoods(decor),
         if (stacksForText(context)) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: trayMargin),

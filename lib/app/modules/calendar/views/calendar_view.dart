@@ -14,12 +14,12 @@ import 'package:duty_it/app/modules/calendar/widgets/next_date_card.dart';
 import 'package:duty_it/app/modules/calendar/widgets/open_month.dart';
 import 'package:duty_it/app/modules/candidacy/widgets/candidacy_section.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/models/paper_look.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_foot.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_sight.dart';
-import 'package:duty_it/app/modules/decor/widgets/pixel_scene_view.dart';
 import 'package:duty_it/app/modules/diary/widgets/practice_diary.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_space_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/bar_circle.dart';
@@ -180,12 +180,17 @@ class _CalendarViewState extends State<CalendarView> with DecorSight {
           (worn?.titleOf(decor!.month) == null
               ? 0
               : MonthTitleTape.heightOf(context)) +
-          (worn?.sceneOf(decor!.month) == null
-              ? 0
-              : PixelSceneView.clearHeight(
-                  context,
-                  width - 2 * CalendarPaper.side,
-                ));
+          CalendarPaper.groundHeight(
+            context,
+            worn == null
+                ? null
+                : PaperLook.of(
+                    worn,
+                    month: decor!.month,
+                    isDark: Theme.of(context).brightness == Brightness.dark,
+                  ),
+            width - 2 * CalendarPaper.side,
+          );
     }
     return size.height - foot - head - filters - below;
   }

@@ -78,6 +78,23 @@ void main() {
       expect(_fileOf(const SceneOfTheMonth().code)['looks'], hasLength(12));
     });
 
+    test('has the back of the bag alone for one of stickers', () {
+      for (final bag in StickerBag.values) {
+        final file = _fileOf(bag.code);
+        expect(file['looks'], hasLength(1));
+        for (final isNight in [false, true]) {
+          final look = file['looks'][0][isNight ? 'dark' : 'light'];
+          final (:ground, :pattern) = StickerBag.groundAt(isNight: isNight);
+          expect(look['isNight'], isNight);
+          expect(look['ground'], [
+            for (final color in [ground, pattern]) color.toARGB32() & 0xFFFFFF,
+          ]);
+          expect(look, isNot(contains('pattern')));
+          expect(look, isNot(contains('picture')));
+        }
+      }
+    });
+
     test('has a scene go with the phone unless somebody said otherwise', () {
       List<bool> nights(String paper, {bool? isAlwaysNight}) {
         final look = _fileOf(paper, isAlwaysNight: isAlwaysNight)['looks'][0];

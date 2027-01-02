@@ -1,12 +1,16 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:duty_it/app/core/decor/decor_paper.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/bag/sticker_bag_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/paper_cell.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
+import 'package:duty_it/app/widgets/choice_row.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// The scenes the calendar can be laid on, the one of the month first.
+/// The bag of stickers and the scenes the calendar can be laid on, the one of
+/// the month first.
 class SceneChoices extends StatelessWidget {
   const SceneChoices(this.decor, {super.key, required this.isNight});
 
@@ -15,6 +19,30 @@ class SceneChoices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Obx(_choices);
+
+  Widget _bag(DecorPaper? chosen) {
+    // The one that is there already stays as it is.
+    final bag = decor.decor.bag ?? StickerBag.mixed;
+    return PaperCell(
+      name: bag.label,
+      spoken: '${bag.label}, 기울이면 굴러다니는 스티커',
+      isOn: chosen is StickerBag,
+      onTap: () => decor.putPaper(bag),
+      width: 108,
+      picture: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: 216,
+          height: 96,
+          child: StickerBagView(
+            goods: decor.decor.goodsOf(bag, today: DateTime.now()),
+            isNight: isNight,
+            moves: false,
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _choices() {
     final chosen = decor.decor.paper;
@@ -33,6 +61,7 @@ class SceneChoices extends StatelessWidget {
       perRow: 3,
       children: [
         NoPaperCell(decor),
+        _bag(chosen),
         scene(PixelScene.of(month)),
         PaperCell(
           name: every.label,
@@ -60,6 +89,36 @@ class SceneChoices extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What is to be in the bag. The one of the season comes before the others.
+class BagGoods extends StatelessWidget {
+  const BagGoods(this.decor, {super.key});
+
+  final DecorController decor;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final chosen = decor.decor.bag;
+    final hasOwn = decor.decor.hasLooseOwn;
+    return ChoiceRow(
+      margin: trayMargin,
+      label: '팩에 담을 스티커',
+      children: [
+        for (final bag in [
+          StickerBag.mixed,
+          for (final pack in DecorPack.on(DateTime.now()))
+            if (pack != DecorPack.own || hasOwn)
+              StickerBag.values.firstWhere((bag) => bag.pack == pack),
+        ])
+          ChoiceTag(
+            label: bag.goods,
+            isOn: bag == chosen,
+            onTap: () => decor.putPaper(bag),
+          ),
+      ],
+    );
+  });
 }
 
 /// The page as it is.

@@ -87,6 +87,7 @@ abstract final class WidgetPaper {
       'isNight': inks.isNight,
       ...switch (look.scene) {
         final scene? => _scene(scene, isNight: inks.isNight),
+        null when look.goods != null => _bag(isNight: inks.isNight),
         null => _printed(look.paper!, isNight: inks.isNight),
       },
       'text': _rgb(inks.text),
@@ -105,6 +106,14 @@ abstract final class WidgetPaper {
       'ground': [_rgb(top), _rgb(low), _rgb(horizon)],
       'picture': scene.stillGround(isNight: isNight),
       'underfoot': scene.underfoot,
+    };
+  }
+
+  /// Nothing rolls on a home screen: a widget has the back of the bag alone.
+  static Map<String, Object?> _bag({required bool isNight}) {
+    final (:ground, :pattern) = StickerBag.groundAt(isNight: isNight);
+    return {
+      'ground': [_rgb(ground), _rgb(pattern)],
     };
   }
 

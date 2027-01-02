@@ -5,6 +5,7 @@ import 'package:duty_it/app/core/duty/duty_space_settings.dart';
 import 'package:duty_it/app/core/storage/local_box.dart';
 import 'package:duty_it/app/modules/calendar/models/calendar_month_data.dart';
 import 'package:duty_it/app/modules/decor/controllers/decor_controller.dart';
+import 'package:duty_it/app/modules/decor/widgets/bag/sticker_bag_view.dart';
 import 'package:duty_it/app/modules/decor/widgets/calendar_paper.dart';
 import 'package:duty_it/app/modules/decor/widgets/d_day_card.dart';
 import 'package:duty_it/app/modules/decor/widgets/decor_layer.dart';
@@ -12,6 +13,7 @@ import 'package:duty_it/app/modules/decor/widgets/item_picture.dart';
 import 'package:duty_it/app/modules/decor/widgets/tape_strip.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/decor_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/item_tray.dart';
+import 'package:duty_it/app/modules/decor/widgets/tray/scene_choices.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tape_tray.dart';
 import 'package:duty_it/app/modules/decor/widgets/tray/tray_parts.dart';
 import 'package:duty_it/app/modules/duty/views/duty_calendar_view.dart';
@@ -403,6 +405,43 @@ void main() {
     expect(duty.decor.decor.paper, PlainPaper.grid);
     await tap(tester, cellOf('기본, 속지 없음'));
     expect(duty.decor.decor.paper, isNull);
+  });
+
+  testWidgets('a bag is filled with what somebody likes', (tester) async {
+    final duty = await openDecorated();
+    await pump(tester);
+    duty.decor.start(tool: DecorTool.paper);
+    await tester.pumpAndSettle();
+    expect(find.byType(BagGoods), findsNothing);
+    await tap(tester, cellOf('스티커 팩, 기울이면 굴러다니는 스티커'));
+    expect(duty.decor.decor.paper, StickerBag.mixed);
+    expect(tester.takeException(), isNull);
+    // It lies behind the calendar, with the way to hold it still beside it.
+    expect(
+      find.descendant(
+        of: find.byType(CalendarPaper),
+        matching: find.byType(StickerBagView),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SceneMotionButton), findsOneWidget);
+
+    Finder goods(String label) =>
+        find.descendant(of: find.byType(BagGoods), matching: find.text(label));
+    expect(goods('골고루'), findsOneWidget);
+    // There is none of one's own to put in.
+    expect(goods(DecorPack.own.shortLabel), findsNothing);
+    await tap(tester, goods(DecorPack.nursing.shortLabel));
+    expect(duty.decor.decor.paper, StickerBag.nursing);
+    // It is the same bag all the while.
+    expect(
+      tester.widget<TrayCell>(cellOf('스티커 팩, 기울이면 굴러다니는 스티커')).isOn,
+      isTrue,
+    );
+    await tap(tester, inTray(find.text('밤')));
+    expect(duty.decor.decor.isAlwaysNight, isTrue);
+    await tap(tester, cellOf('기본, 속지 없음'));
+    expect(find.byType(BagGoods), findsNothing);
   });
 
   group('an account is offered', () {

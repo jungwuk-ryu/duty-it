@@ -78,7 +78,7 @@ class _CalendarMonthsState extends State<CalendarMonths> {
             metrics: metrics,
             weekHeight: weekHeightIn(month),
             decor: decorOf(month),
-            isOnScene: decor?.sceneOf(month) != null,
+            isOnScene: decor?.hasGround(month) ?? false,
             onDay: widget.onDay,
           ),
         ),

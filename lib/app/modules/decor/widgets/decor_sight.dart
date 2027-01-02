@@ -197,8 +197,8 @@ mixin DecorSight<T extends StatefulWidget> on State<T> {
     var target = calendar.atTop - _airNow;
     switch (decor.tool.value) {
       case DecorTool.paper:
-        // The ground of a scene is at the calendar's foot.
-        if (decor.decor.sceneOf(decor.month) != null) {
+        // The ground is at the calendar's foot.
+        if (decor.decor.hasGround(decor.month)) {
           target = math.max(target, calendar.atFoot + 18);
         }
       case DecorTool.text when decor.writesTitle.value:
