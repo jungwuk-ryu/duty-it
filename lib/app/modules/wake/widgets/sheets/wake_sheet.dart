@@ -148,6 +148,22 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
           ],
           const SizedBox(height: 22),
           _byKind(roster, timing, settings, rings: rings),
+          if (rings) ...[
+            const SizedBox(height: 26),
+            FilterSection(
+              title: '예비 알람',
+              note: '알람을 끄면 남은 예비 알람도 꺼져요',
+              child: SettingsCard(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+                  child: _BackupRows(
+                    settings: settings,
+                    onChanged: _store.saveWake,
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (timing.knowsCommute) ...[
             const SizedBox(height: 26),
             FilterSection(
@@ -533,6 +549,40 @@ class _OnceSwitch extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// How often it rings again for who did not hear it, and how soon.
+class _BackupRows extends StatelessWidget {
+  const _BackupRows({required this.settings, required this.onChanged});
+
+  final WakeSettings settings;
+  final ValueChanged<WakeSettings> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      StepperRow(
+        title: '횟수',
+        value: settings.backupCount,
+        words: (count) => count == 0 ? '없음' : '$count번',
+        step: 1,
+        max: WakeSettings.mostBackups,
+        onChanged: (count) => onChanged(settings.copyWith(backupCount: count)),
+      ),
+      if (settings.backupCount > 0)
+        StepperRow(
+          title: '간격',
+          value: settings.backupMinutes,
+          words: (minutes) => '$minutes분',
+          step: 1,
+          min: WakeSettings.shortestBackup,
+          max: WakeSettings.longestBackup,
+          onChanged: (minutes) =>
+              onChanged(settings.copyWith(backupMinutes: minutes)),
+        ),
+    ],
   );
 }
 

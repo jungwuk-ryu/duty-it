@@ -165,7 +165,7 @@ void main() {
       'back to sleep', () async {
     await open('O D D');
     await sync();
-    expect(phone.times, ['12/9 05:20 +5', '12/10 05:20 +5']);
+    expect(phone.times, ['12/9 05:20 +5 +10', '12/10 05:20 +5 +10']);
     void change(String day, String duty) => account.account.sync(2, {
       'cursor': null,
       'sentAt': account.now().millisecondsSinceEpoch,
@@ -185,14 +185,14 @@ void main() {
     change('2026-12-09', 'O');
     change('2026-12-11', 'D');
     await phone.sync();
-    expect(phone.times, ['12/10 05:20 +5', '12/11 05:20 +5']);
+    expect(phone.times, ['12/10 05:20 +5 +10', '12/11 05:20 +5 +10']);
     expect(known(), ['WAKE 12/10 05:20', 'WAKE 12/11 05:20']);
     expect(server.wake!.phones[me.id]!.isUpToDate, isTrue);
 
     // Without a line it goes to sleep all the same.
     account.trouble = FakeDutyApi.fail(503);
     await phone.sync();
-    expect(phone.times, ['12/10 05:20 +5', '12/11 05:20 +5']);
+    expect(phone.times, ['12/10 05:20 +5 +10', '12/11 05:20 +5 +10']);
     duty.sync.onClose();
     // Nobody is there to do so once the app has let go of the account.
     reporter.onClose();

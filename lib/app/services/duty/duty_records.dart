@@ -57,6 +57,8 @@ enum DutyCollection {
     'wakesTogether',
     'checksEvening',
     'ringsOnTablet',
+    'backupCount',
+    'backupMinutes',
   ]),
 
   /// The alarms turned off just once, by the day of the duty they are for.

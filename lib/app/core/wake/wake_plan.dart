@@ -38,6 +38,7 @@ class WakeAlarm {
     this.leavesAt,
     this.hard,
     this.mission,
+    this.backups = const [],
     this.isSkipped = false,
   });
 
@@ -59,6 +60,9 @@ class WakeAlarm {
   /// [WakeMission.mix]: that has been drawn already.
   final WakeMission? mission;
 
+  /// How many minutes later the phone rings again, should nobody turn it off.
+  final List<int> backups;
+
   /// Turned off just this once.
   final bool isSkipped;
 
@@ -70,9 +74,6 @@ class WakeAlarm {
 
   static String keyOf(DateTime day, WakeKind kind) =>
       '${AppUtils.formatIsoDate(day)}:${kind.code}';
-
-  /// How many minutes later the phone rings again, should nobody turn it off.
-  List<int> get backups => hard == null && mission == null ? [5] : [5, 12];
 
   /// `데이 기상`.
   String get label => switch (kind) {
@@ -93,6 +94,7 @@ class WakeAlarm {
       other.shift.type == shift.type &&
       other.hard == hard &&
       other.mission == mission &&
+      listEquals(other.backups, backups) &&
       other.isSkipped == isSkipped;
 
   @override
@@ -147,6 +149,7 @@ class WakePlan {
             mission: kind == WakeKind.wake
                 ? _missionFor(shift, hard, settings, missions)
                 : null,
+            backups: settings.backups,
             isSkipped: isSkipped,
           ),
         );

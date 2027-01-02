@@ -79,6 +79,8 @@ class WakeSettings {
     this.napOn = true,
     this.afterNightOn = true,
     this.educationOn = true,
+    this.backupCount = 2,
+    this.backupMinutes = 5,
     this.missionDays = MissionDays.hard,
     this.mission = WakeMission.duty,
     this.thing = WakeThing.badge,
@@ -93,6 +95,14 @@ class WakeSettings {
     const usual = WakeSettings();
     bool isOn(String name, bool otherwise) =>
         value[name] is bool ? value[name] as bool : otherwise;
+    int count(
+      String name,
+      int otherwise, {
+      required int least,
+      required int most,
+    }) => value[name] is int
+        ? (value[name] as int).clamp(least, most)
+        : otherwise;
     return WakeSettings(
       dayOn: isOn('dayOn', usual.dayOn),
       eveningOn: isOn('eveningOn', usual.eveningOn),
@@ -103,6 +113,18 @@ class WakeSettings {
       napOn: isOn('napOn', usual.napOn),
       afterNightOn: isOn('afterNightOn', usual.afterNightOn),
       educationOn: isOn('educationOn', usual.educationOn),
+      backupCount: count(
+        'backupCount',
+        usual.backupCount,
+        least: 0,
+        most: mostBackups,
+      ),
+      backupMinutes: count(
+        'backupMinutes',
+        usual.backupMinutes,
+        least: shortestBackup,
+        most: longestBackup,
+      ),
       missionDays: MissionDays.fromCode(value['missionDays']),
       mission: WakeMission.fromCode(value['mission']),
       thing: WakeThing.fromCode(value['missionItem']),
@@ -127,6 +149,15 @@ class WakeSettings {
   final bool napOn;
   final bool afterNightOn;
   final bool educationOn;
+
+  /// How often it rings again while nobody turns it off, and after how many
+  /// minutes each time.
+  final int backupCount;
+  final int backupMinutes;
+
+  static const mostBackups = 5;
+  static const shortestBackup = 3;
+  static const longestBackup = 15;
 
   final MissionDays missionDays;
   final WakeMission mission;
@@ -158,6 +189,11 @@ class WakeSettings {
     return copyWith(nightOn: nap || after, napOn: nap, afterNightOn: after);
   }
 
+  /// How many minutes after the first ring it rings again.
+  List<int> get backups => [
+    for (var i = 1; i <= backupCount; i++) i * backupMinutes,
+  ];
+
   bool ringsFor(DutyKind kind) => switch (kind) {
     DutyKind.day => dayOn,
     DutyKind.evening => eveningOn,
@@ -183,6 +219,8 @@ class WakeSettings {
     bool? napOn,
     bool? afterNightOn,
     bool? educationOn,
+    int? backupCount,
+    int? backupMinutes,
     MissionDays? missionDays,
     WakeMission? mission,
     WakeThing? thing,
@@ -199,6 +237,8 @@ class WakeSettings {
     napOn: napOn ?? this.napOn,
     afterNightOn: afterNightOn ?? this.afterNightOn,
     educationOn: educationOn ?? this.educationOn,
+    backupCount: backupCount ?? this.backupCount,
+    backupMinutes: backupMinutes ?? this.backupMinutes,
     missionDays: missionDays ?? this.missionDays,
     mission: mission ?? this.mission,
     thing: thing ?? this.thing,
@@ -217,6 +257,8 @@ class WakeSettings {
     'napOn': napOn,
     'afterNightOn': afterNightOn,
     'educationOn': educationOn,
+    'backupCount': backupCount,
+    'backupMinutes': backupMinutes,
     'missionDays': missionDays.code,
     'mission': mission.code,
     'missionItem': thing.code,

@@ -225,7 +225,7 @@ void main() {
       expect(inCard('이브닝 알람을 꺼 뒀어요'), findsOneWidget);
       expect(find.text('이브닝 알람'), findsOneWidget);
       // Nothing to set before it rings at all.
-      expect(find.byType(StepperRow), findsNWidgets(3));
+      expect(more('기상'), findsNothing);
       await tap(tester, inCard('이브닝 알람을 꺼 뒀어요'));
       await settle(tester);
       expect(duty.store.wake.value.eveningOn, isTrue);
@@ -268,6 +268,21 @@ void main() {
       await settle(tester);
       expect((rings('NAP'), rings('AFTER_NIGHT')), (false, false));
       expect(duty.store.wake.value.nightOn, isFalse);
+    });
+
+    sheet('ring again as often as somebody wants', (tester) async {
+      await open(tester, WakeSheet.show);
+      expect(phone.times.first, '12/28 05:20 +5 +10');
+      await tap(tester, more('횟수'));
+      await tap(tester, less('간격'));
+      await settle(tester);
+      expect(phone.times.first, '12/28 05:20 +4 +8 +12');
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, less('횟수'));
+      }
+      await settle(tester);
+      expect(phone.times.first, '12/28 05:20');
+      expect(find.text('간격'), findsNothing);
     });
 
     sheet('are all turned off at once, and that is undone', (tester) async {

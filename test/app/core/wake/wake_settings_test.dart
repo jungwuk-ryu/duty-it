@@ -11,6 +11,8 @@ const _other = WakeSettings(
   napOn: false,
   afterNightOn: false,
   educationOn: false,
+  backupCount: 3,
+  backupMinutes: 7,
   missionDays: MissionDays.early,
   mission: WakeMission.mix,
   thing: WakeThing.door,
@@ -66,6 +68,8 @@ void main() {
       napOn: _other.napOn,
       afterNightOn: _other.afterNightOn,
       educationOn: _other.educationOn,
+      backupCount: _other.backupCount,
+      backupMinutes: _other.backupMinutes,
       missionDays: _other.missionDays,
       mission: _other.mission,
       thing: _other.thing,
@@ -96,6 +100,23 @@ void main() {
     expect((settings.ringsFromNap, settings.ringsAfterNight), (false, false));
     settings = settings.ringingAtNight(afterNight: true);
     expect((settings.ringsFromNap, settings.ringsAfterNight), (false, true));
+  });
+
+  test('rings again as often and as soon as it is told', () {
+    expect(const WakeSettings().backups, [5, 10]);
+    expect(const WakeSettings(backupCount: 3, backupMinutes: 7).backups, [
+      7,
+      14,
+      21,
+    ]);
+    expect(const WakeSettings(backupCount: 0).backups, isEmpty);
+    // Another app may have written more than any phone should ring.
+    final wild = WakeSettings.fromValue(const {
+      'backupCount': 99,
+      'backupMinutes': 0,
+    });
+    expect(wild.backupCount, WakeSettings.mostBackups);
+    expect(wild.backupMinutes, WakeSettings.shortestBackup);
   });
 
   test('takes a word it does not know for the usual', () {

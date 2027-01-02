@@ -300,7 +300,6 @@ void main() {
         settings: const WakeSettings(eveningOn: true),
       ).alarms.last;
       expect(evening.hard, isNull);
-      expect(evening.backups, [5]);
     });
   });
 
@@ -317,23 +316,6 @@ void main() {
       expect(missions(MissionDays.hard), [null, null, drip, null, null]);
       expect(missions(MissionDays.early), [drip, drip, drip, null, null]);
       expect(missions(MissionDays.never), [null, null, null, null, null]);
-    });
-
-    test('has the phone ring a third time', () {
-      final alarms = _plan('D D O O D').alarms;
-      expect(alarms.map((alarm) => alarm.backups), [
-        [5],
-        [5],
-        [5, 12],
-      ]);
-      // Whether or not there is anything to do for it.
-      expect(
-        _plan(
-          'D O O D',
-          settings: const WakeSettings(missionDays: MissionDays.never),
-        ).alarms.last.backups,
-        [5, 12],
-      );
     });
 
     test('is one the phone is able to give', () {
