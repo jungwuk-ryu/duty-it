@@ -7,6 +7,8 @@
     <string name="widget_duty_weeks_about">이번 주와 다음 주. 줄이면 7일, 늘리면 한 달</string>
     <string name="widget_duty_month">한 달 근무표</string>
     <string name="widget_duty_month_about">화살표로 넘기는 한 달 근무표</string>
+    <string name="widget_d_day">디데이</string>
+    <string name="widget_d_day_about">캘린더에서 정한 디데이까지 남은 날</string>
     <string name="widget_together">같이 쉬는 날</string>
     <string name="widget_together_about">친구와 다음에 같이 쉬는 날</string>
     <string name="widget_schedule">내 일정</string>

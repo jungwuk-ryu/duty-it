@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the launcher shows the widget before it is added. Made up. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="13dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/DuitWidget.Title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="제주 여행" />
+
+        <ImageView
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/d_day_plane" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        style="@style/DuitWidget.Figure"
+        android:letterSpacing="-0.04"
+        android:text="D-12" />
+
+    <TextView
+        style="@style/DuitWidget.Caption"
+        android:layout_marginTop="1dp"
+        android:text="근무 7번" />
+
+    <ImageView
+        android:layout_width="108dp"
+        android:layout_height="7dp"
+        android:layout_marginTop="7dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/d_day_marks" />
+</LinearLayout>

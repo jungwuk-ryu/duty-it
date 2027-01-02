@@ -46,6 +46,12 @@ class DuitDutyWeeksWidget : DuitWidget()
 class DuitDutyMonthWidget : DuitWidget()
 
 /**
+ * 디데이: the day that is counted down to in the calendar. Renaming this class takes the widget off
+ * every home screen that has it.
+ */
+class DuitDDayWidget : DuitWidget()
+
+/**
  * 같이 쉬는 날: the next day off that friends have as well. Renaming this class takes the widget off
  * every home screen that has it.
  */
