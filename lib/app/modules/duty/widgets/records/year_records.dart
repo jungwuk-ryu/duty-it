@@ -23,6 +23,7 @@ import 'package:duty_it/app/modules/duty/widgets/records/record_columns.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/record_parts.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/rest_together_section.dart';
 import 'package:duty_it/app/modules/duty/widgets/records/year_map.dart';
+import 'package:duty_it/app/modules/duty/widgets/share/share_year_sheet.dart';
 import 'package:duty_it/app/services/duty/duty_store.dart';
 import 'package:duty_it/app/services/friends/friend_service.dart';
 import 'package:duty_it/app/widgets/category_tag.dart';
@@ -223,6 +224,7 @@ class _MapCard extends StatelessWidget {
             (focus != YearFocus.redDays || KoreanHolidays.isRedDay(day)))
           ?roster.typeOn(day)?.kind,
     };
+    final colors = context.colors;
     final isPlanned =
         year.year == today.year && year.months[today.month - 1].isStarted;
     return DutyCardFrame(
@@ -232,7 +234,19 @@ class _MapCard extends StatelessWidget {
           if (year.isEmpty)
             const RecordHeadline('아직 채운 달 없음')
           else ...[
-            _BigHeadline(_headline),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _BigHeadline(_headline)),
+                IconButton(
+                  icon: const Icon(Icons.ios_share_rounded, size: 21),
+                  color: colors.secondaryText,
+                  tooltip: '${year.year}년 기록 보내기',
+                  onPressed: () =>
+                      unawaited(ShareYearSheet.show(context, year: year.year)),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
           ],
           const SizedBox(height: 6),
@@ -511,23 +525,17 @@ class _Longest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nights = year.top(DutyYearWords.nights);
-    final mostNights = nights.isEmpty ? 0 : DutyYearWords.nights(nights.first);
     final meals = year.sum((month) => month.skippedMeals);
     final facts = <(IconData, String, String)>[
-      if (year.longestRest case final rest?)
-        (Icons.bed_outlined, '가장 길게 쉰 때', DutyYearWords.stretch(rest)),
-      if (year.longestWork case final work?)
+      for (final (what, value) in DutyYearWords.highlights(year))
         (
-          Icons.work_outline_rounded,
-          '가장 길게 이어서 일한 때',
-          DutyYearWords.stretch(work),
-        ),
-      if (mostNights > 0)
-        (
-          Icons.bedtime_outlined,
-          '나이트가 가장 많던 달',
-          '${DutyYearWords.months(nights)}, $mostNights번',
+          switch (what) {
+            YearHighlight.rest => Icons.bed_outlined,
+            YearHighlight.work => Icons.work_outline_rounded,
+            YearHighlight.nights => Icons.bedtime_outlined,
+          },
+          what.label,
+          value,
         ),
       if (year.longestOvertime case final overtime?)
         (
