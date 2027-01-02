@@ -675,14 +675,11 @@ Future<void> pumpDutyPage(
           disableAnimations: !moves,
           textScaler: TextScaler.linear(textScale),
         ),
-        child: switch (Overlay(
-          initialEntries: [OverlayEntry(builder: (_) => child!)],
-        )) {
-          final page when Get.isRegistered<DutyStore>() => OwnDutyColors(
-            child: page,
+        child: OwnDutyColors(
+          child: Overlay(
+            initialEntries: [OverlayEntry(builder: (_) => child!)],
           ),
-          final page => page,
-        },
+        ),
       ),
     ),
   );

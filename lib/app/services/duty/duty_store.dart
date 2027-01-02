@@ -28,6 +28,9 @@ class DutyStore extends GetxService {
   static DutyStore? get current =>
       Get.isRegistered<DutyStore>() ? Get.find<DutyStore>() : null;
 
+  /// The same, for what is there before the first one and outlives the last.
+  static final latest = ValueNotifier<DutyStore?>(null);
+
   final LocalBox _box;
   final DateTime Function() _now;
 
@@ -103,8 +106,15 @@ class DutyStore extends GetxService {
   static const _payslipPrefix = 'local/payslip/';
 
   @override
+  void onClose() {
+    if (latest.value == this) latest.value = null;
+    super.onClose();
+  }
+
+  @override
   void onInit() {
     super.onInit();
+    latest.value = this;
     refreshFromRecords();
     if (_box.read<Map<String, dynamic>>(_wageKey) case final saved?) {
       wage.value = DutyWage.fromValue(saved);
