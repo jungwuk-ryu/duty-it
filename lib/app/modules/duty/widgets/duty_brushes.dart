@@ -1,5 +1,6 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
 import 'package:duty_it/app/core/duty/duty_type.dart';
+import 'package:duty_it/app/modules/decor/widgets/decor_icon.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/widgets/radio_semantics.dart';
 import 'package:flutter/material.dart';
@@ -65,10 +66,12 @@ class DutyBrush extends StatelessWidget {
                       color: colors.mutedSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      Icons.auto_fix_normal_rounded,
-                      size: 20,
-                      color: colors.secondaryText,
+                    child: Center(
+                      child: DecorIcon(
+                        DecorSign.eraser,
+                        size: 24,
+                        color: colors.text,
+                      ),
                     ),
                   )
                 : DutyFill(
