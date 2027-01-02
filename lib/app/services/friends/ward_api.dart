@@ -37,9 +37,17 @@ class WardApi {
     read: _mine,
   );
 
-  /// Looks for me in the rosters by another name.
-  Future<RequestResult<MyWard>> saveMyName(String name) =>
-      _client.ask('PUT', '/v1/ward/my-name', body: {'name': name}, read: _mine);
+  /// Looks for me in the rosters by another name. One that is in none of them
+  /// is taken only [evenIfMissing].
+  Future<RequestResult<MyWard>> saveMyName(
+    String name, {
+    bool evenIfMissing = false,
+  }) => _client.ask(
+    'PUT',
+    '/v1/ward/my-name',
+    body: {'name': name, 'evenIfMissing': evenIfMissing},
+    read: _mine,
+  );
 
   Future<RequestResult<MyWard>> setUploader(
     int memberId, {

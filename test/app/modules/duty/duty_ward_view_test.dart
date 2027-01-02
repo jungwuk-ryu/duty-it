@@ -461,11 +461,11 @@ void main() {
     );
     await pumpWard(tester, space);
     expect(find.text('근무표에서 내 이름을 못 찾았어요'), findsOneWidget);
-    expect(findTextContaining('‘김하란’으로 들어왔어요'), findsOneWidget);
+    expect(findTextContaining('‘김하란’으로 들어와 있어요'), findsOneWidget);
     await _tap(tester, find.text('이름 고치기'));
     await tester.enterText(find.byType(TextField), '김하린');
     await tester.pumpAndSettle();
-    await _tap(tester, find.text('이 이름으로 찾기'));
+    await _tap(tester, find.text('저장'));
     expect(findText('‘김하린’의 근무로 달력을 채웠어요'), findsOneWidget);
     expect(find.text('근무표에서 내 이름을 못 찾았어요'), findsNothing);
     await closeFriends(tester);

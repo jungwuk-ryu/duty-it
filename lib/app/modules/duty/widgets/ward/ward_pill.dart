@@ -9,6 +9,7 @@ class WardPill extends StatelessWidget {
     super.key,
     this.isMe = false,
     this.isMissing = false,
+    this.hint = _usualHint,
     this.onTap,
   });
 
@@ -16,13 +17,19 @@ class WardPill extends StatelessWidget {
   WardPill.of(WardPerson person, {super.key, required int me, this.onTap})
     : name = person.memberId == me ? '나' : person.name,
       isMe = person.memberId == me,
-      isMissing = !person.hasJoined;
+      isMissing = !person.hasJoined,
+      hint = _usualHint;
+
+  static const _usualHint = '한 달 근무 보기';
 
   final String name;
   final bool isMe;
 
   /// They did not come in yet: a letter of the name is covered.
   final bool isMissing;
+
+  /// What a tap brings, for who cannot see it.
+  final String hint;
   final VoidCallback? onTap;
 
   @override
@@ -32,7 +39,7 @@ class WardPill extends StatelessWidget {
       container: true,
       button: onTap != null,
       label: isMissing ? '$name, 아직 안 들어왔어요' : name,
-      hint: onTap == null ? null : '한 달 근무 보기',
+      hint: onTap == null ? null : hint,
       excludeSemantics: true,
       onTap: onTap,
       child: Material(

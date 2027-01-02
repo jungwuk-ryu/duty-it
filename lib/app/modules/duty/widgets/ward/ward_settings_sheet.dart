@@ -98,7 +98,6 @@ class WardSettingsSheet extends StatelessWidget {
               SettingsToggleTile(
                 icon: Icons.notifications_none_rounded,
                 title: '새 근무표 알림',
-                subtitle: '근무표가 올라오면 바로 알려줘요',
                 checked: me.hearsOfRosters,
                 onToggle: () => _save(
                   keeper.saveMembership(hearsOfRosters: !me.hearsOfRosters),
@@ -107,24 +106,18 @@ class WardSettingsSheet extends StatelessWidget {
               divider,
               SettingsTile(
                 icon: Icons.badge_outlined,
-                title: '근무표에 적힌 내 이름',
-                subtitle: ward.months.isEmpty
-                    ? '${me.name} · 근무표가 올라오면 찾아요'
-                    : me.isInRoster
+                title: '내 이름',
+                subtitle: ward.months.isEmpty || me.isInRoster
                     ? me.name
                     : '${me.name} · 근무표에 없어요',
-                // There is nothing yet to look another name up in.
-                trailing: ward.months.isEmpty ? null : const SettingsChevron(),
-                onTap: ward.months.isEmpty
-                    ? null
-                    : () => unawaited(WardNameSheet.show(context)),
+                trailing: const SettingsChevron(),
+                onTap: () => unawaited(WardNameSheet.show(context)),
               ),
               if (me.isOwner) ...[
                 divider,
                 SettingsToggleTile(
                   icon: Icons.how_to_reg_outlined,
                   title: '들어올 때 내가 확인하기',
-                  subtitle: '모르는 사람은 들어오지 못해요',
                   checked: ward.asksFirst,
                   onToggle: () =>
                       _save(keeper.saveRules(asksFirst: !ward.asksFirst)),
@@ -133,9 +126,7 @@ class WardSettingsSheet extends StatelessWidget {
                 SettingsToggleTile(
                   icon: Icons.photo_camera_outlined,
                   title: '누구나 근무표 올리기',
-                  subtitle: ward.isOpenToUploads
-                      ? '끄면 나와 맡긴 사람만 올려요'
-                      : '지금은 나와 맡긴 사람만 올려요',
+                  subtitle: ward.isOpenToUploads ? null : '나와 맡긴 사람만 올려요',
                   checked: ward.isOpenToUploads,
                   onToggle: () => _save(
                     keeper.saveRules(isOpenToUploads: !ward.isOpenToUploads),
@@ -151,7 +142,12 @@ class WardSettingsSheet extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            WardPill(me.name, isMe: true),
+            WardPill(
+              me.name,
+              isMe: true,
+              hint: '이름 고치기',
+              onTap: () => unawaited(WardNameSheet.show(context)),
+            ),
             for (final member in ward.others)
               WardPill(
                 member.name,
@@ -161,7 +157,7 @@ class WardSettingsSheet extends StatelessWidget {
           ],
         ),
         if (me.isOwner && ward.members.length > 1)
-          const RecordNote('퇴사하거나 부서를 옮긴 사람은 이름을 눌러 내보내요.'),
+          const RecordNote('이름을 누르면 내보낼 수 있어요'),
         const SizedBox(height: 4),
       ],
     );

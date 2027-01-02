@@ -394,9 +394,14 @@ class WardKeeper {
 
   /// Looks for me in the rosters as [name]. What they have for it fills my
   /// calendar.
-  Future<RequestResult<MyWard>> saveMyName(String name) async {
+  Future<RequestResult<MyWard>> saveMyName(
+    String name, {
+    bool evenIfMissing = false,
+  }) async {
     final account = _accounts;
-    final result = await _change(() => _api.saveMyName(name));
+    final result = await _change(
+      () => _api.saveMyName(name, evenIfMissing: evenIfMissing),
+    );
     if (account == _accounts && result is RequestSuccess) await _filled();
     return result;
   }

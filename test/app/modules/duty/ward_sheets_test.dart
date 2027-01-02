@@ -217,7 +217,7 @@ void main() {
       await _tap(tester, find.text('누구나 근무표 올리기'));
       expect(space.ward.asksFirst, isFalse);
       expect(space.ward.isOpenToUploads, isFalse);
-      expect(findText('지금은 나와 맡긴 사람만 올려요'), findsOneWidget);
+      expect(findText('나와 맡긴 사람만 올려요'), findsOneWidget);
       await _tap(tester, _inSheet(find.text('윤채원')));
       expect(find.byType(WardMemberSheet), findsOneWidget);
       await closeFriends(tester);
@@ -233,43 +233,67 @@ void main() {
       await closeFriends(tester);
     });
 
-    testWidgets('lead to my name in the roster', (tester) async {
-      final space = await WardSpace.open();
-      await _open(tester, space, WardSettingsSheet.show);
-      await _tap(tester, find.text('근무표에 적힌 내 이름'));
-      expect(find.byType(WardNameSheet), findsOneWidget);
-      await closeFriends(tester);
-    });
-
-    testWidgets('have no name to look for before a roster', (tester) async {
-      final space = await WardSpace.open(hasRoster: false);
-      await _open(tester, space, WardSettingsSheet.show);
-      expect(findText('김하린 · 근무표가 올라오면 찾아요'), findsOneWidget);
-      await _tap(tester, find.text('근무표에 적힌 내 이름'));
-      expect(find.byType(WardNameSheet), findsNothing);
-      await closeFriends(tester);
-    });
+    for (final hasRoster in [true, false]) {
+      testWidgets(
+        'lead to my name ${hasRoster ? 'in the roster' : 'before a roster'}',
+        (tester) async {
+          final space = await WardSpace.open(hasRoster: hasRoster);
+          await _open(tester, space, WardSettingsSheet.show);
+          await _tap(tester, find.text('내 이름'));
+          expect(find.byType(WardNameSheet), findsOneWidget);
+          await closeFriends(tester);
+        },
+      );
+    }
   });
 
-  group('my name in the roster', () {
-    Future<WardSpace> open(WidgetTester tester) async {
-      final space = await WardSpace.open();
+  group('my name in the ward', () {
+    Future<WardSpace> open(WidgetTester tester, {bool hasRoster = true}) async {
+      final space = await WardSpace.open(hasRoster: hasRoster);
       await _open(tester, space, WardNameSheet.show);
       return space;
     }
 
     testWidgets('has to be one nobody has', (tester) async {
       await open(tester);
-      expect(_canApply(tester, '이 이름으로 찾기'), isFalse);
+      expect(_canApply(tester, '저장'), isFalse);
       await tester.enterText(find.byType(TextField), '강예린');
       await tester.pumpAndSettle();
-      await _tap(tester, find.text('이 이름으로 찾기'));
+      await _tap(tester, find.text('저장'));
       expect(findText('‘강예린’으로 이미 들어온 사람이 있어요'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '김하림');
       await tester.pumpAndSettle();
       expect(findTextContaining('이미 들어온'), findsNothing);
-      await _tap(tester, find.text('이 이름으로 찾기'));
+      await closeFriends(tester);
+    });
+
+    testWidgets('may be one the rosters do not have, once that is said', (
+      tester,
+    ) async {
+      final space = await open(tester);
+      await tester.enterText(find.byType(TextField), '김하림');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('저장'));
       expect(findText('근무표에 ‘김하림’ 이름이 없어요'), findsOneWidget);
+      expect(space.ward.memberOf(space.me.id)!.name, '김하린');
+
+      // Another one is looked up first again.
+      await tester.enterText(find.byType(TextField), '김하립');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('저장'));
+      await _tap(tester, find.text('그래도 바꾸기'));
+      expect(findText('이름을 바꿨어요'), findsOneWidget);
+      expect(space.ward.memberOf(space.me.id)!.name, '김하립');
+      await closeFriends(tester);
+    });
+
+    testWidgets('is put right at once before a roster', (tester) async {
+      final space = await open(tester, hasRoster: false);
+      await tester.enterText(find.byType(TextField), '김하림');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('저장'));
+      expect(findText('이름을 바꿨어요'), findsOneWidget);
+      expect(space.ward.memberOf(space.me.id)!.name, '김하림');
       await closeFriends(tester);
     });
 
@@ -278,7 +302,7 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await tester.enterText(find.byType(TextField), '아무개$i');
         await tester.pumpAndSettle();
-        await _tap(tester, find.text('이 이름으로 찾기'));
+        await _tap(tester, find.text('저장'));
       }
       expect(findText('여러 번 틀렸어요. 10분 뒤에 다시 해 주세요'), findsOneWidget);
       await closeFriends(tester);

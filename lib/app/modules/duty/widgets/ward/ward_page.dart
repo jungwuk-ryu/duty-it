@@ -52,8 +52,8 @@ class WardPage extends StatelessWidget {
           DutyCard(
             title: '근무표에서 내 이름을 못 찾았어요',
             note:
-                '‘${ward.me.name}’${KoreanParticle.by(ward.me.name)} 들어왔어요. '
-                '근무표에 적힌 이름과 같아야 내 달력이 채워져요.',
+                '지금은 ‘${ward.me.name}’${KoreanParticle.by(ward.me.name)} '
+                '들어와 있어요. 근무표와 이름이 같아야 채워져요.',
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: DutyCardButton(

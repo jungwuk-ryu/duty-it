@@ -145,6 +145,10 @@ void main() {
     expect(
       (changed.visibility, changed.hearsOfRosters),
       (WardVisibility.all, false),
+    expect(
+      dataOf(await api.saveMyName('김하늘', evenIfMissing: true)).ward!.me.name,
+      '김하늘',
+    );
     );
     expect(statusOf(await api.saveMyName('강예린')), 409);
     expect(statusOf(await api.saveMyName('김하늘')), 404);

@@ -342,7 +342,9 @@ class FakeWardServer {
         return (200, _mine(me));
       case ('PUT', ['ward', 'my-name']):
         final name = body['name'] as String;
-        _tried(me, () => _isInRosters(ward, name) ? name : null);
+        if (body['evenIfMissing'] != true) {
+          _tried(me, () => _isInRosters(ward, name) ? name : null);
+        }
         if (_key(name) != _key(mine.name) && _isTaken(ward, name)) {
           throw FakeRefusal.conflict;
         }
