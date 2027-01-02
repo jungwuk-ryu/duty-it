@@ -978,7 +978,7 @@ class _TurnItem extends StatelessWidget {
 class _MayBeWrong extends StatelessWidget {
   const _MayBeWrong();
 
-  static const _text = 'AI 답은 틀릴 수 있어요 · 처방과 병원 지침 우선';
+  static const _text = 'AI는 틀릴 수 있어요. 병원 지침과 공식 자료를 꼭 확인하세요';
 
   @override
   Widget build(BuildContext context) => Padding(

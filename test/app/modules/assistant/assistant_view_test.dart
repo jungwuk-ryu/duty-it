@@ -178,7 +178,7 @@ void main() {
 
   testWidgets('below the field stands what to keep in mind', (tester) async {
     await open(tester);
-    final note = findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침 우선');
+    final note = findText('AI는 틀릴 수 있어요. 병원 지침과 공식 자료를 꼭 확인하세요');
     expect(
       tester.getRect(note).top,
       greaterThanOrEqualTo(tester.getRect(find.byType(ChatComposer)).bottom),
@@ -206,7 +206,9 @@ void main() {
       },
     );
     double coverBehindNote() {
-      final note = tester.getRect(findText('AI 답은 틀릴 수 있어요 · 처방과 병원 지침 우선'));
+      final note = tester.getRect(
+        findText('AI는 틀릴 수 있어요. 병원 지침과 공식 자료를 꼭 확인하세요'),
+      );
       final box = tester.getRect(fade);
       final gradient =
           (tester.widget<DecoratedBox>(fade).decoration as BoxDecoration)
