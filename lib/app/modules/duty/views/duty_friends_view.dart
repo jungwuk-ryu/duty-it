@@ -225,11 +225,16 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       if (book.friends.isNotEmpty || book.groups.isNotEmpty || ward != null)
         AdaptiveContent(
           maxWidth: double.infinity,
-          child: _Scopes(
-            book: book,
-            wards: wards,
-            scope: scope,
-            onPick: look.open,
+          // From where everything else starts, also where all of it fits.
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: _Scopes(
+              book: book,
+              wards: wards,
+              scope: scope,
+              onPick: look.open,
+            ),
           ),
         ),
       if (ward != null && scope.isWard)

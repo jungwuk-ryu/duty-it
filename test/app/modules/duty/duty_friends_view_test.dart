@@ -4,6 +4,7 @@ import 'package:duty_it/app/modules/duty/widgets/friends/friends_now.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/meeting_days.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/overlap_weeks.dart';
 import 'package:duty_it/app/modules/duty/widgets/friends/waiting_for_me.dart';
+import 'package:duty_it/app/widgets/category_tag.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -184,6 +185,14 @@ void main() {
     await space.service.refresh();
     await tester.pumpAndSettle();
     expect(find.text('김서연'), findsWidgets);
+    await closeFriends(tester);
+  });
+
+  testWidgets('starts the groups where everything else starts', (tester) async {
+    await FriendSpace.open();
+    await pumpFriends(tester, size: const Size(1200, 1600));
+    final everybody = find.widgetWithText(CategoryTag, '전체 2');
+    expect(tester.getTopLeft(everybody).dx, lessThan(40));
     await closeFriends(tester);
   });
 
