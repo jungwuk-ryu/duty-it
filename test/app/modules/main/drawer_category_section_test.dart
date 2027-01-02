@@ -3,11 +3,13 @@ import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_category_section.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/drawer_tile.dart';
 import 'package:duty_it/app/modules/main/widgets/drawer/end_drawer.dart';
+import 'package:duty_it/app/widgets/duit_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import '../../../helpers/duty_space.dart';
+import '../../../helpers/glass.dart';
 import '../../../helpers/shown_text.dart';
 
 void main() {
@@ -41,6 +43,32 @@ void main() {
     await tester.tap(button);
     expect(tabs.menuClosures, 1);
     expect(find.text('나이트요정'), findsOneWidget);
+  });
+
+  testWidgets('the button that closes it is there at once, and never gray', (
+    tester,
+  ) async {
+    await DutySpaceFixture.open();
+    final menu = GlobalKey<DuitSidebarState>();
+    await pumpDutyPage(
+      tester,
+      DuitSidebar(
+        key: menu,
+        menu: const EndDrawer(),
+        child: const SizedBox.expand(),
+      ),
+      moves: true,
+    );
+    menu.currentState!.open();
+    await tester.pump();
+    Offset? place;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expectNoGrayGlass(tester);
+      final now = tester.getCenter(find.byIcon(Icons.close_rounded));
+      expect(now, place ??= now);
+    }
+    expect(place, const Offset(390 - 16 - 26, 8 + 26));
   });
 
   for (final (size, textScale) in const [
