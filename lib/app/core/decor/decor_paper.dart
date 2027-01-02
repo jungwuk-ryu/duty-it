@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:duty_it/app/core/decor/decor_item.dart';
 import 'package:flutter/foundation.dart';
 
 /// The two colors of a paper: its ground, and what is drawn on it or what it
@@ -19,6 +20,7 @@ sealed class DecorPaper {
       ...PlainPaper.values,
       ...PixelScene.values,
       const SceneOfTheMonth(),
+      ...StickerBag.values,
     ])
       paper.code: paper,
   };
@@ -257,6 +259,45 @@ enum PixelScene implements DecorPaper {
 
   /// The ground alone, not moving.
   String stillGround({required bool isNight}) => _picture('still', isNight);
+}
+
+/// A clear bag of stickers that roll around as the phone is held. Each of these
+/// has other ones in it.
+enum StickerBag implements DecorPaper {
+  /// Those of one's own, of the season, and the usual ones.
+  mixed(null),
+  own(DecorPack.own),
+  basic(DecorPack.basic),
+  nursing(DecorPack.nursing),
+  spring(DecorPack.spring),
+  summer(DecorPack.summer),
+  autumn(DecorPack.autumn),
+  winter(DecorPack.winter);
+
+  const StickerBag(this.pack);
+
+  /// Null where they are of several.
+  final DecorPack? pack;
+
+  @override
+  String get code => this == mixed ? 'bag' : 'bag$name';
+
+  @override
+  String get label => '스티커 팩';
+
+  /// What is in it.
+  String get goods => pack?.shortLabel ?? '골고루';
+
+  static const _day = (ground: Color(0xFFF3F1FA), pattern: Color(0xFFD9E1F5));
+  static const _night = (ground: Color(0xFF191B27), pattern: Color(0xFF232739));
+
+  /// The back of the bag, from its top down.
+  static PaperGround groundAt({required bool isNight}) =>
+      isNight ? _night : _day;
+
+  /// The film is milky where something is written on it: so much of its ground
+  /// covers what lies behind.
+  static const milk = .8;
 }
 
 /// Each month with its own scene.

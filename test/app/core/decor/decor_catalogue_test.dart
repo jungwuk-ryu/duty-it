@@ -103,6 +103,7 @@ void main() {
       ...PlainPaper.values,
       ...PixelScene.values,
       const SceneOfTheMonth(),
+      ...StickerBag.values,
     ]) {
       expect(DecorPaper.fromCode(paper.code), same(paper));
       // As the server takes names.

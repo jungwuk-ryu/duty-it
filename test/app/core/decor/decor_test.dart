@@ -176,6 +176,47 @@ void main() {
     expect(_read(settings: {'paper': 'kraft'}).sceneOf(DateTime(2027)), isNull);
   });
 
+  group('a bag of stickers', () {
+    final today = DateTime(2027, 1, 2);
+
+    test('has the season and the usual ones in it', () {
+      final decor = _read(settings: {'paper': 'bag'});
+      expect(decor.bag, StickerBag.mixed);
+      expect(decor.hasGround(DateTime(2027)), isTrue);
+      final goods = decor.goodsOf(StickerBag.mixed, today: today);
+      expect(goods.toSet(), hasLength(goods.length));
+      // Of both, whatever there is room for.
+      expect(
+        {for (final item in goods.take(8)) (item as PackItem).pack},
+        {DecorPack.winter, DecorPack.basic},
+      );
+      expect(
+        decor.goodsOf(StickerBag.mixed, today: DateTime(2027, 7)),
+        containsAll(DecorItem.of(DecorPack.summer)),
+      );
+    });
+
+    test('or those of one pack alone', () {
+      for (final bag in StickerBag.values) {
+        if (bag.pack case final pack? when pack != DecorPack.own) {
+          expect(
+            _read().goodsOf(bag, today: today),
+            DecorItem.of(pack),
+            reason: bag.code,
+          );
+        }
+      }
+    });
+
+    test('has the others in it while there are none of one\'s own', () {
+      final decor = _read(settings: {'paper': 'bagown'});
+      expect(decor.paper, StickerBag.own);
+      expect(decor.hasLooseOwn, isFalse);
+      expect(decor.bag, StickerBag.mixed);
+      expect(_read(settings: {'paper': 'grid'}).bag, isNull);
+    });
+  });
+
   group('a tape', () {
     test('stays in its week and in its month', () {
       // A Monday, a Saturday, and the last Thursday of the year.

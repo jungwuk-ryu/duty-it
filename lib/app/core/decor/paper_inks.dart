@@ -43,6 +43,21 @@ class PaperInks {
         surfaces: isNight ? _worstOfNights : _worstOfDays,
       );
 
+  /// On the milky film over stickers of any colour.
+  factory PaperInks.onBag({required bool isNight}) =>
+      _fitted[(StickerBag.mixed, isNight)] ??= () {
+        final ground = StickerBag.groundAt(isNight: isNight).ground;
+        // By night there is the light in the film on top of it.
+        final (behind, covered) = isNight
+            ? (const Color(0xFFFFFFFF), StickerBag.milk - .05)
+            : (const Color(0xFF000000), StickerBag.milk);
+        return PaperInks._fit(
+          isNight: isNight,
+          ground: ground,
+          surfaces: [ground, Color.lerp(behind, ground, covered)!],
+        );
+      }();
+
   factory PaperInks._fit({
     required bool isNight,
     required Color ground,

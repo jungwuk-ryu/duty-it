@@ -216,6 +216,43 @@ class Decor {
     _ => null,
   };
 
+  /// Whether the foot of [month] shows what it lies on, free of anything else.
+  bool hasGround(DateTime month) => sceneOf(month) != null || bag != null;
+
+  /// The bag the calendar lies on. One for somebody's own stickers has the
+  /// others in it while there are none.
+  StickerBag? get bag => switch (paper) {
+    StickerBag.own when !hasLooseOwn => StickerBag.mixed,
+    final StickerBag bag => bag,
+    _ => null,
+  };
+
+  /// Whether there is one of somebody's own to put in a bag.
+  bool get hasLooseOwn => own.values.any((item) => item.picture != null);
+
+  /// What [bag] has in it on [today], one of each. There may be room for more.
+  List<DecorItem> goodsOf(StickerBag bag, {required DateTime today}) {
+    final mine = [
+      for (final item in own.values)
+        if (item.picture != null) item,
+    ];
+    final pack = bag.pack;
+    if (pack == DecorPack.own) return mine;
+    if (pack != null) return DecorItem.of(pack);
+    final season = DecorItem.of(DecorPack.seasonOf(today));
+    final usual = DecorItem.of(DecorPack.basic);
+    return [
+      ...mine.take(_mostOwn),
+      for (var i = 0; i < math.max(season.length, usual.length); i++) ...[
+        ?season.elementAtOrNull(i),
+        ?usual.elementAtOrNull(i),
+      ],
+    ];
+  }
+
+  /// Of somebody's own among the others.
+  static const _mostOwn = 8;
+
   MonthTitle? titleOf(DateTime month) =>
       titles[DateTime.utc(month.year, month.month)];
 
