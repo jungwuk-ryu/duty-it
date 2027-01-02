@@ -173,13 +173,13 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
                   FocusManager.instance.primaryFocus?.unfocus();
                   unawaited(PracticeFormSheet.show(context, _at.day));
                 },
-                main: '다 썼어요',
+                main: '완료',
                 onMain: close,
               ),
             )
           : null,
       onApply: isHandedIn ? null : close,
-      applyLabel: kept == null ? '닫기' : '다 썼어요',
+      applyLabel: kept == null ? '닫기' : '완료',
       children: [
         if (vault?.refusalOf(_at) case final refusal?)
           WarningCard(
@@ -276,10 +276,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(_margin, 6, _margin, 0),
-          child: RecordNote(
-            '환자 이름, 병실 호수, 등록번호처럼 누구인지 알 수 있는 건 적지 않는 게 좋아요. '
-            '그래 보이는 글은 바로 짚어 드려요.',
-          ),
+          child: RecordNote('환자 이름 · 병실 호수 · 등록번호는 적지 마세요. 그래 보이는 글은 바로 표시해요.'),
         ),
         if (_removed case final removed? when kept == null)
           Padding(

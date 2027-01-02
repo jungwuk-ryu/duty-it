@@ -171,7 +171,7 @@ void main() {
   group('turning it on', () {
     testWidgets('takes a password and a code that is kept', (tester) async {
       await open(tester);
-      expect(find.text('이 기기에만 저장돼요'), findsOneWidget);
+      expect(find.text('이 기기에만 저장'), findsOneWidget);
       // How the pages are locked is for their owner to say.
       phone.isOwner = false;
       await tap(tester, find.text('켜기'));
@@ -199,9 +199,9 @@ void main() {
       expect(find.byType(ConditionSheet), findsNothing);
       expect(line.server.count, 1);
       expect(findText('일지 1장을 잠가서 보냈어요'), findsOneWidget);
-      expect(find.text('잠가서 계정에 보관해요'), findsOneWidget);
-      expect(findText('다른 기기에서도 보여요'), findsOneWidget);
-      expect(findText('일지 1장을 잠가서 보관하고 있어요'), findsOneWidget);
+      expect(find.text('잠가서 계정에 보관'), findsOneWidget);
+      expect(findText('다른 기기에서도 보기'), findsOneWidget);
+      expect(findText('일지 1장 잠가서 보관 중'), findsOneWidget);
       await end(tester);
     });
 
@@ -335,7 +335,7 @@ void main() {
         ],
       );
       await tap(tester, find.text('켜기'));
-      expect(findText('듀잇도 못 읽어요'), findsOneWidget);
+      expect(findText('듀잇도 못 읽는 일지'), findsOneWidget);
       await tap(tester, find.text('로그인하기'));
       expect(find.text('로그인 화면'), findsOneWidget);
       // The account has one already.
@@ -380,7 +380,7 @@ void main() {
     testWidgets('an older server is not spoken of', (tester) async {
       await open(tester, keepsDiaries: false);
       expect(find.byType(DiaryVaultRow), findsNothing);
-      expect(find.text('이 기기에만 저장돼요'), findsOneWidget);
+      expect(find.text('이 기기에만 저장'), findsOneWidget);
       await end(tester);
     });
   });
@@ -389,14 +389,14 @@ void main() {
     testWidgets('takes the password once, and no face as well', (tester) async {
       final (server, _) = await turnedOn([3, 4, 9]);
       await open(tester, server: server, isWritten: false);
-      expect(find.text('아직 잠겨 있어요'), findsOneWidget);
+      expect(find.text('아직 잠김'), findsOneWidget);
       expect(
         find.textContaining('잠긴 일지 3장', findRichText: true),
         findsOneWidget,
       );
       expect(find.byType(SmallPage), findsNothing);
       await tap(tester, find.byType(LockedPages));
-      expect(findText('한 번만 넣으면 3장이 모두 열려요'), findsOneWidget);
+      expect(find.text('잠긴 일지 3장'), findsWidgets);
       expect(isUsable(tester, '열기'), isFalse);
 
       await type(tester, '비밀번호', 'river-cloud-lamp-tigre');
@@ -442,13 +442,13 @@ void main() {
       await open(tester, server: server, isWritten: false);
       await tap(tester, find.text('열기'));
       await tap(tester, find.text('비밀번호를 잊었어요'));
-      expect(findText('iPad에는 일지가 열려 있어요'), findsOneWidget);
+      expect(findText('iPad에는 열려 있음'), findsOneWidget);
       await tap(tester, findText('복구 코드로 열기'));
       expect(isUsable(tester, '다음'), isFalse);
 
       // As it is read off a paper, and with one letter wrong.
       await type(tester, '복구 코드', '7k3q 9xpm-2fta hb4w 6zrc n8d');
-      expect(findText('1자 남았어요'), findsOneWidget);
+      expect(findText('1자 남음'), findsOneWidget);
       await type(tester, '복구 코드', '7k3q 9xpm-2fta hb4w 6zrc n8df');
       await tap(tester, button('다음'));
       expect(findTextContaining('이 코드로는 열리지 않아요'), findsOneWidget);
@@ -459,7 +459,7 @@ void main() {
       expect(findTextContaining('붙여 넣지 못했어요'), findsOneWidget);
       copied = 'ㅤ7K3Q 9XPM 2FTA HB4W 6ZRC N8DE ';
       await tap(tester, find.text('붙여넣기'));
-      expect(findText('다 적었어요'), findsOneWidget);
+      expect(findText('모두 입력됨'), findsOneWidget);
       await tap(tester, button('다음'));
       expect(find.text('새 비밀번호를 정해 주세요'), findsOneWidget);
       await choose(tester, 'brand-new-password');
@@ -505,12 +505,12 @@ void main() {
     testWidgets('is asked about first, and stays here', (tester) async {
       await handedOver(tester);
       await tap(tester, find.text('켜기'));
-      expect(find.text('다른 계정에서 쓴 일지가 있어요'), findsOneWidget);
+      expect(find.text('다른 계정에서 쓴 일지'), findsOneWidget);
       expect(find.text('이 기기에 있는 1장을 어떻게 할까요?'), findsOneWidget);
       await tap(tester, find.text('함께 보관하기'));
-      expect(findTextContaining('이 계정에도 보관해요'), findsOneWidget);
+      expect(findTextContaining('이 계정에도 보관.'), findsOneWidget);
       await tap(tester, find.text('이 기기에만 두기'));
-      expect(findText('이 계정에는 올리지 않고 이 기기에서만 볼 수 있어요.'), findsOneWidget);
+      expect(findText('이 기기에서만 볼 수 있어요.'), findsOneWidget);
       await tap(tester, button('다음'));
       // Nor is it shown as one that the server gets.
       expect(find.text('일지 비밀번호를 정해 주세요'), findsOneWidget);
@@ -524,7 +524,7 @@ void main() {
       expect(line.server.vault, isNotNull);
       expect(line.server.count, 0);
       expect(findText('켰어요 · 이제 쓰는 일지는 잠가서 계정에도 보관해요'), findsOneWidget);
-      expect(find.text('1장은 이 기기에만 있어요'), findsOneWidget);
+      expect(find.text('1장은 이 기기에만'), findsOneWidget);
       unawaited(
         DiaryPageSheet.show(
           tester.element(find.byType(DutyRecordsView)),
@@ -532,7 +532,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('다른 계정에서 쓰던 일지라 이 기기에만 저장돼요'), findsOneWidget);
+      expect(find.text('다른 계정의 일지 · 이 기기에만 저장'), findsOneWidget);
       Navigator.of(tester.element(find.byType(DiaryPageSheet))).pop();
       await wait(tester);
 
@@ -555,7 +555,7 @@ void main() {
       await handedOver(tester, to: server);
       final before = server.bodies;
       await tap(tester, find.text('열기').first);
-      expect(find.text('다른 계정에서 쓴 일지가 있어요'), findsOneWidget);
+      expect(find.text('다른 계정에서 쓴 일지'), findsOneWidget);
       expect(phone.asked, 0);
       await tap(tester, find.text('함께 보관하기'));
       phone.isOwner = false;
@@ -595,7 +595,7 @@ void main() {
       await handedOver(tester, to: server);
       await tap(tester, find.text('넣기'));
       await tap(tester, button('다음'));
-      expect(findText('넣으면 앞으로 쓰는 일지가 이어져요'), findsOneWidget);
+      expect(findText('앞으로 쓰는 일지부터 연결'), findsOneWidget);
       await type(tester, '비밀번호', vaultPassword);
       await tap(tester, button('열기'));
       expect(findText('열었어요 · 이제 쓰는 일지는 잠가서 계정에도 보관해요'), findsOneWidget);
@@ -612,7 +612,7 @@ void main() {
       Navigator.of(tester.element(find.byType(DiaryVaultSheet))).pop();
       await tester.pumpAndSettle();
       await tap(tester, find.text('켜기'));
-      expect(find.text('다른 계정에서 쓴 일지가 있어요'), findsOneWidget);
+      expect(find.text('다른 계정에서 쓴 일지'), findsOneWidget);
       expect(duty.vault.goesAlong(_on(9)), isFalse);
       await end(tester);
     });
@@ -741,13 +741,13 @@ void main() {
       await turnOn(tester);
       line.server.opened[2] = duty.safe.key!.vaultId;
       await tap(tester, find.text('설정'));
-      expect(findText('이 기기 · 일지가 열려 있어요'), findsOneWidget);
+      expect(findText('이 기기 · 일지 열림'), findsOneWidget);
       await tap(tester, find.text('잠그기'));
       expect(findText('iPad의 일지를 잠글까요?'), findsOneWidget);
       await tap(tester, find.text('잠그기').last);
       expect(line.server.isOpenOn(2), isFalse);
       expect(line.server.isOpenOn(1), isTrue);
-      expect(findText('비밀번호를 넣으면 열려요'), findsOneWidget);
+      expect(findText('비밀번호 필요'), findsOneWidget);
       expect(find.text('잠그기'), findsNothing);
       await end(tester);
     });
@@ -806,15 +806,15 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await look('이 기기에만 저장돼요');
+      await look('이 기기에만 저장');
       await close();
       await turnOn(tester);
-      await look('잠가서 계정에도 저장돼요');
+      await look('잠가서 계정에도 저장');
       line.travel = () => Travel.losesRequest;
       duty.diary.edit(_on(9), {'text': '지하 탈의실에서'});
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('이 기기에 저장 · 연결되면 잠가서 보내요'), findsOneWidget);
+      expect(find.text('이 기기에 저장 · 연결되면 잠가서 전송'), findsOneWidget);
       line.travel = () => Travel.arrives;
       duty.diary.edit(_on(9), {'text': '가' * 30000});
       await wait(tester);
@@ -858,7 +858,7 @@ void main() {
         server: server,
         isWritten: false,
       );
-      expect(findText('비밀번호를 넣으면 열려요'), findsOneWidget);
+      expect(findText('비밀번호 필요'), findsOneWidget);
       await tap(tester, find.text('열기'));
       expect(find.byType(DiaryVaultSheet), findsOneWidget);
       await end(tester);
@@ -874,7 +874,7 @@ void main() {
       expect(findText('근무 일지'), findsNWidgets(2));
       await duty.diaryLock.open();
       await turnOn(tester);
-      expect(findText('일지는 잠가서 보관해요'), findsOneWidget);
+      expect(findText('잠가서 보관'), findsOneWidget);
       expect(findText('잠근 근무 일지'), findsOneWidget);
       await end(tester);
     });
@@ -921,7 +921,7 @@ void main() {
       // Everything is here, so that nothing else waits to be opened.
       expect(find.byType(SmallPage), findsOneWidget);
       expect(find.byType(SealedPage), findsNothing);
-      expect(findText('비밀번호를 넣으면 이어져요'), findsOneWidget);
+      expect(findText('비밀번호를 넣으면 연결'), findsOneWidget);
       await tap(tester, find.text('열기'));
       expect(find.byType(DiaryVaultSheet), findsOneWidget);
       await type(tester, '비밀번호', vaultPassword);
@@ -934,7 +934,7 @@ void main() {
       await duty.vault.refresh();
       await tester.pumpAndSettle();
       expect(findTextContaining('다른 기기에서 그만 보기로 했어요'), findsOneWidget);
-      expect(find.text('이 기기에만 저장돼요'), findsOneWidget);
+      expect(find.text('이 기기에만 저장'), findsOneWidget);
       await end(tester);
     });
   });

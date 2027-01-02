@@ -112,13 +112,13 @@ void main() {
     testWidgets('lies the first one still to be written', (tester) async {
       await open(tester, const DutyRecordsView(), size: page);
       expect(
-        onShelf(find.textContaining('아직 쓴 날이 없어요', findRichText: true)),
+        onShelf(find.textContaining('아직 쓴 날 없음', findRichText: true)),
         findsOneWidget,
       );
       expect(findText('아직 쓴 글 없음'), findsOneWidget);
       await tap(tester, find.text('쓰기'));
       await tap(tester, find.text('뿌듯해'));
-      await tap(tester, find.text('다 썼어요'));
+      await tap(tester, find.text('완료'));
       expect(find.byType(SmallPage), findsOneWidget);
       expect(find.text('쓰기'), findsNothing);
     });
@@ -203,7 +203,7 @@ void main() {
         tester.widget<DiaryPaper>(find.byType(DiaryPaper)).page.day,
         dutyDate('2026-12-02'),
       );
-      await tap(tester, find.text('다 썼어요'));
+      await tap(tester, find.text('완료'));
 
       // Of tomorrow there is nothing to tell yet.
       duty.calendar.selectDay(dutyDate('2026-12-11'));
@@ -264,7 +264,7 @@ void main() {
       dutyDate('2026-12-09'),
     );
     await tap(tester, find.text('지쳤어'));
-    await tap(tester, find.text('다 썼어요'));
+    await tap(tester, find.text('완료'));
     expect(find.text('일지 이어 쓰기'), findsOneWidget);
   });
 
@@ -309,7 +309,7 @@ void main() {
     expect(onDoor(findText('12월 9일 수 · 나이트')), findsOneWidget);
     await tap(tester, onDoor(find.text('쓰기')));
     await tap(tester, find.text('뿌듯해'));
-    await tap(tester, find.text('다 썼어요'));
+    await tap(tester, find.text('완료'));
     expect(onDoor(findText('12월 9일 수 · 나이트 · 기분만 남긴 날')), findsOneWidget);
     expect(onDoor(find.text('펼쳐 보기')), findsOneWidget);
   });

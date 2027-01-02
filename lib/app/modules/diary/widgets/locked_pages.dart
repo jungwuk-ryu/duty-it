@@ -89,7 +89,7 @@ class LockedSheet extends StatelessWidget {
   Widget build(BuildContext context) => Obx(
     () => ConditionSheet(
       title: title,
-      note: '일지가 잠겨 있어요',
+      note: '잠긴 일지',
       onApply: () => unawaited(lock.open()),
       applyLabel: '${lock.way.value?.by ?? '다시'} 열기',
       children: const [

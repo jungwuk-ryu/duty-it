@@ -23,7 +23,7 @@ class _ApartPagesState extends State<ApartPages> {
 
   @override
   Widget build(BuildContext context) => ConditionSheet(
-    title: '다른 계정에서 쓴 일지가 있어요',
+    title: '다른 계정에서 쓴 일지',
     note: '이 기기에 있는 ${widget.count}장을 어떻게 할까요?',
     applyLabel: '다음',
     onApply: () => widget.onChosen(_goAlong),

@@ -120,7 +120,7 @@ void main() {
     expect(find.text('근무 일지'), findsOneWidget);
     expect(onPaper(find.text('12월 9일 수 · 나이트')), findsOneWidget);
     expect(onPaper(find.text('23:00–07:00')), findsOneWidget);
-    expect(onPaper(find.text('쓰기 시작한 시각이 남아요')), findsOneWidget);
+    expect(onPaper(find.text('쓰기 시작한 시각 기록')), findsOneWidget);
     expect(find.text('닫기'), findsOneWidget);
     expect(find.text('이 장 지우기'), findsNothing);
     expect(duty.diary.pages.value, isEmpty);
@@ -132,11 +132,11 @@ void main() {
     expect(page.answerTo(DiaryQuestion.text), '사흘 나이트 끝.');
     expect(page.answerTo(DiaryQuestion.learned), '물부터 마시기');
     expect(onPaper(find.text('처음 쓴 시각 12월 10일 12:00')), findsOneWidget);
-    expect(find.text('다 썼어요'), findsOneWidget);
+    expect(find.text('완료'), findsOneWidget);
     // No school wants to see it.
     expect(find.text('학교 양식'), findsNothing);
 
-    await tap(tester, find.text('다 썼어요'));
+    await tap(tester, find.text('완료'));
     expect(find.byType(DiaryPageSheet), findsNothing);
   });
 

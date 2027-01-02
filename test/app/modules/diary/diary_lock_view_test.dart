@@ -89,7 +89,7 @@ void main() {
     await tap(tester, find.byType(LockedPages));
     expect(find.byType(SmallPage), findsOneWidget);
     expect(find.text('열기'), findsNothing);
-    expect(findText('앱을 떠나고 1분이 지나면 다시 잠겨요'), findsOneWidget);
+    expect(findText('앱을 떠나고 1분 뒤 자동 잠금'), findsOneWidget);
 
     await leaveFor(tester, const Duration(minutes: 2));
     expect(find.byType(SmallPage), findsNothing);
@@ -112,7 +112,7 @@ void main() {
     await tap(tester, find.text('쓰기'));
     await tap(tester, find.text('뿌듯해'));
     expect(find.byType(DiaryPaper), findsOneWidget);
-    await tap(tester, find.text('다 썼어요'));
+    await tap(tester, find.text('완료'));
     expect(find.byType(SmallPage), findsOneWidget);
     expect(phone.asked, 0);
   });
@@ -139,7 +139,7 @@ void main() {
     await leaveFor(tester, const Duration(minutes: 2));
     expect(phone.asked, 2);
     expect(find.byType(DiaryPaper), findsNothing);
-    expect(find.text('일지가 잠겨 있어요'), findsWidgets);
+    expect(find.text('잠긴 일지'), findsWidgets);
     phone.isOwner = true;
     await tap(tester, find.text('Face ID로 열기'));
     expect(find.byType(DiaryPaper), findsOneWidget);
@@ -162,7 +162,7 @@ void main() {
       find.descendant(of: find.byType(DutyDaySheet), matching: find.text('열기')),
     );
     expect(find.byType(DiaryPaper), findsOneWidget);
-    await tap(tester, find.text('다 썼어요'));
+    await tap(tester, find.text('완료'));
     expect(findText('사흘 나이트 끝'), findsOneWidget);
 
     // One that is still to be written has nothing to hide.
@@ -180,7 +180,7 @@ void main() {
     );
     duty.calendar.selectDay(dutyDate('2026-12-02'));
     await tester.pumpAndSettle();
-    expect(findText('잠긴 일지'), findsOneWidget);
+    expect(findText('잠긴 일지'), findsNWidgets(2));
     expect(find.textContaining('인계'), findsNothing);
     await tap(tester, find.text('열기'));
     expect(findText('인계 듣기'), findsWidgets);
@@ -199,7 +199,7 @@ void main() {
     phone.isOwner = true;
     await tap(tester, findText('Face ID로 열기'));
     expect(duty.diaryLock.isOn.value, isFalse);
-    expect(findText('누구나 열 수 있어요'), findsOneWidget);
+    expect(findText('잠금 없음'), findsOneWidget);
 
     await leaveFor(tester, const Duration(hours: 2));
     expect(find.byType(SmallPage), findsOneWidget);
@@ -228,7 +228,7 @@ void main() {
     );
     phone.has = UnlockWay.faceOff;
     await open(tester, const DutyRecordsView());
-    expect(findText('기기 암호로 열려요'), findsOneWidget);
+    expect(findText('기기 암호로 열기'), findsOneWidget);
     expect(findText('Face ID로 바로 열기'), findsOneWidget);
     await tap(tester, find.text('설정'));
     expect(openedSettings, 1);
@@ -236,23 +236,23 @@ void main() {
     phone.has = UnlockWay.face;
     await leaveFor(tester, const Duration(seconds: 20));
     expect(findText('Face ID로 바로 열기'), findsNothing);
-    expect(findText('Face ID로 열려요'), findsOneWidget);
+    expect(findText('Face ID로 열기'), findsOneWidget);
   });
 
   testWidgets('a phone without a lock says so', (tester) async {
     phone.has = null;
     await open(tester, const DutyRecordsView());
     expect(find.byType(SmallPage), findsOneWidget);
-    expect(findText('기기에 화면 잠금을 정하면 일지도 잠겨요'), findsOneWidget);
+    expect(findText('기기의 화면 잠금을 켜면 일지도 잠금'), findsOneWidget);
   });
 
   testWidgets('goes by the name the phone has for it', (tester) async {
     phone.has = UnlockWay.finger;
     await open(tester, const DutyRecordsView());
-    expect(findText('지문으로 열려요'), findsOneWidget);
+    expect(findText('지문으로 열기'), findsOneWidget);
     // The finger was taken off the phone meanwhile.
     phone.has = UnlockWay.screen;
     await leaveFor(tester, const Duration(minutes: 2));
-    expect(findText('화면 잠금으로 열려요'), findsOneWidget);
+    expect(findText('화면 잠금으로 열기'), findsOneWidget);
   });
 }

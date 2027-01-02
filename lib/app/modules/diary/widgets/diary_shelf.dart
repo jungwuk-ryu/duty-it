@@ -178,7 +178,7 @@ class _Sum extends StatelessWidget {
                 const TextSpan(text: '장'),
               ]
             : pages.isEmpty
-            ? const [TextSpan(text: '아직 쓴 날이 없어요')]
+            ? const [TextSpan(text: '아직 쓴 날 없음')]
             : [
                 const TextSpan(text: '쓴 날 '),
                 number(pages.length),

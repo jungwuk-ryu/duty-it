@@ -63,7 +63,7 @@ enum DiaryQuestion {
   };
 
   String hintFor(DiaryRole role) => switch ((this, role)) {
-    (text, DiaryRole.nurse) => '한 줄이면 충분해요',
+    (text, DiaryRole.nurse) => '한 줄만 써도 좋아요',
     (text, DiaryRole.student) => '실습에서 한 일',
     (learned, DiaryRole.nurse) => '다음에 또 꺼내 볼 것',
     (learned, DiaryRole.student) => '새로 알게 된 것',

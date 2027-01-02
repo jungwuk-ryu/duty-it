@@ -320,8 +320,8 @@ class _Words extends StatelessWidget {
               ),
               if (isCut)
                 Text(
-                  AppUtils.keepWords('파일에는 끝까지 담겨요'),
-                  semanticsLabel: '파일에는 끝까지 담겨요',
+                  AppUtils.keepWords('파일에는 전체 포함'),
+                  semanticsLabel: '파일에는 전체 포함',
                   style: TextStyle(
                     color: look.quiet,
                     fontSize: 12,

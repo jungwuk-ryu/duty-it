@@ -7,16 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('a password that is guessed soon does not do', () {
     for (final (password, words) in [
-      ('', '비밀번호를 치면 한 글자씩 잠겨요'),
-      ('nabi7', '아직 읽혀요. 5자만 더 적어요'),
-      ('Tk9#wq2Lm', '아직 읽혀요. 1자만 더 적어요'),
+      ('', '비밀번호를 치면 한 글자씩 잠김'),
+      ('nabi7', '5자 더 필요'),
+      ('Tk9#wq2Lm', '1자 더 필요'),
       ('19950312010', '숫자만으로는 금방 풀려요. 영문을 섞어 주세요'),
-      ('nurse12345', '많이 쓰는 말이 들어 있어서 금방 풀려요'),
-      ('Password2026', '많이 쓰는 말이 들어 있어서 금방 풀려요'),
-      ('aaaaaaaaaaaa', '되풀이하거나 이어지는 글자가 많아요'),
-      ('abcdefghijkl', '되풀이하거나 이어지는 글자가 많아요'),
-      ('zxcvbnmlkjhg', '되풀이하거나 이어지는 글자가 많아요'),
-      ('sunrisemoon', '조금만 더 길게 적어요'),
+      ('nurse12345', '많이 쓰는 말은 금방 풀려요'),
+      ('Password2026', '많이 쓰는 말은 금방 풀려요'),
+      ('aaaaaaaaaaaa', '되풀이되는 글자가 많음'),
+      ('abcdefghijkl', '되풀이되는 글자가 많음'),
+      ('zxcvbnmlkjhg', '되풀이되는 글자가 많음'),
+      ('sunrisemoon', '조금만 더 길게'),
     ]) {
       test('“$password”', () {
         final look = PasswordLook.of(password);
@@ -30,7 +30,7 @@ void main() {
       for (final password in ['봄날의간호사7', 'spring day 77', 'café-au-lait-9']) {
         final look = PasswordLook.of(password);
         expect(look.isEnough, isFalse, reason: password);
-        expect(look.words, startsWith('영문, 숫자, 기호로 적어요.'));
+        expect(look.words, startsWith('영문 · 숫자 · 기호만'));
         expect(PasswordLook.hasOtherLetters(password), isTrue);
       }
       expect(PasswordLook.hasOtherLetters('Tk9#wq2Lm'), isFalse);
@@ -40,10 +40,10 @@ void main() {
   test('a long enough one locks all of a text', () {
     final good = PasswordLook.of('plum7river');
     expect(good.strength, PasswordStrength.good);
-    expect(good.words, '이 비밀번호로 잠글 수 있어요. 길수록 더 안전해요');
+    expect(good.words, '사용 가능. 길수록 안전');
     final strong = PasswordLook.of('snow-latte-otter-piano');
     expect(strong.strength, PasswordStrength.strong);
-    expect(strong.words, '다 잠겼어요. 듀잇도 읽을 수 없어요');
+    expect(strong.words, '튼튼한 비밀번호');
     for (final look in [good, strong]) {
       expect(look.isEnough, isTrue);
       expect(look.share, 1);
