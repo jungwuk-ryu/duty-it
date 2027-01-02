@@ -128,9 +128,15 @@ void main() {
     expect(settings, const WakeSettings());
   });
 
-  test('knows what was turned off this once', () {
-    const day = WakeDay(skipsNap: true);
-    expect(WakeDay.fromValue(day.toValue()), day);
+  test('knows what holds just this once', () {
+    for (final day in const [
+      WakeDay(skipsNap: true),
+      WakeDay(usesMission: true),
+      WakeDay(usesMission: false),
+    ]) {
+      expect(WakeDay.fromValue(day.toValue()), day);
+      expect(day, isNot(WakeDay.none));
+    }
     expect(WakeDay.fromValue(const {}), WakeDay.none);
   });
 }

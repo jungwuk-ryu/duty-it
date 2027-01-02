@@ -8,7 +8,9 @@ enum MissionDays {
 
   /// Every early start.
   early('EARLY', '일찍 나갈 때'),
-  never('NEVER', '안 쓰기');
+
+  /// Only those picked by hand.
+  never('NEVER', '고른 날만');
 
   const MissionDays(this.code, this.label);
 
@@ -277,19 +279,24 @@ class WakeSettings {
   int get hashCode => Object.hashAll(toValue().values);
 }
 
-/// The alarms of one duty that were turned off just this once.
+/// What holds for the alarms of one duty just this once.
 @immutable
 class WakeDay {
   const WakeDay({
     this.skipsWake = false,
     this.skipsNap = false,
     this.skipsAfterNight = false,
+    this.usesMission,
   });
 
   factory WakeDay.fromValue(Map<String, dynamic> value) => WakeDay(
     skipsWake: value['skipsWake'] == true,
     skipsNap: value['skipsNap'] == true,
     skipsAfterNight: value['skipsAfterNight'] == true,
+    usesMission: switch (value['usesMission']) {
+      final bool uses => uses,
+      _ => null,
+    },
   );
 
   static const none = WakeDay();
@@ -298,10 +305,14 @@ class WakeDay {
   final bool skipsNap;
   final bool skipsAfterNight;
 
+  /// Whether turning it off takes a mission, null for as [MissionDays] has it.
+  final bool? usesMission;
+
   Map<String, dynamic> toValue() => {
     'skipsWake': skipsWake,
     'skipsNap': skipsNap,
     'skipsAfterNight': skipsAfterNight,
+    'usesMission': usesMission,
   };
 
   @override
@@ -309,8 +320,10 @@ class WakeDay {
       other is WakeDay &&
       other.skipsWake == skipsWake &&
       other.skipsNap == skipsNap &&
-      other.skipsAfterNight == skipsAfterNight;
+      other.skipsAfterNight == skipsAfterNight &&
+      other.usesMission == usesMission;
 
   @override
-  int get hashCode => Object.hash(skipsWake, skipsNap, skipsAfterNight);
+  int get hashCode =>
+      Object.hash(skipsWake, skipsNap, skipsAfterNight, usesMission);
 }

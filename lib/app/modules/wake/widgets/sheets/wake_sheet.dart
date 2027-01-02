@@ -230,7 +230,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
     final isTaken =
         ringer == null || _isTaken(alarm.key, rings ? alarm.ringsAt : null);
     final once = _OnceSwitch(
-      rings: rings,
+      isOn: rings,
       words: switch ((rings, isTaken)) {
         (true, true) => '끄면 이번만 안 울려요',
         (true, false) => '폰에서 듀잇을 열면 이 시각에 울려요',
@@ -242,6 +242,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       },
       onTap: () => _toggle(alarm, isPlanned: isPlanned),
     );
+    final mission = ringer == null ? alarm.mission : _missionOn(ringer, alarm);
     return WakeAlarmCard(
       alarm: alarm,
       now: now,
@@ -253,11 +254,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
           ? '다음 알람'
           : '이 알람',
       isLit: rings && !isSilent && standing != WakeStanding.off,
-      mission: isTimeOnly
-          ? null
-          : ringer == null
-          ? alarm.mission
-          : _missionOn(ringer, alarm),
+      mission: isTimeOnly ? null : mission,
       foot: (context, sky) => switch (standing) {
         WakeStanding.timesOnly when isTimeOnly => _Line(
           _keeper.phone.value?.isTablet ?? false
@@ -271,7 +268,18 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
           onAction: () {},
           isOnSky: true,
         ),
-        WakeStanding.timesOnly || WakeStanding.on => once,
+        WakeStanding.timesOnly || WakeStanding.on => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            once,
+            if (rings && alarm.kind == WakeKind.wake)
+              _OnceSwitch(
+                isOn: alarm.mission != null,
+                words: '일어나게 만들기',
+                onTap: () => _toggleMission(alarm),
+              ),
+          ],
+        ),
         WakeStanding.off || null => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
@@ -332,6 +340,11 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
     );
   }
 
+  void _toggleMission(WakeAlarm alarm) {
+    HapticFeedback.selectionClick();
+    _keeper.toggleMission(alarm);
+  }
+
   Widget get _turnOnButton => WideButton(
     label: '알람 켜기',
     spoken: '이 폰에서 알람 켜기',
@@ -376,9 +389,7 @@ class _WakeSheetState extends State<WakeSheet> with RingerLook {
       RecordLink(
         icon: Icons.directions_run_rounded,
         title: '일어나게 만들기',
-        note: settings.missionDays == MissionDays.never
-            ? '쓰지 않아요'
-            : '${settings.missionDays.label} · ${settings.mission.label}',
+        note: '${settings.missionDays.label} · ${settings.mission.label}',
         onTap: () => unawaited(WakeMissionSheet.show(context)),
       ),
     ];
@@ -509,22 +520,22 @@ class _Line extends StatelessWidget {
   );
 }
 
-/// Turns this one alarm off, and nothing else.
+/// Changes something about this one alarm, and nothing else.
 class _OnceSwitch extends StatelessWidget {
   const _OnceSwitch({
-    required this.rings,
+    required this.isOn,
     required this.words,
     required this.onTap,
   });
 
-  final bool rings;
+  final bool isOn;
   final String words;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Semantics(
-      toggled: rings,
+      toggled: isOn,
       enabled: true,
       child: InkWell(
         onTap: onTap,
@@ -538,7 +549,7 @@ class _OnceSwitch extends StatelessWidget {
               IgnorePointer(
                 child: ExcludeSemantics(
                   child: AppToggleButton(
-                    checked: rings,
+                    checked: isOn,
                     busy: false,
                     onTap: onTap,
                   ),

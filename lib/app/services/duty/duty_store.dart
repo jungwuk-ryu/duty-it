@@ -48,7 +48,7 @@ class DutyStore extends GetxService {
   final timing = const DutyTiming().obs;
   final wake = const WakeSettings().obs;
 
-  /// The alarms turned off just once, by the day of the duty they are for.
+  /// What holds for the alarms of one duty just once, by its day.
   final wakeDays = <DateTime, WakeDay>{}.obs;
 
   /// The day to ask for days off by, by the first of its month.
@@ -369,6 +369,16 @@ class DutyStore extends GetxService {
         WakeKind.nap => 'skipsNap',
         WakeKind.afterNight => 'skipsAfterNight',
       }: isSkipped,
+    }, initial: WakeDay.none.toValue())) {
+      _changed();
+    }
+  }
+
+  /// Whether turning off the alarm of the duty on [day] takes a mission just
+  /// this once, or null for as it is on other days.
+  void setAlarmMission(DateTime day, bool? usesMission) {
+    if (records.edit(DutyCollection.wakeDays, _key(day), {
+      'usesMission': usesMission,
     }, initial: WakeDay.none.toValue())) {
       _changed();
     }

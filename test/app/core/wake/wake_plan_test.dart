@@ -318,6 +318,23 @@ void main() {
       expect(missions(MissionDays.never), [null, null, null, null, null]);
     });
 
+    test('is for the days picked by hand, whatever the rule', () {
+      List<bool> missions(MissionDays days) => [
+        for (final alarm in _plan(
+          'D D O O D',
+          settings: WakeSettings(missionDays: days),
+          days: const {
+            '2026-12-07': WakeDay(usesMission: true),
+            '2026-12-11': WakeDay(usesMission: false),
+          },
+        ).alarms)
+          alarm.mission != null,
+      ];
+      expect(missions(MissionDays.hard), [true, false, false]);
+      expect(missions(MissionDays.early), [true, true, false]);
+      expect(missions(MissionDays.never), [true, false, false]);
+    });
+
     test('is one the phone is able to give', () {
       WakeMission? given(WakeMission mission, List<WakeMission> missions) =>
           _plan(

@@ -61,8 +61,13 @@ enum DutyCollection {
     'backupMinutes',
   ]),
 
-  /// The alarms turned off just once, by the day of the duty they are for.
-  wakeDays('wakeAlarmDays', ['skipsWake', 'skipsNap', 'skipsAfterNight']),
+  /// What holds for the alarms of one duty just once, by its day.
+  wakeDays('wakeAlarmDays', [
+    'skipsWake',
+    'skipsNap',
+    'skipsAfterNight',
+    'usesMission',
+  ]),
   applications(
     'jobApplications',
     [

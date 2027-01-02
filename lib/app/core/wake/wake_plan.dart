@@ -147,7 +147,7 @@ class WakePlan {
             leavesAt: leave,
             hard: hard,
             mission: kind == WakeKind.wake
-                ? _missionFor(shift, hard, settings, missions)
+                ? _missionFor(shift, hard, settings, missions, skips)
                 : null,
             backups: settings.backups,
             isSkipped: isSkipped,
@@ -272,17 +272,27 @@ class WakePlan {
     return up != null && up.isAfter(night.end) && !up.isAfter(time);
   }
 
+  /// Whether getting up for [shift] takes a mission as long as nobody says
+  /// otherwise for that very day.
+  static bool takesMission(
+    DutyShift shift,
+    HardMorning? hard,
+    MissionDays days,
+  ) => switch (days) {
+    MissionDays.hard => hard != null,
+    MissionDays.early => HardMorning.isEarly(shift),
+    MissionDays.never => false,
+  };
+
   static WakeMission? _missionFor(
     DutyShift shift,
     HardMorning? hard,
     WakeSettings settings,
     List<WakeMission> missions,
+    WakeDay day,
   ) {
-    final isDue = switch (settings.missionDays) {
-      MissionDays.hard => hard != null,
-      MissionDays.early => HardMorning.isEarly(shift),
-      MissionDays.never => false,
-    };
+    final isDue =
+        day.usesMission ?? takesMission(shift, hard, settings.missionDays);
     if (!isDue || missions.isEmpty) return null;
     if (settings.mission == WakeMission.mix) {
       // Told by the date, so that it is the same one however often the alarms
