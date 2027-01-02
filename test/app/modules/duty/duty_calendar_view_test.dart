@@ -11,6 +11,7 @@ import 'package:duty_it/app/modules/duty/widgets/next_duty_card.dart';
 import 'package:duty_it/app/modules/duty/widgets/next_duty_chip.dart';
 import 'package:duty_it/app/modules/duty/widgets/stepper_row.dart';
 import 'package:duty_it/app/modules/duty/widgets/wish_sheet.dart';
+import 'package:duty_it/app/widgets/duit_top_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -281,6 +282,31 @@ void main() {
       expect(find.text('불려 나갔어요'), findsNothing);
       expect(find.text('불려 나간 시간은 그날 여기에'), findsOneWidget);
     });
+  });
+
+  testWidgets('the brush has the month right under the bar', (tester) async {
+    final duty = await _open();
+    await pumpDutyPage(
+      tester,
+      const DutyCalendarView(),
+      size: const Size(393, 956),
+      moves: true,
+      settles: false,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    duty.space.startPainting();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // Not halfway under it, where the blur takes the top of what it says.
+    expect(duty.space.isCardAway.value, isTrue);
+    expect(
+      tester.getBottomLeft(find.byType(NextDutyCard)).dy,
+      lessThanOrEqualTo(
+        DuitTopAppBarSliver.extentOf(tester.element(find.byType(NextDutyCard))),
+      ),
+    );
+    expect(find.byType(NextDutyChip), findsOneWidget);
   });
 
   testWidgets('a finger paints the days it passes over', (tester) async {

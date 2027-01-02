@@ -151,17 +151,20 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
     _openDay(day);
   }
 
+  /// Where the month stands right under the bar on top.
+  double get _pastCard => _cardTop + _cardHeight + _cardBottom - DecorSight.air;
+
   /// The whole month has to be in reach of the brush.
   void _reachMonth() {
     if (_isBeside) {
       scrollTo(0, _calendarScroll);
-    } else if (!_isWide) {
-      scrollTo(_cardTop + _cardHeight + _cardBottom - DecorSight.air, _scroll);
     } else {
-      // Above the brushes, once they are there.
+      // Above the brushes, once they and the room below are there.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) return;
-        if (placeOf(calendarKey) case final calendar?) {
+        if (!_isWide) {
+          scrollTo(_pastCard, _scroll);
+        } else if (placeOf(calendarKey) case final calendar?) {
           scrollTo(
             math.max(
               _scroll.offset,
@@ -383,11 +386,8 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
             const CandidacySection(),
           ],
         ];
-        final foot = SliverPadding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom + 24,
-          ),
-        );
+        final footRoom = MediaQuery.paddingOf(context).bottom + 24;
+        final foot = SliverPadding(padding: EdgeInsets.only(bottom: footRoom));
         return SheetRoom(
           hasColumn: _hasColumn,
           child: _isBeside
@@ -473,7 +473,23 @@ class _DutyCalendarViewState extends State<DutyCalendarView> with DecorSight {
                           ),
                         ),
                       ),
-                    foot,
+                    if (!_isWide && _space.isPainting.value)
+                      // Without the cards a tall screen has nothing to scroll,
+                      // and the one on top would stop halfway under the bar.
+                      SliverLayoutBuilder(
+                        builder: (context, constraints) => SliverPadding(
+                          padding: EdgeInsets.only(
+                            bottom: math.max(
+                              footRoom,
+                              constraints.viewportMainAxisExtent +
+                                  _pastCard -
+                                  constraints.precedingScrollExtent,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      foot,
                   ],
                 ),
         );
